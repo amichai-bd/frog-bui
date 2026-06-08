@@ -1,0 +1,4 @@
+workdir/
+worktrees/
+bazel-*
+*.log
