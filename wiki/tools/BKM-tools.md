@@ -1,0 +1,79 @@
+# Tool Best Known Methodology
+
+Purpose: define the philosophy and implementation style for tools created or documented by the FROG workshop.
+
+## Philosophy
+
+FROG tools should be simple, clear, predictable, and easy for AI agents and
+humans to run. The primary control surface should be command-line behavior that
+is stable enough for agents to call repeatedly during long debug loops.
+
+GUI tools may exist, but they should not be the only way to perform core
+project work. The CLI is the automation contract.
+
+## CLI First
+
+| Rule | Expected Implementation |
+| --- | --- |
+| Stable commands | Commands should keep predictable flags, output shape, and exit status. |
+| Clear errors | Failures should explain what went wrong, what input caused it, and what to try next. |
+| Agent-readable output | Prefer concise text for humans and JSON modes for automation when useful. |
+| Dry-run support | Destructive, hardware-touching, or expensive operations should expose dry-run behavior where practical. |
+| No hidden vendor calls | Tools should go through repo-local wrappers and configuration, not ad hoc vendor binary invocations. |
+
+## Tool Specs
+
+Each tool directory has:
+
+| File | Role |
+| --- | --- |
+| `PRD.md` | User-facing purpose, workflows, users, goals, non-goals, and acceptance criteria. |
+| `specs.md` | Technical interface, flags, inputs, outputs, errors, artifacts, and validation. |
+
+This split lets issues evolve user intent and technical behavior independently
+while keeping both under version control.
+
+## Error And Recovery Style
+
+Errors should be actionable for long-running agents. A good error message tells
+the agent:
+
+| Error Detail | Example Intent |
+| --- | --- |
+| What failed | Missing tool, invalid flag, missing artifact, failed build label, unavailable UART port. |
+| Where it failed | Path, Bazel label, config file, serial port, or generated artifact. |
+| Why it failed | Unsupported selector, stale build output, missing dependency, invalid state. |
+| How to recover | Build the required target, pass a supported flag, rerun with dry-run, or inspect a named log. |
+
+## Expected Tool Behaviors
+
+| Tool | BKM Direction |
+| --- | --- |
+| `frog-build-sim` | Human-friendly frontend that maps supported simulation, regression, lint, FPGA, and stats forms to Bazel-owned labels and fails clearly for unsupported forms. |
+| `uart-cli` | Scriptable UART/debug control surface with clear commands, JSON support, dry-run where useful, and safe hardware behavior. |
+| `uart-gui` | Human-facing GUI layered on the same clear backend concepts as the CLI, not a separate hidden flow. |
+
+FPGA synthesis, full compile, MIF reload, programming, and statistics are not
+separate human-entrypoint tools. They are Bazel-owned actions selected either
+directly through `frog-bazel` labels or indirectly through `frog-build-sim`
+friendly flags.
+
+## Anti-Patterns
+
+| Anti-Pattern | Why It Fails |
+| --- | --- |
+| Tool magic | Agents cannot debug hidden behavior. |
+| Ambiguous errors | Agents waste loops guessing what failed. |
+| GUI-only control | Blocks automation and CI/debug workflows. |
+| Direct vendor command sprawl | Breaks repo-local abstraction and portability. |
+| Generated artifacts as source | Makes rebuilds non-reproducible. |
+
+## Review Checklist
+
+| Check | Expected Evidence |
+| --- | --- |
+| CLI contract | Flags, inputs, outputs, and exit behavior are documented. |
+| Agent usability | Errors are deterministic and actionable. |
+| Repo-local flow | Tool behavior routes through checked-in wrappers/configuration. |
+| Validation | Tool specs define smoke, dry-run, or integration checks. |
+| Spec alignment | PRD and technical specs evolve together when behavior changes. |

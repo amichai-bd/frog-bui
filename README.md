@@ -14,9 +14,26 @@ together instead of waiting for a waterfall handoff.
 1. Clone the repo.
 2. Open the GitHub Issues tab.
 3. Start with the lowest-numbered open issue.
-4. Create a branch for that issue.
-5. Use AI to help read the issue, update specs/source/tests, and run validation.
-6. Open a PR, wait for CI/review, merge, comment on the issue, and close it.
+4. Read `AGENTS.md` and the referenced wiki/spec files for that issue.
+5. Create a branch for that issue.
+6. Use AI to help read the issue, update specs/source/tests, and run validation.
+7. Open a PR, wait for CI/review, merge, comment on the issue, and close it.
+
+## Scaffold And Hints
+
+The repository includes a checked-in `wiki/` scaffold with the final directory
+shape expected by the imported issues. It also includes RTL reference hints:
+
+- `wiki/README.md` lists the spec tree.
+- `wiki/src/rtl/reference/rv-pkg-reference.md` captures the mature CPU package
+  contract.
+- `wiki/src/rtl/reference/module-interface-map.md` lists mature module
+  interfaces for CPU, memory, VGA, UART, PS2, and FPGA wrapper modules.
+- `wiki/src/rtl/reference/sequential-macros-reference.md` captures the RTL
+  macro style.
+
+Use these as review and implementation hints. The issues still own the actual
+work, validation, and spec evolution.
 
 ## Initial Automation
 
