@@ -1,0 +1,63 @@
+# FPGA Best Known Methodology
+
+Purpose: define the FPGA philosophy, board flow, generated artifact handling, and safety rules expected by FROG workshop issues.
+
+## Philosophy
+
+FPGA work should be reproducible from checked-in RTL, constraints,
+configuration, and software-image inputs. The board flow is not an escape hatch
+around simulation or Bazel. It is the hardware realization of the same project
+contracts.
+
+Simulation is the primary debug loop. FPGA builds are used when timing,
+synthesis, board integration, VGA, UART, switches, keys, LEDs, seven-segment
+displays, or real hardware visibility are the behavior under test.
+
+## Bazel-Owned FPGA Flow
+
+| Flow Area | Expected Implementation Style |
+| --- | --- |
+| Synthesis | Analysis/synthesis targets should be declared in Bazel and produce reproducible reports. |
+| Full compile | Full Quartus compile should produce the expected SOF from the pin-assigned board project. |
+| MIF reload | Software-only iteration should refresh memory images through the declared reload path. |
+| Programming | Board programming should use repo-local Bazel or wrapper targets, not ad hoc vendor commands. |
+| Statistics | Resource, timing, warning, and artifact statistics should be collected from declared outputs. |
+| Artifacts | Generated projects, reports, SOF/POF files, databases, and refreshed MIFs stay in generated or ignored locations. |
+| Human frontend | `frog-build-sim` may select FPGA synth/full/reload/program targets through friendly flags, but the selected work remains Bazel-owned. |
+
+## Board Contracts
+
+`de10_lite/` specs describe board-visible contracts: clocks, reset, pins,
+programming expectations, and safety boundaries. These specs should not become
+copies of vendor manuals. They should document the FROG-specific usage of the
+board and the assumptions that RTL, software, tools, and CI rely on.
+
+## Required Patterns
+
+| Pattern | Requirement |
+| --- | --- |
+| Build before program | Program only SOF outputs produced by the matching declared FPGA target. |
+| Pin assignments are source | Board pin and project constraints are checked-in inputs, not generated state. |
+| Generated state is disposable | Quartus databases, reports, output files, and local project caches are not source of truth. |
+| Software image is explicit | FPGA builds state which RISC-V software image is embedded or reloaded. |
+| Hardware limits are documented | Timing, resource, board I/O, and clock/reset assumptions belong in specs or reports. |
+
+## Anti-Patterns
+
+| Anti-Pattern | Why It Fails |
+| --- | --- |
+| Programming ad hoc `output_files/` artifacts | The artifact may not match the intended board project or software image. |
+| Debugging RTL first with full FPGA compiles | It slows feedback and hides bugs that simulation can isolate. |
+| Committing Quartus generated output | It creates stale binary/report noise and weakens reproducibility. |
+| Calling vendor tools directly in normal flow | It bypasses repo-local configuration and makes agent behavior inconsistent. |
+| Exposing standalone Quartus tool families | It splits ownership from Bazel and makes synthesis/program/stats behavior drift. |
+
+## Review Checklist
+
+| Check | Expected Answer |
+| --- | --- |
+| Is the FPGA behavior tied to a Bazel target or wrapper? | Yes. |
+| Are generated artifacts kept out of source control? | Yes. |
+| Is the selected software image explicit? | Yes, when the FPGA target embeds or reloads software. |
+| Is simulation used first where practical? | Yes, unless the issue is board-specific. |
+| Are board safety and programming assumptions documented? | Yes, under the FPGA specs. |

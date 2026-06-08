@@ -13,7 +13,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check bootstrap files
         run: |
+          test -f AGENTS.md
           test -f README.md
           test -f docs/index.html
+          test -f wiki/README.md
+          test -f wiki/src/rtl/reference/rv-pkg-reference.md
+          test -f wiki/src/rtl/reference/module-interface-map.md
           test -s README.md
           test -s docs/index.html
+          test -s wiki/src/rtl/reference/rv-pkg-reference.md
+          test -s wiki/src/rtl/reference/module-interface-map.md
