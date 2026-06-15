@@ -1,88 +1,109 @@
 # GitHub And DevOps Best Known Methodology
 
-Purpose: define the Git, GitHub, CI, and agent-workflow philosophy used by the FROG workshop.
+Purpose: define the Git, GitHub, CI, review, and handoff policy used by the FROG
+50-issue clean rebuild.
 
 ## Philosophy
 
-The workshop is designed for long-running AI agent work. DevOps structure should
-give agents context, focus, branch isolation, and clear success criteria. Issues,
-branches, PRs, CI, and reviews are not bureaucracy; they are how the project
-keeps memory and avoids uncontrolled drift.
+Issues, branches, PRs, checks, reviews, and closure comments preserve project
+memory. Every change must have bounded scope, concrete spec traceability, and
+evidence that a reviewer can use to decide whether it is complete.
 
-Every issue should define what success means. Every PR should explain which
-issue it closes and which specs it follows or updates.
+`wiki/issues/BKM-issues.md` owns the issue lifecycle and label taxonomy.
+`wiki/issues/template.md` owns the required issue body order.
 
-## Issue Driven Work
-
-| Rule | Expected Implementation |
-| --- | --- |
-| Every change has an issue | Code, wiki/specs, tools, tests, and workflow changes should trace to an issue. |
-| Issues reference specs | Issues name the relevant `wiki/` project spec paths. |
-| Success criteria are explicit | Issues state validation, expected behavior, and acceptance criteria. |
-| Scope is bounded | Issues say what is in scope and what is intentionally deferred. |
-| Agile spec evolution | Issues may create, extend, refine, correct, or validate specs as implementation evolves. |
-
-## Agent Branch Discipline
+## Issue-Driven Work
 
 | Rule | Expected Implementation |
 | --- | --- |
-| Focused branch | Each task uses a feature branch tied to the issue. |
-| No main edits | Normal agent work does not happen directly on `main`. |
-| Clean handoff | Status, validation, known gaps, and next steps stay visible in issues/specs/PRs. |
+| Exactly 50 ordered issues | Use the slots in `wiki/issues/50-issue-outline.md`; do not create a parallel rebuild stream. |
+| Every change has an issue | Code, wiki/specs, tools, tests, and workflow changes trace to one focused issue. |
+| Issues reference specs | Each issue names existing, created, or modified `wiki/` paths and any no-change rationale. |
+| Governing context is explicit | Each issue names required BKMs and repo-local skills/rules before work starts. |
+| Scope and validation are bounded | In-scope, out-of-scope, commands, expected results, artifacts, and handoff are self-contained. |
+| State is visible | Use Open, InProgress, InReview, and Closed according to the issue BKM. |
 
-This branch discipline keeps review scope clear and makes long debug loops
-recoverable.
+Label-based state is the current implementation. Full GitHub Projects
+automation is intentionally deferred; lack of a Project field does not block an
+issue whose labels and body satisfy the policy.
 
-## GitHub Flow
+## Branch Discipline
 
-| Step | Expected Behavior |
+| Rule | Expected Implementation |
 | --- | --- |
-| Issue | Select or create a scoped issue with spec references and success criteria. |
-| Branch | Create a focused branch from current `main`. |
-| Work | Update specs, implementation, tests, tools, and wiki content as needed by the issue. |
-| Validate | Run the relevant local builder, tool, or CI checks, or document why a check is blocked. |
-| PR | Open a PR that references specs and closes the issue. |
-| Review | PRs require review/approval before merge; self-approval is allowed only if repo policy permits it. |
-| CI | Native GitHub Actions checks must pass for hosted flows; optional self-hosted runners are only for licensed/local FPGA flows. |
-| Merge | Merge according to project policy while preserving useful history. |
+| Focused branch | Create one branch tied to the issue from current `main`. |
+| No normal work on `main` | Make issue changes on the focused branch. |
+| Preserve unrelated work | Do not revert user or generated changes outside the issue scope. |
+| One issue, one PR | A PR closes exactly its relevant issue unless an approved exception is documented. |
+
+## Pull Request Contract
+
+Use `.github/pull_request_template.md`. A PR is ready for review only when it:
+
+- Includes `Closes #<issue>` for exactly the relevant issue, unless an approved
+  exception is explained.
+- Names concrete governing and modified `wiki/` paths.
+- Summarizes the implementation and intentional deferrals.
+- Lists validation commands and their results.
+- Identifies committed source artifacts, ignored generated output, and retained
+  CI artifacts.
+- Records known risks, blockers, assumptions, and next-issue impacts.
+- Has no unrelated changes or generated output prohibited by repository policy.
+
+The issue moves to InReview when the PR opens. Merge requires all repository
+required checks, applicable policy checks, and required review approval. A PR
+author must not treat authorship or a green local command as review approval.
 
 ## CI And Runner Policy
 
-GitHub-native CI is the default. Hosted runners should cover checks that do not
-require local licenses, hardware, or board access. Self-hosted runners are
-optional for Quartus, Questa, FPGA programming, board access, or licensed
-flows.
+GitHub-hosted runners are the default for checks that need no local license,
+hardware, or board. Self-hosted runners are reserved for justified Quartus,
+Questa, FPGA programming, board access, or other licensed/local flows.
 
-CI should help agents by producing clear failures, logs, artifacts, and policy
-checks. A failing check should point to the broken command or policy, not hide
-the reason in opaque automation.
-
-## PR Policy Expectations
-
-| Requirement | Expected Evidence |
+| Runner Label | Meaning |
 | --- | --- |
-| Issue closure | PR body includes `Closes #<issue>` or equivalent. |
-| Spec reference | PR body names concrete `wiki/` paths. |
-| CI pass | Required GitHub checks pass before merge. |
-| Review/approval | PR receives required approval before merge. |
-| Drift handling | Behavior changes update the relevant specs in the same PR or justify no spec change. |
+| `runner:none` | Documentation or policy work with no runtime-specific validation. |
+| `runner:hosted` | Normal GitHub-hosted CI can run all required checks. |
+| `runner:self-hosted` | At least one required check needs licensed tools, hardware, or board access. |
+
+Checks must expose the failing command or policy and preserve useful logs or
+artifacts. A blocked check must be reported with the exact command, environment,
+and failure; it must not be silently treated as passing.
+
+## Merge And Closure
+
+After required checks and approval:
+
+1. Merge according to repository policy while preserving useful history.
+2. Confirm the PR linked and closed the intended issue.
+3. Add the issue closure comment required by `wiki/issues/BKM-issues.md`.
+4. Record remaining gaps, blockers, assumptions, and next-issue impacts.
+5. Apply `state:closed` and close the issue before starting the next ordered slot.
+
+The closure comment must state what went well, what was difficult, and how the
+difficulty was resolved.
 
 ## Anti-Patterns
 
 | Anti-Pattern | Why It Fails |
 | --- | --- |
 | Untracked work outside issues | Loses context for future agents. |
-| Direct `main` edits | Breaks review flow. |
-| PR without spec references | Breaks spec-driven development. |
-| CI only on self-hosted machines | Blocks normal GitHub review and Pages/statistics flows. |
-| Vague success criteria | Agents cannot know when to stop. |
+| Direct `main` edits | Breaks review flow and isolation. |
+| PR without concrete spec references | Breaks spec-driven development. |
+| PR that closes multiple unrelated issues | Hides scope and completion evidence. |
+| CI only on self-hosted machines | Blocks normal GitHub review for portable checks. |
+| Merge without required approval | Removes the independent review gate. |
+| Closure without a handoff comment | Loses implementation lessons and next-issue context. |
 
 ## Review Checklist
 
 | Check | Expected Evidence |
 | --- | --- |
-| Issue discipline | Issue has scope, success criteria, validation, and spec references. |
-| Branch discipline | Work happened on a focused issue branch. |
-| PR discipline | PR closes the issue, references specs, and passes required checks. |
-| CI discipline | Hosted CI covers normal checks; self-hosted is reserved for justified flows. |
-| Spec discipline | Specs and implementation remain aligned. |
+| Issue discipline | Body follows `wiki/issues/template.md` and metadata follows the issue BKM. |
+| Branch discipline | Work happened on one focused issue branch. |
+| PR linkage | PR includes the intended `Closes #<issue>` statement. |
+| Spec discipline | PR names concrete governing and modified `wiki/` paths. |
+| Validation | Commands, results, artifacts, and blockers are recorded. |
+| CI discipline | Hosted checks are the default; self-hosted use is justified. |
+| Review discipline | Required checks and approval complete before merge. |
+| Closure discipline | Final issue comment and state transition complete the handoff. |
