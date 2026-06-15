@@ -39,9 +39,9 @@ InProgress, InReview, and Closed so agents and humans can see what is planned,
 active, under review, and complete.
 
 The concrete end-state capability contract lives in
-`wiki/workshop/issues/final-project-capabilities.md`. Workshop issues and
-milestones should be decomposed from that file so the sequence stays focused on
-the final clean-rebuild outcome.
+`wiki/issues/final-project-capabilities.md`. Workshop issues and milestones
+should be decomposed from that file so the sequence stays focused on the final
+clean-rebuild outcome.
 
 ## Spec Hierarchy
 

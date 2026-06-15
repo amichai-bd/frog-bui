@@ -1,0 +1,88 @@
+# Root Repository Layout
+
+Purpose: canonical top-level directory contract for the FROG clean rebuild. Later
+issues must reuse these paths instead of inventing alternate names.
+
+## Top-Level Areas
+
+| Path | Role |
+| --- | --- |
+| `AGENTS.md` | Root agent contract: mission, workflow, layout reference, generated-output policy. |
+| `.agents/` | Repo-local agent skills and future agent policy files. |
+| `cfg/` | Checked-in configuration, wrappers, and CI helper inputs. |
+| `src/` | RTL, DV, software, and FPGA implementation source. |
+| `tools/` | Human/AI-facing tool entrypoints and helper scripts. |
+| `wiki/` | Product spec/wiki source tree (not a separate workshop meta-directory). |
+| `worktrees/` | Assigned agent worktree checkouts (ignored, not source). |
+| `workdir/` | Local scratch and generated working output (ignored, not source). |
+| `docs/` | GitHub Pages placeholder and future published site output. |
+
+## Configuration (`cfg/`)
+
+| Path | Role |
+| --- | --- |
+| `cfg/bin/` | Repo-local wrapper scripts and host-tool entrypoints. |
+| `cfg/ci/` | CI helper inputs and hosted-check configuration. |
+| `cfg/ip.yaml` | IP and toolchain path configuration placeholder. |
+| `cfg/memory_map.yaml` | Memory-map configuration placeholder. |
+
+## Implementation Source (`src/`)
+
+| Path | Role |
+| --- | --- |
+| `src/rtl/common/` | Shared RTL packages, macros, and utilities. |
+| `src/rtl/rv_cpu/` | CPU RTL. |
+| `src/rtl/uart_ctrl/` | UART/debug RTL. |
+| `src/rtl/ps2_keyboard/` | PS2/input RTL. |
+| `src/dv/rv_cpu/` | CPU verification environments and tests. |
+| `src/dv/uart_ctrl/` | UART/debug verification. |
+| `src/dv/ps2_keyboard/` | PS2/input verification. |
+| `src/sw/include/frog/` | Public software headers. |
+| `src/sw/runtime/` | Runtime and startup support code. |
+| `src/sw/assets/` | Software image assets such as fonts and blobs. |
+| `src/fpga/rv_cpu/de10_lite/` | DE10-Lite board project sources. |
+
+## Tools (`tools/`)
+
+| Path | Role |
+| --- | --- |
+| `tools/build/` | Python builder project and CLI implementation. |
+| `tools/ci_check/` | Bootstrap and policy checks used by CI. |
+| `tools/uart_ctrl/` | UART CLI/GUI tool implementation. |
+| `tools/wiki_creator/` | Wiki generation tool implementation. |
+| `tools/fpga/` | FPGA wrapper helpers owned by the builder flow. |
+| `tools/stats/` | Statistics collection and reporting helpers. |
+
+Quartus synthesis, full compile, MIF reload, programming, and statistics are
+builder-owned flows. Do not create standalone Quartus-named user-entrypoint tool
+families for synth, program, or stats.
+
+## Product Wiki (`wiki/`)
+
+| Path | Role |
+| --- | --- |
+| `wiki/project/` | PRD, project BKM, architecture, and root layout. |
+| `wiki/devops/` | GitHub, CI, Bazel, and runner specs. |
+| `wiki/issues/` | Issue outline, capabilities contract, and issue BKM. |
+| `wiki/src/rtl/MAS/` | RTL module architecture specs. |
+| `wiki/src/dv/tb/` | Testbench component specs. |
+| `wiki/src/dv/regression/` | Regression policy and reporting specs. |
+| `wiki/src/sw/platform-stack/` | Software platform specs. |
+| `wiki/src/fpga/de10_lite/` | Board and programming specs. |
+| `wiki/tools/` | Tool PRD/spec files. |
+
+Do not create `wiki/workshop/` in the clean-rebuild target. Workshop planning
+content lives in GitHub issues and the `wiki/issues/` product files.
+
+## Generated And Ignored Output
+
+The following are not source and must stay out of version control unless a later
+issue explicitly changes policy:
+
+- `worktrees/` and `workdir/`
+- Python builder caches and local package/build output
+- Simulator logs and waveform databases
+- Generated MIF/SOF/report artifacts
+- Quartus local databases and `output_files/`
+
+See `.gitignore` and `AGENTS.md` for the ignore policy.

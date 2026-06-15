@@ -1,0 +1,11 @@
+# IP And Toolchain Configuration Placeholder
+
+Purpose: checked-in placeholder for IP search paths, vendor tool locations, and
+other host-specific inputs. Filled by later workshop issues.
+
+version: 0
+status: placeholder
+
+tools: {}
+
+ip_search_paths: []
