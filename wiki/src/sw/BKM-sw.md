@@ -23,7 +23,7 @@ demo and test programs that use it.
 | Device APIs | MMIO, VGA, UART, buttons, LEDs, seven-segment, and scratch APIs should be thin wrappers over documented addresses and bit meanings. |
 | Display libraries | VGA text/font helpers should expose reusable primitives without hiding memory layout from tests and demos. |
 | Console/input | `printf`, `scanf`, UART console, and polling helpers should have deterministic behavior suitable for simulation. |
-| Image artifacts | ELF, disassembly/debug views, BIN, HEX, MIF, manifests, and memory images are build outputs declared by Bazel. |
+| Image artifacts | ELF, disassembly/debug views, BIN, HEX, MIF, manifests, and memory images are build outputs declared by the Python builder flow. |
 
 ## Program Specs
 
@@ -38,9 +38,9 @@ or on FPGA.
 | Pattern | Requirement |
 | --- | --- |
 | Hardware contracts are explicit | Software-visible addresses, bitfields, sections, and reset assumptions must trace to project or RTL specs. |
-| Simulation first | Software used by DV should run deterministically in Bazel simulation before depending on board behavior. |
+| Simulation first | Software used by DV should run deterministically in builder-driven simulation before depending on board behavior. |
 | Reusable libraries stay small | Common code should expose clear primitives for MMIO, display, input, and runtime behavior. |
-| Generated artifacts are not source | ELF/MIF/BIN/HEX/debug artifacts are produced by Bazel and should not be committed. |
+| Generated artifacts are not source | ELF/MIF/BIN/HEX/debug artifacts are produced by the builder and should not be committed. |
 | Specs evolve with programs | When a program exposes a missing platform contract, update the platform spec in the same issue or PR. |
 
 ## Anti-Patterns
@@ -58,5 +58,5 @@ or on FPGA.
 | --- | --- |
 | Does the software behavior trace to a spec? | Yes, through platform-stack or program specs. |
 | Are memory and MMIO assumptions documented? | Yes, in system architecture, RTL, or SW specs. |
-| Can the behavior be built through Bazel? | Yes, through declared software-image or dependent targets. |
+| Can the behavior be built through the builder? | Yes, through declared software-image or dependent targets. |
 | Is simulation coverage considered first? | Yes, unless the behavior genuinely requires FPGA hardware. |
