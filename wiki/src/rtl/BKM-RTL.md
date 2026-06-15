@@ -167,6 +167,39 @@ interface, behavior, and flop/state entry.
 | Untyped bundles | Loses intent that should be captured by packed structs/enums. |
 | Unstaged signal names | Makes pipeline timing and scoreboard/debug interpretation ambiguous. |
 
+## Governed Paths
+
+| Path | Role |
+| --- | --- |
+| `wiki/src/rtl/BKM-RTL.md` | This file: RTL philosophy, macros, naming, and MAS requirements. |
+| `wiki/src/rtl/HAS.md` | High-level RTL architecture specification. |
+| `wiki/src/rtl/MAS/` | Module architecture specs grouped by subsystem. |
+| `wiki/src/rtl/reference/` | Bootstrap reference hints for packages, macros, and interfaces. |
+| `src/rtl/common/` | Shared packages and `macros.svh`. |
+| `src/rtl/rv_cpu/` | CPU RTL implementation. |
+| `src/rtl/uart_ctrl/` | UART/debug RTL implementation. |
+| `src/rtl/ps2_keyboard/` | PS2/input RTL implementation. |
+
+Package ownership, sequential macros, pipeline stage suffixes (`_Q100H` through
+`_Q104H`), and MAS required sections are part of this BKM.
+
+## First Validation Issues
+
+| Area | Issue | Expected Outcome |
+| --- | --- | --- |
+| Minimal RTL package, macros, and compile target | 09 | `rv_pkg.sv`, `macros.svh`, and first compile path validated. |
+| CPU HAS/MAS and package contracts | 11 | HAS/MAS contracts expanded from reference hints. |
+| CPU datapath baseline | 12 | Datapath modules match MAS and naming policy. |
+| UART/debug RTL | 22 | UART subsystem MAS and implementation aligned. |
+
+## How Issues Should Reference This BKM
+
+Name `wiki/src/rtl/BKM-RTL.md` for any RTL implementation or review issue.
+Also name the concrete HAS/MAS/reference spec paths being filled or validated,
+such as `wiki/src/rtl/MAS/MAS_rv_cpu.md`. Use
+`wiki/src/rtl/reference/module-interface-map.md` and the package/macro reference
+hints before defining new module contracts.
+
 ## Review Checklist
 
 | Check | Expected Evidence |

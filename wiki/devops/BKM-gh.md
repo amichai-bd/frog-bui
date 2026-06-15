@@ -95,6 +95,37 @@ difficulty was resolved.
 | Merge without required approval | Removes the independent review gate. |
 | Closure without a handoff comment | Loses implementation lessons and next-issue context. |
 
+## Governed Paths
+
+| Path | Role |
+| --- | --- |
+| `wiki/devops/BKM-gh.md` | This file: Git, GitHub, CI, runner, PR, and closure policy. |
+| `wiki/devops/gh-ci-and-runner.md` | Hosted and self-hosted CI/runner technical contract. |
+| `.github/pull_request_template.md` | Required PR evidence structure. |
+| `.github/workflows/` | Hosted CI workflow definitions. |
+| `cfg/ci/` | CI helper inputs and hosted-check configuration. |
+| `tools/ci_check/` | Bootstrap and policy checks used by CI. |
+
+Focused branches, one-issue PRs, hosted-runner defaults, and self-hosted
+runner reservation for licensed or hardware flows are part of this BKM.
+
+## First Validation Issues
+
+| Area | Issue | Expected Outcome |
+| --- | --- | --- |
+| Issue lifecycle and PR policy | 02 | Labels, PR template, and branch discipline validated. |
+| Hosted vs self-hosted responsibilities | 07 | Runner routing and responsibility split documented. |
+| Self-hosted runner documentation and routing | 35 | Licensed/local FPGA flows routed and documented. |
+| Report retention and artifact publication | 40 | Artifact retention and publication policy validated. |
+
+## How Issues Should Reference This BKM
+
+Name `wiki/devops/BKM-gh.md` when an issue changes branch discipline, PR
+evidence, CI policy, runner labels, merge/closure expectations, or review
+gates. Also name the concrete DevOps spec or workflow file being updated,
+such as `wiki/devops/gh-ci-and-runner.md` or a workflow under
+`.github/workflows/`.
+
 ## Review Checklist
 
 | Check | Expected Evidence |

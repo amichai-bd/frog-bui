@@ -52,6 +52,42 @@ or on FPGA.
 | Host-dependent runtime behavior | Target software must run on the FROG RISC-V environment, not the host OS. |
 | Committing generated images | Build artifacts make reviews noisy and stale quickly. |
 
+## Governed Paths
+
+| Path | Role |
+| --- | --- |
+| `wiki/src/sw/BKM-sw.md` | This file: software philosophy and platform patterns. |
+| `wiki/src/sw/platform-stack/startup.md` | Reset entry, `crt0`, and early platform bring-up. |
+| `wiki/src/sw/platform-stack/linker.md` | Linker script, sections, and image placement. |
+| `wiki/src/sw/platform-stack/runtime.md` | Freestanding runtime helpers and constraints. |
+| `wiki/src/sw/platform-stack/device-apis.md` | MMIO and device wrapper contracts. |
+| `wiki/src/sw/platform-stack/display-libs.md` | VGA text/font helper contracts. |
+| `wiki/src/sw/platform-stack/console-and-input.md` | Console, UART, and input polling behavior. |
+| `wiki/src/sw/platform-stack/software-image-artifacts.md` | ELF, BIN, HEX, MIF, and manifest outputs. |
+| `wiki/src/sw/platform-stack/program-integration.md` | How programs bind to the platform stack. |
+| `wiki/src/sw/programs.md` | Demo and validation program specs. |
+| `src/sw/include/frog/` | Public software headers. |
+| `src/sw/runtime/` | Runtime and startup support code. |
+| `src/sw/assets/` | Fonts and other software image assets. |
+
+Startup, linker, runtime, device APIs, and software-image selectors are part of
+this BKM.
+
+## First Validation Issues
+
+| Area | Issue | Expected Outcome |
+| --- | --- | --- |
+| Startup, linker, runtime, and image artifacts | 19 | Platform stack baseline and image generation validated. |
+| Software platform libraries | 25 | Display, input, and console libraries aligned with specs. |
+| Demo programs | 26 | MMIO, VGA, UART, and console demo programs validated. |
+| SoC integration tests driven by software images | 28 | Software images used as DV stimulus. |
+
+## How Issues Should Reference This BKM
+
+Name `wiki/src/sw/BKM-sw.md` for platform-stack or program issues. Also name the
+concrete platform or program spec being filled, such as
+`wiki/src/sw/platform-stack/linker.md` or `wiki/src/sw/programs.md`.
+
 ## Review Checklist
 
 | Check | Expected Answer |

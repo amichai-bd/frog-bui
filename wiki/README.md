@@ -4,6 +4,12 @@ Purpose: checked-in spec scaffold and implementation hint pack for the human-led
 
 This directory is the project wiki/spec tree that the 50 issues will fill and refine. It is not a separate workshop meta-directory. Issues should update these files as code, tests, tools, CI, FPGA flow, and Pages mature.
 
+Spec ownership, agile evolution rules, and the discipline map live in
+`issues/overview.md`. Specs are intentionally skeletal at bootstrap and are
+filled or validated by later ordered issues rather than being completed upfront.
+
+Do not create `wiki/workshop/` in the clean-rebuild target.
+
 ## Top-Level Areas
 
 | Area | Purpose |
@@ -24,6 +30,8 @@ This directory is the project wiki/spec tree that the 50 issues will fill and re
 - `issues/50-issue-outline.md`
 - `issues/BKM-issues.md`
 - `issues/final-project-capabilities.md`
+- `issues/overview.md`
+- `issues/template.md`
 - `project/BKM-project.md`
 - `project/PRD.md`
 - `project/root-layout.md`
