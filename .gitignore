@@ -1,8 +1,4 @@
 workdir/
-worktrees/
-
-# Bazel local output
-bazel-*
 
 # Python builder and package output
 __pycache__/

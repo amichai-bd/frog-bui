@@ -15,17 +15,52 @@ and local output locations.
 
 Top-level source areas:
 
-- `cfg/bin/`, `cfg/ci/`, `cfg/ip.yaml`, `cfg/memory_map.yaml`
-- `.agents/skills/`
-- `src/rtl/common/`, `src/rtl/rv_cpu/`, `src/rtl/uart_ctrl/`, `src/rtl/ps2_keyboard/`
-- `src/dv/rv_cpu/`, `src/dv/uart_ctrl/`, `src/dv/ps2_keyboard/`
-- `src/sw/include/frog/`, `src/sw/runtime/`, `src/sw/assets/`
-- `src/fpga/rv_cpu/de10_lite/`
-- `tools/build/`, `tools/ci_check/`, `tools/uart_ctrl/`, `tools/wiki_creator/`,
-  `tools/fpga/`, `tools/stats/`
-- `wiki/project/`, `wiki/devops/`, `wiki/issues/`, `wiki/src/rtl/MAS/`,
-  `wiki/src/dv/tb/`, `wiki/src/dv/regression/`, `wiki/src/sw/platform-stack/`,
-  `wiki/src/fpga/de10_lite/`, `wiki/tools/`
+```text
+.
+|-- .agents/
+|   `-- skills/
+|-- cfg/
+|   |-- bin/
+|   |-- ci/
+|   |-- ip.yaml
+|   `-- memory_map.yaml
+|-- src/
+|   |-- rtl/
+|   |   |-- common/
+|   |   |-- rv_cpu/
+|   |   |-- uart_ctrl/
+|   |   `-- ps2_keyboard/
+|   |-- dv/
+|   |   |-- rv_cpu/
+|   |   |-- uart_ctrl/
+|   |   `-- ps2_keyboard/
+|   |-- sw/
+|   |   |-- include/frog/
+|   |   |-- runtime/
+|   |   `-- assets/
+|   `-- fpga/
+|       `-- rv_cpu/de10_lite/
+|-- tools/
+|   |-- build/
+|   |-- ci_check/
+|   |-- uart_ctrl/
+|   |-- wiki_creator/
+|   |-- fpga/
+|   `-- stats/
+`-- wiki/
+    |-- project/
+    |-- devops/
+    |-- issues/
+    |-- src/
+    |   |-- rtl/MAS/
+    |   |-- dv/
+    |   |   |-- tb/
+    |   |   `-- regression/
+    |   |-- sw/platform-stack/
+    |   |-- fpga/de10_lite/
+    |   `-- tools/
+    `-- tools/
+```
 
 Do not create `wiki/workshop/` in the clean-rebuild target.
 
@@ -37,9 +72,8 @@ For each issue:
 2. Read every referenced file under `wiki/`.
 3. Use the scaffold and hint files as contracts, not as permission to skip
    design, review, tests, or spec updates.
-4. Work in an assigned `worktrees/agent<n>/` checkout on a focused branch tied
-   to the issue. Do not perform normal agent work directly on the primary
-   checkout or on `main`.
+4. Work on a focused branch tied to the issue. Do not perform normal agent work
+   directly on `main`.
 5. Make one focused branch and PR for that issue.
 6. Update specs and implementation together when behavior changes.
 7. Run the issue validation commands or document the exact blocker.
@@ -61,7 +95,7 @@ for synth, program, or stats.
 
 The following are not source:
 
-- `worktrees/` and `workdir/`
+- `workdir/`
 - Python builder caches and local package/build output
 - Simulator logs and waveform databases
 - Generated MIF/SOF/report artifacts

@@ -34,13 +34,13 @@ scoreboard compares the committed architectural effects.
 | `reference-model` | Predicts architectural behavior at the right abstraction level. |
 | `checkers` | Encodes immediate, temporal, end-of-test, and consistency checks. |
 
-This structure is documented under `wiki/workshop/specs/dv/tb/` so future
+This structure is documented under `wiki/src/dv/tb/` so future
 workshop issues can add concrete implementation incrementally.
 
 ## Test Strategy
 
 DV tests should be multiple focused tests, not one monolithic run. Test classes
-are documented under `wiki/workshop/specs/dv/tests/`.
+are documented under `wiki/src/dv/tests/`.
 
 | Test Class | Expected Purpose |
 | --- | --- |
@@ -89,7 +89,7 @@ Regression levels are part of the normal DV contract.
 | `level1` | Broader directed and integration checks used for review confidence. |
 | `level2` | Longer or wider regressions used before milestone/integration confidence. |
 
-Regression policy lives under `wiki/workshop/specs/dv/regression/`. Concrete
+Regression policy lives under `wiki/src/dv/regression/`. Concrete
 test selection may evolve across workshop issues.
 
 ## Anti-Patterns

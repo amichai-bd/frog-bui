@@ -12,7 +12,7 @@ plus agent to start, validate, hand off, and close without hidden context.
 | State | Meaning |
 | --- | --- |
 | Open | Ready to start or waiting on dependencies. |
-| InProgress | Actively being worked in a focused branch/worktree. |
+| InProgress | Actively being worked in a focused branch. |
 | InReview | PR open and awaiting review/CI. |
 | Closed | Merged, validated, and commented with handoff notes. |
 
@@ -31,7 +31,7 @@ plus agent to start, validate, hand off, and close without hidden context.
 
 1. Read the issue body completely.
 2. Read every referenced file under `wiki/`.
-3. Work in an assigned `worktrees/agent<n>/` checkout on a focused branch.
+3. Work on a focused branch tied to the issue.
 4. Update specs and implementation together when behavior changes.
 5. Run issue validation or document the exact blocker.
 6. Open a PR that references specs and closes the issue.

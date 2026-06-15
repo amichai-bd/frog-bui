@@ -20,7 +20,7 @@ and `cfg/`.
 | Builder | Python `frog-build` CLI for simulation, regression, FPGA selectors, and statistics. |
 | FPGA | DE10-Lite board project with synthesis, full compile, MIF reload, and safe programming wrappers. |
 | DevOps | Hosted CI, optional self-hosted runner guidance, PR policy, artifact retention, and statistics publication. |
-| Agent workflow | `AGENTS.md`, repo-local skills, worktree isolation, and issue-driven handoffs. |
+| Agent workflow | `AGENTS.md`, repo-local skills, focused branches, and issue-driven handoffs. |
 
 ## Non-Goals At Bootstrap
 

@@ -41,7 +41,7 @@ the agent:
 | Error Detail | Example Intent |
 | --- | --- |
 | What failed | Missing tool, invalid flag, missing artifact, failed build label, unavailable UART port. |
-| Where it failed | Path, Bazel label, config file, serial port, or generated artifact. |
+| Where it failed | Path, builder target, config file, serial port, or generated artifact. |
 | Why it failed | Unsupported selector, stale build output, missing dependency, invalid state. |
 | How to recover | Build the required target, pass a supported flag, rerun with dry-run, or inspect a named log. |
 
@@ -49,14 +49,14 @@ the agent:
 
 | Tool | BKM Direction |
 | --- | --- |
-| `frog-build-sim` | Human-friendly frontend that maps supported simulation, regression, lint, FPGA, and stats forms to Bazel-owned labels and fails clearly for unsupported forms. |
+| `frog-build-sim` | Human-friendly frontend that maps supported simulation, regression, lint, FPGA, and stats forms to builder-owned actions and fails clearly for unsupported forms. |
 | `uart-cli` | Scriptable UART/debug control surface with clear commands, JSON support, dry-run where useful, and safe hardware behavior. |
 | `uart-gui` | Human-facing GUI layered on the same clear backend concepts as the CLI, not a separate hidden flow. |
 
 FPGA synthesis, full compile, MIF reload, programming, and statistics are not
-separate human-entrypoint tools. They are Bazel-owned actions selected either
-directly through `frog-bazel` labels or indirectly through `frog-build-sim`
-friendly flags.
+separate human-entrypoint tools. They are builder-owned actions selected through
+repo-local builder wrappers or indirectly through `frog-build-sim` friendly
+flags.
 
 ## Anti-Patterns
 

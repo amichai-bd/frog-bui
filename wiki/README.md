@@ -13,14 +13,13 @@ This directory is the project wiki/spec tree that the 50 issues will fill and re
 | `src/sw/` | Software BKM, platform stack, startup/linker/runtime/device/display/input/program specs. |
 | `src/fpga/` | FPGA BKM, DE10-Lite board, Quartus synthesis/full/reload/programming specs. |
 | `tools/` | Tool BKM and PRD/spec files for human/AI-facing tools. |
-| `devops/` | Bazel, GitHub flow, CI/runner, review and artifact policy. |
+| `devops/` | Builder, GitHub flow, CI/runner, review and artifact policy. |
 | `issues/` | Issue outline, capabilities contract, and issue BKM. |
 | `project/` | Product PRD, project BKM, system architecture, root layout. |
 
 ## Files
 
 - `devops/BKM-gh.md`
-- `devops/bazel-build.md`
 - `devops/gh-ci-and-runner.md`
 - `issues/50-issue-outline.md`
 - `issues/BKM-issues.md`

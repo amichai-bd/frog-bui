@@ -13,7 +13,6 @@ issues must reuse these paths instead of inventing alternate names.
 | `src/` | RTL, DV, software, and FPGA implementation source. |
 | `tools/` | Human/AI-facing tool entrypoints and helper scripts. |
 | `wiki/` | Product spec/wiki source tree (not a separate workshop meta-directory). |
-| `worktrees/` | Assigned agent worktree checkouts (ignored, not source). |
 | `workdir/` | Local scratch and generated working output (ignored, not source). |
 | `docs/` | GitHub Pages placeholder and future published site output. |
 
@@ -62,7 +61,7 @@ families for synth, program, or stats.
 | Path | Role |
 | --- | --- |
 | `wiki/project/` | PRD, project BKM, architecture, and root layout. |
-| `wiki/devops/` | GitHub, CI, Bazel, and runner specs. |
+| `wiki/devops/` | GitHub, CI, builder, and runner specs. |
 | `wiki/issues/` | Issue outline, capabilities contract, and issue BKM. |
 | `wiki/src/rtl/MAS/` | RTL module architecture specs. |
 | `wiki/src/dv/tb/` | Testbench component specs. |
@@ -79,7 +78,7 @@ content lives in GitHub issues and the `wiki/issues/` product files.
 The following are not source and must stay out of version control unless a later
 issue explicitly changes policy:
 
-- `worktrees/` and `workdir/`
+- `workdir/`
 - Python builder caches and local package/build output
 - Simulator logs and waveform databases
 - Generated MIF/SOF/report artifacts
