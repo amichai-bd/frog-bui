@@ -1,0 +1,55 @@
+---
+name: rtl-coder
+description: >-
+  Implement and review FROG SystemVerilog RTL. Use when an issue touches
+  src/rtl/ packages, modules, macros, or the HAS/MAS RTL contracts.
+---
+
+# RTL Coder
+
+## When To Use
+
+- An issue creates or extends RTL under `src/rtl/common/`, `src/rtl/rv_cpu/`,
+  `src/rtl/uart_ctrl/`, or `src/rtl/ps2_keyboard/`.
+- A module interface, pipeline stage, package type, or flop/state contract
+  changes.
+- RTL behavior changes and the matching HAS/MAS spec must change with it.
+
+## Governing BKMs And Specs
+
+Read before editing covered paths:
+
+- `wiki/src/rtl/BKM-RTL.md` — RTL philosophy, package ownership, sequential and
+  assertion macros, pipeline-stage naming, and MAS required sections.
+- `wiki/src/rtl/HAS.md` — high-level RTL architecture.
+- `wiki/src/rtl/MAS/` — the module architecture spec for the module you touch.
+- `wiki/src/rtl/reference/` — package, macro, and module-interface hints; read
+  these before defining a new module contract.
+
+## Rules
+
+1. Put shared ISA, memory-map, CSR constants, types, and functions in
+   `src/rtl/rv_cpu/rv_pkg.sv`; do not duplicate encodings locally.
+2. Implement ordinary sequential state with the macros in
+   `src/rtl/common/macros.svh` instead of ad hoc `always_ff`; document any
+   deliberate exception.
+3. Use the pipeline-stage suffixes (`_Q100H`..`_Q104H`) and `_d`/`_q` naming
+   from the BKM; do not invent new timing suffixes.
+4. Check protocol, range, X, onehot, and stability with the shared `FROG_ASSERT*`
+   macros.
+5. Preserve the committed retire/trace contract so DV does not depend on private
+   pipeline timing.
+6. Every module MAS must keep the required sections (Purpose, Interface,
+   Expected Behavior, Flops And State, Assertions, Package Dependencies, DV
+   Hooks, Known Deferrals).
+
+## Conflict Handling
+
+If this skill, `wiki/src/rtl/BKM-RTL.md`, and the issue disagree, update them
+together in the same PR or record the conflict as a blocker on the issue.
+
+## Validation Notes
+
+- Compile or lint the affected RTL target and record the command and result.
+- Update the HAS/MAS spec in the same PR as the RTL change.
+- Do not commit simulator logs, waveform databases, or other generated output.

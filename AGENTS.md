@@ -69,7 +69,8 @@ Do not create `wiki/workshop/` in the clean-rebuild target.
 For each issue:
 
 1. Read the issue body completely.
-2. Read every referenced file under `wiki/`.
+2. Read every referenced file under `wiki/`, the governing BKM, and the
+   repo-local skill that covers the paths you will touch (see Repo-Local Skills).
 3. Use the scaffold and hint files as contracts, not as permission to skip
    design, review, tests, or spec updates.
 4. Work on a focused branch tied to the issue. Do not perform normal agent work
@@ -105,6 +106,39 @@ Do not commit generated build outputs, simulator outputs, Quartus databases,
 SOF/MIF outputs, or temporary work directories unless a later issue explicitly
 changes that policy.
 
+## Validation Ladder
+
+Run the lowest applicable rung that exercises the change and record the exact
+command and result in the PR, or document the exact blocker and the evidence
+gathered instead. Do not silence or locally treat a required failure as
+passing.
+
+1. **Docs/spec** — link and path review for `wiki/`, skill, and BKM references.
+2. **Tools** — tool/CLI checks, `--help`, JSON, and dry-run paths.
+3. **RTL** — package and module compile or lint.
+4. **DV** — simulation and the named regression level.
+5. **FPGA** — builder-owned synth, compile, MIF reload, program, and stats
+   (these need `runner:self-hosted`).
+
+Hosted GitHub-hosted runners are the default; self-hosted runners are reserved
+for licensed tools, hardware, or board access per `wiki/devops/BKM-gh.md`.
+
+## Pull Request And Review Policy
+
+Follow `wiki/issues/BKM-issues.md` and `wiki/devops/BKM-gh.md`:
+
+- One focused branch and one PR per issue; a PR closes exactly its issue unless
+  an approved exception is documented.
+- Fill `.github/pull_request_template.md`: `Closes #<issue>`, concrete `wiki/`
+  paths, validation commands and results, artifact classification, and handoff.
+- Move the issue through `state:open` -> `state:in-progress` -> `state:in-review`
+  -> `state:closed` using exactly one `state:*` label at a time; open the PR when
+  entering InReview.
+- Merge requires required checks and review approval; author approval or a green
+  local command is not review approval.
+- After merge, add the closure comment (what went well, what was difficult, how
+  it was resolved, remaining handoff), then set `state:closed`.
+
 ## Important Hints
 
 - `wiki/` is the project spec tree that the workshop issues fill and refine.
@@ -122,8 +156,21 @@ changes that policy.
 
 ## Repo-Local Skills
 
-Bootstrap skills live under `.agents/skills/`. Use them when an issue names them
-explicitly:
+Bootstrap skills live under `.agents/skills/`. Each skill names the BKM files
+that govern it and instructs you to read those BKMs before editing covered
+paths. Read the matching skill and its governing BKM before touching the paths
+it owns, in addition to any skill an issue names explicitly:
 
-- `.agents/skills/wiki-spec-writer/SKILL.md`
-- `.agents/skills/python-builder-ci/SKILL.md`
+| Skill | Read Before Touching | Governing BKMs |
+| --- | --- | --- |
+| `.agents/skills/python-builder-ci/SKILL.md` | `tools/build/`, `tools/ci_check/`, `cfg/ci/`, `.github/workflows/` | `wiki/devops/BKM-gh.md`, `wiki/tools/BKM-tools.md` |
+| `.agents/skills/python-tool-coder/SKILL.md` | `tools/uart_ctrl/`, `tools/wiki_creator/`, `tools/stats/`, non-builder `tools/fpga/` | `wiki/tools/BKM-tools.md` |
+| `.agents/skills/rtl-coder/SKILL.md` | `src/rtl/` | `wiki/src/rtl/BKM-RTL.md` |
+| `.agents/skills/dv-testbench-coder/SKILL.md` | `src/dv/` | `wiki/src/dv/BKM-dv.md`, `wiki/src/dv/tb/BKM-tb.md` |
+| `.agents/skills/sw-platform-coder/SKILL.md` | `src/sw/` | `wiki/src/sw/BKM-sw.md` |
+| `.agents/skills/fpga-flow/SKILL.md` | `src/fpga/`, builder-owned `tools/fpga/` | `wiki/src/fpga/BKM-fpga.md`, `wiki/devops/BKM-gh.md` |
+| `.agents/skills/wiki-spec-writer/SKILL.md` | `wiki/` specs | the BKM for the discipline being documented |
+
+General operating rules belong in this file, not in a parallel rules tree. If a
+skill, its governing BKM, and the issue disagree, update them together in the
+same PR or record the conflict as a blocker on the issue before proceeding.

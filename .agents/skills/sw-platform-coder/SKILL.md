@@ -1,0 +1,50 @@
+---
+name: sw-platform-coder
+description: >-
+  Implement FROG platform software: headers, runtime, startup, and image
+  assets. Use when an issue touches src/sw/ or the software platform specs.
+---
+
+# Software Platform Coder
+
+## When To Use
+
+- An issue creates or extends software under `src/sw/include/frog/`,
+  `src/sw/runtime/`, or `src/sw/assets/`.
+- Startup, linker, runtime, device APIs, console/input, or display libraries
+  change.
+- A program or software image artifact contract changes.
+
+## Governing BKMs And Specs
+
+Read before editing covered paths:
+
+- `wiki/src/sw/BKM-sw.md` — software philosophy and platform-stack
+  expectations.
+- `wiki/src/sw/platform-stack/` — startup, linker, runtime, device APIs,
+  console/input, display libraries, program integration, and image artifacts.
+- `wiki/src/sw/programs.md` — program definitions.
+- `wiki/src/rtl/BKM-RTL.md` and `cfg/memory_map.yaml` — memory-map and MMIO
+  contracts the software must match.
+
+## Rules
+
+1. Keep public interfaces in `src/sw/include/frog/`; do not leak private
+   runtime details into the public API.
+2. Derive addresses and MMIO offsets from the shared memory map, not from
+   hard-coded literals.
+3. Keep startup, linker, and runtime behavior aligned with the
+   `wiki/src/sw/platform-stack/` specs.
+4. Treat generated software images and blobs as build output, not source,
+   unless a spec declares an asset as committed source.
+
+## Conflict Handling
+
+If this skill, `wiki/src/sw/BKM-sw.md`, and the issue disagree, update them
+together in the same PR or record the conflict as a blocker on the issue.
+
+## Validation Notes
+
+- Build the affected software target and record command and result, or document
+  the exact toolchain blocker.
+- Update the relevant `wiki/src/sw/` spec in the same PR as the code change.
