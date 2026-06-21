@@ -70,6 +70,15 @@ Checks must expose the failing command or policy and preserve useful logs or
 artifacts. A blocked check must be reported with the exact command, environment,
 and failure; it must not be silently treated as passing.
 
+Bootstrap and host-dependency checks run on hosted CI by default and follow the
+generic tool UX contract in `wiki/tools/BKM-tools.md`: a help flag, optional
+`-json` output, `-dry_run` for expensive flows, stable exit codes, and
+actionable error/remediation text. The host check classifies tools as
+required-now (fails hosted CI when missing) or required-later (reported with
+remediation only). Licensed-tool, board, or simulator presence is validated
+where those flows run, on `runner:self-hosted`. The host-check command and
+report contract live in `wiki/devops/python-builder.md`.
+
 ## Merge And Closure
 
 After required checks and approval:

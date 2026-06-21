@@ -23,3 +23,5 @@ jobs:
           test -s docs/index.html
           test -s wiki/src/rtl/reference/rv-pkg-reference.md
           test -s wiki/src/rtl/reference/module-interface-map.md
+      - name: Host dependency check
+        run: python3 tools/ci_check/host_check.py -host_check -tag ci
