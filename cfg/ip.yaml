@@ -1,11 +1,95 @@
-# IP And Toolchain Configuration Placeholder
+# FROG IP And Builder Configuration
+#
+# This checked-in seed defines ownership and selectors for builder-managed
+# flows. Later issues may add concrete filelists and manifests, but they should
+# extend this file instead of duplicating paths in RTL, DV, SW, or FPGA scripts.
 
-Purpose: checked-in placeholder for IP search paths, vendor tool locations, and
-other host-specific inputs. Filled by later workshop issues.
+version: 1
+status: bootstrap
 
-version: 0
-status: placeholder
+ownership:
+  owner: python-builder
+  entrypoint: cfg/bin/frog-build
+  implementation: tools/build/frog_builder.py
+  generated_root: workdir
 
-tools: {}
+artifact_policy:
+  source:
+    - cfg/ip.yaml
+    - cfg/memory_map.yaml
+    - cfg/ci/
+    - src/
+    - tools/
+    - wiki/
+  generated_ignored:
+    - workdir/build/
+    - workdir/testlogs/
+    - workdir/reports/
+    - workdir/fpga/
+    - workdir/waves/
+    - "**/*.mif"
+    - "**/*.sof"
+    - "**/output_files/"
 
-ip_search_paths: []
+tools:
+  python:
+    requirement: now
+    path_hint: PATH
+  git:
+    requirement: now
+    path_hint: PATH
+  questa:
+    requirement: later
+    path_hint: PATH
+  quartus:
+    requirement: later
+    path_hint: PATH
+  riscv_gcc:
+    requirement: later
+    path_hint: PATH
+
+ip:
+  rv_cpu:
+    rtl_roots:
+      - src/rtl/common
+      - src/rtl/rv_cpu
+    rtl_filelists:
+      - workdir/build/rv_cpu/rtl.f
+    dv_roots:
+      - src/dv/rv_cpu
+    regression_manifest_dir: wiki/src/dv/regression
+    software_image_test_dirs:
+      - src/sw/runtime
+      - src/sw/assets
+    fpga_targets:
+      de10_lite: src/fpga/rv_cpu/de10_lite
+    ci_selectors:
+      hosted:
+        - bootstrap
+        - config_qa
+      self_hosted_later:
+        - rtl_compile
+        - dv_compile
+        - software_image_sim
+        - quartus_synth
+        - quartus_full_compile
+        - mif_reload
+        - safe_program
+
+ci_selectors:
+  hosted:
+    runner_label: runner:hosted
+    targets:
+      - bootstrap
+      - host_check
+      - config_qa
+  self_hosted_later:
+    runner_label: runner:self-hosted
+    targets:
+      - rtl_compile
+      - dv_compile
+      - regression
+      - quartus_synth
+      - quartus_full_compile
+      - mif_reload
+      - safe_program
