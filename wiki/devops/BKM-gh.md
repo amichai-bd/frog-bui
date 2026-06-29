@@ -18,9 +18,10 @@ evidence that a reviewer can use to decide whether it is complete.
    and closure comments are how future agents rediscover intent. Chat and local-only
    notes are not substitutes for version-controlled evidence.
 
-2. **Every change traces to one ordered issue.** Code, wiki/specs, tools, tests,
-   workflows, and CI changes belong to a bounded issue from
-   `wiki/issues/50-issue-outline.md`. Do not create a parallel rebuild stream.
+2. **Every change traces to one focused issue.** Code, wiki/specs, tools, tests,
+   workflows, and CI changes belong to a bounded issue. For issues labeled
+   `ordered`, that issue must be the current slot from
+   `wiki/issues/50-issue-outline.md`; do not create a parallel rebuild stream.
 
 3. **Specs and BKMs are named before work starts.** Each issue lists existing,
    created, or modified `wiki/` paths, governing BKMs, required skills, and any
@@ -67,7 +68,8 @@ evidence that a reviewer can use to decide whether it is complete.
 13. **Closure completes the handoff.** After merge, add the issue closure comment
     required by `wiki/issues/BKM-issues.md`: what went well, what was difficult,
     how it was resolved, and remaining gaps or next-issue impacts. Apply
-    `state:closed` before starting the next ordered slot.
+    `state:closed` before starting the next ordered slot for issues labeled
+    `ordered`.
 
 14. **Reviewers decide completeness from evidence.** A DevOps change is reviewable
     when the issue body, PR body, checks, and specs together show bounded scope,
@@ -155,10 +157,16 @@ After required checks and approval:
 2. Confirm the PR linked and closed the intended issue.
 3. Add the issue closure comment required by `wiki/issues/BKM-issues.md`.
 4. Record remaining gaps, blockers, assumptions, and next-issue impacts.
-5. Apply `state:closed` and close the issue before starting the next ordered slot.
+5. Apply `state:closed` and close the issue before starting the next ordered
+   slot for issues labeled `ordered`.
 
 The closure comment must state what went well, what was difficult, and how the
 difficulty was resolved.
+
+For issues labeled `ordered`, do not start implementation for the next ordered
+issue until the current ordered issue's PR is merged, the closure comment is
+present, and the linked issue is closed with `state:closed`, unless the issue
+records the dependency blocker and the documented human-approved exception.
 
 ## Anti-Patterns
 
@@ -166,6 +174,8 @@ difficulty was resolved.
 | --- | --- |
 | Untracked work outside issues | Loses context for future agents. |
 | Direct `main` edits | Breaks review flow and isolation. |
+| Stacked branches without an exception | Obscures issue ownership and creates retarget/recovery work. |
+| Starting the next ordered issue before closure | Breaks ordered rebuild traceability. |
 | PR without concrete spec references | Breaks spec-driven development. |
 | PR that closes multiple unrelated issues | Hides scope and completion evidence. |
 | CI only on self-hosted machines | Blocks normal GitHub review for portable checks. |
@@ -204,4 +214,4 @@ runner reservation for licensed or hardware flows are part of this BKM.
 | Artifact discipline | Committed source artifacts are declared; ignored generated outputs and prohibited binaries are not in the PR. |
 | Review discipline | Required GitHub checks, policy checks, and review approval complete before merge. |
 | Closure discipline | Issue closure comment records outcome, difficulty, resolution, and handoff; `state:closed` is applied after merge. |
-| Ordering discipline | The prior ordered issue is closed, or the dependency exception is recorded, before the next slot starts. |
+| Ordering discipline | For issues labeled `ordered`, the prior ordered issue is closed, or the dependency exception is recorded, before the next slot starts. |
