@@ -25,6 +25,13 @@ displays, or real hardware visibility are the behavior under test.
 | Artifacts | Generated projects, reports, SOF/POF files, databases, and refreshed MIFs stay in generated or ignored locations. |
 | Human frontend | `frog-build-sim` may select FPGA synth/full/reload/program targets through friendly flags, but the selected work remains builder-owned. |
 
+Synthesis, full compile, MIF reload, programming, and board/UART validation
+require Quartus, board access, or other licensed/local environments, so every
+one of these flows runs on `runner:self-hosted`. The runner class and gating
+level for each rung are defined in the runner responsibility matrix in
+`wiki/devops/gh-ci-and-runner.md`. Hosted GitHub runners never own these
+flows, and Pages or statistics publication must not depend on them.
+
 ## Board Contracts
 
 `de10_lite/` specs describe board-visible contracts: clocks, reset, pins,

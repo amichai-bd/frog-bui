@@ -32,6 +32,55 @@ contracts live in `wiki/devops/python-builder.md` and later discipline specs.
 Self-hosted flows must be selected because of a concrete tool, license, or
 hardware requirement, not because a hosted check is inconvenient.
 
+## Validation Ladder And Runner Responsibilities
+
+The validation ladder in `AGENTS.md` groups checks into rungs from docs/spec
+work up to board access. This matrix assigns each rung a runner class and a
+gating level so hosted and self-hosted responsibilities never blur. It is the
+runner responsibility matrix referenced by `wiki/devops/BKM-gh.md` and
+`wiki/src/fpga/BKM-fpga.md`.
+
+Gating levels:
+
+- **required-pr**: must pass on every pull request and `main` push.
+- **required-code**: required for PRs that touch the rung's discipline (RTL, DV,
+  SW, or FPGA) once its builder target and a runner are available.
+- **scheduled**: runs on a schedule (for example nightly) rather than per PR.
+- **manual**: runs on `workflow_dispatch` or local invocation only.
+- **hardware-licensed-only**: runs only where licensed tools, the simulator, or
+  the board are present, never on hosted runners.
+
+| Rung | Validation Ladder Stage | Runner Class | Gating Level | Notes |
+| --- | --- | --- | --- | --- |
+| Host check | Tools | `runner:hosted` | required-pr | `python tools/build/frog_builder.py -bootstrap -tag ci`; standard-library only. |
+| Config QA | Tools | `runner:hosted` | required-pr | Validates checked-in `cfg/` inputs; no vendor tools. |
+| Wiki/spec link check | Docs/spec | `runner:hosted` | required-pr | Link and path review for `wiki/`, skills, and BKMs. |
+| RTL compile | RTL | `runner:self-hosted` | required-code, hardware-licensed-only | Package/module compile or lint via licensed simulator; scheduled/manual until a runner is registered. |
+| DV compile | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Testbench elaboration via licensed simulator. |
+| Smoke test | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Fast functional gate for RTL/DV/SW PRs. |
+| Level0 regression | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Per-PR regression once the simulator runner exists. |
+| Level1 regression | DV | `runner:self-hosted` | scheduled, hardware-licensed-only | Broader nightly/pre-merge regression. |
+| Level2 regression | DV | `runner:self-hosted` | scheduled, hardware-licensed-only | Full regression; scheduled or manual. |
+| Quartus synthesis | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Builder-owned analysis/synthesis on a licensed Quartus host. |
+| Full FPGA compile | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Produces the SOF from the pin-assigned board project. |
+| MIF reload | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Software-image refresh through the declared reload path. |
+| Safe programming | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Board programming via builder/wrapper targets only. |
+| Board/UART validation | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Requires physical board and UART access. |
+
+Rules that follow from this matrix:
+
+- Hosted rungs (host check, config QA, wiki/spec link check) are the only checks
+  required for normal pull requests, so a PR that touches no licensed/hardware
+  discipline never depends on a `runner:self-hosted` label.
+- Every rung that needs the simulator, Quartus, or the board is
+  `runner:self-hosted`. Hosted workflow definitions must not request a
+  self-hosted runner for portable work, and Pages and statistics publication
+  must not depend on any local hardware rung.
+- Self-hosted rungs may run as `required-code`, `scheduled`, or `manual`, but
+  they remain `hardware-licensed-only` and are gated behind a registered
+  runner; until one exists they are documented as manual/scheduled rather than
+  blocking hosted PRs.
+
 ## Interfaces And Artifacts
 
 | Path or signal | Role |
@@ -50,6 +99,9 @@ help review a failure or result.
 ## Behavior
 
 - PR and `main` push workflows run hosted bootstrap checks.
+- GitHub Pages publishing, statistics reporting, wiki/spec link checks, policy
+  checks, and common CI run on `runner:hosted` and must not depend on a local
+  simulator, Quartus install, or board.
 - Hosted checks must fail with deterministic command output and actionable
   remediation.
 - Required-later tools may be reported as optional in hosted bootstrap checks.
