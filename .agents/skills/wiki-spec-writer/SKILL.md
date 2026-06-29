@@ -13,6 +13,22 @@ description: >-
 - Behavior changes need matching spec updates in the same PR.
 - A new directory or subsystem needs an ownership note or placeholder spec.
 
+## Governing BKMs And Specs
+
+Read the BKM that governs the discipline you are documenting before editing its
+specs:
+
+- `wiki/issues/BKM-issues.md` — issue lifecycle, labels, and backlog policy.
+- `wiki/devops/BKM-gh.md` — DevOps, CI, and runner policy.
+- `wiki/src/rtl/BKM-RTL.md` — RTL philosophy and coding style.
+- `wiki/src/rtl/MAS/BKM-MAS.md` — MAS authoring methodology and required module
+  sections.
+- `wiki/src/dv/BKM-dv.md` and `wiki/src/dv/tb/BKM-tb.md` — DV and testbench.
+- `wiki/src/sw/BKM-sw.md` — software platform.
+- `wiki/src/fpga/BKM-fpga.md` — FPGA flows.
+- `wiki/tools/BKM-tools.md` — tools.
+- `wiki/project/root-layout.md` — canonical paths for every spec.
+
 ## Rules
 
 1. Read the governing BKM for the discipline before editing specs.
@@ -28,6 +44,11 @@ description: >-
 - Interfaces, artifacts, or commands are named concretely.
 - Validation or acceptance criteria are present when behavior is claimed.
 - Cross-links to related BKMs and MAS/HAS files are included.
+
+## Conflict Handling
+
+If this skill, the governing BKM, and the issue disagree, update them together
+in the same PR or record the conflict as a blocker on the issue.
 
 ## Output Expectations
 
