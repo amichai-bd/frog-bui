@@ -68,13 +68,13 @@ blocker and the evidence gathered instead.
 
 ## Canonical Issue Workflow
 
-This file is the canonical source for issue-by-issue execution policy. `AGENTS.md`,
+This file is the canonical source for ordered issue execution policy. `AGENTS.md`,
 `README.md`, and repo-local skills should point here instead of duplicating the
 full workflow. The issue and PR templates may carry enforcement copies of the
 checklist below; when policy changes, update this BKM first and then update
 those template copies in the same PR.
 
-Every issue follows this mandatory sequence:
+Every issue labeled `ordered` follows this mandatory sequence:
 
 ```text
 Align -> Issue -> Branch -> Code + Spec -> Test -> Commit -> Push ->
@@ -109,7 +109,7 @@ contain equivalent evidence:
 - [ ] PR was merged only after required checks and review approval.
 - [ ] Closure comment was added: what went well, what was difficult, how it was resolved, and handoff.
 - [ ] Linked issue was closed and labeled `state:closed`.
-- [ ] Next issue was not started before the PR was merged, closure comment was present, and linked issue was closed with `state:closed`, unless a documented human-approved exception exists.
+- [ ] For issues labeled `ordered`, the next ordered issue was not started before the PR was merged, closure comment was present, and linked issue was closed with `state:closed`, unless a documented human-approved exception exists.
 
 ## Agent Workflow Per Issue
 
@@ -153,7 +153,7 @@ Before closure, comment on the issue with concise answers to:
 | Work without an ordered issue | Loses rebuild traceability. |
 | Direct edits on `main` | Breaks review and isolation. |
 | Parallel issue work without an exception | Mixes scope and makes review/closure ambiguous. |
-| Starting the next issue before merge and closure | Breaks the ordered rebuild contract. |
+| Starting the next ordered issue before merge and closure | Breaks the ordered rebuild contract. |
 | Vague or implicit validation | Prevents a reviewer from deciding whether the issue is complete. |
 | Labels as the only source of scope | Labels cannot replace a self-contained issue body. |
 | Closing without the handoff comment | Future agents lose implementation context. |
@@ -187,7 +187,7 @@ whole workflow in the issue body.
 | Metadata | State, milestone, discipline, runner, and blocker metadata follow this policy. |
 | Scope | In-scope and out-of-scope boundaries were honored. |
 | Branch | One focused branch was used. |
-| Ordering | No next issue was started before merge, closure comment, and issue closure, unless an exception is documented. |
+| Ordering | For issues labeled `ordered`, no next ordered issue was started before merge, closure comment, and issue closure, unless an exception is documented. |
 | Validation | Commands and results are recorded, or the exact blocker is documented. |
 | Spec trace | Issue and PR name concrete `wiki/` and BKM paths. |
 | Review | Required checks and approval completed before merge. |

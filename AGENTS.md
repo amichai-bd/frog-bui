@@ -86,9 +86,10 @@ For each issue:
 8. Open a PR that references concrete `wiki/` paths and closes the issue.
 9. Before closing, comment on the issue with what went well, what was difficult,
    and how it was resolved.
-10. Do not start the next issue until the PR is merged, the closure comment is
-    present, and the linked issue is closed with `state:closed`, unless the
-    issue records a documented human-approved exception or blocker.
+10. For issues labeled `ordered`, do not start the next ordered issue until the
+    PR is merged, the closure comment is present, and the linked issue is closed
+    with `state:closed`, unless the issue records a documented human-approved
+    exception or blocker.
 
 Issue lifecycle, labels, and PR policy are expanded in later issues. Until then,
 follow `wiki/issues/BKM-issues.md` and `wiki/devops/BKM-gh.md`.

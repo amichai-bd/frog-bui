@@ -35,7 +35,7 @@ Closes #<issue>
 ## Checklist
 
 - [ ] Align step was completed before implementation.
-- [ ] Prior ordered issue is closed, or a documented exception/blocker exists.
+- [ ] For issues labeled `ordered`, the prior ordered issue is closed, or a documented exception/blocker exists.
 - [ ] Work happened on one focused issue branch.
 - [ ] `AGENTS.md`, referenced specs, governing BKMs, and required skills were read.
 - [ ] Current open PRs/issues were checked for conflicts or mixed-scope work.
@@ -48,4 +48,4 @@ Closes #<issue>
 - [ ] Required review approval will be obtained before merge.
 - [ ] Review comments will be addressed before merge.
 - [ ] The issue will receive the required closure comment after merge with outcome, difficulty, resolution, and handoff.
-- [ ] The next issue will not start until this PR is merged, the closure comment is present, and the linked issue is closed with `state:closed`, unless a documented human-approved exception exists.
+- [ ] For issues labeled `ordered`, the next ordered issue will not start until this PR is merged, the closure comment is present, and the linked issue is closed with `state:closed`, unless a documented human-approved exception exists.

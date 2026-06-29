@@ -65,7 +65,7 @@ remove instructional text before publishing the issue.
 - [ ] PR was merged only after required checks and review approval.
 - [ ] Closure comment was added with outcome, difficulty, resolution, and handoff.
 - [ ] Linked issue was closed and labeled `state:closed`.
-- [ ] Next issue was not started before the PR was merged, closure comment was present, and linked issue was closed with `state:closed`, unless a documented human-approved exception exists.
+- [ ] For issues labeled `ordered`, the next ordered issue was not started before the PR was merged, closure comment was present, and linked issue was closed with `state:closed`, unless a documented human-approved exception exists.
 
 ## Generated Artifacts
 

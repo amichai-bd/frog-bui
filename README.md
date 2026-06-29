@@ -20,9 +20,9 @@ together instead of waiting for a waterfall handoff.
    dependencies, required BKMs/skills, and any conflict with current open work.
 6. Create one branch for that issue.
 7. Use AI to help read the issue, update specs/source/tests, and run validation.
-8. Open a PR, wait for CI/review, merge, add the closure comment, close the
-   issue with `state:closed`, and only then move to the next issue unless a
-   documented human-approved exception exists.
+8. Open a PR, wait for CI/review, merge, add the closure comment, and close the
+   issue with `state:closed`. For issues labeled `ordered`, only then move to
+   the next ordered issue unless a documented human-approved exception exists.
 
 The canonical workflow and copyable issue checklist live in
 `wiki/issues/BKM-issues.md`.
