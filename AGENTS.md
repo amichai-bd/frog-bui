@@ -130,7 +130,9 @@ passing.
    (these need `runner:self-hosted`).
 
 Hosted GitHub-hosted runners are the default; self-hosted runners are reserved
-for licensed tools, hardware, or board access per `wiki/devops/BKM-gh.md`.
+for licensed tools, hardware, or board access per `wiki/devops/BKM-gh.md`. The
+runner responsibility matrix in `wiki/devops/gh-ci-and-runner.md` maps each rung
+to its runner class and gating level.
 
 ## Pull Request And Review Policy
 
