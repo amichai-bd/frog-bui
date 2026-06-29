@@ -14,10 +14,18 @@ together instead of waiting for a waterfall handoff.
 1. Clone the repo.
 2. Open the GitHub Issues tab.
 3. Start with the lowest-numbered open issue.
-4. Read `AGENTS.md` and the referenced wiki/spec files for that issue.
-5. Create a branch for that issue.
-6. Use AI to help read the issue, update specs/source/tests, and run validation.
-7. Open a PR, wait for CI/review, merge, comment on the issue, and close it.
+4. Read `AGENTS.md`, `wiki/issues/BKM-issues.md`, and the referenced wiki/spec
+   files for that issue.
+5. Complete the Align step from `wiki/issues/BKM-issues.md`: confirm scope,
+   dependencies, required BKMs/skills, and any conflict with current open work.
+6. Create one branch for that issue.
+7. Use AI to help read the issue, update specs/source/tests, and run validation.
+8. Open a PR, wait for CI/review, merge, add the closure comment, and close the
+   issue with `state:closed`. For issues labeled `ordered`, only then move to
+   the next ordered issue unless a documented human-approved exception exists.
+
+The canonical workflow and copyable issue checklist live in
+`wiki/issues/BKM-issues.md`.
 
 ## Scaffold And Hints
 

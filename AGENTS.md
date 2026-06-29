@@ -66,6 +66,11 @@ Do not create `wiki/workshop/` in the clean-rebuild target.
 
 ## Agent Workflow
 
+Before starting any issue, re-read this section and
+`wiki/issues/BKM-issues.md`. The canonical issue execution workflow and
+copyable checklist live in `wiki/issues/BKM-issues.md`; do not rely on memory or
+chat history.
+
 For each issue:
 
 1. Read the issue body completely.
@@ -73,14 +78,18 @@ For each issue:
    repo-local skill that covers the paths you will touch (see Repo-Local Skills).
 3. Use the scaffold and hint files as contracts, not as permission to skip
    design, review, tests, or spec updates.
-4. Work on a focused branch tied to the issue. Do not perform normal agent work
-   directly on `main`.
+4. Work on one focused branch tied to the issue. Do not perform normal agent
+   work directly on `main`.
 5. Make one focused branch and PR for that issue.
 6. Update specs and implementation together when behavior changes.
 7. Run the issue validation commands or document the exact blocker.
 8. Open a PR that references concrete `wiki/` paths and closes the issue.
 9. Before closing, comment on the issue with what went well, what was difficult,
    and how it was resolved.
+10. For issues labeled `ordered`, do not start the next ordered issue until the
+    PR is merged, the closure comment is present, and the linked issue is closed
+    with `state:closed`, unless the issue records a documented human-approved
+    exception or blocker.
 
 Issue lifecycle, labels, and PR policy are expanded in later issues. Until then,
 follow `wiki/issues/BKM-issues.md` and `wiki/devops/BKM-gh.md`.
