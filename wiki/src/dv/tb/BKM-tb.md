@@ -83,14 +83,6 @@ hard-code regression policy.
 | `wiki/src/dv/tb/trace-and-logging.md` | Trace and logging expectations for debuggability. |
 | `wiki/src/dv/tb/interfaces.md` | Interface and transaction contracts. |
 
-## First Validation Issues
-
-| Area | Issue | Expected Outcome |
-| --- | --- | --- |
-| Lightweight TB environment components | 16 | Core TB component roles implemented and documented. |
-| RV32I reference model and retire comparison | 17 | Retirement tracker, reference model, and scoreboard path validated. |
-| CPU tests | 15, 18 | CPU architectural tests use the committed-instruction comparison flow. |
-
 ## How Issues Should Reference This BKM
 
 Name `wiki/src/dv/tb/BKM-tb.md` when an issue creates or changes TB component

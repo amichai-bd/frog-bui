@@ -108,7 +108,6 @@ changes that policy.
 ## Important Hints
 
 - `wiki/` is the project spec tree that the workshop issues fill and refine.
-- `wiki/issues/overview.md` defines spec ownership and the discipline BKM map.
 - `wiki/issues/50-issue-outline.md` and
   `wiki/issues/final-project-capabilities.md` anchor the ordered rebuild plan.
 - `wiki/src/rtl/reference/rv-pkg-reference.md` is the strongest hint for the

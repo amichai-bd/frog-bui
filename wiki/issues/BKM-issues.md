@@ -116,7 +116,6 @@ Before closure, comment on the issue with concise answers to:
 
 | Path | Role |
 | --- | --- |
-| `wiki/issues/overview.md` | Spec ownership model and discipline map. |
 | `wiki/issues/50-issue-outline.md` | Exactly 50 ordered issue slots. |
 | `wiki/issues/final-project-capabilities.md` | End-state capability contract. |
 | `wiki/issues/template.md` | Required issue body structure. |
@@ -124,14 +123,6 @@ Before closure, comment on the issue with concise answers to:
 
 Do not create `wiki/workshop/` in the clean-rebuild target. Workshop planning
 belongs in GitHub issues and the `wiki/issues/` product files above.
-
-## First Validation Issues
-
-| Area | Issue | Expected Outcome |
-| --- | --- | --- |
-| Issue lifecycle and labels | 02 | Labels, template, PR policy, and state flow validated. |
-| Issue import and workflow audit | 44 | Imported bodies, labels, and workshop page behavior reviewed. |
-| Planning gap audit | 43 | Detailed issue bodies and planning gaps closed before v1.0. |
 
 ## How Issues Should Reference This BKM
 

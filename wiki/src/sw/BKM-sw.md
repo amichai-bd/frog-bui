@@ -73,15 +73,6 @@ or on FPGA.
 Startup, linker, runtime, device APIs, and software-image selectors are part of
 this BKM.
 
-## First Validation Issues
-
-| Area | Issue | Expected Outcome |
-| --- | --- | --- |
-| Startup, linker, runtime, and image artifacts | 19 | Platform stack baseline and image generation validated. |
-| Software platform libraries | 25 | Display, input, and console libraries aligned with specs. |
-| Demo programs | 26 | MMIO, VGA, UART, and console demo programs validated. |
-| SoC integration tests driven by software images | 28 | Software images used as DV stimulus. |
-
 ## How Issues Should Reference This BKM
 
 Name `wiki/src/sw/BKM-sw.md` for platform-stack or program issues. Also name the

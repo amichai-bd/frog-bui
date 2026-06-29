@@ -177,15 +177,6 @@ difficulty was resolved.
 Focused branches, one-issue PRs, hosted-runner defaults, and self-hosted
 runner reservation for licensed or hardware flows are part of this BKM.
 
-## First Validation Issues
-
-| Area | Issue | Expected Outcome |
-| --- | --- | --- |
-| Issue lifecycle and PR policy | 02 | Labels, PR template, and branch discipline validated. |
-| Hosted vs self-hosted responsibilities | 07 | Runner routing and responsibility split documented. |
-| Self-hosted runner documentation and routing | 35 | Licensed/local FPGA flows routed and documented. |
-| Report retention and artifact publication | 40 | Artifact retention and publication policy validated. |
-
 ## Review Checklist
 
 | Check | Expected Evidence |

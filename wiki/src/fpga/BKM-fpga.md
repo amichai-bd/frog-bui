@@ -71,16 +71,6 @@ board and the assumptions that RTL, software, tools, and CI rely on.
 Generated MIF/SOF/report safety, builder-owned Quartus flows, and explicit
 software-image selection are part of this BKM.
 
-## First Validation Issues
-
-| Area | Issue | Expected Outcome |
-| --- | --- | --- |
-| DE10-Lite board project and pin contracts | 31 | Board project, pins, clocks, and reset validated. |
-| Quartus synthesis and full compile targets | 32 | Builder-owned synth/full compile path validated. |
-| MIF reload and software image selector | 33 | Software-only FPGA iteration path validated. |
-| Safe FPGA programming wrapper | 34 | Programming wrapper and artifact checks validated. |
-| FPGA demo validation | 47 | Board-visible behavior validated on hardware. |
-
 ## How Issues Should Reference This BKM
 
 Name `wiki/src/fpga/BKM-fpga.md` for board, Quartus, programming, or artifact

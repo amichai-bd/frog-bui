@@ -88,15 +88,6 @@ flags.
 CLI JSON output, dry-run behavior, actionable errors, and builder-owned routing
 are part of this BKM.
 
-## First Validation Issues
-
-| Area | Issue | Expected Outcome |
-| --- | --- | --- |
-| Python builder project bootstrap | 06 | Builder package bootstrap and first commands validated. |
-| UART CLI protocol and JSON/dry-run behavior | 23 | UART CLI contract implemented and documented. |
-| `frog-build` Python builder CLI | 29 | Human-friendly selectors map to builder-owned actions. |
-| Tool UX and error validation | 46 | CLI, JSON, dry-run, and error behavior audited. |
-
 ## How Issues Should Reference This BKM
 
 Name `wiki/tools/BKM-tools.md` when an issue changes tool philosophy or shared

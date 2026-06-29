@@ -118,16 +118,6 @@ test selection may evolve across workshop issues.
 Non-UVM UVM-like structure, committed-instruction comparison, and regression
 levels are part of this BKM.
 
-## First Validation Issues
-
-| Area | Issue | Expected Outcome |
-| --- | --- | --- |
-| First DV/SW smoke path | 10 | Builder-driven smoke simulation path exists. |
-| Lightweight TB environment components | 16 | Env/agent/driver/monitor/scoreboard skeleton validated. |
-| RV32I reference model and retire comparison | 17 | Committed-instruction scoreboard path validated. |
-| Level0 and level1 regression manifests | 18 | Regression level policy exercised in CI or local flow. |
-| Level2 regression and CI gating | 39 | Broader regression policy and gating validated. |
-
 ## How Issues Should Reference This BKM
 
 Name `wiki/src/dv/BKM-dv.md` for verification-plan, test, regression, or

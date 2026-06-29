@@ -97,17 +97,7 @@ canonical in `wiki/project/root-layout.md`.
 | `wiki/project/system-architecture.md` | System architecture, memory map, and cross-discipline structure. |
 | `wiki/project/root-layout.md` | Canonical top-level repository path contract. |
 | `wiki/project/BKM-project.md` | This file: project-wide spec philosophy and ownership. |
-| `wiki/issues/overview.md` | Spec ownership model across disciplines. |
 | `wiki/README.md` | Scaffold index for the product wiki tree. |
-
-## First Validation Issues
-
-| Area | Issue | Expected Outcome |
-| --- | --- | --- |
-| Root layout and agent contract | 01 | `root-layout.md`, `AGENTS.md`, and scaffold directories validated. |
-| Wiki seed and BKMs | 03 | Spec ownership model and discipline BKMs seeded. |
-| Wiki landing and generator requirements | 08 | Product wiki landing and `wiki-creator` requirements defined. |
-| Wiki presentation polish | 45 | Landing page, navigation, and spec presentation validated. |
 
 ## How Issues Should Reference This BKM
 
