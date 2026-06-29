@@ -28,7 +28,9 @@ evidence that a reviewer can use to decide whether it is complete.
    policy changes.
 
 4. **Work happens on focused branches.** Create one branch from current `main`
-   per issue. Normal agent work does not land directly on `main`.
+   per issue. Create a worktree only when the active issue, human operator, or
+   recovery plan explicitly requires one. Normal agent work does not land
+   directly on `main`.
 
 5. **One issue, one PR.** A PR closes exactly the relevant issue unless an approved
    exception is documented in the PR body. Do not bundle unrelated issues to save
@@ -100,6 +102,7 @@ issue whose labels and body satisfy the policy.
 | Rule | Expected Implementation |
 | --- | --- |
 | Focused branch | Create one branch tied to the issue from current `main`. |
+| Worktree by exception | Create a Git worktree only when the issue, human operator, or recovery plan explicitly requires one. |
 | No normal work on `main` | Make issue changes on the focused branch. |
 | Preserve unrelated work | Do not revert user or generated changes outside the issue scope. |
 | One issue, one PR | A PR closes exactly its relevant issue unless an approved exception is documented. |
@@ -160,12 +163,19 @@ After required checks and approval:
 The closure comment must state what went well, what was difficult, and how the
 difficulty was resolved.
 
+Do not start implementation for the next issue until the current issue's PR is
+merged, the closure comment is present, and the linked issue is closed with
+`state:closed`, unless the issue records the dependency blocker and the
+documented human-approved exception.
+
 ## Anti-Patterns
 
 | Anti-Pattern | Why It Fails |
 | --- | --- |
 | Untracked work outside issues | Loses context for future agents. |
 | Direct `main` edits | Breaks review flow and isolation. |
+| Stacked branches without an exception | Obscures issue ownership and creates retarget/recovery work. |
+| Starting next issue before closure | Breaks ordered rebuild traceability. |
 | PR without concrete spec references | Breaks spec-driven development. |
 | PR that closes multiple unrelated issues | Hides scope and completion evidence. |
 | CI only on self-hosted machines | Blocks normal GitHub review for portable checks. |

@@ -66,14 +66,64 @@ rationale, governing BKM paths, and required repo-local skill or rule paths.
 Validation commands must be concrete. If a command cannot run, record the exact
 blocker and the evidence gathered instead.
 
+## Canonical Issue Workflow
+
+This file is the canonical source for issue-by-issue execution policy. `AGENTS.md`,
+`README.md`, and repo-local skills should point here instead of duplicating the
+full workflow. The issue and PR templates may carry enforcement copies of the
+checklist below; when policy changes, update this BKM first and then update
+those template copies in the same PR.
+
+Every issue follows this mandatory sequence:
+
+```text
+Align -> Issue -> Branch/Worktree -> Code + Spec -> Test -> Commit -> Push ->
+PR -> CI -> Code Review -> Merge -> Closure Comment -> Close Issue -> Next Issue
+```
+
+Worktree policy is deliberately explicit because earlier issue bodies and
+comments used mixed language. A focused issue branch is always required. A
+separate Git worktree is required only when the active issue, human operator, or
+recovery plan explicitly asks for one; otherwise use the current checkout on the
+focused branch. Do not create parallel issue branches or worktrees for normal
+ordered work.
+
+The Align step means confirming the active issue scope, prior-issue/dependency
+status, required BKMs and skills, branch/worktree needs, validation expectations,
+and any conflict with current open issues, PRs, branches, or local changes before
+implementation starts.
+
+### Mandatory Issue Checklist
+
+Copy this checklist into the issue or PR when an issue body does not already
+contain equivalent evidence:
+
+- [ ] Align step completed: issue scope, dependencies, and out-of-scope work are confirmed.
+- [ ] Prior ordered issue is closed, or a documented exception/blocker exists.
+- [ ] Dedicated issue branch exists; worktree created if explicitly required.
+- [ ] `AGENTS.md`, referenced specs, governing BKMs, and required skills were read.
+- [ ] Current open PRs/issues were checked for conflicts or mixed-scope work.
+- [ ] Code changes are complete and limited to this issue.
+- [ ] Spec/docs changes are complete, or a no-change rationale is recorded.
+- [ ] Relevant tests/checks were run, or exact blockers are documented.
+- [ ] Diff was reviewed for unrelated changes and generated outputs.
+- [ ] PR was opened or updated with `Closes #<issue>` and concrete `wiki/` paths.
+- [ ] CI passed, or failure/blocker is documented with evidence.
+- [ ] Review comments were addressed.
+- [ ] PR was merged only after required checks and review approval.
+- [ ] Closure comment was added: what went well, what was difficult, how it was resolved, and handoff.
+- [ ] Linked issue was closed and labeled `state:closed`.
+- [ ] Next issue was not started before the PR was merged, closure comment was present, and linked issue was closed with `state:closed`, unless a documented human-approved exception exists.
+
 ## Agent Workflow Per Issue
 
 1. Read the issue body, every referenced `wiki/` file, governing BKM, and
    required skill completely.
 2. Confirm the prior ordered issue is closed and set the current issue to
    InProgress.
-3. Create one focused branch tied to the issue; do not perform normal work on
-   `main`.
+3. Create one focused branch tied to the issue; create a Git worktree only when
+   the issue, human operator, or recovery plan explicitly requires one. Do not
+   perform normal work on `main`.
 4. Update specs and implementation together when behavior changes.
 5. Run the issue validation commands and record relevant generated artifacts as
    source, ignored local output, or CI artifacts.
@@ -107,6 +157,8 @@ Before closure, comment on the issue with concise answers to:
 | --- | --- |
 | Work without an ordered issue | Loses rebuild traceability. |
 | Direct edits on `main` | Breaks review and isolation. |
+| Parallel issue work without an exception | Mixes scope and makes review/closure ambiguous. |
+| Starting the next issue before merge and closure | Breaks the ordered rebuild contract. |
 | Vague or implicit validation | Prevents a reviewer from deciding whether the issue is complete. |
 | Labels as the only source of scope | Labels cannot replace a self-contained issue body. |
 | Closing without the handoff comment | Future agents lose implementation context. |
@@ -139,6 +191,8 @@ whole workflow in the issue body.
 | Body | All template sections are present in the required order. |
 | Metadata | State, milestone, discipline, runner, and blocker metadata follow this policy. |
 | Scope | In-scope and out-of-scope boundaries were honored. |
+| Branch/worktree | One focused branch was used; a worktree was used only if explicitly required. |
+| Ordering | No next issue was started before merge, closure comment, and issue closure, unless an exception is documented. |
 | Validation | Commands and results are recorded, or the exact blocker is documented. |
 | Spec trace | Issue and PR name concrete `wiki/` and BKM paths. |
 | Review | Required checks and approval completed before merge. |

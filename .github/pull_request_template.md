@@ -34,6 +34,11 @@ Closes #<issue>
 
 ## Checklist
 
+- [ ] Align step was completed before implementation.
+- [ ] Prior ordered issue is closed, or a documented exception/blocker exists.
+- [ ] Work happened on one focused issue branch; a worktree was used only if explicitly required.
+- [ ] `AGENTS.md`, referenced specs, governing BKMs, and required skills were read.
+- [ ] Current open PRs/issues were checked for conflicts or mixed-scope work.
 - [ ] This PR is focused on the linked issue.
 - [ ] Concrete `wiki/` paths are named above.
 - [ ] Specs and implementation are aligned, or the no-change rationale is valid.
@@ -41,4 +46,6 @@ Closes #<issue>
 - [ ] Prohibited generated outputs are not committed.
 - [ ] Required CI and policy checks pass.
 - [ ] Required review approval will be obtained before merge.
-- [ ] The issue will receive the required closure comment after merge.
+- [ ] Review comments will be addressed before merge.
+- [ ] The issue will receive the required closure comment after merge with outcome, difficulty, resolution, and handoff.
+- [ ] The next issue will not start until this PR is merged, the closure comment is present, and the linked issue is closed with `state:closed`, unless a documented human-approved exception exists.

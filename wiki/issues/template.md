@@ -48,6 +48,25 @@ remove instructional text before publishing the issue.
 - [ ] Required CI/policy checks pass.
 - [ ] Required review approval is recorded before merge.
 
+## Mandatory Workflow Checklist
+
+- [ ] Align step completed: issue scope, dependencies, and out-of-scope work are confirmed.
+- [ ] Prior ordered issue is closed, or a documented exception/blocker exists.
+- [ ] Dedicated issue branch exists; worktree created if explicitly required.
+- [ ] `AGENTS.md`, referenced specs, governing BKMs, and required skills were read.
+- [ ] Current open PRs/issues were checked for conflicts or mixed-scope work.
+- [ ] Code changes are complete and limited to this issue.
+- [ ] Spec/docs changes are complete, or a no-change rationale is recorded.
+- [ ] Relevant tests/checks were run, or exact blockers are documented.
+- [ ] Diff was reviewed for unrelated changes and generated outputs.
+- [ ] PR was opened or updated with `Closes #<issue>` and concrete `wiki/` paths.
+- [ ] CI passed, or failure/blocker is documented with evidence.
+- [ ] Review comments were addressed.
+- [ ] PR was merged only after required checks and review approval.
+- [ ] Closure comment was added with outcome, difficulty, resolution, and handoff.
+- [ ] Linked issue was closed and labeled `state:closed`.
+- [ ] Next issue was not started before the PR was merged, closure comment was present, and linked issue was closed with `state:closed`, unless a documented human-approved exception exists.
+
 ## Generated Artifacts
 
 - Source artifacts to commit: `<paths or none>`
