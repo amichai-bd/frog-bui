@@ -44,19 +44,6 @@ Direct `always_ff` is acceptable only when the behavior is deliberately outside
 the normal macro contract, such as vendor primitives, CDC synchronizers,
 special memory inference, or another documented exception.
 
-Every MAS file that owns RTL must state the flop/state contract for the module.
-Do not leave state implicit in source code. For each module, identify:
-
-- registered outputs and internal `_q` state
-- next-state `_d` signals
-- reset value and reset domain
-- enable/stall/flush behavior
-- which macro pattern implements each ordinary flop
-- any direct `always_ff` exception and why it is not a normal macro case
-
-Reviewers should be able to read the MAS and know which state is expected to
-exist before reading the SystemVerilog implementation.
-
 ## Macro And Assertion Policy
 
 `src/rtl/common/macros.svh` owns common include guards, sequential macros, and
@@ -90,14 +77,21 @@ RTL names should make timing and ownership obvious.
 | `_Q103H` | Memory access stage signals, such as `ma_ctrl_Q103H` and `cpu_addr_Q103H`. |
 | `_Q104H` | Writeback/retirement stage signals, such as `wb_ctrl_Q104H` and `retire_Q104H`. |
 
-Do not invent new timing suffixes when an existing pipeline stage convention
-applies. If the pipeline changes, update the HAS/MAS specs and affected code
-together.
+The stage suffix advances when a signal is registered through a pipeline stage.
+For example:
 
-Pipeline suffixes are required at module boundaries once the pipeline stage is
-known. A signal that crosses a stage boundary should carry the destination
-stage suffix unless the interface is explicitly unstaged, such as a static
-configuration, reset, clock, or asynchronous external pin. Examples:
+```text
+DFF(signal_Q102H, signal_Q101H, clk)
+```
+
+The flop input `signal_Q101H` is a decode-stage value; after one flop its output
+is the same logical signal one stage later, so it is named `signal_Q102H` at the
+execute stage. The suffix tracks the stage where the value is valid. Reusing the
+existing stage names instead of inventing new suffixes keeps timing and
+ownership obvious. Static configuration, reset, clock, and asynchronous external
+pins are unstaged and do not take a stage suffix.
+
+Typical staged payloads:
 
 - decode-stage instruction payloads use `_Q101H`
 - execute-stage control/data payloads use `_Q102H`
@@ -125,27 +119,6 @@ The reference model and scoreboard consume this committed event stream. If an
 RTL issue changes branch, trap, debug, stall, or writeback behavior, it must
 also preserve or update the retire contract in the affected HAS/MAS/DV specs.
 
-## Module MAS Required Sections
-
-Every RTL module or grouped subsystem MAS must include these sections before the
-implementation issue can close:
-
-| Section | Required Content |
-| --- | --- |
-| Purpose | What hardware responsibility the module owns and what it does not own. |
-| Interface | Clock/reset, inputs, outputs, typed package records, valid/ready/stall/flush behavior, and external side effects. |
-| Expected Behavior | Cycle-level behavior, request/response timing, ordering assumptions, error behavior, and reset behavior. |
-| Flops And State | All state elements, reset values, enable/stall/flush rules, and the macro used to implement ordinary flops. |
-| Assertions | Range, protocol, X-checking, onehot, stability, and illegal-condition assertions expected through shared macros. |
-| Package Dependencies | Parameters, enums, structs, functions, and memory-map constants consumed from packages. |
-| DV Hooks | Retire/trace signals, monitors, debug visibility, or component-test hooks used by DV. |
-| Known Deferrals | Stubbed behavior and the issue that must fill it. |
-
-This applies to CPU modules, UART/debug modules, PS2 modules, VGA modules,
-memory wrappers, and FPGA-facing wrappers. Grouped subsystem MAS files may
-cover several small helper modules, but each module still needs its own
-interface, behavior, and flop/state entry.
-
 ## Structural Expectations
 
 | Area | Expected Style |
@@ -166,6 +139,32 @@ interface, behavior, and flop/state entry.
 | `ifdef` logic inside normal RTL flow | Spreads build modes through implementation instead of centralizing policy. |
 | Untyped bundles | Loses intent that should be captured by packed structs/enums. |
 | Unstaged signal names | Makes pipeline timing and scoreboard/debug interpretation ambiguous. |
+
+## Governed Paths
+
+| Path | Role |
+| --- | --- |
+| `wiki/src/rtl/BKM-RTL.md` | This file: RTL philosophy, macros, naming, and assertions. |
+| `wiki/src/rtl/HAS.md` | High-level RTL architecture specification. |
+| `wiki/src/rtl/MAS/BKM-MAS.md` | MAS authoring methodology and required module sections. |
+| `wiki/src/rtl/MAS/` | Module architecture specs grouped by subsystem. |
+| `wiki/src/rtl/reference/` | Bootstrap reference hints for packages, macros, and interfaces. |
+| `src/rtl/common/` | Shared packages and `macros.svh`. |
+| `src/rtl/rv_cpu/` | CPU RTL implementation. |
+| `src/rtl/uart_ctrl/` | UART/debug RTL implementation. |
+| `src/rtl/ps2_keyboard/` | PS2/input RTL implementation. |
+
+Package ownership, sequential macros, and pipeline stage suffixes (`_Q100H`
+through `_Q104H`) are part of this BKM. MAS authoring methodology lives in
+`wiki/src/rtl/MAS/BKM-MAS.md`.
+
+## How Issues Should Reference This BKM
+
+Name `wiki/src/rtl/BKM-RTL.md` for any RTL implementation or review issue.
+Also name the concrete HAS/MAS/reference spec paths being filled or validated,
+such as `wiki/src/rtl/MAS/MAS_rv_cpu.md`. Use
+`wiki/src/rtl/reference/module-interface-map.md` and the package/macro reference
+hints before defining new module contracts.
 
 ## Review Checklist
 

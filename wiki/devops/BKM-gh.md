@@ -12,6 +12,74 @@ evidence that a reviewer can use to decide whether it is complete.
 `wiki/issues/BKM-issues.md` owns the issue lifecycle and label taxonomy.
 `wiki/issues/template.md` owns the required issue body order.
 
+## Methodology Points
+
+1. **DevOps preserves rebuild memory.** Issues, branches, PRs, CI checks, reviews,
+   and closure comments are how future agents rediscover intent. Chat and local-only
+   notes are not substitutes for version-controlled evidence.
+
+2. **Every change traces to one ordered issue.** Code, wiki/specs, tools, tests,
+   workflows, and CI changes belong to a bounded issue from
+   `wiki/issues/50-issue-outline.md`. Do not create a parallel rebuild stream.
+
+3. **Specs and BKMs are named before work starts.** Each issue lists existing,
+   created, or modified `wiki/` paths, governing BKMs, required skills, and any
+   valid no-change rationale. DevOps issues must name this BKM when workflow
+   policy changes.
+
+4. **Work happens on focused branches.** Create one branch from current `main`
+   per issue. Normal agent work does not land directly on `main`.
+
+5. **One issue, one PR.** A PR closes exactly the relevant issue unless an approved
+   exception is documented in the PR body. Do not bundle unrelated issues to save
+   review rounds.
+
+6. **PRs use the repository template.** Fill `.github/pull_request_template.md`
+   completely: `Closes #<issue>`, concrete `wiki/` paths, validation commands and
+   results, artifact classification, risks, and handoff impacts.
+
+7. **State labels make progress visible.** Move issues through Open → InProgress →
+   InReview → Closed using exactly one `state:*` label at a time, per
+   `wiki/issues/BKM-issues.md`. Open the PR when entering InReview.
+
+8. **Hosted CI is the default.** GitHub-hosted runners should run checks that need
+   no local license, hardware, or board access. Portable policy and bootstrap
+   checks belong on hosted runners.
+
+9. **Self-hosted runners are justified, not convenient.** Use `runner:self-hosted`
+   only when a required check needs Quartus, Questa, FPGA programming, board
+   access, or another licensed/local environment. Document the justification in the
+   issue and PR.
+
+10. **CI failures must be actionable.** A failing check should expose the broken
+    command, policy, or file path and preserve useful logs or artifacts. Do not
+    silence, skip, or locally treat a required failure as passing.
+
+11. **Merge requires evidence, not optimism.** Required GitHub checks, applicable
+    policy checks, and review approval must complete before merge. A green local
+    command or PR authorship does not replace review approval.
+
+12. **Generated output stays out of source control.** Commit only declared source
+    artifacts. Ignored build outputs, simulator databases, Quartus databases, and
+    SOF/MIF/report artifacts belong in ignored locations or CI artifacts, not in
+    the PR diff unless policy explicitly allows them.
+
+13. **Closure completes the handoff.** After merge, add the issue closure comment
+    required by `wiki/issues/BKM-issues.md`: what went well, what was difficult,
+    how it was resolved, and remaining gaps or next-issue impacts. Apply
+    `state:closed` before starting the next ordered slot.
+
+14. **Reviewers decide completeness from evidence.** A DevOps change is reviewable
+    when the issue body, PR body, checks, and specs together show bounded scope,
+    validation results or a documented blocker, and alignment with this BKM.
+
+15. **Reference this BKM explicitly in DevOps issues.** Name `wiki/devops/BKM-gh.md`
+    in Required BKMs when changing branch discipline, PR evidence, CI policy,
+    runner labels, merge/closure gates, or review expectations. Also name the
+    concrete governed path being updated, such as `wiki/devops/gh-ci-and-runner.md`,
+    `.github/workflows/ci.yml`, or `tools/ci_check/`. Do not restate the whole
+    BKM in the issue body.
+
 ## Issue-Driven Work
 
 | Rule | Expected Implementation |
@@ -95,15 +163,35 @@ difficulty was resolved.
 | Merge without required approval | Removes the independent review gate. |
 | Closure without a handoff comment | Loses implementation lessons and next-issue context. |
 
+## Governed Paths
+
+| Path | Role |
+| --- | --- |
+| `wiki/devops/BKM-gh.md` | This file: Git, GitHub, CI, runner, PR, and closure policy. |
+| `wiki/devops/gh-ci-and-runner.md` | Hosted and self-hosted CI/runner technical contract. |
+| `.github/pull_request_template.md` | Required PR evidence structure. |
+| `.github/workflows/` | Hosted CI workflow definitions. |
+| `cfg/ci/` | CI helper inputs and hosted-check configuration. |
+| `tools/ci_check/` | Bootstrap and policy checks used by CI. |
+
+Focused branches, one-issue PRs, hosted-runner defaults, and self-hosted
+runner reservation for licensed or hardware flows are part of this BKM.
+
 ## Review Checklist
 
 | Check | Expected Evidence |
 | --- | --- |
-| Issue discipline | Body follows `wiki/issues/template.md` and metadata follows the issue BKM. |
-| Branch discipline | Work happened on one focused issue branch. |
-| PR linkage | PR includes the intended `Closes #<issue>` statement. |
-| Spec discipline | PR names concrete governing and modified `wiki/` paths. |
-| Validation | Commands, results, artifacts, and blockers are recorded. |
-| CI discipline | Hosted checks are the default; self-hosted use is justified. |
-| Review discipline | Required checks and approval complete before merge. |
-| Closure discipline | Final issue comment and state transition complete the handoff. |
+| Issue discipline | Issue body follows `wiki/issues/template.md`; state, milestone, discipline, runner, and blocker labels match `wiki/issues/BKM-issues.md`. |
+| BKM reference | Issue and PR name `wiki/devops/BKM-gh.md` when DevOps workflow policy is in scope, plus any concrete governed spec or workflow path changed. |
+| Branch discipline | Work happened on one focused issue branch created from current `main`; no unrelated direct `main` edits. |
+| Scope discipline | PR diff matches issue in-scope/out-of-scope boundaries; unrelated files and drive-by refactors are absent. |
+| PR linkage | PR includes the intended `Closes #<issue>` statement for exactly one issue unless an approved exception is documented. |
+| PR template | `.github/pull_request_template.md` sections are filled: summary, spec paths, validation, artifacts, risks, and handoff. |
+| Spec discipline | PR names concrete governing and modified `wiki/` paths; behavior changes update DevOps specs in the same PR or justify no change. |
+| Validation | Issue validation commands and results are recorded, or the exact blocker, environment, and partial evidence are documented. |
+| CI discipline | Hosted checks cover portable work by default; any self-hosted requirement uses `runner:self-hosted` with justification. |
+| CI diagnosability | Failing checks point to the broken command or policy; logs or artifacts are preserved for review. |
+| Artifact discipline | Committed source artifacts are declared; ignored generated outputs and prohibited binaries are not in the PR. |
+| Review discipline | Required GitHub checks, policy checks, and review approval complete before merge. |
+| Closure discipline | Issue closure comment records outcome, difficulty, resolution, and handoff; `state:closed` is applied after merge. |
+| Ordering discipline | The prior ordered issue is closed, or the dependency exception is recorded, before the next slot starts. |
