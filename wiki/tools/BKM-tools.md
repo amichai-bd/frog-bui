@@ -21,6 +21,26 @@ project work. The CLI is the automation contract.
 | Dry-run support | Destructive, hardware-touching, or expensive operations should expose dry-run behavior where practical. |
 | No hidden vendor calls | Tools should go through repo-local wrappers and configuration, not ad hoc vendor binary invocations. |
 
+## Generic Tool UX Contract
+
+Every FROG tool and builder wrapper (`frog-build`, `frog-build-sim`,
+`frog-uart-ctrl`, `wiki-creator`, stats, and the Quartus/FPGA helpers) follows
+this contract so agents can call them in long loops:
+
+| Requirement | Expected Behavior |
+| --- | --- |
+| Help | A help flag (`-h`/`--help`) prints usage, actions, and flags. |
+| Structured output | Expose `-json`/`--json` where structured output is useful for agents. |
+| Dry-run | Expose `-dry_run`/`--dry-run` for expensive, hardware-touching, or destructive flows; it must perform no side effects. |
+| Stable exit codes | `0` success, nonzero for failure (`1` operational failure, `2` usage error); keep codes stable across releases. |
+| Deterministic errors | Same bad input yields the same actionable message every time. |
+| No hidden required state | Behavior depends on explicit flags and checked-in `cfg/`, not undocumented environment or local-only state. |
+| No direct vendor calls | Normal agent workflow goes through repo-local wrappers, never ad hoc Quartus/Questa/GCC binary invocations. |
+
+The bootstrap host check (`frog-build -host_check -tag <tag>`) is the first tool
+to implement this contract; its full behavior is specified in
+`wiki/devops/python-builder.md`.
+
 ## Tool Specs
 
 Each tool directory has:
