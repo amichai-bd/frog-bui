@@ -70,7 +70,6 @@ RTL names should make timing and ownership obvious.
 
 | Convention | Expected Meaning |
 | --- | --- |
-| `_d` / `_q` | Local next/current state where used. |
 | `_Q100H` | Fetch-side or earliest pipeline stage. |
 | `_Q101H` | Decode stage signals, such as `instruction_Q101H`. |
 | `_Q102H` | Execute/control decision stage signals, such as `ctrl_Q102H`. |
@@ -97,10 +96,6 @@ Typical staged payloads:
 - execute-stage control/data payloads use `_Q102H`
 - memory-stage load/store payloads use `_Q103H`
 - writeback and retirement payloads use `_Q104H`
-
-If a module contains both combinational next-state and registered current-state
-forms for the same concept, prefer `<name>_d` and `<name>_q` locally, then use
-the stage suffix on the exported staged interface.
 
 ## Committed Retire And DV Trace Contract
 

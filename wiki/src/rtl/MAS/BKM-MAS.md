@@ -31,8 +31,8 @@ behavior, and flop/state entry.
 A MAS that owns RTL should make the module's state explicit instead of leaving
 it implicit in source code. For each module, identify:
 
-- registered outputs and internal `_q` state
-- next-state `_d` signals
+- registered outputs and internal registered state
+- the next-state value feeding each flop
 - reset value and reset domain
 - enable/stall/flush behavior
 - which macro pattern implements each ordinary flop
