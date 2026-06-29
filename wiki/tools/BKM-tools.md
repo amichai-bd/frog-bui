@@ -68,6 +68,32 @@ flags.
 | Direct vendor command sprawl | Breaks repo-local abstraction and portability. |
 | Generated artifacts as source | Makes rebuilds non-reproducible. |
 
+## Governed Paths
+
+| Path | Role |
+| --- | --- |
+| `wiki/tools/BKM-tools.md` | This file: tool philosophy, CLI contract, and error style. |
+| `wiki/tools/frog-build-sim/PRD.md` | User-facing requirements for the build frontend. |
+| `wiki/tools/frog-build-sim/specs.md` | Technical contract for build frontend flags and routing. |
+| `wiki/tools/uart-cli/PRD.md` | UART CLI user requirements. |
+| `wiki/tools/uart-cli/specs.md` | UART CLI commands, JSON, dry-run, and error contract. |
+| `wiki/tools/uart-gui/PRD.md` | UART GUI user requirements. |
+| `wiki/tools/uart-gui/specs.md` | UART GUI behavior and backend alignment contract. |
+| `tools/build/` | Python builder project and CLI implementation. |
+| `tools/uart_ctrl/` | UART CLI/GUI implementation. |
+| `tools/ci_check/` | Bootstrap and policy checks. |
+| `tools/wiki_creator/` | Wiki generation tool implementation. |
+| `tools/stats/` | Statistics collection and reporting helpers. |
+
+CLI JSON output, dry-run behavior, actionable errors, and builder-owned routing
+are part of this BKM.
+
+## How Issues Should Reference This BKM
+
+Name `wiki/tools/BKM-tools.md` when an issue changes tool philosophy or shared
+CLI/error expectations. Also name the concrete tool PRD/spec directory being
+filled, such as `wiki/tools/uart-cli/specs.md`.
+
 ## Review Checklist
 
 | Check | Expected Evidence |

@@ -24,6 +24,7 @@ This directory is the project wiki/spec tree that the 50 issues will fill and re
 - `issues/50-issue-outline.md`
 - `issues/BKM-issues.md`
 - `issues/final-project-capabilities.md`
+- `issues/template.md`
 - `project/BKM-project.md`
 - `project/PRD.md`
 - `project/root-layout.md`
@@ -63,6 +64,7 @@ This directory is the project wiki/spec tree that the 50 issues will fill and re
 - `src/fpga/quartus/synthesis.md`
 - `src/rtl/BKM-RTL.md`
 - `src/rtl/HAS.md`
+- `src/rtl/MAS/BKM-MAS.md`
 - `src/rtl/MAS/MAS_cpu_control.md`
 - `src/rtl/MAS/MAS_cpu_datapath.md`
 - `src/rtl/MAS/MAS_memory_subsystem.md`
