@@ -78,6 +78,34 @@ file and then reference it from the issue.
 | Test-only change | Reference the behavior being validated and update DV/test specs if coverage intent changes. |
 | Tool/DevOps change | Update tool or DevOps specs if commands, CI, artifacts, or workflow change. |
 
+## Wiki Root Contract
+
+`wiki/` is the product wiki/spec root for the clean rebuild. Specs evolve with
+issues rather than being completed upfront. Skeleton files are intentional;
+later issues fill, refine, or validate them in the same PRs that change
+behavior.
+
+Do not create `wiki/workshop/` in the clean-rebuild target. The expected spec
+tree is indexed in `wiki/README.md` and the repository layout contract is
+canonical in `wiki/project/root-layout.md`.
+
+## Governed Paths
+
+| Path | Role |
+| --- | --- |
+| `wiki/project/PRD.md` | Product requirements and acceptance lens. |
+| `wiki/project/system-architecture.md` | System architecture, memory map, and cross-discipline structure. |
+| `wiki/project/root-layout.md` | Canonical top-level repository path contract. |
+| `wiki/project/BKM-project.md` | This file: project-wide spec philosophy and ownership. |
+| `wiki/README.md` | Scaffold index for the product wiki tree. |
+
+## How Issues Should Reference This BKM
+
+Name `wiki/project/BKM-project.md` when an issue changes project-wide spec
+philosophy, ownership boundaries, or cross-discipline expectations. Also name
+the concrete governed spec path being created or modified, such as
+`wiki/project/system-architecture.md` or `wiki/project/PRD.md`.
+
 ## Anti-Patterns
 
 | Anti-Pattern | Why It Fails |
@@ -86,6 +114,7 @@ file and then reference it from the issue.
 | Implementation without spec trace | Future agents cannot understand why the code exists. |
 | Specs that over-prescribe early | Prevents learning during agile workshop increments. |
 | Private chat as source of truth | Rebuild context disappears. |
+| Creating `wiki/workshop/` | Splits planning away from the product wiki the rebuild must follow. |
 
 ## Review Checklist
 

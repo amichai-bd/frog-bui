@@ -102,6 +102,28 @@ test selection may evolve across workshop issues.
 | Tests without spec intent | Produces activity without clear verification value. |
 | YAML/build-file mirroring as specs | Confuses implementation mechanics with DV methodology. |
 
+## Governed Paths
+
+| Path | Role |
+| --- | --- |
+| `wiki/src/dv/BKM-dv.md` | This file: DV philosophy, test strategy, and regression levels. |
+| `wiki/src/dv/verification_plan.md` | Project verification plan and closure strategy. |
+| `wiki/src/dv/tests/` | Component, CPU, and SoC integration test specs. |
+| `wiki/src/dv/regression/` | Level0/level1/level2 policy and reporting specs. |
+| `wiki/src/dv/tb/BKM-tb.md` | Testbench component methodology. |
+| `src/dv/rv_cpu/` | CPU verification environments and tests. |
+| `src/dv/uart_ctrl/` | UART/debug verification. |
+| `src/dv/ps2_keyboard/` | PS2/input verification. |
+
+Non-UVM UVM-like structure, committed-instruction comparison, and regression
+levels are part of this BKM.
+
+## How Issues Should Reference This BKM
+
+Name `wiki/src/dv/BKM-dv.md` for verification-plan, test, regression, or
+reference-model issues. Also name `wiki/src/dv/tb/BKM-tb.md` when TB component
+roles change, and point to the concrete test or regression spec being filled.
+
 ## Review Checklist
 
 | Check | Expected Evidence |

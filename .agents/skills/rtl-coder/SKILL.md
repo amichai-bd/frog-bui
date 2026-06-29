@@ -20,7 +20,9 @@ description: >-
 Read before editing covered paths:
 
 - `wiki/src/rtl/BKM-RTL.md` — RTL philosophy, package ownership, sequential and
-  assertion macros, pipeline-stage naming, and MAS required sections.
+  assertion macros, and pipeline-stage naming.
+- `wiki/src/rtl/MAS/BKM-MAS.md` — MAS authoring methodology and the required
+  module sections every MAS must keep.
 - `wiki/src/rtl/HAS.md` — high-level RTL architecture.
 - `wiki/src/rtl/MAS/` — the module architecture spec for the module you touch.
 - `wiki/src/rtl/reference/` — package, macro, and module-interface hints; read
@@ -39,14 +41,14 @@ Read before editing covered paths:
    macros.
 5. Preserve the committed retire/trace contract so DV does not depend on private
    pipeline timing.
-6. Every module MAS must keep the required sections (Purpose, Interface,
-   Expected Behavior, Flops And State, Assertions, Package Dependencies, DV
-   Hooks, Known Deferrals).
+6. Keep each module MAS aligned with the required sections defined in
+   `wiki/src/rtl/MAS/BKM-MAS.md`.
 
 ## Conflict Handling
 
-If this skill, `wiki/src/rtl/BKM-RTL.md`, and the issue disagree, update them
-together in the same PR or record the conflict as a blocker on the issue.
+If this skill, `wiki/src/rtl/BKM-RTL.md`, `wiki/src/rtl/MAS/BKM-MAS.md`, and the
+issue disagree, update them together in the same PR or record the conflict as a
+blocker on the issue.
 
 ## Validation Notes
 

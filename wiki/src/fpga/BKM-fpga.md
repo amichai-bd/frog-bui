@@ -52,6 +52,32 @@ board and the assumptions that RTL, software, tools, and CI rely on.
 | Calling vendor tools directly in normal flow | It bypasses repo-local configuration and makes agent behavior inconsistent. |
 | Exposing standalone Quartus tool families | It splits ownership from the builder and makes synthesis/program/stats behavior drift. |
 
+## Governed Paths
+
+| Path | Role |
+| --- | --- |
+| `wiki/src/fpga/BKM-fpga.md` | This file: FPGA philosophy, safety, and builder-owned flow policy. |
+| `wiki/src/fpga/de10_lite/board.md` | Board project and FROG-specific usage contract. |
+| `wiki/src/fpga/de10_lite/pins.md` | Pin assignments and board I/O contract. |
+| `wiki/src/fpga/de10_lite/clocks-and-reset.md` | Clock and reset assumptions. |
+| `wiki/src/fpga/de10_lite/programming.md` | Safe programming expectations and boundaries. |
+| `wiki/src/fpga/quartus/synthesis.md` | Synthesis target contract. |
+| `wiki/src/fpga/quartus/full-compile.md` | Full compile and SOF production contract. |
+| `wiki/src/fpga/quartus/mif-reload.md` | Software-image reload contract. |
+| `wiki/src/fpga/quartus/reports-and-artifacts.md` | Reports, statistics, and generated artifact policy. |
+| `src/fpga/rv_cpu/de10_lite/` | DE10-Lite board project sources. |
+| `tools/fpga/` | Builder-owned FPGA wrapper helpers. |
+
+Generated MIF/SOF/report safety, builder-owned Quartus flows, and explicit
+software-image selection are part of this BKM.
+
+## How Issues Should Reference This BKM
+
+Name `wiki/src/fpga/BKM-fpga.md` for board, Quartus, programming, or artifact
+policy issues. Also name the concrete FPGA spec being filled, such as
+`wiki/src/fpga/de10_lite/programming.md` or
+`wiki/src/fpga/quartus/mif-reload.md`.
+
 ## Review Checklist
 
 | Check | Expected Answer |

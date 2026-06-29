@@ -112,6 +112,25 @@ Before closure, comment on the issue with concise answers to:
 | Closing without the handoff comment | Future agents lose implementation context. |
 | Inventing alternate directory names | Later issues cannot find the expected files. |
 
+## Governed Paths
+
+| Path | Role |
+| --- | --- |
+| `wiki/issues/50-issue-outline.md` | Exactly 50 ordered issue slots. |
+| `wiki/issues/final-project-capabilities.md` | End-state capability contract. |
+| `wiki/issues/template.md` | Required issue body structure. |
+| `wiki/issues/BKM-issues.md` | This file: lifecycle, labels, workflow, and closure policy. |
+
+Do not create `wiki/workshop/` in the clean-rebuild target. Workshop planning
+belongs in GitHub issues and the `wiki/issues/` product files above.
+
+## How Issues Should Reference This BKM
+
+Name `wiki/issues/BKM-issues.md` when an issue changes lifecycle policy,
+labels, template structure, closure evidence, or backlog discipline. Point to
+the specific governed path being created or modified rather than restating the
+whole workflow in the issue body.
+
 ## Review Checklist
 
 | Check | Expected Evidence |
