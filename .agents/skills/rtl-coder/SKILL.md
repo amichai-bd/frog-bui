@@ -35,8 +35,8 @@ Read before editing covered paths:
 2. Implement ordinary sequential state with the macros in
    `src/rtl/common/macros.svh` instead of ad hoc `always_ff`; document any
    deliberate exception.
-3. Use the pipeline-stage suffixes (`_Q100H`..`_Q104H`) and `_d`/`_q` naming
-   from the BKM; do not invent new timing suffixes.
+3. Use the pipeline-stage suffixes (`_Q100H`..`_Q104H`) from the BKM; do not
+   invent new timing suffixes.
 4. Check protocol, range, X, onehot, and stability with the shared `FROG_ASSERT*`
    macros.
 5. Preserve the committed retire/trace contract so DV does not depend on private

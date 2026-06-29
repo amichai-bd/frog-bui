@@ -7,7 +7,7 @@ Rules for using this file:
 - Treat each declaration as an interface contract and review aid, not as permission to bypass specs/tests.
 - Define behavior, state, reset, assertions, and validation in HAS/MAS/BKM/spec files before or alongside implementation.
 - Keep `rv_pkg.sv` as the single source of truth for shared structs/enums/constants used by these interfaces.
-- Use `_i`/`_o` ports, `_d`/`_q` state, and pipeline suffixes such as `_Q101H` through `_Q104H` once the pipeline exists.
+- Use `_i`/`_o` ports and pipeline suffixes such as `_Q101H` through `_Q104H` once the pipeline exists.
 
 ## Interface Index
 
