@@ -178,6 +178,7 @@ difficulty was resolved.
 | --- | --- |
 | `wiki/devops/BKM-gh.md` | This file: Git, GitHub, CI, runner, PR, and closure policy. |
 | `wiki/devops/gh-ci-and-runner.md` | Hosted and self-hosted CI/runner technical contract. |
+| `wiki/devops/python-builder.md` | Python builder bootstrap home and host-check command/report contract. |
 | `.github/pull_request_template.md` | Required PR evidence structure. |
 | `.github/workflows/` | Hosted CI workflow definitions. |
 | `cfg/ci/` | CI helper inputs and hosted-check configuration. |

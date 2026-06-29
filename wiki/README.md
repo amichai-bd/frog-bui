@@ -21,6 +21,7 @@ This directory is the project wiki/spec tree that the 50 issues will fill and re
 
 - `devops/BKM-gh.md`
 - `devops/gh-ci-and-runner.md`
+- `devops/python-builder.md`
 - `issues/50-issue-outline.md`
 - `issues/BKM-issues.md`
 - `issues/final-project-capabilities.md`
