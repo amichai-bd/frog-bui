@@ -89,6 +89,13 @@ Do not create `wiki/workshop/` in the clean-rebuild target. The expected spec
 tree is indexed in `wiki/README.md` and the repository layout contract is
 canonical in `wiki/project/root-layout.md`.
 
+The product wiki is published to GitHub Pages from this checked-in `wiki/` tree
+by the builder-owned wiki generator. `docs/index.html` is the single
+checked-in Pages entrypoint and all other Pages output is a generated build
+artifact. The generator requirements live in `wiki/tools/wiki-creator/PRD.md`
+and `wiki/tools/wiki-creator/specs.md`; the Pages runner policy lives in
+`wiki/devops/gh-ci-and-runner.md`.
+
 ## Governed Paths
 
 | Path | Role |

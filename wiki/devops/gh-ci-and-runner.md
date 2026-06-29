@@ -102,6 +102,11 @@ help review a failure or result.
 - GitHub Pages publishing, statistics reporting, wiki/spec link checks, policy
   checks, and common CI run on `runner:hosted` and must not depend on a local
   simulator, Quartus install, or board.
+- The Pages site is generated from the checked-in `wiki/` tree by the
+  builder-owned wiki generator; `docs/index.html` is the single checked-in Pages
+  entrypoint and all other Pages output is a generated build artifact. The
+  generator requirements live in `wiki/tools/wiki-creator/PRD.md` and
+  `wiki/tools/wiki-creator/specs.md`.
 - Hosted checks must fail with deterministic command output and actionable
   remediation.
 - Required-later tools may be reported as optional in hosted bootstrap checks.

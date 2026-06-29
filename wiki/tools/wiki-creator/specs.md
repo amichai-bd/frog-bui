@@ -1,0 +1,121 @@
+# Tool Specification: wiki-creator
+
+Purpose: define the technical contract for `wiki-creator`, the generator that
+renders the checked-in `wiki/` product tree into the GitHub Pages site. This
+spec implements the user requirements in `wiki/tools/wiki-creator/PRD.md` and
+follows the generic tool UX contract in `wiki/tools/BKM-tools.md`.
+
+Status: contract draft. Issue 08 seeds the input tree, output behavior,
+navigation roots, and failure modes; the full generator implementation and
+final dashboards are deferred to later issues.
+
+## Scope
+
+This spec owns the wiki generator's inputs, generated output layout, navigation
+contract, CLI behavior, and failure modes. It does not own spec content itself,
+the Pages workflow runner policy (`wiki/devops/gh-ci-and-runner.md`), or the
+final statistics/dashboard payloads.
+
+Wiki generation is a builder-owned action, not a standalone human-entrypoint
+tool family (see `wiki/tools/BKM-tools.md`). The generator is invoked through the
+Python builder / repo-local wrappers; implementation lives under
+`tools/wiki_creator/`.
+
+## Input Tree
+
+The generator input is the checked-in `wiki/` tree (never `wiki/workshop/`) plus
+the named agent-contract content. Generated navigation roots:
+
+| Input Root | Role In Site |
+| --- | --- |
+| `docs/index.html` | Single checked-in Pages HTML entrypoint and landing shell. |
+| `wiki/project/` | Project PRD, BKM, architecture, and root layout. |
+| `wiki/src/rtl/` | RTL BKM, HAS, MAS, and reference hints. |
+| `wiki/src/dv/` | DV BKM, verification plan, TB, and regression specs. |
+| `wiki/src/sw/` | Software platform specs. |
+| `wiki/src/fpga/` | FPGA BKM, board, and Quartus flow specs. |
+| `wiki/devops/` | GitHub, CI, runner, and builder specs. |
+| `wiki/tools/` | Tool BKM and PRD/spec files. |
+| `wiki/issues/` | Issue outline, capabilities contract, and issue BKM. |
+| `.agents/skills/` | Repo-local skill `SKILL.md` files, exposed read-only as a "Skills" section. |
+| `AGENTS.md` | Root agent contract, linked/rendered as a top-level "Agent Contract" page. |
+
+`.agents/skills/` and `AGENTS.md` are rendered or linked as read-only reference
+content; the generator never rewrites them. Other top-level repo files are not
+part of the wiki input unless a later issue adds them here.
+
+## Output Site Behavior
+
+| Rule | Contract |
+| --- | --- |
+| Single checked-in entrypoint | `docs/index.html` is the only Pages HTML file committed to source control. |
+| Generated output is artifact | All other Pages output (rendered pages, nav indexes, assets) is a build artifact, regenerable from inputs, and not committed unless a later issue changes policy. |
+| Local output location | Local generation writes under an ignored `workdir/` location, not into tracked source. |
+| Source of truth | Markdown under the input tree stays authoritative; the site is a derived view. |
+| Reproducibility | The same inputs produce the same site; no hidden host-specific state. |
+
+## Navigation Contract
+
+| Element | Requirement |
+| --- | --- |
+| Top bar | Provides project-level entry points (e.g. Home/landing, Project, Issues, Agent Contract) and a stable site title. |
+| Sidebar | Lists the navigation roots above and expands into their pages, preserving the `wiki/` directory grouping. |
+| Page identity | Each generated page has a stable, unique page id derived from its input path. |
+| Links | Internal cross-links between specs resolve to generated pages; external links are preserved. |
+
+## CLI And Invocation Contract
+
+Per `wiki/tools/BKM-tools.md`, the wiki target exposed through the builder/wrapper
+must provide:
+
+| Requirement | Behavior |
+| --- | --- |
+| Help | A help flag prints usage, the build action, and flags. |
+| Structured output | A `-json`/`--json` mode reports inputs, generated outputs, and validation results for agents. |
+| Dry-run | A `-dry_run`/`--dry-run` mode validates inputs and reports planned output without writing the site. |
+| Exit codes | `0` success; `1` operational/validation failure; `2` usage error; stable across releases. |
+| Deterministic errors | The same bad input yields the same actionable message. |
+
+## Failure Modes
+
+The generator must fail with a nonzero exit code and an actionable message
+rather than publishing a broken or partial site:
+
+| Failure Mode | Required Behavior |
+| --- | --- |
+| Missing input | Report the missing expected input root or file path and stop. |
+| Broken link | Report the source page and the unresolved link target; fail the build. |
+| Duplicate page id | Report the conflicting input paths that map to the same page id; fail the build. |
+| Malformed Markdown | Report the file and the parse/render problem; fail the build. |
+| Unexpected generated-output path | Report any output written outside the declared generated location and fail, protecting checked-in source. |
+
+## Use Cases
+
+| Use Case | Runner | Behavior |
+| --- | --- | --- |
+| Local preview | local / `runner:hosted` | Generate the site into the ignored local output and open it for review. |
+| CI publish | `runner:hosted` | Build the site from `wiki/` on `main` and deploy to GitHub Pages; no local license, simulator, or board required. |
+
+The Pages workflow and runner ownership are governed by
+`wiki/devops/gh-ci-and-runner.md`; Pages generation and publication stay on
+hosted runners and must not depend on hardware/licensed flows.
+
+## Validation
+
+| Check | Expected |
+| --- | --- |
+| Spec/PRD presence | `wiki/tools/wiki-creator/PRD.md` and this file exist and define input tree, output behavior, navigation, and failure modes. |
+| Input-tree rule | Input is `wiki/` plus named `.agents/skills/` and `AGENTS.md`, never `wiki/workshop/`. |
+| Dry-run (when implemented) | Validates inputs and reports planned output without writing the site. |
+| Failure modes (when implemented) | Each failure mode returns a nonzero exit code with an actionable message. |
+
+## Traceability
+
+| Link | Path |
+| --- | --- |
+| User requirements | `wiki/tools/wiki-creator/PRD.md` |
+| Tool philosophy / CLI contract | `wiki/tools/BKM-tools.md` |
+| Pages runner/deployment policy | `wiki/devops/gh-ci-and-runner.md` |
+| Wiki root contract | `wiki/project/BKM-project.md`, `wiki/project/root-layout.md` |
+| Implementation home | `tools/wiki_creator/` |
+| Issue | 08 — Create product wiki landing and `wiki-creator.py` requirements |
