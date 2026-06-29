@@ -33,12 +33,20 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
 5. Route Quartus synthesis, full compile, MIF reload, programming, and
    statistics through builder-owned flows rather than standalone vendor
    entrypoints.
+6. Keep `cfg/bin/frog-build` and `cfg/bin/frog-build.cmd` as thin wrappers
+   around `tools/build/frog_builder.py`.
+7. Seed new builder targets in the target taxonomy before implementing a full
+   backend, and classify runner needs as hosted or self-hosted.
 
 ## CI Expectations
 
 - Hosted GitHub Actions remain the default for normal checks.
 - Self-hosted runners are reserved for licensed, hardware, or board flows.
 - Failing checks must point to the broken command or policy.
+- The hosted bootstrap command is
+  `python tools/build/frog_builder.py -bootstrap -tag ci`.
+- Builder-owned generated output belongs under ignored `workdir/` locations or
+  CI artifacts, not source control.
 
 ## Conflict Handling
 

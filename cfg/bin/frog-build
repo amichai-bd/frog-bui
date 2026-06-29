@@ -1,33 +1,9 @@
 #!/usr/bin/env sh
-# Repo-local bootstrap wrapper for the FROG builder entrypoint.
-#
-# Only the `-host_check` action is implemented at this bootstrap stage (issue
-# 05). The full build/simulation/regression/FPGA/stats actions are owned by
-# later builder issues and are reported as not-yet-implemented here. This
-# wrapper deliberately routes the host check through tools/ci_check/ so the
-# bootstrap dependency report stays independent of any build backend.
+# Repo-local wrapper for the FROG Python builder entrypoint.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repo=$(CDPATH= cd -- "$here/../.." && pwd)
 python="${FROG_PYTHON:-python3}"
 
-if [ "$#" -eq 0 ]; then
-    echo "usage: frog-build -host_check [-tag <tag>] [-json] [-dry_run]" >&2
-    echo "frog-build: no action given" >&2
-    exit 2
-fi
-
-action=$1
-shift
-
-case "$action" in
-    -host_check|--host-check)
-        exec "$python" "$repo/tools/ci_check/host_check.py" "$@"
-        ;;
-    *)
-        echo "frog-build: action '$action' is not implemented at the bootstrap stage." >&2
-        echo "frog-build: only '-host_check' is available until later builder issues land." >&2
-        exit 2
-        ;;
-esac
+exec "$python" "$repo/tools/build/frog_builder.py" "$@"

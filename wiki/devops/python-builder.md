@@ -1,9 +1,10 @@
 # Python Builder And Bootstrap Checks
 
 Purpose: define the home and contract for the Python builder and its bootstrap
-checks. This issue fills the first slice: a minimal host dependency check that
-humans and agents can run before the full builder, simulation, software-image,
-or FPGA flows exist.
+checks. The builder is the owner for build, simulation, software-image,
+regression, FPGA, statistics, and wiki-generation flows. This issue fills the
+first builder slice: a minimal hosted-safe bootstrap target and target taxonomy
+that future issues extend.
 
 Governing BKMs: `wiki/devops/BKM-gh.md`, `wiki/tools/BKM-tools.md`.
 Governing skills: `.agents/skills/python-builder-ci/SKILL.md`,
@@ -13,42 +14,78 @@ Governing skills: `.agents/skills/python-builder-ci/SKILL.md`,
 
 | Path | Role |
 | --- | --- |
-| `tools/build/` | Python builder project and CLI implementation (later issues). |
-| `tools/ci_check/` | Bootstrap and policy checks used by CI, including the host dependency check. |
+| `tools/build/` | Python builder project and CLI implementation. |
+| `tools/ci_check/` | Bootstrap and policy checks used by CI, including the host dependency check called by the builder. |
 | `cfg/bin/` | Repo-local wrapper entrypoints, including `frog-build`. |
 | `cfg/ci/` | CI helper inputs and hosted-check configuration. |
+| `cfg/ip.yaml` | Builder-owned IP, target selector, tool, and artifact policy seed. |
+| `cfg/memory_map.yaml` | Builder-owned memory-map seed consumed by RTL, SW, DV, and FPGA specs. |
 
-The bootstrap host check is intentionally independent from any build backend.
-It depends only on the Python standard library so it runs on hosted CI without
-installing the simulation, software, or FPGA toolchains.
+The bootstrap target depends only on the Python standard library and checked-in
+configuration so it runs on hosted CI without installing simulation, software,
+or FPGA toolchains.
 
-## Host Dependency Check
+## Entrypoints
 
-### Command Shape
-
-The integrated builder shape is the contract that later builder issues must
-keep:
+The repo-local wrapper is the normal automation contract:
 
 ```text
-frog-build -host_check -tag <tag>
+cfg/bin/frog-build <action> [flags]
 ```
 
-At this bootstrap stage `frog-build` (`cfg/bin/frog-build`,
-`cfg/bin/frog-build.cmd`) implements only the `-host_check` action and routes it
-to `tools/ci_check/host_check.py`. The check is also runnable directly:
+On Windows, use `cfg\bin\frog-build.cmd` or place `cfg/bin` on `PATH`. Both
+wrappers invoke:
+
+```text
+python tools/build/frog_builder.py <action> [flags]
+```
+
+## Implemented Actions
+
+| Action | Runner | Behavior |
+| --- | --- | --- |
+| `-bootstrap` | hosted | Run host dependency check and config QA. |
+| `-host_check` | hosted | Run the existing host dependency report. |
+| `-config_qa` | hosted | Validate builder-owned config seeds. |
+| `-list_targets` | hosted | List implemented and planned target families. |
+
+Common flags are `-tag <tag>`, `-json`, `-dry_run`, and `-h`/`--help` where
+the action supports them.
+
+The direct host-check command remains available for debugging:
 
 ```text
 python tools/ci_check/host_check.py -tag <tag>
 ```
 
-### Flags
+## Build Graph Seed
 
-| Flag | Behavior |
-| --- | --- |
-| `-tag <tag>` | Label for the run; echoed in the report (default `local`). |
-| `-json` | Emit a machine-readable JSON report for agents. |
-| `-dry_run` | List the planned checks without probing the host; exits `0`. |
-| `-h` / `--help` | Usage. |
+The issue #6 graph has three implemented hosted-safe targets and planned target
+families:
+
+| Target | Family | Status | Runner |
+| --- | --- | --- | --- |
+| `bootstrap` | config QA | implemented | hosted |
+| `host_check` | config QA | implemented | hosted |
+| `config_qa` | config QA | implemented | hosted |
+| `rtl_compile` | RTL compile | planned | self-hosted later |
+| `dv_compile` | DV compile | planned | self-hosted later |
+| `software_image` | software image | planned | hosted later |
+| `software_image_sim` | software-image simulation test | planned | self-hosted later |
+| `regression` | regression suite | planned | self-hosted later |
+| `isa_coverage_report` | ISA/coverage report | planned | hosted later |
+| `quartus_synth` | Quartus synthesis | planned | self-hosted later |
+| `quartus_full_compile` | Quartus full compile | planned | self-hosted later |
+| `mif_reload` | MIF reload | planned | self-hosted later |
+| `safe_program` | safe programming | planned | self-hosted later |
+| `stats_collection` | stats collection | planned | hosted later |
+| `wiki_generation` | wiki generation | planned | hosted later |
+
+Later issues may change a planned target to implemented only through
+`tools/build/`, `cfg/bin/frog-build`, and the relevant checked-in `cfg/` inputs.
+Do not add standalone Quartus, simulator, programming, or stats user entrypoints.
+
+## Host Dependency Check
 
 ### Report Fields
 
@@ -74,27 +111,62 @@ Each tool row reports:
 
 | Code | Meaning |
 | --- | --- |
-| `0` | All required-now tools present (or `-dry_run`). |
-| `1` | At least one required-now tool missing or outdated. |
-| `2` | Usage error (no action, or an unsupported `frog-build` action). |
+| `0` | Action succeeded, or dry-run completed. |
+| `1` | Operational failure such as missing required-now tool or invalid config seed. |
+| `2` | Usage error, no action, or unsupported action. |
 
 ## CI Integration And Runner Policy
 
-The host check runs on the default hosted runner (`runner:hosted`) in
-`.github/workflows/ci.yml`. Hosted Linux provides the required-now tools, so the
-step passes; required-later tools are reported as optional and do not fail
-hosted CI. Licensed/local tool presence (Questa, Quartus, board access) is
-validated only where those flows run, on `runner:self-hosted`, per
-`wiki/devops/BKM-gh.md`.
+The builder bootstrap runs on the default hosted runner (`runner:hosted`) in
+`.github/workflows/ci.yml`:
+
+```text
+python3 tools/build/frog_builder.py -bootstrap -tag ci
+```
+
+Hosted Linux provides the required-now tools, so the host-check step passes;
+required-later tools are reported as optional and do not fail hosted CI.
+Licensed/local tool presence (Questa, Quartus, board access) is validated only
+where those flows run, on `runner:self-hosted`, per `wiki/devops/BKM-gh.md`.
 
 A failing check prints the missing tool, its requirement class, and remediation,
 and exits nonzero so CI surfaces the broken dependency instead of silently
 passing.
 
+## Config Ownership
+
+`cfg/ip.yaml` is the checked-in seed for IP names, source roots, RTL filelist
+locations, DV roots, regression manifest directories, software-image test
+directories, FPGA targets, CI selector metadata, tool classes, and artifact
+policy. Generated filelists may be written under `workdir/build/`; checked-in
+manifests and specs stay under `cfg/`, `src/`, `tools/`, and `wiki/`.
+
+`cfg/memory_map.yaml` is the checked-in seed for IMEM, DMEM, MMIO,
+UART/debug-visible regions, VGA text memory, VGA font memory, and register
+offsets. RTL, SW, DV, and FPGA specs must consume this map instead of
+duplicating address constants.
+
+## Source And Generated Artifacts
+
+Committed source includes wrappers, builder code, checked-in config, source
+trees, and wiki specs. Generated output stays out of source control:
+
+| Artifact | Policy |
+| --- | --- |
+| Builder caches and local package output | Ignored under `workdir/` or tool cache directories. |
+| Generated filelists/manifests | Ignored when created under `workdir/build/`; checked-in seeds live under `cfg/` or `wiki/`. |
+| Logs and test reports | Ignored under `workdir/testlogs/` or retained as CI artifacts. |
+| MIF/SOF and Quartus reports | Ignored under `workdir/fpga/` or vendor output directories. |
+| `workdir/` | Local scratch and generated working output, never source by default. |
+
 ## Validation
 
 | Command | Expected |
 | --- | --- |
+| `python tools/build/frog_builder.py -bootstrap -tag local` | Hosted-safe bootstrap report; exit `0` when required-now tools and config seeds are present. |
+| `python tools/build/frog_builder.py -bootstrap -tag local -json` | Valid JSON with `ok`, `steps`, and `targets`. |
+| `python tools/build/frog_builder.py -config_qa` | Config seed validation; exit `0` when required markers are present. |
+| `python tools/build/frog_builder.py -list_targets` | Implemented and planned builder target families. |
 | `python tools/ci_check/host_check.py -tag local` | Table report; exit `0` when required-now tools are present. |
 | `python tools/ci_check/host_check.py -tag ci -json` | Valid JSON with `ok`, `host`, and `tools`. |
 | `python tools/ci_check/host_check.py -dry_run` | Planned-check listing; exit `0`; no probes run. |
@@ -103,7 +175,8 @@ passing.
 ## Traceability
 
 - Issue: 05 - Add host dependency and wrapper bootstrap checks.
-- Implementation: `tools/ci_check/host_check.py`, `cfg/bin/frog-build`,
-  `cfg/bin/frog-build.cmd`, `.github/workflows/ci.yml`.
-- Future: later issues extend `tools/build/` and the `frog-build` actions, and
-  may move the required-tool registry into `cfg/` (e.g. `cfg/ip.yaml`).
+- Issue: 06 - Introduce Python builder project bootstrap.
+- Implementation: `tools/build/frog_builder.py`, `tools/ci_check/host_check.py`,
+  `cfg/bin/frog-build`, `cfg/bin/frog-build.cmd`, `.github/workflows/ci.yml`.
+- Future: later issues extend `tools/build/` and the `frog-build` actions
+  without bypassing the builder-owned flow.

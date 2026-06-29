@@ -1,9 +1,58 @@
-# Memory Map Configuration Placeholder
+# FROG Memory Map Seed
+#
+# RTL, software, DV, and FPGA specs must consume this builder-owned map instead
+# of duplicating address constants in local files.
 
-Purpose: checked-in placeholder for the FROG memory map. Filled by later
-workshop issues.
+version: 1
+status: bootstrap
 
-version: 0
-status: placeholder
+ownership:
+  owner: python-builder
+  entrypoint: cfg/bin/frog-build
+  consumer_rule: RTL/SW/DV/FPGA specs consume this map rather than duplicate constants.
 
-regions: []
+address_width: 32
+data_width: 32
+endianness: little
+
+regions:
+  - name: imem
+    base: 0x00000000
+    size: 0x00010000
+    description: Instruction memory seed region.
+  - name: dmem
+    base: 0x10000000
+    size: 0x00010000
+    description: Data memory seed region.
+  - name: mmio
+    base: 0x20000000
+    size: 0x00010000
+    description: Memory-mapped IO aperture.
+  - name: uart_debug
+    base: 0x20000000
+    size: 0x00000100
+    description: UART/debug-visible control window.
+  - name: vga_text
+    base: 0x20001000
+    size: 0x00001000
+    description: VGA text memory window.
+  - name: vga_font
+    base: 0x20002000
+    size: 0x00001000
+    description: VGA font memory window.
+
+registers:
+  uart_debug:
+    base_region: uart_debug
+    offsets:
+      status: 0x00
+      control: 0x04
+      rx_data: 0x08
+      tx_data: 0x0c
+      debug_addr: 0x10
+      debug_data: 0x14
+  vga:
+    text_base_region: vga_text
+    font_base_region: vga_font
+
+consumer_rule: RTL/SW/DV/FPGA specs consume this map rather than duplicate constants.

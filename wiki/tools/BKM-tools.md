@@ -37,8 +37,9 @@ this contract so agents can call them in long loops:
 | No hidden required state | Behavior depends on explicit flags and checked-in `cfg/`, not undocumented environment or local-only state. |
 | No direct vendor calls | Normal agent workflow goes through repo-local wrappers, never ad hoc Quartus/Questa/GCC binary invocations. |
 
-The bootstrap host check (`frog-build -host_check -tag <tag>`) is the first tool
-to implement this contract; its full behavior is specified in
+The builder bootstrap (`frog-build -bootstrap -tag <tag>`) and host check
+(`frog-build -host_check -tag <tag>`) are the first tool flows to implement
+this contract; their full behavior is specified in
 `wiki/devops/python-builder.md`.
 
 ## Tool Specs
@@ -73,10 +74,11 @@ the agent:
 | `uart-cli` | Scriptable UART/debug control surface with clear commands, JSON support, dry-run where useful, and safe hardware behavior. |
 | `uart-gui` | Human-facing GUI layered on the same clear backend concepts as the CLI, not a separate hidden flow. |
 
-FPGA synthesis, full compile, MIF reload, programming, and statistics are not
-separate human-entrypoint tools. They are builder-owned actions selected through
-repo-local builder wrappers or indirectly through `frog-build-sim` friendly
-flags.
+FPGA synthesis, full compile, MIF reload, programming, statistics, software
+image builds, simulation, regression, and wiki generation are not separate
+ad hoc human-entrypoint tool families. They are builder-owned actions selected
+through repo-local builder wrappers or indirectly through friendly frontend
+flags such as `frog-build-sim`.
 
 ## Anti-Patterns
 
