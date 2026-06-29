@@ -77,20 +77,16 @@ those template copies in the same PR.
 Every issue follows this mandatory sequence:
 
 ```text
-Align -> Issue -> Branch/Worktree -> Code + Spec -> Test -> Commit -> Push ->
+Align -> Issue -> Branch -> Code + Spec -> Test -> Commit -> Push ->
 PR -> CI -> Code Review -> Merge -> Closure Comment -> Close Issue -> Next Issue
 ```
 
-Worktree policy is deliberately explicit because earlier issue bodies and
-comments used mixed language. A focused issue branch is always required. A
-separate Git worktree is required only when the active issue, human operator, or
-recovery plan explicitly asks for one; otherwise use the current checkout on the
-focused branch. Do not create parallel issue branches or worktrees for normal
-ordered work.
+A focused issue branch is always required. Do not create parallel issue branches
+for normal ordered work.
 
 The Align step means confirming the active issue scope, prior-issue/dependency
-status, required BKMs and skills, branch/worktree needs, validation expectations,
-and any conflict with current open issues, PRs, branches, or local changes before
+status, required BKMs and skills, branch needs, validation expectations, and any
+conflict with current open issues, PRs, branches, or local changes before
 implementation starts.
 
 ### Mandatory Issue Checklist
@@ -100,7 +96,7 @@ contain equivalent evidence:
 
 - [ ] Align step completed: issue scope, dependencies, and out-of-scope work are confirmed.
 - [ ] Prior ordered issue is closed, or a documented exception/blocker exists.
-- [ ] Dedicated issue branch exists; worktree created if explicitly required.
+- [ ] Dedicated issue branch exists.
 - [ ] `AGENTS.md`, referenced specs, governing BKMs, and required skills were read.
 - [ ] Current open PRs/issues were checked for conflicts or mixed-scope work.
 - [ ] Code changes are complete and limited to this issue.
@@ -121,9 +117,8 @@ contain equivalent evidence:
    required skill completely.
 2. Confirm the prior ordered issue is closed and set the current issue to
    InProgress.
-3. Create one focused branch tied to the issue; create a Git worktree only when
-   the issue, human operator, or recovery plan explicitly requires one. Do not
-   perform normal work on `main`.
+3. Create one focused branch tied to the issue. Do not perform normal work on
+   `main`.
 4. Update specs and implementation together when behavior changes.
 5. Run the issue validation commands and record relevant generated artifacts as
    source, ignored local output, or CI artifacts.
@@ -191,7 +186,7 @@ whole workflow in the issue body.
 | Body | All template sections are present in the required order. |
 | Metadata | State, milestone, discipline, runner, and blocker metadata follow this policy. |
 | Scope | In-scope and out-of-scope boundaries were honored. |
-| Branch/worktree | One focused branch was used; a worktree was used only if explicitly required. |
+| Branch | One focused branch was used. |
 | Ordering | No next issue was started before merge, closure comment, and issue closure, unless an exception is documented. |
 | Validation | Commands and results are recorded, or the exact blocker is documented. |
 | Spec trace | Issue and PR name concrete `wiki/` and BKM paths. |

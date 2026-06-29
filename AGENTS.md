@@ -78,9 +78,8 @@ For each issue:
    repo-local skill that covers the paths you will touch (see Repo-Local Skills).
 3. Use the scaffold and hint files as contracts, not as permission to skip
    design, review, tests, or spec updates.
-4. Work on one focused branch tied to the issue. Create a Git worktree only when
-   the active issue, human operator, or recovery plan explicitly requires one.
-   Do not perform normal agent work directly on `main`.
+4. Work on one focused branch tied to the issue. Do not perform normal agent
+   work directly on `main`.
 5. Make one focused branch and PR for that issue.
 6. Update specs and implementation together when behavior changes.
 7. Run the issue validation commands or document the exact blocker.

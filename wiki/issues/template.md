@@ -52,7 +52,7 @@ remove instructional text before publishing the issue.
 
 - [ ] Align step completed: issue scope, dependencies, and out-of-scope work are confirmed.
 - [ ] Prior ordered issue is closed, or a documented exception/blocker exists.
-- [ ] Dedicated issue branch exists; worktree created if explicitly required.
+- [ ] Dedicated issue branch exists.
 - [ ] `AGENTS.md`, referenced specs, governing BKMs, and required skills were read.
 - [ ] Current open PRs/issues were checked for conflicts or mixed-scope work.
 - [ ] Code changes are complete and limited to this issue.

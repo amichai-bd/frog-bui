@@ -36,7 +36,7 @@ Closes #<issue>
 
 - [ ] Align step was completed before implementation.
 - [ ] Prior ordered issue is closed, or a documented exception/blocker exists.
-- [ ] Work happened on one focused issue branch; a worktree was used only if explicitly required.
+- [ ] Work happened on one focused issue branch.
 - [ ] `AGENTS.md`, referenced specs, governing BKMs, and required skills were read.
 - [ ] Current open PRs/issues were checked for conflicts or mixed-scope work.
 - [ ] This PR is focused on the linked issue.

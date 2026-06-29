@@ -28,9 +28,7 @@ evidence that a reviewer can use to decide whether it is complete.
    policy changes.
 
 4. **Work happens on focused branches.** Create one branch from current `main`
-   per issue. Create a worktree only when the active issue, human operator, or
-   recovery plan explicitly requires one. Normal agent work does not land
-   directly on `main`.
+   per issue. Normal agent work does not land directly on `main`.
 
 5. **One issue, one PR.** A PR closes exactly the relevant issue unless an approved
    exception is documented in the PR body. Do not bundle unrelated issues to save
@@ -102,7 +100,6 @@ issue whose labels and body satisfy the policy.
 | Rule | Expected Implementation |
 | --- | --- |
 | Focused branch | Create one branch tied to the issue from current `main`. |
-| Worktree by exception | Create a Git worktree only when the issue, human operator, or recovery plan explicitly requires one. |
 | No normal work on `main` | Make issue changes on the focused branch. |
 | Preserve unrelated work | Do not revert user or generated changes outside the issue scope. |
 | One issue, one PR | A PR closes exactly its relevant issue unless an approved exception is documented. |
