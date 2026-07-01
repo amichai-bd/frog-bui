@@ -9,8 +9,9 @@ Status: one-off hardened implementation draft. Issue 08 seeded the input tree,
 output behavior, navigation roots, failure modes, and first generator slice;
 issue 64 hardens the hosted CI and Pages path now as a documented exception.
 This polish slice adds the README-backed landing page, scoped sidebar
-navigation, theme toggle, and GitHub repository action. Final dashboards remain
-deferred to later ordered issues.
+navigation, theme toggle, GitHub repository action, and first-class
+`AGENTS.md` navigation. Final dashboards remain deferred to later ordered
+issues.
 
 ## Scope
 
@@ -39,11 +40,12 @@ Generated top-level navigation roots are the direct directories under `wiki/`:
 | `wiki/tools/` | Tool BKM and PRD/spec files. |
 | `wiki/issues/` | Issue outline, capabilities contract, and issue BKM. |
 | `.agents/skills/` | Repo-local skill `SKILL.md` files, rendered read-only but omitted from primary navigation. |
-| `AGENTS.md` | Root agent contract, rendered read-only but omitted from primary navigation. |
+| `AGENTS.md` | Root agent contract, rendered read-only with first-class top-bar navigation. |
 
 `.agents/skills/` and `AGENTS.md` are rendered or linked as read-only reference
-content; the generator never rewrites them. `README.md` is the only top-level
-repo file that feeds the generated site unless a later issue adds more.
+content; the generator never rewrites them. `README.md` remains the landing
+page, and `AGENTS.md` is the only other top-level repository file exposed as a
+primary wiki tab unless a later issue adds more.
 
 ## Output Site Behavior
 
@@ -62,8 +64,9 @@ repo file that feeds the generated site unless a later issue adds more.
 
 | Element | Requirement |
 | --- | --- |
-| Top bar | Provides the stable site title and tabs for direct `wiki/` directories: DevOps, Issues, Project, Src, and Tools. |
+| Top bar | Provides the stable site title, direct `README.md` and `AGENTS.md` tabs, and tabs for direct `wiki/` directories: DevOps, Issues, Project, Src, and Tools. |
 | Landing | `index.html` renders repository `README.md` content. The site title links back to this landing page. |
+| Agent contract | The root `AGENTS.md` page renders as the agent-facing counterpart to the human README and is accessible from the top bar. |
 | Sidebar | Renders a directory-shaped tree scoped to the active top-level `wiki/` directory, visually indents child directories and pages under their parent directory, and expands only the active page path. |
 | Page identity | Each generated page has a stable, unique page id derived from its input path. |
 | Links | Internal cross-links between specs resolve to generated pages; external links are preserved. |
@@ -116,7 +119,7 @@ hosted runners and must not depend on hardware/licensed flows.
 | Spec/PRD presence | `wiki/tools/wiki-creator/PRD.md` and this file exist and define input tree, output behavior, navigation, and failure modes. |
 | Input-tree rule | Input is `README.md`, `wiki/`, and named `.agents/skills/` plus `AGENTS.md`, never `wiki/workshop/`. |
 | Dry-run | Validates inputs and reports planned output without writing the site. |
-| Local generation | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` writes `index.html`, rendered pages, `style.css`, `site.js`, and `.nojekyll`. |
+| Local generation | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` writes `index.html`, the `AGENTS.md` page, rendered wiki pages, `style.css`, `site.js`, and `.nojekyll`. |
 | CI artifact check | Pull request CI generates `workdir/wiki_site` and checks that the landing page and representative rendered pages exist. |
 | Failure modes | Missing inputs, broken internal links, duplicate page ids, and invalid output locations return a nonzero exit code with an actionable message. |
 

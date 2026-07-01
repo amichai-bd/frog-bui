@@ -103,7 +103,7 @@ def _section_for(path: Path) -> str:
     if path == (REPO_ROOT / "README.md").resolve():
         return "Home"
     if path == (REPO_ROOT / "AGENTS.md").resolve():
-        return "References"
+        return "Agents"
     for name, root in NAV_ROOTS:
         try:
             path.relative_to(root.resolve())
@@ -154,6 +154,8 @@ def collect_pages() -> list[Page]:
 def _is_nav_visible(path: Path) -> bool:
     if path == (REPO_ROOT / "README.md").resolve():
         return False
+    if path == (REPO_ROOT / "AGENTS.md").resolve():
+        return True
     try:
         path.relative_to((REPO_ROOT / "wiki").resolve())
         return True
@@ -450,14 +452,24 @@ def render_shell(page: Page, pages: list[Page], body: str) -> str:
     tree = build_nav_tree([item for item in visible_pages if item.section == active_section])
     section_node = tree.children.get(active_section)
     nav = render_nav_node(section_node, page) if section_node else '<ul class="nav-tree"></ul>'
+    landing = next(item for item in pages if item.source == (REPO_ROOT / "README.md").resolve())
+    agents = next(item for item in pages if item.source == (REPO_ROOT / "AGENTS.md").resolve())
     first_page_by_section = {
         name: first_page_for_section(pages, name)
         for name, _ in NAV_ROOTS
     }
-    top_links = "\n".join(
-        f'<a class="{"active" if active_section == name else ""}" href="{first_page.output_name}">{html.escape(name)}</a>'
+    top_link_items = [
+        ("README.md", "index.html", page.source == landing.source),
+        ("AGENTS.md", agents.output_name, page.source == agents.source),
+    ]
+    top_link_items.extend(
+        (name, first_page.output_name, page.section == name)
         for name, first_page in first_page_by_section.items()
         if first_page is not None
+    )
+    top_links = "\n".join(
+        f'<a class="{"active" if is_active else ""}" href="{href}">{html.escape(label)}</a>'
+        for label, href, is_active in top_link_items
     )
     source = _display_path(page)
     return f"""<!doctype html>
