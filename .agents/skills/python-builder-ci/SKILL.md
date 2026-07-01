@@ -28,14 +28,16 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
 1. Keep the CLI as the primary automation contract.
 2. Put builder implementation under `tools/build/` and policy checks under
    `tools/ci_check/`.
-3. Read configuration from `cfg/` instead of hard-coding host-specific paths.
-4. Expose clear errors, exit codes, and optional JSON output for agents.
-5. Route Quartus synthesis, full compile, MIF reload, programming, and
+3. Do normal issue edits from the dedicated Codex worktree under `worktrees/`
+   described by `AGENTS.md` and `wiki/devops/BKM-gh.md`.
+4. Read configuration from `cfg/` instead of hard-coding host-specific paths.
+5. Expose clear errors, exit codes, and optional JSON output for agents.
+6. Route Quartus synthesis, full compile, MIF reload, programming, and
    statistics through builder-owned flows rather than standalone vendor
    entrypoints.
-6. Keep `cfg/bin/frog-build` and `cfg/bin/frog-build.cmd` as thin wrappers
+7. Keep `cfg/bin/frog-build` and `cfg/bin/frog-build.cmd` as thin wrappers
    around `tools/build/frog_builder.py`.
-7. Seed new builder targets in the target taxonomy before implementing a full
+8. Seed new builder targets in the target taxonomy before implementing a full
    backend, and classify runner needs as hosted or self-hosted.
 
 ## CI Expectations
