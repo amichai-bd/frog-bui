@@ -96,3 +96,5 @@ This directory is the project wiki/spec tree that the 50 issues will fill and re
 - `tools/uart-cli/specs.md`
 - `tools/uart-gui/PRD.md`
 - `tools/uart-gui/specs.md`
+- `tools/wiki-creator/PRD.md`
+- `tools/wiki-creator/specs.md`
