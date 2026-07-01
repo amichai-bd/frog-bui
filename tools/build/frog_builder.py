@@ -10,8 +10,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
+import shutil
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -40,8 +44,8 @@ TARGETS = [
            "Host dependency report for required-now and required-later tools."),
     Target("config_qa", "config-qa", "hosted", "implemented",
            "Validate checked-in builder-owned configuration seeds."),
-    Target("rtl_compile", "rtl-compile", "self-hosted-later", "planned",
-           "Compile RTL filelists through builder-owned simulator flows."),
+    Target("rtl_compile", "rtl-compile", "hosted", "implemented",
+           "Run bootstrap RTL package and macro static checks."),
     Target("dv_compile", "dv-compile", "self-hosted-later", "planned",
            "Compile DV environments and testbench packages."),
     Target("software_image", "software-image", "hosted-later", "planned",
@@ -86,6 +90,63 @@ CONFIG_REQUIREMENTS = {
     ],
 }
 
+RTL_STATIC_REQUIREMENTS = {
+    "src/rtl/common/macros.svh": [
+        "`ifndef FROG_MACROS_SVH",
+        "`define DFF(",
+        "`define DFF_RST(",
+        "`define DFF_RST_VAL(",
+        "`define DFF_EN(",
+        "`define DFF_RST_EN(",
+        "`define DFF_MEM(",
+        "`define DFF_MEM_RST(",
+        "`define FROG_ASSERT(",
+        "`define FROG_ASSERT_NEVER(",
+        "`define FROG_ASSERT_KNOWN(",
+        "`define FROG_ASSERT_STABLE_WHEN(",
+    ],
+    "src/rtl/rv_cpu/rv_pkg.sv": [
+        "package rv_pkg;",
+        "RV_XLEN",
+        "RV_RESET_PC",
+        "FROG_IMEM_BASE_ADDR",
+        "FROG_DMEM_BASE_ADDR",
+        "FROG_MMIO_BASE_ADDR",
+        "FROG_VGA_BASE_ADDR",
+        "FROG_VGA_FONT_BASE_ADDR",
+        "typedef enum logic",
+        "t_alu_op",
+        "t_alu_sel",
+        "t_imm_sel",
+        "t_branch_kind",
+        "t_mem_access_width",
+        "t_mem_cmd",
+        "t_wb_sel",
+        "t_pc_sel",
+        "t_decode_class",
+        "t_instruction_record",
+        "t_if_ctrl",
+        "t_ctrl",
+        "t_decode_ctrl",
+        "t_ctrl_Q102H",
+        "t_exe_ctrl",
+        "t_execute_result",
+        "t_ma_ctrl",
+        "t_core2mem_req",
+        "t_core2mem_resp",
+        "t_mmio_req",
+        "t_mmio_resp",
+        "t_reg_writeback",
+        "t_debug_mem_req",
+        "t_debug_mem_resp",
+        "t_retire",
+        "mmio_access_from_req",
+        "mmio_merge_word",
+        "mmio_read_data_from_word",
+        "endpackage",
+    ],
+}
+
 
 def _target_dict(target: Target) -> Dict[str, str]:
     return {
@@ -120,6 +181,157 @@ def run_config_qa() -> dict:
     return {"ok": all(check["ok"] for check in checks), "checks": checks}
 
 
+def _run_command(command: List[str], cwd: Path) -> dict:
+    try:
+        completed = subprocess.run(
+            command,
+            cwd=str(cwd),
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+            timeout=30,
+        )
+    except subprocess.TimeoutExpired as exc:
+        return {
+            "command": command,
+            "returncode": None,
+            "output": exc.stdout or "command timed out after 30 seconds",
+            "ok": False,
+            "timeout": True,
+        }
+    return {
+        "command": command,
+        "returncode": completed.returncode,
+        "output": completed.stdout,
+        "ok": completed.returncode == 0,
+        "timeout": False,
+    }
+
+
+def _run_optional_rtl_simulator_compile() -> dict:
+    vlib = shutil.which("vlib")
+    vlog = shutil.which("vlog")
+    if not vlib or not vlog:
+        return {
+            "status": "skipped",
+            "reason": "vlib/vlog not found on PATH; static bootstrap check only",
+            "ok": True,
+        }
+
+    build_dir = (
+        Path(tempfile.gettempdir())
+        / "frog-bui"
+        / "rtl_compile"
+        / f"run_{os.getpid()}"
+    )
+    build_dir.mkdir(parents=True, exist_ok=True)
+    src_dir = build_dir / "src"
+    src_dir.mkdir(exist_ok=True)
+    pkg_path = src_dir / "rv_pkg.sv"
+    macros_path = src_dir / "macros.svh"
+    shutil.copy2(REPO_ROOT / "src" / "rtl" / "rv_cpu" / "rv_pkg.sv", pkg_path)
+    shutil.copy2(REPO_ROOT / "src" / "rtl" / "common" / "macros.svh", macros_path)
+    smoke_path = build_dir / "rtl_compile_smoke.sv"
+    smoke_path.write_text(
+        """`include "macros.svh"
+
+module rtl_compile_smoke
+    import rv_pkg::*;
+(
+    input logic clk,
+    input logic rst
+);
+    logic [RV_XLEN-1:0] q;
+    logic [RV_XLEN-1:0] d;
+
+    `DFF_RST(q, d, clk, rst)
+
+endmodule
+""",
+        encoding="utf-8",
+    )
+
+    work_lib = build_dir / "work"
+    commands = [
+        [vlib, str(work_lib)],
+        [
+            vlog,
+            "-sv",
+            "-work",
+            str(work_lib),
+            f"+incdir+{src_dir}",
+            str(pkg_path),
+            str(smoke_path),
+        ],
+    ]
+    results = [_run_command(command, REPO_ROOT) for command in commands]
+    return {
+        "status": "run",
+        "workdir": str(build_dir),
+        "commands": results,
+        "ok": all(result["ok"] for result in results),
+    }
+
+
+def run_rtl_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
+    checks = []
+    for relative_path, required_markers in RTL_STATIC_REQUIREMENTS.items():
+        path = REPO_ROOT / relative_path
+        item = {
+            "path": relative_path,
+            "ok": True,
+            "missing": [],
+            "notes": [],
+        }
+        if not path.exists():
+            item["ok"] = False
+            item["missing"] = ["file"]
+            checks.append(item)
+            continue
+
+        text = path.read_text(encoding="utf-8")
+        item["missing"] = [
+            marker for marker in required_markers if marker not in text
+        ]
+        if item["missing"]:
+            item["ok"] = False
+        if "wiki/workshop/" in text:
+            item["ok"] = False
+            item["notes"].append("forbidden wiki/workshop reference")
+        checks.append(item)
+
+    static_ok = all(check["ok"] for check in checks)
+    if dry_run:
+        simulator_compile = {
+            "status": "planned",
+            "reason": "dry-run requested",
+            "ok": True,
+        }
+    elif run_simulator and static_ok:
+        simulator_compile = _run_optional_rtl_simulator_compile()
+    elif static_ok:
+        simulator_compile = {
+            "status": "skipped",
+            "reason": "pass -simulator to run local vlib/vlog smoke compile",
+            "ok": True,
+        }
+    else:
+        simulator_compile = {
+            "status": "skipped",
+            "reason": "static checks failed",
+            "ok": False,
+        }
+
+    return {
+        "target": "rtl_compile",
+        "mode": "bootstrap",
+        "ok": static_ok and simulator_compile["ok"],
+        "checks": checks,
+        "simulator_compile": simulator_compile,
+    }
+
+
 def _render_config_qa_text(report: dict) -> str:
     lines = ["FROG config QA"]
     for check in report["checks"]:
@@ -127,6 +339,30 @@ def _render_config_qa_text(report: dict) -> str:
         lines.append(f"  - {check['path']}: {status}")
         if check["missing"]:
             lines.append("    missing markers: " + ", ".join(check["missing"]))
+    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
+    return "\n".join(lines)
+
+
+def _render_rtl_compile_text(report: dict) -> str:
+    lines = ["FROG RTL compile target (bootstrap mode)"]
+    for check in report["checks"]:
+        status = "ok" if check["ok"] else "FAIL"
+        lines.append(f"  - {check['path']}: {status}")
+        if check["missing"]:
+            lines.append("    missing markers: " + ", ".join(check["missing"]))
+        for note in check["notes"]:
+            lines.append("    note: " + note)
+    sim = report["simulator_compile"]
+    lines.append("simulator compile: " + sim["status"])
+    if sim.get("reason"):
+        lines.append("  reason: " + sim["reason"])
+    for command in sim.get("commands", []):
+        rendered = " ".join(command["command"])
+        lines.append(f"  - {rendered}: {'pass' if command['ok'] else 'FAIL'}")
+        if not command["ok"] and command.get("output"):
+            output_lines = command["output"].strip().splitlines()
+            for output_line in output_lines[-12:]:
+                lines.append("    " + output_line)
     lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
     return "\n".join(lines)
 
@@ -220,10 +456,11 @@ def _usage() -> str:
         "  -bootstrap       run hosted-safe builder bootstrap target\n"
         "  -host_check      run host dependency report\n"
         "  -config_qa       validate builder-owned config seeds\n"
+        "  -rtl_compile     run bootstrap RTL package/macro static checks\n"
         "  -wiki_generation generate the static wiki site\n"
         "  -list_targets    list implemented and planned builder targets\n"
         "\n"
-        "common flags: -tag <tag>, -json, -dry_run\n"
+        "common flags: -tag <tag>, -json, -dry_run, -simulator\n"
     )
 
 
@@ -257,6 +494,20 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             print(_render_config_qa_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-rtl_compile", "--rtl-compile"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        run_simulator = "-simulator" in rest or "--simulator" in rest
+        report = run_rtl_compile(
+            dry_run=dry_run,
+            run_simulator=run_simulator,
+        )
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(_render_rtl_compile_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-wiki_generation", "--wiki-generation"):

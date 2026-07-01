@@ -47,6 +47,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-bootstrap` | hosted | Run host dependency check and config QA. |
 | `-host_check` | hosted | Run the existing host dependency report. |
 | `-config_qa` | hosted | Validate builder-owned config seeds. |
+| `-rtl_compile` | hosted/self-hosted local | Run the bootstrap RTL package/macro static check; with `-simulator`, compile a generated smoke module if `vlib`/`vlog` are on `PATH`. |
 | `-wiki_generation` | hosted | Generate the static wiki site from checked-in Markdown. |
 | `-list_targets` | hosted | List implemented and planned target families. |
 
@@ -69,7 +70,7 @@ families:
 | `bootstrap` | config QA | implemented | hosted |
 | `host_check` | config QA | implemented | hosted |
 | `config_qa` | config QA | implemented | hosted |
-| `rtl_compile` | RTL compile | planned | self-hosted later |
+| `rtl_compile` | RTL compile/static | implemented bootstrap static check with optional local simulator compile flag | hosted/self-hosted local |
 | `dv_compile` | DV compile | planned | self-hosted later |
 | `software_image` | software image | planned | hosted later |
 | `software_image_sim` | software-image simulation test | planned | self-hosted later |
@@ -85,6 +86,14 @@ families:
 Later issues may change a planned target to implemented only through
 `tools/build/`, `cfg/bin/frog-build`, and the relevant checked-in `cfg/` inputs.
 Do not add standalone Quartus, simulator, programming, or stats user entrypoints.
+
+The issue #9 `rtl_compile` target always runs a hosted bootstrap static check.
+It validates that `src/rtl/common/macros.svh` and `src/rtl/rv_cpu/rv_pkg.sv`
+contain the package, macro, type, and helper-function contract required by the
+early RTL issues. With `-simulator`, the same builder-owned target also tries to
+compile `rv_pkg.sv` with a generated smoke module in a local temp mirror when
+`vlib` and `vlog` are available. Hosted CI machines without simulator tools
+pass or fail based on the static source contract.
 
 ## Host Dependency Check
 
@@ -167,6 +176,9 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -bootstrap -tag local` | Hosted-safe bootstrap report; exit `0` when required-now tools and config seeds are present. |
 | `python tools/build/frog_builder.py -bootstrap -tag local -json` | Valid JSON with `ok`, `steps`, and `targets`. |
 | `python tools/build/frog_builder.py -config_qa` | Config seed validation; exit `0` when required markers are present. |
+| `python tools/build/frog_builder.py -rtl_compile` | Bootstrap RTL package/macro static check. |
+| `python tools/build/frog_builder.py -rtl_compile -json` | Valid JSON with target, mode, source checks, simulator-compile status, and command results when run. |
+| `python tools/build/frog_builder.py -rtl_compile -simulator` | Runs the static check and attempts the local `vlib`/`vlog` smoke compile. |
 | `python tools/build/frog_builder.py -wiki_generation -dry_run` | Wiki inputs validate and planned pages are reported without writing output. |
 | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` | Static wiki site is generated under ignored local output. |
 | `python tools/build/frog_builder.py -list_targets` | Implemented and planned builder target families. |

@@ -64,6 +64,10 @@ Assertions should use the shared macros:
 Current code examples include control assertions in `rv_ctrl.sv` and VGA memory
 range/byte-enable assertions in the VGA memory wrappers.
 
+`macros.svh` must keep the include guard `FROG_MACROS_SVH`. Ordinary RTL may
+include it directly, and package files should remain independent of the macro
+file unless a module body needs the macro vocabulary.
+
 ## Naming And Pipeline Convention
 
 RTL names should make timing and ownership obvious.
@@ -125,6 +129,19 @@ also preserve or update the retire contract in the affected HAS/MAS/DV specs.
 | VGA | VGA scanout/display behavior has its own MAS, while VGA text/font memory is also referenced by the memory subsystem MAS. |
 | UART/PS2 | Use grouped subsystem MAS files rather than one spec per helper module. |
 
+The initial package/macro contract is validated through the hosted builder
+bootstrap target:
+
+```text
+python tools/build/frog_builder.py -rtl_compile
+```
+
+At issue #9 this target always runs a static source-contract check. It confirms
+the required package, macro, enum, struct, and helper-function markers. With
+`-simulator`, the same builder-owned target attempts to compile `rv_pkg.sv` with
+a generated smoke module that includes `macros.svh`; hosted runners without
+simulator tools use the static result.
+
 ## Anti-Patterns
 
 | Anti-Pattern | Why It Fails |
@@ -142,6 +159,7 @@ also preserve or update the retire contract in the affected HAS/MAS/DV specs.
 | `wiki/src/rtl/BKM-RTL.md` | This file: RTL philosophy, macros, naming, and assertions. |
 | `wiki/src/rtl/HAS.md` | High-level RTL architecture specification. |
 | `wiki/src/rtl/MAS/BKM-MAS.md` | MAS authoring methodology and required module sections. |
+| `wiki/src/rtl/MAS/module-interface-ledger.md` | Initial ledger for planned RTL module groups and MAS ownership. |
 | `wiki/src/rtl/MAS/` | Module architecture specs grouped by subsystem. |
 | `wiki/src/rtl/reference/` | Bootstrap reference hints for packages, macros, and interfaces. |
 | `src/rtl/common/` | Shared packages and `macros.svh`. |
