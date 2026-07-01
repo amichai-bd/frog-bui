@@ -1,25 +1,81 @@
 # Module Architecture Specification: rv_cpu
 
-Purpose: define the CPU integration boundary.
+Purpose: define the CPU integration boundary that connects the RV32I pipeline,
+CSR block, memory subsystem, debug hold/reset controls, and committed retire
+trace.
 
-## Scope
+## Purpose
 
-`rv_cpu` owns CPU top-level integration: package-visible CPU interfaces,
-pipeline module composition, memory/MMIO connection, CSR/control connection,
-and the committed-instruction stream consumed by DV.
+`rv_cpu.sv` owns CPU integration, not instruction implementation details. It
+instantiates or connects the fetch/decode/execute/memory/writeback datapath,
+control, CSR, and external memory-facing interfaces named in
+`wiki/src/rtl/MAS/module-interface-ledger.md`.
 
-## Retire Contract
+`rv_cpu.sv` does not own FPGA board pins, UART packet framing, PS2 protocol
+decode, or VGA scanout internals. Those are owned by their grouped subsystem
+MAS files and later issues.
 
-The filled implementation must define:
+## Interface
 
-| Item | Contract |
+The planned public interface follows `wiki/src/rtl/reference/module-interface-map.md`:
+
+| Port Group | Contract |
 | --- | --- |
-| Retire source | Which stage or submodule emits `retire_valid` and the retire record. |
-| Commit qualification | Branch flush, trap redirect, reset, debug hold, and pipeline squash must suppress speculative retire events. |
-| Event fields | PC, instruction, register writeback, memory/MMIO effect, trap/exception state, and pass/fail status when implemented. |
-| DV consumer | TB retirement tracker, RV32I reference model, and scoreboard consume the event in order. |
+| Clock/reset | `clk` and active-high synchronous `rst` for CPU pipeline state. |
+| Debug control | `debug_halt_req`, `debug_pc_rst`, and `debug_halt_ack` coordinate with `rv_uart_debug_ctrl`; debug hold suppresses new retire events. |
+| IMEM | `imem_word_addr_Q100H` and `imem_rd_en_Q100H` request fetch words; `imem_instruction_Q101H` returns the fetch result. |
+| DMEM | `core2dmem_req_Q103H` plus valid request data memory/MMIO access; `dmem_rd_data_Q104H` returns load data. |
+| Retire trace | `retire_Q104H` and `retire_valid_Q104H` expose committed architectural events to DV. |
 
-## Status
+Typed request, response, control, and trace records come from `rv_pkg.sv`.
+Loose scalar ports are kept only for clocks, reset, debug booleans, and simple
+external memory handshakes.
 
-Skeleton. Fill concrete ports, state, submodules, assertions, and validation in
-the RTL implementation issue.
+## Expected Behavior
+
+The CPU starts at `RV_RESET_PC`. Fetch uses `_Q100H`, decode uses `_Q101H`,
+execute/control decisions use `_Q102H`, memory access uses `_Q103H`, and
+writeback/retirement uses `_Q104H`.
+
+`rv_cpu.sv` wires branch, jump, trap, debug reset, stall, flush, and kill
+signals between control and datapath. It must not emit a retire event while
+reset is asserted, debug hold is active, the instruction is killed, or a younger
+speculative instruction is being flushed.
+
+## Flops And State
+
+CPU top should contain only integration state that cannot live cleanly in a
+submodule. Ordinary CPU top flops use `DFF_RST`, `DFF_RST_VAL`, or
+`DFF_RST_EN` from `src/rtl/common/macros.svh`. Any direct `always_ff` exception
+must be documented here before implementation.
+
+## Assertions
+
+Expected CPU-top assertions use shared macros:
+
+| Assertion | Intent |
+| --- | --- |
+| `FROG_ASSERT_KNOWN` | No unknown control, request-valid, or retire-valid signals after reset. |
+| `FROG_ASSERT_STABLE_WHEN` | Held pipeline outputs stay stable while a stall holds the stage. |
+| `FROG_ASSERT_NEVER` | No retire while reset/debug hold/kill is active. |
+
+## Package Dependencies
+
+`rv_cpu.sv` imports `rv_pkg::*` for memory-map constants, typed pipeline
+records, memory/debug request records, CSR records, and `t_retire`.
+
+## DV Hooks
+
+The committed retire stream is the architectural comparison boundary. DV
+consumers must not depend on private forwarding or hazard timing. The retire
+record carries PC, instruction, register writeback, memory effect, and trap
+fields as defined in `t_retire`.
+
+## Known Deferrals
+
+| Deferral | Follow-Up |
+| --- | --- |
+| Concrete fetch/decode/execute datapath implementation | Issue #12. |
+| Full stall, branch, trap, and writeback policy | Issue #13. |
+| Memory subsystem shell and MMIO address behavior | Issue #14. |
+| RV32I instruction coverage and stronger DV comparison | Issues #15-#18. |

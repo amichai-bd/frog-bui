@@ -216,6 +216,13 @@ package rv_pkg;
     } t_fetch_record;
 
     typedef struct packed {
+        logic valid;
+        logic stall;
+        logic flush;
+        logic kill;
+    } t_pipeline_flow;
+
+    typedef struct packed {
         logic ready_Q100H;
         logic ready_Q101H;
         logic sel_next_pc_alu_out_Q102H;

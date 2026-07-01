@@ -82,6 +82,41 @@ to grouped MAS files. Most entries remain planned until their ordered issues,
 but new RTL modules must either use an existing ledger slot or update the
 ledger and owning MAS in the same PR.
 
+Issue #11 expands the CPU contract without implementing the pipeline. The CPU
+is decomposed as:
+
+| Group | Owning Spec | Responsibility |
+| --- | --- | --- |
+| CPU top | `wiki/src/rtl/MAS/MAS_rv_cpu.md` | Integrate pipeline, CSR, memory subsystem, debug hold/reset, and committed retire trace. |
+| Datapath | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | Fetch, decode/register-file, execute, memory-access, and writeback data movement. |
+| Control | `wiki/src/rtl/MAS/MAS_cpu_control.md` | Instruction classification, valid/stall/flush/kill policy, branch/trap/debug steering, and retire qualification. |
+| CSR | `wiki/src/rtl/MAS/MAS_rv_csr.md` | Machine CSR state, trap response, counters, and CSR read/write legality. |
+| Memory subsystem | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | IMEM, DMEM, MMIO, VGA text/font windows, debug memory access, and platform fanout. |
+
+`rv_cpu.sv` remains the CPU integration boundary. Pipeline behavior is not
+monolithic: later implementation issues should fill the planned modules in the
+ledger using typed records from `rv_pkg.sv`, stage suffixes `_Q100H` through
+`_Q104H`, and the reset/stall/flush contracts in the owning MAS.
+
+## Issue #11 Package Expansion
+
+The package now has enough early shared vocabulary for later modules to avoid
+private encodings:
+
+| Package Area | Required Names |
+| --- | --- |
+| Reset and memory map | `RV_RESET_PC`, `FROG_*_BASE_ADDR`, `FROG_*_SIZE_BYTES`, `MMIO_*_OFFSET`, VGA text/font dimensions and reset color. |
+| Decode and control | `t_opcode`, `t_imm_sel`, `t_alu_op`, `t_alu_sel`, `t_branch_kind`, `t_mem_access_width`, `t_mem_cmd`, `t_wb_sel`, `t_pc_sel`, `t_decode_class`, `t_csr_op`. |
+| Pipeline payloads | `t_fetch_record`, `t_instruction_record`, `t_decode_record`, `t_decode_ctrl`, `t_ctrl_Q102H`, `t_exe_ctrl`, `t_execute_result`, `t_ma_ctrl`, `t_wb_ctrl`, `t_pipeline_flow`. |
+| Memory and MMIO | `t_core2mem_req`, `t_core2mem_resp`, `t_mmio_access`, `t_mmio_req`, `t_mmio_resp`, `t_mmio_regs`, `t_mmio_ps2_pulses`, `t_mmio_ps2_status`. |
+| Debug and platform | `t_debug_mem_req`, `t_debug_mem_resp`, `t_fpga_inputs`, `t_fpga_outputs`, `t_vga_color`, `t_vga_outputs`, `t_vga_status`. |
+| CSR and retire | `t_csr_req`, `t_csr_state`, `t_csr_trap_req`, `t_csr_resp`, `t_retire`, CSR IDs, CSR reset values, and trap-cause constants. |
+| Helpers | `mmio_access_from_req`, `mmio_merge_word`, `mmio_read_data_from_word`. |
+
+The package mirrors `cfg/memory_map.yaml` for bootstrap. A later generated-map
+issue may automate synchronization, but until then reviewers must check both
+files when address-map constants change.
+
 ## Validation
 
 Run the bootstrap RTL target after package, macro, or ledger-affecting changes:

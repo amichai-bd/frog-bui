@@ -45,6 +45,17 @@ Read before editing covered paths:
    pipeline timing.
 6. Keep each module MAS aligned with the required sections defined in
    `wiki/src/rtl/MAS/BKM-MAS.md`.
+7. Before adding or renaming an RTL module, update
+   `wiki/src/rtl/MAS/module-interface-ledger.md` with the owning issue, owning
+   MAS section, expected interface style, and the follow-up issue that completes
+   deferred behavior.
+8. Prefer typed package records for pipeline payloads, memory/MMIO/debug
+   requests, retire traces, and FPGA-facing bundles. Loose scalar ports are
+   acceptable for clocks, resets, primitive memories, external pins, and narrow
+   control signals called out by the owning MAS.
+9. MAS entries must explicitly name the stage suffixes they own
+   (`_Q100H`..`_Q104H`), which ordinary flops use `macros.svh`, which assertion
+   macros are expected, and every direct `always_ff` exception.
 
 ## Conflict Handling
 
