@@ -67,8 +67,8 @@ ip:
       hosted:
         - bootstrap
         - config_qa
-      self_hosted_later:
         - rtl_compile
+      self_hosted_later:
         - dv_compile
         - software_image_sim
         - quartus_synth
@@ -83,10 +83,10 @@ ci_selectors:
       - bootstrap
       - host_check
       - config_qa
+      - rtl_compile
   self_hosted_later:
     runner_label: runner:self-hosted
     targets:
-      - rtl_compile
       - dv_compile
       - regression
       - quartus_synth

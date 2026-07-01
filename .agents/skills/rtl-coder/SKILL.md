@@ -31,7 +31,9 @@ Read before editing covered paths:
 ## Rules
 
 1. Put shared ISA, memory-map, CSR constants, types, and functions in
-   `src/rtl/rv_cpu/rv_pkg.sv`; do not duplicate encodings locally.
+   `src/rtl/rv_cpu/rv_pkg.sv`; do not duplicate encodings locally. Treat
+   `cfg/memory_map.yaml` as the checked-in address-map seed when package
+   constants need to match platform regions.
 2. Implement ordinary sequential state with the macros in
    `src/rtl/common/macros.svh` instead of ad hoc `always_ff`; document any
    deliberate exception.
@@ -52,6 +54,8 @@ blocker on the issue.
 
 ## Validation Notes
 
-- Compile or lint the affected RTL target and record the command and result.
+- Run `python tools/build/frog_builder.py -rtl_compile` for bootstrap package
+  and macro checks; use simulator compile/lint once the self-hosted runner flow
+  exists and record the command and result.
 - Update the HAS/MAS spec in the same PR as the RTL change.
 - Do not commit simulator logs, waveform databases, or other generated output.

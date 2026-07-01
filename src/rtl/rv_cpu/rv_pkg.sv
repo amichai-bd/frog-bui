@@ -1,0 +1,550 @@
+// FROG RV CPU shared package.
+// Owns early architectural constants, memory-map constants, enums, structs,
+// and helper functions used by RTL, DV, SW-facing specs, and later FPGA flows.
+
+package rv_pkg;
+
+    parameter int RV_XLEN = 32;
+    parameter int RV_INSN_W = 32;
+    parameter int RV_ADDR_W = 32;
+    parameter int RV_REG_COUNT = 32;
+    parameter int RV_REG_IDX_W = 5;
+    parameter logic [RV_ADDR_W-1:0] RV_RESET_PC = 32'h0000_0000;
+
+    parameter int FROG_IMEM_SIZE_BYTES = 32'h0001_0000;
+    parameter int FROG_DMEM_SIZE_BYTES = 32'h0001_0000;
+    parameter int FROG_IMEM_SIZE_WORDS = FROG_IMEM_SIZE_BYTES / 4;
+    parameter int FROG_DMEM_SIZE_WORDS = FROG_DMEM_SIZE_BYTES / 4;
+    parameter logic [RV_ADDR_W-1:0] FROG_IMEM_BASE_ADDR = 32'h0000_0000;
+    parameter logic [RV_ADDR_W-1:0] FROG_DMEM_BASE_ADDR = 32'h1000_0000;
+    parameter logic [RV_ADDR_W-1:0] FROG_MMIO_BASE_ADDR = 32'h2000_0000;
+    parameter int FROG_MMIO_SIZE_BYTES = 32'h0001_0000;
+    parameter logic [RV_ADDR_W-1:0] FROG_UART_DEBUG_BASE_ADDR = 32'h2000_0000;
+    parameter int FROG_UART_DEBUG_SIZE_BYTES = 32'h0000_0100;
+    parameter logic [RV_ADDR_W-1:0] FROG_VGA_BASE_ADDR = 32'h2000_1000;
+    parameter int FROG_VGA_SIZE_BYTES = 32'h0000_1000;
+    parameter logic [RV_ADDR_W-1:0] FROG_VGA_FONT_BASE_ADDR = 32'h2000_2000;
+    parameter int FROG_VGA_FONT_SIZE_BYTES = 32'h0000_1000;
+    parameter int FROG_VGA_TEXT_COLS = 80;
+    parameter int FROG_VGA_TEXT_ROWS = 30;
+
+    parameter logic [31:0] MMIO_STATUS_OFFSET = 32'h0000_0000;
+    parameter logic [31:0] MMIO_CONTROL_OFFSET = 32'h0000_0004;
+    parameter logic [31:0] MMIO_RX_DATA_OFFSET = 32'h0000_0008;
+    parameter logic [31:0] MMIO_TX_DATA_OFFSET = 32'h0000_000c;
+    parameter logic [31:0] MMIO_DEBUG_ADDR_OFFSET = 32'h0000_0010;
+    parameter logic [31:0] MMIO_DEBUG_DATA_OFFSET = 32'h0000_0014;
+    parameter logic [31:0] MMIO_HEX0_OFFSET = 32'h0000_0020;
+    parameter logic [31:0] MMIO_HEX1_OFFSET = 32'h0000_0024;
+    parameter logic [31:0] MMIO_HEX2_OFFSET = 32'h0000_0028;
+    parameter logic [31:0] MMIO_HEX3_OFFSET = 32'h0000_002c;
+    parameter logic [31:0] MMIO_HEX4_OFFSET = 32'h0000_0030;
+    parameter logic [31:0] MMIO_HEX5_OFFSET = 32'h0000_0034;
+    parameter logic [31:0] MMIO_LEDR_OFFSET = 32'h0000_0038;
+    parameter logic [31:0] MMIO_SW_OFFSET = 32'h0000_003c;
+    parameter logic [31:0] MMIO_KEY_OFFSET = 32'h0000_0040;
+    parameter logic [31:0] MMIO_VGA_TEXT_COLOR_OFFSET = 32'h0000_0044;
+    parameter logic [31:0] MMIO_VGA_STATUS_OFFSET = 32'h0000_0048;
+    parameter logic [31:0] MMIO_PS2_DATA_OFFSET = 32'h0000_004c;
+    parameter logic [31:0] MMIO_PS2_STATUS_OFFSET = 32'h0000_0050;
+    parameter logic [31:0] MMIO_PS2_CONTROL_OFFSET = 32'h0000_0054;
+    parameter logic [31:0] FROG_VGA_TEXT_COLOR_RESET = 32'h0000_00f4;
+
+    parameter logic [11:0] CSR_MISA = 12'h301;
+    parameter logic [11:0] CSR_MTVEC = 12'h305;
+    parameter logic [11:0] CSR_MCOUNTINHIBIT = 12'h320;
+    parameter logic [11:0] CSR_MSCRATCH = 12'h340;
+    parameter logic [11:0] CSR_MEPC = 12'h341;
+    parameter logic [11:0] CSR_MCAUSE = 12'h342;
+    parameter logic [11:0] CSR_MTVAL = 12'h343;
+    parameter logic [11:0] CSR_CYCLE = 12'hc00;
+    parameter logic [11:0] CSR_TIME = 12'hc01;
+    parameter logic [11:0] CSR_INSTRET = 12'hc02;
+    parameter logic [11:0] CSR_CYCLEH = 12'hc80;
+    parameter logic [11:0] CSR_TIMEH = 12'hc81;
+    parameter logic [11:0] CSR_INSTRETH = 12'hc82;
+    parameter logic [11:0] CSR_MCYCLE = 12'hb00;
+    parameter logic [11:0] CSR_MINSTRET = 12'hb02;
+    parameter logic [11:0] CSR_MCYCLEH = 12'hb80;
+    parameter logic [11:0] CSR_MINSTRETH = 12'hb82;
+    parameter logic [11:0] CSR_FROG_LFSR = 12'h7c0;
+    parameter logic [11:0] CSR_MVENDORID = 12'hf11;
+    parameter logic [11:0] CSR_MARCHID = 12'hf12;
+    parameter logic [11:0] CSR_MIMPID = 12'hf13;
+    parameter logic [11:0] CSR_MHARTID = 12'hf14;
+    parameter logic [31:0] CSR_MVENDORID_VALUE = 32'h0000_0000;
+    parameter logic [31:0] CSR_MARCHID_VALUE = 32'h0000_0001;
+    parameter logic [31:0] CSR_MIMPID_VALUE = 32'h0000_0001;
+    parameter logic [31:0] CSR_MHARTID_VALUE = 32'h0000_0000;
+    parameter logic [31:0] CSR_MISA_VALUE = 32'h4000_0100;
+    parameter logic [31:0] CSR_MCOUNTINHIBIT_RESET = 32'h0000_0000;
+    parameter logic [31:0] CSR_MCOUNTINHIBIT_WR_MASK = 32'h0000_0005;
+    parameter int CSR_MCOUNTINHIBIT_CY_BIT = 0;
+    parameter int CSR_MCOUNTINHIBIT_IR_BIT = 2;
+    parameter logic [31:0] CSR_FROG_LFSR_RESET = 32'h0000_0001;
+    parameter int CSR_FROG_LFSR_TAP_31 = 31;
+    parameter int CSR_FROG_LFSR_TAP_21 = 21;
+    parameter int CSR_FROG_LFSR_TAP_1 = 1;
+    parameter int CSR_FROG_LFSR_TAP_0 = 0;
+    parameter logic [31:0] CSR_MTVEC_RESET = 32'h0000_0000;
+    parameter logic [31:0] CSR_MSCRATCH_RESET = 32'h0000_0000;
+    parameter logic [31:0] CSR_MSCRATCH_WR_MASK = 32'hffff_ffff;
+    parameter logic [31:0] CSR_MCAUSE_ILLEGAL_INSTRUCTION = 32'h0000_0002;
+
+    typedef enum logic [6:0] {
+        OPCODE_LOAD     = 7'b0000011,
+        OPCODE_MISC_MEM = 7'b0001111,
+        OPCODE_I_OP     = 7'b0010011,
+        OPCODE_AUIPC    = 7'b0010111,
+        OPCODE_STORE    = 7'b0100011,
+        OPCODE_R_OP     = 7'b0110011,
+        OPCODE_LUI      = 7'b0110111,
+        OPCODE_BRANCH   = 7'b1100011,
+        OPCODE_JALR     = 7'b1100111,
+        OPCODE_JAL      = 7'b1101111,
+        OPCODE_SYSTEM   = 7'b1110011
+    } t_opcode;
+
+    typedef enum logic [2:0] {
+        IMM_I_TYPE,
+        IMM_S_TYPE,
+        IMM_B_TYPE,
+        IMM_U_TYPE,
+        IMM_J_TYPE,
+        IMM_ZERO
+    } t_imm_sel;
+
+    typedef enum logic [3:0] {
+        ALU_ADD,
+        ALU_SUB,
+        ALU_SLL,
+        ALU_SLT,
+        ALU_SLTU,
+        ALU_XOR,
+        ALU_SRL,
+        ALU_SRA,
+        ALU_OR,
+        ALU_AND,
+        ALU_PASS_A,
+        ALU_PASS_B
+    } t_alu_op;
+
+    typedef enum logic [2:0] {
+        ALU_SEL_RS1,
+        ALU_SEL_RS2,
+        ALU_SEL_IMM,
+        ALU_SEL_PC,
+        ALU_SEL_ZERO
+    } t_alu_sel;
+
+    typedef enum logic [2:0] {
+        BRANCH_NONE,
+        BRANCH_BEQ,
+        BRANCH_BNE,
+        BRANCH_BLT,
+        BRANCH_BGE,
+        BRANCH_BLTU,
+        BRANCH_BGEU,
+        BRANCH_ALWAYS
+    } t_branch_kind;
+
+    typedef enum logic [2:0] {
+        MEM_ACCESS_NONE,
+        MEM_ACCESS_BYTE,
+        MEM_ACCESS_HALF,
+        MEM_ACCESS_WORD,
+        MEM_ACCESS_BYTE_U,
+        MEM_ACCESS_HALF_U
+    } t_mem_access_width;
+
+    typedef enum logic [1:0] {
+        MEM_CMD_NONE,
+        MEM_CMD_READ,
+        MEM_CMD_WRITE
+    } t_mem_cmd;
+
+    typedef t_mem_cmd t_mem_opcode;
+
+    typedef enum logic [2:0] {
+        WB_SEL_NONE,
+        WB_SEL_ALU,
+        WB_SEL_MEM,
+        WB_SEL_PC_PLUS4,
+        WB_SEL_CSR
+    } t_wb_sel;
+
+    typedef enum logic [2:0] {
+        PC_SEL_PLUS4,
+        PC_SEL_BRANCH,
+        PC_SEL_JUMP,
+        PC_SEL_TRAP,
+        PC_SEL_MRET,
+        PC_SEL_DEBUG_RESET
+    } t_pc_sel;
+
+    typedef enum logic [2:0] {
+        CTRL_CLASS_ILLEGAL,
+        CTRL_CLASS_ALU,
+        CTRL_CLASS_LOAD,
+        CTRL_CLASS_STORE,
+        CTRL_CLASS_BRANCH,
+        CTRL_CLASS_JUMP,
+        CTRL_CLASS_SYSTEM
+    } t_decode_class;
+
+    typedef enum logic [1:0] {
+        CSR_OP_NONE,
+        CSR_OP_WRITE,
+        CSR_OP_SET,
+        CSR_OP_CLEAR
+    } t_csr_op;
+
+    typedef struct packed {
+        logic [RV_REG_IDX_W-1:0] rd;
+        logic [RV_REG_IDX_W-1:0] rs1;
+        logic [RV_REG_IDX_W-1:0] rs2;
+        logic [RV_XLEN-1:0]      imm;
+        t_imm_sel                imm_sel;
+        t_decode_class           decode_class;
+        t_opcode                 opcode;
+        logic [RV_INSN_W-1:0]    instruction;
+    } t_decode_record;
+
+    typedef struct packed {
+        logic [RV_ADDR_W-1:0] pc_Q100H;
+        logic                 valid_Q100H;
+    } t_fetch_record;
+
+    typedef struct packed {
+        logic ready_Q100H;
+        logic ready_Q101H;
+        logic sel_next_pc_alu_out_Q102H;
+    } t_if_ctrl;
+
+    typedef struct packed {
+        logic [RV_ADDR_W-1:0] pc_Q101H;
+        logic [RV_INSN_W-1:0] instruction_Q101H;
+        logic                 valid_Q101H;
+    } t_instruction_record;
+
+    typedef struct packed {
+        logic [RV_REG_IDX_W-1:0] rd;
+        logic [RV_REG_IDX_W-1:0] rs1;
+        logic [RV_REG_IDX_W-1:0] rs2;
+        logic                    uses_rs1;
+        logic                    uses_rs2;
+        t_imm_sel                imm_sel;
+        t_alu_op                 alu_op;
+        t_branch_kind            branch_kind;
+        t_mem_cmd                mem_cmd;
+        t_mem_access_width       mem_width;
+        t_wb_sel                 wb_sel;
+        t_pc_sel                 pc_sel;
+        logic                    reg_write_en;
+        logic                    csr_en;
+        t_csr_op                 csr_op;
+        logic [11:0]             csr_addr;
+        logic                    csr_imm_en;
+        logic [4:0]              csr_imm;
+        logic                    illegal_instruction;
+        logic                    is_mret;
+    } t_decode_ctrl;
+
+    typedef t_decode_ctrl t_ctrl;
+
+    typedef struct packed {
+        t_decode_ctrl            ctrl_Q102H;
+        logic [RV_ADDR_W-1:0]    pc_Q102H;
+        logic [RV_INSN_W-1:0]    instruction_Q102H;
+        logic [RV_XLEN-1:0]      rs1_data_Q102H;
+        logic [RV_XLEN-1:0]      rs2_data_Q102H;
+        logic [RV_XLEN-1:0]      imm_Q102H;
+        logic                    valid_Q102H;
+    } t_ctrl_Q102H;
+
+    typedef struct packed {
+        logic [RV_REG_IDX_W-1:0] rs1_Q102H;
+        logic [RV_REG_IDX_W-1:0] rs2_Q102H;
+        logic [RV_REG_IDX_W-1:0] rd_Q103H;
+        logic [RV_REG_IDX_W-1:0] rd_Q104H;
+        logic                    reg_write_en_Q103H;
+        logic                    reg_write_en_Q104H;
+        t_alu_sel                sel_alu_in1_Q102H;
+        t_alu_sel                sel_alu_in2_Q102H;
+        t_alu_op                 alu_op_Q102H;
+        t_branch_kind            branch_kind_Q102H;
+        logic                    is_jalr_Q102H;
+        logic                    csr_en_Q102H;
+        t_csr_op                 csr_op_Q102H;
+        logic [11:0]             csr_addr_Q102H;
+        logic                    csr_imm_en_Q102H;
+        logic [4:0]              csr_imm_Q102H;
+        logic                    illegal_instruction_Q102H;
+        logic                    is_mret_Q102H;
+    } t_exe_ctrl;
+
+    typedef struct packed {
+        logic [RV_XLEN-1:0]      alu_result_Q103H;
+        logic [RV_XLEN-1:0]      store_data_Q103H;
+        logic [RV_ADDR_W-1:0]    next_pc_Q102H;
+        logic                    branch_taken_Q102H;
+        logic                    trap_Q102H;
+        logic [RV_ADDR_W-1:0]    trap_pc_Q102H;
+    } t_execute_result;
+
+    typedef struct packed {
+        logic                    ready_Q103H;
+        t_wb_sel                 sel_wb_Q103H;
+        logic                    dmem_wr_en_Q103H;
+        logic                    dmem_rd_en_Q103H;
+        logic [3:0]              dmem_byte_en_Q103H;
+        logic                    dmem_sign_ext_Q103H;
+    } t_ma_ctrl;
+
+    typedef struct packed {
+        t_mem_cmd                cmd;
+        logic [RV_ADDR_W-1:0]    address;
+        logic [RV_XLEN-1:0]      wr_data;
+        logic [3:0]              byte_en;
+        logic                    is_signed;
+    } t_core2mem_req;
+
+    typedef struct packed {
+        logic [RV_XLEN-1:0]      rd_data;
+        logic                    valid;
+        logic                    error;
+    } t_core2mem_resp;
+
+    typedef struct packed {
+        logic [RV_ADDR_W-1:0]    local_addr;
+        logic [RV_ADDR_W-1:0]    word_offset;
+        logic [3:0]              byte_en;
+        logic [RV_XLEN-1:0]      wr_data;
+    } t_mmio_access;
+
+    typedef struct packed {
+        t_mem_cmd                cmd;
+        logic [RV_ADDR_W-1:0]    address;
+        logic [RV_XLEN-1:0]      wr_data;
+        logic [3:0]              byte_en;
+    } t_mmio_req;
+
+    typedef struct packed {
+        logic [RV_XLEN-1:0]      rd_data;
+        logic                    valid;
+        logic                    error;
+    } t_mmio_resp;
+
+    typedef struct packed {
+        logic [RV_REG_IDX_W-1:0] rd;
+        logic [RV_XLEN-1:0]      data;
+        logic                    valid;
+    } t_reg_writeback;
+
+    typedef struct packed {
+        logic                    reg_write_en_Q104H;
+        logic [RV_REG_IDX_W-1:0] reg_dst_Q104H;
+        logic [RV_XLEN-1:0]      data_Q104H;
+    } t_wb2rf_req;
+
+    typedef struct packed {
+        t_mem_cmd                cmd;
+        logic [RV_ADDR_W-1:0]    address;
+        logic [RV_XLEN-1:0]      wr_data;
+        logic [3:0]              byte_en;
+    } t_debug_mem_req;
+
+    typedef struct packed {
+        logic [7:0]              status;
+        logic [RV_XLEN-1:0]      rd_data;
+    } t_debug_mem_resp;
+
+    typedef struct packed {
+        logic [9:0] sw;
+        logic [1:0] key;
+        logic       ps2_clk;
+        logic       ps2_data;
+    } t_fpga_inputs;
+
+    typedef struct packed {
+        logic [7:0] hex0;
+        logic [7:0] hex1;
+        logic [7:0] hex2;
+        logic [7:0] hex3;
+        logic [7:0] hex4;
+        logic [7:0] hex5;
+        logic [9:0] ledr;
+    } t_fpga_outputs;
+
+    typedef struct packed {
+        logic [3:0] r;
+        logic [3:0] g;
+        logic [3:0] b;
+    } t_vga_color;
+
+    typedef struct packed {
+        logic [3:0] b;
+        logic [3:0] g;
+        logic       hs;
+        logic [3:0] r;
+        logic       vs;
+    } t_vga_outputs;
+
+    typedef struct packed {
+        logic visible;
+        logic hblank;
+        logic vblank;
+    } t_vga_status;
+
+    typedef struct packed {
+        logic [5:0][31:0] hex;
+        logic [31:0]      ledr;
+        logic [31:0]      vga_text_color;
+        logic             ps2_enable;
+    } t_mmio_regs;
+
+    typedef struct packed {
+        logic clear_fifo;
+        logic clear_errors;
+    } t_mmio_ps2_pulses;
+
+    typedef struct packed {
+        logic [9:0] rd_entry;
+        logic       rd_valid;
+        logic       fifo_empty;
+        logic       fifo_full;
+        logic [3:0] fifo_count;
+        logic       overflow_seen;
+        logic       parity_error_seen;
+        logic       frame_error_seen;
+        logic       error_seen;
+    } t_mmio_ps2_status;
+
+    typedef struct packed {
+        t_wb_sel                 sel_wb_Q104H;
+        logic                    reg_write_en_Q104H;
+        logic [RV_REG_IDX_W-1:0] reg_dst_Q104H;
+    } t_wb_ctrl;
+
+    typedef struct packed {
+        t_csr_op                 op;
+        logic [11:0]             addr;
+        logic [RV_XLEN-1:0]      wr_data;
+    } t_csr_req;
+
+    typedef struct packed {
+        logic [RV_XLEN-1:0]      mcycle;
+        logic [RV_XLEN-1:0]      mcycleh;
+        logic [RV_XLEN-1:0]      minstret;
+        logic [RV_XLEN-1:0]      minstreth;
+        logic [RV_XLEN-1:0]      mcountinhibit;
+        logic [RV_XLEN-1:0]      frog_lfsr;
+        logic [RV_XLEN-1:0]      mtvec;
+        logic [RV_XLEN-1:0]      mscratch;
+        logic [RV_XLEN-1:0]      mepc;
+        logic [RV_XLEN-1:0]      mcause;
+        logic [RV_XLEN-1:0]      mtval;
+    } t_csr_state;
+
+    typedef struct packed {
+        logic                    illegal_instruction;
+        logic                    mret;
+        logic [RV_ADDR_W-1:0]    pc;
+        logic [RV_INSN_W-1:0]    instruction;
+    } t_csr_trap_req;
+
+    typedef struct packed {
+        logic [RV_XLEN-1:0]      rd_data;
+        logic                    illegal;
+        logic                    redirect;
+        logic [RV_ADDR_W-1:0]    redirect_pc;
+    } t_csr_resp;
+
+    typedef struct packed {
+        logic [RV_ADDR_W-1:0]    pc;
+        logic [RV_INSN_W-1:0]    instruction;
+        logic                    rf_write_en;
+        logic [RV_REG_IDX_W-1:0] rf_rd;
+        logic [RV_XLEN-1:0]      rf_data;
+        logic                    mem_valid;
+        logic                    mem_write;
+        logic [RV_ADDR_W-1:0]    mem_addr;
+        logic [RV_XLEN-1:0]      mem_wdata;
+        logic [RV_XLEN-1:0]      mem_rdata;
+        logic [3:0]              mem_byte_en;
+        logic                    trap;
+        logic [RV_XLEN-1:0]      trap_cause;
+    } t_retire;
+
+    localparam t_mmio_regs MMIO_REGS_RESET_VALUE = '{
+        vga_text_color: FROG_VGA_TEXT_COLOR_RESET,
+        default:        '0
+    };
+
+    localparam t_csr_state CSR_STATE_RESET_VALUE = '{
+        mcountinhibit: CSR_MCOUNTINHIBIT_RESET,
+        frog_lfsr:     CSR_FROG_LFSR_RESET,
+        mtvec:         CSR_MTVEC_RESET,
+        mscratch:      CSR_MSCRATCH_RESET,
+        default:       '0
+    };
+
+    function automatic t_mmio_access mmio_access_from_req(
+        input logic [RV_ADDR_W-1:0] address,
+        input logic [RV_XLEN-1:0]   wr_data,
+        input logic [3:0]           byte_en,
+        input logic [RV_ADDR_W-1:0] base_addr
+    );
+        t_mmio_access access;
+
+        access.local_addr = address - base_addr;
+        access.word_offset = {access.local_addr[RV_ADDR_W-1:2], 2'b00};
+        access.byte_en = byte_en << access.local_addr[1:0];
+
+        unique case (byte_en)
+            4'b0001,
+            4'b0011: access.wr_data = wr_data << (access.local_addr[1:0] * 8);
+            default: access.wr_data = wr_data;
+        endcase
+
+        return access;
+    endfunction
+
+    function automatic logic [RV_XLEN-1:0] mmio_merge_word(
+        input logic [RV_XLEN-1:0] current_word,
+        input logic [RV_XLEN-1:0] wr_data,
+        input logic [3:0]         byte_en
+    );
+        logic [RV_XLEN-1:0] merged_word;
+
+        merged_word = current_word;
+        if (byte_en[0]) merged_word[7:0] = wr_data[7:0];
+        if (byte_en[1]) merged_word[15:8] = wr_data[15:8];
+        if (byte_en[2]) merged_word[23:16] = wr_data[23:16];
+        if (byte_en[3]) merged_word[31:24] = wr_data[31:24];
+
+        return merged_word;
+    endfunction
+
+    function automatic logic [RV_XLEN-1:0] mmio_read_data_from_word(
+        input logic [RV_XLEN-1:0] word,
+        input t_mmio_access       access,
+        input logic [3:0]         req_byte_en,
+        input logic               is_signed
+    );
+        logic [RV_XLEN-1:0] aligned_word;
+        logic [RV_XLEN-1:0] shifted_data;
+
+        aligned_word = mmio_merge_word('0, word, access.byte_en);
+        shifted_data = aligned_word >> (access.local_addr[1:0] * 8);
+
+        unique case (req_byte_en)
+            4'b0001: return is_signed ? {{24{shifted_data[7]}}, shifted_data[7:0]}
+                                      : {24'b0, shifted_data[7:0]};
+            4'b0011: return is_signed ? {{16{shifted_data[15]}}, shifted_data[15:0]}
+                                      : {16'b0, shifted_data[15:0]};
+            default: return shifted_data;
+        endcase
+    endfunction
+
+endpackage
