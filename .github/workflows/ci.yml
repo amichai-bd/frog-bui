@@ -15,13 +15,15 @@ jobs:
         run: |
           test -f AGENTS.md
           test -f README.md
-          test -f docs/index.html
           test -f wiki/README.md
+          test -f tools/wiki_creator/wiki_creator.py
           test -f wiki/src/rtl/reference/rv-pkg-reference.md
           test -f wiki/src/rtl/reference/module-interface-map.md
           test -s README.md
-          test -s docs/index.html
+          test -s tools/wiki_creator/wiki_creator.py
           test -s wiki/src/rtl/reference/rv-pkg-reference.md
           test -s wiki/src/rtl/reference/module-interface-map.md
       - name: Host dependency check
         run: python3 tools/build/frog_builder.py -bootstrap -tag ci
+      - name: Wiki generation check
+        run: python3 tools/build/frog_builder.py -wiki_generation -dry_run

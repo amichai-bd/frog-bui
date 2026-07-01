@@ -47,6 +47,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-bootstrap` | hosted | Run host dependency check and config QA. |
 | `-host_check` | hosted | Run the existing host dependency report. |
 | `-config_qa` | hosted | Validate builder-owned config seeds. |
+| `-wiki_generation` | hosted | Generate the static wiki site from checked-in Markdown. |
 | `-list_targets` | hosted | List implemented and planned target families. |
 
 Common flags are `-tag <tag>`, `-json`, `-dry_run`, and `-h`/`--help` where
@@ -79,7 +80,7 @@ families:
 | `mif_reload` | MIF reload | planned | self-hosted later |
 | `safe_program` | safe programming | planned | self-hosted later |
 | `stats_collection` | stats collection | planned | hosted later |
-| `wiki_generation` | wiki generation | planned | hosted later |
+| `wiki_generation` | wiki generation | implemented | hosted |
 
 Later issues may change a planned target to implemented only through
 `tools/build/`, `cfg/bin/frog-build`, and the relevant checked-in `cfg/` inputs.
@@ -166,6 +167,8 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -bootstrap -tag local` | Hosted-safe bootstrap report; exit `0` when required-now tools and config seeds are present. |
 | `python tools/build/frog_builder.py -bootstrap -tag local -json` | Valid JSON with `ok`, `steps`, and `targets`. |
 | `python tools/build/frog_builder.py -config_qa` | Config seed validation; exit `0` when required markers are present. |
+| `python tools/build/frog_builder.py -wiki_generation -dry_run` | Wiki inputs validate and planned pages are reported without writing output. |
+| `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` | Static wiki site is generated under ignored local output. |
 | `python tools/build/frog_builder.py -list_targets` | Implemented and planned builder target families. |
 | `python tools/ci_check/host_check.py -tag local` | Table report; exit `0` when required-now tools are present. |
 | `python tools/ci_check/host_check.py -tag ci -json` | Valid JSON with `ok`, `host`, and `tools`. |

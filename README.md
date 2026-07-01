@@ -49,13 +49,16 @@ This repo starts with intentionally small automation:
 
 - `.github/workflows/ci.yml` runs a minimal bootstrap check on a GitHub-hosted
   Ubuntu runner.
-- `.github/workflows/pages.yml` deploys the placeholder `docs/` page with
-  GitHub Pages.
+- `.github/workflows/pages.yml` generates a static site from the checked-in
+  `wiki/` tree and deploys that artifact with GitHub Pages.
 - Later workshop issues should expand CI from this seed into the real build,
   simulation, docs, stats, and FPGA validation flow.
 
 ## Pages
 
-The initial Pages site is only a placeholder. As the project matures, the site
-should become the human-facing workshop/wiki surface for specs, issues, reports,
-and progress.
+The Pages site is generated from `wiki/`, `.agents/skills/`, and `AGENTS.md`.
+Local preview uses:
+
+```text
+python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site
+```

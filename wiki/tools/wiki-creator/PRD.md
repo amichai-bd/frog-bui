@@ -4,9 +4,9 @@ Purpose: define user-facing requirements for `wiki-creator`, the generator that
 turns the checked-in `wiki/` product tree into a navigable GitHub Pages site for
 the FROG clean rebuild.
 
-Status: requirements draft. The full polished generator and final dashboards are
-out of scope for issue 08; this PRD seeds the user-facing contract that later
-issues implement and refine.
+Status: initial implementation draft. Issue 08 seeds the user-facing contract
+and a hosted-safe first generator slice; full polish and final dashboards remain
+out of scope for later issues to refine.
 
 ## Users And Use Cases
 
@@ -30,8 +30,8 @@ Markdown sources remain the single source of truth.
 
 - Render the checked-in `wiki/` tree (plus named `.agents/skills/` and
   `AGENTS.md` content) into a navigable site.
-- Keep `docs/index.html` as the single checked-in Pages entrypoint and treat all
-  other site output as regenerable build artifacts.
+- Keep generated Pages HTML out of source control; local output belongs under
+  ignored `workdir/` and CI publishes the generated artifact.
 - Provide a top bar and sidebar so readers can move between project, RTL, DV, SW,
   FPGA, DevOps, tools, and issue areas.
 - Run the same generation locally for preview and in hosted CI for publication.
@@ -40,7 +40,7 @@ Markdown sources remain the single source of truth.
 
 ## Non-Goals
 
-- A fully polished, themed wiki generator implementation (later issue).
+- A fully polished wiki presentation layer (later issue).
 - Final generated dashboards and statistics visualizations (later issue).
 - Editing or owning spec content; the generator only renders existing sources.
 - Hosting anything that requires a self-hosted runner, license, or board.
@@ -58,8 +58,8 @@ Markdown sources remain the single source of truth.
 
 - [ ] The input tree is defined as `wiki/` (never `wiki/workshop/`) plus the named
   `.agents/skills/` and `AGENTS.md` content.
-- [ ] `docs/index.html` is defined as the only checked-in Pages HTML entrypoint;
-  all other Pages output is defined as generated build artifacts.
+- [ ] Generated Pages HTML is defined as an artifact, not a checked-in `docs/`
+  source tree.
 - [ ] Top bar and sidebar navigation roots are defined.
 - [ ] Local-preview and CI-publish use cases are defined.
 - [ ] Generator failure modes are defined for missing input, broken links,

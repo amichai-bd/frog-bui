@@ -5,9 +5,9 @@ renders the checked-in `wiki/` product tree into the GitHub Pages site. This
 spec implements the user requirements in `wiki/tools/wiki-creator/PRD.md` and
 follows the generic tool UX contract in `wiki/tools/BKM-tools.md`.
 
-Status: contract draft. Issue 08 seeds the input tree, output behavior,
-navigation roots, and failure modes; the full generator implementation and
-final dashboards are deferred to later issues.
+Status: initial implementation draft. Issue 08 seeds the input tree, output
+behavior, navigation roots, failure modes, and a hosted-safe first generator
+slice; final polish and dashboards are deferred to later issues.
 
 ## Scope
 
@@ -28,7 +28,6 @@ the named agent-contract content. Generated navigation roots:
 
 | Input Root | Role In Site |
 | --- | --- |
-| `docs/index.html` | Single checked-in Pages HTML entrypoint and landing shell. |
 | `wiki/project/` | Project PRD, BKM, architecture, and root layout. |
 | `wiki/src/rtl/` | RTL BKM, HAS, MAS, and reference hints. |
 | `wiki/src/dv/` | DV BKM, verification plan, TB, and regression specs. |
@@ -48,8 +47,8 @@ part of the wiki input unless a later issue adds them here.
 
 | Rule | Contract |
 | --- | --- |
-| Single checked-in entrypoint | `docs/index.html` is the only Pages HTML file committed to source control. |
-| Generated output is artifact | All other Pages output (rendered pages, nav indexes, assets) is a build artifact, regenerable from inputs, and not committed unless a later issue changes policy. |
+| No checked-in HTML output | Generated Pages HTML is not committed as a `docs/` source tree. |
+| Generated output is artifact | Rendered pages, nav indexes, and assets are build artifacts, regenerable from inputs, and not committed unless a later issue changes policy. |
 | Local output location | Local generation writes under an ignored `workdir/` location, not into tracked source. |
 | Source of truth | Markdown under the input tree stays authoritative; the site is a derived view. |
 | Reproducibility | The same inputs produce the same site; no hidden host-specific state. |
@@ -106,7 +105,7 @@ hosted runners and must not depend on hardware/licensed flows.
 | --- | --- |
 | Spec/PRD presence | `wiki/tools/wiki-creator/PRD.md` and this file exist and define input tree, output behavior, navigation, and failure modes. |
 | Input-tree rule | Input is `wiki/` plus named `.agents/skills/` and `AGENTS.md`, never `wiki/workshop/`. |
-| Dry-run (when implemented) | Validates inputs and reports planned output without writing the site. |
+| Dry-run | Validates inputs and reports planned output without writing the site. |
 | Failure modes (when implemented) | Each failure mode returns a nonzero exit code with an actionable message. |
 
 ## Traceability

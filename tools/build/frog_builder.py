@@ -21,6 +21,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tools.ci_check import host_check  # noqa: E402
+from tools.wiki_creator import wiki_creator  # noqa: E402
 
 
 @dataclass(frozen=True)
@@ -61,7 +62,7 @@ TARGETS = [
            "Program a board only through checked builder safeguards."),
     Target("stats_collection", "stats", "hosted-later", "planned",
            "Collect size, coverage, and implementation statistics."),
-    Target("wiki_generation", "wiki", "hosted-later", "planned",
+    Target("wiki_generation", "wiki", "hosted", "implemented",
            "Run wiki generation and consistency checks."),
 ]
 
@@ -219,6 +220,7 @@ def _usage() -> str:
         "  -bootstrap       run hosted-safe builder bootstrap target\n"
         "  -host_check      run host dependency report\n"
         "  -config_qa       validate builder-owned config seeds\n"
+        "  -wiki_generation generate the static wiki site\n"
         "  -list_targets    list implemented and planned builder targets\n"
         "\n"
         "common flags: -tag <tag>, -json, -dry_run\n"
@@ -256,6 +258,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         else:
             print(_render_config_qa_text(report))
         return 0 if report["ok"] else 1
+
+    if action in ("-wiki_generation", "--wiki-generation"):
+        return wiki_creator.main(rest)
 
     if action in ("-list_targets", "--list-targets"):
         return _print_targets("-json" in rest or "--json" in rest)

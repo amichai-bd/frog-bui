@@ -4,7 +4,11 @@ on:
   push:
     branches: [main]
     paths:
-      - docs/**
+      - AGENTS.md
+      - .agents/skills/**
+      - wiki/**
+      - tools/wiki_creator/**
+      - tools/build/**
       - .github/workflows/pages.yml
   workflow_dispatch:
 
@@ -26,8 +30,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Generate wiki site
+        run: python3 tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: workdir/wiki_site
       - id: deployment
         uses: actions/deploy-pages@v4
