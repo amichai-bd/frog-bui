@@ -64,7 +64,7 @@ repo file that feeds the generated site unless a later issue adds more.
 | --- | --- |
 | Top bar | Provides the stable site title and tabs for direct `wiki/` directories: DevOps, Issues, Project, Src, and Tools. |
 | Landing | `index.html` renders repository `README.md` content. The site title links back to this landing page. |
-| Sidebar | Renders a directory-shaped tree scoped to the active top-level `wiki/` directory and expands only the active page path. |
+| Sidebar | Renders a directory-shaped tree scoped to the active top-level `wiki/` directory, visually indents child directories and pages under their parent directory, and expands only the active page path. |
 | Page identity | Each generated page has a stable, unique page id derived from its input path. |
 | Links | Internal cross-links between specs resolve to generated pages; external links are preserved. |
 
