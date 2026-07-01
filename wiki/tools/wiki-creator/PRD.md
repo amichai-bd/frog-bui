@@ -26,12 +26,18 @@ render that checked-in content as a single browsable site so specs, issues,
 reports, and statistics are discoverable without leaving GitHub Pages, while the
 Markdown sources remain the single source of truth.
 
+The repository's GitHub Wiki is not a second documentation source. It is a
+pointer to the generated GitHub Pages site at
+`https://amichai-bd.github.io/frog-bui/`.
+
 ## Goals
 
 - Render the checked-in `wiki/` tree (plus named `.agents/skills/` and
   `AGENTS.md` content) into a navigable site.
 - Keep generated Pages HTML out of source control; local output belongs under
   ignored `workdir/` and CI publishes the generated artifact.
+- Treat the GitHub repository Wiki as a pointer to the generated Pages site, not
+  as an editable parallel wiki.
 - Provide a top bar and sidebar so readers can move between project, RTL, DV, SW,
   FPGA, DevOps, tools, and issue areas.
 - Run the same generation locally for preview and in hosted CI for publication.

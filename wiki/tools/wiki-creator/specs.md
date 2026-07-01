@@ -51,6 +51,7 @@ part of the wiki input unless a later issue adds them here.
 | Generated output is artifact | Rendered pages, nav indexes, and assets are build artifacts, regenerable from inputs, and not committed unless a later issue changes policy. |
 | Local output location | Local generation writes under an ignored `workdir/` location, not into tracked source. |
 | Source of truth | Markdown under the input tree stays authoritative; the site is a derived view. |
+| GitHub Wiki role | The repository GitHub Wiki only points readers to the generated GitHub Pages site; it is not a source for generated content. |
 | Reproducibility | The same inputs produce the same site; no hidden host-specific state. |
 
 ## Navigation Contract
