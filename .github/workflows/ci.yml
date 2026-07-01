@@ -26,4 +26,9 @@ jobs:
       - name: Host dependency check
         run: python3 tools/build/frog_builder.py -bootstrap -tag ci
       - name: Wiki generation check
-        run: python3 tools/build/frog_builder.py -wiki_generation -dry_run
+        run: |
+          python3 tools/build/frog_builder.py -wiki_generation -dry_run
+          python3 tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site
+          test -f workdir/wiki_site/index.html
+          test -f workdir/wiki_site/.nojekyll
+          test -s workdir/wiki_site/wiki-project-bkm-project.html
