@@ -32,11 +32,13 @@ specs:
 ## Rules
 
 1. Read the governing BKM for the discipline before editing specs.
-2. Keep specs in the canonical paths from `wiki/project/root-layout.md`.
-3. Do not create `wiki/workshop/` in the clean-rebuild target.
-4. Prefer updating existing scaffold files over inventing parallel documents.
-5. Separate user intent (`PRD.md`) from technical contracts (`specs.md`) for tools.
-6. State placeholder status explicitly when content is not final yet.
+2. Do normal issue edits from the dedicated Codex worktree under `worktrees/`
+   described by `AGENTS.md` and `wiki/devops/BKM-gh.md`.
+3. Keep specs in the canonical paths from `wiki/project/root-layout.md`.
+4. Do not create `wiki/workshop/` in the clean-rebuild target.
+5. Prefer updating existing scaffold files over inventing parallel documents.
+6. Separate user intent (`PRD.md`) from technical contracts (`specs.md`) for tools.
+7. State placeholder status explicitly when content is not final yet.
 
 ## Spec Quality Checklist
 

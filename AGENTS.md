@@ -47,6 +47,7 @@ Top-level source areas:
 |   |-- wiki_creator/
 |   |-- fpga/
 |   `-- stats/
+|-- worktrees/        # ignored disposable Codex issue worktrees
 `-- wiki/
     |-- project/
     |-- devops/
@@ -71,6 +72,45 @@ Before starting any issue, re-read this section and
 copyable checklist live in `wiki/issues/BKM-issues.md`; do not rely on memory or
 chat history.
 
+### Codex Worktree Workflow
+
+Normal Codex agent work happens in a dedicated git worktree under the repo-root
+`worktrees/` directory, not in the primary checkout. `worktrees/` is ignored
+source-control scratch space for disposable task checkouts. The primary checkout
+is reserved for the human, coordination, and other agents; do not mix issue work
+or staged changes there.
+
+Each worktree is assigned to exactly one issue or one approved one-off task and
+uses one correlated branch:
+
+```text
+worktrees/issue-10-dv-sw-smoke/  <->  codex/issue-10-dv-sw-smoke
+worktrees/issue-68-worktree-policy/  <->  codex/issue-68-worktree-policy
+```
+
+Create the worktree from the current remote base, then do all reads, edits,
+validation, commits, pushes, and PR creation from inside that worktree:
+
+```text
+git fetch origin main
+git worktree add -b codex/issue-<n>-<slug> worktrees/issue-<n>-<slug> origin/main
+```
+
+For one-off tasks, use an issue-backed branch and worktree name such as
+`codex/issue-68-worktree-policy` and `worktrees/issue-68-worktree-policy/`.
+Preserve unrelated changes in the primary checkout or other worktrees; never
+stage them into the current issue PR.
+
+After the PR merges and required issue closure evidence is present, treat the
+worktree as disposable local output. Remove the child worktree and then delete
+or prune the correlated branch when it is safe:
+
+```text
+git worktree remove worktrees/issue-<n>-<slug>
+git branch -d codex/issue-<n>-<slug>
+git fetch --prune
+```
+
 For each issue:
 
 1. Read the issue body completely.
@@ -78,9 +118,10 @@ For each issue:
    repo-local skill that covers the paths you will touch (see Repo-Local Skills).
 3. Use the scaffold and hint files as contracts, not as permission to skip
    design, review, tests, or spec updates.
-4. Work on one focused branch tied to the issue. Do not perform normal agent
-   work directly on `main`.
-5. Make one focused branch and PR for that issue.
+4. Create one focused worktree under `worktrees/` and one focused branch tied
+   to the issue. Do not perform normal agent work directly in the primary
+   checkout or on `main`.
+5. Make one focused branch and PR for that issue from the issue worktree.
 6. Update specs and implementation together when behavior changes.
 7. Run the issue validation commands or document the exact blocker.
 8. Open a PR that references concrete `wiki/` paths and closes the issue.
@@ -106,6 +147,7 @@ for synth, program, or stats.
 The following are not source:
 
 - `workdir/`
+- `worktrees/`
 - Python builder caches and local package/build output
 - Simulator logs and waveform databases
 - Generated MIF/SOF/report artifacts

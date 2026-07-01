@@ -28,8 +28,10 @@ evidence that a reviewer can use to decide whether it is complete.
    valid no-change rationale. DevOps issues must name this BKM when workflow
    policy changes.
 
-4. **Work happens on focused branches.** Create one branch from current `main`
-   per issue. Normal agent work does not land directly on `main`.
+4. **Work happens in focused worktrees and branches.** Create one disposable
+   worktree under repo-root `worktrees/` and one branch from current `main` per
+   issue or approved one-off task. Normal agent work does not happen in the
+   primary checkout and does not land directly on `main`.
 
 5. **One issue, one PR.** A PR closes exactly the relevant issue unless an approved
    exception is documented in the PR body. Do not bundle unrelated issues to save
@@ -97,14 +99,18 @@ Label-based state is the current implementation. Full GitHub Projects
 automation is intentionally deferred; lack of a Project field does not block an
 issue whose labels and body satisfy the policy.
 
-## Branch Discipline
+## Worktree And Branch Discipline
 
 | Rule | Expected Implementation |
 | --- | --- |
-| Focused branch | Create one branch tied to the issue from current `main`. |
+| Focused worktree | Create one child worktree under `worktrees/` for the issue or one-off task. |
+| Focused branch | Create one branch tied to that worktree and issue from current `main`. |
+| Naming correlation | Use matching names such as `worktrees/issue-10-dv-sw-smoke/` and `codex/issue-10-dv-sw-smoke`. |
+| No normal work in the primary checkout | Make issue changes in the focused worktree, not in the primary checkout. |
 | No normal work on `main` | Make issue changes on the focused branch. |
 | Preserve unrelated work | Do not revert user or generated changes outside the issue scope. |
 | One issue, one PR | A PR closes exactly its relevant issue unless an approved exception is documented. |
+| Disposable cleanup | After PR merge and required closure evidence, remove the worktree and delete/prune the correlated branch when safe. |
 
 ## Pull Request Contract
 
@@ -203,7 +209,7 @@ runner reservation for licensed or hardware flows are part of this BKM.
 | --- | --- |
 | Issue discipline | Issue body follows `wiki/issues/template.md`; state, milestone, discipline, runner, and blocker labels match `wiki/issues/BKM-issues.md`. |
 | BKM reference | Issue and PR name `wiki/devops/BKM-gh.md` when DevOps workflow policy is in scope, plus any concrete governed spec or workflow path changed. |
-| Branch discipline | Work happened on one focused issue branch created from current `main`; no unrelated direct `main` edits. |
+| Worktree and branch discipline | Work happened in one focused issue worktree under `worktrees/` and one correlated branch created from current `main`; no unrelated primary-checkout or direct `main` edits. |
 | Scope discipline | PR diff matches issue in-scope/out-of-scope boundaries; unrelated files and drive-by refactors are absent. |
 | PR linkage | PR includes the intended `Closes #<issue>` statement for exactly one issue unless an approved exception is documented. |
 | PR template | `.github/pull_request_template.md` sections are filled: summary, spec paths, validation, artifacts, risks, and handoff. |

@@ -14,6 +14,7 @@ issues must reuse these paths instead of inventing alternate names.
 | `tools/` | Human/AI-facing tool entrypoints and helper scripts. |
 | `wiki/` | Product spec/wiki source tree (not a separate workshop meta-directory). |
 | `workdir/` | Local scratch and generated working output (ignored, not source). |
+| `worktrees/` | Ignored disposable Codex task worktrees, one child checkout per issue or one-off task. |
 
 ## Configuration (`cfg/`)
 
@@ -78,6 +79,7 @@ The following are not source and must stay out of version control unless a later
 issue explicitly changes policy:
 
 - `workdir/`
+- `worktrees/`
 - Python builder caches and local package/build output
 - Simulator logs and waveform databases
 - Generated MIF/SOF/report artifacts

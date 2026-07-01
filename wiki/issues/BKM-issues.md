@@ -77,12 +77,14 @@ those template copies in the same PR.
 Every issue labeled `ordered` follows this mandatory sequence:
 
 ```text
-Align -> Issue -> Branch -> Code + Spec -> Test -> Commit -> Push ->
+Align -> Issue -> Worktree + Branch -> Code + Spec -> Test -> Commit -> Push ->
 PR -> CI -> Code Review -> Merge -> Closure Comment -> Close Issue -> Next Issue
 ```
 
-A focused issue branch is always required. Do not create parallel issue branches
-for normal ordered work.
+A focused issue worktree and branch are always required. Create normal Codex
+task worktrees under repo-root `worktrees/`, with one child worktree assigned to
+one issue or approved one-off task. Do not create parallel issue branches or
+worktrees for normal ordered work.
 
 The Align step means confirming the active issue scope, prior-issue/dependency
 status, required BKMs and skills, branch needs, validation expectations, and any
@@ -96,7 +98,7 @@ contain equivalent evidence:
 
 - [ ] Align step completed: issue scope, dependencies, and out-of-scope work are confirmed.
 - [ ] Prior ordered issue is closed, or a documented exception/blocker exists.
-- [ ] Dedicated issue branch exists.
+- [ ] Dedicated issue worktree under `worktrees/` and correlated branch exist.
 - [ ] `AGENTS.md`, referenced specs, governing BKMs, and required skills were read.
 - [ ] Current open PRs/issues were checked for conflicts or mixed-scope work.
 - [ ] Code changes are complete and limited to this issue.
@@ -117,7 +119,8 @@ contain equivalent evidence:
    required skill completely.
 2. Confirm the prior ordered issue is closed and set the current issue to
    InProgress.
-3. Create one focused branch tied to the issue. Do not perform normal work on
+3. Create one focused worktree under `worktrees/` and one correlated branch tied
+   to the issue. Do not perform normal work in the primary checkout or on
    `main`.
 4. Update specs and implementation together when behavior changes.
 5. Run the issue validation commands and record relevant generated artifacts as
@@ -186,7 +189,7 @@ whole workflow in the issue body.
 | Body | All template sections are present in the required order. |
 | Metadata | State, milestone, discipline, runner, and blocker metadata follow this policy. |
 | Scope | In-scope and out-of-scope boundaries were honored. |
-| Branch | One focused branch was used. |
+| Worktree and branch | One focused worktree under `worktrees/` and one correlated branch were used. |
 | Ordering | For issues labeled `ordered`, no next ordered issue was started before merge, closure comment, and issue closure, unless an exception is documented. |
 | Validation | Commands and results are recorded, or the exact blocker is documented. |
 | Spec trace | Issue and PR name concrete `wiki/` and BKM paths. |
