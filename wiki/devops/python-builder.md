@@ -48,6 +48,8 @@ python tools/build/frog_builder.py <action> [flags]
 | `-host_check` | hosted | Run the existing host dependency report. |
 | `-config_qa` | hosted | Validate builder-owned config seeds. |
 | `-rtl_compile` | hosted/self-hosted local | Run the bootstrap RTL package/macro static check; with `-simulator`, compile a generated smoke module if `vlib`/`vlog` are on `PATH`. |
+| `-software_image` | hosted | Validate/build a software-image selector. |
+| `-software_image_sim` | hosted | Run a DV/SW smoke selector through the builder-owned simulation entrypoint. |
 | `-wiki_generation` | hosted | Generate the static wiki site from checked-in Markdown. |
 | `-list_targets` | hosted | List implemented and planned target families. |
 
@@ -72,8 +74,8 @@ families:
 | `config_qa` | config QA | implemented | hosted |
 | `rtl_compile` | RTL compile/static | implemented bootstrap static check with optional local simulator compile flag | hosted/self-hosted local |
 | `dv_compile` | DV compile | planned | self-hosted later |
-| `software_image` | software image | planned | hosted later |
-| `software_image_sim` | software-image simulation test | planned | self-hosted later |
+| `software_image` | software image | implemented bootstrap selector check | hosted |
+| `software_image_sim` | software-image simulation test | implemented bootstrap wiring check | hosted |
 | `regression` | regression suite | planned | self-hosted later |
 | `isa_coverage_report` | ISA/coverage report | planned | hosted later |
 | `quartus_synth` | Quartus synthesis | planned | self-hosted later |
@@ -179,6 +181,10 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -rtl_compile` | Bootstrap RTL package/macro static check. |
 | `python tools/build/frog_builder.py -rtl_compile -json` | Valid JSON with target, mode, source checks, simulator-compile status, and command results when run. |
 | `python tools/build/frog_builder.py -rtl_compile -simulator` | Runs the static check and attempts the local `vlib`/`vlog` smoke compile. |
+| `python tools/build/frog_builder.py -software_image -selector c-smoke` | Validates the `c-smoke` software selector and writes a generated image manifest under `workdir/`. |
+| `python tools/build/frog_builder.py -software_image -selector c-smoke -dry_run` | Validates the `c-smoke` software selector without writing generated output. |
+| `python tools/build/frog_builder.py -software_image_sim -selector c-smoke` | Validates the DV/SW smoke descriptor and writes a generated stub report under `workdir/`. |
+| `python tools/build/frog_builder.py -software_image_sim -selector c-smoke -json` | Valid JSON with selector checks, image dependency checks, and stubbed-pass report status. |
 | `python tools/build/frog_builder.py -wiki_generation -dry_run` | Wiki inputs validate and planned pages are reported without writing output. |
 | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` | Static wiki site is generated under ignored local output. |
 | `python tools/build/frog_builder.py -list_targets` | Implemented and planned builder target families. |

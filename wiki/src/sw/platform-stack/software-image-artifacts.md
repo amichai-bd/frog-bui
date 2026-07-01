@@ -16,10 +16,13 @@ Purpose: scaffold ELF, BIN, HEX, MIF, manifest, and debug artifact contracts for
 
 | Decision | Status | Notes |
 | --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
+| Manifest schema | Seeded | `frog.software_image.v0` describes selector, source files, linker script, memory map, reserved sections, and expected signature. |
+| First selector | Seeded | `c-smoke` is the first software-image selector. |
+| Generated manifest | Seeded | The builder writes `workdir/build/software_images/c-smoke/c-smoke.image.json`. |
+| Binary artifacts | Deferred | ELF, HEX, BIN, and MIF outputs are future generated artifacts, not source. |
 
 ## Open Questions
 
 | Question | Owner | Resolution |
 | --- | --- | --- |
-| TBD | TBD | TBD |
+| RISC-V compiler backend | Later SW/tool issue | Current hosted validation checks wiring without invoking `riscv*-elf-gcc`. |

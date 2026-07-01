@@ -28,6 +28,10 @@ from tools.ci_check import host_check  # noqa: E402
 from tools.wiki_creator import wiki_creator  # noqa: E402
 
 
+def _repo_relative(path: Path) -> str:
+    return path.relative_to(REPO_ROOT).as_posix()
+
+
 @dataclass(frozen=True)
 class Target:
     name: str
@@ -48,10 +52,10 @@ TARGETS = [
            "Run bootstrap RTL package and macro static checks."),
     Target("dv_compile", "dv-compile", "self-hosted-later", "planned",
            "Compile DV environments and testbench packages."),
-    Target("software_image", "software-image", "hosted-later", "planned",
-           "Build FROG software images from source and assets."),
-    Target("software_image_sim", "software-image-sim", "self-hosted-later",
-           "planned", "Run a software image in an RTL simulation test."),
+    Target("software_image", "software-image", "hosted", "implemented",
+           "Validate the bootstrap software-image selector and emit a manifest."),
+    Target("software_image_sim", "software-image-sim", "hosted", "implemented",
+           "Run the bootstrap DV/SW smoke selector wiring check."),
     Target("regression", "regression", "self-hosted-later", "planned",
            "Run selected regression suites and collect logs."),
     Target("isa_coverage_report", "report", "hosted-later", "planned",
@@ -147,6 +151,39 @@ RTL_STATIC_REQUIREMENTS = {
     ],
 }
 
+SOFTWARE_IMAGE_SELECTORS = {
+    "c-smoke": {
+        "manifest": "src/sw/assets/software_images/c-smoke.manifest.json",
+        "required_files": [
+            "src/sw/runtime/crt0.S",
+            "src/sw/runtime/c_smoke.c",
+            "src/sw/runtime/frog_linker.ld",
+            "cfg/memory_map.yaml",
+        ],
+        "manifest_markers": [
+            '"schema": "frog.software_image.v0"',
+            '"selector": "c-smoke"',
+            '"entry": "_start"',
+            '".vga_text"',
+            '".vga_font"',
+            '"expected_signature"',
+        ],
+    },
+}
+
+SOFTWARE_IMAGE_SIM_SELECTORS = {
+    "c-smoke": {
+        "descriptor": "src/dv/rv_cpu/smoke/c-smoke.dv.json",
+        "descriptor_markers": [
+            '"schema": "frog.dv_smoke.v0"',
+            '"selector": "c-smoke"',
+            '"regression_level": "level0"',
+            '"software-image-smoke"',
+            "committed-instruction stream",
+        ],
+    },
+}
+
 
 def _target_dict(target: Target) -> Dict[str, str]:
     return {
@@ -170,6 +207,30 @@ def _validate_config_file(relative_path: str, required_markers: List[str]) -> di
     missing = [marker for marker in required_markers if marker not in text]
     item["missing"] = missing
     item["ok"] = not missing
+    return item
+
+
+def _value_after_flag(args: List[str], *names: str) -> Optional[str]:
+    for name in names:
+        if name in args:
+            index = args.index(name)
+            if index + 1 >= len(args):
+                return None
+            return args[index + 1]
+    return None
+
+
+def _check_file_markers(relative_path: str, markers: List[str]) -> dict:
+    path = REPO_ROOT / relative_path
+    item = {"path": relative_path, "ok": True, "missing": []}
+    if not path.exists():
+        item["ok"] = False
+        item["missing"] = ["file"]
+        return item
+
+    text = path.read_text(encoding="utf-8")
+    item["missing"] = [marker for marker in markers if marker not in text]
+    item["ok"] = not item["missing"]
     return item
 
 
@@ -332,6 +393,108 @@ def run_rtl_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
     }
 
 
+def run_software_image(selector: str, dry_run: bool = False) -> dict:
+    selected = SOFTWARE_IMAGE_SELECTORS.get(selector)
+    if selected is None:
+        return {
+            "target": "software_image",
+            "selector": selector,
+            "ok": False,
+            "error": f"unsupported software image selector '{selector}'",
+            "supported_selectors": sorted(SOFTWARE_IMAGE_SELECTORS),
+        }
+
+    checks = [_check_file_markers(path, []) for path in selected["required_files"]]
+    checks.append(_check_file_markers(selected["manifest"], selected["manifest_markers"]))
+    ok = all(check["ok"] for check in checks)
+
+    output_dir = REPO_ROOT / "workdir" / "build" / "software_images" / selector
+    output_path = output_dir / f"{selector}.image.json"
+    artifacts = {
+        "image_manifest": _repo_relative(output_path),
+        "elf": f"future: workdir/build/software_images/{selector}/{selector}.elf",
+        "hex": f"future: workdir/build/software_images/{selector}/{selector}.hex",
+        "mif": f"future: workdir/build/software_images/{selector}/{selector}.mif",
+    }
+    written = []
+
+    if ok and not dry_run:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "schema": "frog.generated_software_image.v0",
+            "selector": selector,
+            "source_manifest": selected["manifest"],
+            "status": "stubbed",
+            "compiler": "not-run",
+            "reason": "bootstrap flow validates selector/source wiring before the RISC-V compiler backend exists",
+            "artifacts": artifacts,
+        }
+        output_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        written.append(artifacts["image_manifest"])
+
+    return {
+        "target": "software_image",
+        "selector": selector,
+        "mode": "bootstrap",
+        "dry_run": dry_run,
+        "ok": ok,
+        "checks": checks,
+        "artifacts": artifacts,
+        "written": written,
+        "compiler": "not-run",
+        "reason": "bootstrap flow validates selector/source wiring before the RISC-V compiler backend exists",
+    }
+
+
+def run_software_image_sim(selector: str, dry_run: bool = False) -> dict:
+    selected = SOFTWARE_IMAGE_SIM_SELECTORS.get(selector)
+    if selected is None:
+        return {
+            "target": "software_image_sim",
+            "selector": selector,
+            "ok": False,
+            "error": f"unsupported software image simulation selector '{selector}'",
+            "supported_selectors": sorted(SOFTWARE_IMAGE_SIM_SELECTORS),
+        }
+
+    image_report = run_software_image(selector, dry_run=True)
+    checks = [
+        _check_file_markers(selected["descriptor"], selected["descriptor_markers"]),
+    ]
+    ok = image_report["ok"] and all(check["ok"] for check in checks)
+    output_dir = REPO_ROOT / "workdir" / "testlogs" / "software_image_sim" / selector
+    report_path = output_dir / f"{selector}.report.json"
+    written = []
+
+    if ok and not dry_run:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "schema": "frog.software_image_sim_report.v0",
+            "selector": selector,
+            "status": "stubbed-pass",
+            "software_image": image_report,
+            "dv_descriptor": selected["descriptor"],
+            "simulator": "not-run",
+            "reason": "bootstrap smoke validates DV/SW/builder wiring before RTL simulation backend exists",
+        }
+        report_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        written.append(_repo_relative(report_path))
+
+    return {
+        "target": "software_image_sim",
+        "selector": selector,
+        "mode": "bootstrap",
+        "dry_run": dry_run,
+        "ok": ok,
+        "software_image": image_report,
+        "checks": checks,
+        "written": written,
+        "simulator": "not-run",
+        "result": "stubbed-pass" if ok else "FAIL",
+        "reason": "bootstrap smoke validates DV/SW/builder wiring before RTL simulation backend exists",
+    }
+
+
 def _render_config_qa_text(report: dict) -> str:
     lines = ["FROG config QA"]
     for check in report["checks"]:
@@ -363,6 +526,61 @@ def _render_rtl_compile_text(report: dict) -> str:
             output_lines = command["output"].strip().splitlines()
             for output_line in output_lines[-12:]:
                 lines.append("    " + output_line)
+    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
+    return "\n".join(lines)
+
+
+def _render_check_list(lines: List[str], checks: List[dict]) -> None:
+    for check in checks:
+        status = "ok" if check["ok"] else "FAIL"
+        lines.append(f"  - {check['path']}: {status}")
+        if check.get("missing"):
+            lines.append("    missing markers: " + ", ".join(check["missing"]))
+
+
+def _render_software_image_text(report: dict) -> str:
+    if not report.get("ok", False) and "error" in report:
+        return "\n".join([
+            f"FROG software image ({report['selector']})",
+            "RESULT: FAIL",
+            report["error"],
+            "supported selectors: " + ", ".join(report["supported_selectors"]),
+        ])
+
+    lines = [f"FROG software image ({report['selector']})"]
+    _render_check_list(lines, report["checks"])
+    lines.append("compiler: " + report["compiler"])
+    lines.append("reason: " + report["reason"])
+    if report["dry_run"]:
+        lines.append("dry-run: no files written")
+    elif report["written"]:
+        lines.append("written:")
+        for path in report["written"]:
+            lines.append(f"  - {path}")
+    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
+    return "\n".join(lines)
+
+
+def _render_software_image_sim_text(report: dict) -> str:
+    if not report.get("ok", False) and "error" in report:
+        return "\n".join([
+            f"FROG software image simulation ({report['selector']})",
+            "RESULT: FAIL",
+            report["error"],
+            "supported selectors: " + ", ".join(report["supported_selectors"]),
+        ])
+
+    lines = [f"FROG software image simulation ({report['selector']})"]
+    lines.append("software_image: " + ("pass" if report["software_image"]["ok"] else "FAIL"))
+    _render_check_list(lines, report["checks"])
+    lines.append("simulator: " + report["simulator"])
+    lines.append("reason: " + report["reason"])
+    if report["dry_run"]:
+        lines.append("dry-run: no files written")
+    elif report["written"]:
+        lines.append("written:")
+        for path in report["written"]:
+            lines.append(f"  - {path}")
     lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
     return "\n".join(lines)
 
@@ -457,6 +675,8 @@ def _usage() -> str:
         "  -host_check      run host dependency report\n"
         "  -config_qa       validate builder-owned config seeds\n"
         "  -rtl_compile     run bootstrap RTL package/macro static checks\n"
+        "  -software_image  validate/build a software image selector\n"
+        "  -software_image_sim run the first DV/SW smoke selector\n"
         "  -wiki_generation generate the static wiki site\n"
         "  -list_targets    list implemented and planned builder targets\n"
         "\n"
@@ -508,6 +728,28 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             print(_render_rtl_compile_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-software_image", "--software-image"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        selector = _value_after_flag(rest, "-selector", "--selector") or "c-smoke"
+        report = run_software_image(selector=selector, dry_run=dry_run)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(_render_software_image_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-software_image_sim", "--software-image-sim"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        selector = _value_after_flag(rest, "-selector", "--selector") or "c-smoke"
+        report = run_software_image_sim(selector=selector, dry_run=dry_run)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(_render_software_image_sim_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-wiki_generation", "--wiki-generation"):
