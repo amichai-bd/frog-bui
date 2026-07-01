@@ -124,4 +124,6 @@ help review a failure or result.
 | --- | --- |
 | `python tools/build/frog_builder.py -bootstrap -tag ci` | Hosted-safe bootstrap succeeds with required-now tools. |
 | `python tools/build/frog_builder.py -bootstrap -tag ci -json` | JSON includes target, steps, host, and ok fields. |
+| `python tools/build/frog_builder.py -wiki_generation -dry_run` | Wiki inputs, internal Markdown links, and page IDs validate without writing output. |
+| `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` | Hosted-safe generated wiki artifact is written under ignored `workdir/`. |
 | `python tools/build/frog_builder.py -list_targets` | Lists implemented hosted targets and planned later targets. |
