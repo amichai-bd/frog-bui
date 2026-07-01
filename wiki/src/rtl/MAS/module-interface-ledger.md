@@ -19,71 +19,71 @@ aligned with the MAS files and implementation.
 
 ## CPU Core And Control
 
-| Module | Owning MAS | Status | Notes |
-| --- | --- | --- | --- |
-| `rv_cpu` | `wiki/src/rtl/MAS/MAS_rv_cpu.md` | planned | CPU integration boundary and retire/trace source. |
-| `rv_ctrl` | `wiki/src/rtl/MAS/MAS_cpu_control.md` | planned | Pipeline steering, hazards, flushes, and debug hold. |
-| `rv_ctrl_decode` | `wiki/src/rtl/MAS/MAS_cpu_control.md` | planned | Instruction classification and control-record construction. |
-| `rv_csr` | `wiki/src/rtl/MAS/MAS_rv_csr.md` | planned | Machine CSR state, trap/redirect response, and retire counters. |
+| Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rv_cpu` | `wiki/src/rtl/MAS/MAS_rv_cpu.md` | #11 | contract-defined | Scalar clock/reset/debug plus typed memory and retire records. | #12-#14 | CPU integration boundary and retire/trace source. |
+| `rv_ctrl` | `wiki/src/rtl/MAS/MAS_cpu_control.md` | #11 | contract-defined | Package-owned control records and valid/stall/flush/kill flow. | #13 | Pipeline steering, hazards, flushes, and debug hold. |
+| `rv_ctrl_decode` | `wiki/src/rtl/MAS/MAS_cpu_control.md` | #11 | contract-defined | Instruction input to `t_ctrl`/valid decode output. | #13/#15 | Instruction classification and control-record construction. |
+| `rv_csr` | `wiki/src/rtl/MAS/MAS_rv_csr.md` | #11 | planned | `t_csr_req`, `t_csr_trap_req`, retire input, and `t_csr_resp`. | #13/#15 | Machine CSR state, trap/redirect response, and retire counters. |
 
 ## CPU Datapath
 
-| Module | Owning MAS | Status | Notes |
-| --- | --- | --- | --- |
-| `rv_if` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | planned | Fetch PC, instruction capture, and branch-target fetch tracking. |
-| `rv_dec` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | planned | Register-file read and immediate construction. |
-| `rv_exe` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | planned | ALU, branch decision, CSR write data, and execute result. |
-| `rv_ma` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | planned | Memory-access request construction and pre-writeback data. |
-| `rv_wb` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | planned | Register writeback and committed retire record. |
+| Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rv_if` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #11 | contract-defined | `t_if_ctrl`, branch target, IMEM request/result, PC/instruction payloads. | #12 | Fetch PC, instruction capture, and branch-target fetch tracking. |
+| `rv_dec` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #11 | contract-defined | `t_decode_ctrl`, `t_wb2rf_req`, PC/instruction input, operands/immediate output. | #12 | Register-file read and immediate construction. |
+| `rv_exe` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #11 | contract-defined | `t_exe_ctrl`, operand payloads, CSR response, branch/ALU/store outputs. | #12/#15 | ALU, branch decision, CSR write data, and execute result. |
+| `rv_ma` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #11 | contract-defined | `t_ma_ctrl`, memory request record, pre-writeback data. | #14/#15 | Memory-access request construction and pre-writeback data. |
+| `rv_wb` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #11 | contract-defined | `t_wb_ctrl`, final writeback request, `t_retire`, retire valid. | #13/#17 | Register writeback and committed retire record. |
 
 ## Memory Subsystem
 
-| Module | Owning MAS | Status | Notes |
-| --- | --- | --- | --- |
-| `rv_memory_subsystem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | planned | IMEM, DMEM, MMIO, VGA-memory, and debug-memory integration. |
-| `rv_imem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | planned | Instruction memory and debug access. |
-| `rv_dmem_ram` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | planned | Data-memory storage array. |
-| `rv_dmem_wrap` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | planned | Data-memory address alignment, byte enables, and read data. |
-| `rv_ls` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | planned | Load/store region decode and platform-memory fanout. |
-| `rv_mmio` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | planned | MMIO registers and FPGA-visible state. |
-| `rv_uart_debug_ctrl` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | planned | CPU debug halt/reset bridge from UART/debug memory requests. |
+| Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rv_memory_subsystem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | IMEM, core memory, debug memory, FPGA, and VGA typed records. | #14 | IMEM, DMEM, MMIO, VGA-memory, and debug-memory integration. |
+| `rv_imem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | Word-address read plus debug memory request/response. | #14/#19 | Instruction memory and debug access. |
+| `rv_dmem_ram` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | Word-address RAM with byte enables and debug access. | #14/#15 | Data-memory storage array. |
+| `rv_dmem_wrap` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | CPU-stage address/data/control plus debug response. | #14/#15 | Data-memory address alignment, byte enables, and read data. |
+| `rv_ls` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | `t_core2mem_req` fanout to DMEM/MMIO/VGA regions. | #14 | Load/store region decode and platform-memory fanout. |
+| `rv_mmio` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | Core/debug request, FPGA inputs/outputs, VGA color/status. | #21/#24/#27 | MMIO registers and FPGA-visible state. |
+| `rv_uart_debug_ctrl` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | Debug request/response plus CPU halt/reset handshake. | #22/#23 | CPU debug halt/reset bridge from UART/debug memory requests. |
 
 ## VGA Subsystem
 
-| Module | Owning MAS | Status | Notes |
-| --- | --- | --- | --- |
-| `rv_vga_subsystem` | `wiki/src/rtl/MAS/MAS_vga.md` | planned | VGA text/font memory integration and display scanout. |
-| `rv_graphics_engine` | `wiki/src/rtl/MAS/MAS_vga.md` | planned | Text/font pixel generation and visible VGA outputs. |
-| `rv_vga_sync_gen` | `wiki/src/rtl/MAS/MAS_vga.md` | planned | VGA timing counters and sync generation. |
-| `rv_vga_text_mem_wrap` | `wiki/src/rtl/MAS/MAS_vga.md` | planned | CPU/debug/VGA text memory access wrapper. |
-| `rv_vga_text_ram` | `wiki/src/rtl/MAS/MAS_vga.md` | planned | Text memory storage array. |
-| `rv_vga_font_mem_wrap` | `wiki/src/rtl/MAS/MAS_vga.md` | planned | CPU/debug/VGA font memory access wrapper. |
-| `rv_vga_font_ram` | `wiki/src/rtl/MAS/MAS_vga.md` | planned | Font memory storage array. |
+| Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rv_vga_subsystem` | `wiki/src/rtl/MAS/MAS_vga.md` | #11 | planned | CPU/debug text-font memory access plus VGA output records. | #24 | VGA text/font memory integration and display scanout. |
+| `rv_graphics_engine` | `wiki/src/rtl/MAS/MAS_vga.md` | #11 | planned | VGA pixel clock, text/font read ports, color/status records. | #24 | Text/font pixel generation and visible VGA outputs. |
+| `rv_vga_sync_gen` | `wiki/src/rtl/MAS/MAS_vga.md` | #11 | planned | Pixel clock/reset to sync, blanking, and coordinate counters. | #24 | VGA timing counters and sync generation. |
+| `rv_vga_text_mem_wrap` | `wiki/src/rtl/MAS/MAS_vga.md` | #11 | planned | CPU/debug text-memory access plus VGA read port. | #24 | CPU/debug/VGA text memory access wrapper. |
+| `rv_vga_text_ram` | `wiki/src/rtl/MAS/MAS_vga.md` | #11 | planned | Dual-access text RAM storage contract. | #24 | Text memory storage array. |
+| `rv_vga_font_mem_wrap` | `wiki/src/rtl/MAS/MAS_vga.md` | #11 | planned | CPU/debug font-memory access plus VGA read port. | #24 | CPU/debug/VGA font memory access wrapper. |
+| `rv_vga_font_ram` | `wiki/src/rtl/MAS/MAS_vga.md` | #11 | planned | Dual-access font RAM storage contract. | #24 | Font memory storage array. |
 
 ## UART Debug Controller
 
-| Module | Owning MAS | Status | Notes |
-| --- | --- | --- | --- |
-| `uart_ctrl` | `wiki/src/rtl/MAS/MAS_uart.md` | planned | UART packet controller top. |
-| `uart_ctrl_rx` | `wiki/src/rtl/MAS/MAS_uart.md` | planned | UART receive bit timing and frame-error reporting. |
-| `uart_ctrl_tx` | `wiki/src/rtl/MAS/MAS_uart.md` | planned | UART transmit bit timing. |
-| `uart_ctrl_packet_rx` | `wiki/src/rtl/MAS/MAS_uart.md` | planned | Packet receive, command decode, and CRC/frame counters. |
-| `uart_ctrl_packet_tx` | `wiki/src/rtl/MAS/MAS_uart.md` | planned | Packet response serializer. |
-| `uart_ctrl_cr_mmio` | `wiki/src/rtl/MAS/MAS_uart.md` | planned | UART-control MMIO response and board output registers. |
-| `uart_ctrl_standalone` | `wiki/src/rtl/MAS/MAS_uart.md` | planned | Standalone UART demo/integration wrapper. |
+| Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `uart_ctrl` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | UART pins plus packet/MMIO request-response records from UART package. | #22 | UART packet controller top. |
+| `uart_ctrl_rx` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | UART RX pin to byte-valid/data/frame-error. | #22 | UART receive bit timing and frame-error reporting. |
+| `uart_ctrl_tx` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | Byte-valid/data to UART TX pin with ready. | #22 | UART transmit bit timing. |
+| `uart_ctrl_packet_rx` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | RX byte stream to decoded command and error counters. | #22/#23 | Packet receive, command decode, and CRC/frame counters. |
+| `uart_ctrl_packet_tx` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | Response fields to serialized UART TX packets. | #22/#23 | Packet response serializer. |
+| `uart_ctrl_cr_mmio` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | UART-control MMIO request/response to board-visible registers. | #22/#23 | UART-control MMIO response and board output registers. |
+| `uart_ctrl_standalone` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | Standalone UART demo wrapper around UART controller and board pins. | #22 | Standalone UART demo/integration wrapper. |
 
 ## PS2 Input
 
-| Module | Owning MAS | Status | Notes |
-| --- | --- | --- | --- |
-| `ps2_keyboard` | `wiki/src/rtl/MAS/MAS_ps2.md` | planned | FIFO/status wrapper for keyboard scan-code events. |
-| `ps2_keyboard_rx` | `wiki/src/rtl/MAS/MAS_ps2.md` | planned | PS2 serial receive and parity/frame checking. |
+| Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `ps2_keyboard` | `wiki/src/rtl/MAS/MAS_ps2.md` | #11 | planned | PS2 pins, enable/clear/pop controls, FIFO/status outputs. | #27 | FIFO/status wrapper for keyboard scan-code events. |
+| `ps2_keyboard_rx` | `wiki/src/rtl/MAS/MAS_ps2.md` | #11 | planned | PS2 pins to scan-code valid/error/debug outputs. | #27 | PS2 serial receive and parity/frame checking. |
 
 ## FPGA Wrapper Group
 
-| Module | Owning MAS | Status | Notes |
-| --- | --- | --- | --- |
-| `frog_cpu_de10_lite_top` | `wiki/src/fpga/BKM-fpga.md` | planned | Board integration wrapper; detailed FPGA spec arrives when concrete board behavior is implemented. |
-| `frog_clock_divider` | `wiki/src/fpga/BKM-fpga.md` | planned | Simple generated/derived clock helper if retained. |
-| `frog_de10_25mhz_pll` | `wiki/src/fpga/BKM-fpga.md` | planned | Vendor PLL wrapper. |
-| `rv_button_reset_sync` | `wiki/src/fpga/BKM-fpga.md` | planned | Button reset synchronizer and debounce behavior. |
+| Module | Owning Spec | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `frog_cpu_de10_lite_top` | `wiki/src/fpga/BKM-fpga.md` | #11 | planned | DE10-Lite board pins to CPU, memory subsystem, UART, PS2, and VGA records. | #31 | Board integration wrapper; detailed FPGA spec arrives when concrete board behavior is implemented. |
+| `frog_clock_divider` | `wiki/src/fpga/BKM-fpga.md` | #11 | planned | Clock/reset to divided clock helper if retained. | #31 | Simple generated/derived clock helper if retained. |
+| `frog_de10_25mhz_pll` | `wiki/src/fpga/BKM-fpga.md` | #11 | planned | Vendor PLL wrapper from 50 MHz reference to 25 MHz VGA clock. | #31/#32 | Vendor PLL wrapper. |
+| `rv_button_reset_sync` | `wiki/src/fpga/BKM-fpga.md` | #11 | planned | Async button input to debounced synchronous reset. | #31 | Button reset synchronizer and debounce behavior. |
