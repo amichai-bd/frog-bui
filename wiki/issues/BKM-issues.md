@@ -1,5 +1,11 @@
 # Issue Best Known Methodology
 
+## TLDR
+
+This page defines how the 50 ordered GitHub issues drive the FROG clean rebuild from planning through reviewed closure.
+
+Use this page when planning or executing issue-driven work. The main thing to notice is how it preserves traceability: scope, labels, validation, artifacts, review, and closure are treated as project evidence rather than chat-only memory.
+
 Purpose: define how the 50 ordered GitHub issues drive the FROG clean
 rebuild from planning through reviewed closure.
 

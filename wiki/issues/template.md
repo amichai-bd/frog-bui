@@ -1,5 +1,11 @@
 # Ordered Workshop Issue Template
 
+## TLDR
+
+This page is about Ordered Workshop Issue Template. Use this template for each of the exactly 50 issues listed in `wiki/issues/50-issue-outline.md`. Replace all angle-bracket placeholders and remove instructional text before publishing the issue.
+
+Use this page when planning or executing issue-driven work. The main thing to notice is how it preserves traceability: scope, labels, validation, artifacts, review, and closure are treated as project evidence rather than chat-only memory.
+
 Use this template for each of the exactly 50 issues listed in
 `wiki/issues/50-issue-outline.md`. Replace all angle-bracket placeholders and
 remove instructional text before publishing the issue.

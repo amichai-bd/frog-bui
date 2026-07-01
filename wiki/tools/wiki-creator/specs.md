@@ -1,5 +1,11 @@
 # Tool Specification: wiki-creator
 
+## TLDR
+
+This page defines the technical contract for `wiki-creator`, the generator that renders the checked-in `wiki/` product tree into the GitHub Pages site. This spec implements the user requirements in `wiki/tools/wiki-creator/PRD.md` and follows the generic tool UX contract in `wiki/tools/BKM-tools.md`.
+
+This is a technical-specification page: it turns the paired PRD into flags, inputs, outputs, errors, artifacts, and validation expectations.
+
 Purpose: define the technical contract for `wiki-creator`, the generator that
 renders the checked-in `wiki/` product tree into the GitHub Pages site. This
 spec implements the user requirements in `wiki/tools/wiki-creator/PRD.md` and

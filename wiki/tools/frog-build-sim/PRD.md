@@ -1,5 +1,12 @@
 # Tool PRD: frog-build-sim
 
+## TLDR
+
+This page is about Tool PRD: frog-build-sim. This page define user-facing requirements for the `frog-build-sim` frontend.
+
+This is a product-requirements page: it explains user goals and acceptance intent before the technical spec turns those goals into interfaces and commands.
+
+
 Purpose: define user-facing requirements for the `frog-build-sim` frontend.
 
 `frog-build-sim` is a friendly command surface for common build, simulation,

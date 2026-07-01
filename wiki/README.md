@@ -1,5 +1,12 @@
 # FROG Wiki
 
+## TLDR
+
+This page is about FROG Wiki. This page concise entry point for the checked-in FROG product wiki.
+
+This is a navigation and orientation page: skim it first when you need the map, then follow the links into the discipline-specific contracts.
+
+
 Purpose: concise entry point for the checked-in FROG product wiki.
 
 The wiki is source, not generated output. It should explain the contracts that

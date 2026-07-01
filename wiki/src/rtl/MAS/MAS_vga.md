@@ -1,5 +1,12 @@
 # Module Architecture Specification: VGA
 
+## TLDR
+
+This page is about Module Architecture Specification: VGA. This page define the combined module architecture contract for the VGA text, font, graphics, memory-wrapper, and sync subsystem.
+
+Use this page before implementing or reviewing the related RTL module or subsystem. The main thing to notice is the contract shape: purpose, interface, expected behavior, state, assertions, package dependencies, DV hooks, and known deferrals.
+
+
 Purpose: define the combined module architecture contract for the VGA text,
 font, graphics, memory-wrapper, and sync subsystem.
 

@@ -1,5 +1,12 @@
 # Program Integration
 
+## TLDR
+
+This page is about Program Integration. This page define how named software programs connect to builder and DV flows.
+
+Use this page when connecting target software to the hardware contract. The main thing to notice is how startup, linker placement, runtime helpers, device APIs, display support, console/input, and image artifacts remain deterministic and reproducible.
+
+
 Purpose: define how named software programs connect to builder and DV flows.
 
 ## Seed Contract

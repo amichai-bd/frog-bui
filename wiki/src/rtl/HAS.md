@@ -1,5 +1,11 @@
 # RTL High-Level Architecture Specification
 
+## TLDR
+
+This page defines the high-level RTL architecture specification for the clean FROG rebuild.
+
+Use this page when working on RTL architecture, packages, pipeline behavior, shared macros, or module contracts. The main thing to notice is how typed package ownership, staged naming, assertions, and retire/trace visibility keep the CPU reviewable.
+
 Purpose: define the high-level RTL architecture specification for the clean
 FROG rebuild.
 

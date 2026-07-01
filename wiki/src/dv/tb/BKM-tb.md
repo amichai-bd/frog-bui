@@ -1,5 +1,11 @@
 # Testbench Best Known Methodology
 
+## TLDR
+
+This page defines the lightweight UVM-style testbench methodology without requiring UVM.
+
+Use this page when building or reviewing the lightweight UVM-style testbench. The main thing to notice is the responsibility boundary between stimulus, passive observation, prediction, comparison, checking, configuration, and debug output.
+
 Purpose: define the lightweight UVM-style testbench methodology without requiring UVM.
 
 ## Philosophy
