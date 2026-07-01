@@ -1,5 +1,12 @@
 # Workshop Software Programs
 
+## TLDR
+
+This page is about Workshop Software Programs. This page define software programs owned by the workshop.
+
+Use this page when specifying software that proves or uses the RTL. The main thing to notice is that target programs, runtime behavior, and generated images must be explicit enough for builder, DV, and FPGA flows to share.
+
+
 Purpose: define software programs owned by the workshop.
 
 ## Programs

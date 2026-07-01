@@ -1,5 +1,11 @@
 # Root Repository Layout
 
+## TLDR
+
+This page is the canonical top-level directory contract for the FROG clean rebuild. Later issues must reuse these paths instead of inventing alternate names.
+
+Use this page to understand the project-wide contract before diving into a discipline-specific file. The main thing to notice is how it keeps structure, goals, source ownership, and generated-output policy aligned across the rebuild.
+
 Purpose: canonical top-level directory contract for the FROG clean rebuild. Later
 issues must reuse these paths instead of inventing alternate names.
 

@@ -1,5 +1,12 @@
 # Project PRD
 
+## TLDR
+
+This page is about Project PRD. This page define the product requirements for rebuilding FROG.
+
+This is a product-requirements page: it explains user goals and acceptance intent before the technical spec turns those goals into interfaces and commands.
+
+
 Purpose: define the product requirements for rebuilding FROG.
 
 ## Users

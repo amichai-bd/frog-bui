@@ -1,5 +1,12 @@
 # System Architecture Specification
 
+## TLDR
+
+This page is about System Architecture Specification. This page describe the FROG system at the level shared by RTL, DV, SW, FPGA, and tools.
+
+Use this page to understand the project-wide contract before diving into a discipline-specific file. The main thing to notice is how it keeps structure, goals, source ownership, and generated-output policy aligned across the rebuild.
+
+
 Purpose: describe the FROG system at the level shared by RTL, DV, SW, FPGA, and
 tools.
 

@@ -1,5 +1,12 @@
 # Tool Specification: uart-cli
 
+## TLDR
+
+This page is about Tool Specification: uart-cli. This page define the technical contract for the UART/debug CLI.
+
+This is a technical-specification page: it turns the paired PRD into flags, inputs, outputs, errors, artifacts, and validation expectations.
+
+
 Purpose: define the technical contract for the UART/debug CLI.
 
 ## Contract

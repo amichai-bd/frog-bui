@@ -1,5 +1,11 @@
 # DV Best Known Methodology
 
+## TLDR
+
+This page defines the DV philosophy, test strategy, regression style, and reference-model comparison expected by FROG workshop issues.
+
+Use this page when planning verification strategy or confidence closure. The main thing to notice is the committed-instruction comparison model for CPU work and the clear split between drivers, monitors, scoreboards, reference models, checkers, coverage, and regressions.
+
 Purpose: define the DV philosophy, test strategy, regression style, and reference-model comparison expected by FROG workshop issues.
 
 ## Philosophy

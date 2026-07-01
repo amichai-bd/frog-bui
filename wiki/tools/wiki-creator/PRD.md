@@ -1,5 +1,11 @@
 # Tool PRD: wiki-creator
 
+## TLDR
+
+This page defines user-facing requirements for `wiki-creator`, the generator that turns the checked-in `wiki/` product tree into a navigable GitHub Pages site for the FROG clean rebuild.
+
+This is a product-requirements page: it explains user goals and acceptance intent before the technical spec turns those goals into interfaces and commands.
+
 Purpose: define user-facing requirements for `wiki-creator`, the generator that
 turns the checked-in `wiki/` product tree into a navigable GitHub Pages site for
 the FROG clean rebuild.

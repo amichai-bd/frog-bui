@@ -1,5 +1,12 @@
 # Tool PRD: uart-gui
 
+## TLDR
+
+This page is about Tool PRD: uart-gui. This page define user-facing requirements for the UART/debug GUI.
+
+This is a product-requirements page: it explains user goals and acceptance intent before the technical spec turns those goals into interfaces and commands.
+
+
 Purpose: define user-facing requirements for the UART/debug GUI.
 
 The GUI is a human convenience layer over the same UART/debug concepts exposed

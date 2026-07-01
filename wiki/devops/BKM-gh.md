@@ -1,5 +1,11 @@
 # GitHub And DevOps Best Known Methodology
 
+## TLDR
+
+This page defines the Git, GitHub, CI, review, and handoff policy used by the FROG 50-issue clean rebuild.
+
+Use this page when deciding how GitHub, CI, runners, builder checks, branches, or PR evidence should behave. The main thing to notice is which work belongs on hosted runners, which work needs self-hosted resources, and what proof reviewers need.
+
 Purpose: define the Git, GitHub, CI, review, and handoff policy used by the FROG
 50-issue clean rebuild.
 

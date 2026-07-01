@@ -1,5 +1,12 @@
 # Startup Code
 
+## TLDR
+
+This page is about Startup Code. This page define reset-entry software behavior.
+
+Use this page when connecting target software to the hardware contract. The main thing to notice is how startup, linker placement, runtime helpers, device APIs, display support, console/input, and image artifacts remain deterministic and reproducible.
+
+
 Purpose: define reset-entry software behavior.
 
 ## Seed Contract

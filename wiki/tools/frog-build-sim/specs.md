@@ -1,5 +1,12 @@
 # Tool Specification: frog-build-sim
 
+## TLDR
+
+This page is about Tool Specification: frog-build-sim. This page define technical behavior for the `frog-build-sim` frontend.
+
+This is a technical-specification page: it turns the paired PRD into flags, inputs, outputs, errors, artifacts, and validation expectations.
+
+
 Purpose: define technical behavior for the `frog-build-sim` frontend.
 
 ## Contract
