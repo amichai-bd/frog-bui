@@ -1,100 +1,43 @@
-# FROG Wiki Scaffold
+# FROG Wiki
 
-Purpose: checked-in spec scaffold and implementation hint pack for the human-led `frog-bui` rebuild.
+Purpose: concise entry point for the checked-in FROG product wiki.
 
-This directory is the project wiki/spec tree that the 50 issues will fill and refine. It is not a separate workshop meta-directory. Issues should update these files as code, tests, tools, CI, FPGA flow, and Pages mature.
+The wiki is source, not generated output. It should explain the contracts that
+future issues and agents need to rebuild FROG without forcing readers through
+placeholder pages. Prefer updating a parent BKM or existing spec before adding
+a new leaf file.
 
-## Top-Level Areas
+## Start Here
 
-| Area | Purpose |
+| Path | Why Read It |
 | --- | --- |
-| `src/rtl/` | RTL BKM, high-level architecture, MAS files, package/interface hints. |
-| `src/dv/` | DV BKM, verification plan, UVM-like TB component specs, test/regression specs. |
-| `src/sw/` | Software BKM, platform stack, startup/linker/runtime/device/display/input/program specs. |
-| `src/fpga/` | FPGA BKM, DE10-Lite board, Quartus synthesis/full/reload/programming specs. |
-| `tools/` | Tool BKM and PRD/spec files for human/AI-facing tools. |
-| `devops/` | Builder, GitHub flow, CI/runner, review and artifact policy. |
-| `issues/` | Issue outline, capabilities contract, and issue BKM. |
-| `project/` | Product PRD, project BKM, system architecture, root layout. |
+| `project/PRD.md` | Product goals, non-goals, and acceptance lens. |
+| `project/system-architecture.md` | System structure and cross-discipline contracts. |
+| `project/root-layout.md` | Canonical repository and wiki paths. |
+| `issues/50-issue-outline.md` | Ordered rebuild plan. |
+| `issues/final-project-capabilities.md` | End-state capability contract. |
 
-## Files
+## Areas
 
-- `devops/BKM-gh.md`
-- `devops/gh-ci-and-runner.md`
-- `devops/python-builder.md`
-- `issues/50-issue-outline.md`
-- `issues/BKM-issues.md`
-- `issues/final-project-capabilities.md`
-- `issues/template.md`
-- `project/BKM-project.md`
-- `project/PRD.md`
-- `project/root-layout.md`
-- `project/system-architecture.md`
-- `src/dv/BKM-dv.md`
-- `src/dv/regression/levels.md`
-- `src/dv/regression/reporting.md`
-- `src/dv/regression/selection-policy.md`
-- `src/dv/tb/BKM-tb.md`
-- `src/dv/tb/agent.md`
-- `src/dv/tb/bfm.md`
-- `src/dv/tb/checkers.md`
-- `src/dv/tb/configuration.md`
-- `src/dv/tb/coverage.md`
-- `src/dv/tb/driver.md`
-- `src/dv/tb/env.md`
-- `src/dv/tb/interfaces.md`
-- `src/dv/tb/monitor.md`
-- `src/dv/tb/reference-model.md`
-- `src/dv/tb/retirement-tracker.md`
-- `src/dv/tb/scoreboard.md`
-- `src/dv/tb/sequences-and-tests.md`
-- `src/dv/tb/trace-and-logging.md`
-- `src/dv/tests/component-tests.md`
-- `src/dv/tests/cpu-tests.md`
-- `src/dv/tests/soc-integration-tests.md`
-- `src/dv/tests/test-taxonomy.md`
-- `src/dv/verification_plan.md`
-- `src/fpga/BKM-fpga.md`
-- `src/fpga/de10_lite/board.md`
-- `src/fpga/de10_lite/clocks-and-reset.md`
-- `src/fpga/de10_lite/pins.md`
-- `src/fpga/de10_lite/programming.md`
-- `src/fpga/quartus/full-compile.md`
-- `src/fpga/quartus/mif-reload.md`
-- `src/fpga/quartus/reports-and-artifacts.md`
-- `src/fpga/quartus/synthesis.md`
-- `src/rtl/BKM-RTL.md`
-- `src/rtl/HAS.md`
-- `src/rtl/MAS/BKM-MAS.md`
-- `src/rtl/MAS/MAS_cpu_control.md`
-- `src/rtl/MAS/MAS_cpu_datapath.md`
-- `src/rtl/MAS/MAS_memory_subsystem.md`
-- `src/rtl/MAS/MAS_ps2.md`
-- `src/rtl/MAS/MAS_rv_cpu.md`
-- `src/rtl/MAS/MAS_rv_csr.md`
-- `src/rtl/MAS/MAS_uart.md`
-- `src/rtl/MAS/MAS_vga.md`
-- `src/rtl/reference/README.md`
-- `src/rtl/reference/module-interface-map.md`
-- `src/rtl/reference/rv-pkg-reference.md`
-- `src/rtl/reference/sequential-macros-reference.md`
-- `src/rtl/reference/uart-ctrl-pkg-reference.md`
-- `src/sw/BKM-sw.md`
-- `src/sw/platform-stack/console-and-input.md`
-- `src/sw/platform-stack/device-apis.md`
-- `src/sw/platform-stack/display-libs.md`
-- `src/sw/platform-stack/linker.md`
-- `src/sw/platform-stack/program-integration.md`
-- `src/sw/platform-stack/runtime.md`
-- `src/sw/platform-stack/software-image-artifacts.md`
-- `src/sw/platform-stack/startup.md`
-- `src/sw/programs.md`
-- `tools/BKM-tools.md`
-- `tools/frog-build-sim/PRD.md`
-- `tools/frog-build-sim/specs.md`
-- `tools/uart-cli/PRD.md`
-- `tools/uart-cli/specs.md`
-- `tools/uart-gui/PRD.md`
-- `tools/uart-gui/specs.md`
-- `tools/wiki-creator/PRD.md`
-- `tools/wiki-creator/specs.md`
+| Area | Canonical Content |
+| --- | --- |
+| `project/` | Product requirements, project methodology, architecture, and layout. |
+| `issues/` | Issue lifecycle, ordered outline, issue template, and final capability target. |
+| `devops/` | GitHub workflow, CI/runner policy, and Python builder contract. |
+| `src/rtl/` | RTL BKM, HAS, MAS methodology, MAS files, and module ledger. |
+| `src/dv/` | DV BKM, verification plan, and lightweight TB methodology. |
+| `src/sw/` | Software platform BKM plus concrete software-image and program contracts. |
+| `src/fpga/` | FPGA flow and board BKM. Add separate specs only when content is concrete. |
+| `tools/` | Tool BKM plus PRD/spec pairs for implemented or planned tools. |
+
+## Content Policy
+
+- Keep BKMs general and concise; put detailed interface contracts in the
+  relevant spec only when the detail is real.
+- Do not keep placeholder files whose only content is "fill this later".
+- Do not publish generated appendices or source mirrors in the wiki unless they
+  are explicitly curated.
+- Keep generated HTML under `workdir/` or CI Pages artifacts, never as checked-in
+  source.
+- The GitHub repository Wiki is pointer-only; this tree feeds the generated
+  GitHub Pages site.

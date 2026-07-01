@@ -1,26 +1,32 @@
 # Project PRD
 
-Purpose: define the product requirements for recreating FROG through the workshop.
+Purpose: define the product requirements for rebuilding FROG.
 
-## Table Of Contents To Fill
+## Users
 
-| Section | Placeholder Notes |
+| User | Need |
 | --- | --- |
-| Users and use cases | Who uses this and what they need to do. |
-| Problem statement | Why this product/tool/system exists. |
-| Goals | User-facing outcomes. |
-| Non-goals | Explicit scope boundaries. |
-| Workflows | Expected user or agent workflows. |
-| Acceptance criteria | How the PRD is satisfied. |
+| Human owner | A readable project that can be reviewed, demoed, and evolved. |
+| Workshop agent | Enough issue/spec context to implement each slice without private chat history. |
+| Reviewer | Clear contracts, validation evidence, and small PRs. |
 
-## Placeholder Decisions
+## Goals
 
-| Decision | Status | Notes |
-| --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
+- Rebuild a small RV32I-based FPGA system through ordered, reviewable issues.
+- Keep specs, source, validation, and GitHub workflow aligned in the same repo.
+- Produce a generated GitHub Pages wiki from checked-in Markdown.
+- Support simulation-first development, then FPGA validation where hardware is
+  genuinely required.
 
-## Open Questions
+## Non-Goals
 
-| Question | Owner | Resolution |
-| --- | --- | --- |
-| TBD | TBD | TBD |
+- Mirroring every source file in prose.
+- Keeping placeholder pages that do not add contract value.
+- Treating the GitHub Wiki as a second documentation source.
+- Replacing review evidence with chat context.
+
+## Acceptance Lens
+
+The project is healthy when a new contributor can start from `README.md`,
+follow the issue sequence, find the governing BKM/spec, run the named
+validation command, and understand what changed from the PR evidence.

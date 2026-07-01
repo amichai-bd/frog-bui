@@ -63,11 +63,11 @@ families for synth, program, or stats.
 | `wiki/project/` | PRD, project BKM, architecture, and root layout. |
 | `wiki/devops/` | GitHub, CI, builder, and runner specs. |
 | `wiki/issues/` | Issue outline, capabilities contract, and issue BKM. |
+| `wiki/src/rtl/` | RTL BKM, HAS, MAS methodology, MAS files, and module ledger. |
 | `wiki/src/rtl/MAS/` | RTL module architecture specs. |
-| `wiki/src/dv/tb/` | Testbench component specs. |
-| `wiki/src/dv/regression/` | Regression policy and reporting specs. |
-| `wiki/src/sw/platform-stack/` | Software platform specs. |
-| `wiki/src/fpga/de10_lite/` | Board and programming specs. |
+| `wiki/src/dv/` | DV BKM, verification plan, and testbench methodology. |
+| `wiki/src/sw/` | Software platform BKM, seeded software-image specs, and program contracts. |
+| `wiki/src/fpga/` | FPGA and board-flow BKM; add concrete leaf specs only when needed. |
 | `wiki/tools/` | Tool PRD/spec files. |
 
 Do not create `wiki/workshop/` in the clean-rebuild target. Workshop planning

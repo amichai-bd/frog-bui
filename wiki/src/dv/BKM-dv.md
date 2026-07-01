@@ -34,13 +34,12 @@ scoreboard compares the committed architectural effects.
 | `reference-model` | Predicts architectural behavior at the right abstraction level. |
 | `checkers` | Encodes immediate, temporal, end-of-test, and consistency checks. |
 
-This structure is documented under `wiki/src/dv/tb/` so future
-workshop issues can add concrete implementation incrementally.
+This structure is summarized in `wiki/src/dv/tb/BKM-tb.md`. Add separate
+component specs only when an issue has concrete behavior to capture.
 
 ## Test Strategy
 
-DV tests should be multiple focused tests, not one monolithic run. Test classes
-are documented under `wiki/src/dv/tests/`.
+DV tests should be multiple focused tests, not one monolithic run.
 
 | Test Class | Expected Purpose |
 | --- | --- |
@@ -89,8 +88,11 @@ Regression levels are part of the normal DV contract.
 | `level1` | Broader directed and integration checks used for review confidence. |
 | `level2` | Longer or wider regressions used before milestone/integration confidence. |
 
-Regression policy lives under `wiki/src/dv/regression/`. Concrete
-test selection may evolve across workshop issues.
+Test selection follows a simple rule: `level0` is always fast and reviewable,
+`level1` broadens confidence for PR review, and `level2` is reserved for longer
+milestone or integration confidence. Reports should identify pass/fail/timeout
+status, the failing command, the test name, and enough trace context to debug
+without rerunning blind.
 
 ## Anti-Patterns
 
@@ -108,8 +110,6 @@ test selection may evolve across workshop issues.
 | --- | --- |
 | `wiki/src/dv/BKM-dv.md` | This file: DV philosophy, test strategy, and regression levels. |
 | `wiki/src/dv/verification_plan.md` | Project verification plan and closure strategy. |
-| `wiki/src/dv/tests/` | Component, CPU, and SoC integration test specs. |
-| `wiki/src/dv/regression/` | Level0/level1/level2 policy and reporting specs. |
 | `wiki/src/dv/tb/BKM-tb.md` | Testbench component methodology. |
 | `src/dv/rv_cpu/` | CPU verification environments and tests. |
 | `src/dv/uart_ctrl/` | UART/debug verification. |
@@ -122,7 +122,8 @@ levels are part of this BKM.
 
 Name `wiki/src/dv/BKM-dv.md` for verification-plan, test, regression, or
 reference-model issues. Also name `wiki/src/dv/tb/BKM-tb.md` when TB component
-roles change, and point to the concrete test or regression spec being filled.
+roles change. Create a separate leaf spec only when the issue has concrete
+behavior beyond these BKMs and `verification_plan.md`.
 
 ## Review Checklist
 

@@ -1,26 +1,18 @@
 # Tool Specification: uart-gui
 
-Purpose: define technical behavior and interfaces for the `uart-gui` tool.
+Purpose: define the technical contract for the UART/debug GUI.
 
-## Table Of Contents To Fill
+## Contract
 
-| Section | Placeholder Notes |
+The GUI should be layered on shared UART/debug backend behavior. It may provide
+interactive controls, logs, and status views, but protocol handling, command
+validation, and error text should stay aligned with the CLI contract.
+
+## Expected Views
+
+| View | Contract |
 | --- | --- |
-| Scope | Behavior this spec owns. |
-| Inputs and outputs | Interfaces, files, commands, signals, or artifacts. |
-| Behavior | Required observable behavior. |
-| Error handling | Failures, diagnostics, and unsupported cases. |
-| Validation | Tests, checks, or review evidence. |
-| Traceability | Related issues, BKMs, and implementation paths. |
-
-## Placeholder Decisions
-
-| Decision | Status | Notes |
-| --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
-
-## Open Questions
-
-| Question | Owner | Resolution |
-| --- | --- | --- |
-| TBD | TBD | TBD |
+| Connection | Port/config selection, connect/disconnect state, and last error. |
+| Commands | Buttons or forms for supported debug actions. |
+| Logs | Timestamped command, response, timeout, and protocol messages. |
+| State | Readable board/target status when the backend exposes it. |

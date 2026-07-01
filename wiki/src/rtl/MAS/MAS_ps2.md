@@ -1,20 +1,19 @@
 # Module Architecture Specification: PS2
 
-Purpose: scaffold the combined module architecture contract for the PS2 keyboard subsystem.
+Purpose: define grouped PS2 keyboard RTL ownership.
 
-## Table Of Contents To Fill
+The PS2 subsystem owns serial receive, synchronization/filtering, frame/parity
+checking, scan-code event publication, status, and integration signals.
 
-| Section | Placeholder Notes |
+## Contracts To Fill
+
+| Area | Contract |
 | --- | --- |
-| Subsystem role | What PS2 behavior is owned by the RTL subsystem. |
-| Module inventory | Which PS2 modules are covered by this grouped MAS. |
-| Public interface | Clock, reset, PS2 pins, decoded key events, status, and integration signals. |
-| Architecture | Receive path, filtering/synchronization, scan-code handling, and event publication. |
-| Reset and error behavior | Idle state, framing errors, invalid sequences, and recovery expectations. |
-| Verification hooks | Component tests, monitors, protocol checks, and integration tests. |
+| Interface | Clock/reset, PS2 pins, decoded key events, status, and integration signals. |
+| Behavior | Receive path, invalid frame handling, event buffering, and reset state. |
+| DV hooks | Component tests, protocol monitors, and integration checks. |
 
-## Placeholder Decisions
+## Status
 
-| Decision | Status | Notes |
-| --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
+Skeleton. Fill concrete ports, state, assertions, and validation in the PS2
+implementation issue.

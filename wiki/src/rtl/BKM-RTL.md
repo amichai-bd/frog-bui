@@ -161,7 +161,6 @@ simulator tools use the static result.
 | `wiki/src/rtl/MAS/BKM-MAS.md` | MAS authoring methodology and required module sections. |
 | `wiki/src/rtl/MAS/module-interface-ledger.md` | Initial ledger for planned RTL module groups and MAS ownership. |
 | `wiki/src/rtl/MAS/` | Module architecture specs grouped by subsystem. |
-| `wiki/src/rtl/reference/` | Bootstrap reference hints for packages, macros, and interfaces. |
 | `src/rtl/common/` | Shared packages and `macros.svh`. |
 | `src/rtl/rv_cpu/` | CPU RTL implementation. |
 | `src/rtl/uart_ctrl/` | UART/debug RTL implementation. |
@@ -176,8 +175,8 @@ through `_Q104H`) are part of this BKM. MAS authoring methodology lives in
 Name `wiki/src/rtl/BKM-RTL.md` for any RTL implementation or review issue.
 Also name the concrete HAS/MAS/reference spec paths being filled or validated,
 such as `wiki/src/rtl/MAS/MAS_rv_cpu.md`. Use
-`wiki/src/rtl/reference/module-interface-map.md` and the package/macro reference
-hints before defining new module contracts.
+`wiki/src/rtl/MAS/module-interface-ledger.md` before defining new module
+contracts.
 
 ## Review Checklist
 

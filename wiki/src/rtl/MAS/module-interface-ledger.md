@@ -4,9 +4,8 @@ Purpose: name the planned RTL module groups, assign each group to an owning MAS,
 and give later ordered issues a predefined slot for interface, state, assertion,
 and validation details.
 
-This ledger is seeded from `wiki/src/rtl/reference/module-interface-map.md`.
-The reference map is a hint; this ledger is the clean-rebuild contract that
-must stay aligned with the MAS files and implementation.
+This ledger is the clean-rebuild contract for module ownership. It must stay
+aligned with the MAS files and implementation.
 
 ## Ledger Rules
 
@@ -84,7 +83,7 @@ must stay aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Status | Notes |
 | --- | --- | --- | --- |
-| `frog_cpu_de10_lite_top` | `wiki/src/fpga/de10_lite/` | planned | Board integration wrapper; detailed FPGA spec arrives in later FPGA issues. |
-| `frog_clock_divider` | `wiki/src/fpga/de10_lite/` | planned | Simple generated/derived clock helper if retained. |
-| `frog_de10_25mhz_pll` | `wiki/src/fpga/de10_lite/` | planned | Vendor PLL wrapper. |
-| `rv_button_reset_sync` | `wiki/src/fpga/de10_lite/` | planned | Button reset synchronizer and debounce behavior. |
+| `frog_cpu_de10_lite_top` | `wiki/src/fpga/BKM-fpga.md` | planned | Board integration wrapper; detailed FPGA spec arrives when concrete board behavior is implemented. |
+| `frog_clock_divider` | `wiki/src/fpga/BKM-fpga.md` | planned | Simple generated/derived clock helper if retained. |
+| `frog_de10_25mhz_pll` | `wiki/src/fpga/BKM-fpga.md` | planned | Vendor PLL wrapper. |
+| `rv_button_reset_sync` | `wiki/src/fpga/BKM-fpga.md` | planned | Button reset synchronizer and debounce behavior. |

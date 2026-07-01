@@ -1,26 +1,18 @@
 # Tool PRD: uart-gui
 
-Purpose: define user-facing requirements for the `uart-gui` tool.
+Purpose: define user-facing requirements for the UART/debug GUI.
 
-## Table Of Contents To Fill
+The GUI is a human convenience layer over the same UART/debug concepts exposed
+by the CLI. It should help inspect board state and run common actions without
+creating a hidden workflow that agents cannot reproduce.
 
-| Section | Placeholder Notes |
-| --- | --- |
-| Users and use cases | Who uses this and what they need to do. |
-| Problem statement | Why this product/tool/system exists. |
-| Goals | User-facing outcomes. |
-| Non-goals | Explicit scope boundaries. |
-| Workflows | Expected user or agent workflows. |
-| Acceptance criteria | How the PRD is satisfied. |
+## Goals
 
-## Placeholder Decisions
+- Present connection state, command status, logs, and common debug actions.
+- Reuse CLI/backend concepts rather than inventing a second protocol path.
+- Make failures visible and understandable to a human operator.
 
-| Decision | Status | Notes |
-| --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
+## Non-Goals
 
-## Open Questions
-
-| Question | Owner | Resolution |
-| --- | --- | --- |
-| TBD | TBD | TBD |
+- Owning core debug behavior that cannot run from the CLI.
+- Saving generated board or protocol artifacts as source.

@@ -1,26 +1,19 @@
 # Module Architecture Specification: rv_csr
 
-Purpose: define the architecture skeleton for RTL module `rv_csr`.
+Purpose: define CSR, trap, and counter ownership.
 
-## Table Of Contents To Fill
+`rv_csr` owns machine CSR state, CSR reads/writes, trap metadata, redirect
+response, and retire-visible counters when implemented.
 
-| Section | Placeholder Notes |
+## Contracts To Fill
+
+| Area | Contract |
 | --- | --- |
-| Module role | What the module owns and why it exists. |
-| Public interface | Ports, parameters, typed records, and clock/reset behavior. |
-| Architecture | Major blocks, state, pipeline stage ownership, and data/control flow. |
-| Dependencies | Packages, macros, memories, submodules, and generated inputs. |
-| Reset and error behavior | Required reset values, illegal conditions, and recovery expectations. |
-| Verification hooks | Signals, traces, assertions, and tests that prove the module contract. |
+| Interface | CSR command/data records, trap inputs, redirect outputs, and retire hooks. |
+| State | Implemented CSRs, reset values, privilege assumptions, and counters. |
+| Behavior | Legal/illegal CSR access, trap entry, return behavior if supported, and write masking. |
+| DV hooks | CSR directed tests, trap tests, and retire scoreboard fields. |
 
-## Placeholder Decisions
+## Status
 
-| Decision | Status | Notes |
-| --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
-
-## Open Questions
-
-| Question | Owner | Resolution |
-| --- | --- | --- |
-| TBD | TBD | TBD |
+Skeleton. Fill concrete CSR set and behavior in the CSR implementation issue.

@@ -1,32 +1,22 @@
 # Module Architecture Specification: CPU Datapath
 
-Purpose: scaffold the grouped CPU datapath architecture contract for fetch, decode, execute, memory access, load/store, and writeback.
+Purpose: define grouped CPU datapath ownership.
 
-## Table Of Contents To Fill
+The datapath owns fetch, decode, execute, memory-access, load/store, and
+writeback data movement. CPU control owns steering policy; the datapath owns
+the staged payloads and values that become architectural effects.
 
-| Section | Placeholder Notes |
+## Retire Dataflow
+
+| Item | Contract |
 | --- | --- |
-| Datapath role | What architectural and pipeline behavior is owned by the datapath. |
-| Stage inventory | Fetch, decode, execute, memory access/load-store, and writeback responsibilities. |
-| Public interface | Inputs/outputs between CPU top, control, memory subsystem, CSR, and trace/retirement. |
-| Pipeline records | Stage records, valid/kill/stall behavior, and naming conventions. |
-| Data flow | PC, instruction, operands, immediates, ALU results, load/store data, and writeback data. |
-| Verification hooks | Retired-instruction trace, scoreboard visibility, hazards, and software-image tests. |
+| Commit stage | Identify which stage emits committed instruction fields. |
+| PC/instruction source | Identify staged signals used for retire PC and instruction. |
+| Register writeback | Capture destination, enable, and data after x0 and kill rules. |
+| Memory effect | Represent load/store/MMIO effects for scoreboard comparison. |
+| Kill handling | Suppress retire events on invalid, flushed, stalled, or killed work. |
 
-## Retire Dataflow Contract
+## Status
 
-The datapath MAS should identify how the committed instruction record is built.
-
-| Contract Item | Placeholder Notes |
-| --- | --- |
-| Commit stage | Which pipeline stage emits committed instruction fields. |
-| PC/instruction source | Which staged signals become the retire PC and instruction. |
-| Register writeback | How destination, enable, and data are captured after x0 and kill rules. |
-| Memory effect | How load/store/MMIO side effects are represented for scoreboard comparison. |
-| Kill handling | Which valid/flush/stall/kill inputs suppress retire events. |
-
-## Placeholder Decisions
-
-| Decision | Status | Notes |
-| --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
+Skeleton. Fill concrete stage records, module ports, state, assertions, and
+validation in the datapath implementation issue.

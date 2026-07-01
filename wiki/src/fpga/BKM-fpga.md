@@ -34,10 +34,10 @@ flows, and Pages or statistics publication must not depend on them.
 
 ## Board Contracts
 
-`de10_lite/` specs describe board-visible contracts: clocks, reset, pins,
-programming expectations, and safety boundaries. These specs should not become
-copies of vendor manuals. They should document the FROG-specific usage of the
-board and the assumptions that RTL, software, tools, and CI rely on.
+Board-visible contracts include clocks, reset, pins, programming expectations,
+and safety boundaries. Keep those contracts in this BKM until an implementation
+issue has enough concrete detail for a separate board or Quartus spec. Do not
+copy vendor manuals into the wiki.
 
 ## Required Patterns
 
@@ -64,14 +64,6 @@ board and the assumptions that RTL, software, tools, and CI rely on.
 | Path | Role |
 | --- | --- |
 | `wiki/src/fpga/BKM-fpga.md` | This file: FPGA philosophy, safety, and builder-owned flow policy. |
-| `wiki/src/fpga/de10_lite/board.md` | Board project and FROG-specific usage contract. |
-| `wiki/src/fpga/de10_lite/pins.md` | Pin assignments and board I/O contract. |
-| `wiki/src/fpga/de10_lite/clocks-and-reset.md` | Clock and reset assumptions. |
-| `wiki/src/fpga/de10_lite/programming.md` | Safe programming expectations and boundaries. |
-| `wiki/src/fpga/quartus/synthesis.md` | Synthesis target contract. |
-| `wiki/src/fpga/quartus/full-compile.md` | Full compile and SOF production contract. |
-| `wiki/src/fpga/quartus/mif-reload.md` | Software-image reload contract. |
-| `wiki/src/fpga/quartus/reports-and-artifacts.md` | Reports, statistics, and generated artifact policy. |
 | `src/fpga/rv_cpu/de10_lite/` | DE10-Lite board project sources. |
 | `tools/fpga/` | Builder-owned FPGA wrapper helpers. |
 
@@ -81,9 +73,8 @@ software-image selection are part of this BKM.
 ## How Issues Should Reference This BKM
 
 Name `wiki/src/fpga/BKM-fpga.md` for board, Quartus, programming, or artifact
-policy issues. Also name the concrete FPGA spec being filled, such as
-`wiki/src/fpga/de10_lite/programming.md` or
-`wiki/src/fpga/quartus/mif-reload.md`.
+policy issues. Create a concrete FPGA leaf spec only when the issue adds real
+board, pin, timing, programming, or artifact details.
 
 ## Review Checklist
 
