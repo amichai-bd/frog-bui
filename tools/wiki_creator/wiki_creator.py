@@ -594,6 +594,11 @@ aside {
   padding: 0;
   list-style: none;
 }
+.nav-tree details > ul {
+  margin: 2px 0 6px 13px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
 .nav-tree li {
   margin: 2px 0;
 }
@@ -623,14 +628,6 @@ summary:hover {
   margin-top: 2px;
   color: var(--muted);
   font-size: 11px;
-}
-.depth-2 {
-  margin-left: 10px;
-}
-.depth-3,
-.depth-4,
-.depth-5 {
-  margin-left: 16px;
 }
 article {
   max-width: 1040px;
