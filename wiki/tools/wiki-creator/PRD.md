@@ -4,9 +4,10 @@ Purpose: define user-facing requirements for `wiki-creator`, the generator that
 turns the checked-in `wiki/` product tree into a navigable GitHub Pages site for
 the FROG clean rebuild.
 
-Status: initial implementation draft. Issue 08 seeds the user-facing contract
-and a hosted-safe first generator slice; full polish and final dashboards remain
-out of scope for later issues to refine.
+Status: one-off hardened implementation draft. Issue 08 seeded the user-facing
+contract and first generator slice; issue 64 hardens the hosted CI and Pages
+path now as a documented exception while leaving the later ordered wiki issues
+open for full maturity and polish.
 
 ## Users And Use Cases
 
@@ -14,7 +15,7 @@ out of scope for later issues to refine.
 | --- | --- |
 | Workshop agent | Regenerate the project wiki locally to preview spec/issue/report changes before opening a PR. |
 | Human reviewer | Browse the published specs, BKMs, issue outline, and reports as a navigable site instead of raw Markdown. |
-| CI (hosted) | Build the site from `wiki/` content and publish it to GitHub Pages on `main`. |
+| CI (hosted) | Build the site from `wiki/` content on PRs and publish it to GitHub Pages on every `main` push. |
 | Future tooling | Surface generated statistics and reports inside the same navigation shell. |
 
 ## Problem Statement
@@ -41,6 +42,8 @@ pointer to the generated GitHub Pages site at
 - Provide a top bar and sidebar so readers can move between project, RTL, DV, SW,
   FPGA, DevOps, tools, and issue areas.
 - Run the same generation locally for preview and in hosted CI for publication.
+- Validate internal Markdown links and duplicate page identities before a broken
+  site is published.
 - Fail loudly and actionably on broken inputs so a stale or invalid site is never
   published.
 
@@ -57,7 +60,7 @@ pointer to the generated GitHub Pages site at
 | --- | --- |
 | Local preview | An agent runs the builder-owned wiki target and opens the generated site from the local output directory. |
 | Dry run | The generator can report what it would produce, and which inputs fail validation, without writing the site. |
-| CI publish | Hosted CI builds the site from `wiki/` and deploys it to GitHub Pages from `main`. |
+| CI publish | Hosted CI builds the site from `wiki/` and deploys it to GitHub Pages on every `main` push. |
 | Failure triage | On bad input the generator prints the failing file/link/id and a recovery hint, and returns a nonzero exit code. |
 
 ## Acceptance Criteria
@@ -67,6 +70,9 @@ pointer to the generated GitHub Pages site at
 - [ ] Generated Pages HTML is defined as an artifact, not a checked-in `docs/`
   source tree.
 - [ ] Top bar and sidebar navigation roots are defined.
+- [ ] Sidebar navigation reflects the repo wiki directory shape.
+- [ ] CI builds the generated wiki artifact on pull requests and deploys it on
+  every merge to `main`.
 - [ ] Local-preview and CI-publish use cases are defined.
 - [ ] Generator failure modes are defined for missing input, broken links,
   duplicate page ids, malformed Markdown, and unexpected generated-output paths.

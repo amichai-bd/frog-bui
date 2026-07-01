@@ -107,6 +107,9 @@ help review a failure or result.
   artifact from `workdir/wiki_site` and is not a checked-in `docs/` source tree.
   The generator requirements live in `wiki/tools/wiki-creator/PRD.md` and
   `wiki/tools/wiki-creator/specs.md`.
+- The Pages workflow runs on every `main` push so every merge refreshes the
+  generated public wiki. Pull request CI also builds the generated site locally
+  as a hosted check before merge.
 - Hosted checks must fail with deterministic command output and actionable
   remediation.
 - Required-later tools may be reported as optional in hosted bootstrap checks.

@@ -3,13 +3,6 @@ name: pages
 on:
   push:
     branches: [main]
-    paths:
-      - AGENTS.md
-      - .agents/skills/**
-      - wiki/**
-      - tools/wiki_creator/**
-      - tools/build/**
-      - .github/workflows/pages.yml
   workflow_dispatch:
 
 permissions:

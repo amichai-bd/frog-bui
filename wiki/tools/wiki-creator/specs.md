@@ -5,9 +5,10 @@ renders the checked-in `wiki/` product tree into the GitHub Pages site. This
 spec implements the user requirements in `wiki/tools/wiki-creator/PRD.md` and
 follows the generic tool UX contract in `wiki/tools/BKM-tools.md`.
 
-Status: initial implementation draft. Issue 08 seeds the input tree, output
-behavior, navigation roots, failure modes, and a hosted-safe first generator
-slice; final polish and dashboards are deferred to later issues.
+Status: one-off hardened implementation draft. Issue 08 seeded the input tree,
+output behavior, navigation roots, failure modes, and first generator slice;
+issue 64 hardens the hosted CI and Pages path now as a documented exception.
+Final polish and dashboards remain deferred to later ordered issues.
 
 ## Scope
 
@@ -59,7 +60,7 @@ part of the wiki input unless a later issue adds them here.
 | Element | Requirement |
 | --- | --- |
 | Top bar | Provides project-level entry points (e.g. Home/landing, Project, Issues, Agent Contract) and a stable site title. |
-| Sidebar | Lists the navigation roots above and expands into their pages, preserving the `wiki/` directory grouping. |
+| Sidebar | Renders a directory-shaped tree from the repo `wiki/` structure and expands into generated pages. |
 | Page identity | Each generated page has a stable, unique page id derived from its input path. |
 | Links | Internal cross-links between specs resolve to generated pages; external links are preserved. |
 
@@ -75,6 +76,10 @@ must provide:
 | Dry-run | A `-dry_run`/`--dry-run` mode validates inputs and reports planned output without writing the site. |
 | Exit codes | `0` success; `1` operational/validation failure; `2` usage error; stable across releases. |
 | Deterministic errors | The same bad input yields the same actionable message. |
+
+The default output is `workdir/wiki_site`. Other output paths are rejected unless
+they stay under ignored `workdir/`, so generated HTML cannot accidentally become
+checked-in source.
 
 ## Failure Modes
 
@@ -94,7 +99,7 @@ rather than publishing a broken or partial site:
 | Use Case | Runner | Behavior |
 | --- | --- | --- |
 | Local preview | local / `runner:hosted` | Generate the site into the ignored local output and open it for review. |
-| CI publish | `runner:hosted` | Build the site from `wiki/` on `main` and deploy to GitHub Pages; no local license, simulator, or board required. |
+| CI publish | `runner:hosted` | Build the site from `wiki/` on every `main` push and deploy to GitHub Pages; no local license, simulator, or board required. |
 
 The Pages workflow and runner ownership are governed by
 `wiki/devops/gh-ci-and-runner.md`; Pages generation and publication stay on
@@ -107,7 +112,9 @@ hosted runners and must not depend on hardware/licensed flows.
 | Spec/PRD presence | `wiki/tools/wiki-creator/PRD.md` and this file exist and define input tree, output behavior, navigation, and failure modes. |
 | Input-tree rule | Input is `wiki/` plus named `.agents/skills/` and `AGENTS.md`, never `wiki/workshop/`. |
 | Dry-run | Validates inputs and reports planned output without writing the site. |
-| Failure modes (when implemented) | Each failure mode returns a nonzero exit code with an actionable message. |
+| Local generation | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` writes `index.html`, rendered pages, `style.css`, and `.nojekyll`. |
+| CI artifact check | Pull request CI generates `workdir/wiki_site` and checks that the landing page and representative rendered pages exist. |
+| Failure modes | Missing inputs, broken internal links, duplicate page ids, and invalid output locations return a nonzero exit code with an actionable message. |
 
 ## Traceability
 
@@ -119,3 +126,4 @@ hosted runners and must not depend on hardware/licensed flows.
 | Wiki root contract | `wiki/project/BKM-project.md`, `wiki/project/root-layout.md` |
 | Implementation home | `tools/wiki_creator/` |
 | Issue | 08 — Create product wiki landing and `wiki-creator.py` requirements |
+| One-off hardening | 64 — improve generated wiki CI and Pages rendering |

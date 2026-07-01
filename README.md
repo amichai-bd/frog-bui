@@ -57,6 +57,8 @@ This repo starts with intentionally small automation:
 ## Pages
 
 The Pages site is generated from `wiki/`, `.agents/skills/`, and `AGENTS.md`.
+The Pages workflow runs after every merge to `main`, so the public site stays
+aligned with the checked-in Markdown source.
 Local preview uses:
 
 ```text
