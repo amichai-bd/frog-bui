@@ -7,7 +7,9 @@ the FROG clean rebuild.
 Status: one-off hardened implementation draft. Issue 08 seeded the user-facing
 contract and first generator slice; issue 64 hardens the hosted CI and Pages
 path now as a documented exception while leaving the later ordered wiki issues
-open for full maturity and polish.
+open for full maturity and polish. The current polish slice makes the generated
+home page render from the repository `README.md` so the project landing content
+has a single source of truth.
 
 ## Users And Use Cases
 
@@ -39,8 +41,12 @@ pointer to the generated GitHub Pages site at
   ignored `workdir/` and CI publishes the generated artifact.
 - Treat the GitHub repository Wiki as a pointer to the generated Pages site, not
   as an editable parallel wiki.
-- Provide a top bar and sidebar so readers can move between project, RTL, DV, SW,
-  FPGA, DevOps, tools, and issue areas.
+- Provide a top bar whose tabs are the direct directories under `wiki/`.
+- Provide a sidebar scoped to the active top-level wiki directory so readers are
+  not forced through the entire repository tree on every page.
+- Render the project landing page from the repository `README.md`.
+- Provide light/dark theme switching and a direct link back to the GitHub
+  repository from the generated site shell.
 - Run the same generation locally for preview and in hosted CI for publication.
 - Validate internal Markdown links and duplicate page identities before a broken
   site is published.
@@ -70,7 +76,11 @@ pointer to the generated GitHub Pages site at
 - [ ] Generated Pages HTML is defined as an artifact, not a checked-in `docs/`
   source tree.
 - [ ] Top bar and sidebar navigation roots are defined.
-- [ ] Sidebar navigation reflects the repo wiki directory shape.
+- [ ] Top bar tabs reflect the direct directories under `wiki/`.
+- [ ] Sidebar navigation reflects the active top-level wiki directory shape.
+- [ ] The generated landing page renders from `README.md`.
+- [ ] The generated shell exposes light/dark theme switching and a GitHub
+  repository link.
 - [ ] CI builds the generated wiki artifact on pull requests and deploys it on
   every merge to `main`.
 - [ ] Local-preview and CI-publish use cases are defined.

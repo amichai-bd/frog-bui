@@ -18,20 +18,18 @@ from urllib.parse import unquote, urlsplit
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = REPO_ROOT / "workdir" / "wiki_site"
 GITHUB_PAGES_URL = "https://amichai-bd.github.io/frog-bui/"
+GITHUB_REPO_URL = "https://github.com/amichai-bd/frog-bui"
 
 NAV_ROOTS = [
-    ("Project", REPO_ROOT / "wiki" / "project"),
-    ("Issues", REPO_ROOT / "wiki" / "issues"),
-    ("RTL", REPO_ROOT / "wiki" / "src" / "rtl"),
-    ("DV", REPO_ROOT / "wiki" / "src" / "dv"),
-    ("SW", REPO_ROOT / "wiki" / "src" / "sw"),
-    ("FPGA", REPO_ROOT / "wiki" / "src" / "fpga"),
     ("DevOps", REPO_ROOT / "wiki" / "devops"),
+    ("Issues", REPO_ROOT / "wiki" / "issues"),
+    ("Project", REPO_ROOT / "wiki" / "project"),
+    ("Src", REPO_ROOT / "wiki" / "src"),
     ("Tools", REPO_ROOT / "wiki" / "tools"),
-    ("Skills", REPO_ROOT / ".agents" / "skills"),
 ]
 
 REQUIRED_INPUTS = [
+    REPO_ROOT / "README.md",
     REPO_ROOT / "wiki",
     REPO_ROOT / ".agents" / "skills",
     REPO_ROOT / "AGENTS.md",
@@ -45,6 +43,7 @@ class Page:
     title: str
     section: str
     anchors: frozenset[str]
+    nav_visible: bool = True
 
 
 @dataclass
@@ -101,8 +100,10 @@ def _anchors_for(path: Path) -> frozenset[str]:
 
 
 def _section_for(path: Path) -> str:
+    if path == (REPO_ROOT / "README.md").resolve():
+        return "Home"
     if path == (REPO_ROOT / "AGENTS.md").resolve():
-        return "Agent Contract"
+        return "References"
     for name, root in NAV_ROOTS:
         try:
             path.relative_to(root.resolve())
@@ -120,7 +121,7 @@ def _section_root_for(page: Page) -> Optional[Path]:
 
 
 def _markdown_inputs() -> list[Path]:
-    markdown = [REPO_ROOT / "AGENTS.md"]
+    markdown = [REPO_ROOT / "README.md", REPO_ROOT / "AGENTS.md"]
     markdown.extend(sorted((REPO_ROOT / "wiki").rglob("*.md")))
     markdown.extend(sorted((REPO_ROOT / ".agents" / "skills").rglob("SKILL.md")))
     return [path.resolve() for path in markdown]
@@ -144,9 +145,20 @@ def collect_pages() -> list[Page]:
                 title=_title_for(path),
                 section=_section_for(path),
                 anchors=_anchors_for(path),
+                nav_visible=_is_nav_visible(path),
             )
         )
     return pages
+
+
+def _is_nav_visible(path: Path) -> bool:
+    if path == (REPO_ROOT / "README.md").resolve():
+        return False
+    try:
+        path.relative_to((REPO_ROOT / "wiki").resolve())
+        return True
+    except ValueError:
+        return False
 
 
 def collect_markdown_links(pages: list[Page]) -> list[Link]:
@@ -366,6 +378,8 @@ def render_markdown(path: Path, page_by_source: dict[Path, Page]) -> str:
 
 
 def _display_path(page: Page) -> str:
+    if page.source == (REPO_ROOT / "README.md").resolve():
+        return "README.md"
     if page.source == (REPO_ROOT / "AGENTS.md").resolve():
         return "AGENTS.md"
     return _rel(page.source)
@@ -375,11 +389,9 @@ def build_nav_tree(pages: list[Page]) -> NavNode:
     root = NavNode("FROG Wiki", "")
     for name, root_path in NAV_ROOTS:
         root.children.setdefault(name, NavNode(name, root_path.relative_to(REPO_ROOT).as_posix()))
-    root.children.setdefault("Agent Contract", NavNode("Agent Contract", "AGENTS.md"))
 
     for page in pages:
-        if page.source == (REPO_ROOT / "AGENTS.md").resolve():
-            root.children["Agent Contract"].page = page
+        if not page.nav_visible:
             continue
 
         section = root.children.setdefault(page.section, NavNode(page.section, page.section))
@@ -412,44 +424,40 @@ def render_nav_node(node: NavNode, active: Page, depth: int = 0) -> str:
     rendered_children = "".join(render_nav_node(child, active, depth + 1) for child in children)
     if depth == 0:
         return f'<ul class="nav-tree">{rendered_children}</ul>'
+    open_attr = " open" if _node_contains_page(node, active) else ""
     return (
-        f'<li class="depth-{depth}"><details open><summary>{html.escape(node.name)}</summary>'
+        f'<li class="depth-{depth}"><details{open_attr}><summary>{html.escape(node.name)}</summary>'
         f"<ul>{rendered_children}</ul></details></li>"
     )
 
 
-def render_landing_page(pages: list[Page]) -> str:
-    sections = []
-    for name, _ in NAV_ROOTS:
-        count = sum(1 for page in pages if page.section == name)
-        if count:
-            sections.append(f"<li><strong>{html.escape(name)}</strong>: {count} pages</li>")
-    total = len(pages)
-    return f"""
-<h1 id="frog-wiki">FROG Wiki</h1>
-<p>This site is generated from the checked-in Markdown source in <code>wiki/</code>,
-plus read-only agent references from <code>AGENTS.md</code> and
-<code>.agents/skills/</code>.</p>
-<p>The GitHub repository Wiki is a pointer to this generated Pages site. The
-Markdown files in the repository remain the source of truth.</p>
-<h2 id="site-map">Site Map</h2>
-<ul>
-  {''.join(sections)}
-</ul>
-<p>{total} source pages were rendered into this artifact.</p>
-"""
+def _node_contains_page(node: NavNode, page: Page) -> bool:
+    if node.page == page:
+        return True
+    return any(_node_contains_page(child, page) for child in node.children.values())
+
+
+def first_page_for_section(pages: list[Page], section: str) -> Optional[Page]:
+    for page in pages:
+        if page.nav_visible and page.section == section:
+            return page
+    return None
 
 
 def render_shell(page: Page, pages: list[Page], body: str) -> str:
-    tree = build_nav_tree(pages)
-    nav = render_nav_node(tree, page)
-    first_page_by_section = {}
-    for item in pages:
-        first_page_by_section.setdefault(item.section, item)
-    top_links = "\n".join(
-        f'<a href="{first_page_by_section[name].output_name}">{html.escape(name)}</a>'
+    active_section = page.section if page.section != "Home" else "Project"
+    visible_pages = [item for item in pages if item.nav_visible]
+    tree = build_nav_tree([item for item in visible_pages if item.section == active_section])
+    section_node = tree.children.get(active_section)
+    nav = render_nav_node(section_node, page) if section_node else '<ul class="nav-tree"></ul>'
+    first_page_by_section = {
+        name: first_page_for_section(pages, name)
         for name, _ in NAV_ROOTS
-        if name in first_page_by_section
+    }
+    top_links = "\n".join(
+        f'<a class="{"active" if active_section == name else ""}" href="{first_page.output_name}">{html.escape(name)}</a>'
+        for name, first_page in first_page_by_section.items()
+        if first_page is not None
     )
     source = _display_path(page)
     return f"""<!doctype html>
@@ -459,11 +467,16 @@ def render_shell(page: Page, pages: list[Page], body: str) -> str:
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{html.escape(page.title)} - frog-bui</title>
     <link rel="stylesheet" href="style.css">
+    <script src="site.js" defer></script>
   </head>
   <body>
     <header>
       <a class="brand" href="index.html">frog-bui wiki</a>
       <nav aria-label="Top sections">{top_links}</nav>
+      <div class="actions">
+        <button id="theme-toggle" type="button" aria-label="Toggle dark mode">Dark</button>
+        <a class="github-link" href="{GITHUB_REPO_URL}">GitHub</a>
+      </div>
     </header>
     <main>
       <aside aria-label="Wiki navigation">{nav}</aside>
@@ -478,10 +491,36 @@ def render_shell(page: Page, pages: list[Page], body: str) -> str:
 
 
 def stylesheet() -> str:
-    return """body {
+    return """:root {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --panel-soft: #eef1f4;
+  --text: #20242b;
+  --muted: #5f6b78;
+  --border: #d7dde4;
+  --accent: #1f6f5b;
+  --accent-soft: #dcebe5;
+  --link: #245e9d;
+  --code: #eef2f3;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #151719;
+  --panel: #1e2226;
+  --panel-soft: #252b30;
+  --text: #e8edf2;
+  --muted: #a6b0ba;
+  --border: #394149;
+  --accent: #60c49f;
+  --accent-soft: #244538;
+  --link: #8fbff4;
+  --code: #2b3137;
+}
+body {
   margin: 0;
-  color: #20242b;
-  background: #f5f7f8;
+  color: var(--text);
+  background: var(--bg);
   font-family: Arial, Helvetica, sans-serif;
 }
 header {
@@ -493,11 +532,11 @@ header {
   align-items: center;
   min-height: 56px;
   padding: 0 24px;
-  background: #ffffff;
-  border-bottom: 1px solid #d9dee5;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
 }
 .brand {
-  color: #0f5132;
+  color: var(--accent);
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
@@ -506,11 +545,36 @@ header nav {
   display: flex;
   gap: 12px;
   overflow-x: auto;
-  color: #4f5b66;
+  color: var(--muted);
   font-size: 13px;
+  flex: 1;
 }
 header nav a {
-  color: #3f4d5a;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 8px 9px;
+  border-radius: 6px;
+}
+header nav a.active,
+header nav a:hover {
+  color: var(--text);
+  background: var(--panel-soft);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.actions button,
+.github-link {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-soft);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 10px;
   text-decoration: none;
 }
 main {
@@ -520,8 +584,8 @@ main {
 }
 aside {
   padding: 14px;
-  border-right: 1px solid #d9dee5;
-  background: #eef2f3;
+  border-right: 1px solid var(--border);
+  background: var(--panel-soft);
   overflow: auto;
 }
 .nav-tree,
@@ -536,24 +600,28 @@ aside {
 summary {
   cursor: pointer;
   padding: 6px 8px;
-  color: #334150;
+  color: var(--text);
   font-weight: 700;
+  border-radius: 6px;
+}
+summary:hover {
+  background: var(--accent-soft);
 }
 .nav-page {
   display: block;
   padding: 7px 9px;
   border-radius: 6px;
-  color: #24313f;
+  color: var(--text);
   text-decoration: none;
 }
 .nav-page.active,
 .nav-page:hover {
-  background: #dbe8e1;
+  background: var(--accent-soft);
 }
 .nav-page small {
   display: block;
   margin-top: 2px;
-  color: #687480;
+  color: var(--muted);
   font-size: 11px;
 }
 .depth-2 {
@@ -567,16 +635,19 @@ summary {
 article {
   max-width: 1040px;
   padding: 32px;
-  background: #ffffff;
+  background: var(--panel);
 }
 .source {
-  color: #687480;
+  color: var(--muted);
   font-size: 13px;
 }
 h1,
 h2,
 h3 {
-  color: #18202a;
+  color: var(--text);
+}
+a {
+  color: var(--link);
 }
 p,
 li {
@@ -584,7 +655,7 @@ li {
 }
 code,
 pre {
-  background: #eef2f3;
+  background: var(--code);
   border-radius: 4px;
 }
 code {
@@ -602,27 +673,59 @@ table {
 }
 th,
 td {
-  border: 1px solid #d9dee5;
+  border: 1px solid var(--border);
   padding: 8px;
   vertical-align: top;
 }
 th {
-  background: #eef2f3;
+  background: var(--panel-soft);
   text-align: left;
 }
 @media (max-width: 780px) {
+  header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 10px 16px;
+  }
+  .actions {
+    width: 100%;
+  }
   main {
     display: block;
   }
   aside {
     max-height: 300px;
     border-right: 0;
-    border-bottom: 1px solid #d9dee5;
+    border-bottom: 1px solid var(--border);
   }
   article {
     padding: 22px;
   }
 }
+"""
+
+
+def script() -> str:
+    return """(() => {
+  const root = document.documentElement;
+  const button = document.getElementById("theme-toggle");
+  const saved = localStorage.getItem("frog-theme");
+  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const initial = saved || (prefersDark ? "dark" : "light");
+
+  function setTheme(theme) {
+    root.dataset.theme = theme;
+    if (button) button.textContent = theme === "dark" ? "Light" : "Dark";
+    localStorage.setItem("frog-theme", theme);
+  }
+
+  setTheme(initial);
+  if (button) {
+    button.addEventListener("click", () => {
+      setTheme(root.dataset.theme === "dark" ? "light" : "dark");
+    });
+  }
+})();
 """
 
 
@@ -686,24 +789,21 @@ def build_site(output: Path, dry_run: bool) -> dict:
     _replace_output_dir(output)
 
     page_by_source = {page.source: page for page in pages}
-    landing = Page(
-        source=(REPO_ROOT / "wiki" / "README.md").resolve(),
-        output_name="index.html",
-        title="FROG Wiki",
-        section="Project",
-        anchors=frozenset({"frog-wiki", "site-map"}),
-    )
+    landing = next(page for page in pages if page.source == (REPO_ROOT / "README.md").resolve())
     (output / "index.html").write_text(
-        render_shell(landing, pages, render_landing_page(pages)),
+        render_shell(landing, pages, render_markdown(landing.source, page_by_source)),
         encoding="utf-8",
     )
     for page in pages:
+        if page.source == landing.source:
+            continue
         body = render_markdown(page.source, page_by_source)
         (output / page.output_name).write_text(
             render_shell(page, pages, body),
             encoding="utf-8",
         )
     (output / "style.css").write_text(stylesheet(), encoding="utf-8")
+    (output / "site.js").write_text(script(), encoding="utf-8")
     (output / ".nojekyll").write_text("", encoding="utf-8")
     return report
 
