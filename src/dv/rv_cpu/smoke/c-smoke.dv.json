@@ -1,0 +1,19 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "c-smoke",
+  "software_image": "src/sw/assets/software_images/c-smoke.manifest.json",
+  "regression_level": "level0",
+  "test_class": "software-image-smoke",
+  "proves": [
+    "Python builder can resolve a software-image selector",
+    "DV smoke selection can bind to the software-image manifest",
+    "Generated reports have enough information for the next CPU/DV issue"
+  ],
+  "does_not_prove": [
+    "RISC-V compiler correctness",
+    "RTL CPU execution",
+    "RV32I architectural correctness",
+    "Full reference-model scoreboard behavior"
+  ],
+  "future_compare_point": "committed-instruction stream from the RTL retirement tracker"
+}

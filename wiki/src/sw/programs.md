@@ -16,10 +16,10 @@ Purpose: define the software programs, demos, tests, reusable libraries, and fut
 
 | Decision | Status | Notes |
 | --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
+| `c-smoke` | Seeded | Minimal freestanding C program writes `frog_smoke_signature = 0x46524f47`; currently used to validate builder/DV/SW wiring. |
 
 ## Open Questions
 
 | Question | Owner | Resolution |
 | --- | --- | --- |
-| TBD | TBD | TBD |
+| Program pass/fail ABI | Later SW/DV issue | Later tests should define halt, signature, MMIO, or console pass/fail conventions. |

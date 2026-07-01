@@ -68,9 +68,10 @@ ip:
         - bootstrap
         - config_qa
         - rtl_compile
+        - software_image
+        - software_image_sim
       self_hosted_later:
         - dv_compile
-        - software_image_sim
         - quartus_synth
         - quartus_full_compile
         - mif_reload
@@ -84,6 +85,8 @@ ci_selectors:
       - host_check
       - config_qa
       - rtl_compile
+      - software_image
+      - software_image_sim
   self_hosted_later:
     runner_label: runner:self-hosted
     targets:

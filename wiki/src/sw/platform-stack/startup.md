@@ -16,10 +16,11 @@ Purpose: scaffold startup and reset-entry software behavior, including `crt0.S`.
 
 | Decision | Status | Notes |
 | --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
+| Reset entry | Seeded | `_start` in `src/sw/runtime/crt0.S` is the early reset entry and hands off to `main`. |
+| Stack top | Seeded | `__stack_top` comes from the linker script at the top of DMEM. |
 
 ## Open Questions
 
 | Question | Owner | Resolution |
 | --- | --- | --- |
-| TBD | TBD | TBD |
+| Data/BSS initialization | Later SW issue | The current smoke path does not require initialized data copying or BSS zeroing. |

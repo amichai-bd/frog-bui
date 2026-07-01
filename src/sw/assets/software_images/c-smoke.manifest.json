@@ -1,0 +1,26 @@
+{
+  "schema": "frog.software_image.v0",
+  "selector": "c-smoke",
+  "description": "Early C smoke image used to prove builder, DV, and software-image wiring.",
+  "entry": "_start",
+  "sources": [
+    "src/sw/runtime/crt0.S",
+    "src/sw/runtime/c_smoke.c"
+  ],
+  "linker_script": "src/sw/runtime/frog_linker.ld",
+  "memory_map": "cfg/memory_map.yaml",
+  "reserved_sections": [
+    ".vga_text",
+    ".vga_font"
+  ],
+  "expected_signature": {
+    "symbol": "frog_smoke_signature",
+    "value": "0x46524f47"
+  },
+  "generated_artifacts": [
+    "workdir/build/software_images/c-smoke/c-smoke.image.json",
+    "future: workdir/build/software_images/c-smoke/c-smoke.elf",
+    "future: workdir/build/software_images/c-smoke/c-smoke.hex",
+    "future: workdir/build/software_images/c-smoke/c-smoke.mif"
+  ]
+}

@@ -16,10 +16,12 @@ Purpose: scaffold linker script memory layout, sections, symbols, and image-faci
 
 | Decision | Status | Notes |
 | --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
+| IMEM placement | Seeded | `.text` and `.rodata` map to IMEM at `0x00000000`. |
+| DMEM placement | Seeded | `.data`, `.bss`, and the smoke signature map to DMEM at `0x10000000`. |
+| Reserved image sections | Seeded | `.vga_text` and `.vga_font` are reserved for later image artifacts. |
 
 ## Open Questions
 
 | Question | Owner | Resolution |
 | --- | --- | --- |
-| TBD | TBD | TBD |
+| Generated formats | Later SW issue | ELF/HEX/MIF generation is declared but not implemented yet. |
