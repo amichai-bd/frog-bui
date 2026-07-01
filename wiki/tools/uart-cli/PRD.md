@@ -1,26 +1,14 @@
 # Tool PRD: uart-cli
 
-Purpose: define user-facing requirements for the `uart-cli` tool.
+Purpose: define user-facing requirements for the UART/debug command-line tool.
 
-## Table Of Contents To Fill
+The CLI is the scriptable control surface for UART/debug flows. It should let a
+human or agent connect to the board or simulation endpoint, issue supported
+debug commands, and receive deterministic text or JSON output.
 
-| Section | Placeholder Notes |
-| --- | --- |
-| Users and use cases | Who uses this and what they need to do. |
-| Problem statement | Why this product/tool/system exists. |
-| Goals | User-facing outcomes. |
-| Non-goals | Explicit scope boundaries. |
-| Workflows | Expected user or agent workflows. |
-| Acceptance criteria | How the PRD is satisfied. |
+## Goals
 
-## Placeholder Decisions
-
-| Decision | Status | Notes |
-| --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
-
-## Open Questions
-
-| Question | Owner | Resolution |
-| --- | --- | --- |
-| TBD | TBD | TBD |
+- Provide repeatable command-line access to UART/debug actions.
+- Keep errors actionable: name the port, command, timeout, or protocol failure.
+- Support dry-run or no-hardware checks where practical.
+- Avoid GUI-only behavior; automation must work through the CLI.

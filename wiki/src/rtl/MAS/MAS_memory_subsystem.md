@@ -1,21 +1,21 @@
 # Module Architecture Specification: Memory Subsystem
 
-Purpose: scaffold the grouped memory subsystem architecture contract for instruction memory, data memory, MMIO, VGA memory, and memory-mapped platform access.
+Purpose: define grouped memory subsystem ownership.
 
-## Table Of Contents To Fill
+The memory subsystem owns instruction memory, data memory, MMIO decode, VGA
+memory windows, byte enables, alignment behavior, and software-image-visible
+memory loading. VGA scanout/display behavior belongs to `MAS_vga.md`.
 
-| Section | Placeholder Notes |
+## Contracts To Fill
+
+| Area | Contract |
 | --- | --- |
-| Subsystem role | What memory-visible behavior is owned by the memory subsystem. |
-| Module inventory | IMEM, DMEM, wrappers, MMIO, VGA memory windows, and platform memory-mapped blocks. |
-| Address map | Instruction memory, data memory, MMIO, VGA text/font/graphics, UART/debug, and reserved ranges. |
-| Access behavior | Reads, writes, byte enables, alignment, stalls, errors, and reset-visible state. |
-| VGA relationship | How VGA text/font/graphics memory participates in the memory subsystem while the VGA subsystem owns scanout/display behavior. |
-| Software image loading | How IMEM/DMEM/VGA/font image artifacts connect to simulation and FPGA flows. |
-| Verification hooks | Memory tests, MMIO tests, VGA software-driven checks, scoreboards, and image-loader checks. |
+| Address map | IMEM, DMEM, MMIO, UART/debug, VGA text/font/graphics, and reserved ranges. |
+| Access behavior | Reads, writes, byte lanes, alignment, stalls, errors, and reset-visible state. |
+| Image loading | How IMEM/DMEM/VGA/font artifacts connect to simulation and FPGA flows. |
+| DV hooks | Memory tests, MMIO tests, software-driven checks, and scoreboard fields. |
 
-## Placeholder Decisions
+## Status
 
-| Decision | Status | Notes |
-| --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
+Skeleton. Fill concrete interfaces and behavior in the memory implementation
+issue.

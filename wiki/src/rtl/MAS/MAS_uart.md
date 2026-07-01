@@ -1,20 +1,19 @@
 # Module Architecture Specification: UART
 
-Purpose: scaffold the combined module architecture contract for UART and UART debug/control RTL.
+Purpose: define UART and UART debug/control RTL ownership.
 
-## Table Of Contents To Fill
+The UART group owns RX/TX bit timing, packet framing, command decode, response
+generation, UART-control MMIO, and CPU/platform debug integration.
 
-| Section | Placeholder Notes |
+## Contracts To Fill
+
+| Area | Contract |
 | --- | --- |
-| Subsystem role | What UART/debug-control behavior is owned by the grouped UART MAS. |
-| Module inventory | Which UART RX, TX, packet, MMIO/control, standalone, and CPU-debug modules are covered. |
-| Public interface | Serial pins, clocks, resets, control/status interface, packet streams, and MMIO/debug access. |
-| Architecture | RX/TX datapaths, packet framing, command decode, response generation, and CPU/platform integration. |
-| Reset and error behavior | Idle behavior, framing errors, malformed packets, overflow, timeout, and recovery expectations. |
-| Verification hooks | UART component tests, BFM/driver/monitor behavior, scoreboards, and SoC integration checks. |
+| Interface | Serial pins, clocks/resets, packet streams, control/status, and MMIO/debug access. |
+| Behavior | RX/TX datapaths, framing errors, malformed packets, overflow, timeout, and recovery. |
+| DV hooks | UART component tests, BFM/driver/monitor behavior, scoreboards, and SoC checks. |
 
-## Placeholder Decisions
+## Status
 
-| Decision | Status | Notes |
-| --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
+Skeleton. Fill concrete protocol fields and behavior in the UART implementation
+issue.

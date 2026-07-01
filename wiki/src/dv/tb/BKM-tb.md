@@ -9,8 +9,9 @@ benefit is structure: tests, sequences, drivers, monitors, scoreboards,
 reference models, checkers, coverage, and configuration have separate jobs.
 The cost of a full framework is avoided.
 
-The TB specs describe what each component owns and why it exists. They should
-not lock in private implementation details too early.
+This file describes what each component owns and why it exists. Add separate TB
+component specs only when an implementation issue has real interfaces, fields,
+or artifacts to document.
 
 ## Component Model
 
@@ -68,26 +69,14 @@ hard-code regression policy.
 | Path | Role |
 | --- | --- |
 | `wiki/src/dv/tb/BKM-tb.md` | This file: lightweight UVM-style TB methodology. |
-| `wiki/src/dv/tb/env.md` | Top-level environment composition and end-of-test policy. |
-| `wiki/src/dv/tb/agent.md` | Active/passive agent grouping. |
-| `wiki/src/dv/tb/bfm.md` | Cycle/protocol task layer. |
-| `wiki/src/dv/tb/driver.md` | Stimulus conversion into legal interface activity. |
-| `wiki/src/dv/tb/monitor.md` | Passive observation and transaction publication. |
-| `wiki/src/dv/tb/scoreboard.md` | Expected vs actual comparison and mismatch reporting. |
-| `wiki/src/dv/tb/reference-model.md` | Architectural RV32I prediction contract. |
-| `wiki/src/dv/tb/retirement-tracker.md` | Committed-instruction comparison point. |
-| `wiki/src/dv/tb/checkers.md` | Immediate, temporal, and end-of-test checks. |
-| `wiki/src/dv/tb/coverage.md` | Coverage intent without owning pass/fail. |
-| `wiki/src/dv/tb/configuration.md` | TB configuration and mode selection. |
-| `wiki/src/dv/tb/sequences-and-tests.md` | Sequence vs test ownership boundaries. |
-| `wiki/src/dv/tb/trace-and-logging.md` | Trace and logging expectations for debuggability. |
-| `wiki/src/dv/tb/interfaces.md` | Interface and transaction contracts. |
+| `wiki/src/dv/verification_plan.md` | Verification strategy, test classes, regression closure, and CPU comparison path. |
 
 ## How Issues Should Reference This BKM
 
 Name `wiki/src/dv/tb/BKM-tb.md` when an issue creates or changes TB component
-roles, committed-instruction comparison, or trace/debug contracts. Also name the
-specific component spec under `wiki/src/dv/tb/` being filled or validated.
+roles, committed-instruction comparison, or trace/debug contracts. Point to a
+separate component spec only after one exists with concrete implementation
+details.
 
 ## Anti-Patterns
 

@@ -4,13 +4,10 @@ Purpose: define user-facing requirements for `wiki-creator`, the generator that
 turns the checked-in `wiki/` product tree into a navigable GitHub Pages site for
 the FROG clean rebuild.
 
-Status: one-off hardened implementation draft. Issue 08 seeded the user-facing
-contract and first generator slice; issue 64 hardens the hosted CI and Pages
-path now as a documented exception while leaving the later ordered wiki issues
-open for full maturity and polish. The current polish slice makes the generated
-home page render from the repository `README.md` so the project landing content
-has a single source of truth, while issue 76 adds a first-class `AGENTS.md`
-navigation tab for the agent-facing contract.
+Status: implemented draft. The generator builds the GitHub Pages wiki from
+checked-in Markdown, uses `README.md` as the human landing page, exposes
+`AGENTS.md` as the agent-facing contract, and keeps generated HTML out of
+source control.
 
 ## Users And Use Cases
 
@@ -76,8 +73,8 @@ pointer to the generated GitHub Pages site at
 
 ## Acceptance Criteria
 
-- [ ] The input tree is defined as `wiki/` (never `wiki/workshop/`) plus the named
-  `.agents/skills/` and `AGENTS.md` content.
+- [ ] The input tree is defined as `README.md`, `wiki/` (never
+  `wiki/workshop/`), plus the named `.agents/skills/` and `AGENTS.md` content.
 - [ ] Generated Pages HTML is defined as an artifact, not a checked-in `docs/`
   source tree.
 - [ ] Top bar and sidebar navigation roots are defined.
@@ -96,10 +93,3 @@ pointer to the generated GitHub Pages site at
   duplicate page ids, malformed Markdown, and unexpected generated-output paths.
 - [ ] The technical contract lives in `wiki/tools/wiki-creator/specs.md` and the
   CLI follows the generic tool UX contract in `wiki/tools/BKM-tools.md`.
-
-## Open Questions
-
-| Question | Owner | Resolution |
-| --- | --- | --- |
-| Markdown rendering engine and theming approach. | Tools | Deferred to the implementation issue. |
-| Whether statistics/reports are embedded pages or linked artifacts. | Tools/DevOps | Deferred to the statistics/dashboard issues. |

@@ -17,12 +17,12 @@ jobs:
           test -f README.md
           test -f wiki/README.md
           test -f tools/wiki_creator/wiki_creator.py
-          test -f wiki/src/rtl/reference/rv-pkg-reference.md
-          test -f wiki/src/rtl/reference/module-interface-map.md
+          test -f wiki/src/rtl/HAS.md
+          test -f wiki/src/rtl/MAS/module-interface-ledger.md
           test -s README.md
           test -s tools/wiki_creator/wiki_creator.py
-          test -s wiki/src/rtl/reference/rv-pkg-reference.md
-          test -s wiki/src/rtl/reference/module-interface-map.md
+          test -s wiki/src/rtl/HAS.md
+          test -s wiki/src/rtl/MAS/module-interface-ledger.md
       - name: Host dependency check
         run: python3 tools/build/frog_builder.py -bootstrap -tag ci
       - name: Wiki generation check

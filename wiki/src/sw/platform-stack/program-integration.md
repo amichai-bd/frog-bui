@@ -1,27 +1,14 @@
 # Program Integration
 
-Purpose: define one reusable software platform-stack area.
+Purpose: define how named software programs connect to builder and DV flows.
 
-## Table Of Contents To Fill
+## Seed Contract
 
-| Section | Placeholder Notes |
+| Area | Contract |
 | --- | --- |
-| Overview | What this file should describe. |
-| Scope | What belongs here and what does not. |
-| Interfaces or artifacts | Commands, files, signals, APIs, or generated outputs. |
-| Behavior or methodology | Expected behavior, rules, or workflow. |
-| Validation | How the filled content should be checked. |
+| Selector naming | Software-image tests use stable selectors; the first selector is `c-smoke`. |
+| Builder entrypoint | `python tools/build/frog_builder.py -software_image -selector c-smoke` validates software-image wiring. |
+| DV entrypoint | `python tools/build/frog_builder.py -software_image_sim -selector c-smoke` validates the first DV/SW smoke wiring. |
 
-## Placeholder Decisions
-
-| Decision | Status | Notes |
-| --- | --- | --- |
-| Selector naming | Seeded | Software-image tests use stable selectors; the first selector is `c-smoke`. |
-| Builder entrypoint | Seeded | Use `python tools/build/frog_builder.py -software_image -selector c-smoke` for software-image wiring. |
-| DV entrypoint | Seeded | Use `python tools/build/frog_builder.py -software_image_sim -selector c-smoke` for the first DV/SW smoke wiring. |
-
-## Open Questions
-
-| Question | Owner | Resolution |
-| --- | --- | --- |
-| Real CPU execution | Later DV/RTL issue | `c-smoke` is not an RTL execution test until simulator and CPU backends exist. |
+`c-smoke` is a wiring and artifact-contract test until simulator and CPU
+execution backends exist.

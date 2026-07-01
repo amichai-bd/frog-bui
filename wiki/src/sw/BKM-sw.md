@@ -9,9 +9,8 @@ small, explicit, and close to the hardware contract. The software stack exists
 to build RISC-V programs into reproducible images, exercise MMIO and memories,
 drive visible FPGA behavior, and give DV deterministic programs to run.
 
-The workshop specs split software into platform-stack specs and program specs
-so future issues can evolve startup/runtime behavior independently from the
-demo and test programs that use it.
+This BKM owns the software platform contract. Keep separate leaf specs only when
+they capture concrete behavior, such as the seeded `c-smoke` image flow.
 
 ## Platform Stack
 
@@ -27,11 +26,8 @@ demo and test programs that use it.
 
 ## Program Specs
 
-`programs.md` describes the workshop-owned software programs. These are specs
-for the programs and libraries that will be created, not a mirror of every
-source file. Each program entry should explain what the program proves, why it
-exists, which platform services it uses, and how it is validated in simulation
-or on FPGA.
+Workshop-owned programs should explain what they prove, which platform services
+they use, and how they are validated in simulation or on FPGA.
 
 ## Required Patterns
 
@@ -57,15 +53,11 @@ or on FPGA.
 | Path | Role |
 | --- | --- |
 | `wiki/src/sw/BKM-sw.md` | This file: software philosophy and platform patterns. |
-| `wiki/src/sw/platform-stack/startup.md` | Reset entry, `crt0`, and early platform bring-up. |
-| `wiki/src/sw/platform-stack/linker.md` | Linker script, sections, and image placement. |
-| `wiki/src/sw/platform-stack/runtime.md` | Freestanding runtime helpers and constraints. |
-| `wiki/src/sw/platform-stack/device-apis.md` | MMIO and device wrapper contracts. |
-| `wiki/src/sw/platform-stack/display-libs.md` | VGA text/font helper contracts. |
-| `wiki/src/sw/platform-stack/console-and-input.md` | Console, UART, and input polling behavior. |
-| `wiki/src/sw/platform-stack/software-image-artifacts.md` | ELF, BIN, HEX, MIF, and manifest outputs. |
-| `wiki/src/sw/platform-stack/program-integration.md` | How programs bind to the platform stack. |
-| `wiki/src/sw/programs.md` | Demo and validation program specs. |
+| `wiki/src/sw/platform-stack/startup.md` | Reset entry and early startup contract. |
+| `wiki/src/sw/platform-stack/linker.md` | Linker memory layout and image-facing sections. |
+| `wiki/src/sw/platform-stack/software-image-artifacts.md` | Generated software-image manifest and artifact contract. |
+| `wiki/src/sw/platform-stack/program-integration.md` | Named software selector integration with builder and DV flows. |
+| `wiki/src/sw/programs.md` | Workshop-owned software programs. |
 | `src/sw/include/frog/` | Public software headers. |
 | `src/sw/runtime/` | Runtime and startup support code. |
 | `src/sw/assets/` | Fonts and other software image assets. |
@@ -75,9 +67,9 @@ this BKM.
 
 ## How Issues Should Reference This BKM
 
-Name `wiki/src/sw/BKM-sw.md` for platform-stack or program issues. Also name the
-concrete platform or program spec being filled, such as
-`wiki/src/sw/platform-stack/linker.md` or `wiki/src/sw/programs.md`.
+Name `wiki/src/sw/BKM-sw.md` for platform-stack or program issues. Create and
+name a concrete platform or program spec only when the issue adds real contract
+details that would make this BKM too crowded.
 
 ## Review Checklist
 

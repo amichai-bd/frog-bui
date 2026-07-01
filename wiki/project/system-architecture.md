@@ -1,26 +1,37 @@
 # System Architecture Specification
 
-Purpose: define the full FROG system architecture, including memory map and subsystem relationships.
+Purpose: describe the FROG system at the level shared by RTL, DV, SW, FPGA, and
+tools.
 
-## Table Of Contents To Fill
+## System Shape
 
-| Section | Placeholder Notes |
+FROG is a compact RV32I platform with:
+
+- CPU RTL under `src/rtl/rv_cpu/`.
+- Memory and MMIO contracts shared through RTL packages and configuration.
+- UART/debug, PS2/input, VGA/display, and board-visible FPGA I/O.
+- Freestanding software images built into memory artifacts.
+- DV environments that compare committed CPU behavior against a reference model.
+- Builder-owned flows for simulation, software images, FPGA work, statistics,
+  and generated wiki publication.
+
+## Source Of Truth
+
+| Contract | Owner |
 | --- | --- |
-| Scope | Behavior this spec owns. |
-| Inputs and outputs | Interfaces, files, commands, signals, or artifacts. |
-| Behavior | Required observable behavior. |
-| Error handling | Failures, diagnostics, and unsupported cases. |
-| Validation | Tests, checks, or review evidence. |
-| Traceability | Related issues, BKMs, and implementation paths. |
+| Repository paths | `wiki/project/root-layout.md` |
+| RTL package, macro, and module ownership | `wiki/src/rtl/HAS.md`, `wiki/src/rtl/BKM-RTL.md`, `wiki/src/rtl/MAS/` |
+| Verification strategy | `wiki/src/dv/BKM-dv.md`, `wiki/src/dv/verification_plan.md` |
+| Software platform expectations | `wiki/src/sw/BKM-sw.md` |
+| FPGA and board flow expectations | `wiki/src/fpga/BKM-fpga.md` |
+| Tool and CI behavior | `wiki/tools/BKM-tools.md`, `wiki/devops/` |
 
-## Placeholder Decisions
+## Architecture Rules
 
-| Decision | Status | Notes |
-| --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
-
-## Open Questions
-
-| Question | Owner | Resolution |
-| --- | --- | --- |
-| TBD | TBD | TBD |
+- Shared constants and types belong in checked-in configuration or RTL packages,
+  not copied into leaf modules.
+- Generated artifacts stay out of source control.
+- Simulation is the normal debug loop; FPGA work validates board-specific
+  behavior.
+- Specs should capture interfaces and intent, not restate implementation line
+  by line.

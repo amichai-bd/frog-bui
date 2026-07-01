@@ -1,20 +1,20 @@
 # Module Architecture Specification: VGA
 
-Purpose: scaffold the combined module architecture contract for the VGA text, font, graphics, and sync subsystem.
+Purpose: define VGA text, font, graphics, and sync ownership.
 
-## Table Of Contents To Fill
+The VGA group owns visible display timing, scanout, text/font/graphics data
+interpretation, and VGA output signals. CPU-visible memory windows are shared
+with the memory subsystem contract.
 
-| Section | Placeholder Notes |
+## Contracts To Fill
+
+| Area | Contract |
 | --- | --- |
-| Subsystem role | What visible display behavior is owned by the VGA RTL subsystem. |
-| Module inventory | Which text memory, font memory, sync generation, graphics, and subsystem wrapper modules are covered. |
-| Public interface | Pixel clock, reset, VGA outputs, CPU/MMIO-visible memory access, font access, and display controls. |
-| Architecture | Text path, font path, graphics path, scanout timing, clock-domain boundaries, and CPU write behavior. |
-| Reset and error behavior | Initial display state, invalid writes, memory bounds, and visible artifact expectations. |
-| Verification hooks | VGA component tests, image/post-processing checks, software-driven tests, and FPGA-visible demos. |
+| Interface | Pixel clock, reset, VGA outputs, CPU/MMIO-visible memory access, and display controls. |
+| Behavior | Text path, font path, graphics path, sync timing, reset display state, and invalid write handling. |
+| DV hooks | VGA component tests, image/post-processing checks, software-driven tests, and FPGA demos. |
 
-## Placeholder Decisions
+## Status
 
-| Decision | Status | Notes |
-| --- | --- | --- |
-| TBD | Placeholder | Fill during the relevant workshop issue. |
+Skeleton. Fill concrete timing, memory, assertions, and validation in the VGA
+implementation issue.

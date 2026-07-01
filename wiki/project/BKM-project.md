@@ -86,7 +86,7 @@ later issues fill, refine, or validate them in the same PRs that change
 behavior.
 
 Do not create `wiki/workshop/` in the clean-rebuild target. The expected spec
-tree is indexed in `wiki/README.md` and the repository layout contract is
+tree is introduced in `wiki/README.md` and the repository layout contract is
 canonical in `wiki/project/root-layout.md`.
 
 The product wiki is published to GitHub Pages from this checked-in `wiki/` tree
