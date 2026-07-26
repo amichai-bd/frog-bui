@@ -459,8 +459,8 @@ def render_shell(page: Page, pages: list[Page], body: str) -> str:
         for name, _ in NAV_ROOTS
     }
     top_link_items = [
-        ("README.md", "index.html", page.source == landing.source),
-        ("AGENTS.md", agents.output_name, page.source == agents.source),
+        ("Human README", "index.html", page.source == landing.source),
+        ("Agent README", agents.output_name, page.source == agents.source),
     ]
     top_link_items.extend(
         (name, first_page.output_name, page.section == name)

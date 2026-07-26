@@ -46,8 +46,8 @@ pointer to the generated GitHub Pages site at
 - Treat the GitHub repository Wiki as a pointer to the generated Pages site, not
   as an editable parallel wiki.
 - Provide a top bar whose tabs are the direct directories under `wiki/`.
-- Provide first-class top-bar access to the human `README.md` view and the
-  agent-facing `AGENTS.md` view.
+- Provide first-class top-bar access to the human README view and the
+  agent-facing README view backed by `AGENTS.md`.
 - Provide a sidebar scoped to the active top-level wiki directory so readers are
   not forced through the entire repository tree on every page.
 - Render the project landing page from the repository `README.md`.
@@ -84,8 +84,8 @@ pointer to the generated GitHub Pages site at
 - [ ] Generated Pages HTML is defined as an artifact, not a checked-in `docs/`
   source tree.
 - [ ] Top bar and sidebar navigation roots are defined.
-- [ ] Top bar tabs expose `README.md`, `AGENTS.md`, and the direct directories
-  under `wiki/`.
+- [ ] Top bar tabs expose the human README view, the agent README view, and the
+  direct directories under `wiki/`.
 - [ ] Sidebar navigation reflects the active top-level wiki directory shape.
 - [ ] The generated landing page renders from `README.md`.
 - [ ] The generated agent-contract page renders from root `AGENTS.md` without
