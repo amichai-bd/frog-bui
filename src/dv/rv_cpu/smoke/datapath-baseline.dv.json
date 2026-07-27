@@ -1,0 +1,37 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "datapath-baseline",
+  "regression_level": "level0",
+  "test_class": "rtl-datapath-smoke",
+  "rtl_modules": [
+    "src/rtl/rv_cpu/rv_cpu.sv",
+    "src/rtl/rv_cpu/rv_if.sv",
+    "src/rtl/rv_cpu/rv_ctrl_decode.sv",
+    "src/rtl/rv_cpu/rv_regfile.sv",
+    "src/rtl/rv_cpu/rv_dec.sv",
+    "src/rtl/rv_cpu/rv_exe.sv"
+  ],
+  "observes": [
+    "imem_word_addr_Q100H",
+    "instruction_valid_Q101H",
+    "pc_Q101H",
+    "instruction_Q101H",
+    "reg_data1_Q102H",
+    "reg_data2_Q102H",
+    "imm_Q102H",
+    "alu_out_Q103H",
+    "retire_Q104H",
+    "retire_valid_Q104H"
+  ],
+  "proves": [
+    "Builder RTL static check can find the baseline datapath modules",
+    "Fetch/decode/execute signals have stable source-level names for monitors",
+    "The CPU exposes an early committed-event hook for later reference-model comparison"
+  ],
+  "does_not_prove": [
+    "Simulator execution",
+    "Full RV32I architectural correctness",
+    "Branch, stall, flush, CSR, memory subsystem, or final writeback policy"
+  ],
+  "future_compare_point": "retire_Q104H and retire_valid_Q104H after issue 13 commit qualification"
+}

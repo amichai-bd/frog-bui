@@ -24,7 +24,8 @@ MAS files and later issues.
 
 ## Interface
 
-The planned public interface follows `wiki/src/rtl/reference/module-interface-map.md`:
+The public interface follows the live ownership ledger in
+`wiki/src/rtl/MAS/module-interface-ledger.md`:
 
 | Port Group | Contract |
 | --- | --- |
@@ -82,7 +83,21 @@ fields as defined in `t_retire`.
 
 | Deferral | Follow-Up |
 | --- | --- |
-| Concrete fetch/decode/execute datapath implementation | Issue #12. |
 | Full stall, branch, trap, and writeback policy | Issue #13. |
 | Memory subsystem shell and MMIO address behavior | Issue #14. |
 | RV32I instruction coverage and stronger DV comparison | Issues #15-#18. |
+
+## Issue #12 Baseline Integration
+
+`rv_cpu.sv` now instantiates `rv_if`, `rv_ctrl_decode`, `rv_dec`, and `rv_exe`
+with a minimal internal ALU writeback path. It exposes:
+
+| Output | Baseline Meaning |
+| --- | --- |
+| `imem_word_addr_Q100H` / `imem_rd_en_Q100H` | Sequential instruction fetch from `RV_RESET_PC`, held when debug halt is requested. |
+| `retire_Q104H` / `retire_valid_Q104H` | Early committed-event hook carrying PC, instruction, register destination/data, and zeroed memory/trap fields. |
+| `core2dmem_req_Q103H` / valid | Held inactive until issue #14 implements the memory subsystem path. |
+
+The baseline honors reset and debug-halt retire suppression. Full control,
+branch redirect, hazard/stall/flush, CSR, memory, and final writeback policy
+remain deferred to the follow-up issues named above.

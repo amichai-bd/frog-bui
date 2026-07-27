@@ -49,3 +49,23 @@ writeback, memory effect, and trap fields. Control qualifies
 `retire_valid_Q104H`. The datapath must preserve enough staged information that
 the retire record describes the committed instruction without DV peeking into
 private pipeline timing.
+
+## Issue #12 Baseline Implementation
+
+Issue #12 adds the first hosted-safe datapath RTL slice:
+
+| Module | Implemented Baseline |
+| --- | --- |
+| `rv_if.sv` | Maintains `RV_RESET_PC`, emits `imem_word_addr_Q100H`, steps PC by 4 when ready, and exposes `pc_Q101H`, `instruction_Q101H`, and `instruction_valid_Q101H`. |
+| `rv_ctrl_decode.sv` | Produces `t_ctrl` for baseline ALU, LUI, AUIPC, and branch-class instructions using package-owned opcode, funct, immediate, ALU, branch, and writeback names. |
+| `rv_regfile.sv` | Provides two asynchronous read ports, one `t_wb2rf_req` write port, and hardwired x0 suppression. |
+| `rv_dec.sv` | Builds I/S/B/U/J immediates, reads register operands, and registers PC/instruction/operand/immediate payloads into `_Q102H`. |
+| `rv_exe.sv` | Computes ALU results, branch condition/target values, CSR write data, and Q103 payloads for early observation. |
+| `rv_cpu.sv` | Wires fetch, control-decode, decode, execute, baseline ALU writeback, and an early `t_retire` event stream. |
+
+This baseline intentionally omits full stall/flush/hazard, memory subsystem,
+CSR, trap, branch redirect, and final writeback policy. Those remain owned by
+issues #13-#15. Until then, fetch advances sequentially, memory requests are
+held inactive, and the retire hook is suitable for observing instruction
+progression and ALU/register writeback smoke behavior rather than full RV32I
+architectural confidence.

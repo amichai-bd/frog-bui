@@ -40,3 +40,11 @@ issues stall/flush/kill decisions, and qualifies the final retire event.
 not killed, not reset, not debug-held, and represents an architectural commit or
 architectural trap. The final qualification is owned by control and consumed by
 `rv_wb`/`rv_cpu`.
+
+## Issue #12 Decode Slice
+
+Issue #12 implements `rv_ctrl_decode.sv` as an early combinational decoder for
+ALU, LUI, AUIPC, and branch-class instructions. It creates package-owned
+`t_ctrl` records and marks unsupported opcodes as illegal. The broader control
+module, hazard handling, stall/flush equations, branch redirect, trap behavior,
+and final retire qualification remain deferred to issue #13.
