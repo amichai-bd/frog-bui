@@ -104,6 +104,15 @@ monolithic: later implementation issues should fill the planned modules in the
 ledger using typed records from `rv_pkg.sv`, stage suffixes `_Q100H` through
 `_Q104H`, and the reset/stall/flush contracts in the owning MAS.
 
+Issue #12 adds the first CPU datapath baseline under `src/rtl/rv_cpu/`: fetch
+(`rv_if`), control decode (`rv_ctrl_decode`), register file (`rv_regfile`),
+decode/register-read (`rv_dec`), execute (`rv_exe`), and the `rv_cpu`
+integration shell. This slice is intentionally hosted-safe and observable: it
+supports sequential fetch, baseline ALU/LUI/AUIPC/branch decoding, register
+operand reads, immediate construction, ALU result staging, register writeback,
+and early `t_retire` events. Full stall/flush/hazard, CSR, trap, memory, and
+final branch redirect behavior remain with the follow-up CPU issues.
+
 ## Issue #11 Package Expansion
 
 The package now has enough early shared vocabulary for later modules to avoid
@@ -131,9 +140,10 @@ Run the bootstrap RTL target after package, macro, or ledger-affecting changes:
 python tools/build/frog_builder.py -rtl_compile
 ```
 
-At issue #9 this target always runs a hosted static source-contract check. With
-`-simulator`, it also tries to compile `rv_pkg.sv` with a generated smoke module
-that includes `macros.svh` when `vlib` and `vlog` are available. The simulator
-compile uses a local temp mirror so tools that cannot write under a Unicode
-workspace path can still validate the source. Hosted runners without simulator
-tools use the static result.
+This target always runs a hosted static source-contract check for the package,
+macros, and CPU datapath baseline modules. With `-simulator`, it also tries to
+compile the package, macros, datapath modules, and a generated `rv_cpu` smoke
+wrapper when `vlib` and `vlog` are available. The simulator compile uses a local
+temp mirror so tools that cannot write under a Unicode workspace path can still
+validate the source. Hosted runners without simulator tools use the static
+result.

@@ -1,0 +1,98 @@
+// FROG RV CPU baseline execute stage.
+// Owns ALU results, branch condition/target computation, and Q103 payloads.
+
+`include "../common/macros.svh"
+
+module rv_exe
+    import rv_pkg::*;
+(
+    input  logic                clk,
+    input  logic                rst,
+    input  t_exe_ctrl           ctrl,
+    input  logic [RV_ADDR_W-1:0] pc_Q102H,
+    input  logic [RV_XLEN-1:0]  reg_data1_Q102H,
+    input  logic [RV_XLEN-1:0]  reg_data2_Q102H,
+    input  logic [RV_XLEN-1:0]  imm_Q102H,
+    input  logic [RV_INSN_W-1:0] instruction_Q102H,
+    input  logic [RV_XLEN-1:0]  wb_data_Q103H,
+    input  logic [RV_XLEN-1:0]  wb_data_Q104H,
+    input  t_csr_resp           csr_resp_Q102H,
+
+    output logic                branch_cond_met_Q102H,
+    output logic [RV_ADDR_W-1:0] branch_target_Q102H,
+    output logic [RV_ADDR_W-1:0] pc_Q103H,
+    output logic [RV_INSN_W-1:0] instruction_Q103H,
+    output logic [RV_ADDR_W-1:0] pc_plus4_Q103H,
+    output logic [RV_XLEN-1:0]  alu_out_Q103H,
+    output logic [RV_XLEN-1:0]  csr_wr_data_Q102H,
+    output logic [RV_XLEN-1:0]  csr_rd_data_Q103H,
+    output logic [RV_XLEN-1:0]  dmem_wr_data_Q103H
+);
+
+    logic [RV_XLEN-1:0] alu_in1_Q102H;
+    logic [RV_XLEN-1:0] alu_in2_Q102H;
+    logic [RV_XLEN-1:0] alu_result_Q102H;
+    logic [RV_ADDR_W-1:0] pc_plus4_Q102H;
+
+    always_comb begin
+        unique case (ctrl.sel_alu_in1_Q102H)
+            ALU_SEL_PC:   alu_in1_Q102H = pc_Q102H;
+            ALU_SEL_ZERO: alu_in1_Q102H = '0;
+            default:      alu_in1_Q102H = reg_data1_Q102H;
+        endcase
+
+        unique case (ctrl.sel_alu_in2_Q102H)
+            ALU_SEL_IMM:  alu_in2_Q102H = imm_Q102H;
+            ALU_SEL_ZERO: alu_in2_Q102H = '0;
+            default:      alu_in2_Q102H = reg_data2_Q102H;
+        endcase
+
+        unique case (ctrl.alu_op_Q102H)
+            ALU_ADD:    alu_result_Q102H = alu_in1_Q102H + alu_in2_Q102H;
+            ALU_SUB:    alu_result_Q102H = alu_in1_Q102H - alu_in2_Q102H;
+            ALU_SLL:    alu_result_Q102H = alu_in1_Q102H << alu_in2_Q102H[4:0];
+            ALU_SLT:    alu_result_Q102H =
+                ($signed(alu_in1_Q102H) < $signed(alu_in2_Q102H)) ? 32'd1 : '0;
+            ALU_SLTU:   alu_result_Q102H = (alu_in1_Q102H < alu_in2_Q102H) ? 32'd1 : '0;
+            ALU_XOR:    alu_result_Q102H = alu_in1_Q102H ^ alu_in2_Q102H;
+            ALU_SRL:    alu_result_Q102H = alu_in1_Q102H >> alu_in2_Q102H[4:0];
+            ALU_SRA:    alu_result_Q102H = $signed(alu_in1_Q102H) >>> alu_in2_Q102H[4:0];
+            ALU_OR:     alu_result_Q102H = alu_in1_Q102H | alu_in2_Q102H;
+            ALU_AND:    alu_result_Q102H = alu_in1_Q102H & alu_in2_Q102H;
+            ALU_PASS_A: alu_result_Q102H = alu_in1_Q102H;
+            ALU_PASS_B: alu_result_Q102H = alu_in2_Q102H;
+            default:    alu_result_Q102H = alu_in1_Q102H + alu_in2_Q102H;
+        endcase
+
+        unique case (ctrl.branch_kind_Q102H)
+            BRANCH_BEQ:    branch_cond_met_Q102H = reg_data1_Q102H == reg_data2_Q102H;
+            BRANCH_BNE:    branch_cond_met_Q102H = reg_data1_Q102H != reg_data2_Q102H;
+            BRANCH_BLT:    branch_cond_met_Q102H =
+                $signed(reg_data1_Q102H) < $signed(reg_data2_Q102H);
+            BRANCH_BGE:    branch_cond_met_Q102H =
+                $signed(reg_data1_Q102H) >= $signed(reg_data2_Q102H);
+            BRANCH_BLTU:   branch_cond_met_Q102H = reg_data1_Q102H < reg_data2_Q102H;
+            BRANCH_BGEU:   branch_cond_met_Q102H = reg_data1_Q102H >= reg_data2_Q102H;
+            BRANCH_ALWAYS: branch_cond_met_Q102H = 1'b1;
+            default:       branch_cond_met_Q102H = 1'b0;
+        endcase
+    end
+
+    assign branch_target_Q102H = pc_Q102H + imm_Q102H;
+    assign csr_wr_data_Q102H = ctrl.csr_imm_en_Q102H
+        ? {{(RV_XLEN-5){1'b0}}, ctrl.csr_imm_Q102H}
+        : reg_data1_Q102H;
+    assign pc_plus4_Q102H = pc_Q102H + {{(RV_ADDR_W-3){1'b0}}, 3'b100};
+
+    `DFF_RST(pc_Q103H, pc_Q102H, clk, rst)
+    `DFF_RST(instruction_Q103H, instruction_Q102H, clk, rst)
+    `DFF_RST(pc_plus4_Q103H, pc_plus4_Q102H, clk, rst)
+    `DFF_RST(alu_out_Q103H, alu_result_Q102H, clk, rst)
+    `DFF_RST(csr_rd_data_Q103H, csr_resp_Q102H.rd_data, clk, rst)
+    `DFF_RST(dmem_wr_data_Q103H, reg_data2_Q102H, clk, rst)
+
+    `FROG_ASSERT_KNOWN(exe_alu_op_known, clk, rst, ctrl.alu_op_Q102H)
+    `FROG_ASSERT_KNOWN(exe_alu_result_known, clk, rst, alu_result_Q102H)
+    `FROG_ASSERT(exe_branch_target_aligned, clk, rst, branch_target_Q102H[1:0] == 2'b00)
+
+endmodule

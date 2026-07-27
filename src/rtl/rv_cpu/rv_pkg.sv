@@ -9,6 +9,7 @@ package rv_pkg;
     parameter int RV_ADDR_W = 32;
     parameter int RV_REG_COUNT = 32;
     parameter int RV_REG_IDX_W = 5;
+    parameter logic [RV_REG_IDX_W-1:0] RV_REG_ZERO = '0;
     parameter logic [RV_ADDR_W-1:0] RV_RESET_PC = 32'h0000_0000;
 
     parameter int FROG_IMEM_SIZE_BYTES = 32'h0001_0000;
@@ -90,6 +91,16 @@ package rv_pkg;
     parameter logic [31:0] CSR_MSCRATCH_RESET = 32'h0000_0000;
     parameter logic [31:0] CSR_MSCRATCH_WR_MASK = 32'hffff_ffff;
     parameter logic [31:0] CSR_MCAUSE_ILLEGAL_INSTRUCTION = 32'h0000_0002;
+
+    parameter logic [2:0] RV_FUNCT3_ADD_SUB = 3'b000;
+    parameter logic [2:0] RV_FUNCT3_SLL     = 3'b001;
+    parameter logic [2:0] RV_FUNCT3_SLT     = 3'b010;
+    parameter logic [2:0] RV_FUNCT3_SLTU    = 3'b011;
+    parameter logic [2:0] RV_FUNCT3_XOR     = 3'b100;
+    parameter logic [2:0] RV_FUNCT3_SRL_SRA = 3'b101;
+    parameter logic [2:0] RV_FUNCT3_OR      = 3'b110;
+    parameter logic [2:0] RV_FUNCT3_AND     = 3'b111;
+    parameter logic       RV_FUNCT7_ALT_BIT = 1'b1;
 
     typedef enum logic [6:0] {
         OPCODE_LOAD     = 7'b0000011,
@@ -241,6 +252,10 @@ package rv_pkg;
         logic                    uses_rs1;
         logic                    uses_rs2;
         t_imm_sel                imm_sel;
+        t_decode_class           decode_class;
+        t_opcode                 opcode;
+        t_alu_sel                sel_alu_in1;
+        t_alu_sel                sel_alu_in2;
         t_alu_op                 alu_op;
         t_branch_kind            branch_kind;
         t_mem_cmd                mem_cmd;
