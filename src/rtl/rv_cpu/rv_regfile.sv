@@ -13,13 +13,13 @@ module rv_regfile
     input  logic                    clk,
     input  logic                    rst,
 
-    input  logic [RV_REG_IDX_W-1:0] reg_src1_Q101H,
-    input  logic [RV_REG_IDX_W-1:0] reg_src2_Q101H,
+    input  logic [RV_REG_IDX_W-1:0] rs1_addr_Q101H,
+    input  logic [RV_REG_IDX_W-1:0] rs2_addr_Q101H,
 
     input  t_wb2rf_req              wb2rf_req_Q104H,
 
-    output logic [RV_XLEN-1:0]      reg_data1_Q101H,
-    output logic [RV_XLEN-1:0]      reg_data2_Q101H
+    output logic [RV_XLEN-1:0]      rs1_data_Q101H,
+    output logic [RV_XLEN-1:0]      rs2_data_Q101H
 );
 
     //----------------------------------------------------------
@@ -62,8 +62,8 @@ module rv_regfile
     //----------------------------------------------------------
 
     // Reads from x0 are hardwired to zero, independent of stored state.
-    assign reg_data1_Q101H = (reg_src1_Q101H == RV_REG_ZERO) ? '0 : rf[reg_src1_Q101H];
-    assign reg_data2_Q101H = (reg_src2_Q101H == RV_REG_ZERO) ? '0 : rf[reg_src2_Q101H];
+    assign rs1_data_Q101H = (rs1_addr_Q101H == RV_REG_ZERO) ? '0 : rf[rs1_addr_Q101H];
+    assign rs2_data_Q101H = (rs2_addr_Q101H == RV_REG_ZERO) ? '0 : rf[rs2_addr_Q101H];
 
     //----------------------------------------------------------
     // Pipeline registers
@@ -75,8 +75,8 @@ module rv_regfile
     // Assertions
     //----------------------------------------------------------
 
-    `FROG_ASSERT_KNOWN(regfile_reg_src1_known, clk, rst, reg_src1_Q101H)
-    `FROG_ASSERT_KNOWN(regfile_reg_src2_known, clk, rst, reg_src2_Q101H)
+    `FROG_ASSERT_KNOWN(regfile_rs1_addr_known, clk, rst, rs1_addr_Q101H)
+    `FROG_ASSERT_KNOWN(regfile_rs2_addr_known, clk, rst, rs2_addr_Q101H)
     `FROG_ASSERT(regfile_x0_zero, clk, rst, rf[RV_REG_ZERO] == '0)
 
 endmodule

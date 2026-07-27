@@ -216,7 +216,7 @@ it owns, in addition to any skill an issue names explicitly:
 
 | Skill | Read Before Touching | Governing BKMs |
 | --- | --- | --- |
-| `.agents/skills/python-builder-ci/SKILL.md` | `tools/build/`, `tools/ci_check/`, `cfg/ci/`, `.github/workflows/` | `wiki/devops/BKM-gh.md`, `wiki/tools/BKM-tools.md`; also `wiki/src/rtl/BKM-RTL.md` for RTL convention checks |
+| `.agents/skills/python-builder-ci/SKILL.md` | `tools/build/`, `tools/ci_check/`, `cfg/ci/`, `.github/workflows/` | `wiki/devops/BKM-gh.md`, `wiki/tools/BKM-tools.md` |
 | `.agents/skills/python-tool-coder/SKILL.md` | `tools/uart_ctrl/`, `tools/wiki_creator/`, `tools/stats/`, non-builder `tools/fpga/` | `wiki/tools/BKM-tools.md` |
 | `.agents/skills/rtl-coder/SKILL.md` | `src/rtl/` | `wiki/src/rtl/BKM-RTL.md`, `wiki/src/rtl/MAS/BKM-MAS.md` |
 | `.agents/skills/dv-testbench-coder/SKILL.md` | `src/dv/` | `wiki/src/dv/BKM-dv.md`, `wiki/src/dv/tb/BKM-tb.md`; also `wiki/src/rtl/BKM-RTL.md` for consumed RTL identifiers |

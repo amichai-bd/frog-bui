@@ -53,7 +53,7 @@ Issue #12 adds the first hosted-safe datapath RTL slice:
 | Module | Implemented Baseline |
 | --- | --- |
 | `rv_if.sv` | Maintains `RV_RESET_PC`, emits `imem_word_addr_Q100H`, steps PC by 4 when ready, and exposes `pc_Q101H`, `instruction_Q101H`, and `instruction_valid_Q101H`. |
-| `rv_ctrl_decode.sv` | Produces `t_decode_ctrl` for baseline ALU, LUI, AUIPC, and branch-class instructions using package-owned opcode, funct, immediate, ALU, branch, and writeback names. |
+| `rv_ctrl_decode.sv` | Produces `t_ctrl` for baseline ALU, LUI, AUIPC, and branch-class instructions using package-owned opcode, funct, immediate, ALU, branch, and writeback names. |
 | `rv_regfile.sv` | Provides two asynchronous read ports, one `t_wb2rf_req` write port, and hardwired x0 suppression. |
 | `rv_decode.sv` | Builds I/S/B/U/J immediates, reads register operands, and registers PC/instruction/operand/immediate payloads into `_Q102H`. |
 | `rv_exe.sv` | Computes ALU results, branch condition/target values, CSR write data, and Q103 payloads for early observation. |

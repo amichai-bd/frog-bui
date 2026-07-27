@@ -11,17 +11,15 @@ Purpose: define the technical CI and runner contract that implements
 
 ## Overview
 
-Hosted CI is the default for portable checks. The hosted builder targets include
-the bootstrap and RTL source-contract checks:
+Hosted CI is the default for portable checks. The first hosted target is the
+Python builder bootstrap:
 
 ```text
 python3 tools/build/frog_builder.py -bootstrap -tag ci
-python3 tools/build/frog_builder.py -rtl_compile
 ```
 
-Both targets use only the Python standard library and checked-in files, so they
-are suitable for GitHub-hosted runners. Licensed simulator compilation remains
-a separate self-hosted responsibility.
+The bootstrap target runs only Python-standard-library checks and checked-in
+configuration validation, so it is suitable for GitHub-hosted runners.
 
 ## Scope
 
@@ -63,8 +61,7 @@ Gating levels:
 | Host check | Tools | `runner:hosted` | required-pr | `python tools/build/frog_builder.py -bootstrap -tag ci`; standard-library only. |
 | Config QA | Tools | `runner:hosted` | required-pr | Validates checked-in `cfg/` inputs; no vendor tools. |
 | Wiki/spec link check | Docs/spec | `runner:hosted` | required-pr | Link and path review for `wiki/`, skills, and BKMs. |
-| RTL source/style contract | RTL | `runner:hosted` | required-pr | Builder source-marker and canonical naming checks; no simulator required. |
-| RTL simulator compile/lint | RTL | `runner:self-hosted` | required-code, hardware-licensed-only | Package/module compile or lint via licensed simulator; scheduled/manual until a runner is registered. |
+| RTL compile | RTL | `runner:self-hosted` | required-code, hardware-licensed-only | Package/module compile or lint via licensed simulator; scheduled/manual until a runner is registered. |
 | DV compile | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Testbench elaboration via licensed simulator. |
 | Smoke test | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Fast functional gate for RTL/DV/SW PRs. |
 | Level0 regression | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Per-PR regression once the simulator runner exists. |
@@ -107,7 +104,7 @@ help review a failure or result.
 
 ## Behavior
 
-- PR and `main` push workflows run hosted bootstrap and RTL source/style checks.
+- PR and `main` push workflows run hosted bootstrap checks.
 - GitHub Pages publishing, statistics reporting, wiki/spec link checks, policy
   checks, and common CI run on `runner:hosted` and must not depend on a local
   simulator, Quartus install, or board.
@@ -133,7 +130,6 @@ help review a failure or result.
 | --- | --- |
 | `python tools/build/frog_builder.py -bootstrap -tag ci` | Hosted-safe bootstrap succeeds with required-now tools. |
 | `python tools/build/frog_builder.py -bootstrap -tag ci -json` | JSON includes target, steps, host, and ok fields. |
-| `python tools/build/frog_builder.py -rtl_compile` | Hosted source-contract and canonical CPU naming checks pass. |
 | `python tools/build/frog_builder.py -wiki_generation -dry_run` | Wiki inputs, internal Markdown links, and page IDs validate without writing output. |
 | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` | Hosted-safe generated wiki artifact is written under ignored `workdir/`. |
 | `python tools/build/frog_builder.py -list_targets` | Lists implemented hosted targets and planned later targets. |

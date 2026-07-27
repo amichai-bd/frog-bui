@@ -33,7 +33,7 @@ module rv_cpu
     //----------------------------------------------------------
 
     t_if_ctrl     if_ctrl;
-    t_decode_ctrl ctrl_Q101H;
+    t_ctrl        ctrl_Q101H;
     t_exe_ctrl    next_exe_ctrl_Q102H;
     t_exe_ctrl    exe_ctrl_Q102H;
     t_wb2rf_req   wb2rf_req_Q104H;
@@ -68,8 +68,8 @@ module rv_cpu
     logic [RV_XLEN-1:0]   alu_out_Q104H;
     logic                 reg_write_en_Q103H;
     logic                 reg_write_en_Q104H;
-    logic [RV_REG_IDX_W-1:0] reg_dst_Q103H;
-    logic [RV_REG_IDX_W-1:0] reg_dst_Q104H;
+    logic [RV_REG_IDX_W-1:0] rd_Q103H;
+    logic [RV_REG_IDX_W-1:0] rd_Q104H;
 
     logic [RV_XLEN-1:0] csr_wr_data_Q102H;
     logic [RV_XLEN-1:0] csr_rd_data_Q103H;
@@ -136,10 +136,10 @@ module rv_cpu
     //----------------------------------------------------------
 
     // Expand the decode control record into the execute-stage shape.
-    assign next_exe_ctrl_Q102H.reg_src1_Q102H            = ctrl_Q101H.rs1;
-    assign next_exe_ctrl_Q102H.reg_src2_Q102H            = ctrl_Q101H.rs2;
-    assign next_exe_ctrl_Q102H.reg_dst_Q103H             = ctrl_Q101H.rd;
-    assign next_exe_ctrl_Q102H.reg_dst_Q104H             = ctrl_Q101H.rd;
+    assign next_exe_ctrl_Q102H.rs1_Q102H                 = ctrl_Q101H.rs1;
+    assign next_exe_ctrl_Q102H.rs2_Q102H                 = ctrl_Q101H.rs2;
+    assign next_exe_ctrl_Q102H.rd_Q103H                  = ctrl_Q101H.rd;
+    assign next_exe_ctrl_Q102H.rd_Q104H                  = ctrl_Q101H.rd;
     assign next_exe_ctrl_Q102H.reg_write_en_Q103H        = ctrl_Q101H.reg_write_en;
     assign next_exe_ctrl_Q102H.reg_write_en_Q104H        = ctrl_Q101H.reg_write_en;
     assign next_exe_ctrl_Q102H.sel_alu_in1_Q102H         = ctrl_Q101H.sel_alu_in1;
@@ -197,12 +197,12 @@ module rv_cpu
     `DFF_RST(alu_out_Q104H, alu_out_Q103H, clk, rst)
     `DFF_RST(reg_write_en_Q103H, exe_ctrl_Q102H.reg_write_en_Q103H, clk, rst)
     `DFF_RST(reg_write_en_Q104H, reg_write_en_Q103H, clk, rst)
-    `DFF_RST(reg_dst_Q103H, exe_ctrl_Q102H.reg_dst_Q103H, clk, rst)
-    `DFF_RST(reg_dst_Q104H, reg_dst_Q103H, clk, rst)
+    `DFF_RST(rd_Q103H, exe_ctrl_Q102H.rd_Q103H, clk, rst)
+    `DFF_RST(rd_Q104H, rd_Q103H, clk, rst)
 
     assign wb2rf_req_Q104H.reg_write_en_Q104H =
         ctrl_valid_Q104H && reg_write_en_Q104H && !debug_halt_req;
-    assign wb2rf_req_Q104H.reg_dst_Q104H = reg_dst_Q104H;
+    assign wb2rf_req_Q104H.reg_dst_Q104H = rd_Q104H;
     assign wb2rf_req_Q104H.wb_data_Q104H = alu_out_Q104H;
 
     //----------------------------------------------------------

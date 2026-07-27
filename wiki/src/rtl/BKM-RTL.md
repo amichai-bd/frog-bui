@@ -106,8 +106,10 @@ file unless a module body needs the macro vocabulary.
 
 ## Mandatory Naming Convention
 
-RTL names make role, ownership, and timing explicit. The following rules are
-mandatory unless the owning MAS documents a hardware-driven exception.
+RTL names should make timing and ownership obvious.
+
+The following rules are mandatory unless the owning MAS documents a
+hardware-driven exception.
 
 ### Files, Modules, Instances, And Generate Blocks
 
@@ -123,10 +125,10 @@ mandatory unless the owning MAS documents a hardware-driven exception.
 | Item | Required Form | Example |
 | --- | --- | --- |
 | Signals and ports | Lower snake case, followed by a stage suffix when timed. | `branch_target_Q102H` |
-| Package types | Lower snake case with `t_` prefix; the type describes payload or control ownership, not an instance stage. | `t_decode_ctrl`, `t_exe_payload` |
+| Package types | Lower snake case with `t_` prefix; the type describes payload or control ownership, not an instance stage. | `t_ctrl`, `t_exe_payload` |
 | Parameters and localparams | Upper snake case; shared architectural values live in `rv_pkg.sv`. | `RV_RESET_PC`, `PC_INCREMENT` |
 | Enum literals and encodings | Upper snake case with a role prefix. Preserve every explicit value. | `ALU_ADD`, `PC_SEL_BRANCH` |
-| Functions | Lower snake case describing the transformation; add a stage suffix only when the function contract itself is stage-specific. | `build_immediate` |
+| Functions | Lower snake case describing the transformation; add a stage suffix when the function is stage-specific. | `build_immediate_Q101H` |
 | Assertions | Lower snake case naming block, subject, and property. | `regfile_x0_zero` |
 
 Do not add `_i`/`_o` direction suffixes to normal module ports. Direction is
@@ -145,16 +147,22 @@ would otherwise be ambiguous.
 | `_Q103H` | Memory-access-stage value. |
 | `_Q104H` | Writeback/retirement-stage value. |
 
-The suffix identifies the stage where the value is valid, not the module that
-produced it. It advances only when the value crosses the corresponding register
-boundary. For example, ``DFF(signal_Q102H, signal_Q101H, clk)`` preserves one
-logical value across the decode-to-execute boundary.
+The stage suffix advances when a signal is registered through a pipeline stage.
+For example:
 
-Static configuration, clocks, resets, asynchronous external pins, and
-architectural storage spanning stages (for example the register file `rf`) are
-unstaged. A relationship spanning two stages carries both suffixes in
-source-then-consumer order, for example `hazard_reg1_Q102H_Q103H`. Do not invent
-another stage vocabulary or omit the underscore before `Q`.
+```text
+DFF(signal_Q102H, signal_Q101H, clk)
+```
+
+The flop input `signal_Q101H` is a decode-stage value; after one flop its output
+is the same logical signal one stage later, so it is named `signal_Q102H` at the
+execute stage. The suffix tracks the stage where the value is valid. Reusing the
+existing stage names instead of inventing new suffixes keeps timing and
+ownership obvious. Static configuration, reset, clock, and asynchronous external
+pins are unstaged and do not take a stage suffix.
+
+A relationship spanning two stages carries both suffixes in source-then-consumer
+order, for example `hazard_reg1_Q102H_Q103H`.
 
 ### State And Next-State Names
 
@@ -169,7 +177,7 @@ logic [RV_ADDR_W-1:0] next_pc_Q100H;
 ```
 
 Reserve `next_` for a real candidate state input. Name earlier mux/intermediate
-results by their role, such as `selected_pc_Q100H`. D-based signal forms such as
+results by their role, such as `selected_next_pc_Q100H`. D-based signal forms such as
 `pc_D100H`, `signal_DXXXH`, `signal_D`, and `signal_d` are prohibited. `D` in a
 shared macro definition is only a formal argument.
 
@@ -182,17 +190,16 @@ shared macro definition is only a formal argument.
 | Stall/flush/kill | `stall_QXXXH`, `flush_QXXXH`, and `kill_QXXXH`; do not interchange their timing meanings. |
 | Redirect | `<cause>_redirect_QXXXH`, `redirect_pc_QXXXH`, or the established branch/trap-specific name. |
 | Hazard/forwarding | `hazard_reg1_QSRC_QPRODUCER` / `hazard_reg2_...`; forwarded values retain `reg_data1/2` vocabulary. |
-| Mux select | `sel_<selected_role>_QXXXH` in control and a role name such as `selected_pc_QXXXH` for the mux result. |
+| Mux select | `sel_<selected_role>_QXXXH` in control and a role name such as `selected_next_pc_QXXXH` for the mux result. |
 | ALU | `alu_in1_QXXXH`, `alu_in2_QXXXH`, `alu_out_QXXXH`, and `alu_op_QXXXH`. |
 | Instruction memory | `imem_` for the memory-facing request/response; `instruction_QXXXH` and `pc_QXXXH` inside the CPU pipeline. |
 | Data memory | `dmem_rd_data`, `dmem_wr_data`, `dmem_rd_en`, `dmem_wr_en`, and `dmem_byte_en`. |
-| Register file | `reg_src1/2` for encoded source indexes, `reg_data1/2` for operand values, `reg_dst` for the post-decode destination, `reg_write_en` for write qualification, and `rf` for architectural storage. |
+| Register file | `rs1_addr`/`rs2_addr` for read indexes, `rs1_data`/`rs2_data` for read values, `rs1`/`rs2`/`rd` for staged instruction fields, `reg_write_en` for write qualification, and `rf` for architectural storage. |
 | Branch/jump | `branch_cond_met`, `branch_target`, and explicit `is_jalr`/select names; do not rename a condition as a taken/redirect decision. |
 | CSR/trap/debug | `csr_req/resp`, `csr_rd_data`, `csr_wr_data`, `trap`, `trap_cause`, `debug_halt_req/ack`, and `debug_pc_rst`. |
 
-Package struct fields follow the same vocabulary. Keep instruction encoding
-fields `rs1`, `rs2`, and `rd` inside decode records; translate them to
-`reg_src1/2` and `reg_dst` when they become staged datapath/control signals.
+Package struct fields follow the same vocabulary. Keep `rs1`, `rs2`, and `rd`
+when instruction fields are carried into later stages.
 
 ## Mandatory Layout And Formatting
 
@@ -230,50 +237,14 @@ change.
 
 ## Commenting And Section Headers
 
-Comments explain architectural intent, stage alignment, ownership, protocol
-behavior, or a non-obvious condition. Do not restate an assignment, narrate
-syntax, retain TODO-like rename notes, or copy comments from a reference
-repository. A nontrivial CPU module may start with a short title and numbered
-responsibilities. Internal module sections use the established compact divider:
+Comments explain architectural intent or non-obvious timing and protocol
+behavior. Use compact dividers for meaningful internal sections:
 
 ```systemverilog
 //----------------------------------------------------------
 // Pipeline registers
 //----------------------------------------------------------
 ```
-
-Long banner art and repeated line-by-line comments are recommendations against,
-not functional errors. Clear intent takes priority over visual decoration.
-
-## Recommendations
-
-- Keep lines near 100 characters when doing so does not obscure a typed name or
-  split a simple expression awkwardly.
-- Prefer package records for coherent pipeline, memory, debug, FPGA, and retire
-  payloads; keep clocks, resets, primitive-memory signals, and narrow controls
-  scalar when the owning MAS calls for them.
-- Prefer a small role-specific helper function for repeated case logic, but do
-  not rewrite an existing expression or procedural block solely for style.
-- Keep already-consistent public interfaces stable unless a rename removes a
-  real project-wide conflict and every producer/consumer changes together.
-
-## Automated Enforcement
-
-The builder-owned hosted check is:
-
-```text
-python tools/build/frog_builder.py -rtl_compile
-```
-
-It enforces the portable subset of this convention across `src/rtl/rv_cpu/*.sv`:
-file/module agreement, full `u_<module>` instance names, legal `_Q100H` through
-`_Q104H` stage suffixes, rejection of D-based state names and known legacy CPU
-identifiers, and tab-free indentation. `.github/workflows/ci.yml` runs this
-command for pull requests and `main` pushes.
-
-This text-level gate supplements, but does not replace, simulator parsing,
-package/module compilation, elaboration, assertions, tests, semantic-diff
-review, or module-specific HAS/MAS verification requirements.
 
 ## Committed Retire And DV Trace Contract
 
@@ -303,10 +274,15 @@ also preserve or update the retire contract in the affected HAS/MAS/DV specs.
 | VGA | VGA scanout/display behavior has its own MAS, while VGA text/font memory is also referenced by the memory subsystem MAS. |
 | UART/PS2 | Use grouped subsystem MAS files rather than one spec per helper module. |
 
-The portable source-contract gate and optional local simulator compile are
-defined in [Automated Enforcement](#automated-enforcement) and
-`wiki/devops/python-builder.md`; do not introduce another RTL validation
-entrypoint.
+The initial package/macro contract is validated through the hosted builder
+bootstrap target:
+
+```text
+python tools/build/frog_builder.py -rtl_compile
+```
+
+The target runs the existing static source-contract check. With `-simulator`,
+it also attempts the local package and module compile.
 
 ## Anti-Patterns
 

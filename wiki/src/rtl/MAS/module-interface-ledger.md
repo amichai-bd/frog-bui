@@ -30,7 +30,7 @@ aligned with the MAS files and implementation.
 | --- | --- | --- | --- | --- | --- | --- |
 | `rv_cpu` | `wiki/src/rtl/MAS/MAS_rv_cpu.md` | #12 | baseline-implemented | Scalar clock/reset/debug plus typed memory and retire records. | #13-#14 | CPU integration boundary and early retire/trace source. |
 | `rv_ctrl` | `wiki/src/rtl/MAS/MAS_cpu_control.md` | #11 | contract-defined | Package-owned control records and valid/stall/flush/kill flow. | #13 | Pipeline steering, hazards, flushes, and debug hold. |
-| `rv_ctrl_decode` | `wiki/src/rtl/MAS/MAS_cpu_control.md` | #12 | baseline-implemented | Instruction input to `t_decode_ctrl`/valid decode output. | #13/#15 | Baseline ALU/LUI/AUIPC/branch classification and control-record construction. |
+| `rv_ctrl_decode` | `wiki/src/rtl/MAS/MAS_cpu_control.md` | #12 | baseline-implemented | Instruction input to `t_ctrl`/valid decode output. | #13/#15 | Baseline ALU/LUI/AUIPC/branch classification and control-record construction. |
 | `rv_csr` | `wiki/src/rtl/MAS/MAS_rv_csr.md` | #11 | planned | `t_csr_req`, `t_csr_trap_req`, retire input, and `t_csr_resp`. | #13/#15 | Machine CSR state, trap/redirect response, and retire counters. |
 
 ## CPU Datapath

@@ -126,7 +126,7 @@ private encodings:
 | --- | --- |
 | Reset and memory map | `RV_RESET_PC`, `FROG_*_BASE_ADDR`, `FROG_*_SIZE_BYTES`, `MMIO_*_OFFSET`, VGA text/font dimensions and reset color. |
 | Decode and control | `t_opcode`, `t_imm_sel`, `t_alu_op`, `t_alu_sel`, `t_branch_kind`, `t_mem_access_width`, `t_mem_cmd`, `t_wb_sel`, `t_pc_sel`, `t_decode_class`, `t_csr_op`. |
-| Pipeline payloads | `t_fetch_record`, `t_instruction_record`, `t_decode_record`, `t_decode_ctrl`, `t_exe_payload`, `t_exe_ctrl`, `t_execute_result`, `t_ma_ctrl`, `t_wb_ctrl`, `t_pipeline_flow`. |
+| Pipeline payloads | `t_fetch_record`, `t_instruction_record`, `t_decode_record`, `t_ctrl`, `t_decode_ctrl`, `t_exe_payload`, `t_exe_ctrl`, `t_execute_result`, `t_ma_ctrl`, `t_wb_ctrl`, `t_pipeline_flow`. |
 | Memory and MMIO | `t_core2mem_req`, `t_core2mem_resp`, `t_mmio_access`, `t_mmio_req`, `t_mmio_resp`, `t_mmio_regs`, `t_mmio_ps2_pulses`, `t_mmio_ps2_status`. |
 | Debug and platform | `t_debug_mem_req`, `t_debug_mem_resp`, `t_fpga_inputs`, `t_fpga_outputs`, `t_vga_color`, `t_vga_outputs`, `t_vga_status`. |
 | CSR and retire | `t_csr_req`, `t_csr_state`, `t_csr_trap_req`, `t_csr_resp`, `t_retire`, CSR IDs, CSR reset values, and trap-cause constants. |
@@ -138,15 +138,14 @@ files when address-map constants change.
 
 ## Validation
 
-Run the builder-owned RTL source-contract target after package, macro, module,
-or ledger-affecting changes:
+Run the bootstrap RTL target after package, macro, or ledger-affecting changes:
 
 ```text
 python tools/build/frog_builder.py -rtl_compile
 ```
 
-This target always runs a hosted source-contract and canonical naming check for
-the package, macros, and CPU modules. With `-simulator`, it also tries to
+This target always runs a hosted static source-contract check for the package,
+macros, and CPU datapath baseline modules. With `-simulator`, it also tries to
 compile the package, macros, datapath modules, and a generated `rv_cpu` smoke
 wrapper when `vlib` and `vlog` are available. The simulator compile uses a local
 temp mirror so tools that cannot write under a Unicode workspace path can still

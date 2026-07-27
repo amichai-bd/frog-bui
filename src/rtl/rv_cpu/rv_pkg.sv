@@ -278,21 +278,23 @@ package rv_pkg;
         logic                    is_mret;
     } t_decode_ctrl;
 
+    typedef t_decode_ctrl t_ctrl;
+
     typedef struct packed {
         t_decode_ctrl            ctrl_Q102H;
         logic [RV_ADDR_W-1:0]    pc_Q102H;
         logic [RV_INSN_W-1:0]    instruction_Q102H;
-        logic [RV_XLEN-1:0]      reg_data1_Q102H;
-        logic [RV_XLEN-1:0]      reg_data2_Q102H;
+        logic [RV_XLEN-1:0]      rs1_data_Q102H;
+        logic [RV_XLEN-1:0]      rs2_data_Q102H;
         logic [RV_XLEN-1:0]      imm_Q102H;
         logic                    valid_Q102H;
     } t_exe_payload;
 
     typedef struct packed {
-        logic [RV_REG_IDX_W-1:0] reg_src1_Q102H;
-        logic [RV_REG_IDX_W-1:0] reg_src2_Q102H;
-        logic [RV_REG_IDX_W-1:0] reg_dst_Q103H;
-        logic [RV_REG_IDX_W-1:0] reg_dst_Q104H;
+        logic [RV_REG_IDX_W-1:0] rs1_Q102H;
+        logic [RV_REG_IDX_W-1:0] rs2_Q102H;
+        logic [RV_REG_IDX_W-1:0] rd_Q103H;
+        logic [RV_REG_IDX_W-1:0] rd_Q104H;
         logic                    reg_write_en_Q103H;
         logic                    reg_write_en_Q104H;
         t_alu_sel                sel_alu_in1_Q102H;

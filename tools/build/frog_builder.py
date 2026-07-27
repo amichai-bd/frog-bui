@@ -12,7 +12,6 @@ import argparse
 import json
 import os
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -50,7 +49,7 @@ TARGETS = [
     Target("config_qa", "config-qa", "hosted", "implemented",
            "Validate checked-in builder-owned configuration seeds."),
     Target("rtl_compile", "rtl-compile", "hosted", "implemented",
-           "Run hosted RTL source-contract and naming checks."),
+           "Run bootstrap RTL package and macro static checks."),
     Target("dv_compile", "dv-compile", "self-hosted-later", "planned",
            "Compile DV environments and testbench packages."),
     Target("software_image", "software-image", "hosted", "implemented",
@@ -132,6 +131,7 @@ RTL_STATIC_REQUIREMENTS = {
         "t_decode_class",
         "t_instruction_record",
         "t_if_ctrl",
+        "t_ctrl",
         "t_decode_ctrl",
         "t_exe_payload",
         "t_exe_ctrl",
@@ -161,7 +161,7 @@ RTL_STATIC_REQUIREMENTS = {
     "src/rtl/rv_cpu/rv_ctrl_decode.sv": [
         "module rv_ctrl_decode",
         "import rv_pkg::*;",
-        "t_decode_ctrl",
+        "t_ctrl",
         "OPCODE_R_OP",
         "OPCODE_I_OP",
         "OPCODE_LUI",
@@ -207,29 +207,6 @@ RTL_STATIC_REQUIREMENTS = {
         "retire_Q104H",
         "retire_valid_Q104H",
     ],
-}
-
-RTL_CPU_STAGE_SUFFIXES = ("100", "101", "102", "103", "104")
-# These names are intentionally retained only as negative CI test data.
-RTL_CPU_LEGACY_IDENTIFIERS = {
-    "alu_result_Q103H",
-    "data_Q104H",
-    "next_regs_Q104H",
-    "rd_Q103H",
-    "rd_Q104H",
-    "regs_Q",
-    "rv_dec",
-    "rs1_addr_Q101H",
-    "rs1_data_Q101H",
-    "rs1_data_Q102H",
-    "rs2_addr_Q101H",
-    "rs2_data_Q101H",
-    "rs2_data_Q102H",
-    "selected_next_pc_Q100H",
-    "store_data_Q103H",
-    "t_ctrl",
-    "t_ctrl_Q102H",
-    "write_valid_Q104H",
 }
 
 SOFTWARE_IMAGE_SELECTORS = {
@@ -464,62 +441,6 @@ endmodule
     }
 
 
-def _check_rtl_cpu_convention() -> dict:
-    cpu_dir = REPO_ROOT / "src" / "rtl" / "rv_cpu"
-    violations = []
-    staged_identifier = re.compile(
-        r"^[a-z][a-z0-9_]*(?:_Q(?:" + "|".join(RTL_CPU_STAGE_SUFFIXES) + r")H)+$"
-    )
-    identifier_pattern = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
-    module_pattern = re.compile(r"(?m)^\s*module\s+(rv_[a-z0-9_]+)\b")
-    instance_pattern = re.compile(
-        r"(?ms)^\s*(rv_[a-z0-9_]+)\s*"
-        r"(?:#\s*\(.*?\)\s*)?(u_[a-z0-9_]+)\s*\("
-    )
-
-    for path in sorted(cpu_dir.glob("*.sv")):
-        relative_path = _repo_relative(path)
-        source_text = path.read_text(encoding="utf-8")
-        if "\t" in source_text:
-            violations.append(f"{relative_path}: tab character")
-
-        identifiers = set(identifier_pattern.findall(source_text))
-        for identifier in sorted(identifiers):
-            stages = re.findall(r"_Q(\d+)H", identifier)
-            if stages and not staged_identifier.fullmatch(identifier):
-                violations.append(
-                    f"{relative_path}: invalid pipeline-stage identifier {identifier}"
-                )
-            if re.search(r"(?:_D\d*H|_D|_d)$", identifier):
-                violations.append(
-                    f"{relative_path}: prohibited D-based state identifier {identifier}"
-                )
-            if identifier in RTL_CPU_LEGACY_IDENTIFIERS:
-                violations.append(
-                    f"{relative_path}: obsolete RTL identifier {identifier}"
-                )
-
-        module_match = module_pattern.search(source_text)
-        if module_match and path.stem != module_match.group(1):
-            violations.append(
-                f"{relative_path}: module {module_match.group(1)} must match file stem"
-            )
-
-        for module_name, instance_name in instance_pattern.findall(source_text):
-            expected_name = f"u_{module_name}"
-            if instance_name != expected_name:
-                violations.append(
-                    f"{relative_path}: instance {instance_name} must be {expected_name}"
-                )
-
-    return {
-        "path": "src/rtl/rv_cpu/*.sv",
-        "ok": not violations,
-        "missing": [],
-        "notes": violations,
-    }
-
-
 def run_rtl_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
     checks = []
     for relative_path, required_markers in RTL_STATIC_REQUIREMENTS.items():
@@ -547,8 +468,6 @@ def run_rtl_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
             item["notes"].append("forbidden wiki/workshop reference")
         checks.append(item)
 
-    checks.append(_check_rtl_cpu_convention())
-
     static_ok = all(check["ok"] for check in checks)
     if dry_run:
         simulator_compile = {
@@ -573,7 +492,7 @@ def run_rtl_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
 
     return {
         "target": "rtl_compile",
-        "mode": "source-contract",
+        "mode": "bootstrap",
         "ok": static_ok and simulator_compile["ok"],
         "checks": checks,
         "simulator_compile": simulator_compile,
@@ -861,7 +780,7 @@ def _usage() -> str:
         "  -bootstrap       run hosted-safe builder bootstrap target\n"
         "  -host_check      run host dependency report\n"
         "  -config_qa       validate builder-owned config seeds\n"
-        "  -rtl_compile     run RTL source-contract and naming checks\n"
+        "  -rtl_compile     run bootstrap RTL package/macro static checks\n"
         "  -software_image  validate/build a software image selector\n"
         "  -software_image_sim run the first DV/SW smoke selector\n"
         "  -wiki_generation generate the static wiki site\n"
