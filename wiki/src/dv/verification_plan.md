@@ -46,7 +46,7 @@ DV planning before the simulator/reference-model path exists:
 | --- | --- |
 | `imem_word_addr_Q100H` and `imem_rd_en_Q100H` | Confirms fetch starts at `RV_RESET_PC` and advances sequentially. |
 | `instruction_Q101H`, `pc_Q101H`, and `instruction_valid_Q101H` inside `rv_if` | Confirms instruction response is visible at the decode boundary. |
-| `reg_data*_Q102H`, `imm_Q102H`, and `alu_out_Q103H` | Confirms register operand, immediate, and ALU datapath values can be monitored. |
+| `rs1_data_Q102H`, `rs2_data_Q102H`, `imm_Q102H`, and `alu_out_Q103H` | Confirms register operand, immediate, and ALU datapath values can be monitored. |
 | `retire_Q104H` and `retire_valid_Q104H` | Provides an early committed-event hook for smoke observation. |
 
 This is not yet the full CPU confidence path. Issue #12 proves static source

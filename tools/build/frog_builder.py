@@ -132,7 +132,6 @@ RTL_STATIC_REQUIREMENTS = {
         "t_instruction_record",
         "t_if_ctrl",
         "t_ctrl",
-        "t_decode_ctrl",
         "t_exe_payload",
         "t_exe_ctrl",
         "t_execute_result",

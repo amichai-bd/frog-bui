@@ -19,8 +19,8 @@ module rv_decode
 
     output logic [RV_ADDR_W-1:0] pc_Q102H,
     output logic [RV_INSN_W-1:0] instruction_Q102H,
-    output logic [RV_XLEN-1:0]   reg_data1_Q102H,
-    output logic [RV_XLEN-1:0]   reg_data2_Q102H,
+    output logic [RV_XLEN-1:0]   rs1_data_Q102H,
+    output logic [RV_XLEN-1:0]   rs2_data_Q102H,
     output logic [RV_XLEN-1:0]   imm_Q102H
 );
 
@@ -28,8 +28,8 @@ module rv_decode
     // Internal signals
     //----------------------------------------------------------
 
-    logic [RV_XLEN-1:0] reg_data1_Q101H;
-    logic [RV_XLEN-1:0] reg_data2_Q101H;
+    logic [RV_XLEN-1:0] rs1_data_Q101H;
+    logic [RV_XLEN-1:0] rs2_data_Q101H;
     logic [RV_XLEN-1:0] imm_Q101H;
 
     //----------------------------------------------------------
@@ -63,8 +63,8 @@ module rv_decode
         .rs1_addr_Q101H   (ctrl.rs1),
         .rs2_addr_Q101H   (ctrl.rs2),
         .wb2rf_req_Q104H  (wb2rf_req_Q104H),
-        .rs1_data_Q101H   (reg_data1_Q101H),
-        .rs2_data_Q101H   (reg_data2_Q101H)
+        .rs1_data_Q101H   (rs1_data_Q101H),
+        .rs2_data_Q101H   (rs2_data_Q101H)
     );
 
     //----------------------------------------------------------
@@ -73,8 +73,8 @@ module rv_decode
 
     `DFF_RST(pc_Q102H, pc_Q101H, clk, rst)
     `DFF_RST(instruction_Q102H, instruction_Q101H, clk, rst)
-    `DFF_RST(reg_data1_Q102H, reg_data1_Q101H, clk, rst)
-    `DFF_RST(reg_data2_Q102H, reg_data2_Q101H, clk, rst)
+    `DFF_RST(rs1_data_Q102H, rs1_data_Q101H, clk, rst)
+    `DFF_RST(rs2_data_Q102H, rs2_data_Q101H, clk, rst)
     `DFF_RST(imm_Q102H, imm_Q101H, clk, rst)
 
     //----------------------------------------------------------

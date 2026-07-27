@@ -103,6 +103,7 @@ target also tries to compile `rv_pkg.sv`
 and an `rv_cpu` smoke instance with the baseline fetch/decode/execute modules
 in a local temp mirror when `vlib` and `vlog` are available. Hosted CI machines
 without simulator tools pass or fail based on the static source contract.
+The decode/control type marker is the single name `t_ctrl`.
 
 ## Host Dependency Check
 

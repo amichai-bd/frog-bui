@@ -137,8 +137,7 @@ module's typed control input when there is only one. Use role-qualified names
 such as `if_ctrl`, `exe_ctrl_Q102H`, or `csr_resp_Q102H` when ownership or stage
 would otherwise be ambiguous.
 
-The baseline decode/control record uses `t_ctrl`. The existing `t_decode_ctrl`
-typedef is a compatibility alias, not a second preferred spelling.
+The baseline decode/control record uses the single type name `t_ctrl`.
 
 ### Pipeline Timing Suffixes
 
@@ -192,7 +191,7 @@ shared macro definition is only a formal argument.
 | Enable/hold | `<role>_en_QXXXH` for enables; use a positive role condition and document a non-obvious hold condition. |
 | Stall/flush/kill | `stall_QXXXH`, `flush_QXXXH`, and `kill_QXXXH`; do not interchange their timing meanings. |
 | Redirect | `<cause>_redirect_QXXXH`, `redirect_pc_QXXXH`, or the established branch/trap-specific name. |
-| Hazard/forwarding | `hazard_reg1_QSRC_QPRODUCER` / `hazard_reg2_...`; forwarded values retain `reg_data1/2` vocabulary. |
+| Hazard/forwarding | `hazard_reg1_QSRC_QPRODUCER` / `hazard_reg2_...`; source values retain `rs1_data`/`rs2_data` vocabulary. |
 | Mux select | `sel_<selected_role>_QXXXH` in control and a role name such as `selected_next_pc_QXXXH` for the mux result. |
 | ALU | `alu_in1_QXXXH`, `alu_in2_QXXXH`, `alu_out_QXXXH`, and `alu_op_QXXXH`. |
 | Instruction memory | `imem_` for the memory-facing request/response; `instruction_QXXXH` and `pc_QXXXH` inside the CPU pipeline. |
@@ -230,9 +229,9 @@ Format multi-line priority muxes so every condition remains adjacent to its
 question mark and every value remains adjacent to its colon:
 
 ```systemverilog
-assign post_reg_data2_Q102H = hazard_reg2_Q102H_Q103H ? wb_data_Q103H :
-                              hazard_reg2_Q102H_Q104H ? wb_data_Q104H :
-                                                       reg_data2_Q102H;
+assign post_rs2_data_Q102H = hazard_reg2_Q102H_Q103H ? wb_data_Q103H :
+                             hazard_reg2_Q102H_Q104H ? wb_data_Q104H :
+                                                      rs2_data_Q102H;
 ```
 
 Never reorder ternary arms, conditions, operands, or parentheses during a style

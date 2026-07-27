@@ -14,8 +14,8 @@ module rv_exe
     input  logic                 rst,
     input  t_exe_ctrl            ctrl,
     input  logic [RV_ADDR_W-1:0] pc_Q102H,
-    input  logic [RV_XLEN-1:0]   reg_data1_Q102H,
-    input  logic [RV_XLEN-1:0]   reg_data2_Q102H,
+    input  logic [RV_XLEN-1:0]   rs1_data_Q102H,
+    input  logic [RV_XLEN-1:0]   rs2_data_Q102H,
     input  logic [RV_XLEN-1:0]   imm_Q102H,
     input  logic [RV_INSN_W-1:0] instruction_Q102H,
     input  logic [RV_XLEN-1:0]   wb_data_Q103H,
@@ -49,33 +49,6 @@ module rv_exe
     logic [RV_XLEN-1:0]   csr_imm_data_Q102H;
 
     //----------------------------------------------------------
-    // ALU helper functions
-    //----------------------------------------------------------
-
-    function automatic logic [RV_XLEN-1:0] alu_out_from_op(
-        input t_alu_op              alu_op,
-        input logic [RV_XLEN-1:0]   alu_in1,
-        input logic [RV_XLEN-1:0]   alu_in2
-    );
-        unique case (alu_op)
-            ALU_ADD:    alu_out_from_op = alu_in1 + alu_in2;
-            ALU_SUB:    alu_out_from_op = alu_in1 - alu_in2;
-            ALU_SLL:    alu_out_from_op = alu_in1 << alu_in2[4:0];
-            ALU_SLT:    alu_out_from_op =
-                ($signed(alu_in1) < $signed(alu_in2)) ? ALU_TRUE_VALUE : '0;
-            ALU_SLTU:   alu_out_from_op = (alu_in1 < alu_in2) ? ALU_TRUE_VALUE : '0;
-            ALU_XOR:    alu_out_from_op = alu_in1 ^ alu_in2;
-            ALU_SRL:    alu_out_from_op = alu_in1 >> alu_in2[4:0];
-            ALU_SRA:    alu_out_from_op = $signed(alu_in1) >>> alu_in2[4:0];
-            ALU_OR:     alu_out_from_op = alu_in1 | alu_in2;
-            ALU_AND:    alu_out_from_op = alu_in1 & alu_in2;
-            ALU_PASS_A: alu_out_from_op = alu_in1;
-            ALU_PASS_B: alu_out_from_op = alu_in2;
-            default:    alu_out_from_op = alu_in1 + alu_in2;
-        endcase
-    endfunction
-
-    //----------------------------------------------------------
     // Branch helper functions
     //----------------------------------------------------------
 
@@ -106,17 +79,29 @@ module rv_exe
     // The issue #12 baseline selects only the raw register/PC/immediate sources.
     assign alu_in1_Q102H = (ctrl.sel_alu_in1_Q102H == ALU_SEL_PC)   ? pc_Q102H :
                            (ctrl.sel_alu_in1_Q102H == ALU_SEL_ZERO) ? '0 :
-                                                                       reg_data1_Q102H;
+                                                                       rs1_data_Q102H;
 
     assign alu_in2_Q102H = (ctrl.sel_alu_in2_Q102H == ALU_SEL_IMM)  ? imm_Q102H :
                            (ctrl.sel_alu_in2_Q102H == ALU_SEL_ZERO) ? '0 :
-                                                                       reg_data2_Q102H;
+                                                                       rs2_data_Q102H;
 
-    assign alu_out_Q102H = alu_out_from_op(
-        ctrl.alu_op_Q102H,
-        alu_in1_Q102H,
-        alu_in2_Q102H
-    );
+    always_comb begin
+        unique case (ctrl.alu_op_Q102H)
+            ALU_ADD:    alu_out_Q102H = alu_in1_Q102H + alu_in2_Q102H;
+            ALU_SUB:    alu_out_Q102H = alu_in1_Q102H - alu_in2_Q102H;
+            ALU_SLL:    alu_out_Q102H = alu_in1_Q102H << alu_in2_Q102H[4:0];
+            ALU_SLT:    alu_out_Q102H = ($signed(alu_in1_Q102H) < $signed(alu_in2_Q102H)) ? ALU_TRUE_VALUE : '0;
+            ALU_SLTU:   alu_out_Q102H = (alu_in1_Q102H < alu_in2_Q102H) ? ALU_TRUE_VALUE : '0;
+            ALU_XOR:    alu_out_Q102H = alu_in1_Q102H ^ alu_in2_Q102H;
+            ALU_SRL:    alu_out_Q102H = alu_in1_Q102H >> alu_in2_Q102H[4:0];
+            ALU_SRA:    alu_out_Q102H = $signed(alu_in1_Q102H) >>> alu_in2_Q102H[4:0];
+            ALU_OR:     alu_out_Q102H = alu_in1_Q102H | alu_in2_Q102H;
+            ALU_AND:    alu_out_Q102H = alu_in1_Q102H & alu_in2_Q102H;
+            ALU_PASS_A: alu_out_Q102H = alu_in1_Q102H;
+            ALU_PASS_B: alu_out_Q102H = alu_in2_Q102H;
+            default:    alu_out_Q102H = alu_in1_Q102H + alu_in2_Q102H;
+        endcase
+    end
 
     //----------------------------------------------------------
     // Branch and CSR logic
@@ -124,8 +109,8 @@ module rv_exe
 
     assign branch_cond_met_Q102H = branch_condition_from_kind(
         ctrl.branch_kind_Q102H,
-        reg_data1_Q102H,
-        reg_data2_Q102H
+        rs1_data_Q102H,
+        rs2_data_Q102H
     );
 
     assign branch_target_Q102H = pc_Q102H + imm_Q102H;
@@ -133,7 +118,7 @@ module rv_exe
 
     // CSR write data is prepared here; the CSR block itself is deferred.
     assign csr_imm_data_Q102H = {{(RV_XLEN-5){1'b0}}, ctrl.csr_imm_Q102H};
-    assign csr_wr_data_Q102H  = ctrl.csr_imm_en_Q102H ? csr_imm_data_Q102H : reg_data1_Q102H;
+    assign csr_wr_data_Q102H  = ctrl.csr_imm_en_Q102H ? csr_imm_data_Q102H : rs1_data_Q102H;
 
     //----------------------------------------------------------
     // Pipeline registers
@@ -144,7 +129,7 @@ module rv_exe
     `DFF_RST(pc_plus4_Q103H, pc_plus4_Q102H, clk, rst)
     `DFF_RST(alu_out_Q103H, alu_out_Q102H, clk, rst)
     `DFF_RST(csr_rd_data_Q103H, csr_resp_Q102H.rd_data, clk, rst)
-    `DFF_RST(dmem_wr_data_Q103H, reg_data2_Q102H, clk, rst)
+    `DFF_RST(dmem_wr_data_Q103H, rs2_data_Q102H, clk, rst)
 
     //----------------------------------------------------------
     // Assertions
