@@ -80,14 +80,12 @@ module rv_ctrl_decode
         input logic       funct7_alt
     );
         unique case (funct3)
-            RV_FUNCT3_ADD_SUB: r_type_alu_op = funct7_alt ? ALU_SUB :
-                                                            ALU_ADD;
+            RV_FUNCT3_ADD_SUB: r_type_alu_op = funct7_alt ? ALU_SUB : ALU_ADD;
             RV_FUNCT3_SLL:     r_type_alu_op = ALU_SLL;
             RV_FUNCT3_SLT:     r_type_alu_op = ALU_SLT;
             RV_FUNCT3_SLTU:    r_type_alu_op = ALU_SLTU;
             RV_FUNCT3_XOR:     r_type_alu_op = ALU_XOR;
-            RV_FUNCT3_SRL_SRA: r_type_alu_op = funct7_alt ? ALU_SRA :
-                                                            ALU_SRL;
+            RV_FUNCT3_SRL_SRA: r_type_alu_op = funct7_alt ? ALU_SRA : ALU_SRL;
             RV_FUNCT3_OR:      r_type_alu_op = ALU_OR;
             RV_FUNCT3_AND:     r_type_alu_op = ALU_AND;
             default:           r_type_alu_op = ALU_ADD;
@@ -104,8 +102,7 @@ module rv_ctrl_decode
             RV_FUNCT3_SLT:     i_type_alu_op = ALU_SLT;
             RV_FUNCT3_SLTU:    i_type_alu_op = ALU_SLTU;
             RV_FUNCT3_XOR:     i_type_alu_op = ALU_XOR;
-            RV_FUNCT3_SRL_SRA: i_type_alu_op = funct7_alt ? ALU_SRA :
-                                                            ALU_SRL;
+            RV_FUNCT3_SRL_SRA: i_type_alu_op = funct7_alt ? ALU_SRA : ALU_SRL;
             RV_FUNCT3_OR:      i_type_alu_op = ALU_OR;
             RV_FUNCT3_AND:     i_type_alu_op = ALU_AND;
             default:           i_type_alu_op = ALU_ADD;
@@ -195,20 +192,17 @@ module rv_ctrl_decode
     assign ctrl_Q101H.sel_alu_in1 = is_lui_Q101H            ? ALU_SEL_ZERO :
                                     is_pc_relative_op_Q101H ? ALU_SEL_PC :
                                                               ALU_SEL_RS1;
-    assign ctrl_Q101H.sel_alu_in2 = uses_imm_operand_Q101H ? ALU_SEL_IMM :
-                                                              ALU_SEL_RS2;
+    assign ctrl_Q101H.sel_alu_in2 = uses_imm_operand_Q101H ? ALU_SEL_IMM : ALU_SEL_RS2;
 
     assign ctrl_Q101H.alu_op = is_r_type_Q101H ? r_type_alu_op_Q101H :
                                is_i_type_Q101H ? i_type_alu_op_Q101H :
                                is_lui_Q101H    ? ALU_PASS_B :
                                                   ALU_ADD;
 
-    assign ctrl_Q101H.branch_kind = is_branch_Q101H ? branch_kind_Q101H :
-                                                       BRANCH_NONE;
+    assign ctrl_Q101H.branch_kind = is_branch_Q101H ? branch_kind_Q101H : BRANCH_NONE;
     assign ctrl_Q101H.mem_cmd     = MEM_CMD_NONE;
     assign ctrl_Q101H.mem_width   = MEM_ACCESS_NONE;
-    assign ctrl_Q101H.wb_sel      = is_writeback_op_Q101H ? WB_SEL_ALU :
-                                                              WB_SEL_NONE;
+    assign ctrl_Q101H.wb_sel      = is_writeback_op_Q101H ? WB_SEL_ALU : WB_SEL_NONE;
     assign ctrl_Q101H.pc_sel      = PC_SEL_PLUS4;
 
     assign ctrl_Q101H.reg_write_en = is_writeback_op_Q101H;

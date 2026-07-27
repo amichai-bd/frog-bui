@@ -47,8 +47,8 @@ module rv_if
     assign pc_plus4_Q100H = pc_Q100H + PC_INCREMENT;
 
     // Mux to choose between PC+4 and the execute-stage branch target.
-    assign selected_next_pc_Q100H = ctrl.sel_next_pc_alu_out_Q102H ? branch_target_Q102H :
-                                                                       pc_plus4_Q100H;
+    assign selected_next_pc_Q100H =
+        ctrl.sel_next_pc_alu_out_Q102H ? branch_target_Q102H : pc_plus4_Q100H;
 
     // Debug PC reset has priority; otherwise a held fetch keeps its current PC.
     assign next_pc_Q100H = debug_pc_rst     ? RV_RESET_PC :
