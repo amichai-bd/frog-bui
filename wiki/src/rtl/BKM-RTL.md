@@ -100,6 +100,22 @@ Current CPU modules use these shared assertion macros. Each owning MAS names the
 protocol, range, known-value, and stability properties expected as later modules
 are implemented.
 
+`FROG_ASSERT_STABLE_WHEN` samples its hold condition one cycle earlier
+(`$past(HOLD) |-> $stable(SIG)`). A hold prevents the *next* update, so checking
+`$stable` in the same cycle the hold first asserts would fail on a signal that
+legitimately still carries its new value. Pass the raw hold or `!ready` term; do
+not pre-delay it at the call site.
+
+Write an assertion only for a condition that must hold unconditionally, or
+qualify it with an implication. A shared datapath makes unqualified assertions
+easy to get wrong: `branch_target_Q102H` comes from an adder that also sees
+non-branch immediates, so its alignment property is only meaningful when the
+instruction is a branch or jump.
+
+ModelSim ASE compiles `FROG_ASSERT*` properties but does not evaluate them
+(`vsim-8311`). Do not treat a passing ASE run as assertion evidence; see
+`wiki/src/dv/verification_plan.md`.
+
 `macros.svh` must keep the include guard `FROG_MACROS_SVH`. Ordinary RTL may
 include it directly, and package files should remain independent of the macro
 file unless a module body needs the macro vocabulary.

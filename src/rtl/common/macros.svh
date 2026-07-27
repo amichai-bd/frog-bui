@@ -70,8 +70,11 @@
 `define FROG_ASSERT_KNOWN(NAME, CLK, RST, SIG) \
     `FROG_ASSERT(NAME, CLK, RST, !$isunknown(SIG))
 
+// HOLD is sampled one cycle earlier because a hold prevents the *next* update.
+// Sampling HOLD in the same cycle as $stable would fail on the cycle a hold
+// first asserts, when the signal legitimately still carries its new value.
 `define FROG_ASSERT_STABLE_WHEN(NAME, CLK, RST, HOLD, SIG) \
-    `FROG_ASSERT(NAME, CLK, RST, (HOLD) |-> $stable(SIG))
+    `FROG_ASSERT(NAME, CLK, RST, $past(HOLD) |-> $stable(SIG))
 
 `else
 

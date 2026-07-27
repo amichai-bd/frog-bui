@@ -13,6 +13,9 @@ module rv_dec
     input  logic                 clk,
     input  logic                 rst,
     input  t_ctrl                ctrl,
+    // Control owns the stage handshake; this is the narrow decode-stage advance
+    // enable called out by MAS_cpu_datapath rather than a second control record.
+    input  logic                 ready_Q101H,
     input  logic [RV_ADDR_W-1:0] pc_Q101H,
     input  logic [RV_INSN_W-1:0] instruction_Q101H,
     input  t_wb2rf_req           wb2rf_req_Q104H,
@@ -71,11 +74,11 @@ module rv_dec
     // Pipeline registers
     //----------------------------------------------------------
 
-    `DFF_RST(pc_Q102H, pc_Q101H, clk, rst)
-    `DFF_RST(instruction_Q102H, instruction_Q101H, clk, rst)
-    `DFF_RST(rs1_data_Q102H, rs1_data_Q101H, clk, rst)
-    `DFF_RST(rs2_data_Q102H, rs2_data_Q101H, clk, rst)
-    `DFF_RST(imm_Q102H, imm_Q101H, clk, rst)
+    `DFF_RST_EN(pc_Q102H, pc_Q101H, clk, ready_Q101H, rst, '0)
+    `DFF_RST_EN(instruction_Q102H, instruction_Q101H, clk, ready_Q101H, rst, '0)
+    `DFF_RST_EN(rs1_data_Q102H, rs1_data_Q101H, clk, ready_Q101H, rst, '0)
+    `DFF_RST_EN(rs2_data_Q102H, rs2_data_Q101H, clk, ready_Q101H, rst, '0)
+    `DFF_RST_EN(imm_Q102H, imm_Q101H, clk, ready_Q101H, rst, '0)
 
     //----------------------------------------------------------
     // Assertions
@@ -83,5 +86,7 @@ module rv_dec
 
     `FROG_ASSERT_KNOWN(decode_instruction_known, clk, rst, instruction_Q101H)
     `FROG_ASSERT_KNOWN(decode_imm_known, clk, rst, imm_Q101H)
+    `FROG_ASSERT_STABLE_WHEN(decode_payload_stable_when_held, clk, rst,
+                             !ready_Q101H, rs1_data_Q102H)
 
 endmodule

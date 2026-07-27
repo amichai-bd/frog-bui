@@ -1,18 +1,34 @@
-// Control decode (Q101H stage)
+// Control (Q101H decode and Q100H-Q104H pipeline steering)
 //----------------------------------------------------------
 // 1. Split the instruction into opcode, register, and funct fields.
 // 2. Classify the baseline ALU/LUI/AUIPC/branch instructions.
-// 3. Produce package-owned control records for the datapath.
+// 3. Pipeline the control record from Q101H to Q104H.
+// 4. Own branch redirect, flush, stall/debug hold, and commit qualification.
 //----------------------------------------------------------
+// Control owns whether a value is valid, stalled, flushed, or committed.
+// Datapath modules own the values themselves.
+//----------------------------------------------------------
+
+`include "../common/macros.svh"
 
 module rv_ctrl
     import rv_pkg::*;
 (
+    input  logic                 clk,
+    input  logic                 rst,
+    input  logic                 debug_halt_req,
     input  logic                 instruction_valid_Q101H,
     input  logic [RV_INSN_W-1:0] instruction_Q101H,
+    input  logic                 branch_cond_met_Q102H,
 
     output t_ctrl                ctrl_Q101H,
-    output logic                 ctrl_valid_Q101H
+    output logic                 ctrl_valid_Q101H,
+    output logic                 ready_Q101H,
+    output t_if_ctrl             if_ctrl,
+    output t_exe_ctrl            exe_ctrl_Q102H,
+    output t_ma_ctrl             ma_ctrl_Q103H,
+    output t_wb_ctrl             wb_ctrl_Q104H,
+    output logic                 debug_halt_ack
 );
 
     //----------------------------------------------------------
@@ -40,6 +56,27 @@ module rv_ctrl
     logic alu_funct3_supported_Q101H;
     logic branch_funct3_supported_Q101H;
     logic baseline_decode_legal_Q101H;
+
+    t_ctrl next_ctrl_Q102H;
+    t_ctrl ctrl_Q102H;
+    t_ctrl ctrl_Q103H;
+    t_ctrl ctrl_Q104H;
+
+    logic next_ctrl_valid_Q102H;
+    logic next_ctrl_valid_Q103H;
+    logic ctrl_valid_Q102H;
+    logic ctrl_valid_Q103H;
+    logic ctrl_valid_Q104H;
+
+    logic is_branch_Q102H;
+    logic is_jump_Q102H;
+    logic branch_taken_Q102H;
+    logic flush_Q101H;
+    logic load_use_hazard_Q102H;
+    logic stall_Q101H;
+    logic pipe_hold;
+    logic advance_Q102H;
+    logic retire_valid_Q104H;
 
     //----------------------------------------------------------
     // Instruction fields
@@ -184,7 +221,7 @@ module rv_ctrl
     assign ctrl_Q101H.mem_cmd     = MEM_CMD_NONE;
     assign ctrl_Q101H.mem_width   = MEM_ACCESS_NONE;
     assign ctrl_Q101H.wb_sel      = is_writeback_op_Q101H ? WB_SEL_ALU : WB_SEL_NONE;
-    assign ctrl_Q101H.pc_sel      = PC_SEL_PLUS4;
+    assign ctrl_Q101H.pc_sel      = is_branch_Q101H ? PC_SEL_BRANCH : PC_SEL_PLUS4;
 
     assign ctrl_Q101H.reg_write_en = is_writeback_op_Q101H;
     assign ctrl_Q101H.csr_en       = 1'b0;
@@ -197,5 +234,157 @@ module rv_ctrl
     // Invalid opcodes are only flagged once a real instruction is present.
     assign ctrl_Q101H.illegal_instruction =
         instruction_valid_Q101H && !baseline_decode_legal_Q101H;
+
+    //----------------------------------------------------------
+    // Hazard, redirect, and hold decisions
+    //----------------------------------------------------------
+
+    // Debug hold freezes every stage instead of draining, so no in-flight
+    // instruction is lost on halt or replayed on release.
+    assign pipe_hold = debug_halt_req;
+
+    assign is_branch_Q102H = ctrl_Q102H.decode_class == CTRL_CLASS_BRANCH;
+    assign is_jump_Q102H   = ctrl_Q102H.decode_class == CTRL_CLASS_JUMP;
+
+    // A Q103H load has no result to forward yet, so a Q102H consumer of that
+    // register must repeat Q102H once. The term stays low until issue #14
+    // decodes loads and drives `mem_cmd`.
+    assign load_use_hazard_Q102H =
+        ctrl_valid_Q103H && (ctrl_Q103H.mem_cmd == MEM_CMD_READ) &&
+        (ctrl_Q103H.rd != RV_REG_ZERO) &&
+        ((ctrl_Q102H.uses_rs1 && (ctrl_Q102H.rs1 == ctrl_Q103H.rd)) ||
+         (ctrl_Q102H.uses_rs2 && (ctrl_Q102H.rs2 == ctrl_Q103H.rd)));
+
+    // Branches resolve in Q102H; jumps are unconditional once decoded. A stalled
+    // branch is still reading a pending load result, so its condition is not
+    // trustworthy yet and the redirect waits for the replayed Q102H cycle.
+    assign branch_taken_Q102H =
+        ctrl_valid_Q102H && !load_use_hazard_Q102H &&
+        ((is_branch_Q102H && branch_cond_met_Q102H) || is_jump_Q102H);
+
+    // Q100H and Q101H share a cycle, so a taken branch leaves exactly one
+    // wrong-path instruction in Q101H to kill.
+    assign flush_Q101H = branch_taken_Q102H;
+
+    assign stall_Q101H   = load_use_hazard_Q102H;
+    assign advance_Q102H = !pipe_hold && !load_use_hazard_Q102H;
+
+    // A flushed slot advances as a bubble; a stalled slot holds and sends a
+    // bubble to the younger stage.
+    assign next_ctrl_Q102H       = flush_Q101H ? '0 : ctrl_Q101H;
+    assign next_ctrl_valid_Q102H = ctrl_valid_Q101H && !flush_Q101H;
+    assign next_ctrl_valid_Q103H = ctrl_valid_Q102H && !load_use_hazard_Q102H;
+
+    //----------------------------------------------------------
+    // Control pipeline
+    //----------------------------------------------------------
+
+    `DFF_RST_EN(ctrl_Q102H, next_ctrl_Q102H, clk, advance_Q102H, rst, '0)
+    `DFF_RST_EN(ctrl_valid_Q102H, next_ctrl_valid_Q102H, clk, advance_Q102H, rst, 1'b0)
+
+    `DFF_RST_EN(ctrl_Q103H, ctrl_Q102H, clk, !pipe_hold, rst, '0)
+    `DFF_RST_EN(ctrl_valid_Q103H, next_ctrl_valid_Q103H, clk, !pipe_hold, rst, 1'b0)
+
+    `DFF_RST_EN(ctrl_Q104H, ctrl_Q103H, clk, !pipe_hold, rst, '0)
+    `DFF_RST_EN(ctrl_valid_Q104H, ctrl_valid_Q103H, clk, !pipe_hold, rst, 1'b0)
+
+    //----------------------------------------------------------
+    // Commit qualification
+    //----------------------------------------------------------
+
+    // Only a real, non-speculative, non-held Q104H payload may retire. Flushed
+    // and stalled slots already cleared their valid bit upstream.
+    assign retire_valid_Q104H = ctrl_valid_Q104H && !pipe_hold;
+
+    // Freezing the pipeline takes effect in the same cycle as the request.
+    assign debug_halt_ack = debug_halt_req;
+
+    //----------------------------------------------------------
+    // Fetch-stage control
+    //----------------------------------------------------------
+
+    assign ready_Q101H = !pipe_hold && !stall_Q101H;
+
+    assign if_ctrl.ready_Q100H = ready_Q101H;
+    assign if_ctrl.ready_Q101H = ready_Q101H;
+    assign if_ctrl.sel_next_pc_branch_target_Q102H = branch_taken_Q102H;
+
+    //----------------------------------------------------------
+    // Execute-stage control
+    //----------------------------------------------------------
+
+    assign exe_ctrl_Q102H.ready_Q102H = !pipe_hold;
+    assign exe_ctrl_Q102H.rs1_Q102H   = ctrl_Q102H.rs1;
+    assign exe_ctrl_Q102H.rs2_Q102H   = ctrl_Q102H.rs2;
+    assign exe_ctrl_Q102H.rd_Q103H    = ctrl_Q103H.rd;
+    assign exe_ctrl_Q102H.rd_Q104H    = ctrl_Q104H.rd;
+
+    // A Q103H load result is not available yet, so it must never forward; the
+    // load-use stall covers that case instead.
+    assign exe_ctrl_Q102H.reg_write_en_Q103H =
+        ctrl_valid_Q103H && ctrl_Q103H.reg_write_en &&
+        (ctrl_Q103H.mem_cmd != MEM_CMD_READ);
+    assign exe_ctrl_Q102H.reg_write_en_Q104H =
+        ctrl_valid_Q104H && ctrl_Q104H.reg_write_en;
+
+    assign exe_ctrl_Q102H.sel_alu_in1_Q102H         = ctrl_Q102H.sel_alu_in1;
+    assign exe_ctrl_Q102H.sel_alu_in2_Q102H         = ctrl_Q102H.sel_alu_in2;
+    assign exe_ctrl_Q102H.alu_op_Q102H              = ctrl_Q102H.alu_op;
+    assign exe_ctrl_Q102H.branch_kind_Q102H         = ctrl_Q102H.branch_kind;
+    assign exe_ctrl_Q102H.is_jalr_Q102H             = ctrl_Q102H.pc_sel == PC_SEL_JUMP;
+    assign exe_ctrl_Q102H.csr_en_Q102H              = ctrl_Q102H.csr_en;
+    assign exe_ctrl_Q102H.csr_op_Q102H              = ctrl_Q102H.csr_op;
+    assign exe_ctrl_Q102H.csr_addr_Q102H            = ctrl_Q102H.csr_addr;
+    assign exe_ctrl_Q102H.csr_imm_en_Q102H          = ctrl_Q102H.csr_imm_en;
+    assign exe_ctrl_Q102H.csr_imm_Q102H             = ctrl_Q102H.csr_imm;
+    assign exe_ctrl_Q102H.illegal_instruction_Q102H = ctrl_Q102H.illegal_instruction;
+    assign exe_ctrl_Q102H.is_mret_Q102H             = ctrl_Q102H.is_mret;
+
+    //----------------------------------------------------------
+    // Memory-stage control
+    //----------------------------------------------------------
+
+    assign ma_ctrl_Q103H.ready_Q103H      = !pipe_hold;
+    assign ma_ctrl_Q103H.sel_wb_Q103H     = ctrl_Q103H.wb_sel;
+    assign ma_ctrl_Q103H.dmem_rd_en_Q103H =
+        ctrl_valid_Q103H && (ctrl_Q103H.mem_cmd == MEM_CMD_READ);
+    assign ma_ctrl_Q103H.dmem_wr_en_Q103H =
+        ctrl_valid_Q103H && (ctrl_Q103H.mem_cmd == MEM_CMD_WRITE);
+
+    // Byte-lane placement and load sign extension depend on the access address,
+    // which issue #14 owns together with `rv_ma` and the memory subsystem.
+    assign ma_ctrl_Q103H.dmem_byte_en_Q103H  = '0;
+    assign ma_ctrl_Q103H.dmem_sign_ext_Q103H = 1'b0;
+
+    //----------------------------------------------------------
+    // Writeback-stage control
+    //----------------------------------------------------------
+
+    assign wb_ctrl_Q104H.ready_Q104H        = !pipe_hold;
+    assign wb_ctrl_Q104H.sel_wb_Q104H       = ctrl_Q104H.wb_sel;
+    assign wb_ctrl_Q104H.rd_Q104H           = ctrl_Q104H.rd;
+    assign wb_ctrl_Q104H.reg_write_en_Q104H = retire_valid_Q104H && ctrl_Q104H.reg_write_en;
+    assign wb_ctrl_Q104H.retire_valid_Q104H = retire_valid_Q104H;
+
+    //----------------------------------------------------------
+    // Assertions
+    //----------------------------------------------------------
+
+    `FROG_ASSERT_KNOWN(rv_ctrl_branch_taken_known, clk, rst, branch_taken_Q102H)
+    `FROG_ASSERT_KNOWN(rv_ctrl_retire_valid_known, clk, rst, retire_valid_Q104H)
+
+    // A branch redirect and a load-use stall must not fight over the same slot.
+    `FROG_ASSERT_NEVER(rv_ctrl_no_redirect_during_stall, clk, rst,
+                       branch_taken_Q102H && load_use_hazard_Q102H)
+
+    // Debug hold must neither retire nor write architectural state.
+    `FROG_ASSERT_NEVER(rv_ctrl_no_retire_while_held, clk, rst,
+                       pipe_hold && retire_valid_Q104H)
+    `FROG_ASSERT_STABLE_WHEN(rv_ctrl_ctrl_stable_while_held, clk, rst,
+                             pipe_hold, ctrl_Q104H)
+
+    // A stalled Q102H slot must hold its control payload, not mutate it.
+    `FROG_ASSERT_STABLE_WHEN(rv_ctrl_ctrl_stable_while_stalled, clk, rst,
+                             load_use_hazard_Q102H, ctrl_Q102H)
 
 endmodule

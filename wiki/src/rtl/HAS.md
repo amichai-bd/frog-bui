@@ -117,6 +117,23 @@ operand reads, immediate construction, ALU result staging, register writeback,
 and early `t_retire` events. Full stall/flush/hazard, CSR, trap, memory, and
 final branch redirect behavior remain with the follow-up CPU issues.
 
+## Issue #13 Control And Writeback
+
+Issue #13 makes the pipeline execute real control flow. `rv_ctrl` grows from a
+combinational decoder into the single control module that also pipelines the
+control record from `_Q101H` to `_Q104H` and owns branch redirect, flush, the
+stall framework, debug hold, and commit qualification. A new `rv_wb` module owns
+writeback selection, x0 suppression, and the committed retire record.
+
+Two structural rules follow from that split:
+
+| Rule | Consequence |
+| --- | --- |
+| Control decides, datapath computes | `rv_cpu` holds no control flops and derives no valid/stall/flush/redirect term; it routes `t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, and `t_wb_ctrl` to the owning stage. |
+| Read-after-write is covered by distance | `rv_exe` forwards from `_Q103H` and `_Q104H`; `rv_regfile` bypasses the `_Q104H` write into the same-cycle `_Q101H` read. Together they cover every distance the pipeline can create, so no software NOP padding is required. |
+
+Memory subsystem, CSR, trap, and full RV32I coverage remain with issues #14-#15.
+
 ## Issue #11 Package Expansion
 
 The package now has enough early shared vocabulary for later modules to avoid

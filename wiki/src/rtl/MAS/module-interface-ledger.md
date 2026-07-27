@@ -28,21 +28,20 @@ aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rv_cpu` | `wiki/src/rtl/MAS/MAS_rv_cpu.md` | #12 | baseline-implemented | Scalar clock/reset/debug plus typed memory and retire records. | #13-#14 | CPU integration boundary and early retire/trace source. |
-| `rv_ctrl` | `wiki/src/rtl/MAS/MAS_cpu_control.md` | #11 | contract-defined | Package-owned control records and valid/stall/flush/kill flow. | #13 | Pipeline steering, hazards, flushes, and debug hold. |
-| `rv_ctrl` | `wiki/src/rtl/MAS/MAS_cpu_control.md` | #12 | baseline-implemented | Instruction input to `t_ctrl`/valid decode output. | #13/#15 | Baseline ALU/LUI/AUIPC/branch classification and control-record construction. |
-| `rv_csr` | `wiki/src/rtl/MAS/MAS_rv_csr.md` | #11 | planned | `t_csr_req`, `t_csr_trap_req`, retire input, and `t_csr_resp`. | #13/#15 | Machine CSR state, trap/redirect response, and retire counters. |
+| `rv_cpu` | `wiki/src/rtl/MAS/MAS_rv_cpu.md` | #12 | baseline-implemented | Scalar clock/reset/debug plus typed memory and retire records. | #14 | CPU integration boundary and retire/trace source. |
+| `rv_ctrl` | `wiki/src/rtl/MAS/MAS_cpu_control.md` | #13 | implemented | Instruction/branch-feedback input to `t_ctrl`, `t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, and `t_wb_ctrl` outputs. | #14/#15 | One module owning both instruction classification and pipeline steering, hazards, flush, debug hold, and retire qualification. |
+| `rv_csr` | `wiki/src/rtl/MAS/MAS_rv_csr.md` | #11 | planned | `t_csr_req`, `t_csr_trap_req`, retire input, and `t_csr_resp`. | #15 | Machine CSR state, trap/redirect response, and retire counters. |
 
 ## CPU Datapath
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rv_if` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | baseline-implemented | `t_if_ctrl`, branch target, IMEM request/result, PC/instruction payloads. | #13 | Sequential fetch PC, instruction observation, and branch-target fetch tracking. |
-| `rv_dec` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | baseline-implemented | `t_ctrl`, `t_wb2rf_req`, PC/instruction input, operands/immediate output. | #13/#15 | Register-file read and immediate construction. |
-| `rv_regfile` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | baseline-implemented | Two read addresses, `t_wb2rf_req`, and two read data outputs. | #13/#15 | Register storage with x0 suppression for baseline ALU writeback. |
-| `rv_exe` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | baseline-implemented | `t_exe_ctrl`, operand payloads, CSR response, branch/ALU/store outputs. | #13/#15 | ALU, branch decision, CSR write data, and execute result. |
-| `rv_ma` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #11 | contract-defined | `t_ma_ctrl`, memory request record, pre-writeback data. | #14/#15 | Memory-access request construction and pre-writeback data. |
-| `rv_wb` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #11 | contract-defined | `t_wb_ctrl`, final writeback request, `t_retire`, retire valid. | #13/#17 | Register writeback and committed retire record. |
+| `rv_if` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_if_ctrl`, branch target, IMEM request/result, PC/instruction payloads. | #14 | Fetch PC, branch redirect consumption, and instruction observation. |
+| `rv_dec` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_ctrl`, `ready_Q101H`, `t_wb2rf_req`, PC/instruction input, operands/immediate output. | #15 | Register-file read and immediate construction. |
+| `rv_regfile` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | Two read addresses, `t_wb2rf_req`, and two read data outputs. | none | Register storage, x0 suppression, and Q104H-to-Q101H write-to-read bypass. |
+| `rv_exe` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_exe_ctrl`, operand payloads, Q103H/Q104H forwarding data, CSR response, branch/ALU/store outputs. | #15 | Operand forwarding, ALU, branch decision, CSR write data, and execute result. |
+| `rv_ma` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #11 | contract-defined | `t_ma_ctrl`, memory request record, pre-writeback data. | #14/#15 | Memory-access request construction and pre-writeback data; `rv_cpu` stages the Q103H-to-Q104H payload until then. |
+| `rv_wb` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #13 | implemented | `t_wb_ctrl`, final writeback request, `t_retire`, retire valid. | #14/#15 | Writeback selection, x0 suppression, and committed retire record. |
 
 ## Memory Subsystem
 

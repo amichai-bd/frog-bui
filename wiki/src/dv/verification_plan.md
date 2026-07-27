@@ -54,6 +54,40 @@ contract and early datapath observability through `-rtl_compile`; issues
 #13-#18 add full control qualification, simulation backends, reference-model
 comparison, scoreboarding, and regression manifests.
 
+## Issue #13 Control Acceptance
+
+`src/dv/rv_cpu/smoke/control-policy.dv.json` declares the directed control cases
+that must hold once a committed testbench environment exists. Each case names the
+observable behavior rather than private pipeline timing:
+
+| Case | Accepted Behavior |
+| --- | --- |
+| `alu-writeback` | One retire event per committed ALU instruction with the expected PC, destination register, and data. |
+| `raw-forward-q103h` | A consumer one instruction behind its producer sees the forwarded Q103H result. |
+| `raw-forward-q104h` | A consumer two instructions behind its producer sees the forwarded Q104H writeback value. |
+| `raw-regfile-bypass` | A consumer three instructions behind its producer sees the Q104H write bypassed into its Q101H read. |
+| `branch-taken-redirect` | Fetch redirects to the branch target and the single wrong-path instruction neither writes a register nor retires. |
+| `branch-not-taken` | Sequential fetch is untouched and the fall-through instruction commits. |
+| `debug-hold` | No retire event while held, and the retire stream resumes with no lost or duplicated instruction. |
+| `x0-write-suppression` | A writeback targeting x0 never asserts the register-file write enable. |
+
+### Retire Stream Acceptance
+
+Retire validity is now stable enough for the future reference model:
+`retire_valid_Q104H` is asserted exactly once per committed instruction. Flushed,
+stalled, reset, and debug-held slots clear their valid bit upstream and never
+appear in the stream. Register-file writes cannot happen without a retire event,
+so the scoreboard can treat the retire stream as the complete architectural
+record of register state.
+
+### Simulator Assertion Gap
+
+`FROG_ASSERT*` properties compile under ModelSim ASE but are not evaluated
+(`vsim-8311`: SystemVerilog assertions are supported only in Questa). Until a
+licensed self-hosted simulator runs the DV rung, directed testbenches must check
+the same invariants procedurally instead of relying on the RTL assertions. Issue
+#16 owns making these cases executable in the committed testbench environment.
+
 Source-level RTL identifiers in DV descriptors and examples follow the
 authoritative convention in `wiki/src/rtl/BKM-RTL.md`. Architectural checking
 continues to prefer the public retire contract over private hierarchy names.

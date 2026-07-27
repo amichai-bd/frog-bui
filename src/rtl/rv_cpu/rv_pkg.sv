@@ -236,10 +236,12 @@ package rv_pkg;
         logic kill;
     } t_pipeline_flow;
 
+    // The branch target is computed by a dedicated execute-stage adder, not by the
+    // ALU, so the select names the value it actually steers into the fetch PC.
     typedef struct packed {
         logic ready_Q100H;
         logic ready_Q101H;
-        logic sel_next_pc_alu_out_Q102H;
+        logic sel_next_pc_branch_target_Q102H;
     } t_if_ctrl;
 
     typedef struct packed {
@@ -289,6 +291,7 @@ package rv_pkg;
     } t_exe_payload;
 
     typedef struct packed {
+        logic                    ready_Q102H;
         logic [RV_REG_IDX_W-1:0] rs1_Q102H;
         logic [RV_REG_IDX_W-1:0] rs2_Q102H;
         logic [RV_REG_IDX_W-1:0] rd_Q103H;
@@ -446,10 +449,14 @@ package rv_pkg;
         logic       error_seen;
     } t_mmio_ps2_status;
 
+    // Control owns commit qualification; `rv_wb` consumes `retire_valid_Q104H`
+    // rather than re-deriving whether the writeback payload is architectural.
     typedef struct packed {
+        logic                    ready_Q104H;
         t_wb_sel                 sel_wb_Q104H;
         logic                    reg_write_en_Q104H;
         logic [RV_REG_IDX_W-1:0] rd_Q104H;
+        logic                    retire_valid_Q104H;
     } t_wb_ctrl;
 
     typedef struct packed {

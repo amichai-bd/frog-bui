@@ -19,32 +19,82 @@ issues stall/flush/kill decisions, and qualifies the final retire event.
 
 ## Module Contracts
 
+`rv_ctrl` is one module that owns both instruction classification and pipeline
+steering. Issue #12 implemented the decode half; issue #13 added the steering
+half to the same module rather than introducing a second control module.
+
 | Module | Interface | Expected Behavior | Flops And State | Assertions | Package Dependencies | DV Hooks | Known Deferrals |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `rv_ctrl` | Consumes `instruction_valid_Q101H` and `instruction_Q101H`; emits `t_ctrl ctrl_Q101H` and `ctrl_valid_Q101H`. | Decodes opcode/funct fields into ALU, branch, memory, CSR, writeback, source-use, and illegal-instruction controls. | Combinational in the baseline; no ordinary flops expected. | Known instruction input when valid; illegal encodings classified rather than X-propagated. | `t_opcode`, `t_decode_class`, `t_ctrl`, `t_imm_sel`, `t_alu_op`, `t_branch_kind`, `t_mem_cmd`, `t_wb_sel`, `t_csr_op`. | Negative decode tests and scoreboard-visible illegal instruction trace. | Full RV32I decode coverage in issues #13 and #15. |
-| `rv_ctrl` | Consumes debug request, decode inputs, branch/CSR redirect feedback; emits `t_if_ctrl`, `t_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, `t_wb_ctrl`, valid signals, and debug ack. | Owns valid/stall/flush/kill propagation, branch/jump redirect, trap redirect, debug hold, and retire qualification. | Stage-valid, stall, flush, and debug-hold state use `DFF_RST` or `DFF_RST_EN`; direct `always_ff` is not expected. | Onehot/known PC select, no retire while killed, stable control while stalled, branch/trap redirect mutual exclusion. | `t_pipeline_flow`, `t_if_ctrl`, `t_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, `t_wb_ctrl`, `t_pc_sel`. | Exposes control decisions that make retire-valid deterministic for the retirement tracker. | Detailed hazard matrix and bypass/stall policy in issue #13. |
+| `rv_ctrl` | Consumes `clk`, `rst`, `debug_halt_req`, `instruction_valid_Q101H`, `instruction_Q101H`, and `branch_cond_met_Q102H`; emits `t_ctrl ctrl_Q101H`, `ctrl_valid_Q101H`, `ready_Q101H`, `t_if_ctrl if_ctrl`, `t_exe_ctrl exe_ctrl_Q102H`, `t_ma_ctrl ma_ctrl_Q103H`, `t_wb_ctrl wb_ctrl_Q104H`, and `debug_halt_ack`. | Decodes opcode/funct fields into ALU, branch, memory, CSR, writeback, source-use, and illegal-instruction controls, then pipelines that record from Q101H to Q104H while owning branch redirect, flush, load-use stall, debug hold, and retire qualification. | `ctrl_Q102H`/`ctrl_Q103H`/`ctrl_Q104H` and their valid bits use `DFF_RST_EN`; no direct `always_ff`. | `rv_ctrl_branch_taken_known`, `rv_ctrl_retire_valid_known`, `rv_ctrl_no_redirect_during_stall`, `rv_ctrl_no_retire_while_held`, `rv_ctrl_ctrl_stable_while_held`, `rv_ctrl_ctrl_stable_while_stalled`. | `t_opcode`, `t_decode_class`, `t_ctrl`, `t_imm_sel`, `t_alu_op`, `t_branch_kind`, `t_mem_cmd`, `t_wb_sel`, `t_pc_sel`, `t_csr_op`, `t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, `t_wb_ctrl`. | Publishes the decisions that make `retire_valid_Q104H` deterministic, plus negative decode and illegal-instruction trace. | Full RV32I decode coverage in issue #15; trap/CSR redirect and `mem_width` byte-lane control in issues #14-#15. |
 
 ## Valid, Stall, Flush, And Kill Policy
 
 | Condition | Control Contract |
 | --- | --- |
 | Reset | Clears all valid bits and suppresses retire. |
-| Debug hold | Acknowledges halt after the pipeline is held or drained; no new retire events while held. |
-| Stall | Holds the affected stage's payload and control stable; must not duplicate retire events. |
+| Debug hold | Freezes every stage rather than draining, so no in-flight instruction is lost on halt or replayed on release; `debug_halt_ack` asserts in the same cycle as the request and no retire event is published while held. |
+| Stall | Holds the affected stage's payload and control stable and sends a bubble to the younger stage; must not duplicate retire events. |
 | Flush/kill | Clears younger speculative valid bits after branch, jump, trap, or debug reset. |
 | Trap | The faulting instruction may retire as a trap event only if the CSR contract marks it architecturally committed. |
+
+## Redirect And Hazard Contract
+
+`rv_if` presents Q100H and Q101H in the same cycle, so a branch resolved in
+Q102H leaves exactly one wrong-path instruction in Q101H:
+
+| Decision | Equation | Consumer |
+| --- | --- | --- |
+| `branch_taken_Q102H` | Valid Q102H payload that is a taken branch or a jump, and not currently stalled. | `if_ctrl.sel_next_pc_branch_target_Q102H` selects `branch_target_Q102H` in `rv_if`. |
+| `flush_Q101H` | Equals `branch_taken_Q102H`. | Clears the Q102H valid bit so the wrong-path instruction never writes a register or retires. |
+| `load_use_hazard_Q102H` | A valid Q103H load writing a non-`x0` register that a Q102H consumer reads through `uses_rs1`/`uses_rs2`. | Holds Q101H/Q102H and inserts a Q103H bubble. |
+
+A stalled branch is still reading a pending load result, so its condition is not
+trustworthy yet. `branch_taken_Q102H` is therefore suppressed while
+`load_use_hazard_Q102H` is asserted and the redirect happens on the replayed
+Q102H cycle. `load_use_hazard_Q102H` stays low until issue #14 decodes loads and
+drives `mem_cmd`.
+
+## Forwarding And Bypass Ownership
+
+Because operands are read in Q101H and written back in Q104H, a producer one,
+two, or three instructions ahead of its consumer is not yet visible in the
+register file. Coverage is split by distance:
+
+| Producer Distance | Producer Location When Consumer Is In Q102H | Owning Module |
+| --- | --- | --- |
+| 1 | Q103H | `rv_exe` forwards `wb_data_Q103H`. |
+| 2 | Q104H | `rv_exe` forwards `wb_data_Q104H`. |
+| 3 | Already retired, write not yet landed | `rv_regfile` bypasses the Q104H write into the Q101H read. |
+| 4 or more | Written to the register file | Plain register read. |
+
+Control supplies the comparison inputs through `t_exe_ctrl`
+(`rs1_Q102H`, `rs2_Q102H`, `rd_Q103H`, `rd_Q104H`, `reg_write_en_Q103H`,
+`reg_write_en_Q104H`). `reg_write_en_Q103H` excludes loads because a Q103H load
+has no result to forward; the load-use stall covers that case instead.
 
 ## Commit Qualification Contract
 
 `retire_valid_Q104H` is true only when the writeback-stage payload is valid,
 not killed, not reset, not debug-held, and represents an architectural commit or
-architectural trap. The final qualification is owned by control and consumed by
-`rv_wb`/`rv_cpu`.
+architectural trap. The final qualification is owned by control, carried in
+`t_wb_ctrl.retire_valid_Q104H`, and consumed by `rv_wb`. `rv_wb` does not
+re-derive it.
 
-## Issue #12 Decode Slice
+## Issue #13 Control Slice
 
-Issue #12 implements `rv_ctrl.sv` as an early combinational decoder for
-ALU, LUI, AUIPC, and branch-class instructions. It creates package-owned
-`t_ctrl` records and marks unsupported opcodes as illegal. The broader control
-module, hazard handling, stall/flush equations, branch redirect, trap behavior,
-and final retire qualification remain deferred to issue #13.
+Issue #13 gave `rv_ctrl` the Q101H-to-Q104H control pipeline, branch redirect,
+flush, stall framework, debug-hold freeze, per-stage `ready` outputs, and commit
+qualification. `rv_cpu` no longer holds loose control flops or expands the
+execute-stage control record by hand.
+
+Two contract corrections landed with it:
+
+- `t_if_ctrl.sel_next_pc_alu_out_Q102H` became
+  `sel_next_pc_branch_target_Q102H`, because the value it steers comes from the
+  dedicated branch adder in `rv_exe`, not from the ALU.
+- `rv_if` no longer advances the PC before the first fetch is marked valid. The
+  previous behavior issued the instruction at `RV_RESET_PC` as invalid and then
+  moved past it, so that instruction never retired.
+
+Full RV32I decode coverage stays in issue #15, and the memory-stage byte-lane and
+sign-extension controls stay in issue #14.

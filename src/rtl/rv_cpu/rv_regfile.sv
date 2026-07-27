@@ -3,6 +3,7 @@
 // 1. Store the architectural integer registers.
 // 2. Keep x0 hardwired to zero.
 // 3. Provide two asynchronous read ports and one writeback port.
+// 4. Bypass the in-flight Q104H write into the same-cycle Q101H reads.
 //----------------------------------------------------------
 
 `include "../common/macros.svh"
@@ -29,6 +30,11 @@ module rv_regfile
     logic [RV_XLEN-1:0] rf[RV_REG_COUNT];
     logic [RV_XLEN-1:0] next_rf_Q104H[RV_REG_COUNT];
     logic               rf_write_en_Q104H;
+
+    logic [RV_XLEN-1:0] rf_rs1_data_Q101H;
+    logic [RV_XLEN-1:0] rf_rs2_data_Q101H;
+    logic               bypass_rs1_Q101H;
+    logic               bypass_rs2_Q101H;
 
     //----------------------------------------------------------
     // Register file write
@@ -62,8 +68,18 @@ module rv_regfile
     //----------------------------------------------------------
 
     // Reads from x0 are hardwired to zero, independent of stored state.
-    assign rs1_data_Q101H = (rs1_addr_Q101H == RV_REG_ZERO) ? '0 : rf[rs1_addr_Q101H];
-    assign rs2_data_Q101H = (rs2_addr_Q101H == RV_REG_ZERO) ? '0 : rf[rs2_addr_Q101H];
+    assign rf_rs1_data_Q101H = (rs1_addr_Q101H == RV_REG_ZERO) ? '0 : rf[rs1_addr_Q101H];
+    assign rf_rs2_data_Q101H = (rs2_addr_Q101H == RV_REG_ZERO) ? '0 : rf[rs2_addr_Q101H];
+
+    // The Q104H write lands at the end of this cycle, so a same-cycle Q101H read
+    // of the same register would otherwise see the stale value. This bypass
+    // covers the producer three instructions ahead of the consumer; closer
+    // producers are covered by execute-stage forwarding in `rv_exe`.
+    assign bypass_rs1_Q101H = rf_write_en_Q104H && (wb2rf_req_Q104H.rd_Q104H == rs1_addr_Q101H);
+    assign bypass_rs2_Q101H = rf_write_en_Q104H && (wb2rf_req_Q104H.rd_Q104H == rs2_addr_Q101H);
+
+    assign rs1_data_Q101H = bypass_rs1_Q101H ? wb2rf_req_Q104H.wb_data_Q104H : rf_rs1_data_Q101H;
+    assign rs2_data_Q101H = bypass_rs2_Q101H ? wb2rf_req_Q104H.wb_data_Q104H : rf_rs2_data_Q101H;
 
     //----------------------------------------------------------
     // Pipeline registers
@@ -78,5 +94,9 @@ module rv_regfile
     `FROG_ASSERT_KNOWN(regfile_rs1_addr_known, clk, rst, rs1_addr_Q101H)
     `FROG_ASSERT_KNOWN(regfile_rs2_addr_known, clk, rst, rs2_addr_Q101H)
     `FROG_ASSERT(regfile_x0_zero, clk, rst, rf[RV_REG_ZERO] == '0)
+    `FROG_ASSERT_NEVER(regfile_no_x0_bypass, clk, rst,
+                       bypass_rs1_Q101H && (rs1_addr_Q101H == RV_REG_ZERO))
+    `FROG_ASSERT_NEVER(regfile_no_x0_bypass_rs2, clk, rst,
+                       bypass_rs2_Q101H && (rs2_addr_Q101H == RV_REG_ZERO))
 
 endmodule

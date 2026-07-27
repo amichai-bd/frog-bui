@@ -61,10 +61,28 @@ Read before editing covered paths:
 10. `wiki/src/rtl/MAS/module-interface-ledger.md` is the live module ownership,
     implementation status, and follow-up issue map for the clean rebuild. Use it
     with the owning HAS/MAS for every module contract.
-11. For the CPU datapath baseline, keep `rv_if`, `rv_ctrl`, `rv_regfile`,
-    `rv_dec`, `rv_exe`, and `rv_cpu` aligned as one observable flow: package-owned
+11. For the CPU datapath, keep `rv_if`, `rv_ctrl`, `rv_regfile`, `rv_dec`,
+    `rv_exe`, `rv_wb`, and `rv_cpu` aligned as one observable flow: package-owned
     control records enter decode, register writeback returns through
     `t_wb2rf_req`, and committed observation leaves through `t_retire`.
+12. `rv_ctrl` is the single CPU control module. It owns instruction
+    classification *and* pipeline steering: the `_Q101H`-to-`_Q104H` control
+    pipeline, branch redirect, flush, stall, debug hold, and
+    `retire_valid_Q104H`. Do not add a second control module or re-derive any of
+    those terms in `rv_cpu` or a datapath module.
+13. Datapath modules take their stage advance enable from control
+    (`t_if_ctrl.ready_Q100H`/`ready_Q101H`, `rv_dec`'s `ready_Q101H`,
+    `t_exe_ctrl.ready_Q102H`, `t_ma_ctrl.ready_Q103H`,
+    `t_wb_ctrl.ready_Q104H`) and gate their payload flops with `DFF_RST_EN`.
+14. Read-after-write coverage is split by producer distance and must stay
+    complete: `rv_exe` forwards from `_Q103H` and `_Q104H`, and `rv_regfile`
+    bypasses the `_Q104H` write into the same-cycle `_Q101H` read. When a new
+    result source is added, forward it from the *final* selected writeback value,
+    not from an intermediate stage result.
+15. Qualify an assertion whose property is only meaningful for some instruction
+    classes. ModelSim ASE compiles but does not evaluate `FROG_ASSERT*`, so a
+    passing local run is not assertion evidence; mirror the invariant in the
+    directed testbench when it matters.
 
 ## Conflict Handling
 
