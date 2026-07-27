@@ -38,7 +38,7 @@ aligned with the MAS files and implementation.
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | `rv_if` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | baseline-implemented | `t_if_ctrl`, branch target, IMEM request/result, PC/instruction payloads. | #13 | Sequential fetch PC, instruction observation, and branch-target fetch tracking. |
-| `rv_decode` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | baseline-implemented | `t_decode_ctrl`, `t_wb2rf_req`, PC/instruction input, operands/immediate output. | #13/#15 | Register-file read and immediate construction. |
+| `rv_decode` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | baseline-implemented | `t_ctrl`, `t_wb2rf_req`, PC/instruction input, operands/immediate output. | #13/#15 | Register-file read and immediate construction. |
 | `rv_regfile` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | baseline-implemented | Two read addresses, `t_wb2rf_req`, and two read data outputs. | #13/#15 | Register storage with x0 suppression for baseline ALU writeback. |
 | `rv_exe` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | baseline-implemented | `t_exe_ctrl`, operand payloads, CSR response, branch/ALU/store outputs. | #13/#15 | ALU, branch decision, CSR write data, and execute result. |
 | `rv_ma` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #11 | contract-defined | `t_ma_ctrl`, memory request record, pre-writeback data. | #14/#15 | Memory-access request construction and pre-writeback data. |

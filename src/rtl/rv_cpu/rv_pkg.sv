@@ -276,12 +276,12 @@ package rv_pkg;
         logic [4:0]              csr_imm;
         logic                    illegal_instruction;
         logic                    is_mret;
-    } t_decode_ctrl;
+    } t_ctrl;
 
-    typedef t_decode_ctrl t_ctrl;
+    typedef t_ctrl t_decode_ctrl;
 
     typedef struct packed {
-        t_decode_ctrl            ctrl_Q102H;
+        t_ctrl                   ctrl_Q102H;
         logic [RV_ADDR_W-1:0]    pc_Q102H;
         logic [RV_INSN_W-1:0]    instruction_Q102H;
         logic [RV_XLEN-1:0]      rs1_data_Q102H;
@@ -371,7 +371,7 @@ package rv_pkg;
 
     typedef struct packed {
         logic                    reg_write_en_Q104H;
-        logic [RV_REG_IDX_W-1:0] reg_dst_Q104H;
+        logic [RV_REG_IDX_W-1:0] rd_Q104H;
         logic [RV_XLEN-1:0]      wb_data_Q104H;
     } t_wb2rf_req;
 
@@ -451,7 +451,7 @@ package rv_pkg;
     typedef struct packed {
         t_wb_sel                 sel_wb_Q104H;
         logic                    reg_write_en_Q104H;
-        logic [RV_REG_IDX_W-1:0] reg_dst_Q104H;
+        logic [RV_REG_IDX_W-1:0] rd_Q104H;
     } t_wb_ctrl;
 
     typedef struct packed {

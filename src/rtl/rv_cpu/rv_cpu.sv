@@ -202,7 +202,7 @@ module rv_cpu
 
     assign wb2rf_req_Q104H.reg_write_en_Q104H =
         ctrl_valid_Q104H && reg_write_en_Q104H && !debug_halt_req;
-    assign wb2rf_req_Q104H.reg_dst_Q104H = rd_Q104H;
+    assign wb2rf_req_Q104H.rd_Q104H       = rd_Q104H;
     assign wb2rf_req_Q104H.wb_data_Q104H = alu_out_Q104H;
 
     //----------------------------------------------------------
@@ -213,7 +213,7 @@ module rv_cpu
     assign retire_Q104H.pc          = pc_Q104H;
     assign retire_Q104H.instruction = instruction_Q104H;
     assign retire_Q104H.rf_write_en = wb2rf_req_Q104H.reg_write_en_Q104H;
-    assign retire_Q104H.rf_rd       = wb2rf_req_Q104H.reg_dst_Q104H;
+    assign retire_Q104H.rf_rd       = wb2rf_req_Q104H.rd_Q104H;
     assign retire_Q104H.rf_data     = wb2rf_req_Q104H.wb_data_Q104H;
     assign retire_Q104H.mem_valid   = 1'b0;
     assign retire_Q104H.mem_write   = 1'b0;

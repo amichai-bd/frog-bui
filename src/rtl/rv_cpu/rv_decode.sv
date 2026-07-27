@@ -12,7 +12,7 @@ module rv_decode
 (
     input  logic                 clk,
     input  logic                 rst,
-    input  t_decode_ctrl         ctrl,
+    input  t_ctrl                ctrl,
     input  logic [RV_ADDR_W-1:0] pc_Q101H,
     input  logic [RV_INSN_W-1:0] instruction_Q101H,
     input  t_wb2rf_req           wb2rf_req_Q104H,

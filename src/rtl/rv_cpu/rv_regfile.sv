@@ -37,7 +37,7 @@ module rv_regfile
     // x0 ignores writes, so only x1-x31 can update from writeback.
     assign rf_write_en_Q104H =
         wb2rf_req_Q104H.reg_write_en_Q104H &&
-        (wb2rf_req_Q104H.reg_dst_Q104H != RV_REG_ZERO);
+        (wb2rf_req_Q104H.rd_Q104H != RV_REG_ZERO);
 
     genvar reg_idx;
     generate
@@ -49,7 +49,7 @@ module rv_regfile
                 assign next_rf_Q104H[reg_idx] = '0;
             end else begin : gen_writable_reg
                 assign rf_entry_write_en_Q104H =
-                    rf_write_en_Q104H && (wb2rf_req_Q104H.reg_dst_Q104H == REG_ADDR);
+                    rf_write_en_Q104H && (wb2rf_req_Q104H.rd_Q104H == REG_ADDR);
 
                 assign next_rf_Q104H[reg_idx] =
                     rf_entry_write_en_Q104H ? wb2rf_req_Q104H.wb_data_Q104H : rf[reg_idx];

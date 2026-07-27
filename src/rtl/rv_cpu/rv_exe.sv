@@ -44,7 +44,7 @@ module rv_exe
 
     logic [RV_XLEN-1:0]   alu_in1_Q102H;
     logic [RV_XLEN-1:0]   alu_in2_Q102H;
-    logic [RV_XLEN-1:0]   alu_result_Q102H;
+    logic [RV_XLEN-1:0]   alu_out_Q102H;
     logic [RV_ADDR_W-1:0] pc_plus4_Q102H;
     logic [RV_XLEN-1:0]   csr_imm_data_Q102H;
 
@@ -52,26 +52,26 @@ module rv_exe
     // ALU helper functions
     //----------------------------------------------------------
 
-    function automatic logic [RV_XLEN-1:0] alu_result_from_op(
+    function automatic logic [RV_XLEN-1:0] alu_out_from_op(
         input t_alu_op              alu_op,
         input logic [RV_XLEN-1:0]   alu_in1,
         input logic [RV_XLEN-1:0]   alu_in2
     );
         unique case (alu_op)
-            ALU_ADD:    alu_result_from_op = alu_in1 + alu_in2;
-            ALU_SUB:    alu_result_from_op = alu_in1 - alu_in2;
-            ALU_SLL:    alu_result_from_op = alu_in1 << alu_in2[4:0];
-            ALU_SLT:    alu_result_from_op =
+            ALU_ADD:    alu_out_from_op = alu_in1 + alu_in2;
+            ALU_SUB:    alu_out_from_op = alu_in1 - alu_in2;
+            ALU_SLL:    alu_out_from_op = alu_in1 << alu_in2[4:0];
+            ALU_SLT:    alu_out_from_op =
                 ($signed(alu_in1) < $signed(alu_in2)) ? ALU_TRUE_VALUE : '0;
-            ALU_SLTU:   alu_result_from_op = (alu_in1 < alu_in2) ? ALU_TRUE_VALUE : '0;
-            ALU_XOR:    alu_result_from_op = alu_in1 ^ alu_in2;
-            ALU_SRL:    alu_result_from_op = alu_in1 >> alu_in2[4:0];
-            ALU_SRA:    alu_result_from_op = $signed(alu_in1) >>> alu_in2[4:0];
-            ALU_OR:     alu_result_from_op = alu_in1 | alu_in2;
-            ALU_AND:    alu_result_from_op = alu_in1 & alu_in2;
-            ALU_PASS_A: alu_result_from_op = alu_in1;
-            ALU_PASS_B: alu_result_from_op = alu_in2;
-            default:    alu_result_from_op = alu_in1 + alu_in2;
+            ALU_SLTU:   alu_out_from_op = (alu_in1 < alu_in2) ? ALU_TRUE_VALUE : '0;
+            ALU_XOR:    alu_out_from_op = alu_in1 ^ alu_in2;
+            ALU_SRL:    alu_out_from_op = alu_in1 >> alu_in2[4:0];
+            ALU_SRA:    alu_out_from_op = $signed(alu_in1) >>> alu_in2[4:0];
+            ALU_OR:     alu_out_from_op = alu_in1 | alu_in2;
+            ALU_AND:    alu_out_from_op = alu_in1 & alu_in2;
+            ALU_PASS_A: alu_out_from_op = alu_in1;
+            ALU_PASS_B: alu_out_from_op = alu_in2;
+            default:    alu_out_from_op = alu_in1 + alu_in2;
         endcase
     endfunction
 
@@ -112,7 +112,7 @@ module rv_exe
                            (ctrl.sel_alu_in2_Q102H == ALU_SEL_ZERO) ? '0 :
                                                                        reg_data2_Q102H;
 
-    assign alu_result_Q102H = alu_result_from_op(
+    assign alu_out_Q102H = alu_out_from_op(
         ctrl.alu_op_Q102H,
         alu_in1_Q102H,
         alu_in2_Q102H
@@ -142,7 +142,7 @@ module rv_exe
     `DFF_RST(pc_Q103H, pc_Q102H, clk, rst)
     `DFF_RST(instruction_Q103H, instruction_Q102H, clk, rst)
     `DFF_RST(pc_plus4_Q103H, pc_plus4_Q102H, clk, rst)
-    `DFF_RST(alu_out_Q103H, alu_result_Q102H, clk, rst)
+    `DFF_RST(alu_out_Q103H, alu_out_Q102H, clk, rst)
     `DFF_RST(csr_rd_data_Q103H, csr_resp_Q102H.rd_data, clk, rst)
     `DFF_RST(dmem_wr_data_Q103H, reg_data2_Q102H, clk, rst)
 
@@ -151,7 +151,7 @@ module rv_exe
     //----------------------------------------------------------
 
     `FROG_ASSERT_KNOWN(exe_alu_op_known, clk, rst, ctrl.alu_op_Q102H)
-    `FROG_ASSERT_KNOWN(exe_alu_result_known, clk, rst, alu_result_Q102H)
+    `FROG_ASSERT_KNOWN(exe_alu_out_known, clk, rst, alu_out_Q102H)
     `FROG_ASSERT(exe_branch_target_aligned, clk, rst, branch_target_Q102H[1:0] == 2'b00)
 
 endmodule
