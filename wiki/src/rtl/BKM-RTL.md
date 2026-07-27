@@ -137,6 +137,9 @@ module's typed control input when there is only one. Use role-qualified names
 such as `if_ctrl`, `exe_ctrl_Q102H`, or `csr_resp_Q102H` when ownership or stage
 would otherwise be ambiguous.
 
+The baseline decode/control record uses `t_ctrl`. The existing `t_decode_ctrl`
+typedef is a compatibility alias, not a second preferred spelling.
+
 ### Pipeline Timing Suffixes
 
 | Suffix | Exact Meaning |
