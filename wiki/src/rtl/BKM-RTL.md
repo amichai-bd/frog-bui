@@ -100,6 +100,35 @@ existing stage names instead of inventing new suffixes keeps timing and
 ownership obvious. Static configuration, reset, clock, and asynchronous external
 pins are unstaged and do not take a stage suffix.
 
+### Same-Stage Next-State Naming
+
+When registered state and the combinational value feeding it are meaningful in
+the same pipeline stage, keep the stage suffix on both names and insert `_next`
+immediately before it:
+
+```systemverilog
+logic [RV_ADDR_W-1:0] pc_Q100H;
+logic [RV_ADDR_W-1:0] pc_next_Q100H;
+
+`DFF(pc_Q100H, pc_next_Q100H, clk)
+```
+
+The canonical form is `signal_name_next_QXXXH`. `_QXXXH` identifies the stage
+where the value is meaningful; `_next` identifies the combinational next-state
+role. This applies consistently to plain, reset, enable, stall, and
+flush-controlled state, for example:
+
+```systemverilog
+`DFF_RST_VAL(pc_Q100H, pc_next_Q100H, clk, rst, RV_RESET_PC)
+`DFF_RST_EN(valid_Q101H, valid_next_Q101H, clk, advance_Q101H, rst, 1'b0)
+```
+
+Do not encode the next-state role with the letter `D`. Names such as
+`pc_D100H`, `signal_DXXXH`, `signal_D`, and `signal_d` are prohibited. The `D`
+in the macro signature ``DFF(Q, D, CLK)`` is only a formal macro argument; it
+does not establish a legal RTL signal suffix. Do not introduce another timing
+suffix for combinational state.
+
 Typical staged payloads:
 
 - decode-stage instruction payloads use `_Q101H`
@@ -157,6 +186,7 @@ simulator tools use the static result.
 | `ifdef` logic inside normal RTL flow | Spreads build modes through implementation instead of centralizing policy. |
 | Untyped bundles | Loses intent that should be captured by packed structs/enums. |
 | Unstaged signal names | Makes pipeline timing and scoreboard/debug interpretation ambiguous. |
+| D-based next-state names | Confuses a macro formal argument with the stage convention; use `signal_name_next_QXXXH`. |
 
 ## Governed Paths
 
@@ -191,5 +221,5 @@ contracts.
 | Package ownership | New shared constants/types/functions are in `rv_pkg.sv` or another justified package. |
 | Macro use | Ordinary sequential state uses `macros.svh` macros. |
 | Assertions | Important protocol/range/control assumptions are checked through shared assertion macros. |
-| Naming | Stage suffixes and signal ownership are clear. |
+| Naming | Stage suffixes and signal ownership are clear; same-stage combinational next-state values use `signal_name_next_QXXXH` and never D-based forms. |
 | Spec alignment | HAS/MAS files evolve with RTL changes in the same workshop issue. |
