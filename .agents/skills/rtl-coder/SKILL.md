@@ -39,7 +39,7 @@ Read before editing covered paths:
    deliberate exception.
 3. Use the pipeline-stage suffixes (`_Q100H`..`_Q104H`) from the BKM; do not
    invent new timing suffixes. Name same-stage combinational next-state values
-   `signal_name_next_QXXXH`; D-based signal forms such as `_DXXXH`, `_D`, and
+   `next_signal_name_QXXXH`; D-based signal forms such as `_DXXXH`, `_D`, and
    `_d` are prohibited. `D` remains only a formal input argument in shared DFF
    macro definitions.
 4. Check protocol, range, X, onehot, and stability with the shared `FROG_ASSERT*`
@@ -58,7 +58,7 @@ Read before editing covered paths:
    control signals called out by the owning MAS.
 9. MAS entries must explicitly name the stage suffixes they own
    (`_Q100H`..`_Q104H`), which ordinary flops use `macros.svh`, which assertion
-   macros are expected, every same-stage `signal_name_next_QXXXH` value, and
+   macros are expected, every same-stage `next_signal_name_QXXXH` value, and
    every direct `always_ff` exception.
 
 ## Conflict Handling

@@ -26,9 +26,9 @@ value is valid, stalled, flushed, killed, or selected for redirect.
 | Writeback | `_Q104H` | `rv_ma`, `rv_wb` | Load data, writeback request, retire trace. |
 
 Registered datapath state uses the stage suffix directly, while a combinational
-value feeding state in the same stage inserts `_next` before that suffix. For
-example, fetch owns `pc_Q100H` and `pc_next_Q100H`; a decode valid flop may use
-`valid_Q101H` and `valid_next_Q101H`. D-based alternatives such as `pc_D100H`
+value feeding state in the same stage uses the `next_` prefix. For example,
+fetch owns `pc_Q100H` and `next_pc_Q100H`; a decode valid flop may use
+`valid_Q101H` and `next_valid_Q101H`. D-based alternatives such as `pc_D100H`
 are prohibited. Cross-stage transfers still use the source and destination
 stage names directly, such as ``DFF(signal_Q102H, signal_Q101H, clk)``.
 

@@ -39,7 +39,7 @@ it implicit in source code. For each module, identify:
 
 - registered outputs and internal registered state
 - the next-state value feeding each flop, named
-  `signal_name_next_QXXXH` when it is combinational state for that same stage
+  `next_signal_name_QXXXH` when it is combinational state for that same stage
 - reset value and reset domain
 - enable/stall/flush behavior
 - which macro pattern implements each ordinary flop
@@ -49,8 +49,8 @@ Reviewers should be able to read the MAS and know which state is expected to
 exist before reading the SystemVerilog implementation.
 
 MAS files must not specify D-based next-state names such as `signal_DXXXH`,
-`signal_D`, or `signal_d`. `_QXXXH` owns the pipeline-stage meaning and `_next`
-owns the combinational next-state meaning, as defined by
+`signal_D`, or `signal_d`. `_QXXXH` owns the pipeline-stage meaning and the
+`next_` prefix owns the combinational next-state meaning, as defined by
 `wiki/src/rtl/BKM-RTL.md`. The `D` formal parameter of a shared DFF macro does
 not create an exception to this signal naming rule.
 

@@ -82,7 +82,7 @@ pipeline suffixes.
 
 Registered state uses its stage name directly, such as `pc_Q100H`. A
 combinational next-state value feeding state in that same stage uses
-`signal_name_next_QXXXH`, such as `pc_next_Q100H`. The `_next` token describes
+`next_signal_name_QXXXH`, such as `next_pc_Q100H`. The `next_` prefix describes
 the value's role while `_QXXXH` continues to describe its pipeline stage.
 D-based forms such as `pc_D100H`, `signal_D`, and `signal_d` are not part of the
 architecture naming contract. The `D` formal argument in a `DFF` macro call is
