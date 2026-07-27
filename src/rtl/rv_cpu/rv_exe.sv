@@ -46,6 +46,7 @@ module rv_exe
     logic [RV_XLEN-1:0]   alu_in2_Q102H;
     logic [RV_XLEN-1:0]   alu_result_Q102H;
     logic [RV_ADDR_W-1:0] pc_plus4_Q102H;
+    logic [RV_XLEN-1:0]   csr_imm_data_Q102H;
 
     //----------------------------------------------------------
     // ALU helper functions
@@ -61,9 +62,11 @@ module rv_exe
             ALU_SUB:    alu_result_from_op = alu_in1 - alu_in2;
             ALU_SLL:    alu_result_from_op = alu_in1 << alu_in2[4:0];
             ALU_SLT:    alu_result_from_op =
-                ($signed(alu_in1) < $signed(alu_in2)) ? ALU_TRUE_VALUE : '0;
+                ($signed(alu_in1) < $signed(alu_in2)) ? ALU_TRUE_VALUE :
+                                                         '0;
             ALU_SLTU:   alu_result_from_op =
-                (alu_in1 < alu_in2) ? ALU_TRUE_VALUE : '0;
+                (alu_in1 < alu_in2) ? ALU_TRUE_VALUE :
+                                      '0;
             ALU_XOR:    alu_result_from_op = alu_in1 ^ alu_in2;
             ALU_SRL:    alu_result_from_op = alu_in1 >> alu_in2[4:0];
             ALU_SRA:    alu_result_from_op = $signed(alu_in1) >>> alu_in2[4:0];
@@ -132,9 +135,9 @@ module rv_exe
     assign pc_plus4_Q102H     = pc_Q102H + PC_INCREMENT;
 
     // CSR write data is prepared here; the CSR block itself is deferred.
-    assign csr_wr_data_Q102H = ctrl.csr_imm_en_Q102H
-        ? {{(RV_XLEN-5){1'b0}}, ctrl.csr_imm_Q102H}
-        : reg_data1_Q102H;
+    assign csr_imm_data_Q102H = {{(RV_XLEN-5){1'b0}}, ctrl.csr_imm_Q102H};
+    assign csr_wr_data_Q102H  = ctrl.csr_imm_en_Q102H ? csr_imm_data_Q102H :
+                                                           reg_data1_Q102H;
 
     //----------------------------------------------------------
     // Pipeline registers

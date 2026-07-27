@@ -1,7 +1,7 @@
 // Instruction fetch (Q100H stage)
 //----------------------------------------------------------
-// 1. Send the PC (program counter) to the instruction memory.
-// 2. Calculate the next PC for sequential fetch or branch redirect.
+// 1. Send the PC (program counter) to I_MEM (instruction memory).
+// 2. Calculate PC+4 and the next PC for sequential fetch or branch redirect.
 // 3. Present the fetched instruction and PC to decode (Q101H).
 //----------------------------------------------------------
 
@@ -43,23 +43,22 @@ module rv_if
     // Main combinational logic
     //----------------------------------------------------------
 
-    // Compute PC+4 for the normal sequential instruction stream.
+    // Compute pc_plus4 = current PC + 4 for instruction indexing.
     assign pc_plus4_Q100H = pc_Q100H + PC_INCREMENT;
 
-    // Branch/trap/debug redirects use the execute-stage target when selected.
-    assign selected_next_pc_Q100H = ctrl.sel_next_pc_alu_out_Q102H
-        ? branch_target_Q102H
-        : pc_plus4_Q100H;
+    // Mux to choose between PC+4 and the execute-stage branch target.
+    assign selected_next_pc_Q100H = ctrl.sel_next_pc_alu_out_Q102H ? branch_target_Q102H :
+                                                                       pc_plus4_Q100H;
 
     // Debug PC reset has priority; otherwise a held fetch keeps its current PC.
-    assign next_pc_Q100H = debug_pc_rst
-        ? RV_RESET_PC
-        : (ctrl.ready_Q100H ? selected_next_pc_Q100H : pc_Q100H);
+    assign next_pc_Q100H = debug_pc_rst     ? RV_RESET_PC :
+                           ctrl.ready_Q100H ? selected_next_pc_Q100H :
+                                              pc_Q100H;
 
     // The first valid fetch appears after reset/debug reset and a ready cycle.
-    assign next_valid_Q100H = debug_pc_rst
-        ? 1'b0
-        : (ctrl.ready_Q100H ? 1'b1 : valid_Q100H);
+    assign next_valid_Q100H = debug_pc_rst     ? 1'b0 :
+                              ctrl.ready_Q100H ? 1'b1 :
+                                                 valid_Q100H;
 
     // The memory interface uses word addresses while the PC is byte addressed.
     assign imem_word_addr_Q100H = pc_Q100H >> 2;

@@ -43,14 +43,16 @@ module rv_regfile
     generate
         for (reg_idx = 0; reg_idx < RV_REG_COUNT; reg_idx++) begin : gen_next_regs
             localparam logic [RV_REG_IDX_W-1:0] REG_ADDR = reg_idx;
+            logic write_this_reg_Q104H;
 
             if (reg_idx == 0) begin : gen_x0
                 assign next_regs_Q104H[reg_idx] = '0;
             end else begin : gen_writable_reg
-                assign next_regs_Q104H[reg_idx] =
-                    (write_valid_Q104H && (wb2rf_req_Q104H.reg_dst_Q104H == REG_ADDR))
-                        ? wb2rf_req_Q104H.data_Q104H
-                        : regs_Q[reg_idx];
+                assign write_this_reg_Q104H =
+                    write_valid_Q104H && (wb2rf_req_Q104H.reg_dst_Q104H == REG_ADDR);
+
+                assign next_regs_Q104H[reg_idx] = write_this_reg_Q104H ? wb2rf_req_Q104H.data_Q104H :
+                                                                         regs_Q[reg_idx];
             end
         end
     endgenerate
@@ -60,10 +62,10 @@ module rv_regfile
     //----------------------------------------------------------
 
     // Reads from x0 are hardwired to zero, independent of stored state.
-    assign rs1_data_Q101H =
-        (rs1_addr_Q101H == RV_REG_ZERO) ? '0 : regs_Q[rs1_addr_Q101H];
-    assign rs2_data_Q101H =
-        (rs2_addr_Q101H == RV_REG_ZERO) ? '0 : regs_Q[rs2_addr_Q101H];
+    assign rs1_data_Q101H = (rs1_addr_Q101H == RV_REG_ZERO) ? '0 :
+                                                                 regs_Q[rs1_addr_Q101H];
+    assign rs2_data_Q101H = (rs2_addr_Q101H == RV_REG_ZERO) ? '0 :
+                                                                 regs_Q[rs2_addr_Q101H];
 
     //----------------------------------------------------------
     // Pipeline registers
