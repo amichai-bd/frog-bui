@@ -38,7 +38,10 @@ Read before editing covered paths:
    `src/rtl/common/macros.svh` instead of ad hoc `always_ff`; document any
    deliberate exception.
 3. Use the pipeline-stage suffixes (`_Q100H`..`_Q104H`) from the BKM; do not
-   invent new timing suffixes.
+   invent new timing suffixes. Name same-stage combinational next-state values
+   `next_signal_name_QXXXH`; D-based signal forms such as `_DXXXH`, `_D`, and
+   `_d` are prohibited. `D` remains only a formal input argument in shared DFF
+   macro definitions.
 4. Check protocol, range, X, onehot, and stability with the shared `FROG_ASSERT*`
    macros.
 5. Preserve the committed retire/trace contract so DV does not depend on private
@@ -55,7 +58,8 @@ Read before editing covered paths:
    control signals called out by the owning MAS.
 9. MAS entries must explicitly name the stage suffixes they own
    (`_Q100H`..`_Q104H`), which ordinary flops use `macros.svh`, which assertion
-   macros are expected, and every direct `always_ff` exception.
+   macros are expected, every same-stage `next_signal_name_QXXXH` value, and
+   every direct `always_ff` exception.
 10. `wiki/src/rtl/MAS/module-interface-ledger.md` is the live module ownership,
     implementation status, and follow-up issue map for the clean rebuild. Use it
     when historical reference hints are absent.
