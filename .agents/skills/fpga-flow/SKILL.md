@@ -25,6 +25,8 @@ Read before editing covered paths:
 - `wiki/src/fpga/quartus/` — synthesis, full compile, MIF reload, and
   reports/artifacts.
 - `wiki/devops/BKM-gh.md` — runner policy for licensed/board flows.
+- `wiki/src/rtl/BKM-RTL.md` — authoritative naming for RTL interfaces consumed
+  by board integration.
 
 ## Rules
 
@@ -37,6 +39,9 @@ Read before editing covered paths:
    from ad hoc per-flow constants.
 4. Treat SOF/MIF files, Quartus databases, `output_files/`, and reports as
    generated output, not source.
+5. Keep CPU-facing RTL ports and package fields aligned with the owning HAS/MAS
+   and `wiki/src/rtl/BKM-RTL.md`; do not restate a competing FPGA-side signal
+   naming convention.
 
 ## Conflict Handling
 

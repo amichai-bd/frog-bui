@@ -19,6 +19,35 @@ The workshop specs are broken into `HAS.md`, grouped `MAS_*.md` files, and this
 BKM so future issues can evolve architecture, module contracts, and coding style
 together.
 
+## Authority And Reference Provenance
+
+This file is the single authoritative source for project-wide RTL coding style
+and signal naming. `wiki/src/rtl/HAS.md` owns architectural timing and subsystem
+boundaries. Files under `wiki/src/rtl/MAS/` own module-specific behavior,
+interfaces, state, and verification hooks. Repo-local skills, examples, DV,
+integration code, and CI point here instead of defining a competing general
+style.
+
+Issue #87 derived the compatible style rules from `kereng1/FROG` branch `main`
+at commit `1e3ed34182ceec8953f8a8ca4d8227238c0f705f`, limited to these files:
+
+```text
+source/cpu/rv_cpu.sv
+source/cpu/rv_ctrl.sv
+source/cpu/rv_decode.sv
+source/cpu/rv_dmem_wrap.sv
+source/cpu/rv_exe.sv
+source/cpu/rv_if.sv
+source/cpu/rv_ma.sv
+source/cpu/rv_mem_wrap.sv
+source/cpu/rv_wb.sv
+```
+
+That repository is style evidence only. Do not copy its logic, architecture,
+implementation, or comments. A reference name is adopted only when it describes
+the same role and timing in this repository. Current FROG behavior, types,
+resets, assertions, and architecture remain authoritative.
+
 ## Single Source Of Truth
 
 | Rule | Expected Implementation |
@@ -67,24 +96,58 @@ Assertions should use the shared macros:
 | `FROG_ASSERT_KNOWN` | Unknown/X checking. |
 | `FROG_ASSERT_STABLE_WHEN` | Stability while held or stalled. |
 
-Current code examples include control assertions in `rv_ctrl.sv` and VGA memory
-range/byte-enable assertions in the VGA memory wrappers.
+Current CPU modules use these shared assertion macros. Each owning MAS names the
+protocol, range, known-value, and stability properties expected as later modules
+are implemented.
 
 `macros.svh` must keep the include guard `FROG_MACROS_SVH`. Ordinary RTL may
 include it directly, and package files should remain independent of the macro
 file unless a module body needs the macro vocabulary.
 
-## Naming And Pipeline Convention
+## Mandatory Naming Convention
 
 RTL names should make timing and ownership obvious.
 
-| Convention | Expected Meaning |
+The following rules are mandatory unless the owning MAS documents a
+hardware-driven exception.
+
+### Files, Modules, Instances, And Generate Blocks
+
+| Item | Required Form | Example |
+| --- | --- | --- |
+| RTL file and module | Lower snake case; one primary module whose name matches the file stem. CPU modules use the established `rv_` prefix. | `rv_dec.sv` / `module rv_dec` |
+| Package | Lower snake case ending in `_pkg`; shared CPU package remains `rv_pkg`. | `package rv_pkg` |
+| Module instance | `u_<full_module_name>`. Do not shorten away the module owner. | `rv_exe u_rv_exe` |
+| Generate block | Lower snake case with `gen_` prefix and a role, not a number alone. | `gen_next_rf` |
+
+### Identifier Forms
+
+| Item | Required Form | Example |
+| --- | --- | --- |
+| Signals and ports | Lower snake case, followed by a stage suffix when timed. | `branch_target_Q102H` |
+| Package types | Lower snake case with `t_` prefix; the type describes payload or control ownership, not an instance stage. | `t_ctrl`, `t_exe_payload` |
+| Parameters and localparams | Upper snake case; shared architectural values live in `rv_pkg.sv`. | `RV_RESET_PC`, `PC_INCREMENT` |
+| Enum literals and encodings | Upper snake case with a role prefix. Preserve every explicit value. | `ALU_ADD`, `PC_SEL_BRANCH` |
+| Functions | Lower snake case describing the transformation; add a stage suffix when the function is stage-specific. | `build_immediate_Q101H` |
+| Assertions | Lower snake case naming block, subject, and property. | `regfile_x0_zero` |
+
+Do not add `_i`/`_o` direction suffixes to normal module ports. Direction is
+visible in the declaration; the name describes the signal. Use `ctrl` for a
+module's typed control input when there is only one. Use role-qualified names
+such as `if_ctrl`, `exe_ctrl_Q102H`, or `csr_resp_Q102H` when ownership or stage
+would otherwise be ambiguous.
+
+The baseline decode/control record uses the single type name `t_ctrl`.
+
+### Pipeline Timing Suffixes
+
+| Suffix | Exact Meaning |
 | --- | --- |
 | `_Q100H` | Fetch-side or earliest pipeline stage. |
-| `_Q101H` | Decode stage signals, such as `instruction_Q101H`. |
-| `_Q102H` | Execute/control decision stage signals, such as `ctrl_Q102H`. |
-| `_Q103H` | Memory access stage signals, such as `ma_ctrl_Q103H` and `cpu_addr_Q103H`. |
-| `_Q104H` | Writeback/retirement stage signals, such as `wb_ctrl_Q104H` and `retire_Q104H`. |
+| `_Q101H` | Decode-stage value. |
+| `_Q102H` | Execute/control-decision-stage value. |
+| `_Q103H` | Memory-access-stage value. |
+| `_Q104H` | Writeback/retirement-stage value. |
 
 The stage suffix advances when a signal is registered through a pipeline stage.
 For example:
@@ -100,41 +163,107 @@ existing stage names instead of inventing new suffixes keeps timing and
 ownership obvious. Static configuration, reset, clock, and asynchronous external
 pins are unstaged and do not take a stage suffix.
 
-### Same-Stage Next-State Naming
+A relationship spanning two stages carries both suffixes in source-then-consumer
+order, for example `hazard_reg1_Q102H_Q103H`.
 
-When registered state and the combinational value feeding it are meaningful in
-the same pipeline stage, keep the stage suffix on both names and prefix the
-combinational value with `next_`:
+### State And Next-State Names
+
+Registered state uses its role and stage directly. The combinational value that
+feeds that same state uses `next_<signal_name>_QXXXH`:
 
 ```systemverilog
 logic [RV_ADDR_W-1:0] pc_Q100H;
 logic [RV_ADDR_W-1:0] next_pc_Q100H;
 
-`DFF(pc_Q100H, next_pc_Q100H, clk)
+`DFF_RST_VAL(pc_Q100H, next_pc_Q100H, clk, rst, RV_RESET_PC)
 ```
 
-The canonical form is `next_signal_name_QXXXH`. `_QXXXH` identifies the stage
-where the value is meaningful; the `next_` prefix identifies the combinational
-next-state role. This applies consistently to plain, reset, enable, stall, and
-flush-controlled state, for example:
+Reserve `next_` for a real candidate state input. Name earlier mux/intermediate
+results by their role, such as `selected_next_pc_Q100H`. D-based signal forms such as
+`pc_D100H`, `signal_DXXXH`, `signal_D`, and `signal_d` are prohibited. `D` in a
+shared macro definition is only a formal argument.
+
+### Control And Datapath Vocabulary
+
+| Role | Required Vocabulary |
+| --- | --- |
+| Valid/ready | `<payload>_valid_QXXXH` and `ready_QXXXH`; valid means payload presence, ready means acceptance/advance permission. |
+| Enable/hold | `<role>_en_QXXXH` for enables; use a positive role condition and document a non-obvious hold condition. |
+| Stall/flush/kill | `stall_QXXXH`, `flush_QXXXH`, and `kill_QXXXH`; do not interchange their timing meanings. |
+| Redirect | `<cause>_redirect_QXXXH`, `redirect_pc_QXXXH`, or the established branch/trap-specific name. |
+| Hazard/forwarding | `hazard_reg1_QSRC_QPRODUCER` / `hazard_reg2_...`; source values retain `rs1_data`/`rs2_data` vocabulary. |
+| Mux select | `sel_<selected_role>_QXXXH` in control and a role name such as `selected_next_pc_QXXXH` for the mux result. |
+| ALU | `alu_in1_QXXXH`, `alu_in2_QXXXH`, `alu_out_QXXXH`, and `alu_op_QXXXH`. |
+| Instruction memory | `imem_` for the memory-facing request/response; `instruction_QXXXH` and `pc_QXXXH` inside the CPU pipeline. |
+| Data memory | `dmem_rd_data`, `dmem_wr_data`, `dmem_rd_en`, `dmem_wr_en`, and `dmem_byte_en`. |
+| Register file | `rs1_addr`/`rs2_addr` for read indexes, `rs1_data`/`rs2_data` for read values, `rs1`/`rs2`/`rd` for staged instruction fields, `reg_write_en` for write qualification, and `rf` for architectural storage. |
+| Branch/jump | `branch_cond_met`, `branch_target`, and explicit `is_jalr`/select names; do not rename a condition as a taken/redirect decision. |
+| CSR/trap/debug | `csr_req/resp`, `csr_rd_data`, `csr_wr_data`, `trap`, `trap_cause`, `debug_halt_req/ack`, and `debug_pc_rst`. |
+
+Package struct fields follow the same vocabulary. Keep `rs1`, `rs2`, and `rd`
+when instruction fields are carried into later stages.
+
+## Mandatory Layout And Formatting
+
+Substantial modules use this order when the section exists: concise ownership
+header, includes/imports, module/ports, parameters and internal signals, helper
+functions, combinational logic, submodule instances, sequential/pipeline
+registers, assertions, then `endmodule`. Do not add empty sections.
+
+- Indent module contents by four spaces. Do not use tabs.
+- Declare inputs before outputs and separate logical port groups with blank
+  lines. Align compact declaration groups when it improves scanning.
+- Use named module-port connections, one per line, in the form
+  `.port_name (signal_name)`. Positional connections are prohibited for normal
+  RTL modules.
+- Keep a simple continuous assignment on one line when readable. For a wrapped
+  expression, indent continuation lines under the expression rather than
+  introducing a new operation or changing precedence.
+- Place one sequential macro invocation per line. Preserve the macro's argument
+  order and do not add a trailing semicolon to macros that expand to a complete
+  statement.
+- Use the shared `FROG_ASSERT*` macros. Never change an assertion expression,
+  disable condition, clock, or timing merely to reformat it.
+
+Format multi-line priority muxes so every condition remains adjacent to its
+question mark and every value remains adjacent to its colon:
 
 ```systemverilog
-`DFF_RST_VAL(pc_Q100H, next_pc_Q100H, clk, rst, RV_RESET_PC)
-`DFF_RST_EN(valid_Q101H, next_valid_Q101H, clk, advance_Q101H, rst, 1'b0)
+assign post_rs2_data_Q102H = hazard_reg2_Q102H_Q103H ? wb_data_Q103H :
+                             hazard_reg2_Q102H_Q104H ? wb_data_Q104H :
+                                                       rs2_data_Q102H;
 ```
 
-Do not encode the next-state role with the letter `D`. Names such as
-`pc_D100H`, `signal_DXXXH`, `signal_D`, and `signal_d` are prohibited. The `D`
-in the macro signature ``DFF(Q, D, CLK)`` is only a formal macro argument; it
-does not establish a legal RTL signal suffix. Do not introduce another timing
-suffix for combinational state.
+Never reorder ternary arms, conditions, operands, or parentheses during a style
+change.
 
-Typical staged payloads:
+## Combinational Logic Form
 
-- decode-stage instruction payloads use `_Q101H`
-- execute-stage control/data payloads use `_Q102H`
-- memory-stage load/store payloads use `_Q103H`
-- writeback and retirement payloads use `_Q104H`
+Pick the form by the shape of the logic, not by preference:
+
+| Logic Shape | Required Form |
+| --- | --- |
+| Simple expression, field extraction, or two-way select | A single-line `assign`. |
+| Priority mux over a few conditions | One `assign` with aligned ternary arms as shown above. |
+| One-hot selection over an encoded control field, such as an ALU operation, branch condition, immediate class, or funct3 classification | `always_comb` with a `case` block, one operation per line, plus a `default`. |
+| Behavior shared by more than one block or module | A function in `rv_pkg.sv`. |
+
+Module-local `function automatic` helpers are not the default form for
+stage decode. A `case` block inside `always_comb` keeps the operation table
+readable in place and avoids a helper whose only caller is the next line. Keep
+`unique` where it already qualifies a case, and always keep the `default` arm so
+the block stays fully assigned.
+
+## Commenting And Section Headers
+
+Comments explain architectural intent or non-obvious timing and protocol
+behavior. Use compact dividers for meaningful internal sections:
+
+```systemverilog
+//----------------------------------------------------------
+// Pipeline registers
+//----------------------------------------------------------
+```
 
 ## Committed Retire And DV Trace Contract
 
@@ -171,11 +300,8 @@ bootstrap target:
 python tools/build/frog_builder.py -rtl_compile
 ```
 
-At issue #9 this target always runs a static source-contract check. It confirms
-the required package, macro, enum, struct, and helper-function markers. With
-`-simulator`, the same builder-owned target attempts to compile `rv_pkg.sv` with
-a generated smoke module that includes `macros.svh`; hosted runners without
-simulator tools use the static result.
+The target runs the existing static source-contract check. With `-simulator`,
+it also attempts the local package and module compile.
 
 ## Anti-Patterns
 
@@ -209,7 +335,7 @@ through `_Q104H`) are part of this BKM. MAS authoring methodology lives in
 ## How Issues Should Reference This BKM
 
 Name `wiki/src/rtl/BKM-RTL.md` for any RTL implementation or review issue.
-Also name the concrete HAS/MAS/reference spec paths being filled or validated,
+Also name the concrete HAS/MAS paths being filled or validated,
 such as `wiki/src/rtl/MAS/MAS_rv_cpu.md`. Use
 `wiki/src/rtl/MAS/module-interface-ledger.md` before defining new module
 contracts.

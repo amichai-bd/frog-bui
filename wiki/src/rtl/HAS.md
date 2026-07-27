@@ -80,14 +80,9 @@ Pipeline-stage suffixes are reserved before the pipeline modules appear:
 Static configuration, clocks, resets, and asynchronous external pins do not use
 pipeline suffixes.
 
-Registered state uses its stage name directly, such as `pc_Q100H`. A
-combinational next-state value feeding state in that same stage uses
-`next_signal_name_QXXXH`, such as `next_pc_Q100H`. The `next_` prefix describes
-the value's role while `_QXXXH` continues to describe its pipeline stage.
-D-based forms such as `pc_D100H`, `signal_D`, and `signal_d` are not part of the
-architecture naming contract. The `D` formal argument in a `DFF` macro call is
-not a signal naming convention. Detailed examples and review rules live in
-`wiki/src/rtl/BKM-RTL.md`.
+This table is an architectural timing contract. The authoritative spelling,
+state/next-state, role vocabulary, and formatting rules live only in
+`wiki/src/rtl/BKM-RTL.md`; this HAS does not redefine them.
 
 ## Module Ownership
 
@@ -114,7 +109,7 @@ ledger using typed records from `rv_pkg.sv`, stage suffixes `_Q100H` through
 `_Q104H`, and the reset/stall/flush contracts in the owning MAS.
 
 Issue #12 adds the first CPU datapath baseline under `src/rtl/rv_cpu/`: fetch
-(`rv_if`), control decode (`rv_ctrl_decode`), register file (`rv_regfile`),
+(`rv_if`), control decode (`rv_ctrl`), register file (`rv_regfile`),
 decode/register-read (`rv_dec`), execute (`rv_exe`), and the `rv_cpu`
 integration shell. This slice is intentionally hosted-safe and observable: it
 supports sequential fetch, baseline ALU/LUI/AUIPC/branch decoding, register
@@ -131,7 +126,7 @@ private encodings:
 | --- | --- |
 | Reset and memory map | `RV_RESET_PC`, `FROG_*_BASE_ADDR`, `FROG_*_SIZE_BYTES`, `MMIO_*_OFFSET`, VGA text/font dimensions and reset color. |
 | Decode and control | `t_opcode`, `t_imm_sel`, `t_alu_op`, `t_alu_sel`, `t_branch_kind`, `t_mem_access_width`, `t_mem_cmd`, `t_wb_sel`, `t_pc_sel`, `t_decode_class`, `t_csr_op`. |
-| Pipeline payloads | `t_fetch_record`, `t_instruction_record`, `t_decode_record`, `t_decode_ctrl`, `t_ctrl_Q102H`, `t_exe_ctrl`, `t_execute_result`, `t_ma_ctrl`, `t_wb_ctrl`, `t_pipeline_flow`. |
+| Pipeline payloads | `t_fetch_record`, `t_instruction_record`, `t_decode_record`, `t_ctrl`, `t_exe_payload`, `t_exe_ctrl`, `t_execute_result`, `t_ma_ctrl`, `t_wb_ctrl`, `t_pipeline_flow`. |
 | Memory and MMIO | `t_core2mem_req`, `t_core2mem_resp`, `t_mmio_access`, `t_mmio_req`, `t_mmio_resp`, `t_mmio_regs`, `t_mmio_ps2_pulses`, `t_mmio_ps2_status`. |
 | Debug and platform | `t_debug_mem_req`, `t_debug_mem_resp`, `t_fpga_inputs`, `t_fpga_outputs`, `t_vga_color`, `t_vga_outputs`, `t_vga_status`. |
 | CSR and retire | `t_csr_req`, `t_csr_state`, `t_csr_trap_req`, `t_csr_resp`, `t_retire`, CSR IDs, CSR reset values, and trap-cause constants. |

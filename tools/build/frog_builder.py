@@ -132,8 +132,7 @@ RTL_STATIC_REQUIREMENTS = {
         "t_instruction_record",
         "t_if_ctrl",
         "t_ctrl",
-        "t_decode_ctrl",
-        "t_ctrl_Q102H",
+        "t_exe_payload",
         "t_exe_ctrl",
         "t_execute_result",
         "t_ma_ctrl",
@@ -158,8 +157,8 @@ RTL_STATIC_REQUIREMENTS = {
         "FROG_ASSERT",
         "regfile_x0_zero",
     ],
-    "src/rtl/rv_cpu/rv_ctrl_decode.sv": [
-        "module rv_ctrl_decode",
+    "src/rtl/rv_cpu/rv_ctrl.sv": [
+        "module rv_ctrl",
         "import rv_pkg::*;",
         "t_ctrl",
         "OPCODE_R_OP",
@@ -201,7 +200,7 @@ RTL_STATIC_REQUIREMENTS = {
         "module rv_cpu",
         "import rv_pkg::*;",
         "rv_if",
-        "rv_ctrl_decode",
+        "rv_ctrl",
         "rv_dec",
         "rv_exe",
         "retire_Q104H",
@@ -358,7 +357,7 @@ def _run_optional_rtl_simulator_compile() -> dict:
     shutil.copy2(REPO_ROOT / "src" / "rtl" / "common" / "macros.svh", macros_path)
     cpu_sources = [
         "rv_regfile.sv",
-        "rv_ctrl_decode.sv",
+        "rv_ctrl.sv",
         "rv_if.sv",
         "rv_dec.sv",
         "rv_exe.sv",
@@ -391,20 +390,20 @@ def _run_optional_rtl_simulator_compile() -> dict:
     assign imem_instruction_Q101H = 32'h0000_0013;
     assign dmem_rd_data_Q104H = '0;
 
-    rv_cpu u_cpu (
-        .clk(clk),
-        .rst(rst),
-        .debug_halt_req(debug_halt_req),
-        .debug_pc_rst(debug_pc_rst),
-        .debug_halt_ack(debug_halt_ack),
-        .imem_instruction_Q101H(imem_instruction_Q101H),
-        .dmem_rd_data_Q104H(dmem_rd_data_Q104H),
-        .imem_word_addr_Q100H(imem_word_addr_Q100H),
-        .imem_rd_en_Q100H(imem_rd_en_Q100H),
-        .core2dmem_req_Q103H(core2dmem_req_Q103H),
-        .core2dmem_req_valid_Q103H(core2dmem_req_valid_Q103H),
-        .retire_Q104H(retire_Q104H),
-        .retire_valid_Q104H(retire_valid_Q104H)
+    rv_cpu u_rv_cpu (
+        .clk                          (clk),
+        .rst                          (rst),
+        .debug_halt_req               (debug_halt_req),
+        .debug_pc_rst                 (debug_pc_rst),
+        .debug_halt_ack               (debug_halt_ack),
+        .imem_instruction_Q101H       (imem_instruction_Q101H),
+        .dmem_rd_data_Q104H           (dmem_rd_data_Q104H),
+        .imem_word_addr_Q100H         (imem_word_addr_Q100H),
+        .imem_rd_en_Q100H             (imem_rd_en_Q100H),
+        .core2dmem_req_Q103H          (core2dmem_req_Q103H),
+        .core2dmem_req_valid_Q103H    (core2dmem_req_valid_Q103H),
+        .retire_Q104H                 (retire_Q104H),
+        .retire_valid_Q104H           (retire_valid_Q104H)
     );
 
 endmodule
@@ -424,7 +423,7 @@ endmodule
             f"+incdir+{rtl_root}",
             str(pkg_path),
             str(cpu_dir / "rv_regfile.sv"),
-            str(cpu_dir / "rv_ctrl_decode.sv"),
+            str(cpu_dir / "rv_ctrl.sv"),
             str(cpu_dir / "rv_if.sv"),
             str(cpu_dir / "rv_dec.sv"),
             str(cpu_dir / "rv_exe.sv"),

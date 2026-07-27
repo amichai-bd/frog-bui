@@ -6,7 +6,7 @@
   "rtl_modules": [
     "src/rtl/rv_cpu/rv_cpu.sv",
     "src/rtl/rv_cpu/rv_if.sv",
-    "src/rtl/rv_cpu/rv_ctrl_decode.sv",
+    "src/rtl/rv_cpu/rv_ctrl.sv",
     "src/rtl/rv_cpu/rv_regfile.sv",
     "src/rtl/rv_cpu/rv_dec.sv",
     "src/rtl/rv_cpu/rv_exe.sv"
@@ -16,8 +16,8 @@
     "instruction_valid_Q101H",
     "pc_Q101H",
     "instruction_Q101H",
-    "reg_data1_Q102H",
-    "reg_data2_Q102H",
+    "rs1_data_Q102H",
+    "rs2_data_Q102H",
     "imm_Q102H",
     "alu_out_Q103H",
     "retire_Q104H",
