@@ -27,8 +27,8 @@ Read before editing covered paths:
   and test definitions.
 - `wiki/src/dv/regression/` — regression levels, selection policy, and
   reporting.
-- `wiki/src/rtl/BKM-RTL.md` — the committed retire/trace contract that DV
-  consumes.
+- `wiki/src/rtl/BKM-RTL.md` — the single authoritative RTL naming convention
+  and committed retire/trace contract that DV consumes.
 
 ## Rules
 
@@ -40,6 +40,9 @@ Read before editing covered paths:
    level in `wiki/src/dv/regression/`.
 4. Make checker and scoreboard failures point to the offending event and
    expected-vs-actual values.
+5. Spell public RTL ports, package fields, and trace identifiers exactly as
+   defined by the owning HAS/MAS and `wiki/src/rtl/BKM-RTL.md`. Do not introduce
+   a separate DV naming convention for RTL signals.
 
 ## Conflict Handling
 

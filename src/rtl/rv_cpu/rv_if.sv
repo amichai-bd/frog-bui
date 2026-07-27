@@ -34,7 +34,7 @@ module rv_if
 
     logic [RV_ADDR_W-1:0] pc_Q100H;
     logic [RV_ADDR_W-1:0] pc_plus4_Q100H;
-    logic [RV_ADDR_W-1:0] selected_next_pc_Q100H;
+    logic [RV_ADDR_W-1:0] selected_pc_Q100H;
     logic [RV_ADDR_W-1:0] next_pc_Q100H;
     logic                 valid_Q100H;
     logic                 next_valid_Q100H;
@@ -47,12 +47,12 @@ module rv_if
     assign pc_plus4_Q100H = pc_Q100H + PC_INCREMENT;
 
     // Mux to choose between PC+4 and the execute-stage branch target.
-    assign selected_next_pc_Q100H =
+    assign selected_pc_Q100H =
         ctrl.sel_next_pc_alu_out_Q102H ? branch_target_Q102H : pc_plus4_Q100H;
 
     // Debug PC reset has priority; otherwise a held fetch keeps its current PC.
     assign next_pc_Q100H = debug_pc_rst     ? RV_RESET_PC :
-                           ctrl.ready_Q100H ? selected_next_pc_Q100H :
+                           ctrl.ready_Q100H ? selected_pc_Q100H :
                                               pc_Q100H;
 
     // The first valid fetch appears after reset/debug reset and a ready cycle.

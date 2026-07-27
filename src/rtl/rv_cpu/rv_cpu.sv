@@ -32,12 +32,12 @@ module rv_cpu
     // Internal signals
     //----------------------------------------------------------
 
-    t_if_ctrl  if_ctrl;
-    t_ctrl     ctrl_Q101H;
-    t_exe_ctrl next_exe_ctrl_Q102H;
-    t_exe_ctrl exe_ctrl_Q102H;
-    t_wb2rf_req wb2rf_req_Q104H;
-    t_csr_resp csr_resp_Q102H;
+    t_if_ctrl     if_ctrl;
+    t_decode_ctrl ctrl_Q101H;
+    t_exe_ctrl    next_exe_ctrl_Q102H;
+    t_exe_ctrl    exe_ctrl_Q102H;
+    t_wb2rf_req   wb2rf_req_Q104H;
+    t_csr_resp    csr_resp_Q102H;
 
     logic ctrl_valid_Q101H;
     logic ctrl_valid_Q102H;
@@ -68,8 +68,8 @@ module rv_cpu
     logic [RV_XLEN-1:0]   alu_out_Q104H;
     logic                 reg_write_en_Q103H;
     logic                 reg_write_en_Q104H;
-    logic [RV_REG_IDX_W-1:0] rd_Q103H;
-    logic [RV_REG_IDX_W-1:0] rd_Q104H;
+    logic [RV_REG_IDX_W-1:0] reg_dst_Q103H;
+    logic [RV_REG_IDX_W-1:0] reg_dst_Q104H;
 
     logic [RV_XLEN-1:0] csr_wr_data_Q102H;
     logic [RV_XLEN-1:0] csr_rd_data_Q103H;
@@ -95,7 +95,7 @@ module rv_cpu
     // Fetch and decode stages
     //----------------------------------------------------------
 
-    rv_if u_if (
+    rv_if u_rv_if (
         .clk                                   (clk),
         .rst                                   (rst),
         .debug_pc_rst                          (debug_pc_rst),
@@ -110,14 +110,14 @@ module rv_cpu
         .branch_target_already_fetching_Q102H  (branch_target_already_fetching_Q102H)
     );
 
-    rv_ctrl_decode u_ctrl_decode (
+    rv_ctrl_decode u_rv_ctrl_decode (
         .instruction_valid_Q101H  (instruction_valid_Q101H),
         .instruction_Q101H        (instruction_Q101H),
         .ctrl_Q101H               (ctrl_Q101H),
         .ctrl_valid_Q101H         (ctrl_valid_Q101H)
     );
 
-    rv_dec u_dec (
+    rv_decode u_rv_decode (
         .clk                (clk),
         .rst                (rst),
         .ctrl               (ctrl_Q101H),
@@ -136,10 +136,10 @@ module rv_cpu
     //----------------------------------------------------------
 
     // Expand the decode control record into the execute-stage shape.
-    assign next_exe_ctrl_Q102H.rs1_Q102H                 = ctrl_Q101H.rs1;
-    assign next_exe_ctrl_Q102H.rs2_Q102H                 = ctrl_Q101H.rs2;
-    assign next_exe_ctrl_Q102H.rd_Q103H                  = ctrl_Q101H.rd;
-    assign next_exe_ctrl_Q102H.rd_Q104H                  = ctrl_Q101H.rd;
+    assign next_exe_ctrl_Q102H.reg_src1_Q102H            = ctrl_Q101H.rs1;
+    assign next_exe_ctrl_Q102H.reg_src2_Q102H            = ctrl_Q101H.rs2;
+    assign next_exe_ctrl_Q102H.reg_dst_Q103H             = ctrl_Q101H.rd;
+    assign next_exe_ctrl_Q102H.reg_dst_Q104H             = ctrl_Q101H.rd;
     assign next_exe_ctrl_Q102H.reg_write_en_Q103H        = ctrl_Q101H.reg_write_en;
     assign next_exe_ctrl_Q102H.reg_write_en_Q104H        = ctrl_Q101H.reg_write_en;
     assign next_exe_ctrl_Q102H.sel_alu_in1_Q102H         = ctrl_Q101H.sel_alu_in1;
@@ -162,7 +162,7 @@ module rv_cpu
     // Execute stage
     //----------------------------------------------------------
 
-    rv_exe u_exe (
+    rv_exe u_rv_exe (
         .clk                       (clk),
         .rst                       (rst),
         .ctrl                      (exe_ctrl_Q102H),
@@ -197,13 +197,13 @@ module rv_cpu
     `DFF_RST(alu_out_Q104H, alu_out_Q103H, clk, rst)
     `DFF_RST(reg_write_en_Q103H, exe_ctrl_Q102H.reg_write_en_Q103H, clk, rst)
     `DFF_RST(reg_write_en_Q104H, reg_write_en_Q103H, clk, rst)
-    `DFF_RST(rd_Q103H, exe_ctrl_Q102H.rd_Q103H, clk, rst)
-    `DFF_RST(rd_Q104H, rd_Q103H, clk, rst)
+    `DFF_RST(reg_dst_Q103H, exe_ctrl_Q102H.reg_dst_Q103H, clk, rst)
+    `DFF_RST(reg_dst_Q104H, reg_dst_Q103H, clk, rst)
 
     assign wb2rf_req_Q104H.reg_write_en_Q104H =
         ctrl_valid_Q104H && reg_write_en_Q104H && !debug_halt_req;
-    assign wb2rf_req_Q104H.reg_dst_Q104H = rd_Q104H;
-    assign wb2rf_req_Q104H.data_Q104H    = alu_out_Q104H;
+    assign wb2rf_req_Q104H.reg_dst_Q104H = reg_dst_Q104H;
+    assign wb2rf_req_Q104H.wb_data_Q104H = alu_out_Q104H;
 
     //----------------------------------------------------------
     // Retire trace construction
@@ -214,7 +214,7 @@ module rv_cpu
     assign retire_Q104H.instruction = instruction_Q104H;
     assign retire_Q104H.rf_write_en = wb2rf_req_Q104H.reg_write_en_Q104H;
     assign retire_Q104H.rf_rd       = wb2rf_req_Q104H.reg_dst_Q104H;
-    assign retire_Q104H.rf_data     = wb2rf_req_Q104H.data_Q104H;
+    assign retire_Q104H.rf_data     = wb2rf_req_Q104H.wb_data_Q104H;
     assign retire_Q104H.mem_valid   = 1'b0;
     assign retire_Q104H.mem_write   = 1'b0;
     assign retire_Q104H.mem_addr    = '0;

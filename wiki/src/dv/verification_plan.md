@@ -54,6 +54,10 @@ contract and early datapath observability through `-rtl_compile`; issues
 #13-#18 add full control qualification, simulation backends, reference-model
 comparison, scoreboarding, and regression manifests.
 
+Source-level RTL identifiers in DV descriptors and examples follow the
+authoritative convention in `wiki/src/rtl/BKM-RTL.md`. Architectural checking
+continues to prefer the public retire contract over private hierarchy names.
+
 ## Regression Closure
 
 | Level | Use |

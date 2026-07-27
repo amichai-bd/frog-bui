@@ -11,7 +11,7 @@ module rv_ctrl_decode
     input  logic                 instruction_valid_Q101H,
     input  logic [RV_INSN_W-1:0] instruction_Q101H,
 
-    output t_ctrl                ctrl_Q101H,
+    output t_decode_ctrl         ctrl_Q101H,
     output logic                 ctrl_valid_Q101H
 );
 

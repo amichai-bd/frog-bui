@@ -25,8 +25,9 @@ Read before editing covered paths:
   module sections every MAS must keep.
 - `wiki/src/rtl/HAS.md` — high-level RTL architecture.
 - `wiki/src/rtl/MAS/` — the module architecture spec for the module you touch.
-- `wiki/src/rtl/reference/` — package, macro, and module-interface hints; read
-  these before defining a new module contract.
+- `wiki/src/rtl/MAS/module-interface-ledger.md` — live module ownership,
+  interface status, and follow-up map; read it before defining or renaming a
+  module contract.
 
 ## Rules
 
@@ -37,11 +38,9 @@ Read before editing covered paths:
 2. Implement ordinary sequential state with the macros in
    `src/rtl/common/macros.svh` instead of ad hoc `always_ff`; document any
    deliberate exception.
-3. Use the pipeline-stage suffixes (`_Q100H`..`_Q104H`) from the BKM; do not
-   invent new timing suffixes. Name same-stage combinational next-state values
-   `next_signal_name_QXXXH`; D-based signal forms such as `_DXXXH`, `_D`, and
-   `_d` are prohibited. `D` remains only a formal input argument in shared DFF
-   macro definitions.
+3. Treat `wiki/src/rtl/BKM-RTL.md` as the single authority for file, module,
+   instance, signal, stage, state/next-state, formatting, and commenting rules.
+   Do not duplicate or override that convention in a skill or module MAS.
 4. Check protocol, range, X, onehot, and stability with the shared `FROG_ASSERT*`
    macros.
 5. Preserve the committed retire/trace contract so DV does not depend on private
@@ -56,15 +55,14 @@ Read before editing covered paths:
    requests, retire traces, and FPGA-facing bundles. Loose scalar ports are
    acceptable for clocks, resets, primitive memories, external pins, and narrow
    control signals called out by the owning MAS.
-9. MAS entries must explicitly name the stage suffixes they own
-   (`_Q100H`..`_Q104H`), which ordinary flops use `macros.svh`, which assertion
-   macros are expected, every same-stage `next_signal_name_QXXXH` value, and
-   every direct `always_ff` exception.
+9. MAS entries must explicitly name the stage timing they own, which ordinary
+   flops use `macros.svh`, which assertion macros are expected, the state and
+   next-state pairs governed by the BKM, and every direct `always_ff` exception.
 10. `wiki/src/rtl/MAS/module-interface-ledger.md` is the live module ownership,
     implementation status, and follow-up issue map for the clean rebuild. Use it
-    when historical reference hints are absent.
+    with the owning HAS/MAS for every module contract.
 11. For the CPU datapath baseline, keep `rv_if`, `rv_ctrl_decode`, `rv_regfile`,
-    `rv_dec`, `rv_exe`, and `rv_cpu` aligned as one observable flow: package-owned
+    `rv_decode`, `rv_exe`, and `rv_cpu` aligned as one observable flow: package-owned
     control records enter decode, register writeback returns through
     `t_wb2rf_req`, and committed observation leaves through `t_retire`.
 

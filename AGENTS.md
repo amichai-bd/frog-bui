@@ -4,7 +4,7 @@
 
 `frog-bui` is the human-led FROG clean rebuild. Work through the imported
 GitHub issues in numeric order. The repo starts with a wiki/spec scaffold and
-RTL reference hints so a human plus AI can converge on the intended structure
+live RTL contracts so a human plus AI can converge on the intended structure
 without copying hidden context from another checkout.
 
 ## Canonical Layout
@@ -116,8 +116,8 @@ For each issue:
 1. Read the issue body completely.
 2. Read every referenced file under `wiki/`, the governing BKM, and the
    repo-local skill that covers the paths you will touch (see Repo-Local Skills).
-3. Use the scaffold and hint files as contracts, not as permission to skip
-   design, review, tests, or spec updates.
+3. Use the scaffold and governing specification files as contracts, not as
+   permission to skip design, review, tests, or spec updates.
 4. Create one focused worktree under `worktrees/` and one focused branch tied
    to the issue. Do not perform normal agent work directly in the primary
    checkout or on `main`.
@@ -197,15 +197,15 @@ Follow `wiki/issues/BKM-issues.md` and `wiki/devops/BKM-gh.md`:
 - `wiki/` is the project spec tree that the workshop issues fill and refine.
 - `wiki/issues/50-issue-outline.md` and
   `wiki/issues/final-project-capabilities.md` anchor the ordered rebuild plan.
-- `wiki/src/rtl/reference/rv-pkg-reference.md` is the strongest hint for the
-  shared CPU package and should guide issues #9 and #11.
-- `wiki/src/rtl/reference/module-interface-map.md` lists mature FROG module
-  interfaces. Use it to define HAS/MAS/module contracts before implementing
-  RTL modules.
-- `wiki/src/rtl/reference/sequential-macros-reference.md` shows the expected
-  RTL flop/assertion macro vocabulary.
-- `wiki/src/rtl/reference/uart-ctrl-pkg-reference.md` anchors the UART debug
-  protocol package for the UART/debug issues.
+- `wiki/src/rtl/BKM-RTL.md` is the single authoritative project-wide RTL coding
+  and signal-naming convention.
+- `wiki/src/rtl/HAS.md` owns the high-level RTL architecture and pipeline timing
+  contract; grouped files under `wiki/src/rtl/MAS/` own module-specific behavior.
+- `wiki/src/rtl/MAS/module-interface-ledger.md` is the live module ownership and
+  interface-status map. Use it before adding or renaming RTL modules.
+- An external repository may be used as style evidence only when an issue pins
+  the exact revision and files inspected. Never import its logic, architecture,
+  implementation, or comments as hidden design context.
 
 ## Repo-Local Skills
 
@@ -216,12 +216,12 @@ it owns, in addition to any skill an issue names explicitly:
 
 | Skill | Read Before Touching | Governing BKMs |
 | --- | --- | --- |
-| `.agents/skills/python-builder-ci/SKILL.md` | `tools/build/`, `tools/ci_check/`, `cfg/ci/`, `.github/workflows/` | `wiki/devops/BKM-gh.md`, `wiki/tools/BKM-tools.md` |
+| `.agents/skills/python-builder-ci/SKILL.md` | `tools/build/`, `tools/ci_check/`, `cfg/ci/`, `.github/workflows/` | `wiki/devops/BKM-gh.md`, `wiki/tools/BKM-tools.md`; also `wiki/src/rtl/BKM-RTL.md` for RTL convention checks |
 | `.agents/skills/python-tool-coder/SKILL.md` | `tools/uart_ctrl/`, `tools/wiki_creator/`, `tools/stats/`, non-builder `tools/fpga/` | `wiki/tools/BKM-tools.md` |
 | `.agents/skills/rtl-coder/SKILL.md` | `src/rtl/` | `wiki/src/rtl/BKM-RTL.md`, `wiki/src/rtl/MAS/BKM-MAS.md` |
-| `.agents/skills/dv-testbench-coder/SKILL.md` | `src/dv/` | `wiki/src/dv/BKM-dv.md`, `wiki/src/dv/tb/BKM-tb.md` |
+| `.agents/skills/dv-testbench-coder/SKILL.md` | `src/dv/` | `wiki/src/dv/BKM-dv.md`, `wiki/src/dv/tb/BKM-tb.md`; also `wiki/src/rtl/BKM-RTL.md` for consumed RTL identifiers |
 | `.agents/skills/sw-platform-coder/SKILL.md` | `src/sw/` | `wiki/src/sw/BKM-sw.md` |
-| `.agents/skills/fpga-flow/SKILL.md` | `src/fpga/`, builder-owned `tools/fpga/` | `wiki/src/fpga/BKM-fpga.md`, `wiki/devops/BKM-gh.md` |
+| `.agents/skills/fpga-flow/SKILL.md` | `src/fpga/`, builder-owned `tools/fpga/` | `wiki/src/fpga/BKM-fpga.md`, `wiki/devops/BKM-gh.md`; also `wiki/src/rtl/BKM-RTL.md` for consumed RTL identifiers |
 | `.agents/skills/wiki-spec-writer/SKILL.md` | `wiki/` specs | the BKM for the discipline being documented |
 
 General operating rules belong in this file, not in a parallel rules tree. If a

@@ -20,7 +20,8 @@ specs:
 
 - `wiki/issues/BKM-issues.md` — issue lifecycle, labels, and backlog policy.
 - `wiki/devops/BKM-gh.md` — DevOps, CI, and runner policy.
-- `wiki/src/rtl/BKM-RTL.md` — RTL philosophy and coding style.
+- `wiki/src/rtl/BKM-RTL.md` — single authoritative project-wide RTL coding and
+  signal-naming convention.
 - `wiki/src/rtl/MAS/BKM-MAS.md` — MAS authoring methodology and required module
   sections.
 - `wiki/src/dv/BKM-dv.md` and `wiki/src/dv/tb/BKM-tb.md` — DV and testbench.
@@ -39,6 +40,9 @@ specs:
 5. Prefer updating existing scaffold files over inventing parallel documents.
 6. Separate user intent (`PRD.md`) from technical contracts (`specs.md`) for tools.
 7. State placeholder status explicitly when content is not final yet.
+8. Keep project-wide RTL style rules in `wiki/src/rtl/BKM-RTL.md`; HAS/MAS, DV,
+   FPGA, tool, and workflow documents may own discipline-specific contracts but
+   must cross-reference rather than redefine conflicting general rules.
 
 ## Spec Quality Checklist
 

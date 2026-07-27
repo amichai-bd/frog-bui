@@ -27,21 +27,21 @@ together instead of waiting for a waterfall handoff.
 The canonical workflow and copyable issue checklist live in
 `wiki/issues/BKM-issues.md`.
 
-## Scaffold And Hints
+## Scaffold And RTL Guidance
 
 The repository includes a checked-in `wiki/` scaffold with the final directory
-shape expected by the imported issues. It also includes RTL reference hints:
+shape expected by the imported issues:
 
 - `wiki/README.md` lists the spec tree.
-- `wiki/src/rtl/reference/rv-pkg-reference.md` captures the mature CPU package
-  contract.
-- `wiki/src/rtl/reference/module-interface-map.md` lists mature module
-  interfaces for CPU, memory, VGA, UART, PS2, and FPGA wrapper modules.
-- `wiki/src/rtl/reference/sequential-macros-reference.md` captures the RTL
-  macro style.
+- `wiki/src/rtl/BKM-RTL.md` is the authoritative project-wide RTL coding and
+  signal-naming convention.
+- `wiki/src/rtl/HAS.md` owns high-level architecture and pipeline timing.
+- `wiki/src/rtl/MAS/module-interface-ledger.md` maps live module ownership and
+  interface status to the grouped MAS files.
 
-Use these as review and implementation hints. The issues still own the actual
-work, validation, and spec evolution.
+External repositories are never design sources for the clean rebuild. An issue
+may pin an exact external revision as style evidence, but current FROG specs and
+source remain authoritative for logic, architecture, behavior, and comments.
 
 ## Initial Automation
 

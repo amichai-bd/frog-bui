@@ -7,7 +7,7 @@
 
 `include "../common/macros.svh"
 
-module rv_dec
+module rv_decode
     import rv_pkg::*;
 (
     input  logic                 clk,
@@ -36,48 +36,48 @@ module rv_dec
     // Immediate generator
     //----------------------------------------------------------
 
-    function automatic logic [RV_XLEN-1:0] build_immediate_Q101H(
+    function automatic logic [RV_XLEN-1:0] build_immediate(
         input t_imm_sel                imm_sel,
         input logic [RV_INSN_W-1:0]    instruction
     );
         unique case (imm_sel)
-            IMM_I_TYPE: build_immediate_Q101H = {{20{instruction[31]}},
-                                                 instruction[31:20]};
-            IMM_S_TYPE: build_immediate_Q101H = {{20{instruction[31]}},
-                                                 instruction[31:25],
-                                                 instruction[11:7]};
-            IMM_B_TYPE: build_immediate_Q101H = {{19{instruction[31]}},
-                                                 instruction[31],
-                                                 instruction[7],
-                                                 instruction[30:25],
-                                                 instruction[11:8],
-                                                 1'b0};
-            IMM_U_TYPE: build_immediate_Q101H = {instruction[31:12], 12'b0};
-            IMM_J_TYPE: build_immediate_Q101H = {{11{instruction[31]}},
-                                                 instruction[31],
-                                                 instruction[19:12],
-                                                 instruction[20],
-                                                 instruction[30:21],
-                                                 1'b0};
-            default:    build_immediate_Q101H = '0;
+            IMM_I_TYPE: build_immediate = {{20{instruction[31]}},
+                                           instruction[31:20]};
+            IMM_S_TYPE: build_immediate = {{20{instruction[31]}},
+                                           instruction[31:25],
+                                           instruction[11:7]};
+            IMM_B_TYPE: build_immediate = {{19{instruction[31]}},
+                                           instruction[31],
+                                           instruction[7],
+                                           instruction[30:25],
+                                           instruction[11:8],
+                                           1'b0};
+            IMM_U_TYPE: build_immediate = {instruction[31:12], 12'b0};
+            IMM_J_TYPE: build_immediate = {{11{instruction[31]}},
+                                           instruction[31],
+                                           instruction[19:12],
+                                           instruction[20],
+                                           instruction[30:21],
+                                           1'b0};
+            default:    build_immediate = '0;
         endcase
     endfunction
 
     // Keep the immediate calculation named and visible at the decode boundary.
-    assign imm_Q101H = build_immediate_Q101H(ctrl.imm_sel, instruction_Q101H);
+    assign imm_Q101H = build_immediate(ctrl.imm_sel, instruction_Q101H);
 
     //----------------------------------------------------------
     // Register file read/write
     //----------------------------------------------------------
 
-    rv_regfile u_regfile (
+    rv_regfile u_rv_regfile (
         .clk              (clk),
         .rst              (rst),
-        .rs1_addr_Q101H   (ctrl.rs1),
-        .rs2_addr_Q101H   (ctrl.rs2),
+        .reg_src1_Q101H   (ctrl.rs1),
+        .reg_src2_Q101H   (ctrl.rs2),
         .wb2rf_req_Q104H  (wb2rf_req_Q104H),
-        .rs1_data_Q101H   (reg_data1_Q101H),
-        .rs2_data_Q101H   (reg_data2_Q101H)
+        .reg_data1_Q101H  (reg_data1_Q101H),
+        .reg_data2_Q101H  (reg_data2_Q101H)
     );
 
     //----------------------------------------------------------

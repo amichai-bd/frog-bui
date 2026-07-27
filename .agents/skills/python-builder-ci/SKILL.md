@@ -22,6 +22,8 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
 - `wiki/devops/BKM-gh.md` — CI, runner, PR, and closure policy.
 - `wiki/devops/gh-ci-and-runner.md` — hosted/self-hosted CI technical contract.
 - `wiki/tools/BKM-tools.md` — tool philosophy and CLI/UX expectations.
+- `wiki/src/rtl/BKM-RTL.md` — authoritative rules when a builder or CI check
+  validates RTL naming or formatting.
 
 ## Rules
 
@@ -39,6 +41,9 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
    around `tools/build/frog_builder.py`.
 8. Seed new builder targets in the target taxonomy before implementing a full
    backend, and classify runner needs as hosted or self-hosted.
+9. RTL convention checks enforce a documented, portable subset of
+   `wiki/src/rtl/BKM-RTL.md`; the check must not become a second source of
+   naming rules.
 
 ## CI Expectations
 
@@ -47,6 +52,8 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
 - Failing checks must point to the broken command or policy.
 - The hosted bootstrap command is
   `python tools/build/frog_builder.py -bootstrap -tag ci`.
+- The hosted RTL source/style command is
+  `python tools/build/frog_builder.py -rtl_compile`.
 - Builder-owned generated output belongs under ignored `workdir/` locations or
   CI artifacts, not source control.
 

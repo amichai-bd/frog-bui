@@ -53,7 +53,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-bootstrap` | hosted | Run host dependency check and config QA. |
 | `-host_check` | hosted | Run the existing host dependency report. |
 | `-config_qa` | hosted | Validate builder-owned config seeds. |
-| `-rtl_compile` | hosted/self-hosted local | Run the bootstrap RTL package/macro static check; with `-simulator`, compile a generated smoke module if `vlib`/`vlog` are on `PATH`. |
+| `-rtl_compile` | hosted/self-hosted local | Run the RTL source-contract and naming check; with `-simulator`, compile a generated smoke module if `vlib`/`vlog` are on `PATH`. |
 | `-software_image` | hosted | Validate/build a software-image selector. |
 | `-software_image_sim` | hosted | Run a DV/SW smoke selector through the builder-owned simulation entrypoint. |
 | `-wiki_generation` | hosted | Generate the static wiki site from checked-in Markdown. |
@@ -78,7 +78,7 @@ families:
 | `bootstrap` | config QA | implemented | hosted |
 | `host_check` | config QA | implemented | hosted |
 | `config_qa` | config QA | implemented | hosted |
-| `rtl_compile` | RTL compile/static | implemented bootstrap static check with optional local simulator compile flag | hosted/self-hosted local |
+| `rtl_compile` | RTL compile/static | implemented source-contract and naming check with optional local simulator compile flag | hosted/self-hosted local |
 | `dv_compile` | DV compile | planned | self-hosted later |
 | `software_image` | software image | implemented bootstrap selector check | hosted |
 | `software_image_sim` | software-image simulation test | implemented bootstrap wiring check | hosted |
@@ -95,11 +95,14 @@ Later issues may change a planned target to implemented only through
 `tools/build/`, `cfg/bin/frog-build`, and the relevant checked-in `cfg/` inputs.
 Do not add standalone Quartus, simulator, programming, or stats user entrypoints.
 
-The `rtl_compile` target always runs a hosted bootstrap static check. It
-validates that `src/rtl/common/macros.svh`, `src/rtl/rv_cpu/rv_pkg.sv`, and the
-issue #12 baseline CPU modules contain the package, macro, type, helper
-function, and module markers required by the early RTL issues. With
-`-simulator`, the same builder-owned target also tries to compile `rv_pkg.sv`
+The `rtl_compile` target always runs a hosted source-contract check. It validates
+that `src/rtl/common/macros.svh`, `src/rtl/rv_cpu/rv_pkg.sv`, and the CPU modules
+contain the package, macro, type, helper-function, and module markers required by
+the RTL contracts. It also enforces the portable subset of the canonical naming
+rules in `wiki/src/rtl/BKM-RTL.md`: file/module agreement, full `u_<module>`
+instance names, legal `_Q100H` through `_Q104H` stage suffixes, no D-based state
+suffix, no tab indentation, and rejection of the issue #87 legacy CPU names.
+With `-simulator`, the same builder-owned target also tries to compile `rv_pkg.sv`
 and an `rv_cpu` smoke instance with the baseline fetch/decode/execute modules
 in a local temp mirror when `vlib` and `vlog` are available. Hosted CI machines
 without simulator tools pass or fail based on the static source contract.
@@ -136,11 +139,12 @@ Each tool row reports:
 
 ## CI Integration And Runner Policy
 
-The builder bootstrap runs on the default hosted runner (`runner:hosted`) in
-`.github/workflows/ci.yml`:
+The builder bootstrap and portable RTL source-contract check run on the default
+hosted runner (`runner:hosted`) in `.github/workflows/ci.yml`:
 
 ```text
 python3 tools/build/frog_builder.py -bootstrap -tag ci
+python3 tools/build/frog_builder.py -rtl_compile
 ```
 
 Hosted Linux provides the required-now tools, so the host-check step passes;
@@ -185,7 +189,7 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -bootstrap -tag local` | Hosted-safe bootstrap report; exit `0` when required-now tools and config seeds are present. |
 | `python tools/build/frog_builder.py -bootstrap -tag local -json` | Valid JSON with `ok`, `steps`, and `targets`. |
 | `python tools/build/frog_builder.py -config_qa` | Config seed validation; exit `0` when required markers are present. |
-| `python tools/build/frog_builder.py -rtl_compile` | Bootstrap RTL package/macro static check. |
+| `python tools/build/frog_builder.py -rtl_compile` | Hosted RTL source-contract and naming check. |
 | `python tools/build/frog_builder.py -rtl_compile -json` | Valid JSON with target, mode, source checks, simulator-compile status, and command results when run. |
 | `python tools/build/frog_builder.py -rtl_compile -simulator` | Runs the static check and attempts the local `vlib`/`vlog` smoke compile. |
 | `python tools/build/frog_builder.py -software_image -selector c-smoke` | Validates the `c-smoke` software selector and writes a generated image manifest under `workdir/`. |
@@ -204,6 +208,7 @@ trees, and wiki specs. Generated output stays out of source control:
 
 - Issue: 05 - Add host dependency and wrapper bootstrap checks.
 - Issue: 06 - Introduce Python builder project bootstrap.
+- Issue: 87 - Establish and enforce the canonical CPU RTL naming convention.
 - Implementation: `tools/build/frog_builder.py`, `tools/ci_check/host_check.py`,
   `cfg/bin/frog-build`, `cfg/bin/frog-build.cmd`, `.github/workflows/ci.yml`.
 - Future: later issues extend `tools/build/` and the `frog-build` actions
