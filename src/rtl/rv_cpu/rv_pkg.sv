@@ -9,6 +9,8 @@ package rv_pkg;
     parameter int RV_ADDR_W = 32;
     parameter int RV_REG_COUNT = 32;
     parameter int RV_REG_IDX_W = 5;
+
+    // Register x0 is hardwired to zero by the register-file baseline.
     parameter logic [RV_REG_IDX_W-1:0] RV_REG_ZERO = '0;
     parameter logic [RV_ADDR_W-1:0] RV_RESET_PC = 32'h0000_0000;
 
@@ -92,6 +94,7 @@ package rv_pkg;
     parameter logic [31:0] CSR_MSCRATCH_WR_MASK = 32'hffff_ffff;
     parameter logic [31:0] CSR_MCAUSE_ILLEGAL_INSTRUCTION = 32'h0000_0002;
 
+    // Baseline decode funct fields shared by the control decoder.
     parameter logic [2:0] RV_FUNCT3_ADD_SUB = 3'b000;
     parameter logic [2:0] RV_FUNCT3_SLL     = 3'b001;
     parameter logic [2:0] RV_FUNCT3_SLT     = 3'b010;
@@ -252,6 +255,9 @@ package rv_pkg;
         logic                    uses_rs1;
         logic                    uses_rs2;
         t_imm_sel                imm_sel;
+
+        // These fields let decode, execute, and DV observe the instruction class
+        // without duplicating opcode/funct interpretation outside the decoder.
         t_decode_class           decode_class;
         t_opcode                 opcode;
         t_alu_sel                sel_alu_in1;
