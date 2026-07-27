@@ -56,6 +56,13 @@ Read before editing covered paths:
 9. MAS entries must explicitly name the stage suffixes they own
    (`_Q100H`..`_Q104H`), which ordinary flops use `macros.svh`, which assertion
    macros are expected, and every direct `always_ff` exception.
+10. `wiki/src/rtl/MAS/module-interface-ledger.md` is the live module ownership,
+    implementation status, and follow-up issue map for the clean rebuild. Use it
+    when historical reference hints are absent.
+11. For the CPU datapath baseline, keep `rv_if`, `rv_ctrl_decode`, `rv_regfile`,
+    `rv_dec`, `rv_exe`, and `rv_cpu` aligned as one observable flow: package-owned
+    control records enter decode, register writeback returns through
+    `t_wb2rf_req`, and committed observation leaves through `t_retire`.
 
 ## Conflict Handling
 
@@ -65,8 +72,8 @@ blocker on the issue.
 
 ## Validation Notes
 
-- Run `python tools/build/frog_builder.py -rtl_compile` for bootstrap package
-  and macro checks; use simulator compile/lint once the self-hosted runner flow
-  exists and record the command and result.
+- Run `python tools/build/frog_builder.py -rtl_compile` for bootstrap package,
+  macro, and CPU datapath source-contract checks; use simulator compile/lint once
+  the self-hosted runner flow exists and record the command and result.
 - Update the HAS/MAS spec in the same PR as the RTL change.
 - Do not commit simulator logs, waveform databases, or other generated output.

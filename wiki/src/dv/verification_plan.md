@@ -37,6 +37,23 @@ Assertions and component tests may check internal protocol details. CPU
 architectural pass/fail should converge on the committed-instruction reference
 path whenever model support exists.
 
+## Issue #12 Datapath Smoke Observation
+
+The issue #12 RTL baseline exposes enough source-level observability for early
+DV planning before the simulator/reference-model path exists:
+
+| Observable | Purpose |
+| --- | --- |
+| `imem_word_addr_Q100H` and `imem_rd_en_Q100H` | Confirms fetch starts at `RV_RESET_PC` and advances sequentially. |
+| `instruction_Q101H`, `pc_Q101H`, and `instruction_valid_Q101H` inside `rv_if` | Confirms instruction response is visible at the decode boundary. |
+| `reg_data*_Q102H`, `imm_Q102H`, and `alu_out_Q103H` | Confirms register operand, immediate, and ALU datapath values can be monitored. |
+| `retire_Q104H` and `retire_valid_Q104H` | Provides an early committed-event hook for smoke observation. |
+
+This is not yet the full CPU confidence path. Issue #12 proves static source
+contract and early datapath observability through `-rtl_compile`; issues
+#13-#18 add full control qualification, simulation backends, reference-model
+comparison, scoreboarding, and regression manifests.
+
 ## Regression Closure
 
 | Level | Use |

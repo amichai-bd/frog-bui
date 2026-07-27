@@ -95,13 +95,14 @@ Later issues may change a planned target to implemented only through
 `tools/build/`, `cfg/bin/frog-build`, and the relevant checked-in `cfg/` inputs.
 Do not add standalone Quartus, simulator, programming, or stats user entrypoints.
 
-The issue #9 `rtl_compile` target always runs a hosted bootstrap static check.
-It validates that `src/rtl/common/macros.svh` and `src/rtl/rv_cpu/rv_pkg.sv`
-contain the package, macro, type, and helper-function contract required by the
-early RTL issues. With `-simulator`, the same builder-owned target also tries to
-compile `rv_pkg.sv` with a generated smoke module in a local temp mirror when
-`vlib` and `vlog` are available. Hosted CI machines without simulator tools
-pass or fail based on the static source contract.
+The `rtl_compile` target always runs a hosted bootstrap static check. It
+validates that `src/rtl/common/macros.svh`, `src/rtl/rv_cpu/rv_pkg.sv`, and the
+issue #12 baseline CPU modules contain the package, macro, type, helper
+function, and module markers required by the early RTL issues. With
+`-simulator`, the same builder-owned target also tries to compile `rv_pkg.sv`
+and an `rv_cpu` smoke instance with the baseline fetch/decode/execute modules
+in a local temp mirror when `vlib` and `vlog` are available. Hosted CI machines
+without simulator tools pass or fail based on the static source contract.
 
 ## Host Dependency Check
 

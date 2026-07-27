@@ -113,6 +113,7 @@ RTL_STATIC_REQUIREMENTS = {
         "package rv_pkg;",
         "RV_XLEN",
         "RV_RESET_PC",
+        "RV_FUNCT3_ADD_SUB",
         "FROG_IMEM_BASE_ADDR",
         "FROG_DMEM_BASE_ADDR",
         "FROG_MMIO_BASE_ADDR",
@@ -148,6 +149,63 @@ RTL_STATIC_REQUIREMENTS = {
         "mmio_merge_word",
         "mmio_read_data_from_word",
         "endpackage",
+    ],
+    "src/rtl/rv_cpu/rv_regfile.sv": [
+        "module rv_regfile",
+        "import rv_pkg::*;",
+        "t_wb2rf_req",
+        "DFF_MEM_RST",
+        "FROG_ASSERT",
+        "regfile_x0_zero",
+    ],
+    "src/rtl/rv_cpu/rv_ctrl_decode.sv": [
+        "module rv_ctrl_decode",
+        "import rv_pkg::*;",
+        "t_ctrl",
+        "OPCODE_R_OP",
+        "OPCODE_I_OP",
+        "OPCODE_LUI",
+        "OPCODE_AUIPC",
+        "CTRL_CLASS_ALU",
+    ],
+    "src/rtl/rv_cpu/rv_if.sv": [
+        "module rv_if",
+        "import rv_pkg::*;",
+        "t_if_ctrl",
+        "RV_RESET_PC",
+        "imem_word_addr_Q100H",
+        "instruction_valid_Q101H",
+        "DFF_RST_VAL",
+    ],
+    "src/rtl/rv_cpu/rv_dec.sv": [
+        "module rv_dec",
+        "import rv_pkg::*;",
+        "rv_regfile",
+        "IMM_I_TYPE",
+        "IMM_B_TYPE",
+        "pc_Q102H",
+        "imm_Q102H",
+        "DFF_RST",
+    ],
+    "src/rtl/rv_cpu/rv_exe.sv": [
+        "module rv_exe",
+        "import rv_pkg::*;",
+        "t_exe_ctrl",
+        "ALU_ADD",
+        "BRANCH_BEQ",
+        "branch_target_Q102H",
+        "alu_out_Q103H",
+        "DFF_RST",
+    ],
+    "src/rtl/rv_cpu/rv_cpu.sv": [
+        "module rv_cpu",
+        "import rv_pkg::*;",
+        "rv_if",
+        "rv_ctrl_decode",
+        "rv_dec",
+        "rv_exe",
+        "retire_Q104H",
+        "retire_valid_Q104H",
     ],
 }
 
@@ -289,24 +347,65 @@ def _run_optional_rtl_simulator_compile() -> dict:
     build_dir.mkdir(parents=True, exist_ok=True)
     src_dir = build_dir / "src"
     src_dir.mkdir(exist_ok=True)
-    pkg_path = src_dir / "rv_pkg.sv"
-    macros_path = src_dir / "macros.svh"
+    rtl_root = src_dir / "rtl"
+    common_dir = rtl_root / "common"
+    cpu_dir = rtl_root / "rv_cpu"
+    common_dir.mkdir(parents=True, exist_ok=True)
+    cpu_dir.mkdir(parents=True, exist_ok=True)
+    pkg_path = cpu_dir / "rv_pkg.sv"
+    macros_path = common_dir / "macros.svh"
     shutil.copy2(REPO_ROOT / "src" / "rtl" / "rv_cpu" / "rv_pkg.sv", pkg_path)
     shutil.copy2(REPO_ROOT / "src" / "rtl" / "common" / "macros.svh", macros_path)
+    cpu_sources = [
+        "rv_regfile.sv",
+        "rv_ctrl_decode.sv",
+        "rv_if.sv",
+        "rv_dec.sv",
+        "rv_exe.sv",
+        "rv_cpu.sv",
+    ]
+    for source in cpu_sources:
+        shutil.copy2(REPO_ROOT / "src" / "rtl" / "rv_cpu" / source, cpu_dir / source)
     smoke_path = build_dir / "rtl_compile_smoke.sv"
     smoke_path.write_text(
-        """`include "macros.svh"
-
-module rtl_compile_smoke
+        """module rtl_compile_smoke
     import rv_pkg::*;
 (
     input logic clk,
     input logic rst
 );
-    logic [RV_XLEN-1:0] q;
-    logic [RV_XLEN-1:0] d;
+    logic debug_halt_req;
+    logic debug_pc_rst;
+    logic debug_halt_ack;
+    logic [RV_INSN_W-1:0] imem_instruction_Q101H;
+    logic [RV_XLEN-1:0] dmem_rd_data_Q104H;
+    logic [RV_ADDR_W-1:0] imem_word_addr_Q100H;
+    logic imem_rd_en_Q100H;
+    t_core2mem_req core2dmem_req_Q103H;
+    logic core2dmem_req_valid_Q103H;
+    t_retire retire_Q104H;
+    logic retire_valid_Q104H;
 
-    `DFF_RST(q, d, clk, rst)
+    assign debug_halt_req = 1'b0;
+    assign debug_pc_rst = 1'b0;
+    assign imem_instruction_Q101H = 32'h0000_0013;
+    assign dmem_rd_data_Q104H = '0;
+
+    rv_cpu u_cpu (
+        .clk(clk),
+        .rst(rst),
+        .debug_halt_req(debug_halt_req),
+        .debug_pc_rst(debug_pc_rst),
+        .debug_halt_ack(debug_halt_ack),
+        .imem_instruction_Q101H(imem_instruction_Q101H),
+        .dmem_rd_data_Q104H(dmem_rd_data_Q104H),
+        .imem_word_addr_Q100H(imem_word_addr_Q100H),
+        .imem_rd_en_Q100H(imem_rd_en_Q100H),
+        .core2dmem_req_Q103H(core2dmem_req_Q103H),
+        .core2dmem_req_valid_Q103H(core2dmem_req_valid_Q103H),
+        .retire_Q104H(retire_Q104H),
+        .retire_valid_Q104H(retire_valid_Q104H)
+    );
 
 endmodule
 """,
@@ -322,7 +421,14 @@ endmodule
             "-work",
             str(work_lib),
             f"+incdir+{src_dir}",
+            f"+incdir+{rtl_root}",
             str(pkg_path),
+            str(cpu_dir / "rv_regfile.sv"),
+            str(cpu_dir / "rv_ctrl_decode.sv"),
+            str(cpu_dir / "rv_if.sv"),
+            str(cpu_dir / "rv_dec.sv"),
+            str(cpu_dir / "rv_exe.sv"),
+            str(cpu_dir / "rv_cpu.sv"),
             str(smoke_path),
         ],
     ]
