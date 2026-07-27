@@ -115,7 +115,7 @@ hardware-driven exception.
 
 | Item | Required Form | Example |
 | --- | --- | --- |
-| RTL file and module | Lower snake case; one primary module whose name matches the file stem. CPU modules use the established `rv_` prefix. | `rv_decode.sv` / `module rv_decode` |
+| RTL file and module | Lower snake case; one primary module whose name matches the file stem. CPU modules use the established `rv_` prefix. | `rv_dec.sv` / `module rv_dec` |
 | Package | Lower snake case ending in `_pkg`; shared CPU package remains `rv_pkg`. | `package rv_pkg` |
 | Module instance | `u_<full_module_name>`. Do not shorten away the module owner. | `rv_exe u_rv_exe` |
 | Generate block | Lower snake case with `gen_` prefix and a role, not a number alone. | `gen_next_rf` |
@@ -231,11 +231,28 @@ question mark and every value remains adjacent to its colon:
 ```systemverilog
 assign post_rs2_data_Q102H = hazard_reg2_Q102H_Q103H ? wb_data_Q103H :
                              hazard_reg2_Q102H_Q104H ? wb_data_Q104H :
-                                                      rs2_data_Q102H;
+                                                       rs2_data_Q102H;
 ```
 
 Never reorder ternary arms, conditions, operands, or parentheses during a style
 change.
+
+## Combinational Logic Form
+
+Pick the form by the shape of the logic, not by preference:
+
+| Logic Shape | Required Form |
+| --- | --- |
+| Simple expression, field extraction, or two-way select | A single-line `assign`. |
+| Priority mux over a few conditions | One `assign` with aligned ternary arms as shown above. |
+| One-hot selection over an encoded control field, such as an ALU operation, branch condition, immediate class, or funct3 classification | `always_comb` with a `case` block, one operation per line, plus a `default`. |
+| Behavior shared by more than one block or module | A function in `rv_pkg.sv`. |
+
+Module-local `function automatic` helpers are not the default form for
+stage decode. A `case` block inside `always_comb` keeps the operation table
+readable in place and avoids a helper whose only caller is the next line. Keep
+`unique` where it already qualifies a case, and always keep the `default` arm so
+the block stays fully assigned.
 
 ## Commenting And Section Headers
 

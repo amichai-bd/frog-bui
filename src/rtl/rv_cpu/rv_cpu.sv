@@ -110,14 +110,14 @@ module rv_cpu
         .branch_target_already_fetching_Q102H  (branch_target_already_fetching_Q102H)
     );
 
-    rv_ctrl_decode u_rv_ctrl_decode (
+    rv_ctrl u_rv_ctrl (
         .instruction_valid_Q101H  (instruction_valid_Q101H),
         .instruction_Q101H        (instruction_Q101H),
         .ctrl_Q101H               (ctrl_Q101H),
         .ctrl_valid_Q101H         (ctrl_valid_Q101H)
     );
 
-    rv_decode u_rv_decode (
+    rv_dec u_rv_dec (
         .clk                (clk),
         .rst                (rst),
         .ctrl               (ctrl_Q101H),
@@ -202,7 +202,7 @@ module rv_cpu
 
     assign wb2rf_req_Q104H.reg_write_en_Q104H =
         ctrl_valid_Q104H && reg_write_en_Q104H && !debug_halt_req;
-    assign wb2rf_req_Q104H.rd_Q104H       = rd_Q104H;
+    assign wb2rf_req_Q104H.rd_Q104H      = rd_Q104H;
     assign wb2rf_req_Q104H.wb_data_Q104H = alu_out_Q104H;
 
     //----------------------------------------------------------

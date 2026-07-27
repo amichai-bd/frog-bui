@@ -7,7 +7,7 @@
 
 `include "../common/macros.svh"
 
-module rv_decode
+module rv_dec
     import rv_pkg::*;
 (
     input  logic                 clk,

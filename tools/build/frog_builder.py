@@ -157,8 +157,8 @@ RTL_STATIC_REQUIREMENTS = {
         "FROG_ASSERT",
         "regfile_x0_zero",
     ],
-    "src/rtl/rv_cpu/rv_ctrl_decode.sv": [
-        "module rv_ctrl_decode",
+    "src/rtl/rv_cpu/rv_ctrl.sv": [
+        "module rv_ctrl",
         "import rv_pkg::*;",
         "t_ctrl",
         "OPCODE_R_OP",
@@ -176,8 +176,8 @@ RTL_STATIC_REQUIREMENTS = {
         "instruction_valid_Q101H",
         "DFF_RST_VAL",
     ],
-    "src/rtl/rv_cpu/rv_decode.sv": [
-        "module rv_decode",
+    "src/rtl/rv_cpu/rv_dec.sv": [
+        "module rv_dec",
         "import rv_pkg::*;",
         "rv_regfile",
         "IMM_I_TYPE",
@@ -200,8 +200,8 @@ RTL_STATIC_REQUIREMENTS = {
         "module rv_cpu",
         "import rv_pkg::*;",
         "rv_if",
-        "rv_ctrl_decode",
-        "rv_decode",
+        "rv_ctrl",
+        "rv_dec",
         "rv_exe",
         "retire_Q104H",
         "retire_valid_Q104H",
@@ -357,9 +357,9 @@ def _run_optional_rtl_simulator_compile() -> dict:
     shutil.copy2(REPO_ROOT / "src" / "rtl" / "common" / "macros.svh", macros_path)
     cpu_sources = [
         "rv_regfile.sv",
-        "rv_ctrl_decode.sv",
+        "rv_ctrl.sv",
         "rv_if.sv",
-        "rv_decode.sv",
+        "rv_dec.sv",
         "rv_exe.sv",
         "rv_cpu.sv",
     ]
@@ -423,9 +423,9 @@ endmodule
             f"+incdir+{rtl_root}",
             str(pkg_path),
             str(cpu_dir / "rv_regfile.sv"),
-            str(cpu_dir / "rv_ctrl_decode.sv"),
+            str(cpu_dir / "rv_ctrl.sv"),
             str(cpu_dir / "rv_if.sv"),
-            str(cpu_dir / "rv_decode.sv"),
+            str(cpu_dir / "rv_dec.sv"),
             str(cpu_dir / "rv_exe.sv"),
             str(cpu_dir / "rv_cpu.sv"),
             str(smoke_path),

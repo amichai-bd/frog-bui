@@ -6,9 +6,9 @@
   "rtl_modules": [
     "src/rtl/rv_cpu/rv_cpu.sv",
     "src/rtl/rv_cpu/rv_if.sv",
-    "src/rtl/rv_cpu/rv_ctrl_decode.sv",
+    "src/rtl/rv_cpu/rv_ctrl.sv",
     "src/rtl/rv_cpu/rv_regfile.sv",
-    "src/rtl/rv_cpu/rv_decode.sv",
+    "src/rtl/rv_cpu/rv_dec.sv",
     "src/rtl/rv_cpu/rv_exe.sv"
   ],
   "observes": [

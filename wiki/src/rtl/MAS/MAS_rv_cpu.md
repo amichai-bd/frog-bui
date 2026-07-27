@@ -89,7 +89,7 @@ fields as defined in `t_retire`.
 
 ## Issue #12 Baseline Integration
 
-`rv_cpu.sv` now instantiates `rv_if`, `rv_ctrl_decode`, `rv_decode`, and `rv_exe`
+`rv_cpu.sv` now instantiates `rv_if`, `rv_ctrl`, `rv_dec`, and `rv_exe`
 with a minimal internal ALU writeback path. It exposes:
 
 | Output | Baseline Meaning |

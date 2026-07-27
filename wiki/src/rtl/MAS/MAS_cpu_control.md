@@ -21,7 +21,7 @@ issues stall/flush/kill decisions, and qualifies the final retire event.
 
 | Module | Interface | Expected Behavior | Flops And State | Assertions | Package Dependencies | DV Hooks | Known Deferrals |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `rv_ctrl_decode` | Consumes `instruction_valid_Q101H` and `instruction_Q101H`; emits `t_ctrl ctrl_Q101H` and `ctrl_valid_Q101H`. | Decodes opcode/funct fields into ALU, branch, memory, CSR, writeback, source-use, and illegal-instruction controls. | Combinational in the baseline; no ordinary flops expected. | Known instruction input when valid; illegal encodings classified rather than X-propagated. | `t_opcode`, `t_decode_class`, `t_ctrl`, `t_imm_sel`, `t_alu_op`, `t_branch_kind`, `t_mem_cmd`, `t_wb_sel`, `t_csr_op`. | Negative decode tests and scoreboard-visible illegal instruction trace. | Full RV32I decode coverage in issues #13 and #15. |
+| `rv_ctrl` | Consumes `instruction_valid_Q101H` and `instruction_Q101H`; emits `t_ctrl ctrl_Q101H` and `ctrl_valid_Q101H`. | Decodes opcode/funct fields into ALU, branch, memory, CSR, writeback, source-use, and illegal-instruction controls. | Combinational in the baseline; no ordinary flops expected. | Known instruction input when valid; illegal encodings classified rather than X-propagated. | `t_opcode`, `t_decode_class`, `t_ctrl`, `t_imm_sel`, `t_alu_op`, `t_branch_kind`, `t_mem_cmd`, `t_wb_sel`, `t_csr_op`. | Negative decode tests and scoreboard-visible illegal instruction trace. | Full RV32I decode coverage in issues #13 and #15. |
 | `rv_ctrl` | Consumes debug request, decode inputs, branch/CSR redirect feedback; emits `t_if_ctrl`, `t_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, `t_wb_ctrl`, valid signals, and debug ack. | Owns valid/stall/flush/kill propagation, branch/jump redirect, trap redirect, debug hold, and retire qualification. | Stage-valid, stall, flush, and debug-hold state use `DFF_RST` or `DFF_RST_EN`; direct `always_ff` is not expected. | Onehot/known PC select, no retire while killed, stable control while stalled, branch/trap redirect mutual exclusion. | `t_pipeline_flow`, `t_if_ctrl`, `t_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, `t_wb_ctrl`, `t_pc_sel`. | Exposes control decisions that make retire-valid deterministic for the retirement tracker. | Detailed hazard matrix and bypass/stall policy in issue #13. |
 
 ## Valid, Stall, Flush, And Kill Policy
@@ -43,7 +43,7 @@ architectural trap. The final qualification is owned by control and consumed by
 
 ## Issue #12 Decode Slice
 
-Issue #12 implements `rv_ctrl_decode.sv` as an early combinational decoder for
+Issue #12 implements `rv_ctrl.sv` as an early combinational decoder for
 ALU, LUI, AUIPC, and branch-class instructions. It creates package-owned
 `t_ctrl` records and marks unsupported opcodes as illegal. The broader control
 module, hazard handling, stall/flush equations, branch redirect, trap behavior,

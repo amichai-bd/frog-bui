@@ -49,29 +49,6 @@ module rv_exe
     logic [RV_XLEN-1:0]   csr_imm_data_Q102H;
 
     //----------------------------------------------------------
-    // Branch helper functions
-    //----------------------------------------------------------
-
-    function automatic logic branch_condition_from_kind(
-        input t_branch_kind        branch_kind,
-        input logic [RV_XLEN-1:0]  branch_in1,
-        input logic [RV_XLEN-1:0]  branch_in2
-    );
-        unique case (branch_kind)
-            BRANCH_BEQ:    branch_condition_from_kind = branch_in1 == branch_in2;
-            BRANCH_BNE:    branch_condition_from_kind = branch_in1 != branch_in2;
-            BRANCH_BLT:    branch_condition_from_kind =
-                $signed(branch_in1) < $signed(branch_in2);
-            BRANCH_BGE:    branch_condition_from_kind =
-                $signed(branch_in1) >= $signed(branch_in2);
-            BRANCH_BLTU:   branch_condition_from_kind = branch_in1 < branch_in2;
-            BRANCH_BGEU:   branch_condition_from_kind = branch_in1 >= branch_in2;
-            BRANCH_ALWAYS: branch_condition_from_kind = 1'b1;
-            default:       branch_condition_from_kind = 1'b0;
-        endcase
-    endfunction
-
-    //----------------------------------------------------------
     // ALU logic
     //----------------------------------------------------------
 
@@ -79,11 +56,11 @@ module rv_exe
     // The issue #12 baseline selects only the raw register/PC/immediate sources.
     assign alu_in1_Q102H = (ctrl.sel_alu_in1_Q102H == ALU_SEL_PC)   ? pc_Q102H :
                            (ctrl.sel_alu_in1_Q102H == ALU_SEL_ZERO) ? '0 :
-                                                                       rs1_data_Q102H;
+                                                                      rs1_data_Q102H;
 
     assign alu_in2_Q102H = (ctrl.sel_alu_in2_Q102H == ALU_SEL_IMM)  ? imm_Q102H :
                            (ctrl.sel_alu_in2_Q102H == ALU_SEL_ZERO) ? '0 :
-                                                                       rs2_data_Q102H;
+                                                                      rs2_data_Q102H;
 
     always_comb begin
         unique case (ctrl.alu_op_Q102H)
@@ -107,11 +84,18 @@ module rv_exe
     // Branch and CSR logic
     //----------------------------------------------------------
 
-    assign branch_cond_met_Q102H = branch_condition_from_kind(
-        ctrl.branch_kind_Q102H,
-        rs1_data_Q102H,
-        rs2_data_Q102H
-    );
+    always_comb begin
+        unique case (ctrl.branch_kind_Q102H)
+            BRANCH_BEQ:    branch_cond_met_Q102H = (rs1_data_Q102H == rs2_data_Q102H);
+            BRANCH_BNE:    branch_cond_met_Q102H = (rs1_data_Q102H != rs2_data_Q102H);
+            BRANCH_BLT:    branch_cond_met_Q102H = ($signed(rs1_data_Q102H) < $signed(rs2_data_Q102H));
+            BRANCH_BGE:    branch_cond_met_Q102H = ($signed(rs1_data_Q102H) >= $signed(rs2_data_Q102H));
+            BRANCH_BLTU:   branch_cond_met_Q102H = (rs1_data_Q102H < rs2_data_Q102H);
+            BRANCH_BGEU:   branch_cond_met_Q102H = (rs1_data_Q102H >= rs2_data_Q102H);
+            BRANCH_ALWAYS: branch_cond_met_Q102H = 1'b1;  // JAL/JALR - always taken
+            default:       branch_cond_met_Q102H = 1'b0;  // no branch
+        endcase
+    end
 
     assign branch_target_Q102H = pc_Q102H + imm_Q102H;
     assign pc_plus4_Q102H     = pc_Q102H + PC_INCREMENT;

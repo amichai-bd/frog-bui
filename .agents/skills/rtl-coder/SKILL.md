@@ -61,8 +61,8 @@ Read before editing covered paths:
 10. `wiki/src/rtl/MAS/module-interface-ledger.md` is the live module ownership,
     implementation status, and follow-up issue map for the clean rebuild. Use it
     with the owning HAS/MAS for every module contract.
-11. For the CPU datapath baseline, keep `rv_if`, `rv_ctrl_decode`, `rv_regfile`,
-    `rv_decode`, `rv_exe`, and `rv_cpu` aligned as one observable flow: package-owned
+11. For the CPU datapath baseline, keep `rv_if`, `rv_ctrl`, `rv_regfile`,
+    `rv_dec`, `rv_exe`, and `rv_cpu` aligned as one observable flow: package-owned
     control records enter decode, register writeback returns through
     `t_wb2rf_req`, and committed observation leaves through `t_retire`.
 

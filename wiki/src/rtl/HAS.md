@@ -109,8 +109,8 @@ ledger using typed records from `rv_pkg.sv`, stage suffixes `_Q100H` through
 `_Q104H`, and the reset/stall/flush contracts in the owning MAS.
 
 Issue #12 adds the first CPU datapath baseline under `src/rtl/rv_cpu/`: fetch
-(`rv_if`), control decode (`rv_ctrl_decode`), register file (`rv_regfile`),
-decode/register-read (`rv_decode`), execute (`rv_exe`), and the `rv_cpu`
+(`rv_if`), control decode (`rv_ctrl`), register file (`rv_regfile`),
+decode/register-read (`rv_dec`), execute (`rv_exe`), and the `rv_cpu`
 integration shell. This slice is intentionally hosted-safe and observable: it
 supports sequential fetch, baseline ALU/LUI/AUIPC/branch decoding, register
 operand reads, immediate construction, ALU result staging, register writeback,
