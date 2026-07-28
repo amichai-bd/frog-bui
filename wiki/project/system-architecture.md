@@ -27,11 +27,37 @@ FROG is a compact RV32I platform with:
 | Contract | Owner |
 | --- | --- |
 | Repository paths | `wiki/project/root-layout.md` |
+| Memory map | `cfg/memory_map.yaml` (seed); this page names the contract; `rv_pkg.sv` and `src/sw/include/frog/memory_map.h` are consumers |
 | RTL package, macro, and module ownership | `wiki/src/rtl/HAS.md`, `wiki/src/rtl/BKM-RTL.md`, `wiki/src/rtl/MAS/` |
 | Verification strategy | `wiki/src/dv/BKM-dv.md`, `wiki/src/dv/verification_plan.md` |
 | Software platform expectations | `wiki/src/sw/BKM-sw.md` |
 | FPGA and board flow expectations | `wiki/src/fpga/BKM-fpga.md` |
 | Tool and CI behavior | `wiki/tools/BKM-tools.md`, `wiki/devops/` |
+
+## Memory Map
+
+Do not duplicate region bases or sizes across specs. Change
+`cfg/memory_map.yaml`, mirror it in `rv_pkg.sv` / `memory_map.h`, and point
+other documents here.
+
+| Region | Base | Size | Owner / notes |
+| --- | --- | --- | --- |
+| IMEM | `0x0000_0000` | `0x0001_0000` | Instruction fetch and debug/image load. Fetch read is combinational. |
+| DMEM | `0x1000_0000` | `0x0001_0000` | CPU load/store data memory and debug load. |
+| MMIO aperture | `0x2000_0000` | `0x0001_0000` | Platform control/status registers (`rv_mmio`). |
+| UART debug window | `0x2000_0000` | `0x0000_0100` | Sub-window of MMIO; stubbed until UART/debug issues #22-#23. |
+| VGA text | `0x2000_1000` | `0x0000_1000` | Decoded by `rv_ls`; storage/scanout deferred to #24. |
+| VGA font | `0x2000_2000` | `0x0000_1000` | Decoded by `rv_ls`; storage/scanout deferred to #24. |
+
+Routing rules:
+
+- CPU load/store and halted debug/image-load traffic share one shaping path
+  through `rv_ls` inside `rv_memory_subsystem`.
+- VGA text/font windows sit inside the MMIO aperture numerically and must be
+  matched before the remaining aperture becomes MMIO register space.
+- Software observes the map through `src/sw/include/frog/memory_map.h`.
+- DV observes memory effects on the committed retire stream
+  (`t_retire.mem_*`), not private pipeline timing.
 
 ## Architecture Rules
 

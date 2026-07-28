@@ -25,7 +25,7 @@ they capture concrete behavior, such as the seeded `c-smoke` image flow.
 | Startup | `crt0` owns reset entry, stack setup, data/bss setup when required, and handoff to C or assembly programs. |
 | Linker | The linker script owns memory placement, sections, and software-image-visible regions such as IMEM, DMEM, VGA text, and VGA font data. |
 | Runtime | Keep runtime helpers minimal and freestanding. Avoid host-library assumptions that do not exist on the RISC-V target. |
-| Device APIs | MMIO, VGA, UART, buttons, LEDs, seven-segment, and scratch APIs should be thin wrappers over documented addresses and bit meanings. |
+| Device APIs | MMIO, VGA, UART, buttons, LEDs, seven-segment, and scratch APIs should be thin wrappers over documented addresses and bit meanings from `cfg/memory_map.yaml` / `src/sw/include/frog/memory_map.h`. |
 | Display libraries | VGA text/font helpers should expose reusable primitives without hiding memory layout from tests and demos. |
 | Console/input | `printf`, `scanf`, UART console, and polling helpers should have deterministic behavior suitable for simulation. |
 | Image artifacts | ELF, disassembly/debug views, BIN, HEX, MIF, manifests, and memory images are build outputs declared by the Python builder flow. |

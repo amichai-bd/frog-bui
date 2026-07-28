@@ -18,10 +18,10 @@ module rv_wb
     input  t_wb_ctrl             ctrl,
     input  logic [RV_ADDR_W-1:0] pc_Q104H,
     input  logic [RV_INSN_W-1:0] instruction_Q104H,
-    input  logic [RV_ADDR_W-1:0] pc_plus4_Q104H,
-    input  logic [RV_XLEN-1:0]   alu_out_Q104H,
-    input  logic [RV_XLEN-1:0]   csr_rd_data_Q104H,
+    input  logic [RV_XLEN-1:0]   pre_wb_data_Q104H,
     input  logic [RV_XLEN-1:0]   dmem_rd_data_Q104H,
+    input  t_core2mem_req        core2dmem_req_Q104H,
+    input  logic                 core2dmem_req_valid_Q104H,
 
     output t_wb2rf_req           wb2rf_req_Q104H,
     output t_retire              retire_Q104H,
@@ -35,22 +35,17 @@ module rv_wb
     logic [RV_XLEN-1:0] wb_data_Q104H;
     logic               rd_is_x0_Q104H;
     logic               reg_write_en_Q104H;
+    logic               mem_read_Q104H;
+    logic               mem_write_Q104H;
 
     //----------------------------------------------------------
     // Writeback data selection
     //----------------------------------------------------------
 
-    // Mux for the writeback data (only WB_SEL_ALU is produced today - loads land
-    // in #14 and JAL/CSR in #15)
-    always_comb begin
-        unique case (ctrl.sel_wb_Q104H)
-            WB_SEL_ALU:      wb_data_Q104H = alu_out_Q104H;
-            WB_SEL_MEM:      wb_data_Q104H = dmem_rd_data_Q104H;
-            WB_SEL_PC_PLUS4: wb_data_Q104H = pc_plus4_Q104H;
-            WB_SEL_CSR:      wb_data_Q104H = csr_rd_data_Q104H;
-            default:         wb_data_Q104H = '0;  // WB_SEL_NONE
-        endcase
-    end
+    // Mux for the writeback data: a load takes the memory response, every other
+    // source was already selected into `pre_wb_data_Q104H` by rv_ma
+    assign wb_data_Q104H = (ctrl.sel_wb_Q104H == WB_SEL_MEM) ? dmem_rd_data_Q104H :
+                                                               pre_wb_data_Q104H;
 
     //----------------------------------------------------------
     // Register writeback request
@@ -71,20 +66,32 @@ module rv_wb
     // Control already qualified commit, this module just publishes the record
     assign retire_valid_Q104H = ctrl.retire_valid_Q104H;
 
-    // Memory and trap fields stay zero until #14 and #15
+    assign mem_read_Q104H  = core2dmem_req_valid_Q104H &&
+                             (core2dmem_req_Q104H.cmd == MEM_CMD_READ);
+    assign mem_write_Q104H = core2dmem_req_valid_Q104H &&
+                             (core2dmem_req_Q104H.cmd == MEM_CMD_WRITE);
+
     assign retire_Q104H.pc          = pc_Q104H;
     assign retire_Q104H.instruction = instruction_Q104H;
+
+    // A store still carries an rd field, so the register fields are zeroed unless
+    // the instruction really writes, keeping the record deterministic to compare
     assign retire_Q104H.rf_write_en = reg_write_en_Q104H;
-    assign retire_Q104H.rf_rd       = ctrl.rd_Q104H;
-    assign retire_Q104H.rf_data     = wb_data_Q104H;
-    assign retire_Q104H.mem_valid   = 1'b0;
-    assign retire_Q104H.mem_write   = 1'b0;
-    assign retire_Q104H.mem_addr    = '0;
-    assign retire_Q104H.mem_wdata   = '0;
-    assign retire_Q104H.mem_rdata   = dmem_rd_data_Q104H;
-    assign retire_Q104H.mem_byte_en = '0;
-    assign retire_Q104H.trap        = 1'b0;
-    assign retire_Q104H.trap_cause  = '0;
+    assign retire_Q104H.rf_rd       = reg_write_en_Q104H ? ctrl.rd_Q104H : '0;
+    assign retire_Q104H.rf_data     = reg_write_en_Q104H ? wb_data_Q104H : '0;
+
+    // Memory effect fields describe the access, so an instruction that made no
+    // access publishes zeros instead of the stale staged request
+    assign retire_Q104H.mem_valid   = core2dmem_req_valid_Q104H;
+    assign retire_Q104H.mem_write   = mem_write_Q104H;
+    assign retire_Q104H.mem_addr    = core2dmem_req_valid_Q104H ? core2dmem_req_Q104H.address : '0;
+    assign retire_Q104H.mem_byte_en = core2dmem_req_valid_Q104H ? core2dmem_req_Q104H.byte_en : '0;
+    assign retire_Q104H.mem_wdata   = mem_write_Q104H ? core2dmem_req_Q104H.wr_data : '0;
+    assign retire_Q104H.mem_rdata   = mem_read_Q104H ? dmem_rd_data_Q104H : '0;
+
+    // Trap fields stay zero until #15 builds the trap path
+    assign retire_Q104H.trap       = 1'b0;
+    assign retire_Q104H.trap_cause = '0;
 
     //----------------------------------------------------------
     // Assertions
@@ -102,5 +109,11 @@ module rv_wb
                                                      retire_Q104H.rf_write_en,
                                                      retire_Q104H.rf_rd,
                                                      retire_Q104H.rf_data}))
+
+    // A published memory effect must carry byte lanes and one direction.
+    `FROG_ASSERT(wb_retire_mem_effect_legal, clk, rst,
+                 retire_Q104H.mem_valid |->
+                     ((retire_Q104H.mem_byte_en != MEM_BYTE_EN_NONE) &&
+                      (mem_read_Q104H != mem_write_Q104H)))
 
 endmodule

@@ -28,31 +28,30 @@ aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rv_cpu` | `wiki/src/rtl/MAS/MAS_rv_cpu.md` | #12 | baseline-implemented | Scalar clock/reset/debug plus typed memory and retire records. | #14 | CPU integration boundary and retire/trace source. |
-| `rv_ctrl` | `wiki/src/rtl/MAS/MAS_cpu_control.md` | #13 | implemented | Instruction/branch-feedback input to `t_dec_ctrl`, `t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, and `t_wb_ctrl` outputs. | #14/#15 | One module owning both instruction classification and pipeline steering, hazards, flush, debug hold, and retire qualification. |
+| `rv_cpu` | `wiki/src/rtl/MAS/MAS_rv_cpu.md` | #12/#14 | baseline-implemented | Scalar clock/reset/debug plus typed memory and retire records, including `core2dmem_ready_Q103H`. | #15 | CPU integration boundary and retire/trace source; memory stage owned by `rv_ma`. |
+| `rv_ctrl` | `wiki/src/rtl/MAS/MAS_cpu_control.md` | #13/#14 | implemented | Instruction/branch-feedback input to `t_dec_ctrl`, `t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, and `t_wb_ctrl` outputs, including load/store decode and width-relative byte enables. | #15 | One module owning both instruction classification and pipeline steering, hazards, flush, debug hold, and retire qualification. |
 | `rv_csr` | `wiki/src/rtl/MAS/MAS_rv_csr.md` | #11 | planned | `t_csr_req`, `t_csr_trap_req`, retire input, and `t_csr_resp`. | #15 | Machine CSR state, trap/redirect response, and retire counters. |
 
 ## CPU Datapath
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rv_if` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_if_ctrl`, branch target, IMEM request/result, PC/instruction payloads. | #14 | Fetch PC, branch redirect consumption, and instruction observation. |
+| `rv_if` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_if_ctrl`, branch target, IMEM request/result, PC/instruction payloads. | none | Fetch PC, branch redirect consumption, and instruction observation; combinational IMEM read is architectural. |
 | `rv_dec` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_dec_ctrl`, `ready_Q101H`, `t_wb2rf_req`, PC/instruction input, operands/immediate output. | #15 | Register-file read and immediate construction. |
 | `rv_regfile` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | Two read addresses, `t_wb2rf_req`, and two read data outputs. | none | Register storage, x0 suppression, and Q104H-to-Q101H write-to-read bypass. |
 | `rv_exe` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_exe_ctrl`, operand payloads, Q103H/Q104H forwarding data, CSR response, branch/ALU/store outputs. | #15 | Operand forwarding, ALU, branch decision, CSR write data, and execute result. |
-| `rv_ma` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #11 | contract-defined | `t_ma_ctrl`, memory request record, pre-writeback data. | #14/#15 | Memory-access request construction and pre-writeback data; `rv_cpu` stages the Q103H-to-Q104H payload until then. |
-| `rv_wb` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #13 | implemented | `t_wb_ctrl`, final writeback request, `t_retire`, retire valid. | #14/#15 | Writeback selection, x0 suppression, and committed retire record. |
+| `rv_ma` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #14 | implemented | `t_ma_ctrl`, memory request record, pre-writeback data, Q103H-to-Q104H staging. | #15 | Memory-access request construction and pre-writeback data. |
+| `rv_wb` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #13/#14 | implemented | `t_wb_ctrl`, final writeback request, `t_retire` including memory-effect fields, retire valid. | #15 | Writeback selection, x0 suppression, and committed retire record. |
 
 ## Memory Subsystem
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rv_memory_subsystem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | IMEM, core memory, debug memory, FPGA, and VGA typed records. | #14 | IMEM, DMEM, MMIO, VGA-memory, and debug-memory integration. |
-| `rv_imem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | Word-address read plus debug memory request/response. | #14/#19 | Instruction memory and debug access. |
-| `rv_dmem_ram` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | Word-address RAM with byte enables and debug access. | #14/#15 | Data-memory storage array. |
-| `rv_dmem_wrap` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | CPU-stage address/data/control plus debug response. | #14/#15 | Data-memory address alignment, byte enables, and read data. |
-| `rv_ls` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | `t_core2mem_req` fanout to DMEM/MMIO/VGA regions. | #14 | Load/store region decode and platform-memory fanout. |
-| `rv_mmio` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | Core/debug request, FPGA inputs/outputs, VGA color/status. | #21/#24/#27 | MMIO registers and FPGA-visible state. |
+| `rv_memory_subsystem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | IMEM, core memory + ready, debug memory, FPGA typed records. | #22/#24 | IMEM, DMEM, MMIO, VGA-window decode, and debug-memory integration. |
+| `rv_imem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | Combinational fetch word plus Q103H word request/Q104H data response. | #19 | Instruction memory and debug/image-load access. |
+| `rv_dmem_ram` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | Word-address RAM with byte enables. | #15 | Data-memory storage array. |
+| `rv_ls` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | `t_core2mem_req` fanout to IMEM/DMEM/MMIO/VGA regions with lane positioning. | #24 | Load/store region decode; folded former `rv_dmem_wrap` shaping. |
+| `rv_mmio` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | shell-implemented | Core word request, FPGA inputs/outputs, MMIO register shell. | #21/#24/#27 | MMIO registers and FPGA-visible state; UART/PS2/VGA fields stubbed. |
 | `rv_uart_debug_ctrl` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | Debug request/response plus CPU halt/reset handshake. | #22/#23 | CPU debug halt/reset bridge from UART/debug memory requests. |
 
 ## VGA Subsystem

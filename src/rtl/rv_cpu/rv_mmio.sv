@@ -1,0 +1,129 @@
+// MMIO register aperture
+//----------------------------------------------------------
+// 1. Hold the board-visible MMIO registers.
+// 2. Return the addressed register word in Q104H.
+// 3. Drive the FPGA-visible outputs and read back the FPGA-visible inputs.
+//----------------------------------------------------------
+// The UART/debug window is a register subset of this aperture rather than a
+// separate fanout target, so its registers are stubbed here until #22/#23.
+//----------------------------------------------------------
+
+`include "../common/macros.svh"
+
+module rv_mmio
+    import rv_pkg::*;
+(
+    input  logic               clk,
+    input  logic               rst,
+    input  logic               ready_Q103H,  // response advance enable
+    input  t_mem_word_req      req_Q103H,
+    input  t_fpga_inputs       fpga_inputs,
+
+    output logic [RV_XLEN-1:0] rd_word_Q104H,
+    output t_fpga_outputs      fpga_outputs,
+    output t_mmio_regs         mmio_regs
+);
+
+    //----------------------------------------------------------
+    // Internal signals
+    //----------------------------------------------------------
+
+    logic [31:0]        reg_offset_Q103H;
+    logic [RV_XLEN-1:0] rd_word_Q103H;
+    logic [RV_XLEN-1:0] merged_word_Q103H;
+    t_mmio_regs         next_mmio_regs;
+
+    // The shaped request carries a word index; the offset table is byte based
+    assign reg_offset_Q103H = {req_Q103H.word_idx[29:0], 2'b00};
+
+    //----------------------------------------------------------
+    // Register read
+    //----------------------------------------------------------
+
+    // Mux for the addressed register word (deferred windows read as zero)
+    always_comb begin
+        unique case (reg_offset_Q103H)
+            MMIO_HEX0_OFFSET:           rd_word_Q103H = mmio_regs.hex[0];
+            MMIO_HEX1_OFFSET:           rd_word_Q103H = mmio_regs.hex[1];
+            MMIO_HEX2_OFFSET:           rd_word_Q103H = mmio_regs.hex[2];
+            MMIO_HEX3_OFFSET:           rd_word_Q103H = mmio_regs.hex[3];
+            MMIO_HEX4_OFFSET:           rd_word_Q103H = mmio_regs.hex[4];
+            MMIO_HEX5_OFFSET:           rd_word_Q103H = mmio_regs.hex[5];
+            MMIO_LEDR_OFFSET:           rd_word_Q103H = mmio_regs.ledr;
+            MMIO_SW_OFFSET:             rd_word_Q103H = {22'b0, fpga_inputs.sw};
+            MMIO_KEY_OFFSET:            rd_word_Q103H = {30'b0, fpga_inputs.key};
+            MMIO_VGA_TEXT_COLOR_OFFSET: rd_word_Q103H = mmio_regs.vga_text_color;
+            MMIO_PS2_CONTROL_OFFSET:    rd_word_Q103H = {31'b0, mmio_regs.ps2_enable};
+            default:                    rd_word_Q103H = '0;
+        endcase
+    end
+
+    //----------------------------------------------------------
+    // Register write
+    //----------------------------------------------------------
+
+    // Merging against the read mux keeps a partial write from disturbing the
+    // untouched lanes of whichever register was addressed
+    assign merged_word_Q103H = mmio_merge_word(rd_word_Q103H,
+                                               req_Q103H.wr_word,
+                                               req_Q103H.lane_wr_en);
+
+    // Writes to an input or deferred register are ignored, not errors
+    always_comb begin
+        next_mmio_regs = mmio_regs;
+
+        if (req_Q103H.wr_en) begin
+            unique case (reg_offset_Q103H)
+                MMIO_HEX0_OFFSET:           next_mmio_regs.hex[0] = merged_word_Q103H;
+                MMIO_HEX1_OFFSET:           next_mmio_regs.hex[1] = merged_word_Q103H;
+                MMIO_HEX2_OFFSET:           next_mmio_regs.hex[2] = merged_word_Q103H;
+                MMIO_HEX3_OFFSET:           next_mmio_regs.hex[3] = merged_word_Q103H;
+                MMIO_HEX4_OFFSET:           next_mmio_regs.hex[4] = merged_word_Q103H;
+                MMIO_HEX5_OFFSET:           next_mmio_regs.hex[5] = merged_word_Q103H;
+                MMIO_LEDR_OFFSET:           next_mmio_regs.ledr = merged_word_Q103H;
+                MMIO_VGA_TEXT_COLOR_OFFSET: next_mmio_regs.vga_text_color = merged_word_Q103H;
+                MMIO_PS2_CONTROL_OFFSET:    next_mmio_regs.ps2_enable = merged_word_Q103H[0];
+                default:                    next_mmio_regs = mmio_regs;
+            endcase
+        end
+    end
+
+    //----------------------------------------------------------
+    // Board-visible outputs
+    //----------------------------------------------------------
+
+    assign fpga_outputs.hex0 = mmio_regs.hex[0][7:0];
+    assign fpga_outputs.hex1 = mmio_regs.hex[1][7:0];
+    assign fpga_outputs.hex2 = mmio_regs.hex[2][7:0];
+    assign fpga_outputs.hex3 = mmio_regs.hex[3][7:0];
+    assign fpga_outputs.hex4 = mmio_regs.hex[4][7:0];
+    assign fpga_outputs.hex5 = mmio_regs.hex[5][7:0];
+    assign fpga_outputs.ledr = mmio_regs.ledr[9:0];
+
+    //----------------------------------------------------------
+    // Pipeline registers
+    //----------------------------------------------------------
+
+    // A held stage repeats the same write, which merges to the same word
+    `DFF_RST_VAL(mmio_regs, next_mmio_regs, clk, rst, MMIO_REGS_RESET_VALUE)
+
+    // Q103H -> Q104H, so an MMIO read answers on the same stage as a DMEM read
+    `DFF_RST_EN(rd_word_Q104H, rd_word_Q103H, clk, ready_Q103H, rst, '0)
+
+    //----------------------------------------------------------
+    // Assertions
+    //----------------------------------------------------------
+
+    `FROG_ASSERT_KNOWN(mmio_rd_word_known, clk, rst, rd_word_Q103H)
+    `FROG_ASSERT_KNOWN(mmio_regs_known, clk, rst, mmio_regs)
+
+    `FROG_ASSERT_NEVER(mmio_write_without_lanes, clk, rst,
+                       req_Q103H.wr_en && (req_Q103H.lane_wr_en == MEM_BYTE_EN_NONE))
+
+    // A read-only input register must not become writable by accident.
+    `FROG_ASSERT(mmio_input_regs_read_only, clk, rst,
+                 (req_Q103H.wr_en && ((reg_offset_Q103H == MMIO_SW_OFFSET) ||
+                                      (reg_offset_Q103H == MMIO_KEY_OFFSET))) |->
+                     (next_mmio_regs == mmio_regs))
+
+endmodule

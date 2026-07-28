@@ -1,7 +1,7 @@
 // Control (Q101H decode and Q100H-Q104H pipeline steering)
 //----------------------------------------------------------
 // 1. Split the instruction into opcode, register, and funct fields.
-// 2. Classify the baseline ALU/LUI/AUIPC/branch instructions.
+// 2. Classify the baseline ALU/LUI/AUIPC/branch/load/store instructions.
 // 3. Pipeline the control record from Q101H to Q104H.
 // 4. Own branch redirect, flush, stall/debug hold, and commit qualification.
 //----------------------------------------------------------
@@ -39,23 +39,31 @@ module rv_ctrl
     logic [2:0] funct3_Q101H;
     logic       funct7_alt_Q101H;  // instruction[30] - separates ADD/SUB and SRL/SRA
 
-    t_opcode      opcode_Q101H;
-    t_alu_op      r_type_alu_op_Q101H;
-    t_alu_op      i_type_alu_op_Q101H;
-    t_branch_kind branch_kind_Q101H;
+    t_opcode           opcode_Q101H;
+    t_alu_op           r_type_alu_op_Q101H;
+    t_alu_op           i_type_alu_op_Q101H;
+    t_branch_kind      branch_kind_Q101H;
+    t_mem_access_width mem_width_Q101H;
 
     logic is_r_type_Q101H;
     logic is_i_type_Q101H;
     logic is_lui_Q101H;
     logic is_auipc_Q101H;
     logic is_branch_Q101H;
+    logic is_load_Q101H;
+    logic is_store_Q101H;
     logic is_alu_class_Q101H;
     logic is_writeback_op_Q101H;
     logic is_pc_relative_op_Q101H;
     logic uses_imm_operand_Q101H;
     logic alu_funct3_supported_Q101H;
     logic branch_funct3_supported_Q101H;
+    logic load_funct3_supported_Q101H;
+    logic store_funct3_supported_Q101H;
     logic baseline_decode_legal_Q101H;
+
+    logic [3:0] dmem_byte_en_Q103H;
+    logic       dmem_sign_ext_Q103H;
 
     // The decode record staged down the pipe alongside the datapath payload
     t_dec_ctrl next_dec_ctrl_Q102H;
@@ -150,6 +158,18 @@ module rv_ctrl
         endcase
     end
 
+    // Load/store access width (the unsigned variants are load-only)
+    always_comb begin
+        unique case (funct3_Q101H)
+            RV_FUNCT3_MEM_BYTE:   mem_width_Q101H = MEM_ACCESS_BYTE;
+            RV_FUNCT3_MEM_HALF:   mem_width_Q101H = MEM_ACCESS_HALF;
+            RV_FUNCT3_MEM_WORD:   mem_width_Q101H = MEM_ACCESS_WORD;
+            RV_FUNCT3_MEM_BYTE_U: mem_width_Q101H = MEM_ACCESS_BYTE_U;
+            RV_FUNCT3_MEM_HALF_U: mem_width_Q101H = MEM_ACCESS_HALF_U;
+            default:              mem_width_Q101H = MEM_ACCESS_NONE;
+        endcase
+    end
+
     // Branch kind for rv_exe to evaluate in Q102H
     always_comb begin
         unique case (funct3_Q101H)
@@ -167,27 +187,38 @@ module rv_ctrl
     // Main combinational logic
     //----------------------------------------------------------
 
-    // The baseline decodes only ALU, LUI, AUIPC, and branch (loads/stores in #14,
-    // the rest of RV32I in #15)
+    // The baseline decodes ALU, LUI, AUIPC, branch, and load/store (the rest of
+    // RV32I in #15)
     assign is_r_type_Q101H = opcode_Q101H == OPCODE_R_OP;
     assign is_i_type_Q101H = opcode_Q101H == OPCODE_I_OP;
     assign is_lui_Q101H    = opcode_Q101H == OPCODE_LUI;
     assign is_auipc_Q101H  = opcode_Q101H == OPCODE_AUIPC;
     assign is_branch_Q101H = opcode_Q101H == OPCODE_BRANCH;
+    assign is_load_Q101H   = opcode_Q101H == OPCODE_LOAD;
+    assign is_store_Q101H  = opcode_Q101H == OPCODE_STORE;
 
     assign is_alu_class_Q101H =
         is_r_type_Q101H || is_i_type_Q101H || is_lui_Q101H || is_auipc_Q101H;
-    assign is_writeback_op_Q101H = is_alu_class_Q101H;
+    assign is_writeback_op_Q101H = is_alu_class_Q101H || is_load_Q101H;
     assign is_pc_relative_op_Q101H = is_auipc_Q101H || is_branch_Q101H;
     assign uses_imm_operand_Q101H =
-        is_i_type_Q101H || is_lui_Q101H || is_auipc_Q101H || is_branch_Q101H;
+        is_i_type_Q101H || is_lui_Q101H || is_auipc_Q101H || is_branch_Q101H ||
+        is_load_Q101H || is_store_Q101H;
+
+    // Reserved load widths are 011/110/111; stores also reject the unsigned ones
+    assign load_funct3_supported_Q101H  = mem_width_Q101H != MEM_ACCESS_NONE;
+    assign store_funct3_supported_Q101H = (mem_width_Q101H == MEM_ACCESS_BYTE) ||
+                                          (mem_width_Q101H == MEM_ACCESS_HALF) ||
+                                          (mem_width_Q101H == MEM_ACCESS_WORD);
 
     assign baseline_decode_legal_Q101H =
         (is_r_type_Q101H && alu_funct3_supported_Q101H) ||
         (is_i_type_Q101H && alu_funct3_supported_Q101H) ||
         is_lui_Q101H ||
         is_auipc_Q101H ||
-        (is_branch_Q101H && branch_funct3_supported_Q101H);
+        (is_branch_Q101H && branch_funct3_supported_Q101H) ||
+        (is_load_Q101H && load_funct3_supported_Q101H) ||
+        (is_store_Q101H && store_funct3_supported_Q101H);
 
     //----------------------------------------------------------
     // Control record construction
@@ -200,17 +231,23 @@ module rv_ctrl
     assign dec_ctrl_Q101H.rs2    = instruction_Q101H[24:20];
     assign dec_ctrl_Q101H.opcode = opcode_Q101H;
 
+    // A store reads rs2 for its write data, a load only reads the base register
     assign dec_ctrl_Q101H.uses_rs1 =
-        is_r_type_Q101H || is_i_type_Q101H || is_branch_Q101H;
-    assign dec_ctrl_Q101H.uses_rs2 = is_r_type_Q101H || is_branch_Q101H;
+        is_r_type_Q101H || is_i_type_Q101H || is_branch_Q101H ||
+        is_load_Q101H || is_store_Q101H;
+    assign dec_ctrl_Q101H.uses_rs2 =
+        is_r_type_Q101H || is_branch_Q101H || is_store_Q101H;
 
-    assign dec_ctrl_Q101H.imm_sel = is_i_type_Q101H                  ? IMM_I_TYPE :
-                                    (is_lui_Q101H || is_auipc_Q101H) ? IMM_U_TYPE :
-                                    is_branch_Q101H                  ? IMM_B_TYPE :
-                                                                       IMM_ZERO;
+    assign dec_ctrl_Q101H.imm_sel = (is_i_type_Q101H || is_load_Q101H) ? IMM_I_TYPE :
+                                    (is_lui_Q101H || is_auipc_Q101H)   ? IMM_U_TYPE :
+                                    is_branch_Q101H                    ? IMM_B_TYPE :
+                                    is_store_Q101H                     ? IMM_S_TYPE :
+                                                                         IMM_ZERO;
 
     assign dec_ctrl_Q101H.decode_class = is_alu_class_Q101H ? CTRL_CLASS_ALU :
                                          is_branch_Q101H    ? CTRL_CLASS_BRANCH :
+                                         is_load_Q101H      ? CTRL_CLASS_LOAD :
+                                         is_store_Q101H     ? CTRL_CLASS_STORE :
                                                               CTRL_CLASS_ILLEGAL;
 
     // LUI uses zero+imm, AUIPC/branch use PC+imm, and ALU ops use rs1/rs2
@@ -225,10 +262,18 @@ module rv_ctrl
                                                      ALU_ADD;
 
     assign dec_ctrl_Q101H.branch_kind = is_branch_Q101H ? branch_kind_Q101H : BRANCH_NONE;
-    assign dec_ctrl_Q101H.mem_cmd     = MEM_CMD_NONE;
-    assign dec_ctrl_Q101H.mem_width   = MEM_ACCESS_NONE;
-    assign dec_ctrl_Q101H.wb_sel      = is_writeback_op_Q101H ? WB_SEL_ALU : WB_SEL_NONE;
-    assign dec_ctrl_Q101H.pc_sel      = is_branch_Q101H ? PC_SEL_BRANCH : PC_SEL_PLUS4;
+
+    // The ALU computes rs1+imm as the access address for both directions
+    assign dec_ctrl_Q101H.mem_cmd   = is_load_Q101H  ? MEM_CMD_READ :
+                                      is_store_Q101H ? MEM_CMD_WRITE :
+                                                       MEM_CMD_NONE;
+    assign dec_ctrl_Q101H.mem_width = (is_load_Q101H || is_store_Q101H) ? mem_width_Q101H :
+                                                                          MEM_ACCESS_NONE;
+
+    assign dec_ctrl_Q101H.wb_sel = is_load_Q101H      ? WB_SEL_MEM :
+                                   is_alu_class_Q101H ? WB_SEL_ALU :
+                                                        WB_SEL_NONE;
+    assign dec_ctrl_Q101H.pc_sel = is_branch_Q101H ? PC_SEL_BRANCH : PC_SEL_PLUS4;
 
     assign dec_ctrl_Q101H.reg_write_en = is_writeback_op_Q101H;
     assign dec_ctrl_Q101H.csr_en       = 1'b0;
@@ -253,7 +298,7 @@ module rv_ctrl
     assign is_jump_Q102H   = dec_ctrl_Q102H.decode_class == CTRL_CLASS_JUMP;
 
     // Load-use hazard: a Q103H load has no result to forward yet, so the Q102H
-    // consumer must repeat Q102H once (inert until issue #14 decodes loads)
+    // consumer must repeat Q102H once
     assign load_use_hazard_Q102H =
         ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd == MEM_CMD_READ) &&
         (dec_ctrl_Q103H.rd != RV_REG_ZERO) &&
@@ -359,10 +404,25 @@ module rv_ctrl
     assign ma_ctrl_Q103H.dmem_wr_en_Q103H =
         ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd == MEM_CMD_WRITE);
 
-    // Byte lane and sign extension depend on the access address, which rv_ma
-    // and the memory subsystem own in issue #14
-    assign ma_ctrl_Q103H.dmem_byte_en_Q103H  = '0;
-    assign ma_ctrl_Q103H.dmem_sign_ext_Q103H = 1'b0;
+    // Byte enables are width-relative; the memory side shifts them by the access
+    // offset, so this stays a pure decode of `mem_width`
+    always_comb begin
+        unique case (dec_ctrl_Q103H.mem_width)
+            MEM_ACCESS_BYTE,
+            MEM_ACCESS_BYTE_U: dmem_byte_en_Q103H = MEM_BYTE_EN_BYTE;
+            MEM_ACCESS_HALF,
+            MEM_ACCESS_HALF_U: dmem_byte_en_Q103H = MEM_BYTE_EN_HALF;
+            MEM_ACCESS_WORD:   dmem_byte_en_Q103H = MEM_BYTE_EN_WORD;
+            default:           dmem_byte_en_Q103H = MEM_BYTE_EN_NONE;
+        endcase
+    end
+
+    // Only the signed narrow widths sign extend the returned load data
+    assign dmem_sign_ext_Q103H = (dec_ctrl_Q103H.mem_width == MEM_ACCESS_BYTE) ||
+                                 (dec_ctrl_Q103H.mem_width == MEM_ACCESS_HALF);
+
+    assign ma_ctrl_Q103H.dmem_byte_en_Q103H  = dmem_byte_en_Q103H;
+    assign ma_ctrl_Q103H.dmem_sign_ext_Q103H = dmem_sign_ext_Q103H;
 
     //----------------------------------------------------------
     // Writeback-stage control
@@ -395,5 +455,21 @@ module rv_ctrl
     // A stalled Q102H slot must hold its control payload, not mutate it.
     `FROG_ASSERT_STABLE_WHEN(rv_ctrl_ctrl_stable_while_stalled, clk, rst,
                              load_use_hazard_Q102H, dec_ctrl_Q102H)
+
+    // The memory command is one direction at a time.
+    `FROG_ASSERT_NEVER(rv_ctrl_no_dual_dmem_command, clk, rst,
+                       ma_ctrl_Q103H.dmem_rd_en_Q103H &&
+                       ma_ctrl_Q103H.dmem_wr_en_Q103H)
+
+    // Every issued access must name a width, so the memory side has byte lanes.
+    `FROG_ASSERT(rv_ctrl_dmem_byte_en_legal, clk, rst,
+                 (ma_ctrl_Q103H.dmem_rd_en_Q103H ||
+                  ma_ctrl_Q103H.dmem_wr_en_Q103H) |->
+                     (dmem_byte_en_Q103H != MEM_BYTE_EN_NONE))
+
+    // A store has no destination register.
+    `FROG_ASSERT_NEVER(rv_ctrl_no_store_writeback, clk, rst,
+                       (dec_ctrl_Q104H.decode_class == CTRL_CLASS_STORE) &&
+                       wb_ctrl_Q104H.reg_write_en_Q104H)
 
 endmodule

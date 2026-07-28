@@ -1,0 +1,37 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "memory-subsystem",
+  "regression_level": "level0",
+  "test_class": "rtl-memory-smoke",
+  "rtl_modules": [
+    "src/rtl/rv_cpu/rv_pkg.sv",
+    "src/rtl/rv_cpu/rv_cpu.sv",
+    "src/rtl/rv_cpu/rv_ma.sv",
+    "src/rtl/rv_cpu/rv_imem.sv",
+    "src/rtl/rv_cpu/rv_dmem_ram.sv",
+    "src/rtl/rv_cpu/rv_ls.sv",
+    "src/rtl/rv_cpu/rv_mmio.sv",
+    "src/rtl/rv_cpu/rv_memory_subsystem.sv"
+  ],
+  "observes": [
+    "imem_word_addr_Q100H",
+    "imem_instruction_Q101H",
+    "core2dmem_req_Q103H",
+    "core2dmem_req_valid_Q103H",
+    "core2dmem_ready_Q103H",
+    "dmem_rd_data_Q104H",
+    "retire_Q104H.mem_valid",
+    "retire_Q104H.mem_addr",
+    "retire_Q104H.mem_rdata",
+    "retire_valid_Q104H"
+  ],
+  "proves": [
+    "Builder RTL static check covers the memory subsystem shell modules",
+    "CPU load/store traffic uses the typed core memory request/response records",
+    "Committed memory effects are visible on the retire stream for later scoreboards"
+  ],
+  "notes": [
+    "Directed load/store/MMIO/load-use evidence for issue #14 lives under workdir/ (gitignored) because ModelSim ASE does not evaluate FROG_ASSERT*.",
+    "Issue #16 owns promoting that directed evidence into the committed testbench environment."
+  ]
+}

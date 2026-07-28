@@ -48,7 +48,7 @@ touching any other module's ports.
 
 | Module | Interface | Expected Behavior | Flops And State | Assertions | Package Dependencies | DV Hooks | Known Deferrals |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `rv_ctrl` | Consumes `clk`, `rst`, `debug_halt_req`, `instruction_valid_Q101H`, `instruction_Q101H`, and `branch_cond_met_Q102H`; emits `t_dec_ctrl dec_ctrl_Q101H`, `ctrl_valid_Q101H`, `ready_Q101H`, `t_if_ctrl if_ctrl`, `t_exe_ctrl exe_ctrl_Q102H`, `t_ma_ctrl ma_ctrl_Q103H`, `t_wb_ctrl wb_ctrl_Q104H`, and `debug_halt_ack`. | Decodes opcode/funct fields into ALU, branch, memory, CSR, writeback, source-use, and illegal-instruction controls, then pipelines that record from Q101H to Q104H while owning branch redirect, flush, load-use stall, debug hold, and retire qualification. | `dec_ctrl_Q102H`/`dec_ctrl_Q103H`/`dec_ctrl_Q104H` and their valid bits use `DFF_RST_EN`; no direct `always_ff`. | `rv_ctrl_branch_taken_known`, `rv_ctrl_retire_valid_known`, `rv_ctrl_no_redirect_during_stall`, `rv_ctrl_no_retire_while_held`, `rv_ctrl_ctrl_stable_while_held`, `rv_ctrl_ctrl_stable_while_stalled`. | `t_opcode`, `t_decode_class`, `t_dec_ctrl`, `t_imm_sel`, `t_alu_op`, `t_branch_kind`, `t_mem_cmd`, `t_wb_sel`, `t_pc_sel`, `t_csr_op`, `t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, `t_wb_ctrl`. | Publishes the decisions that make `retire_valid_Q104H` deterministic, plus negative decode and illegal-instruction trace. | Full RV32I decode coverage in issue #15; trap/CSR redirect and `mem_width` byte-lane control in issues #14-#15. |
+| `rv_ctrl` | Consumes `clk`, `rst`, `debug_halt_req`, `instruction_valid_Q101H`, `instruction_Q101H`, and `branch_cond_met_Q102H`; emits `t_dec_ctrl dec_ctrl_Q101H`, `ctrl_valid_Q101H`, `ready_Q101H`, `t_if_ctrl if_ctrl`, `t_exe_ctrl exe_ctrl_Q102H`, `t_ma_ctrl ma_ctrl_Q103H`, `t_wb_ctrl wb_ctrl_Q104H`, and `debug_halt_ack`. | Decodes opcode/funct fields into ALU, branch, memory, CSR, writeback, source-use, and illegal-instruction controls, then pipelines that record from Q101H to Q104H while owning branch redirect, flush, load-use stall, debug hold, and retire qualification. Load/store widths drive width-relative `dmem_byte_en_Q103H` and `dmem_sign_ext_Q103H`; address-based lane shifting stays in `rv_ls`. | `dec_ctrl_Q102H`/`dec_ctrl_Q103H`/`dec_ctrl_Q104H` and their valid bits use `DFF_RST_EN`; no direct `always_ff`. | `rv_ctrl_branch_taken_known`, `rv_ctrl_retire_valid_known`, `rv_ctrl_no_redirect_during_stall`, `rv_ctrl_no_retire_while_held`, `rv_ctrl_ctrl_stable_while_held`, `rv_ctrl_ctrl_stable_while_stalled`, `rv_ctrl_no_dual_dmem_command`, `rv_ctrl_dmem_byte_en_legal`, `rv_ctrl_no_store_writeback`. | `t_opcode`, `t_decode_class`, `t_dec_ctrl`, `t_imm_sel`, `t_alu_op`, `t_branch_kind`, `t_mem_cmd`, `t_wb_sel`, `t_pc_sel`, `t_csr_op`, `t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, `t_wb_ctrl`. | Publishes the decisions that make `retire_valid_Q104H` deterministic, plus negative decode and illegal-instruction trace. | Full RV32I decode coverage and trap/CSR redirect in issue #15. |
 
 ## Valid, Stall, Flush, And Kill Policy
 
@@ -74,8 +74,7 @@ Q102H leaves exactly one wrong-path instruction in Q101H:
 A stalled branch is still reading a pending load result, so its condition is not
 trustworthy yet. `branch_taken_Q102H` is therefore suppressed while
 `load_use_hazard_Q102H` is asserted and the redirect happens on the replayed
-Q102H cycle. `load_use_hazard_Q102H` stays low until issue #14 decodes loads and
-drives `mem_cmd`.
+Q102H cycle. Issue #14 decodes loads into `MEM_CMD_READ`, so the hazard is live.
 
 ## Forwarding And Bypass Ownership
 
@@ -119,5 +118,5 @@ Two contract corrections landed with it:
   previous behavior issued the instruction at `RV_RESET_PC` as invalid and then
   moved past it, so that instruction never retired.
 
-Full RV32I decode coverage stays in issue #15, and the memory-stage byte-lane and
-sign-extension controls stay in issue #14.
+Full RV32I decode coverage stays in issue #15. Issue #14 filled load/store
+decode, width-relative byte enables, and sign-extension control in `rv_ctrl`.

@@ -32,7 +32,7 @@ The public interface follows the live ownership ledger in
 | Clock/reset | `clk` and active-high synchronous `rst` for CPU pipeline state. |
 | Debug control | `debug_halt_req`, `debug_pc_rst`, and `debug_halt_ack` coordinate with `rv_uart_debug_ctrl`; debug hold suppresses new retire events. |
 | IMEM | `imem_word_addr_Q100H` and `imem_rd_en_Q100H` request fetch words; `imem_instruction_Q101H` returns the fetch result. |
-| DMEM | `core2dmem_req_Q103H` plus valid request data memory/MMIO access; `dmem_rd_data_Q104H` returns load data. |
+| DMEM | `core2dmem_req_Q103H`, `core2dmem_req_valid_Q103H`, and `core2dmem_ready_Q103H` request data memory/MMIO access; `dmem_rd_data_Q104H` returns load data. |
 | Retire trace | `retire_Q104H` and `retire_valid_Q104H` expose committed architectural events to DV. |
 
 Typed request, response, control, and trace records come from `rv_pkg.sv`.
@@ -62,9 +62,8 @@ submodule. Ordinary CPU top flops use `DFF_RST`, `DFF_RST_VAL`, or
 `DFF_RST_EN` from `src/rtl/common/macros.svh`. Any direct `always_ff` exception
 must be documented here before implementation.
 
-The only CPU-top state is the Q103H-to-Q104H payload staging (`pc`,
-`instruction`, `pc_plus4`, `alu_out`, `csr_rd_data`) that `rv_ma` takes over in
-issue #14. It uses `DFF_RST_EN` gated by `ma_ctrl_Q103H.ready_Q103H`.
+After issue #14, CPU top holds no datapath payload flops: `rv_ma` owns the
+Q103H-to-Q104H boundary.
 
 ## Assertions
 
