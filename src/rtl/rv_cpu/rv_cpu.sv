@@ -35,13 +35,13 @@ module rv_cpu
     // Internal signals
     //----------------------------------------------------------
 
-    t_if_ctrl     if_ctrl;
-    t_ctrl        ctrl_Q101H;
-    t_exe_ctrl    exe_ctrl_Q102H;
-    t_ma_ctrl     ma_ctrl_Q103H;
-    t_wb_ctrl     wb_ctrl_Q104H;
-    t_wb2rf_req   wb2rf_req_Q104H;
-    t_csr_resp    csr_resp_Q102H;
+    t_if_ctrl    if_ctrl;
+    t_dec_ctrl   dec_ctrl_Q101H;
+    t_exe_ctrl   exe_ctrl_Q102H;
+    t_ma_ctrl    ma_ctrl_Q103H;
+    t_wb_ctrl    wb_ctrl_Q104H;
+    t_wb2rf_req  wb2rf_req_Q104H;
+    t_csr_resp   csr_resp_Q102H;
 
     logic ctrl_valid_Q101H;
     logic ready_Q101H;
@@ -78,12 +78,11 @@ module rv_cpu
     // Deferred subsystem defaults
     //----------------------------------------------------------
 
-    // The CSR block is deferred to a later issue, so its response reads as zero.
+    // The CSR block is deferred, so its response reads as zero
     assign csr_resp_Q102H = '0;
 
-    // Control already derives the memory command, but request address, byte-lane,
-    // and data construction belong to `rv_ma` and the memory subsystem in issue
-    // #14. Until then the request payload stays inactive.
+    // Control already derives the memory command, but address/byte-lane/data
+    // construction belongs to rv_ma in #14, so the payload stays inactive
     assign core2dmem_req_Q103H       = '0;
     assign core2dmem_req_valid_Q103H =
         ma_ctrl_Q103H.dmem_rd_en_Q103H || ma_ctrl_Q103H.dmem_wr_en_Q103H;
@@ -113,7 +112,7 @@ module rv_cpu
         .instruction_valid_Q101H  (instruction_valid_Q101H),
         .instruction_Q101H        (instruction_Q101H),
         .branch_cond_met_Q102H    (branch_cond_met_Q102H),
-        .ctrl_Q101H               (ctrl_Q101H),
+        .dec_ctrl_Q101H           (dec_ctrl_Q101H),
         .ctrl_valid_Q101H         (ctrl_valid_Q101H),
         .ready_Q101H              (ready_Q101H),
         .if_ctrl                  (if_ctrl),
@@ -126,7 +125,7 @@ module rv_cpu
     rv_dec u_rv_dec (
         .clk                (clk),
         .rst                (rst),
-        .ctrl               (ctrl_Q101H),
+        .ctrl               (dec_ctrl_Q101H),
         .ready_Q101H        (ready_Q101H),
         .pc_Q101H           (pc_Q101H),
         .instruction_Q101H  (instruction_Q101H),
@@ -142,8 +141,8 @@ module rv_cpu
     // Execute stage
     //----------------------------------------------------------
 
-    // Q103H forwards the ALU result directly; Q104H forwards the final selected
-    // writeback value so load and CSR results forward correctly once they exist.
+    // Forwarding sources: Q103H is the raw ALU result, Q104H is the selected
+    // writeback value so loads and CSR reads forward correctly once they exist
     rv_exe u_rv_exe (
         .clk                    (clk),
         .rst                    (rst),
@@ -171,8 +170,8 @@ module rv_cpu
     // Memory-to-writeback payload staging
     //----------------------------------------------------------
 
-    // `rv_ma` owns this boundary from issue #14; until then the shell carries the
-    // execute payload across Q103H to Q104H so writeback stays aligned.
+    // Q103H -> Q104H. rv_ma takes over this boundary in #14, until then the top
+    // level carries the payload so writeback stays aligned with control
     `DFF_RST_EN(pc_Q104H, pc_Q103H, clk, ma_ctrl_Q103H.ready_Q103H, rst, '0)
     `DFF_RST_EN(instruction_Q104H, instruction_Q103H, clk, ma_ctrl_Q103H.ready_Q103H, rst, '0)
     `DFF_RST_EN(pc_plus4_Q104H, pc_plus4_Q103H, clk, ma_ctrl_Q103H.ready_Q103H, rst, '0)

@@ -57,25 +57,18 @@ module rv_exe
     logic [RV_XLEN-1:0] fwd_rs2_data_Q102H;
 
     //----------------------------------------------------------
-    // Operand forwarding
+    // Forwarding unit
     //----------------------------------------------------------
+    // Operands were read in Q101H, so a producer still in Q103H/Q104H has not
+    // reached the register file yet.
 
-    // The staged operands were read in Q101H, so a producer still in Q103H or
-    // Q104H has not reached the register file yet. Q103H is the newer producer
-    // and therefore wins. Writes to x0 never forward because x0 reads as zero.
-    assign fwd_rs1_from_Q103H = ctrl.reg_write_en_Q103H &&
-                                (ctrl.rd_Q103H == ctrl.rs1_Q102H) &&
-                                (ctrl.rs1_Q102H != RV_REG_ZERO);
-    assign fwd_rs1_from_Q104H = ctrl.reg_write_en_Q104H &&
-                                (ctrl.rd_Q104H == ctrl.rs1_Q102H) &&
-                                (ctrl.rs1_Q102H != RV_REG_ZERO);
-    assign fwd_rs2_from_Q103H = ctrl.reg_write_en_Q103H &&
-                                (ctrl.rd_Q103H == ctrl.rs2_Q102H) &&
-                                (ctrl.rs2_Q102H != RV_REG_ZERO);
-    assign fwd_rs2_from_Q104H = ctrl.reg_write_en_Q104H &&
-                                (ctrl.rd_Q104H == ctrl.rs2_Q102H) &&
-                                (ctrl.rs2_Q102H != RV_REG_ZERO);
+    // Data hazard detection for the forwarding unit (exclude x0 - hardwired to zero)
+    assign fwd_rs1_from_Q103H = ctrl.reg_write_en_Q103H && (ctrl.rd_Q103H == ctrl.rs1_Q102H) && (ctrl.rs1_Q102H != RV_REG_ZERO);
+    assign fwd_rs1_from_Q104H = ctrl.reg_write_en_Q104H && (ctrl.rd_Q104H == ctrl.rs1_Q102H) && (ctrl.rs1_Q102H != RV_REG_ZERO);
+    assign fwd_rs2_from_Q103H = ctrl.reg_write_en_Q103H && (ctrl.rd_Q103H == ctrl.rs2_Q102H) && (ctrl.rs2_Q102H != RV_REG_ZERO);
+    assign fwd_rs2_from_Q104H = ctrl.reg_write_en_Q104H && (ctrl.rd_Q104H == ctrl.rs2_Q102H) && (ctrl.rs2_Q102H != RV_REG_ZERO);
 
+    // Mux for the forwarding unit in-case of DATA HAZARD (Q103H is the newer producer, so it wins)
     assign fwd_rs1_data_Q102H = fwd_rs1_from_Q103H ? wb_data_Q103H :
                                 fwd_rs1_from_Q104H ? wb_data_Q104H :
                                                      rs1_data_Q102H;
@@ -88,6 +81,7 @@ module rv_exe
     // ALU logic
     //----------------------------------------------------------
 
+    // Mux for the ALU inputs
     assign alu_in1_Q102H = (ctrl.sel_alu_in1_Q102H == ALU_SEL_PC)   ? pc_Q102H :
                            (ctrl.sel_alu_in1_Q102H == ALU_SEL_ZERO) ? '0 :
                                                                       fwd_rs1_data_Q102H;
@@ -96,6 +90,7 @@ module rv_exe
                            (ctrl.sel_alu_in2_Q102H == ALU_SEL_ZERO) ? '0 :
                                                                       fwd_rs2_data_Q102H;
 
+    // ALU operation
     always_comb begin
         unique case (ctrl.alu_op_Q102H)
             ALU_ADD:    alu_out_Q102H = alu_in1_Q102H + alu_in2_Q102H;
@@ -118,6 +113,7 @@ module rv_exe
     // Branch and CSR logic
     //----------------------------------------------------------
 
+    // Branch condition
     always_comb begin
         unique case (ctrl.branch_kind_Q102H)
             BRANCH_BEQ:    branch_cond_met_Q102H = (fwd_rs1_data_Q102H == fwd_rs2_data_Q102H);
@@ -131,8 +127,9 @@ module rv_exe
         endcase
     end
 
+    // Branch/jump target uses its own adder, not the ALU
     assign branch_target_Q102H = pc_Q102H + imm_Q102H;
-    assign pc_plus4_Q102H     = pc_Q102H + PC_INCREMENT;
+    assign pc_plus4_Q102H      = pc_Q102H + PC_INCREMENT;
 
     // CSR write data is prepared here; the CSR block itself is deferred.
     assign csr_imm_data_Q102H = {{(RV_XLEN-5){1'b0}}, ctrl.csr_imm_Q102H};

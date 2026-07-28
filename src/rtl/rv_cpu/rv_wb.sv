@@ -40,8 +40,8 @@ module rv_wb
     // Writeback data selection
     //----------------------------------------------------------
 
-    // Load and CSR sources are wired here so issues #14 and #15 only have to
-    // make the decoder select them; today only WB_SEL_ALU is ever produced.
+    // Mux for the writeback data (only WB_SEL_ALU is produced today - loads land
+    // in #14 and JAL/CSR in #15)
     always_comb begin
         unique case (ctrl.sel_wb_Q104H)
             WB_SEL_ALU:      wb_data_Q104H = alu_out_Q104H;
@@ -56,7 +56,7 @@ module rv_wb
     // Register writeback request
     //----------------------------------------------------------
 
-    // x0 is architecturally hardwired to zero, so it never accepts a write.
+    // x0 is hardwired to zero, so it never accepts a write
     assign rd_is_x0_Q104H     = ctrl.rd_Q104H == RV_REG_ZERO;
     assign reg_write_en_Q104H = ctrl.reg_write_en_Q104H && !rd_is_x0_Q104H;
 
@@ -68,10 +68,10 @@ module rv_wb
     // Retire record
     //----------------------------------------------------------
 
+    // Control already qualified commit, this module just publishes the record
     assign retire_valid_Q104H = ctrl.retire_valid_Q104H;
 
-    // Memory effect and trap fields stay zero until issues #14 and #15 add the
-    // memory subsystem and trap contract.
+    // Memory and trap fields stay zero until #14 and #15
     assign retire_Q104H.pc          = pc_Q104H;
     assign retire_Q104H.instruction = instruction_Q104H;
     assign retire_Q104H.rf_write_en = reg_write_en_Q104H;

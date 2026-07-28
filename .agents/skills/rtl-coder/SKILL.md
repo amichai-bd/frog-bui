@@ -83,6 +83,14 @@ Read before editing covered paths:
     classes. ModelSim ASE compiles but does not evaluate `FROG_ASSERT*`, so a
     passing local run is not assertion evidence; mirror the invariant in the
     directed testbench when it matters.
+16. The decode-produced control record is `t_dec_ctrl`, and its instances are
+    `dec_ctrl_Q101H` through `dec_ctrl_Q104H`. Keep the `dec_ctrl_` prefix on the
+    staged copies; the name marks where the record is produced, not which stage
+    reads it.
+17. Comment density follows `wiki/src/rtl/BKM-RTL.md` "Commenting And Section
+    Headers": one short line labeling each mux, hazard term, operation decode,
+    and stage boundary. One line is the target, two is the limit, and never
+    restate the expression in prose.
 
 ## Conflict Handling
 

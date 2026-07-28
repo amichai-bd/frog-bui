@@ -46,29 +46,28 @@ module rv_if
     // Compute pc_plus4 = current PC + 4 for instruction indexing.
     assign pc_plus4_Q100H = pc_Q100H + PC_INCREMENT;
 
-    // Mux to choose between PC+4 and the execute-stage branch target.
-    assign selected_next_pc_Q100H =
-        ctrl.sel_next_pc_branch_target_Q102H ? branch_target_Q102H : pc_plus4_Q100H;
+    // Mux to choose between pc_plus4 and branch_target
+    assign selected_next_pc_Q100H = ctrl.sel_next_pc_branch_target_Q102H ? branch_target_Q102H : pc_plus4_Q100H;
 
-    // The PC must not advance before the first fetch is marked valid, otherwise
-    // the instruction at RV_RESET_PC is issued as invalid and never retires.
+    // Hold the PC until the first fetch is valid, otherwise the instruction at
+    // RV_RESET_PC is issued as invalid and never retires
     assign fetch_advance_Q100H = valid_Q100H && ctrl.ready_Q100H;
 
-    // Debug PC reset has priority; otherwise a held fetch keeps its current PC.
+    // Mux for the next PC: debug reset, advance, or hold
     assign next_pc_Q100H = debug_pc_rst        ? RV_RESET_PC :
                            fetch_advance_Q100H ? selected_next_pc_Q100H :
                                                  pc_Q100H;
 
-    // The first valid fetch appears after reset/debug reset and a ready cycle.
+    // Fetch becomes valid one cycle after reset or debug reset
     assign next_valid_Q100H = debug_pc_rst     ? 1'b0 :
                               ctrl.ready_Q100H ? 1'b1 :
                                                  valid_Q100H;
 
-    // The memory interface uses word addresses while the PC is byte addressed.
+    // I_MEM is word addressed, the PC is byte addressed
     assign imem_word_addr_Q100H = pc_Q100H >> 2;
-    assign imem_rd_en_Q100H    = ctrl.ready_Q100H;
+    assign imem_rd_en_Q100H     = ctrl.ready_Q100H;
 
-    // Pass the instruction response and its PC to the decode boundary.
+    // Decode boundary: I_MEM read is combinational, so Q100H and Q101H share a cycle
     assign instruction_Q101H       = imem_instruction_Q101H;
     assign pc_Q101H                = pc_Q100H;
     assign instruction_valid_Q101H = valid_Q100H && ctrl.ready_Q101H;

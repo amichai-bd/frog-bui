@@ -278,10 +278,10 @@ package rv_pkg;
         logic [4:0]              csr_imm;
         logic                    illegal_instruction;
         logic                    is_mret;
-    } t_ctrl;
+    } t_dec_ctrl;
 
     typedef struct packed {
-        t_ctrl                   ctrl_Q102H;
+        t_dec_ctrl               dec_ctrl_Q102H;
         logic [RV_ADDR_W-1:0]    pc_Q102H;
         logic [RV_INSN_W-1:0]    instruction_Q102H;
         logic [RV_XLEN-1:0]      rs1_data_Q102H;

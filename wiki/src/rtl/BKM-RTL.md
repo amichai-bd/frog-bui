@@ -141,7 +141,7 @@ hardware-driven exception.
 | Item | Required Form | Example |
 | --- | --- | --- |
 | Signals and ports | Lower snake case, followed by a stage suffix when timed. | `branch_target_Q102H` |
-| Package types | Lower snake case with `t_` prefix; the type describes payload or control ownership, not an instance stage. | `t_ctrl`, `t_exe_payload` |
+| Package types | Lower snake case with `t_` prefix; the type describes payload or control ownership, not an instance stage. | `t_dec_ctrl`, `t_exe_payload` |
 | Parameters and localparams | Upper snake case; shared architectural values live in `rv_pkg.sv`. | `RV_RESET_PC`, `PC_INCREMENT` |
 | Enum literals and encodings | Upper snake case with a role prefix. Preserve every explicit value. | `ALU_ADD`, `PC_SEL_BRANCH` |
 | Functions | Lower snake case describing the transformation; add a stage suffix when the function is stage-specific. | `build_immediate_Q101H` |
@@ -153,7 +153,11 @@ module's typed control input when there is only one. Use role-qualified names
 such as `if_ctrl`, `exe_ctrl_Q102H`, or `csr_resp_Q102H` when ownership or stage
 would otherwise be ambiguous.
 
-The baseline decode/control record uses the single type name `t_ctrl`.
+The per-instruction control record produced by decode uses the single type name
+`t_dec_ctrl`, and its instances are named `dec_ctrl_Q101H` through
+`dec_ctrl_Q104H`. The name marks where the record is *produced*, not which stage
+consumes it, so the staged copies keep the same `dec_ctrl_` prefix. Do not
+reintroduce a second decode-control type.
 
 ### Pipeline Timing Suffixes
 
@@ -280,6 +284,29 @@ behavior. Use compact dividers for meaningful internal sections:
 // Pipeline registers
 //----------------------------------------------------------
 ```
+
+Inside a section, label each mux, hazard term, operation decode, and stage
+boundary with a short one-line comment. Prefer many short labels over a few long
+paragraphs:
+
+```systemverilog
+// Mux for the ALU inputs
+assign alu_in1_Q102H = ...
+
+// Data hazard detection for the forwarding unit (exclude x0 - hardwired to zero)
+assign fwd_rs1_from_Q103H = ...
+```
+
+Rules:
+
+- One line is the target; two lines is the limit. If intent needs more, the
+  section divider or the module header block is the right place.
+- Say what the block *is* (`// Branch condition`, `// Mux for the next PC`) and
+  add the non-obvious constraint only when there is one.
+- Never restate the expression in prose. `// add 4 to the PC` above a `+ 4` is
+  noise; `// I_MEM is word addressed, the PC is byte addressed` is not.
+- Deferred behavior names the issue that will land it, for example
+  `// inert until issue #14 decodes loads`.
 
 ## Committed Retire And DV Trace Contract
 

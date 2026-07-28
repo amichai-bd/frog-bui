@@ -131,7 +131,7 @@ RTL_STATIC_REQUIREMENTS = {
         "t_decode_class",
         "t_instruction_record",
         "t_if_ctrl",
-        "t_ctrl",
+        "t_dec_ctrl",
         "t_exe_payload",
         "t_exe_ctrl",
         "t_execute_result",
@@ -163,7 +163,7 @@ RTL_STATIC_REQUIREMENTS = {
     "src/rtl/rv_cpu/rv_ctrl.sv": [
         "module rv_ctrl",
         "import rv_pkg::*;",
-        "t_ctrl",
+        "t_dec_ctrl",
         "OPCODE_R_OP",
         "OPCODE_I_OP",
         "OPCODE_LUI",

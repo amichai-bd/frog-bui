@@ -23,9 +23,32 @@ issues stall/flush/kill decisions, and qualifies the final retire event.
 steering. Issue #12 implemented the decode half; issue #13 added the steering
 half to the same module rather than introducing a second control module.
 
+### Why Decode And Steering Share One Module
+
+The alternative was a pure combinational `rv_dec_ctrl` feeding a sequential
+`rv_ctrl`. That split was rejected for issue #13:
+
+| Reason | Detail |
+| --- | --- |
+| No real interface | The boundary would be crossed by exactly one record, `t_dec_ctrl` plus its valid bit. A module port list around a single struct is bookkeeping, not an abstraction. |
+| No reuse | There is one CPU and one decoder instance. A separate module buys nothing at elaboration. |
+| Steering needs the staged records | `load_use_hazard_Q102H`, `branch_taken_Q102H`, and the forwarding enables all read `dec_ctrl_Q102H`/`Q103H`/`Q104H`, which only exist after staging. A standalone decoder would have no part in the interesting logic and the split would put the producer and every consumer of `t_dec_ctrl` on opposite sides of a port list. |
+| No verification value | `wiki/src/dv/verification_plan.md` compares the architectural retire stream, not private pipeline signals. DV never binds to a decode module, so exposing one does not improve coverage. |
+| Matches the reference | The reference CPU keeps decode and control in one `rv_ctrl`, and issue #87 renamed `rv_ctrl_decode.sv` to `rv_ctrl.sv`, collapsing the two planned names into one. |
+
+The file stays navigable because decode and steering are separate labeled
+sections in a fixed order: instruction fields, funct3 decode, class decode,
+control record construction, then hazards, control pipeline, commit
+qualification, and the per-stage control outputs.
+
+Revisit trigger: if issue #15's full RV32I decode makes `rv_ctrl.sv` unwieldy,
+the decode half is already a self-contained combinational section whose only
+output is `dec_ctrl_Q101H`. It can be lifted into its own module then without
+touching any other module's ports.
+
 | Module | Interface | Expected Behavior | Flops And State | Assertions | Package Dependencies | DV Hooks | Known Deferrals |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `rv_ctrl` | Consumes `clk`, `rst`, `debug_halt_req`, `instruction_valid_Q101H`, `instruction_Q101H`, and `branch_cond_met_Q102H`; emits `t_ctrl ctrl_Q101H`, `ctrl_valid_Q101H`, `ready_Q101H`, `t_if_ctrl if_ctrl`, `t_exe_ctrl exe_ctrl_Q102H`, `t_ma_ctrl ma_ctrl_Q103H`, `t_wb_ctrl wb_ctrl_Q104H`, and `debug_halt_ack`. | Decodes opcode/funct fields into ALU, branch, memory, CSR, writeback, source-use, and illegal-instruction controls, then pipelines that record from Q101H to Q104H while owning branch redirect, flush, load-use stall, debug hold, and retire qualification. | `ctrl_Q102H`/`ctrl_Q103H`/`ctrl_Q104H` and their valid bits use `DFF_RST_EN`; no direct `always_ff`. | `rv_ctrl_branch_taken_known`, `rv_ctrl_retire_valid_known`, `rv_ctrl_no_redirect_during_stall`, `rv_ctrl_no_retire_while_held`, `rv_ctrl_ctrl_stable_while_held`, `rv_ctrl_ctrl_stable_while_stalled`. | `t_opcode`, `t_decode_class`, `t_ctrl`, `t_imm_sel`, `t_alu_op`, `t_branch_kind`, `t_mem_cmd`, `t_wb_sel`, `t_pc_sel`, `t_csr_op`, `t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, `t_wb_ctrl`. | Publishes the decisions that make `retire_valid_Q104H` deterministic, plus negative decode and illegal-instruction trace. | Full RV32I decode coverage in issue #15; trap/CSR redirect and `mem_width` byte-lane control in issues #14-#15. |
+| `rv_ctrl` | Consumes `clk`, `rst`, `debug_halt_req`, `instruction_valid_Q101H`, `instruction_Q101H`, and `branch_cond_met_Q102H`; emits `t_dec_ctrl dec_ctrl_Q101H`, `ctrl_valid_Q101H`, `ready_Q101H`, `t_if_ctrl if_ctrl`, `t_exe_ctrl exe_ctrl_Q102H`, `t_ma_ctrl ma_ctrl_Q103H`, `t_wb_ctrl wb_ctrl_Q104H`, and `debug_halt_ack`. | Decodes opcode/funct fields into ALU, branch, memory, CSR, writeback, source-use, and illegal-instruction controls, then pipelines that record from Q101H to Q104H while owning branch redirect, flush, load-use stall, debug hold, and retire qualification. | `dec_ctrl_Q102H`/`dec_ctrl_Q103H`/`dec_ctrl_Q104H` and their valid bits use `DFF_RST_EN`; no direct `always_ff`. | `rv_ctrl_branch_taken_known`, `rv_ctrl_retire_valid_known`, `rv_ctrl_no_redirect_during_stall`, `rv_ctrl_no_retire_while_held`, `rv_ctrl_ctrl_stable_while_held`, `rv_ctrl_ctrl_stable_while_stalled`. | `t_opcode`, `t_decode_class`, `t_dec_ctrl`, `t_imm_sel`, `t_alu_op`, `t_branch_kind`, `t_mem_cmd`, `t_wb_sel`, `t_pc_sel`, `t_csr_op`, `t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, `t_wb_ctrl`. | Publishes the decisions that make `retire_valid_Q104H` deterministic, plus negative decode and illegal-instruction trace. | Full RV32I decode coverage in issue #15; trap/CSR redirect and `mem_width` byte-lane control in issues #14-#15. |
 
 ## Valid, Stall, Flush, And Kill Policy
 

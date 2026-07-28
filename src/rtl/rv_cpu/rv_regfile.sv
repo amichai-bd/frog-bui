@@ -31,7 +31,7 @@ module rv_regfile
     logic [RV_XLEN-1:0] next_rf_Q104H[RV_REG_COUNT];
     logic               rf_write_en_Q104H;
 
-    logic [RV_XLEN-1:0] rf_rs1_data_Q101H;
+    logic [RV_XLEN-1:0] rf_rs1_data_Q101H;  // raw storage read, before bypass
     logic [RV_XLEN-1:0] rf_rs2_data_Q101H;
     logic               bypass_rs1_Q101H;
     logic               bypass_rs2_Q101H;
@@ -71,13 +71,13 @@ module rv_regfile
     assign rf_rs1_data_Q101H = (rs1_addr_Q101H == RV_REG_ZERO) ? '0 : rf[rs1_addr_Q101H];
     assign rf_rs2_data_Q101H = (rs2_addr_Q101H == RV_REG_ZERO) ? '0 : rf[rs2_addr_Q101H];
 
-    // The Q104H write lands at the end of this cycle, so a same-cycle Q101H read
-    // of the same register would otherwise see the stale value. This bypass
-    // covers the producer three instructions ahead of the consumer; closer
-    // producers are covered by execute-stage forwarding in `rv_exe`.
+    // Write-to-read bypass: the Q104H write only lands at the end of this cycle,
+    // so a same-cycle Q101H read would otherwise see the stale value. This covers
+    // the producer 3 ahead of the consumer, rv_exe forwarding covers 1 and 2.
     assign bypass_rs1_Q101H = rf_write_en_Q104H && (wb2rf_req_Q104H.rd_Q104H == rs1_addr_Q101H);
     assign bypass_rs2_Q101H = rf_write_en_Q104H && (wb2rf_req_Q104H.rd_Q104H == rs2_addr_Q101H);
 
+    // Mux to choose between the stored value and the in-flight Q104H write
     assign rs1_data_Q101H = bypass_rs1_Q101H ? wb2rf_req_Q104H.wb_data_Q104H : rf_rs1_data_Q101H;
     assign rs2_data_Q101H = bypass_rs2_Q101H ? wb2rf_req_Q104H.wb_data_Q104H : rf_rs2_data_Q101H;
 
