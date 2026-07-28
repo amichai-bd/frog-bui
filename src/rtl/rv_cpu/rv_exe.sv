@@ -1,8 +1,9 @@
 // Execute stage (Q102H to Q103H)
 //----------------------------------------------------------
-// 1. Select ALU operands from register, immediate, PC, or zero sources.
-// 2. Compute the ALU result and branch condition.
-// 3. Register execute payloads for the memory/writeback side.
+// 1. Forward newer Q103H/Q104H results over the staged register operands.
+// 2. Select ALU operands from register, immediate, PC, or zero sources.
+// 3. Compute the ALU result and branch condition.
+// 4. Register execute payloads for the memory/writeback side.
 //----------------------------------------------------------
 
 `include "../common/macros.svh"
@@ -48,20 +49,48 @@ module rv_exe
     logic [RV_ADDR_W-1:0] pc_plus4_Q102H;
     logic [RV_XLEN-1:0]   csr_imm_data_Q102H;
 
+    logic               fwd_rs1_from_Q103H;
+    logic               fwd_rs1_from_Q104H;
+    logic               fwd_rs2_from_Q103H;
+    logic               fwd_rs2_from_Q104H;
+    logic [RV_XLEN-1:0] fwd_rs1_data_Q102H;
+    logic [RV_XLEN-1:0] fwd_rs2_data_Q102H;
+
+    //----------------------------------------------------------
+    // Forwarding unit
+    //----------------------------------------------------------
+    // Operands were read in Q101H, so a producer still in Q103H/Q104H has not
+    // reached the register file yet.
+
+    // Data hazard detection for the forwarding unit (exclude x0 - hardwired to zero)
+    assign fwd_rs1_from_Q103H = ctrl.reg_write_en_Q103H && (ctrl.rd_Q103H == ctrl.rs1_Q102H) && (ctrl.rs1_Q102H != RV_REG_ZERO);
+    assign fwd_rs1_from_Q104H = ctrl.reg_write_en_Q104H && (ctrl.rd_Q104H == ctrl.rs1_Q102H) && (ctrl.rs1_Q102H != RV_REG_ZERO);
+    assign fwd_rs2_from_Q103H = ctrl.reg_write_en_Q103H && (ctrl.rd_Q103H == ctrl.rs2_Q102H) && (ctrl.rs2_Q102H != RV_REG_ZERO);
+    assign fwd_rs2_from_Q104H = ctrl.reg_write_en_Q104H && (ctrl.rd_Q104H == ctrl.rs2_Q102H) && (ctrl.rs2_Q102H != RV_REG_ZERO);
+
+    // Mux for the forwarding unit in-case of DATA HAZARD (Q103H is the newer producer, so it wins)
+    assign fwd_rs1_data_Q102H = fwd_rs1_from_Q103H ? wb_data_Q103H :
+                                fwd_rs1_from_Q104H ? wb_data_Q104H :
+                                                     rs1_data_Q102H;
+
+    assign fwd_rs2_data_Q102H = fwd_rs2_from_Q103H ? wb_data_Q103H :
+                                fwd_rs2_from_Q104H ? wb_data_Q104H :
+                                                     rs2_data_Q102H;
+
     //----------------------------------------------------------
     // ALU logic
     //----------------------------------------------------------
 
-    // Forwarding inputs are part of the interface; issue #13 owns forwarding use.
-    // The issue #12 baseline selects only the raw register/PC/immediate sources.
+    // Mux for the ALU inputs
     assign alu_in1_Q102H = (ctrl.sel_alu_in1_Q102H == ALU_SEL_PC)   ? pc_Q102H :
                            (ctrl.sel_alu_in1_Q102H == ALU_SEL_ZERO) ? '0 :
-                                                                      rs1_data_Q102H;
+                                                                      fwd_rs1_data_Q102H;
 
     assign alu_in2_Q102H = (ctrl.sel_alu_in2_Q102H == ALU_SEL_IMM)  ? imm_Q102H :
                            (ctrl.sel_alu_in2_Q102H == ALU_SEL_ZERO) ? '0 :
-                                                                      rs2_data_Q102H;
+                                                                      fwd_rs2_data_Q102H;
 
+    // ALU operation
     always_comb begin
         unique case (ctrl.alu_op_Q102H)
             ALU_ADD:    alu_out_Q102H = alu_in1_Q102H + alu_in2_Q102H;
@@ -84,36 +113,38 @@ module rv_exe
     // Branch and CSR logic
     //----------------------------------------------------------
 
+    // Branch condition
     always_comb begin
         unique case (ctrl.branch_kind_Q102H)
-            BRANCH_BEQ:    branch_cond_met_Q102H = (rs1_data_Q102H == rs2_data_Q102H);
-            BRANCH_BNE:    branch_cond_met_Q102H = (rs1_data_Q102H != rs2_data_Q102H);
-            BRANCH_BLT:    branch_cond_met_Q102H = ($signed(rs1_data_Q102H) < $signed(rs2_data_Q102H));
-            BRANCH_BGE:    branch_cond_met_Q102H = ($signed(rs1_data_Q102H) >= $signed(rs2_data_Q102H));
-            BRANCH_BLTU:   branch_cond_met_Q102H = (rs1_data_Q102H < rs2_data_Q102H);
-            BRANCH_BGEU:   branch_cond_met_Q102H = (rs1_data_Q102H >= rs2_data_Q102H);
+            BRANCH_BEQ:    branch_cond_met_Q102H = (fwd_rs1_data_Q102H == fwd_rs2_data_Q102H);
+            BRANCH_BNE:    branch_cond_met_Q102H = (fwd_rs1_data_Q102H != fwd_rs2_data_Q102H);
+            BRANCH_BLT:    branch_cond_met_Q102H = ($signed(fwd_rs1_data_Q102H) < $signed(fwd_rs2_data_Q102H));
+            BRANCH_BGE:    branch_cond_met_Q102H = ($signed(fwd_rs1_data_Q102H) >= $signed(fwd_rs2_data_Q102H));
+            BRANCH_BLTU:   branch_cond_met_Q102H = (fwd_rs1_data_Q102H < fwd_rs2_data_Q102H);
+            BRANCH_BGEU:   branch_cond_met_Q102H = (fwd_rs1_data_Q102H >= fwd_rs2_data_Q102H);
             BRANCH_ALWAYS: branch_cond_met_Q102H = 1'b1;  // JAL/JALR - always taken
             default:       branch_cond_met_Q102H = 1'b0;  // no branch
         endcase
     end
 
+    // Branch/jump target uses its own adder, not the ALU
     assign branch_target_Q102H = pc_Q102H + imm_Q102H;
-    assign pc_plus4_Q102H     = pc_Q102H + PC_INCREMENT;
+    assign pc_plus4_Q102H      = pc_Q102H + PC_INCREMENT;
 
     // CSR write data is prepared here; the CSR block itself is deferred.
     assign csr_imm_data_Q102H = {{(RV_XLEN-5){1'b0}}, ctrl.csr_imm_Q102H};
-    assign csr_wr_data_Q102H  = ctrl.csr_imm_en_Q102H ? csr_imm_data_Q102H : rs1_data_Q102H;
+    assign csr_wr_data_Q102H  = ctrl.csr_imm_en_Q102H ? csr_imm_data_Q102H : fwd_rs1_data_Q102H;
 
     //----------------------------------------------------------
     // Pipeline registers
     //----------------------------------------------------------
 
-    `DFF_RST(pc_Q103H, pc_Q102H, clk, rst)
-    `DFF_RST(instruction_Q103H, instruction_Q102H, clk, rst)
-    `DFF_RST(pc_plus4_Q103H, pc_plus4_Q102H, clk, rst)
-    `DFF_RST(alu_out_Q103H, alu_out_Q102H, clk, rst)
-    `DFF_RST(csr_rd_data_Q103H, csr_resp_Q102H.rd_data, clk, rst)
-    `DFF_RST(dmem_wr_data_Q103H, rs2_data_Q102H, clk, rst)
+    `DFF_RST_EN(pc_Q103H, pc_Q102H, clk, ctrl.ready_Q102H, rst, '0)
+    `DFF_RST_EN(instruction_Q103H, instruction_Q102H, clk, ctrl.ready_Q102H, rst, '0)
+    `DFF_RST_EN(pc_plus4_Q103H, pc_plus4_Q102H, clk, ctrl.ready_Q102H, rst, '0)
+    `DFF_RST_EN(alu_out_Q103H, alu_out_Q102H, clk, ctrl.ready_Q102H, rst, '0)
+    `DFF_RST_EN(csr_rd_data_Q103H, csr_resp_Q102H.rd_data, clk, ctrl.ready_Q102H, rst, '0)
+    `DFF_RST_EN(dmem_wr_data_Q103H, fwd_rs2_data_Q102H, clk, ctrl.ready_Q102H, rst, '0)
 
     //----------------------------------------------------------
     // Assertions
@@ -121,6 +152,14 @@ module rv_exe
 
     `FROG_ASSERT_KNOWN(exe_alu_op_known, clk, rst, ctrl.alu_op_Q102H)
     `FROG_ASSERT_KNOWN(exe_alu_out_known, clk, rst, alu_out_Q102H)
-    `FROG_ASSERT(exe_branch_target_aligned, clk, rst, branch_target_Q102H[1:0] == 2'b00)
+    `FROG_ASSERT_KNOWN(exe_fwd_rs1_data_known, clk, rst, fwd_rs1_data_Q102H)
+    `FROG_ASSERT_KNOWN(exe_fwd_rs2_data_known, clk, rst, fwd_rs2_data_Q102H)
+    `FROG_ASSERT_STABLE_WHEN(exe_alu_out_stable_when_held, clk, rst,
+                             !ctrl.ready_Q102H, alu_out_Q103H)
+    // The adder is shared, so the target is only an address for branch/jump
+    // classes; for ALU classes `imm_Q102H` makes the sum meaningless.
+    `FROG_ASSERT(exe_branch_target_aligned, clk, rst,
+                 (ctrl.branch_kind_Q102H != BRANCH_NONE) |->
+                     (branch_target_Q102H[1:0] == 2'b00))
 
 endmodule

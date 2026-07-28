@@ -1,0 +1,70 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "control-policy",
+  "regression_level": "level0",
+  "test_class": "rtl-control-smoke",
+  "rtl_modules": [
+    "src/rtl/rv_cpu/rv_cpu.sv",
+    "src/rtl/rv_cpu/rv_ctrl.sv",
+    "src/rtl/rv_cpu/rv_if.sv",
+    "src/rtl/rv_cpu/rv_regfile.sv",
+    "src/rtl/rv_cpu/rv_dec.sv",
+    "src/rtl/rv_cpu/rv_exe.sv",
+    "src/rtl/rv_cpu/rv_wb.sv"
+  ],
+  "observes": [
+    "retire_Q104H",
+    "retire_valid_Q104H",
+    "wb2rf_req_Q104H",
+    "branch_cond_met_Q102H",
+    "branch_target_Q102H",
+    "if_ctrl.sel_next_pc_branch_target_Q102H",
+    "debug_halt_ack"
+  ],
+  "directed_cases": [
+    {
+      "name": "alu-writeback",
+      "checks": "A committed ALU instruction publishes one retire event with the expected PC, destination register, and writeback data."
+    },
+    {
+      "name": "raw-forward-q103h",
+      "checks": "A consumer one instruction behind its producer reads the forwarded Q103H ALU result instead of the stale register value."
+    },
+    {
+      "name": "raw-forward-q104h",
+      "checks": "A consumer two instructions behind its producer reads the forwarded Q104H writeback value."
+    },
+    {
+      "name": "raw-regfile-bypass",
+      "checks": "A consumer three instructions behind its producer reads the Q104H write bypassed into the same-cycle Q101H register read."
+    },
+    {
+      "name": "branch-taken-redirect",
+      "checks": "A taken branch redirects fetch to the branch target and the single wrong-path Q101H instruction is flushed without writing a register or retiring."
+    },
+    {
+      "name": "branch-not-taken",
+      "checks": "A not-taken branch leaves sequential fetch untouched and the fall-through instruction commits."
+    },
+    {
+      "name": "debug-hold",
+      "checks": "While debug halt is requested the pipeline freezes, no retire event is published, and on release the retire stream resumes with no lost or duplicated instruction."
+    },
+    {
+      "name": "x0-write-suppression",
+      "checks": "A writeback targeting x0 never asserts the register-file write enable and x0 always reads as zero."
+    }
+  ],
+  "proves": [
+    "Control owns branch redirect, flush, valid propagation, and commit qualification",
+    "Operand forwarding and the register-file write-to-read bypass cover every read-after-write distance the pipeline can create",
+    "Retire events are published once per committed instruction and never while the pipeline is held"
+  ],
+  "does_not_prove": [
+    "Full RV32I architectural correctness",
+    "Load-use stall behavior, which stays inert until issue 14 decodes loads",
+    "Memory subsystem, CSR, trap, or interrupt behavior",
+    "Reference-model comparison or scoreboarding"
+  ],
+  "future_compare_point": "retire_Q104H and retire_valid_Q104H against the RV32I reference model in issues 17-18"
+}

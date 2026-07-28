@@ -117,6 +117,23 @@ operand reads, immediate construction, ALU result staging, register writeback,
 and early `t_retire` events. Full stall/flush/hazard, CSR, trap, memory, and
 final branch redirect behavior remain with the follow-up CPU issues.
 
+## Issue #13 Control And Writeback
+
+Issue #13 makes the pipeline execute real control flow. `rv_ctrl` grows from a
+combinational decoder into the single control module that also pipelines the
+control record from `_Q101H` to `_Q104H` and owns branch redirect, flush, the
+stall framework, debug hold, and commit qualification. A new `rv_wb` module owns
+writeback selection, x0 suppression, and the committed retire record.
+
+Two structural rules follow from that split:
+
+| Rule | Consequence |
+| --- | --- |
+| Control decides, datapath computes | `rv_cpu` holds no control flops and derives no valid/stall/flush/redirect term; it routes `t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, and `t_wb_ctrl` to the owning stage. |
+| Read-after-write is covered by distance | `rv_exe` forwards from `_Q103H` and `_Q104H`; `rv_regfile` bypasses the `_Q104H` write into the same-cycle `_Q101H` read. Together they cover every distance the pipeline can create, so no software NOP padding is required. |
+
+Memory subsystem, CSR, trap, and full RV32I coverage remain with issues #14-#15.
+
 ## Issue #11 Package Expansion
 
 The package now has enough early shared vocabulary for later modules to avoid
@@ -126,7 +143,7 @@ private encodings:
 | --- | --- |
 | Reset and memory map | `RV_RESET_PC`, `FROG_*_BASE_ADDR`, `FROG_*_SIZE_BYTES`, `MMIO_*_OFFSET`, VGA text/font dimensions and reset color. |
 | Decode and control | `t_opcode`, `t_imm_sel`, `t_alu_op`, `t_alu_sel`, `t_branch_kind`, `t_mem_access_width`, `t_mem_cmd`, `t_wb_sel`, `t_pc_sel`, `t_decode_class`, `t_csr_op`. |
-| Pipeline payloads | `t_fetch_record`, `t_instruction_record`, `t_decode_record`, `t_ctrl`, `t_exe_payload`, `t_exe_ctrl`, `t_execute_result`, `t_ma_ctrl`, `t_wb_ctrl`, `t_pipeline_flow`. |
+| Pipeline payloads | `t_fetch_record`, `t_instruction_record`, `t_decode_record`, `t_dec_ctrl`, `t_exe_payload`, `t_exe_ctrl`, `t_execute_result`, `t_ma_ctrl`, `t_wb_ctrl`, `t_pipeline_flow`. |
 | Memory and MMIO | `t_core2mem_req`, `t_core2mem_resp`, `t_mmio_access`, `t_mmio_req`, `t_mmio_resp`, `t_mmio_regs`, `t_mmio_ps2_pulses`, `t_mmio_ps2_status`. |
 | Debug and platform | `t_debug_mem_req`, `t_debug_mem_resp`, `t_fpga_inputs`, `t_fpga_outputs`, `t_vga_color`, `t_vga_outputs`, `t_vga_status`. |
 | CSR and retire | `t_csr_req`, `t_csr_state`, `t_csr_trap_req`, `t_csr_resp`, `t_retire`, CSR IDs, CSR reset values, and trap-cause constants. |

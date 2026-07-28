@@ -100,6 +100,22 @@ Current CPU modules use these shared assertion macros. Each owning MAS names the
 protocol, range, known-value, and stability properties expected as later modules
 are implemented.
 
+`FROG_ASSERT_STABLE_WHEN` samples its hold condition one cycle earlier
+(`$past(HOLD) |-> $stable(SIG)`). A hold prevents the *next* update, so checking
+`$stable` in the same cycle the hold first asserts would fail on a signal that
+legitimately still carries its new value. Pass the raw hold or `!ready` term; do
+not pre-delay it at the call site.
+
+Write an assertion only for a condition that must hold unconditionally, or
+qualify it with an implication. A shared datapath makes unqualified assertions
+easy to get wrong: `branch_target_Q102H` comes from an adder that also sees
+non-branch immediates, so its alignment property is only meaningful when the
+instruction is a branch or jump.
+
+ModelSim ASE compiles `FROG_ASSERT*` properties but does not evaluate them
+(`vsim-8311`). Do not treat a passing ASE run as assertion evidence; see
+`wiki/src/dv/verification_plan.md`.
+
 `macros.svh` must keep the include guard `FROG_MACROS_SVH`. Ordinary RTL may
 include it directly, and package files should remain independent of the macro
 file unless a module body needs the macro vocabulary.
@@ -125,7 +141,7 @@ hardware-driven exception.
 | Item | Required Form | Example |
 | --- | --- | --- |
 | Signals and ports | Lower snake case, followed by a stage suffix when timed. | `branch_target_Q102H` |
-| Package types | Lower snake case with `t_` prefix; the type describes payload or control ownership, not an instance stage. | `t_ctrl`, `t_exe_payload` |
+| Package types | Lower snake case with `t_` prefix; the type describes payload or control ownership, not an instance stage. | `t_dec_ctrl`, `t_exe_payload` |
 | Parameters and localparams | Upper snake case; shared architectural values live in `rv_pkg.sv`. | `RV_RESET_PC`, `PC_INCREMENT` |
 | Enum literals and encodings | Upper snake case with a role prefix. Preserve every explicit value. | `ALU_ADD`, `PC_SEL_BRANCH` |
 | Functions | Lower snake case describing the transformation; add a stage suffix when the function is stage-specific. | `build_immediate_Q101H` |
@@ -137,7 +153,11 @@ module's typed control input when there is only one. Use role-qualified names
 such as `if_ctrl`, `exe_ctrl_Q102H`, or `csr_resp_Q102H` when ownership or stage
 would otherwise be ambiguous.
 
-The baseline decode/control record uses the single type name `t_ctrl`.
+The per-instruction control record produced by decode uses the single type name
+`t_dec_ctrl`, and its instances are named `dec_ctrl_Q101H` through
+`dec_ctrl_Q104H`. The name marks where the record is *produced*, not which stage
+consumes it, so the staged copies keep the same `dec_ctrl_` prefix. Do not
+reintroduce a second decode-control type.
 
 ### Pipeline Timing Suffixes
 
@@ -264,6 +284,29 @@ behavior. Use compact dividers for meaningful internal sections:
 // Pipeline registers
 //----------------------------------------------------------
 ```
+
+Inside a section, label each mux, hazard term, operation decode, and stage
+boundary with a short one-line comment. Prefer many short labels over a few long
+paragraphs:
+
+```systemverilog
+// Mux for the ALU inputs
+assign alu_in1_Q102H = ...
+
+// Data hazard detection for the forwarding unit (exclude x0 - hardwired to zero)
+assign fwd_rs1_from_Q103H = ...
+```
+
+Rules:
+
+- One line is the target; two lines is the limit. If intent needs more, the
+  section divider or the module header block is the right place.
+- Say what the block *is* (`// Branch condition`, `// Mux for the next PC`) and
+  add the non-obvious constraint only when there is one.
+- Never restate the expression in prose. `// add 4 to the PC` above a `+ 4` is
+  noise; `// I_MEM is word addressed, the PC is byte addressed` is not.
+- Deferred behavior names the issue that will land it, for example
+  `// inert until issue #14 decodes loads`.
 
 ## Committed Retire And DV Trace Contract
 

@@ -9,7 +9,8 @@
     "src/rtl/rv_cpu/rv_ctrl.sv",
     "src/rtl/rv_cpu/rv_regfile.sv",
     "src/rtl/rv_cpu/rv_dec.sv",
-    "src/rtl/rv_cpu/rv_exe.sv"
+    "src/rtl/rv_cpu/rv_exe.sv",
+    "src/rtl/rv_cpu/rv_wb.sv"
   ],
   "observes": [
     "imem_word_addr_Q100H",
@@ -31,7 +32,8 @@
   "does_not_prove": [
     "Simulator execution",
     "Full RV32I architectural correctness",
-    "Branch, stall, flush, CSR, memory subsystem, or final writeback policy"
+    "CSR, memory subsystem, or trap policy"
   ],
-  "future_compare_point": "retire_Q104H and retire_valid_Q104H after issue 13 commit qualification"
+  "future_compare_point": "retire_Q104H and retire_valid_Q104H against the RV32I reference model in issues 17-18",
+  "superseded_for": "Branch, flush, forwarding, writeback, and retire-qualification behavior now lives in src/dv/rv_cpu/smoke/control-policy.dv.json"
 }

@@ -50,12 +50,21 @@ signals between control and datapath. It must not emit a retire event while
 reset is asserted, debug hold is active, the instruction is killed, or a younger
 speculative instruction is being flushed.
 
+Those decisions belong to `rv_ctrl`, not to CPU top. `rv_cpu.sv` consumes
+`t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, and `t_wb_ctrl` and routes them to the
+owning stage; it does not derive valid, stall, flush, redirect, or commit
+qualification itself.
+
 ## Flops And State
 
 CPU top should contain only integration state that cannot live cleanly in a
 submodule. Ordinary CPU top flops use `DFF_RST`, `DFF_RST_VAL`, or
 `DFF_RST_EN` from `src/rtl/common/macros.svh`. Any direct `always_ff` exception
 must be documented here before implementation.
+
+The only CPU-top state is the Q103H-to-Q104H payload staging (`pc`,
+`instruction`, `pc_plus4`, `alu_out`, `csr_rd_data`) that `rv_ma` takes over in
+issue #14. It uses `DFF_RST_EN` gated by `ma_ctrl_Q103H.ready_Q103H`.
 
 ## Assertions
 
@@ -83,7 +92,8 @@ fields as defined in `t_retire`.
 
 | Deferral | Follow-Up |
 | --- | --- |
-| Full stall, branch, trap, and writeback policy | Issue #13. |
+| Trap, CSR redirect, and load-use stall activation | Issues #14-#15. |
+| `rv_ma` taking over the Q103H-to-Q104H payload staging | Issue #14. |
 | Memory subsystem shell and MMIO address behavior | Issue #14. |
 | RV32I instruction coverage and stronger DV comparison | Issues #15-#18. |
 
