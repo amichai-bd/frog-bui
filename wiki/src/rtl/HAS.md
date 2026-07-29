@@ -134,6 +134,18 @@ Two structural rules follow from that split:
 
 Memory subsystem, CSR, trap, and full RV32I coverage remain with issues #14-#15.
 
+## Issue #14 Memory Subsystem Shell
+
+Issue #14 connects the memory-facing side of the pipeline:
+
+| Change | Contract |
+| --- | --- |
+| `rv_ma` | Owns Q103H request construction and the Q103H-to-Q104H datapath boundary. |
+| `rv_memory_subsystem` | Fans fetch, core, and debug traffic across IMEM/DMEM/MMIO/VGA windows. |
+| Combinational IMEM read | Remains the architectural fetch timing decision so Q100H/Q101H stay shared and a taken branch still flushes exactly one wrong-path instruction. |
+| Address map | `cfg/memory_map.yaml` stays the seed; `wiki/project/system-architecture.md` names the contract; `rv_pkg.sv` / `memory_map.h` consume it. |
+| Deferred devices | UART/debug controller (#22-#23), VGA storage/scanout (#24), and PS2 FIFO behavior (#27) stay stubbed behind the decoded windows. |
+
 ## Issue #11 Package Expansion
 
 The package now has enough early shared vocabulary for later modules to avoid
@@ -147,7 +159,7 @@ private encodings:
 | Memory and MMIO | `t_core2mem_req`, `t_core2mem_resp`, `t_mmio_access`, `t_mmio_req`, `t_mmio_resp`, `t_mmio_regs`, `t_mmio_ps2_pulses`, `t_mmio_ps2_status`. |
 | Debug and platform | `t_debug_mem_req`, `t_debug_mem_resp`, `t_fpga_inputs`, `t_fpga_outputs`, `t_vga_color`, `t_vga_outputs`, `t_vga_status`. |
 | CSR and retire | `t_csr_req`, `t_csr_state`, `t_csr_trap_req`, `t_csr_resp`, `t_retire`, CSR IDs, CSR reset values, and trap-cause constants. |
-| Helpers | `mmio_access_from_req`, `mmio_merge_word`, `mmio_read_data_from_word`. |
+| Helpers | `mem_addr_in_region`, `mem_region_from_addr`, `mem_word_index`, `mmio_access_from_req`, `mmio_merge_word`, `mmio_read_data_from_word`. |
 
 The package mirrors `cfg/memory_map.yaml` for bootstrap. A later generated-map
 issue may automate synchronization, but until then reviewers must check both

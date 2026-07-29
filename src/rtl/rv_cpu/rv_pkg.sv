@@ -18,6 +18,8 @@ package rv_pkg;
     parameter int FROG_DMEM_SIZE_BYTES = 32'h0001_0000;
     parameter int FROG_IMEM_SIZE_WORDS = FROG_IMEM_SIZE_BYTES / 4;
     parameter int FROG_DMEM_SIZE_WORDS = FROG_DMEM_SIZE_BYTES / 4;
+    parameter int FROG_IMEM_WORD_IDX_W = $clog2(FROG_IMEM_SIZE_WORDS);
+    parameter int FROG_DMEM_WORD_IDX_W = $clog2(FROG_DMEM_SIZE_WORDS);
     parameter logic [RV_ADDR_W-1:0] FROG_IMEM_BASE_ADDR = 32'h0000_0000;
     parameter logic [RV_ADDR_W-1:0] FROG_DMEM_BASE_ADDR = 32'h1000_0000;
     parameter logic [RV_ADDR_W-1:0] FROG_MMIO_BASE_ADDR = 32'h2000_0000;
@@ -105,6 +107,20 @@ package rv_pkg;
     parameter logic [2:0] RV_FUNCT3_AND     = 3'b111;
     parameter logic       RV_FUNCT7_ALT_BIT = 1'b1;
 
+    // Load/store width funct3 fields; only loads use the unsigned variants.
+    parameter logic [2:0] RV_FUNCT3_MEM_BYTE   = 3'b000;
+    parameter logic [2:0] RV_FUNCT3_MEM_HALF   = 3'b001;
+    parameter logic [2:0] RV_FUNCT3_MEM_WORD   = 3'b010;
+    parameter logic [2:0] RV_FUNCT3_MEM_BYTE_U = 3'b100;
+    parameter logic [2:0] RV_FUNCT3_MEM_HALF_U = 3'b101;
+
+    // Request byte enables are width-relative. The memory side shifts them by
+    // the access offset, so control never needs the address to build them.
+    parameter logic [3:0] MEM_BYTE_EN_NONE = 4'b0000;
+    parameter logic [3:0] MEM_BYTE_EN_BYTE = 4'b0001;
+    parameter logic [3:0] MEM_BYTE_EN_HALF = 4'b0011;
+    parameter logic [3:0] MEM_BYTE_EN_WORD = 4'b1111;
+
     typedef enum logic [6:0] {
         OPCODE_LOAD     = 7'b0000011,
         OPCODE_MISC_MEM = 7'b0001111,
@@ -178,6 +194,16 @@ package rv_pkg;
     } t_mem_cmd;
 
     typedef t_mem_cmd t_mem_opcode;
+
+    // Address windows the load/store path decodes.
+    typedef enum logic [2:0] {
+        MEM_REGION_NONE,
+        MEM_REGION_IMEM,
+        MEM_REGION_DMEM,
+        MEM_REGION_MMIO,
+        MEM_REGION_VGA_TEXT,
+        MEM_REGION_VGA_FONT
+    } t_mem_region;
 
     typedef enum logic [2:0] {
         WB_SEL_NONE,
@@ -351,6 +377,16 @@ package rv_pkg;
         logic [RV_XLEN-1:0]      wr_data;
     } t_mmio_access;
 
+    // A region-local access after `rv_ls` has positioned the byte lanes. Every
+    // memory or register block behind the load/store unit consumes this shape.
+    typedef struct packed {
+        logic                    rd_en;
+        logic                    wr_en;
+        logic [RV_ADDR_W-1:0]    word_idx;
+        logic [3:0]              lane_wr_en;
+        logic [RV_XLEN-1:0]      wr_word;
+    } t_mem_word_req;
+
     typedef struct packed {
         t_mem_cmd                cmd;
         logic [RV_ADDR_W-1:0]    address;
@@ -387,6 +423,10 @@ package rv_pkg;
         logic [7:0]              status;
         logic [RV_XLEN-1:0]      rd_data;
     } t_debug_mem_resp;
+
+    parameter logic [7:0] DEBUG_MEM_STATUS_IDLE  = 8'h00;
+    parameter logic [7:0] DEBUG_MEM_STATUS_DONE  = 8'h01;
+    parameter logic [7:0] DEBUG_MEM_STATUS_ERROR = 8'h02;
 
     typedef struct packed {
         logic [9:0] sw;
@@ -522,6 +562,55 @@ package rv_pkg;
         default:       '0
     };
 
+    function automatic logic mem_addr_in_region(
+        input logic [RV_ADDR_W-1:0] address,
+        input logic [RV_ADDR_W-1:0] base_addr,
+        input logic [RV_ADDR_W-1:0] size_bytes
+    );
+        logic [RV_ADDR_W:0] region_limit;
+
+        region_limit = {1'b0, base_addr} + {1'b0, size_bytes};
+
+        return (address >= base_addr) && ({1'b0, address} < region_limit);
+    endfunction
+
+    // Priority decode: the VGA text/font windows sit inside the MMIO aperture,
+    // so they must be matched before the remaining aperture becomes MMIO.
+    function automatic t_mem_region mem_region_from_addr(
+        input logic [RV_ADDR_W-1:0] address
+    );
+        if (mem_addr_in_region(address, FROG_DMEM_BASE_ADDR,
+                               RV_ADDR_W'(FROG_DMEM_SIZE_BYTES))) begin
+            return MEM_REGION_DMEM;
+        end
+        if (mem_addr_in_region(address, FROG_VGA_BASE_ADDR,
+                               RV_ADDR_W'(FROG_VGA_SIZE_BYTES))) begin
+            return MEM_REGION_VGA_TEXT;
+        end
+        if (mem_addr_in_region(address, FROG_VGA_FONT_BASE_ADDR,
+                               RV_ADDR_W'(FROG_VGA_FONT_SIZE_BYTES))) begin
+            return MEM_REGION_VGA_FONT;
+        end
+        if (mem_addr_in_region(address, FROG_MMIO_BASE_ADDR,
+                               RV_ADDR_W'(FROG_MMIO_SIZE_BYTES))) begin
+            return MEM_REGION_MMIO;
+        end
+        if (mem_addr_in_region(address, FROG_IMEM_BASE_ADDR,
+                               RV_ADDR_W'(FROG_IMEM_SIZE_BYTES))) begin
+            return MEM_REGION_IMEM;
+        end
+        return MEM_REGION_NONE;
+    endfunction
+
+    function automatic logic [RV_ADDR_W-1:0] mem_word_index(
+        input logic [RV_ADDR_W-1:0] address,
+        input logic [RV_ADDR_W-1:0] base_addr
+    );
+        return (address - base_addr) >> 2;
+    endfunction
+
+    // The three `mmio_*` helpers below are the shared load/store shaping used by
+    // every region behind `rv_ls`, not only by the MMIO aperture.
     function automatic t_mmio_access mmio_access_from_req(
         input logic [RV_ADDR_W-1:0] address,
         input logic [RV_XLEN-1:0]   wr_data,

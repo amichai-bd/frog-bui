@@ -146,6 +146,13 @@ RTL_STATIC_REQUIREMENTS = {
         "t_debug_mem_req",
         "t_debug_mem_resp",
         "t_retire",
+        "t_mem_region",
+        "t_mem_word_req",
+        "MEM_BYTE_EN_WORD",
+        "RV_FUNCT3_MEM_HALF_U",
+        "mem_addr_in_region",
+        "mem_region_from_addr",
+        "mem_word_index",
         "mmio_access_from_req",
         "mmio_merge_word",
         "mmio_read_data_from_word",
@@ -177,6 +184,14 @@ RTL_STATIC_REQUIREMENTS = {
         "flush_Q101H",
         "load_use_hazard_Q102H",
         "retire_valid_Q104H",
+        "OPCODE_LOAD",
+        "OPCODE_STORE",
+        "CTRL_CLASS_LOAD",
+        "CTRL_CLASS_STORE",
+        "MEM_CMD_READ",
+        "MEM_CMD_WRITE",
+        "dmem_byte_en_Q103H",
+        "dmem_sign_ext_Q103H",
         "DFF_RST_EN",
     ],
     "src/rtl/rv_cpu/rv_if.sv": [
@@ -210,18 +225,83 @@ RTL_STATIC_REQUIREMENTS = {
         "fwd_rs1_data_Q102H",
         "fwd_rs2_data_Q102H",
     ],
+    "src/rtl/rv_cpu/rv_ma.sv": [
+        "module rv_ma",
+        "import rv_pkg::*;",
+        "t_ma_ctrl",
+        "t_core2mem_req",
+        "WB_SEL_ALU",
+        "WB_SEL_PC_PLUS4",
+        "WB_SEL_CSR",
+        "core2dmem_req_Q103H",
+        "pre_wb_data_Q104H",
+        "wb_data_Q103H",
+        "DFF_RST_EN",
+    ],
     "src/rtl/rv_cpu/rv_wb.sv": [
         "module rv_wb",
         "import rv_pkg::*;",
         "t_wb_ctrl",
         "t_wb2rf_req",
         "t_retire",
-        "WB_SEL_ALU",
         "WB_SEL_MEM",
-        "WB_SEL_PC_PLUS4",
+        "pre_wb_data_Q104H",
         "RV_REG_ZERO",
         "wb_no_x0_write",
         "retire_valid_Q104H",
+    ],
+    "src/rtl/rv_cpu/rv_imem.sv": [
+        "module rv_imem",
+        "import rv_pkg::*;",
+        "t_mem_word_req",
+        "FROG_IMEM_SIZE_WORDS",
+        "imem_instruction_Q101H",
+        "rd_word_Q104H",
+    ],
+    "src/rtl/rv_cpu/rv_dmem_ram.sv": [
+        "module rv_dmem_ram",
+        "import rv_pkg::*;",
+        "t_mem_word_req",
+        "FROG_DMEM_SIZE_WORDS",
+        "lane_wr_en",
+        "rd_word_Q104H",
+    ],
+    "src/rtl/rv_cpu/rv_mmio.sv": [
+        "module rv_mmio",
+        "import rv_pkg::*;",
+        "t_mem_word_req",
+        "t_mmio_regs",
+        "t_fpga_inputs",
+        "t_fpga_outputs",
+        "MMIO_REGS_RESET_VALUE",
+        "mmio_merge_word",
+        "DFF_RST_VAL",
+    ],
+    "src/rtl/rv_cpu/rv_ls.sv": [
+        "module rv_ls",
+        "import rv_pkg::*;",
+        "t_core2mem_req",
+        "t_core2mem_resp",
+        "t_mem_region",
+        "t_mem_word_req",
+        "mem_region_from_addr",
+        "mmio_access_from_req",
+        "mmio_read_data_from_word",
+        "MEM_REGION_MMIO",
+        "MEM_REGION_VGA_TEXT",
+        "DFF_RST_EN",
+    ],
+    "src/rtl/rv_cpu/rv_memory_subsystem.sv": [
+        "module rv_memory_subsystem",
+        "import rv_pkg::*;",
+        "rv_ls",
+        "rv_imem",
+        "rv_dmem_ram",
+        "rv_mmio",
+        "t_debug_mem_req",
+        "t_debug_mem_resp",
+        "DEBUG_MEM_STATUS_DONE",
+        "mem_no_core_debug_collision",
     ],
     "src/rtl/rv_cpu/rv_cpu.sv": [
         "module rv_cpu",
@@ -230,7 +310,9 @@ RTL_STATIC_REQUIREMENTS = {
         "rv_ctrl",
         "rv_dec",
         "rv_exe",
+        "rv_ma",
         "rv_wb",
+        "core2dmem_ready_Q103H",
         "retire_Q104H",
         "retire_valid_Q104H",
     ],
@@ -389,8 +471,14 @@ def _run_optional_rtl_simulator_compile() -> dict:
         "rv_if.sv",
         "rv_dec.sv",
         "rv_exe.sv",
+        "rv_ma.sv",
         "rv_wb.sv",
         "rv_cpu.sv",
+        "rv_imem.sv",
+        "rv_dmem_ram.sv",
+        "rv_mmio.sv",
+        "rv_ls.sv",
+        "rv_memory_subsystem.sv",
     ]
     for source in cpu_sources:
         shutil.copy2(REPO_ROOT / "src" / "rtl" / "rv_cpu" / source, cpu_dir / source)
@@ -411,13 +499,19 @@ def _run_optional_rtl_simulator_compile() -> dict:
     logic imem_rd_en_Q100H;
     t_core2mem_req core2dmem_req_Q103H;
     logic core2dmem_req_valid_Q103H;
+    logic core2dmem_ready_Q103H;
+    t_debug_mem_req debug_mem_req;
+    t_debug_mem_resp debug_mem_resp;
+    t_fpga_inputs fpga_inputs;
+    t_fpga_outputs fpga_outputs;
+    t_mmio_regs mmio_regs;
     t_retire retire_Q104H;
     logic retire_valid_Q104H;
 
     assign debug_halt_req = 1'b0;
     assign debug_pc_rst = 1'b0;
-    assign imem_instruction_Q101H = 32'h0000_0013;
-    assign dmem_rd_data_Q104H = '0;
+    assign debug_mem_req = '0;
+    assign fpga_inputs = '0;
 
     rv_cpu u_rv_cpu (
         .clk                          (clk),
@@ -431,8 +525,26 @@ def _run_optional_rtl_simulator_compile() -> dict:
         .imem_rd_en_Q100H             (imem_rd_en_Q100H),
         .core2dmem_req_Q103H          (core2dmem_req_Q103H),
         .core2dmem_req_valid_Q103H    (core2dmem_req_valid_Q103H),
+        .core2dmem_ready_Q103H        (core2dmem_ready_Q103H),
         .retire_Q104H                 (retire_Q104H),
         .retire_valid_Q104H           (retire_valid_Q104H)
+    );
+
+    rv_memory_subsystem u_rv_memory_subsystem (
+        .clk                          (clk),
+        .rst                          (rst),
+        .imem_word_addr_Q100H         (imem_word_addr_Q100H),
+        .imem_rd_en_Q100H             (imem_rd_en_Q100H),
+        .core2dmem_req_Q103H          (core2dmem_req_Q103H),
+        .core2dmem_req_valid_Q103H    (core2dmem_req_valid_Q103H),
+        .core2dmem_ready_Q103H        (core2dmem_ready_Q103H),
+        .debug_mem_req                (debug_mem_req),
+        .fpga_inputs                  (fpga_inputs),
+        .imem_instruction_Q101H       (imem_instruction_Q101H),
+        .dmem_rd_data_Q104H           (dmem_rd_data_Q104H),
+        .debug_mem_resp               (debug_mem_resp),
+        .fpga_outputs                 (fpga_outputs),
+        .mmio_regs                    (mmio_regs)
     );
 
 endmodule
@@ -441,6 +553,9 @@ endmodule
     )
 
     work_lib = build_dir / "work"
+    vlog_sources = [str(pkg_path)] + [str(cpu_dir / source) for source in cpu_sources] + [
+        str(smoke_path)
+    ]
     commands = [
         [vlib, str(work_lib)],
         [
@@ -450,15 +565,7 @@ endmodule
             str(work_lib),
             f"+incdir+{src_dir}",
             f"+incdir+{rtl_root}",
-            str(pkg_path),
-            str(cpu_dir / "rv_regfile.sv"),
-            str(cpu_dir / "rv_ctrl.sv"),
-            str(cpu_dir / "rv_if.sv"),
-            str(cpu_dir / "rv_dec.sv"),
-            str(cpu_dir / "rv_exe.sv"),
-            str(cpu_dir / "rv_wb.sv"),
-            str(cpu_dir / "rv_cpu.sv"),
-            str(smoke_path),
+            *vlog_sources,
         ],
     ]
     results = [_run_command(command, REPO_ROOT) for command in commands]

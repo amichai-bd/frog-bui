@@ -1,11 +1,11 @@
 // RV CPU integration shell
 //----------------------------------------------------------
-// 1. Connect fetch, control, decode/register-read, execute, and writeback.
-// 2. Carry the Q103H payload into the Q104H writeback boundary.
+// 1. Connect fetch, control, decode/register-read, execute, memory, writeback.
+// 2. Publish the IMEM and data-memory requests to the memory subsystem.
 // 3. Publish the committed Q104H retire record for DV observation.
 //----------------------------------------------------------
-// `rv_ctrl` owns every valid/stall/flush/redirect/commit decision. This shell
-// only wires stages together and stages the datapath payload it owns.
+// `rv_ctrl` owns every valid/stall/flush/redirect/commit decision and `rv_ma`
+// owns the Q103H-to-Q104H boundary. This shell only wires stages together.
 //----------------------------------------------------------
 
 `include "../common/macros.svh"
@@ -27,6 +27,7 @@ module rv_cpu
     output logic                 imem_rd_en_Q100H,
     output t_core2mem_req        core2dmem_req_Q103H,
     output logic                 core2dmem_req_valid_Q103H,
+    output logic                 core2dmem_ready_Q103H,
     output t_retire              retire_Q104H,
     output logic                 retire_valid_Q104H
 );
@@ -65,14 +66,16 @@ module rv_cpu
     logic [RV_ADDR_W-1:0] branch_target_Q102H;
 
     logic [RV_ADDR_W-1:0] pc_plus4_Q103H;
-    logic [RV_ADDR_W-1:0] pc_plus4_Q104H;
     logic [RV_XLEN-1:0]   alu_out_Q103H;
-    logic [RV_XLEN-1:0]   alu_out_Q104H;
 
     logic [RV_XLEN-1:0] csr_wr_data_Q102H;
     logic [RV_XLEN-1:0] csr_rd_data_Q103H;
-    logic [RV_XLEN-1:0] csr_rd_data_Q104H;
     logic [RV_XLEN-1:0] dmem_wr_data_Q103H;
+
+    logic [RV_XLEN-1:0] wb_data_Q103H;
+    logic [RV_XLEN-1:0] pre_wb_data_Q104H;
+    t_core2mem_req      core2dmem_req_Q104H;
+    logic               core2dmem_req_valid_Q104H;
 
     //----------------------------------------------------------
     // Deferred subsystem defaults
@@ -81,11 +84,13 @@ module rv_cpu
     // The CSR block is deferred, so its response reads as zero
     assign csr_resp_Q102H = '0;
 
-    // Control already derives the memory command, but address/byte-lane/data
-    // construction belongs to rv_ma in #14, so the payload stays inactive
-    assign core2dmem_req_Q103H       = '0;
-    assign core2dmem_req_valid_Q103H =
-        ma_ctrl_Q103H.dmem_rd_en_Q103H || ma_ctrl_Q103H.dmem_wr_en_Q103H;
+    //----------------------------------------------------------
+    // Memory-stage handshake
+    //----------------------------------------------------------
+
+    // A load consumes its response in Q104H, so a held memory stage must hold
+    // the memory subsystem's response with it
+    assign core2dmem_ready_Q103H = ma_ctrl_Q103H.ready_Q103H;
 
     //----------------------------------------------------------
     // Fetch, control, and decode stages
@@ -141,8 +146,8 @@ module rv_cpu
     // Execute stage
     //----------------------------------------------------------
 
-    // Forwarding sources: Q103H is the raw ALU result, Q104H is the selected
-    // writeback value so loads and CSR reads forward correctly once they exist
+    // Both forwarding sources are the selected writeback value for their stage,
+    // so a load or CSR result forwards without an extra path
     rv_exe u_rv_exe (
         .clk                    (clk),
         .rst                    (rst),
@@ -152,7 +157,7 @@ module rv_cpu
         .rs2_data_Q102H         (rs2_data_Q102H),
         .imm_Q102H              (imm_Q102H),
         .instruction_Q102H      (instruction_Q102H),
-        .wb_data_Q103H          (alu_out_Q103H),
+        .wb_data_Q103H          (wb_data_Q103H),
         .wb_data_Q104H          (wb2rf_req_Q104H.wb_data_Q104H),
         .csr_resp_Q102H         (csr_resp_Q102H),
         .branch_cond_met_Q102H  (branch_cond_met_Q102H),
@@ -167,34 +172,46 @@ module rv_cpu
     );
 
     //----------------------------------------------------------
-    // Memory-to-writeback payload staging
+    // Memory-access stage
     //----------------------------------------------------------
 
-    // Q103H -> Q104H. rv_ma takes over this boundary in #14, until then the top
-    // level carries the payload so writeback stays aligned with control
-    `DFF_RST_EN(pc_Q104H, pc_Q103H, clk, ma_ctrl_Q103H.ready_Q103H, rst, '0)
-    `DFF_RST_EN(instruction_Q104H, instruction_Q103H, clk, ma_ctrl_Q103H.ready_Q103H, rst, '0)
-    `DFF_RST_EN(pc_plus4_Q104H, pc_plus4_Q103H, clk, ma_ctrl_Q103H.ready_Q103H, rst, '0)
-    `DFF_RST_EN(alu_out_Q104H, alu_out_Q103H, clk, ma_ctrl_Q103H.ready_Q103H, rst, '0)
-    `DFF_RST_EN(csr_rd_data_Q104H, csr_rd_data_Q103H, clk, ma_ctrl_Q103H.ready_Q103H, rst, '0)
+    rv_ma u_rv_ma (
+        .clk                        (clk),
+        .rst                        (rst),
+        .ctrl                       (ma_ctrl_Q103H),
+        .pc_Q103H                   (pc_Q103H),
+        .instruction_Q103H          (instruction_Q103H),
+        .pc_plus4_Q103H             (pc_plus4_Q103H),
+        .alu_out_Q103H              (alu_out_Q103H),
+        .csr_rd_data_Q103H          (csr_rd_data_Q103H),
+        .dmem_wr_data_Q103H         (dmem_wr_data_Q103H),
+        .core2dmem_req_Q103H        (core2dmem_req_Q103H),
+        .core2dmem_req_valid_Q103H  (core2dmem_req_valid_Q103H),
+        .wb_data_Q103H              (wb_data_Q103H),
+        .pc_Q104H                   (pc_Q104H),
+        .instruction_Q104H          (instruction_Q104H),
+        .pre_wb_data_Q104H          (pre_wb_data_Q104H),
+        .core2dmem_req_Q104H        (core2dmem_req_Q104H),
+        .core2dmem_req_valid_Q104H  (core2dmem_req_valid_Q104H)
+    );
 
     //----------------------------------------------------------
     // Writeback stage
     //----------------------------------------------------------
 
     rv_wb u_rv_wb (
-        .clk                 (clk),
-        .rst                 (rst),
-        .ctrl                (wb_ctrl_Q104H),
-        .pc_Q104H            (pc_Q104H),
-        .instruction_Q104H   (instruction_Q104H),
-        .pc_plus4_Q104H      (pc_plus4_Q104H),
-        .alu_out_Q104H       (alu_out_Q104H),
-        .csr_rd_data_Q104H   (csr_rd_data_Q104H),
-        .dmem_rd_data_Q104H  (dmem_rd_data_Q104H),
-        .wb2rf_req_Q104H     (wb2rf_req_Q104H),
-        .retire_Q104H        (retire_Q104H),
-        .retire_valid_Q104H  (retire_valid_Q104H)
+        .clk                        (clk),
+        .rst                        (rst),
+        .ctrl                       (wb_ctrl_Q104H),
+        .pc_Q104H                   (pc_Q104H),
+        .instruction_Q104H          (instruction_Q104H),
+        .pre_wb_data_Q104H          (pre_wb_data_Q104H),
+        .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
+        .core2dmem_req_Q104H        (core2dmem_req_Q104H),
+        .core2dmem_req_valid_Q104H  (core2dmem_req_valid_Q104H),
+        .wb2rf_req_Q104H            (wb2rf_req_Q104H),
+        .retire_Q104H               (retire_Q104H),
+        .retire_valid_Q104H         (retire_valid_Q104H)
     );
 
     //----------------------------------------------------------
@@ -204,7 +221,5 @@ module rv_cpu
     `FROG_ASSERT_KNOWN(cpu_retire_valid_known, clk, rst, retire_valid_Q104H)
     `FROG_ASSERT_NEVER(cpu_no_retire_during_debug, clk, rst,
                        debug_halt_req && retire_valid_Q104H)
-    `FROG_ASSERT_NEVER(cpu_no_dmem_request_before_issue_14, clk, rst,
-                       core2dmem_req_valid_Q103H)
 
 endmodule

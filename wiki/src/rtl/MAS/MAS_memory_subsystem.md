@@ -18,35 +18,56 @@ does not own CPU instruction semantics or VGA scanout internals.
 
 ## Address Map
 
-The bootstrap source of truth is `cfg/memory_map.yaml`; `rv_pkg.sv` mirrors it
-for RTL consumers.
+The bootstrap source of truth is `cfg/memory_map.yaml`. Named architecture
+ownership lives in `wiki/project/system-architecture.md`. `rv_pkg.sv` and
+`src/sw/include/frog/memory_map.h` are consumers; do not invent a second map in
+MAS text.
 
 | Region | Package Constant | Contract |
 | --- | --- | --- |
-| IMEM | `FROG_IMEM_BASE_ADDR`, `FROG_IMEM_SIZE_BYTES` | CPU instruction fetch and debug load path. |
+| IMEM | `FROG_IMEM_BASE_ADDR`, `FROG_IMEM_SIZE_BYTES` | CPU instruction fetch and debug/image-load path. Fetch read is combinational. |
 | DMEM | `FROG_DMEM_BASE_ADDR`, `FROG_DMEM_SIZE_BYTES` | CPU load/store data memory and debug load path. |
-| MMIO | `FROG_MMIO_BASE_ADDR`, `FROG_MMIO_SIZE_BYTES` | Platform control/status aperture. |
-| UART debug | `FROG_UART_DEBUG_BASE_ADDR`, `FROG_UART_DEBUG_SIZE_BYTES` | UART/debug control window inside MMIO. |
-| VGA text | `FROG_VGA_BASE_ADDR`, `FROG_VGA_SIZE_BYTES` | CPU/debug-visible text memory window. |
-| VGA font | `FROG_VGA_FONT_BASE_ADDR`, `FROG_VGA_FONT_SIZE_BYTES` | CPU/debug-visible font memory window. |
+| MMIO | `FROG_MMIO_BASE_ADDR`, `FROG_MMIO_SIZE_BYTES` | Platform control/status aperture owned by `rv_mmio`. |
+| UART debug | `FROG_UART_DEBUG_BASE_ADDR`, `FROG_UART_DEBUG_SIZE_BYTES` | UART/debug control window inside MMIO; stubbed until #22-#23. |
+| VGA text | `FROG_VGA_BASE_ADDR`, `FROG_VGA_SIZE_BYTES` | Decoded by `rv_ls`; storage deferred to #24. |
+| VGA font | `FROG_VGA_FONT_BASE_ADDR`, `FROG_VGA_FONT_SIZE_BYTES` | Decoded by `rv_ls`; storage deferred to #24. |
+
+## Request And Response Contract
+
+| Field / handshake | Contract |
+| --- | --- |
+| `t_core2mem_req.cmd` | `MEM_CMD_NONE` / `READ` / `WRITE`. |
+| `address` | Byte address from the ALU (`rs1+imm`). |
+| `wr_data` | Store data before lane positioning (rs2). |
+| `byte_en` | Width-relative enables from `rv_ctrl` (`MEM_BYTE_EN_*`). |
+| `is_signed` | Load sign-extension control from `rv_ctrl`. |
+| `core2dmem_req_valid_Q103H` | Request present in Q103H. |
+| `core2dmem_ready_Q103H` | Memory-stage advance enable; held loads keep their Q104H response. |
+| `t_core2mem_resp` | Q104H `rd_data` / `valid` / `error` after region fanout and extraction. |
+| Timing | Single-cycle request in Q103H, registered response in Q104H for data-side accesses. IMEM fetch remains combinational into Q101H. |
+
+`rv_ls` shifts width-relative byte enables by `address[1:0]`, so memories and
+MMIO only see region-local word requests (`t_mem_word_req`). There is no
+separate `rv_dmem_wrap` module; wrap behavior is folded into `rv_ls` plus
+`rv_dmem_ram`.
 
 ## Module Contracts
 
 | Module | Interface | Expected Behavior | Flops And State | Assertions | Package Dependencies | DV Hooks | Known Deferrals |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `rv_memory_subsystem` | CPU IMEM request, core DMEM request, debug request, FPGA inputs, VGA outputs, memory responses. | Top-level memory fanout for IMEM, DMEM, MMIO, VGA text/font, and debug accesses. | Integration valid/response flops use `DFF_RST_EN`; CDC exceptions for VGA clock crossings must be documented. | One selected region per request, known response when valid, no overlapping decode. | Memory-map constants, `t_core2mem_req`, `t_debug_mem_req`, `t_fpga_inputs`, `t_vga_outputs`. | Memory scoreboard sees load/store response and debug load visibility. | Issue #14 creates the shell; later issues fill devices. |
-| `rv_imem` | Word address, read enable, debug request/response, instruction output. | Provides instruction words and debug load access. | Memory array may use documented memory inference or `DFF_MEM`; read-valid state uses macros. | Address in range, debug/core arbitration known. | `FROG_IMEM_*`, `t_debug_mem_req`, `t_debug_mem_resp`. | Software-image and instruction-fetch tests. | Issue #14 shell; issue #19 image artifacts. |
-| `rv_dmem_ram` | Word address, read/write enables, byte enables, write data, debug request/response, read data. | Owns data-memory storage array with byte write enables. | Storage may use memory inference; ordinary debug response flops use macros. | Byte enable legal, address in range, no write on read-only path. | `t_debug_mem_req`, `t_debug_mem_resp`. | Load/store directed tests and debug memory checks. | Issue #15 strengthens load/store behavior. |
-| `rv_dmem_wrap` | CPU-stage address/data/control plus debug request/response; emits `rd_data_Q104H`. | Aligns addresses, applies byte enables/sign extension, and wraps data RAM timing. | Response register uses `DFF_RST_EN`; memory inference exception recorded for RAM. | Misaligned or illegal byte-enable behavior is explicit; read data known when valid. | `mmio_read_data_from_word`, `t_debug_mem_req`, `t_debug_mem_resp`. | Load sign/zero-extension checks. | Issue #14/#15. |
-| `rv_ls` | Core memory request, FPGA inputs/outputs, VGA outputs, debug memory request, data response. | Decodes load/store addresses across DMEM, MMIO, and VGA memory windows. | Region-select and response flops use macros. | Exactly one region selected or error, request stable while held. | `t_core2mem_req`, `t_debug_mem_req`, memory-map constants. | Memory/MMIO side effects represented in retire trace. | Issue #14. |
-| `rv_mmio` | Core/debug request, FPGA inputs, FPGA outputs, VGA color/status, `rd_data_Q104H`. | Owns MMIO registers, board-visible outputs, PS2 status/control fields, and VGA text color/status registers. | MMIO registers reset to `MMIO_REGS_RESET_VALUE` through `DFF_RST_VAL` or `DFF_RST_EN`. | Read-only writes rejected/ignored as specified, known status, stable held response. | `t_mmio_regs`, `t_mmio_ps2_status`, `t_fpga_inputs`, `t_fpga_outputs`, `t_vga_color`, `t_vga_status`. | MMIO tests and software-driven board-state checks. | Issues #21, #22, #24, #27. |
+| `rv_memory_subsystem` | CPU IMEM request, core DMEM request + ready, debug request, FPGA inputs; emits instruction, load data, debug response, FPGA outputs, MMIO regs. | Top-level fanout for IMEM, DMEM, MMIO, VGA text/font decode, and debug accesses. Core and debug share one `rv_ls` path; debug wins only while the CPU is halted. | Response/debug tracking flops use `DFF_RST_EN`. | One selected region per request, known response when valid, no core/debug collision. | Memory-map constants, `t_core2mem_req`, `t_debug_mem_req`, `t_fpga_inputs`. | Memory scoreboard sees load/store response and debug load visibility. | UART/debug controller #22-#23; VGA storage #24. |
+| `rv_imem` | Word address, fetch read enable, Q103H `t_mem_word_req`, instruction and Q104H data-word outputs. | Combinational fetch read into Q101H; registered data-side read in Q104H; accepts debug/image-load writes. | Memory-inference `always` exception for the array; data read registered. | Address in range when enabled; instruction known after reset. | `FROG_IMEM_*`, `t_mem_word_req`. | Software-image and instruction-fetch tests. | Image artifacts #19. |
+| `rv_dmem_ram` | Q103H `t_mem_word_req`; Q104H read word. | Owns data-memory storage with byte-lane write enables. | Memory-inference `always` exception; registered read. | Byte enable legal, word index in range. | `FROG_DMEM_*`, `t_mem_word_req`. | Load/store directed tests and debug memory checks. | Issue #15 strengthens coverage. |
+| `rv_ls` | Core/debug `t_core2mem_req`, region read words; emits per-region `t_mem_word_req` and `t_core2mem_resp`. | Decodes one access into exactly one memory-map region, positions byte lanes, and extracts/sign-extends the Q104H read word. | Region/access/response flops use `DFF_RST_EN`. | Exactly one region or error; no core write to IMEM; known read data when valid. | `t_core2mem_req`, `t_mem_region`, `mem_region_from_addr`, `mmio_*` helpers. | Memory/MMIO side effects represented in retire trace. | VGA storage behind decoded windows #24. |
+| `rv_mmio` | `t_mem_word_req`, FPGA inputs; emits Q104H read word, FPGA outputs, `t_mmio_regs`. | Owns MMIO registers and board-visible I/O mirror. UART/PS2/VGA status windows that are not yet implemented read as zero and ignore writes. | Registers use `DFF_RST_VAL` with `MMIO_REGS_RESET_VALUE`; read response uses `DFF_RST_EN`. | Read-only input writes ignored; known register state. | `t_mmio_regs`, `t_fpga_inputs`, `t_fpga_outputs`, `MMIO_*_OFFSET`. | MMIO tests and software-driven board-state checks. | Issues #21, #22, #24, #27 fill deferred registers. |
 | `rv_uart_debug_ctrl` | Debug memory request/response, CPU halt ack, halt request, PC reset. | Bridges UART/debug memory operations to CPU halt/reset and debug memory transactions. | Request/response state uses macros; UART packet behavior belongs to `MAS_uart.md`. | No debug reset without halt protocol, known status response. | `t_debug_mem_req`, `t_debug_mem_resp`. | Debug load/reset smoke and later UART CLI tests. | Issues #22-#23. |
 
 ## VGA Relationship
 
 VGA text/font memories are memory-map regions owned by this subsystem for CPU
 and debug access. Pixel scanout, timing, font lookup, and visible output
-behavior are owned by `wiki/src/rtl/MAS/MAS_vga.md`.
+behavior are owned by `wiki/src/rtl/MAS/MAS_vga.md`. Until issue #24, `rv_ls`
+decodes those windows and `rv_memory_subsystem` returns zero read data.
 
 ## Software Image Loading
 

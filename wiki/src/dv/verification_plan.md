@@ -92,6 +92,26 @@ Source-level RTL identifiers in DV descriptors and examples follow the
 authoritative convention in `wiki/src/rtl/BKM-RTL.md`. Architectural checking
 continues to prefer the public retire contract over private hierarchy names.
 
+## Issue #14 Memory Subsystem Observation
+
+`src/dv/rv_cpu/smoke/memory-subsystem.dv.json` names the memory shell modules
+and the retire `mem_*` fields DV will eventually scoreboard. Issue #14 proves
+the shell through builder `-rtl_compile` / `-rtl_compile -simulator` and a
+directed scratch testbench under `workdir/` (gitignored) that procedurally
+checks:
+
+| Case | Accepted Behavior |
+| --- | --- |
+| `dmem-word-store-load` | A store then load retires with matching `mem_addr` / `mem_wdata` / `mem_rdata`. |
+| `narrow-load-sign-zero` | LB/LBU/LH/LHU publish the extracted value on both retire `rf_data` and `mem_rdata`. |
+| `mmio-ledr-sw-key` | MMIO LEDR write reaches `fpga_outputs.ledr`; SW/KEY reads reflect `t_fpga_inputs`. |
+| `imem-data-load` | A load from the IMEM window returns the instruction word. |
+| `load-use-stall` | `load_use_hazard_Q102H` asserts at least once for a consumer that reads a pending load. |
+| `debug-hold-over-load` | Holding the pipeline over a load response does not corrupt writeback or retire. |
+
+Those procedural checks are issue #14 evidence because ASE does not evaluate
+`FROG_ASSERT*`. Issue #16 owns promoting them into the committed environment.
+
 ## Regression Closure
 
 | Level | Use |

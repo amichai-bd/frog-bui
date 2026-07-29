@@ -10,6 +10,7 @@
     "src/rtl/rv_cpu/rv_regfile.sv",
     "src/rtl/rv_cpu/rv_dec.sv",
     "src/rtl/rv_cpu/rv_exe.sv",
+    "src/rtl/rv_cpu/rv_ma.sv",
     "src/rtl/rv_cpu/rv_wb.sv"
   ],
   "observes": [

@@ -1,0 +1,51 @@
+/* FROG software-visible memory map.
+ *
+ * Seeded from cfg/memory_map.yaml. RTL mirrors the same values in
+ * src/rtl/rv_cpu/rv_pkg.sv. Do not invent a second map here — change the yaml
+ * (and the package mirror) when a region moves, then update this header.
+ */
+
+#ifndef FROG_MEMORY_MAP_H
+#define FROG_MEMORY_MAP_H
+
+#define FROG_IMEM_BASE           0x00000000u
+#define FROG_IMEM_SIZE           0x00010000u
+
+#define FROG_DMEM_BASE           0x10000000u
+#define FROG_DMEM_SIZE           0x00010000u
+
+#define FROG_MMIO_BASE           0x20000000u
+#define FROG_MMIO_SIZE           0x00010000u
+
+#define FROG_UART_DEBUG_BASE     0x20000000u
+#define FROG_UART_DEBUG_SIZE     0x00000100u
+
+#define FROG_VGA_TEXT_BASE       0x20001000u
+#define FROG_VGA_TEXT_SIZE       0x00001000u
+
+#define FROG_VGA_FONT_BASE       0x20002000u
+#define FROG_VGA_FONT_SIZE       0x00001000u
+
+/* Offsets inside the MMIO aperture (FROG_MMIO_BASE + offset). */
+#define FROG_MMIO_STATUS_OFFSET           0x00u
+#define FROG_MMIO_CONTROL_OFFSET          0x04u
+#define FROG_MMIO_RX_DATA_OFFSET          0x08u
+#define FROG_MMIO_TX_DATA_OFFSET          0x0cu
+#define FROG_MMIO_DEBUG_ADDR_OFFSET       0x10u
+#define FROG_MMIO_DEBUG_DATA_OFFSET       0x14u
+#define FROG_MMIO_HEX0_OFFSET             0x20u
+#define FROG_MMIO_HEX1_OFFSET             0x24u
+#define FROG_MMIO_HEX2_OFFSET             0x28u
+#define FROG_MMIO_HEX3_OFFSET             0x2cu
+#define FROG_MMIO_HEX4_OFFSET             0x30u
+#define FROG_MMIO_HEX5_OFFSET             0x34u
+#define FROG_MMIO_LEDR_OFFSET             0x38u
+#define FROG_MMIO_SW_OFFSET               0x3cu
+#define FROG_MMIO_KEY_OFFSET              0x40u
+#define FROG_MMIO_VGA_TEXT_COLOR_OFFSET   0x44u
+#define FROG_MMIO_VGA_STATUS_OFFSET       0x48u
+#define FROG_MMIO_PS2_DATA_OFFSET         0x4cu
+#define FROG_MMIO_PS2_STATUS_OFFSET       0x50u
+#define FROG_MMIO_PS2_CONTROL_OFFSET      0x54u
+
+#endif /* FROG_MEMORY_MAP_H */
