@@ -1,0 +1,45 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "rv32i-smoke",
+  "regression_level": "level0",
+  "test_class": "rtl-rv32i-smoke",
+  "builder_action": "-rv32i_smoke",
+  "sources": [
+    "src/dv/rv_cpu/smoke/rv32i/gen_program.py",
+    "src/dv/rv_cpu/smoke/rv32i/tb_rv32i_smoke.sv"
+  ],
+  "categories": [
+    {
+      "name": "arith",
+      "covers": ["LUI", "AUIPC", "ADDI", "ADD", "SUB", "XORI", "ORI", "ANDI", "SLLI", "SRLI", "SRAI"]
+    },
+    {
+      "name": "branch",
+      "covers": ["BEQ-taken", "BNE-not-taken", "BLT-taken", "BGE-taken", "flush-of-wrong-path"]
+    },
+    {
+      "name": "jump",
+      "covers": ["JAL", "JALR", "link-writeback", "redirect-flush"]
+    },
+    {
+      "name": "load_store",
+      "covers": ["SW", "LW", "LB", "LBU", "load-use-stall"]
+    }
+  ],
+  "observes": [
+    "retire_Q104H",
+    "retire_valid_Q104H",
+    "retire_Q104H.mem_valid",
+    "load_use_hazard_Q102H"
+  ],
+  "proves": [
+    "Representative RV32I arithmetic, branch, jump, and load/store paths commit expected retire values",
+    "Failing checks name the instruction category in the simulation log",
+    "Builder action -rv32i_smoke drives ModelSim against the committed directed testbench"
+  ],
+  "does_not_prove": [
+    "Exhaustive ISA compliance",
+    "CSR, trap, fence, or misaligned-access behavior",
+    "Reference-model scoreboarding"
+  ]
+}

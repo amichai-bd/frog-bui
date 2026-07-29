@@ -1,7 +1,7 @@
 // Control (Q101H decode and Q100H-Q104H pipeline steering)
 //----------------------------------------------------------
 // 1. Split the instruction into opcode, register, and funct fields.
-// 2. Classify the baseline ALU/LUI/AUIPC/branch/load/store instructions.
+// 2. Classify the baseline ALU/LUI/AUIPC/branch/jump/load/store instructions.
 // 3. Pipeline the control record from Q101H to Q104H.
 // 4. Own branch redirect, flush, stall/debug hold, and commit qualification.
 //----------------------------------------------------------
@@ -52,6 +52,9 @@ module rv_ctrl
     logic is_branch_Q101H;
     logic is_load_Q101H;
     logic is_store_Q101H;
+    logic is_jal_Q101H;
+    logic is_jalr_Q101H;
+    logic is_jump_Q101H;
     logic is_alu_class_Q101H;
     logic is_writeback_op_Q101H;
     logic is_pc_relative_op_Q101H;
@@ -60,6 +63,7 @@ module rv_ctrl
     logic branch_funct3_supported_Q101H;
     logic load_funct3_supported_Q101H;
     logic store_funct3_supported_Q101H;
+    logic jalr_funct3_supported_Q101H;
     logic baseline_decode_legal_Q101H;
 
     logic [3:0] dmem_byte_en_Q103H;
@@ -118,13 +122,13 @@ module rv_ctrl
     // Legal funct3 encodings for branches (010 and 011 are reserved)
     always_comb begin
         unique case (funct3_Q101H)
-            RV_FUNCT3_ADD_SUB,
-            RV_FUNCT3_SLL,
-            RV_FUNCT3_SLT,
-            RV_FUNCT3_SLTU,
-            RV_FUNCT3_SRL_SRA,
-            RV_FUNCT3_OR:      branch_funct3_supported_Q101H = 1'b1;
-            default:           branch_funct3_supported_Q101H = 1'b0;
+            RV_FUNCT3_BEQ,
+            RV_FUNCT3_BNE,
+            RV_FUNCT3_BLT,
+            RV_FUNCT3_BGE,
+            RV_FUNCT3_BLTU,
+            RV_FUNCT3_BGEU: branch_funct3_supported_Q101H = 1'b1;
+            default:        branch_funct3_supported_Q101H = 1'b0;
         endcase
     end
 
@@ -170,16 +174,16 @@ module rv_ctrl
         endcase
     end
 
-    // Branch kind for rv_exe to evaluate in Q102H
+    // Branch kind for rv_exe to evaluate in Q102H (branch funct3, not ALU funct3)
     always_comb begin
         unique case (funct3_Q101H)
-            RV_FUNCT3_ADD_SUB: branch_kind_Q101H = BRANCH_BEQ;
-            RV_FUNCT3_SLL:     branch_kind_Q101H = BRANCH_BNE;
-            RV_FUNCT3_SLT:     branch_kind_Q101H = BRANCH_BLT;
-            RV_FUNCT3_SLTU:    branch_kind_Q101H = BRANCH_BLTU;
-            RV_FUNCT3_SRL_SRA: branch_kind_Q101H = BRANCH_BGE;
-            RV_FUNCT3_OR:      branch_kind_Q101H = BRANCH_BGEU;
-            default:           branch_kind_Q101H = BRANCH_NONE;
+            RV_FUNCT3_BEQ:  branch_kind_Q101H = BRANCH_BEQ;
+            RV_FUNCT3_BNE:  branch_kind_Q101H = BRANCH_BNE;
+            RV_FUNCT3_BLT:  branch_kind_Q101H = BRANCH_BLT;
+            RV_FUNCT3_BGE:  branch_kind_Q101H = BRANCH_BGE;
+            RV_FUNCT3_BLTU: branch_kind_Q101H = BRANCH_BLTU;
+            RV_FUNCT3_BGEU: branch_kind_Q101H = BRANCH_BGEU;
+            default:        branch_kind_Q101H = BRANCH_NONE;
         endcase
     end
 
@@ -187,8 +191,8 @@ module rv_ctrl
     // Main combinational logic
     //----------------------------------------------------------
 
-    // The baseline decodes ALU, LUI, AUIPC, branch, and load/store (the rest of
-    // RV32I in #15)
+    // Baseline RV32I decode for this milestone: ALU, LUI/AUIPC, branch, jump,
+    // load/store. CSR/SYSTEM/FENCE stay for later issues.
     assign is_r_type_Q101H = opcode_Q101H == OPCODE_R_OP;
     assign is_i_type_Q101H = opcode_Q101H == OPCODE_I_OP;
     assign is_lui_Q101H    = opcode_Q101H == OPCODE_LUI;
@@ -196,20 +200,26 @@ module rv_ctrl
     assign is_branch_Q101H = opcode_Q101H == OPCODE_BRANCH;
     assign is_load_Q101H   = opcode_Q101H == OPCODE_LOAD;
     assign is_store_Q101H  = opcode_Q101H == OPCODE_STORE;
+    assign is_jal_Q101H    = opcode_Q101H == OPCODE_JAL;
+    assign is_jalr_Q101H   = opcode_Q101H == OPCODE_JALR;
+    assign is_jump_Q101H   = is_jal_Q101H || is_jalr_Q101H;
 
     assign is_alu_class_Q101H =
         is_r_type_Q101H || is_i_type_Q101H || is_lui_Q101H || is_auipc_Q101H;
-    assign is_writeback_op_Q101H = is_alu_class_Q101H || is_load_Q101H;
-    assign is_pc_relative_op_Q101H = is_auipc_Q101H || is_branch_Q101H;
+    assign is_writeback_op_Q101H =
+        is_alu_class_Q101H || is_load_Q101H || is_jump_Q101H;
+    assign is_pc_relative_op_Q101H =
+        is_auipc_Q101H || is_branch_Q101H || is_jal_Q101H;
     assign uses_imm_operand_Q101H =
         is_i_type_Q101H || is_lui_Q101H || is_auipc_Q101H || is_branch_Q101H ||
-        is_load_Q101H || is_store_Q101H;
+        is_load_Q101H || is_store_Q101H || is_jump_Q101H;
 
     // Reserved load widths are 011/110/111; stores also reject the unsigned ones
     assign load_funct3_supported_Q101H  = mem_width_Q101H != MEM_ACCESS_NONE;
     assign store_funct3_supported_Q101H = (mem_width_Q101H == MEM_ACCESS_BYTE) ||
                                           (mem_width_Q101H == MEM_ACCESS_HALF) ||
                                           (mem_width_Q101H == MEM_ACCESS_WORD);
+    assign jalr_funct3_supported_Q101H  = funct3_Q101H == 3'b000;
 
     assign baseline_decode_legal_Q101H =
         (is_r_type_Q101H && alu_funct3_supported_Q101H) ||
@@ -217,6 +227,8 @@ module rv_ctrl
         is_lui_Q101H ||
         is_auipc_Q101H ||
         (is_branch_Q101H && branch_funct3_supported_Q101H) ||
+        is_jal_Q101H ||
+        (is_jalr_Q101H && jalr_funct3_supported_Q101H) ||
         (is_load_Q101H && load_funct3_supported_Q101H) ||
         (is_store_Q101H && store_funct3_supported_Q101H);
 
@@ -231,26 +243,29 @@ module rv_ctrl
     assign dec_ctrl_Q101H.rs2    = instruction_Q101H[24:20];
     assign dec_ctrl_Q101H.opcode = opcode_Q101H;
 
-    // A store reads rs2 for its write data, a load only reads the base register
+    // JALR and loads/stores/ALU/branch read rs1; only R-type/branch/store need rs2
     assign dec_ctrl_Q101H.uses_rs1 =
         is_r_type_Q101H || is_i_type_Q101H || is_branch_Q101H ||
-        is_load_Q101H || is_store_Q101H;
+        is_load_Q101H || is_store_Q101H || is_jalr_Q101H;
     assign dec_ctrl_Q101H.uses_rs2 =
         is_r_type_Q101H || is_branch_Q101H || is_store_Q101H;
 
-    assign dec_ctrl_Q101H.imm_sel = (is_i_type_Q101H || is_load_Q101H) ? IMM_I_TYPE :
-                                    (is_lui_Q101H || is_auipc_Q101H)   ? IMM_U_TYPE :
-                                    is_branch_Q101H                    ? IMM_B_TYPE :
-                                    is_store_Q101H                     ? IMM_S_TYPE :
-                                                                         IMM_ZERO;
+    assign dec_ctrl_Q101H.imm_sel =
+        (is_i_type_Q101H || is_load_Q101H || is_jalr_Q101H) ? IMM_I_TYPE :
+        (is_lui_Q101H || is_auipc_Q101H)                   ? IMM_U_TYPE :
+        is_branch_Q101H                                    ? IMM_B_TYPE :
+        is_store_Q101H                                     ? IMM_S_TYPE :
+        is_jal_Q101H                                       ? IMM_J_TYPE :
+                                                             IMM_ZERO;
 
     assign dec_ctrl_Q101H.decode_class = is_alu_class_Q101H ? CTRL_CLASS_ALU :
                                          is_branch_Q101H    ? CTRL_CLASS_BRANCH :
+                                         is_jump_Q101H      ? CTRL_CLASS_JUMP :
                                          is_load_Q101H      ? CTRL_CLASS_LOAD :
                                          is_store_Q101H     ? CTRL_CLASS_STORE :
                                                               CTRL_CLASS_ILLEGAL;
 
-    // LUI uses zero+imm, AUIPC/branch use PC+imm, and ALU ops use rs1/rs2
+    // LUI uses zero+imm, AUIPC/branch/JAL use PC+imm, JALR/ALU use rs1
     assign dec_ctrl_Q101H.sel_alu_in1 = is_lui_Q101H            ? ALU_SEL_ZERO :
                                         is_pc_relative_op_Q101H ? ALU_SEL_PC :
                                                                   ALU_SEL_RS1;
@@ -261,7 +276,9 @@ module rv_ctrl
                                    is_lui_Q101H    ? ALU_PASS_B :
                                                      ALU_ADD;
 
-    assign dec_ctrl_Q101H.branch_kind = is_branch_Q101H ? branch_kind_Q101H : BRANCH_NONE;
+    assign dec_ctrl_Q101H.branch_kind = is_branch_Q101H ? branch_kind_Q101H :
+                                        is_jump_Q101H   ? BRANCH_ALWAYS :
+                                                          BRANCH_NONE;
 
     // The ALU computes rs1+imm as the access address for both directions
     assign dec_ctrl_Q101H.mem_cmd   = is_load_Q101H  ? MEM_CMD_READ :
@@ -271,9 +288,12 @@ module rv_ctrl
                                                                           MEM_ACCESS_NONE;
 
     assign dec_ctrl_Q101H.wb_sel = is_load_Q101H      ? WB_SEL_MEM :
+                                   is_jump_Q101H      ? WB_SEL_PC_PLUS4 :
                                    is_alu_class_Q101H ? WB_SEL_ALU :
                                                         WB_SEL_NONE;
-    assign dec_ctrl_Q101H.pc_sel = is_branch_Q101H ? PC_SEL_BRANCH : PC_SEL_PLUS4;
+    assign dec_ctrl_Q101H.pc_sel = is_branch_Q101H ? PC_SEL_BRANCH :
+                                   is_jump_Q101H   ? PC_SEL_JUMP :
+                                                     PC_SEL_PLUS4;
 
     assign dec_ctrl_Q101H.reg_write_en = is_writeback_op_Q101H;
     assign dec_ctrl_Q101H.csr_en       = 1'b0;
@@ -384,7 +404,8 @@ module rv_ctrl
     assign exe_ctrl_Q102H.sel_alu_in2_Q102H         = dec_ctrl_Q102H.sel_alu_in2;
     assign exe_ctrl_Q102H.alu_op_Q102H              = dec_ctrl_Q102H.alu_op;
     assign exe_ctrl_Q102H.branch_kind_Q102H         = dec_ctrl_Q102H.branch_kind;
-    assign exe_ctrl_Q102H.is_jalr_Q102H             = dec_ctrl_Q102H.pc_sel == PC_SEL_JUMP;
+    // JAL and JALR share PC_SEL_JUMP; only JALR forms the target from rs1+imm
+    assign exe_ctrl_Q102H.is_jalr_Q102H = dec_ctrl_Q102H.opcode == OPCODE_JALR;
     assign exe_ctrl_Q102H.csr_en_Q102H              = dec_ctrl_Q102H.csr_en;
     assign exe_ctrl_Q102H.csr_op_Q102H              = dec_ctrl_Q102H.csr_op;
     assign exe_ctrl_Q102H.csr_addr_Q102H            = dec_ctrl_Q102H.csr_addr;

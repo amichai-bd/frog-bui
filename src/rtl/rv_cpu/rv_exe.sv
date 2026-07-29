@@ -127,8 +127,10 @@ module rv_exe
         endcase
     end
 
-    // Branch/jump target uses its own adder, not the ALU
-    assign branch_target_Q102H = pc_Q102H + imm_Q102H;
+    // Branch/JAL use PC+imm; JALR uses (rs1+imm) with bit0 cleared per the ISA
+    assign branch_target_Q102H = ctrl.is_jalr_Q102H
+        ? ((fwd_rs1_data_Q102H + imm_Q102H) & {{(RV_ADDR_W-1){1'b1}}, 1'b0})
+        : (pc_Q102H + imm_Q102H);
     assign pc_plus4_Q102H      = pc_Q102H + PC_INCREMENT;
 
     // CSR write data is prepared here; the CSR block itself is deferred.

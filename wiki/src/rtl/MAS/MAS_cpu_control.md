@@ -118,5 +118,7 @@ Two contract corrections landed with it:
   previous behavior issued the instruction at `RV_RESET_PC` as invalid and then
   moved past it, so that instruction never retired.
 
-Full RV32I decode coverage stays in issue #15. Issue #14 filled load/store
-decode, width-relative byte enables, and sign-extension control in `rv_ctrl`.
+Full RV32I decode coverage beyond the issue #15 baseline (CSR/SYSTEM/FENCE and
+remaining branch unsigned variants in broader tests) stays in later issues.
+Issue #14 filled load/store decode; issue #15 added JAL/JALR and corrected
+branch funct3 mapping (`RV_FUNCT3_BEQ`/`BLT`/…).

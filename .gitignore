@@ -32,3 +32,7 @@ output_files/
 *.qws
 *.done
 *.jdi
+
+# Directed smoke regenerates these at run time
+src/dv/rv_cpu/smoke/rv32i/program.hex
+src/dv/rv_cpu/smoke/rv32i/program.lst
