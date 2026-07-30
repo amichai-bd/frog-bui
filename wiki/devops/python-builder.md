@@ -31,6 +31,10 @@ The bootstrap target depends only on the Python standard library and checked-in
 configuration so it runs on hosted CI without installing simulation, software,
 or FPGA toolchains.
 
+The wiki generator's pinned Markdown dependency is imported lazily only when
+`-wiki_generation` is selected, so bootstrap and unrelated builder actions keep
+that standard-library-only contract.
+
 ## Entrypoints
 
 The repo-local wrapper is the normal automation contract:
