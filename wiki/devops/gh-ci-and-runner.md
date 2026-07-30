@@ -60,7 +60,7 @@ Gating levels:
 | --- | --- | --- | --- | --- |
 | Host check | Tools | `runner:hosted` | required-pr | `python tools/build/frog_builder.py -bootstrap -tag ci`; standard-library only. |
 | Config QA | Tools | `runner:hosted` | required-pr | Validates checked-in `cfg/` inputs; no vendor tools. |
-| Wiki/spec link check | Docs/spec | `runner:hosted` | required-pr | Link and path review for `wiki/`, skills, and BKMs. |
+| Wiki generation and validation | Docs/spec | `runner:hosted` | required-pr | Installs the pinned lightweight Markdown dependency, runs generator unit tests, validates links/assets/navigation, and builds the Pages artifact. |
 | RTL compile | RTL | `runner:self-hosted` | required-code, hardware-licensed-only | Package/module compile or lint via licensed simulator; scheduled/manual until a runner is registered. |
 | DV compile | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Testbench elaboration via licensed simulator. |
 | Smoke test | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Fast functional gate for RTL/DV/SW PRs. |
@@ -116,6 +116,9 @@ help review a failure or result.
 - The Pages workflow runs on every `main` push so every merge refreshes the
   generated public wiki. Pull request CI also builds the generated site locally
   as a hosted check before merge.
+- Pull-request CI and Pages install `tools/wiki_creator/requirements.txt` before
+  invoking the builder. Pull-request CI also runs
+  `python -m unittest tools.wiki_creator.test_wiki_creator -v`.
 - Hosted checks must fail with deterministic command output and actionable
   remediation.
 - Required-later tools may be reported as optional in hosted bootstrap checks.
@@ -130,6 +133,7 @@ help review a failure or result.
 | --- | --- |
 | `python tools/build/frog_builder.py -bootstrap -tag ci` | Hosted-safe bootstrap succeeds with required-now tools. |
 | `python tools/build/frog_builder.py -bootstrap -tag ci -json` | JSON includes target, steps, host, and ok fields. |
-| `python tools/build/frog_builder.py -wiki_generation -dry_run` | Wiki inputs, internal Markdown links, and page IDs validate without writing output. |
+| `python -m unittest tools.wiki_creator.test_wiki_creator -v` | Generator discovery, navigation, rendering, asset, and failure-mode contracts pass. |
+| `python tools/build/frog_builder.py -wiki_generation -dry_run -json` | Approved inputs, internal links/assets, navigation, rendering, and output IDs validate without writing output. |
 | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` | Hosted-safe generated wiki artifact is written under ignored `workdir/`. |
 | `python tools/build/frog_builder.py -list_targets` | Lists implemented hosted targets and planned later targets. |

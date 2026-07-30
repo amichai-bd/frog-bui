@@ -2,100 +2,86 @@
 
 ## TLDR
 
-This page defines user-facing requirements for `wiki-creator`, the generator that turns the checked-in `wiki/` product tree into a navigable GitHub Pages site for the FROG clean rebuild.
+`wiki-creator` turns the checked-in F.R.O.G Markdown knowledge base into a clear,
+professional, static GitHub Pages site while keeping Markdown as the permanent
+editable source.
 
-This is a product-requirements page: it explains user goals and acceptance intent before the technical spec turns those goals into interfaces and commands.
+## Purpose
 
-Purpose: define user-facing requirements for `wiki-creator`, the generator that
-turns the checked-in `wiki/` product tree into a navigable GitHub Pages site for
-the FROG clean rebuild.
+The generated site should help a first-time project reviewer understand F.R.O.G
+and help a technical reader move from system context into implementation,
+verification, tools, and project methodology. Generation must be deterministic,
+hosted-runner safe, and automatic for new Markdown beneath approved documentation
+roots.
 
-Status: implemented draft. The generator builds the GitHub Pages wiki from
-checked-in Markdown, uses `README.md` as the human landing page, exposes
-`AGENTS.md` as the agent-facing contract, and keeps generated HTML out of
-source control.
+## User Goals
 
-## Users And Use Cases
+- Read `wiki/README.md` as the focused F.R.O.G landing page.
+- Navigate the stable Overview, Project, Source, Tools, Agents, and GitHub areas
+  without seeing repository filenames or paths as presentation labels.
+- Follow deep, hierarchical documentation trees without manually maintained page
+  lists.
+- Read common Markdown, technical tables, code, images, and Mermaid diagrams in a
+  responsive light or dark interface.
+- Receive actionable validation errors before a broken site is published.
+- Keep generated HTML, CSS, JavaScript, and copied assets as disposable output.
 
-| User | Use Case |
-| --- | --- |
-| Workshop agent | Regenerate the project wiki locally to preview spec/issue/report changes before opening a PR. |
-| Human reviewer | Browse the published specs, BKMs, issue outline, and reports as a navigable site instead of raw Markdown. |
-| CI (hosted) | Build the site from `wiki/` content on PRs and publish it to GitHub Pages on every `main` push. |
-| Future tooling | Surface generated statistics and reports inside the same navigation shell. |
+## Public Content Model
 
-## Problem Statement
+The public inputs are `wiki/README.md`, `AGENTS.md`, and recursive Markdown under
+`wiki/project/`, `wiki/src/`, `wiki/tools/`, `wiki/devops/`, and `wiki/issues/`.
+Root `README.md` and `.agents/skills/**/SKILL.md` are deliberately excluded.
+New Markdown under an approved tree is discovered automatically and inherits its
+section; discovery never creates a top-navbar entry.
 
-The repository already stores all specs, BKMs, the issue plan, skills, and the
-agent contract as Markdown under `wiki/`, `.agents/skills/`, and `AGENTS.md`.
-Readers currently navigate raw files. The project needs a reproducible way to
-render that checked-in content as a single browsable site so specs, issues,
-reports, and statistics are discoverable without leaving GitHub Pages, while the
-Markdown sources remain the single source of truth.
+## Navigation Experience
 
-The repository's GitHub Wiki is not a second documentation source. It is a
-pointer to the generated GitHub Pages site at
-`https://amichai-bd.github.io/frog-bui/`.
+The explicit top navbar order is F.R.O.G Overview, Project, Source, Tools,
+Agents, and the external GitHub repository link. Overview has no sidebar.
+Project, Source, and Tools use hierarchical section trees. Agents renders
+`AGENTS.md` and presents exactly DevOps and Git Issues as its sidebar groups.
 
-## Goals
+Directory introductions orient readers without appearing twice:
 
-- Render the checked-in `wiki/` tree (plus named `.agents/skills/` and
-  `AGENTS.md` content) into a navigable site.
-- Keep generated Pages HTML out of source control; local output belongs under
-  ignored `workdir/` and CI publishes the generated artifact.
-- Treat the GitHub repository Wiki as a pointer to the generated Pages site, not
-  as an editable parallel wiki.
-- Provide a top bar whose tabs are the direct directories under `wiki/`.
-- Provide first-class top-bar access to the human `README.md` view and the
-  agent-facing `AGENTS.md` view.
-- Provide a sidebar scoped to the active top-level wiki directory so readers are
-  not forced through the entire repository tree on every page.
-- Render the project landing page from the repository `README.md`.
-- Render the root `AGENTS.md` page as a serious, easily accessible agent
-  counterpart to the human landing page.
-- Provide light/dark theme switching and a direct link back to the GitHub
-  repository from the generated site shell.
-- Run the same generation locally for preview and in hosted CI for publication.
-- Validate internal Markdown links and duplicate page identities before a broken
-  site is published.
-- Fail loudly and actionably on broken inputs so a stale or invalid site is never
-  published.
+- Project, DevOps, and Git Issues use a local `README.md`.
+- Source uses `wiki/src/README.md` at its root and matching
+  `BKM-dirname.md` files below it, including case-insensitive matches.
+- Tools uses `wiki/tools/BKM-tools.md` at its root and matching
+  `BKM-dirname.md` files below it.
+- Nested Project, DevOps, and Git Issues directories may use `README.md`.
 
-## Non-Goals
+Missing main-section README files produce neutral, content-free introduction
+pages and warnings until issue #97 supplies them. Internal directories without
+an introduction remain expandable and non-clickable.
 
-- A fully polished wiki presentation layer (later issue).
-- Final generated dashboards and statistics visualizations (later issue).
-- Editing or owning spec content; the generator only renders existing sources.
-- Hosting anything that requires a self-hosted runner, license, or board.
+## Presentation And Accessibility
 
-## Workflows
+The site uses restrained technical styling, readable typography and line length,
+responsive images/tables/code, keyboard-visible focus, active navigation states,
+a mobile sidebar panel, light/dark themes, and print-friendly articles. The
+palette is intentionally adjustable for the #94 pilot.
 
-| Workflow | Expected Behavior |
-| --- | --- |
-| Local preview | An agent runs the builder-owned wiki target and opens the generated site from the local output directory. |
-| Dry run | The generator can report what it would produce, and which inputs fail validation, without writing the site. |
-| CI publish | Hosted CI builds the site from `wiki/` and deploys it to GitHub Pages on every `main` push. |
-| Failure triage | On bad input the generator prints the failing file/link/id and a recovery hint, and returns a nonzero exit code. |
+## Rendering And Assets
 
-## Acceptance Criteria
+The renderer supports headings, emphasis, inline and fenced code, language
+classes, lists, links, images, tables, blockquotes, horizontal rules, and common
+extended Markdown. Repository-owned SVG, PNG, JPEG, and WebP images referenced by
+public Markdown are validated and copied; unrelated files are not copied. An
+image title provides an optional caption. Mermaid fences are enabled for future
+factual diagrams through a pinned static-site integration.
 
-- [ ] The input tree is defined as `README.md`, `wiki/` (never
-  `wiki/workshop/`), plus the named `.agents/skills/` and `AGENTS.md` content.
-- [ ] Generated Pages HTML is defined as an artifact, not a checked-in `docs/`
-  source tree.
-- [ ] Top bar and sidebar navigation roots are defined.
-- [ ] Top bar tabs expose `README.md`, `AGENTS.md`, and the direct directories
-  under `wiki/`.
-- [ ] Sidebar navigation reflects the active top-level wiki directory shape.
-- [ ] The generated landing page renders from `README.md`.
-- [ ] The generated agent-contract page renders from root `AGENTS.md` without
-  replacing the `README.md` landing page.
-- [ ] The generated shell exposes light/dark theme switching and a GitHub
-  repository link.
-- [ ] CI builds the generated wiki artifact on pull requests and deploys it on
-  every merge to `main`.
-- [ ] Local-preview and CI-publish use cases are defined.
-- [ ] Generator failure modes are defined for missing input, broken links,
-  duplicate page ids, malformed Markdown, and unexpected generated-output paths.
-- [ ] The technical contract lives in `wiki/tools/wiki-creator/specs.md` and the
-  CLI follows the generic tool UX contract in `wiki/tools/BKM-tools.md`.
+## Workflows And Acceptance
+
+- Dry-run validates sources, navigation, links, images, templates, paths, and
+  rendering without writing output.
+- Local generation writes only beneath ignored `workdir/`.
+- Pull-request CI installs the pinned renderer, runs unit tests, and performs
+  dry-run and full generation.
+- GitHub Pages uses the same builder-owned generation command and publishes the
+  generated artifact on `main`.
+- Missing introductions and H1 headings warn; broken internal links, missing
+  images/assets, ambiguous introductions, duplicate outputs, conversion failure,
+  missing generator resources, and unsafe output locations fail.
+
+Full content rewriting, search, previous/next navigation, mandatory front matter,
+and final visual acceptance remain outside this infrastructure issue.
