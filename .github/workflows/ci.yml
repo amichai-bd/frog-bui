@@ -39,3 +39,10 @@ jobs:
           test -f workdir/wiki_site/project-intro.html
           test -f workdir/wiki_site/source-intro.html
           test -s workdir/wiki_site/wiki-project-bkm-project.html
+      - name: Upload generated wiki review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiki-site-${{ github.run_id }}
+          path: workdir/wiki_site
+          if-no-files-found: error
+          retention-days: 7

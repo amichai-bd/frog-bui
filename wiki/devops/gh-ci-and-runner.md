@@ -119,6 +119,9 @@ help review a failure or result.
 - Pull-request CI and Pages install `tools/wiki_creator/requirements.txt` before
   invoking the builder. Pull-request CI also runs
   `python -m unittest tools.wiki_creator.test_wiki_creator -v`.
+- Successful CI runs upload the generated `workdir/wiki_site` tree as a
+  `wiki-site-<run-id>` review artifact retained for seven days. This provides a
+  downloadable PR preview without committing generated output.
 - Hosted checks must fail with deterministic command output and actionable
   remediation.
 - Required-later tools may be reported as optional in hosted bootstrap checks.

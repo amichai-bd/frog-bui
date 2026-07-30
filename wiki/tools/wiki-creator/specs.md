@@ -175,6 +175,8 @@ python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site
 Pull-request CI runs all four stages on `ubuntu-latest`. Pages installs the same
 pinned dependency, invokes the same full-generation command, uploads
 `workdir/wiki_site`, and deploys through the existing GitHub Pages actions.
+The CI workflow also uploads successful PR output as a seven-day
+`wiki-site-<run-id>` review artifact; the artifact is not source control.
 
 ## Validation Coverage
 
