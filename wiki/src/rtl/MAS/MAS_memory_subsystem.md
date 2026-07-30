@@ -63,25 +63,27 @@ flowchart TD
     A["LOAD / STORE request"]
     B["rv_exe<br/>Calculate effective address"]
     C["rv_ma<br/>Build and forward the memory request"]
-    D["rv_memory_subsystem<br/>Top-level integration and request selection"]
-    K["rv_ls<br/>Address decode, lane shaping, and response selection"]
 
-    E["rv_dmem_ram"]
-    F["rv_mmio"]
-    G["LED register<br/>mmio_regs.ledr"]
+    A --> B --> C
 
-    H["LOAD data<br/>rv_wb writes rd"]
-    I["STORE data written to RAM"]
-    J["FPGA LED output changes"]
+    subgraph MEM["rv_memory_subsystem"]
+        D["rv_ls<br/>Decode the address, shape byte lanes,<br/>and select the response"]
 
-    A --> B --> C --> D --> K
-    K -->|"DMEM address + LOAD"| E
-    K -->|"DMEM address + STORE"| E
-    K -->|"MMIO address"| F
+        E["rv_dmem_ram"]
+        F["rv_mmio"]
+        G["LED MMIO register"]
 
-    E -->|"Read data"| H
-    E -->|"Write data"| I
-    F -->|"MMIO_LEDR_OFFSET"| G --> J
+        D -->|"DMEM address + LOAD"| E
+        D -->|"DMEM address + STORE"| E
+        D -->|"MMIO address"| F
+        F -->|"LED MMIO address"| G
+    end
+
+    C --> D
+
+    E -->|"Read data"| H["LOAD data<br/>rv_wb writes rd"]
+    E -->|"Write data"| I["STORE data written to RAM"]
+    G --> J["FPGA LED output changes"]
 ```
 
 The diagram separates two responsibilities that are easy to confuse.
@@ -136,7 +138,8 @@ only after the request has been identified as MMIO.
 
 1. `rv_exe` and `rv_ma` prepare the same kind of STORE request used for DMEM.
    The difference is its effective address: the LED address lies in the MMIO
-   aperture at `FROG_MMIO_BASE_ADDR + MMIO_LEDR_OFFSET`.
+   aperture at `FROG_MMIO_BASE_ADDR + MMIO_LEDR_OFFSET`. The offset identifies
+   the register within MMIO; by itself it is not the complete effective address.
 2. `rv_ls` recognizes the MMIO region and asserts `mmio_req_Q103H` rather than
    `dmem_req_Q103H`.
 3. `rv_mmio` converts the region-local word index back to a byte offset. When
