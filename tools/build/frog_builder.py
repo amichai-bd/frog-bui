@@ -25,7 +25,6 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tools.ci_check import host_check  # noqa: E402
-from tools.wiki_creator import wiki_creator  # noqa: E402
 
 
 def _repo_relative(path: Path) -> str:
@@ -995,6 +994,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0 if report["ok"] else 1
 
     if action in ("-wiki_generation", "--wiki-generation"):
+        # Keep bootstrap/config actions standard-library-only. The optional
+        # pinned Markdown dependency is loaded only for wiki generation.
+        from tools.wiki_creator import wiki_creator
         return wiki_creator.main(rest)
 
     if action in ("-list_targets", "--list-targets"):

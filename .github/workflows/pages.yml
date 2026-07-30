@@ -23,6 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Install wiki generator dependency
+        run: python3 -m pip install -r tools/wiki_creator/requirements.txt
       - name: Generate wiki site
         run: python3 tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site
       - uses: actions/upload-pages-artifact@v3

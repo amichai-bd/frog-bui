@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a static HTML site from the checked-in FROG wiki tree."""
+"""Generate the F.R.O.G static documentation site from approved Markdown."""
 
 from __future__ import annotations
 
@@ -11,746 +11,458 @@ import re
 import shutil
 import stat
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 from urllib.parse import unquote, urlsplit
 
+try:
+    import markdown
+except ImportError as exc:  # pragma: no cover - exercised by the CLI environment
+    raise RuntimeError(
+        "wiki generation requires tools/wiki_creator/requirements.txt; "
+        "run 'python -m pip install -r tools/wiki_creator/requirements.txt'"
+    ) from exc
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
+TOOL_ROOT = Path(__file__).resolve().parent
 DEFAULT_OUTPUT = REPO_ROOT / "workdir" / "wiki_site"
 GITHUB_PAGES_URL = "https://amichai-bd.github.io/frog-bui/"
 GITHUB_REPO_URL = "https://github.com/amichai-bd/frog-bui"
+COMPATIBILITY_ROUTES = {"wiki-readme.html": "index.html"}
 
-NAV_ROOTS = [
-    ("DevOps", REPO_ROOT / "wiki" / "devops"),
-    ("Issues", REPO_ROOT / "wiki" / "issues"),
-    ("Project", REPO_ROOT / "wiki" / "project"),
-    ("Src", REPO_ROOT / "wiki" / "src"),
-    ("Tools", REPO_ROOT / "wiki" / "tools"),
-]
-
-REQUIRED_INPUTS = [
-    REPO_ROOT / "README.md",
-    REPO_ROOT / "wiki",
-    REPO_ROOT / ".agents" / "skills",
-    REPO_ROOT / "AGENTS.md",
-]
-
-
-@dataclass(frozen=True)
-class Page:
-    source: Path
-    output_name: str
-    title: str
-    section: str
-    anchors: frozenset[str]
-    nav_visible: bool = True
+APPROVED_ROOTS = {
+    "Project": REPO_ROOT / "wiki" / "project",
+    "Source": REPO_ROOT / "wiki" / "src",
+    "Tools": REPO_ROOT / "wiki" / "tools",
+    "DevOps": REPO_ROOT / "wiki" / "devops",
+    "Git Issues": REPO_ROOT / "wiki" / "issues",
+}
+TOP_NAV = ("F.R.O.G Overview", "Project", "Source", "Tools", "Agents", "GitHub")
+REQUIRED_INPUTS = [REPO_ROOT / "wiki" / "README.md", REPO_ROOT / "AGENTS.md", *APPROVED_ROOTS.values()]
+ASSET_SUFFIXES = {".svg", ".png", ".jpg", ".jpeg", ".webp"}
+MARKDOWN_EXTENSIONS = ["extra", "sane_lists", "toc", "attr_list"]
+LINK_PATTERN = re.compile(r"(?P<image>!)?\[(?P<label>[^]]*)\]\((?P<target>[^)]+)\)")
+HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.+?)\s*$", re.MULTILINE)
 
 
 @dataclass
-class NavNode:
+class Page:
+    source: Optional[Path]
+    output_name: str
+    title: str
+    section: str
+    tree_group: Optional[str]
+    relative_parts: tuple[str, ...]
+    anchors: frozenset[str] = frozenset()
+    virtual_body: Optional[str] = None
+    is_introduction: bool = False
+
+
+@dataclass
+class TreeNode:
     name: str
-    path: str
-    page: Optional[Page] = None
-    children: dict[str, "NavNode"] = field(default_factory=dict)
+    key: str
+    introduction: Optional[Page] = None
+    pages: list[Page] = field(default_factory=list)
+    children: dict[str, "TreeNode"] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
-class Link:
+class Reference:
     source: Path
     label: str
     target: str
     line: int
+    image: bool
 
 
 def _rel(path: Path) -> str:
     return path.resolve().relative_to(REPO_ROOT).as_posix()
 
 
-def _page_id(path: Path) -> str:
-    rel = _rel(path.with_suffix(""))
-    return re.sub(r"[^A-Za-z0-9]+", "-", rel).strip("-").lower()
-
-
 def _slug(text: str) -> str:
     text = re.sub(r"<[^>]+>", "", text)
     text = re.sub(r"`([^`]+)`", r"\1", text)
     text = re.sub(r"[^\w\s-]", "", text, flags=re.UNICODE)
-    text = re.sub(r"\s+", "-", text.strip().lower())
-    return text
+    return re.sub(r"\s+", "-", text.strip().lower())
 
 
-def _title_for(path: Path) -> str:
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
-        if line.startswith("# "):
-            return line[2:].strip()
-    if path.name == "SKILL.md":
-        return path.parent.name
-    return path.stem.replace("-", " ").replace("_", " ").title()
+def _page_id(path: Path) -> str:
+    if path == (REPO_ROOT / "wiki" / "README.md").resolve():
+        return "index"
+    rel = _rel(path.with_suffix(""))
+    return re.sub(r"[^A-Za-z0-9]+", "-", rel).strip("-").lower()
 
 
-def _anchors_for(path: Path) -> frozenset[str]:
-    anchors = set()
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
-        heading = re.match(r"^(#{1,6})\s+(.*)$", line)
-        if heading:
-            anchor = _slug(heading.group(2))
-            if anchor:
-                anchors.add(anchor)
-    return frozenset(anchors)
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8-sig")
 
 
-def _section_for(path: Path) -> str:
-    if path == (REPO_ROOT / "README.md").resolve():
-        return "Home"
+def _readable_filename(path: Path) -> str:
+    words = re.sub(r"[-_]+", " ", path.stem).strip()
+    return " ".join(word.upper() if word.lower() in {"rtl", "dv", "fpga", "uart", "cpu", "mas", "has", "prd"} else word.capitalize() for word in words.split())
+
+
+def _title_and_warning(path: Path) -> tuple[str, Optional[str]]:
+    match = re.search(r"^#\s+(.+?)\s*$", _read(path), re.MULTILINE)
+    if match:
+        return re.sub(r"\s+#+$", "", match.group(1)).strip(), None
+    title = _readable_filename(path)
+    return title, f"{_rel(path)} has no H1; using derived title '{title}'"
+
+
+def _anchors(path: Path) -> frozenset[str]:
+    return frozenset(filter(None, (_slug(match.group(2)) for match in HEADING_PATTERN.finditer(_read(path)))))
+
+
+def _section_for(path: Path) -> tuple[str, Optional[str], tuple[str, ...]]:
+    if path == (REPO_ROOT / "wiki" / "README.md").resolve():
+        return "F.R.O.G Overview", None, ()
     if path == (REPO_ROOT / "AGENTS.md").resolve():
-        return "Agents"
-    for name, root in NAV_ROOTS:
+        return "Agents", None, ()
+    for group, root in APPROVED_ROOTS.items():
         try:
-            path.relative_to(root.resolve())
-            return name
+            parts = path.relative_to(root.resolve()).parts
         except ValueError:
             continue
-    return "Other"
+        section = "Agents" if group in {"DevOps", "Git Issues"} else group
+        return section, group, parts
+    raise ValueError(f"unsupported public Markdown input: {_rel(path)}")
 
 
-def _section_root_for(page: Page) -> Optional[Path]:
-    for name, root in NAV_ROOTS:
-        if name == page.section:
-            return root.resolve()
-    return None
+def markdown_inputs(repo_root: Optional[Path] = None) -> list[Path]:
+    repo_root = REPO_ROOT if repo_root is None else repo_root
+    roots = {
+        "Project": repo_root / "wiki" / "project",
+        "Source": repo_root / "wiki" / "src",
+        "Tools": repo_root / "wiki" / "tools",
+        "DevOps": repo_root / "wiki" / "devops",
+        "Git Issues": repo_root / "wiki" / "issues",
+    }
+    paths = [repo_root / "wiki" / "README.md", repo_root / "AGENTS.md"]
+    for root in roots.values():
+        paths.extend(sorted(root.rglob("*.md"), key=lambda item: item.as_posix().lower()))
+    return [path.resolve() for path in paths]
 
 
-def _markdown_inputs() -> list[Path]:
-    markdown = [REPO_ROOT / "README.md", REPO_ROOT / "AGENTS.md"]
-    markdown.extend(sorted((REPO_ROOT / "wiki").rglob("*.md")))
-    markdown.extend(sorted((REPO_ROOT / ".agents" / "skills").rglob("SKILL.md")))
-    return [path.resolve() for path in markdown]
-
-
-def collect_pages() -> list[Page]:
-    pages = []
-    seen: dict[str, Path] = {}
-    for path in _markdown_inputs():
+def collect_pages() -> tuple[list[Page], list[str]]:
+    pages: list[Page] = []
+    warnings: list[str] = []
+    outputs: dict[str, Path] = {}
+    for path in markdown_inputs():
+        title, warning = _title_and_warning(path)
+        if warning:
+            warnings.append(warning)
         page_id = _page_id(path)
-        if page_id in seen:
-            raise ValueError(
-                "duplicate page id "
-                f"'{page_id}' for {_rel(seen[page_id])} and {_rel(path)}"
-            )
-        seen[page_id] = path
-        pages.append(
-            Page(
-                source=path,
-                output_name=f"{page_id}.html",
-                title=_title_for(path),
-                section=_section_for(path),
-                anchors=_anchors_for(path),
-                nav_visible=_is_nav_visible(path),
-            )
-        )
-    return pages
+        output_name = "index.html" if page_id == "index" else f"{page_id}.html"
+        if output_name.lower() in outputs:
+            raise ValueError(f"duplicate generated output '{output_name}' for {_rel(outputs[output_name.lower()])} and {_rel(path)}")
+        outputs[output_name.lower()] = path
+        section, group, parts = _section_for(path)
+        pages.append(Page(path, output_name, title, section, group, parts, _anchors(path)))
+    return pages, warnings
 
 
-def _is_nav_visible(path: Path) -> bool:
-    if path == (REPO_ROOT / "README.md").resolve():
-        return False
-    if path == (REPO_ROOT / "AGENTS.md").resolve():
-        return True
-    try:
-        path.relative_to((REPO_ROOT / "wiki").resolve())
-        return True
-    except ValueError:
-        return False
+def _matching_bkm(directory: Path) -> list[Path]:
+    expected = f"bkm-{directory.name}.md".lower()
+    return [path for path in directory.glob("*.md") if path.name.lower() == expected]
 
 
-def collect_markdown_links(pages: list[Page]) -> list[Link]:
-    links: list[Link] = []
+def _introduction_for(group: str, directory: Path, is_root: bool) -> tuple[Optional[Path], Optional[str]]:
+    if group in {"Project", "DevOps", "Git Issues"}:
+        candidate = directory / "README.md"
+        return (candidate.resolve(), None) if candidate.is_file() else (None, None)
+    if group == "Source" and is_root:
+        candidate = directory / "README.md"
+        return (candidate.resolve(), None) if candidate.is_file() else (None, None)
+    if group == "Tools" and is_root:
+        candidate = directory / "BKM-tools.md"
+        return (candidate.resolve(), None) if candidate.is_file() else (None, f"required Tools introduction is missing: {_rel(candidate)}")
+    matches = _matching_bkm(directory)
+    if len(matches) > 1:
+        return None, f"ambiguous directory introductions in {_rel(directory)}: {', '.join(_rel(path) for path in matches)}"
+    return (matches[0].resolve(), None) if matches else (None, None)
+
+
+def _fallback_page(group: str) -> Page:
+    labels = {"Project": "Project Intro", "Source": "Source Intro", "DevOps": "DevOps Intro", "Git Issues": "Git Issues Intro"}
+    title = labels[group]
+    section = "Agents" if group in {"DevOps", "Git Issues"} else group
+    return Page(None, f"{group.lower().replace(' ', '-')}-intro.html", title, section, group, (), virtual_body=f"<h1>{html.escape(title)}</h1>", is_introduction=True)
+
+
+def build_trees(pages: list[Page]) -> tuple[dict[str, TreeNode], list[Page], list[str], list[str]]:
+    by_source = {page.source: page for page in pages if page.source}
+    trees: dict[str, TreeNode] = {}
+    virtual: list[Page] = []
+    warnings: list[str] = []
+    errors: list[str] = []
+    for group, root_path in APPROVED_ROOTS.items():
+        root = TreeNode(group, group.lower().replace(" ", "-"))
+        trees[group] = root
+        intro_path, error = _introduction_for(group, root_path, True)
+        if error:
+            errors.append(error)
+        if intro_path:
+            root.introduction = by_source[intro_path]
+            root.introduction.is_introduction = True
+        elif group in {"Project", "Source", "DevOps", "Git Issues"}:
+            root.introduction = _fallback_page(group)
+            virtual.append(root.introduction)
+            warnings.append(f"missing section introduction: {_rel(root_path / 'README.md')}; generated neutral {root.introduction.title}")
+        for page in [item for item in pages if item.tree_group == group]:
+            directory_parts = page.relative_parts[:-1]
+            node = root
+            current_dir = root_path
+            for part in directory_parts:
+                current_dir = current_dir / part
+                node = node.children.setdefault(part.lower(), TreeNode(part.replace("_", " ").replace("-", " ").title(), part))
+            if page is not root.introduction:
+                node.pages.append(page)
+        _assign_nested_introductions(root, root_path, group, by_source, warnings, errors)
+    return trees, virtual, warnings, errors
+
+
+def _assign_nested_introductions(node: TreeNode, directory: Path, group: str, by_source: dict[Optional[Path], Page], warnings: list[str], errors: list[str]) -> None:
+    for child in node.children.values():
+        child_dir = directory / child.key
+        intro_path, error = _introduction_for(group, child_dir, False)
+        if error:
+            errors.append(error)
+        if intro_path:
+            intro = by_source.get(intro_path)
+            if intro is None:
+                errors.append(f"directory introduction is not a generated page: {_rel(intro_path)}")
+            else:
+                child.introduction = intro
+                intro.is_introduction = True
+                child.pages = [page for page in child.pages if page is not intro]
+        else:
+            warnings.append(f"directory has no introduction and remains non-clickable: {_rel(child_dir)}")
+        _assign_nested_introductions(child, child_dir, group, by_source, warnings, errors)
+
+
+def references(pages: Iterable[Page]) -> list[Reference]:
+    found: list[Reference] = []
     for page in pages:
+        if not page.source:
+            continue
         fenced = False
-        for line_no, line in enumerate(page.source.read_text(encoding="utf-8-sig").splitlines(), 1):
-            if line.startswith("```"):
+        for number, line in enumerate(_read(page.source).splitlines(), 1):
+            if line.lstrip().startswith("```") or line.lstrip().startswith("~~~"):
                 fenced = not fenced
                 continue
             if fenced:
                 continue
-            for match in re.finditer(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)", line):
-                links.append(Link(page.source, match.group(1), match.group(2).strip(), line_no))
-    return links
+            for match in LINK_PATTERN.finditer(line):
+                target = match.group("target").strip().split(maxsplit=1)[0].strip("<>")
+                found.append(Reference(page.source, match.group("label"), target, number, bool(match.group("image"))))
+    return found
 
 
-def _is_external(target: str) -> bool:
-    parsed = urlsplit(target)
-    return bool(parsed.scheme) or target.startswith("mailto:")
+def _external(target: str) -> bool:
+    return bool(urlsplit(target).scheme) or target.startswith(("mailto:", "tel:"))
 
 
-def _resolve_target_path(source: Path, target: str) -> tuple[Optional[Path], str]:
-    path_part, _, anchor = target.partition("#")
-    path_part = unquote(path_part)
+def _target_path(source: Path, target: str) -> tuple[Path, str]:
+    path_part, _, anchor = unquote(target).partition("#")
     if not path_part:
         return source, anchor
-
     candidate = (source.parent / path_part).resolve()
     if candidate.is_dir():
         candidate = candidate / "README.md"
     return candidate, anchor
 
 
-def validate_links(pages: list[Page]) -> list[str]:
-    page_by_source = {page.source: page for page in pages}
-    repo_files = {path.resolve() for path in REPO_ROOT.rglob("*") if path.is_file()}
-    errors = []
-    for link in collect_markdown_links(pages):
-        if _is_external(link.target):
+def validate_references(pages: list[Page]) -> tuple[list[str], list[str], dict[Path, str]]:
+    by_source = {page.source: page for page in pages if page.source}
+    errors: list[str] = []
+    warnings: list[str] = []
+    assets: dict[Path, str] = {}
+    for ref in references(pages):
+        if _external(ref.target) or ref.target.startswith("#"):
             continue
-        path_part = link.target.partition("#")[0]
-        if path_part.startswith("/"):
-            errors.append(
-                f"broken link in {_rel(link.source)}:{link.line}: "
-                f"absolute repo/web link '{link.target}' is not portable"
-            )
-            continue
-
-        target_path, anchor = _resolve_target_path(link.source, link.target)
-        if target_path is None:
-            continue
-        if target_path.suffix.lower() == ".md":
-            target_page = page_by_source.get(target_path)
-            if target_page is None:
-                errors.append(
-                    f"broken markdown link in {_rel(link.source)}:{link.line}: "
-                    f"'{link.target}' does not resolve to a generated page"
-                )
-                continue
-            if anchor and anchor not in target_page.anchors:
-                errors.append(
-                    f"broken heading link in {_rel(link.source)}:{link.line}: "
-                    f"'{link.target}' anchor '#{anchor}' was not found"
-                )
-            continue
-
-        if target_path not in repo_files:
-            errors.append(
-                f"broken file link in {_rel(link.source)}:{link.line}: "
-                f"'{link.target}' does not exist"
-            )
-    return errors
-
-
-def _resolve_href(target: str, page_by_source: dict[Path, Page], source: Path) -> str:
-    if _is_external(target) or target.startswith("#"):
-        return target
-
-    target_path, anchor = _resolve_target_path(source, target)
-    if target_path and target_path.suffix.lower() == ".md" and target_path in page_by_source:
-        href = page_by_source[target_path].output_name
-        return href + (f"#{anchor}" if anchor else "")
-    return target
-
-
-def _inline(text: str, page_by_source: dict[Path, Page], source: Path) -> str:
-    escaped = html.escape(text)
-    escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
-
-    def repl(match: re.Match[str]) -> str:
-        label = match.group(1)
-        target = html.unescape(match.group(2))
-        href = _resolve_href(target, page_by_source, source)
-        return f'<a href="{html.escape(href, quote=True)}">{label}</a>'
-
-    return re.sub(r"(?<!!)\[([^\]]+)\]\(([^)]+)\)", repl, escaped)
-
-
-def _table_html(rows: list[list[str]], source: Path, page_by_source: dict[Path, Page]) -> str:
-    if not rows:
-        return ""
-    header = rows[0]
-    body = rows[1:]
-    head = "".join(f"<th>{_inline(cell, page_by_source, source)}</th>" for cell in header)
-    body_rows = []
-    for row in body:
-        cells = "".join(f"<td>{_inline(cell, page_by_source, source)}</td>" for cell in row)
-        body_rows.append(f"<tr>{cells}</tr>")
-    return "<table><thead><tr>" + head + "</tr></thead><tbody>" + "".join(body_rows) + "</tbody></table>"
-
-
-def render_markdown(path: Path, page_by_source: dict[Path, Page]) -> str:
-    lines = path.read_text(encoding="utf-8-sig").splitlines()
-    out: list[str] = []
-    in_code = False
-    in_ul = False
-    in_ol = False
-    para: list[str] = []
-    table_rows: list[list[str]] = []
-
-    def flush_para() -> None:
-        nonlocal para
-        if para:
-            out.append("<p>" + _inline(" ".join(para), page_by_source, path) + "</p>")
-            para = []
-
-    def close_lists() -> None:
-        nonlocal in_ul, in_ol
-        if in_ul:
-            out.append("</ul>")
-            in_ul = False
-        if in_ol:
-            out.append("</ol>")
-            in_ol = False
-
-    def flush_table() -> None:
-        nonlocal table_rows
-        if table_rows:
-            out.append(_table_html(table_rows, path, page_by_source))
-            table_rows = []
-
-    for line in lines:
-        if line.startswith("```"):
-            flush_para()
-            flush_table()
-            close_lists()
-            if in_code:
-                out.append("</code></pre>")
-                in_code = False
+        target, anchor = _target_path(ref.source, ref.target)
+        if ref.image:
+            if not ref.label.strip():
+                warnings.append(f"image in {_rel(ref.source)}:{ref.line} has empty alternative text")
+            if target.suffix.lower() not in ASSET_SUFFIXES:
+                errors.append(f"unsupported image type in {_rel(ref.source)}:{ref.line}: '{ref.target}'")
+            elif not target.is_file():
+                errors.append(f"missing image in {_rel(ref.source)}:{ref.line}: '{ref.target}'")
             else:
-                out.append("<pre><code>")
-                in_code = True
+                assets[target] = "assets/" + _rel(target)
             continue
-
-        if in_code:
-            out.append(html.escape(line) + "\n")
-            continue
-
-        if not line.strip():
-            flush_para()
-            flush_table()
-            close_lists()
-            continue
-
-        table_line = line.startswith("|") and line.endswith("|")
-        if table_line:
-            flush_para()
-            close_lists()
-            cells = [c.strip() for c in line.strip("|").split("|")]
-            if not all(set(c) <= {"-", ":"} for c in cells):
-                table_rows.append(cells)
-            continue
-        flush_table()
-
-        heading = re.match(r"^(#{1,6})\s+(.*)$", line)
-        if heading:
-            flush_para()
-            close_lists()
-            level = len(heading.group(1))
-            text = heading.group(2).strip()
-            anchor = _slug(text)
-            out.append(
-                f'<h{level} id="{html.escape(anchor, quote=True)}">'
-                f"{_inline(text, page_by_source, path)}</h{level}>"
-            )
-            continue
-
-        bullet = re.match(r"^\s*[-*]\s+(.*)$", line)
-        if bullet:
-            flush_para()
-            if not in_ul:
-                close_lists()
-                out.append("<ul>")
-                in_ul = True
-            out.append("<li>" + _inline(bullet.group(1), page_by_source, path) + "</li>")
-            continue
-
-        numbered = re.match(r"^\s*\d+\.\s+(.*)$", line)
-        if numbered:
-            flush_para()
-            if not in_ol:
-                close_lists()
-                out.append("<ol>")
-                in_ol = True
-            out.append("<li>" + _inline(numbered.group(1), page_by_source, path) + "</li>")
-            continue
-
-        para.append(line.strip())
-
-    flush_para()
-    flush_table()
-    close_lists()
-    if in_code:
-        out.append("</code></pre>")
-    return "\n".join(out)
+        if target.suffix.lower() == ".md":
+            target_page = by_source.get(target)
+            if not target_page:
+                errors.append(f"broken internal link in {_rel(ref.source)}:{ref.line}: '{ref.target}' is not public or does not exist")
+            elif anchor and anchor not in target_page.anchors:
+                errors.append(f"broken heading link in {_rel(ref.source)}:{ref.line}: '#{anchor}' was not found")
+        elif not target.is_file():
+            errors.append(f"broken file link in {_rel(ref.source)}:{ref.line}: '{ref.target}'")
+    return errors, warnings, assets
 
 
-def _display_path(page: Page) -> str:
-    if page.source == (REPO_ROOT / "README.md").resolve():
-        return "README.md"
-    if page.source == (REPO_ROOT / "AGENTS.md").resolve():
-        return "AGENTS.md"
-    return _rel(page.source)
-
-
-def build_nav_tree(pages: list[Page]) -> NavNode:
-    root = NavNode("FROG Wiki", "")
-    for name, root_path in NAV_ROOTS:
-        root.children.setdefault(name, NavNode(name, root_path.relative_to(REPO_ROOT).as_posix()))
-
-    for page in pages:
-        if not page.nav_visible:
-            continue
-
-        section = root.children.setdefault(page.section, NavNode(page.section, page.section))
-        section_root = _section_root_for(page)
-        if section_root is not None:
-            rel_parts = page.source.relative_to(section_root).parts
+def _rewrite_references(text: str, source: Path, page_by_source: dict[Path, Page], assets: dict[Path, str]) -> str:
+    def replace(match: re.Match[str]) -> str:
+        target_text = match.group("target").strip()
+        target_url = target_text.split(maxsplit=1)[0].strip("<>")
+        if _external(target_url) or target_url.startswith("#"):
+            return match.group(0)
+        target, anchor = _target_path(source, target_url)
+        if match.group("image"):
+            rewritten = assets.get(target, target_url)
+        elif target in page_by_source:
+            rewritten = page_by_source[target].output_name + (f"#{anchor}" if anchor else "")
         else:
-            rel_parts = page.source.relative_to(REPO_ROOT).parts
-            if rel_parts[0] == "wiki":
-                rel_parts = rel_parts[1:]
-        node = section
-        for part in rel_parts[:-1]:
-            key = part.replace("_", " ")
-            node = node.children.setdefault(key, NavNode(key, "/".join(rel_parts)))
-        leaf_name = page.title
-        node.children[leaf_name] = NavNode(leaf_name, _display_path(page), page)
-    return root
+            rewritten = target_url
+        suffix = target_text[len(target_url):]
+        prefix = "!" if match.group("image") else ""
+        return f"{prefix}[{match.group('label')}]({rewritten}{suffix})"
+    return LINK_PATTERN.sub(replace, text)
 
 
-def render_nav_node(node: NavNode, active: Page, depth: int = 0) -> str:
-    children = sorted(node.children.values(), key=lambda child: (child.page is not None, child.name.lower()))
-    if node.page:
-        active_class = " active" if node.page == active else ""
-        return (
-            f'<li class="depth-{depth}"><a class="nav-page{active_class}" '
-            f'href="{node.page.output_name}"><span>{html.escape(node.name)}</span>'
-            f"<small>{html.escape(_display_path(node.page))}</small></a></li>"
-        )
-
-    rendered_children = "".join(render_nav_node(child, active, depth + 1) for child in children)
-    if depth == 0:
-        return f'<ul class="nav-tree">{rendered_children}</ul>'
-    open_attr = " open" if _node_contains_page(node, active) else ""
-    return (
-        f'<li class="depth-{depth}"><details{open_attr}><summary>{html.escape(node.name)}</summary>'
-        f"<ul>{rendered_children}</ul></details></li>"
+def render_markdown(page: Page, page_by_source: dict[Path, Page], assets: dict[Path, str]) -> str:
+    if page.virtual_body is not None:
+        return page.virtual_body
+    assert page.source is not None
+    source = _rewrite_references(_read(page.source), page.source, page_by_source, assets)
+    try:
+        converter = markdown.Markdown(extensions=MARKDOWN_EXTENSIONS, extension_configs={"toc": {"permalink": False}})
+        # Public documentation is Markdown, not an arbitrary-HTML publishing
+        # channel. Disabling raw HTML keeps rendering deterministic and prevents
+        # template placeholders such as <issue> from becoming unsafe markup.
+        converter.preprocessors.deregister("html_block")
+        converter.inlinePatterns.deregister("html")
+        body = converter.convert(source)
+    except Exception as exc:
+        raise ValueError(f"Markdown conversion failed for {_rel(page.source)}: {exc}") from exc
+    body = re.sub(r'<pre><code class="language-mermaid">(.*?)</code></pre>', lambda m: '<pre class="mermaid">' + html.unescape(m.group(1)) + '</pre>', body, flags=re.DOTALL)
+    body = re.sub(
+        r'<p><img (?P<before>[^>]*?)title="(?P<title>[^"]+)"(?P<after>[^>]*)\s*/?></p>',
+        lambda match: '<figure><img ' + match.group("before") + match.group("after") + '><figcaption>' + html.escape(match.group("title")) + '</figcaption></figure>',
+        body,
     )
+    body = re.sub(r"<li>\[ \]\s*", '<li class="task-list-item"><input type="checkbox" disabled> ', body)
+    body = re.sub(r"<li>\[[xX]\]\s*", '<li class="task-list-item"><input type="checkbox" checked disabled> ', body)
+    return body
 
 
-def _node_contains_page(node: NavNode, page: Page) -> bool:
-    if node.page == page:
-        return True
-    return any(_node_contains_page(child, page) for child in node.children.values())
+def _contains(node: TreeNode, page: Page) -> bool:
+    return node.introduction is page or page in node.pages or any(_contains(child, page) for child in node.children.values())
 
 
-def first_page_for_section(pages: list[Page], section: str) -> Optional[Page]:
-    for page in pages:
-        if page.nav_visible and page.section == section:
-            return page
-    return None
+def _tree_html(node: TreeNode, active: Page, root: bool = False) -> str:
+    items: list[str] = []
+    for child in sorted(node.children.values(), key=lambda item: item.name.lower()):
+        open_attr = " open" if _contains(child, active) else ""
+        if child.introduction:
+            active_class = " active" if child.introduction is active else ""
+            label = f'<a class="tree-directory{active_class}" href="{child.introduction.output_name}">{html.escape(child.name)}</a>'
+        else:
+            label = f'<span class="tree-directory">{html.escape(child.name)}</span>'
+        items.append(f'<li><details{open_attr}><summary>{label}</summary>{_tree_html(child, active)}</details></li>')
+    for page in sorted(node.pages, key=lambda item: (item.relative_parts[-1].lower() if item.relative_parts else item.title.lower())):
+        active_class = " active" if page is active else ""
+        items.append(f'<li><a class="tree-page{active_class}" href="{page.output_name}">{html.escape(page.title)}</a></li>')
+    css = "tree-root" if root else "tree-branch"
+    return f'<ul class="{css}">' + "".join(items) + "</ul>"
 
 
-def render_shell(page: Page, pages: list[Page], body: str) -> str:
-    active_section = page.section if page.section != "Home" else "Project"
-    visible_pages = [item for item in pages if item.nav_visible]
-    tree = build_nav_tree([item for item in visible_pages if item.section == active_section])
-    section_node = tree.children.get(active_section)
-    nav = render_nav_node(section_node, page) if section_node else '<ul class="nav-tree"></ul>'
-    landing = next(item for item in pages if item.source == (REPO_ROOT / "README.md").resolve())
-    agents = next(item for item in pages if item.source == (REPO_ROOT / "AGENTS.md").resolve())
-    first_page_by_section = {
-        name: first_page_for_section(pages, name)
-        for name, _ in NAV_ROOTS
-    }
-    top_link_items = [
-        ("README.md", "index.html", page.source == landing.source),
-        ("AGENTS.md", agents.output_name, page.source == agents.source),
-    ]
-    top_link_items.extend(
-        (name, first_page.output_name, page.section == name)
-        for name, first_page in first_page_by_section.items()
-        if first_page is not None
+def sidebar_html(page: Page, trees: dict[str, TreeNode]) -> str:
+    if page.section == "F.R.O.G Overview":
+        return ""
+    if page.section == "Agents":
+        groups = []
+        for name in ("DevOps", "Git Issues"):
+            root = trees[name]
+            active = page.tree_group == name
+            intro = root.introduction
+            assert intro is not None
+            groups.append(f'<li><details{" open" if active else ""}><summary><a class="tree-directory" href="{intro.output_name}">{html.escape(name)}</a></summary>{_tree_html(root, page)}</details></li>')
+        return '<ul class="tree-root">' + "".join(groups) + "</ul>"
+    group = page.tree_group or page.section
+    root = trees[group]
+    return _tree_html(root, page, True)
+
+
+def _landing_for(name: str, pages: list[Page], trees: dict[str, TreeNode]) -> str:
+    if name == "F.R.O.G Overview":
+        return "index.html"
+    if name == "Agents":
+        return next(page.output_name for page in pages if page.source == (REPO_ROOT / "AGENTS.md").resolve())
+    intro = trees[name].introduction
+    if not intro:
+        raise ValueError(f"generated navigation has no landing page for {name}")
+    return intro.output_name
+
+
+def top_nav_html(page: Page, pages: list[Page], trees: dict[str, TreeNode]) -> str:
+    links = []
+    for name in TOP_NAV:
+        if name == "GitHub":
+            links.append(f'<a class="top-link external" href="{GITHUB_REPO_URL}">GitHub<span class="sr-only"> (external)</span></a>')
+            continue
+        active = page.section == name
+        emphasis = " overview" if name == "F.R.O.G Overview" else ""
+        links.append(f'<a class="top-link{emphasis}{" active" if active else ""}" href="{_landing_for(name, pages, trees)}">{html.escape(name)}</a>')
+    return "".join(links)
+
+
+def breadcrumbs_html(page: Page, pages: list[Page], trees: dict[str, TreeNode]) -> str:
+    if page.section == "F.R.O.G Overview":
+        return ""
+    crumbs = [('<a href="index.html">F.R.O.G Overview</a>')]
+    if page.section == "Agents":
+        agents_href = _landing_for("Agents", pages, trees)
+        crumbs.append("Agents" if page.tree_group is None else f'<a href="{agents_href}">Agents</a>')
+    if page.tree_group:
+        root_intro = trees[page.tree_group].introduction
+        if root_intro and root_intro is not page:
+            crumbs.append(f'<a href="{root_intro.output_name}">{html.escape(page.tree_group)}</a>')
+        else:
+            crumbs.append(html.escape(page.tree_group))
+        for part in page.relative_parts[:-1]:
+            crumbs.append(html.escape(part.replace("_", " ").replace("-", " ").title()))
+    elif page.section != "Agents":
+        crumbs.append(html.escape(page.section))
+    if (page.tree_group and trees[page.tree_group].introduction is not page) or (not page.tree_group and page.section != "Agents"):
+        crumbs.append(html.escape(page.title))
+    return '<nav class="breadcrumbs" aria-label="Breadcrumbs">' + '<span aria-hidden="true"> / </span>'.join(crumbs) + '</nav>'
+
+
+def render_shell(page: Page, pages: list[Page], trees: dict[str, TreeNode], body: str) -> str:
+    template = (TOOL_ROOT / "templates" / "page.html").read_text(encoding="utf-8")
+    sidebar = sidebar_html(page, trees)
+    sidebar_block = "" if not sidebar else f'<button class="sidebar-toggle" type="button" aria-expanded="false" aria-controls="sidebar">Contents</button><aside id="sidebar" aria-label="Section navigation">{sidebar}</aside>'
+    return template.format(
+        title=html.escape(page.title),
+        top_nav=top_nav_html(page, pages, trees),
+        sidebar=sidebar_block,
+        layout_class=" with-sidebar" if sidebar else "",
+        breadcrumbs=breadcrumbs_html(page, pages, trees),
+        body=body,
     )
-    top_links = "\n".join(
-        f'<a class="{"active" if is_active else ""}" href="{href}">{html.escape(label)}</a>'
-        for label, href, is_active in top_link_items
-    )
-    source = _display_path(page)
-    return f"""<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{html.escape(page.title)} - frog-bui</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="site.js" defer></script>
-  </head>
-  <body>
-    <header>
-      <a class="brand" href="index.html">frog-bui wiki</a>
-      <nav aria-label="Top sections">{top_links}</nav>
-      <div class="actions">
-        <button id="theme-toggle" type="button" aria-label="Toggle dark mode">Dark</button>
-        <a class="github-link" href="{GITHUB_REPO_URL}">GitHub</a>
-      </div>
-    </header>
-    <main>
-      <aside aria-label="Wiki navigation">{nav}</aside>
-      <article>
-        <p class="source">{html.escape(source)}</p>
-        {body}
-      </article>
-    </main>
-  </body>
-</html>
-"""
-
-
-def stylesheet() -> str:
-    return """:root {
-  color-scheme: light;
-  --bg: #f6f7f9;
-  --panel: #ffffff;
-  --panel-soft: #eef1f4;
-  --text: #20242b;
-  --muted: #5f6b78;
-  --border: #d7dde4;
-  --accent: #1f6f5b;
-  --accent-soft: #dcebe5;
-  --link: #245e9d;
-  --code: #eef2f3;
-}
-html[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #151719;
-  --panel: #1e2226;
-  --panel-soft: #252b30;
-  --text: #e8edf2;
-  --muted: #a6b0ba;
-  --border: #394149;
-  --accent: #60c49f;
-  --accent-soft: #244538;
-  --link: #8fbff4;
-  --code: #2b3137;
-}
-body {
-  margin: 0;
-  color: var(--text);
-  background: var(--bg);
-  font-family: Arial, Helvetica, sans-serif;
-}
-header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  gap: 24px;
-  align-items: center;
-  min-height: 56px;
-  padding: 0 24px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
-}
-.brand {
-  color: var(--accent);
-  font-weight: 700;
-  text-decoration: none;
-  white-space: nowrap;
-}
-header nav {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  color: var(--muted);
-  font-size: 13px;
-  flex: 1;
-}
-header nav a {
-  color: var(--muted);
-  text-decoration: none;
-  padding: 8px 9px;
-  border-radius: 6px;
-}
-header nav a.active,
-header nav a:hover {
-  color: var(--text);
-  background: var(--panel-soft);
-}
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.actions button,
-.github-link {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--panel-soft);
-  color: var(--text);
-  cursor: pointer;
-  font: inherit;
-  font-size: 13px;
-  padding: 7px 10px;
-  text-decoration: none;
-}
-main {
-  display: grid;
-  grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
-  min-height: calc(100vh - 57px);
-}
-aside {
-  padding: 14px;
-  border-right: 1px solid var(--border);
-  background: var(--panel-soft);
-  overflow: auto;
-}
-.nav-tree,
-.nav-tree ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.nav-tree details > ul {
-  margin: 2px 0 6px 13px;
-  padding-left: 12px;
-  border-left: 1px solid var(--border);
-}
-.nav-tree li {
-  margin: 2px 0;
-}
-summary {
-  cursor: pointer;
-  padding: 6px 8px;
-  color: var(--text);
-  font-weight: 700;
-  border-radius: 6px;
-}
-summary:hover {
-  background: var(--accent-soft);
-}
-.nav-page {
-  display: block;
-  padding: 7px 9px;
-  border-radius: 6px;
-  color: var(--text);
-  text-decoration: none;
-}
-.nav-page.active,
-.nav-page:hover {
-  background: var(--accent-soft);
-}
-.nav-page small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 11px;
-}
-article {
-  max-width: 1040px;
-  padding: 32px;
-  background: var(--panel);
-}
-.source {
-  color: var(--muted);
-  font-size: 13px;
-}
-h1,
-h2,
-h3 {
-  color: var(--text);
-}
-a {
-  color: var(--link);
-}
-p,
-li {
-  line-height: 1.58;
-}
-code,
-pre {
-  background: var(--code);
-  border-radius: 4px;
-}
-code {
-  padding: 2px 4px;
-}
-pre {
-  overflow: auto;
-  padding: 14px;
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 16px 0;
-  font-size: 14px;
-}
-th,
-td {
-  border: 1px solid var(--border);
-  padding: 8px;
-  vertical-align: top;
-}
-th {
-  background: var(--panel-soft);
-  text-align: left;
-}
-@media (max-width: 780px) {
-  header {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    padding: 10px 16px;
-  }
-  .actions {
-    width: 100%;
-  }
-  main {
-    display: block;
-  }
-  aside {
-    max-height: 300px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
-  article {
-    padding: 22px;
-  }
-}
-"""
-
-
-def script() -> str:
-    return """(() => {
-  const root = document.documentElement;
-  const button = document.getElementById("theme-toggle");
-  const saved = localStorage.getItem("frog-theme");
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const initial = saved || (prefersDark ? "dark" : "light");
-
-  function setTheme(theme) {
-    root.dataset.theme = theme;
-    if (button) button.textContent = theme === "dark" ? "Light" : "Dark";
-    localStorage.setItem("frog-theme", theme);
-  }
-
-  setTheme(initial);
-  if (button) {
-    button.addEventListener("click", () => {
-      setTheme(root.dataset.theme === "dark" ? "light" : "dark");
-    });
-  }
-})();
-"""
 
 
 def validate_inputs() -> list[str]:
     errors = []
     for path in REQUIRED_INPUTS:
         if not path.exists():
-            errors.append(f"missing input: {_rel(path)}")
+            errors.append(f"missing required input: {_rel(path)}")
+    for path in (TOOL_ROOT / "templates" / "page.html", TOOL_ROOT / "assets" / "style.css", TOOL_ROOT / "assets" / "site.js"):
+        if not path.is_file():
+            errors.append(f"missing required generator asset: {_rel(path)}")
     return errors
 
 
 def _assert_output_location(output: Path) -> None:
     resolved = output.resolve()
     workdir = (REPO_ROOT / "workdir").resolve()
-    if not (resolved == workdir or workdir in resolved.parents):
-        raise ValueError(f"output must be under ignored workdir/: {_rel(resolved)}")
+    if resolved != workdir and workdir not in resolved.parents:
+        raise ValueError(f"output must be under ignored workdir/: {resolved}")
 
 
 def _make_writable_and_retry(function, path, _exc_info) -> None:
@@ -758,112 +470,156 @@ def _make_writable_and_retry(function, path, _exc_info) -> None:
     function(path)
 
 
-def _replace_output_dir(output: Path) -> None:
+def _replace_output(output: Path) -> None:
     if output.exists():
         shutil.rmtree(output, onerror=_make_writable_and_retry)
     output.mkdir(parents=True)
 
 
+def _copy_assets(output: Path, assets: dict[Path, str]) -> None:
+    shutil.copy2(TOOL_ROOT / "assets" / "style.css", output / "style.css")
+    shutil.copy2(TOOL_ROOT / "assets" / "site.js", output / "site.js")
+    for source, relative in assets.items():
+        destination = output / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
+
+
+def compatibility_redirect_html(target: str) -> str:
+    """Return a content-free compatibility redirect to a canonical route."""
+    escaped = html.escape(target, quote=True)
+    return f"""<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex">
+    <link rel="canonical" href="{escaped}">
+    <meta http-equiv="refresh" content="0; url={escaped}">
+    <title>F.R.O.G documentation moved</title>
+  </head>
+  <body>
+    <p>This compatibility URL has moved to <a href="{escaped}">F.R.O.G Overview</a>.</p>
+  </body>
+</html>
+"""
+
+
+class _GeneratedReferenceParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.targets: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
+        attribute = "href" if tag == "a" else "src" if tag in {"img", "script"} else None
+        if attribute:
+            value = dict(attrs).get(attribute)
+            if value:
+                self.targets.append(value)
+
+
+def validate_generated_site(output: Path) -> list[str]:
+    """Verify every local navigation/asset reference resolves in the artifact."""
+    errors: list[str] = []
+    for page in sorted(output.glob("*.html")):
+        parser = _GeneratedReferenceParser()
+        parser.feed(page.read_text(encoding="utf-8"))
+        for target in parser.targets:
+            if _external(target) or target.startswith("#"):
+                continue
+            path_part = unquote(target.partition("#")[0])
+            if path_part and not (output / path_part).is_file():
+                errors.append(f"generated reference in {page.name} points to missing '{path_part}'")
+    return errors
+
+
 def build_site(output: Path, dry_run: bool) -> dict:
     errors = validate_inputs()
+    warnings: list[str] = []
     pages: list[Page] = []
+    trees: dict[str, TreeNode] = {}
+    assets: dict[Path, str] = {}
     if not errors:
         try:
-            pages = collect_pages()
-            errors.extend(validate_links(pages))
-        except ValueError as exc:
+            pages, title_warnings = collect_pages()
+            warnings.extend(title_warnings)
+            trees, virtual, tree_warnings, tree_errors = build_trees(pages)
+            pages.extend(virtual)
+            warnings.extend(tree_warnings)
+            errors.extend(tree_errors)
+            ref_errors, ref_warnings, assets = validate_references([page for page in pages if page.source])
+            errors.extend(ref_errors)
+            warnings.extend(ref_warnings)
+            if not errors:
+                page_by_source = {page.source: page for page in pages if page.source}
+                for page in pages:
+                    render_markdown(page, page_by_source, assets)
+                    top_nav_html(page, pages, trees)
+        except (KeyError, ValueError, OSError) as exc:
             errors.append(str(exc))
-
     report = {
         "ok": not errors,
         "input_roots": [_rel(path) for path in REQUIRED_INPUTS],
-        "output": _rel(output.resolve()),
+        "excluded_inputs": ["README.md", ".agents/skills/**/SKILL.md"],
+        "output": str(output.resolve().relative_to(REPO_ROOT.resolve())).replace("\\", "/") if output.resolve() == REPO_ROOT.resolve() or REPO_ROOT.resolve() in output.resolve().parents else str(output.resolve()),
         "page_url": GITHUB_PAGES_URL,
-        "pages": [
-            {
-                "source": _display_path(page),
-                "output": page.output_name,
-                "title": page.title,
-                "section": page.section,
-            }
-            for page in pages
+        "pages": [{"source": _rel(page.source) if page.source else None, "output": page.output_name, "title": page.title, "section": page.section} for page in pages],
+        "assets": sorted(assets.values()),
+        "compatibility_routes": [
+            {"output": output_name, "target": target}
+            for output_name, target in COMPATIBILITY_ROUTES.items()
         ],
+        "warnings": warnings,
         "errors": errors,
         "dry_run": dry_run,
     }
     if errors or dry_run:
         return report
-
     _assert_output_location(output)
-    _replace_output_dir(output)
-
-    page_by_source = {page.source: page for page in pages}
-    landing = next(page for page in pages if page.source == (REPO_ROOT / "README.md").resolve())
-    (output / "index.html").write_text(
-        render_shell(landing, pages, render_markdown(landing.source, page_by_source)),
-        encoding="utf-8",
-    )
+    _replace_output(output)
+    _copy_assets(output, assets)
+    page_by_source = {page.source: page for page in pages if page.source}
     for page in pages:
-        if page.source == landing.source:
-            continue
-        body = render_markdown(page.source, page_by_source)
-        (output / page.output_name).write_text(
-            render_shell(page, pages, body),
-            encoding="utf-8",
-        )
-    (output / "style.css").write_text(stylesheet(), encoding="utf-8")
-    (output / "site.js").write_text(script(), encoding="utf-8")
+        body = render_markdown(page, page_by_source, assets)
+        destination = output / page.output_name
+        if destination.exists():
+            raise ValueError(f"duplicate generated output path: {page.output_name}")
+        destination.write_text(render_shell(page, pages, trees, body), encoding="utf-8")
+    for output_name, target in COMPATIBILITY_ROUTES.items():
+        (output / output_name).write_text(compatibility_redirect_html(target), encoding="utf-8")
     (output / ".nojekyll").write_text("", encoding="utf-8")
+    generated_errors = validate_generated_site(output)
+    if generated_errors:
+        report["errors"].extend(generated_errors)
+        report["ok"] = False
     return report
 
 
 def render_report(report: dict) -> str:
-    lines = ["FROG wiki generation"]
-    lines.append(f"output: {report['output']}")
-    lines.append(f"page_url: {report['page_url']}")
-    lines.append(f"pages: {len(report['pages'])}")
+    lines = ["FROG wiki generation", f"output: {report['output']}", f"page_url: {report['page_url']}", f"pages: {len(report['pages'])}", f"assets: {len(report['assets'])}"]
     if report["dry_run"]:
         lines.append("dry-run: no files written")
-    for error in report["errors"]:
-        lines.append(f"ERROR: {error}")
+    lines.extend(f"WARNING: {warning}" for warning in report["warnings"])
+    lines.extend(f"ERROR: {error}" for error in report["errors"])
     lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
     return "\n".join(lines)
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="wiki_generation",
-        description="Generate the FROG static wiki site from checked-in Markdown.",
-    )
-    parser.add_argument("-output", "--output", default=str(DEFAULT_OUTPUT),
-                        help="Output directory (default: workdir/wiki_site).")
-    parser.add_argument("-json", "--json", action="store_true", dest="as_json",
-                        help="Emit machine-readable JSON.")
-    parser.add_argument("-dry_run", "--dry-run", action="store_true",
-                        dest="dry_run",
-                        help="Validate inputs and report planned pages without writing.")
+    parser = argparse.ArgumentParser(prog="wiki_generation", description="Generate the F.R.O.G static site from approved Markdown sources.")
+    parser.add_argument("-output", "--output", default=str(DEFAULT_OUTPUT), help="Output directory under workdir/ (default: workdir/wiki_site).")
+    parser.add_argument("-json", "--json", action="store_true", dest="as_json", help="Emit machine-readable JSON.")
+    parser.add_argument("-dry_run", "--dry-run", action="store_true", dest="dry_run", help="Validate and report without writing output.")
     return parser
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    parser = _parser()
-    args = parser.parse_args(argv)
+    args = _parser().parse_args(argv)
     try:
+        _assert_output_location(Path(args.output))
         report = build_site(Path(args.output), args.dry_run)
-    except Exception as exc:  # pragma: no cover - last-resort CLI guard
-        report = {
-            "ok": False,
-            "input_roots": [_rel(path) for path in REQUIRED_INPUTS],
-            "output": args.output,
-            "page_url": GITHUB_PAGES_URL,
-            "pages": [],
-            "errors": [str(exc)],
-            "dry_run": args.dry_run,
-        }
-    if args.as_json:
-        print(json.dumps(report, indent=2))
-    else:
-        print(render_report(report))
+    except Exception as exc:  # pragma: no cover - final CLI guard
+        report = {"ok": False, "input_roots": [], "excluded_inputs": [], "output": args.output, "page_url": GITHUB_PAGES_URL, "pages": [], "assets": [], "compatibility_routes": [], "warnings": [], "errors": [str(exc)], "dry_run": args.dry_run}
+    print(json.dumps(report, indent=2) if args.as_json else render_report(report))
     return 0 if report["ok"] else 1
 
 

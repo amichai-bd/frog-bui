@@ -2,141 +2,203 @@
 
 ## TLDR
 
-This page defines the technical contract for `wiki-creator`, the generator that renders the checked-in `wiki/` product tree into the GitHub Pages site. This spec implements the user requirements in `wiki/tools/wiki-creator/PRD.md` and follows the generic tool UX contract in `wiki/tools/BKM-tools.md`.
+This specification defines the deterministic Python generator, source routing,
+rendering, validation, generated artifacts, and hosted automation for the F.R.O.G
+GitHub Pages site. It implements the paired
+`wiki/tools/wiki-creator/PRD.md` and the approved information architecture in
+issue #92.
 
-This is a technical-specification page: it turns the paired PRD into flags, inputs, outputs, errors, artifacts, and validation expectations.
+## Ownership And Boundaries
 
-Purpose: define the technical contract for `wiki-creator`, the generator that
-renders the checked-in `wiki/` product tree into the GitHub Pages site. This
-spec implements the user requirements in `wiki/tools/wiki-creator/PRD.md` and
-follows the generic tool UX contract in `wiki/tools/BKM-tools.md`.
+The builder remains the supported entry point and imports
+`tools/wiki_creator/wiki_creator.py`. Permanent presentation sources live in
+`tools/wiki_creator/templates/` and `tools/wiki_creator/assets/`. Generated HTML,
+CSS, JavaScript, and copied documentation assets live only under ignored
+`workdir/` or a CI Pages artifact.
 
-Status: one-off hardened implementation draft. Issue 08 seeded the input tree,
-output behavior, navigation roots, failure modes, and first generator slice;
-issue 64 hardens the hosted CI and Pages path now as a documented exception.
-This polish slice adds the README-backed landing page, scoped sidebar
-navigation, theme toggle, GitHub repository action, and first-class
-`AGENTS.md` navigation. Final dashboards remain deferred to later ordered
-issues.
+Issue #93 owns generator infrastructure. It does not create the four section
+README files owned by #97, rewrite technical Markdown, perform the #95 rollout,
+or replace the custom generator with a documentation framework.
 
-## Scope
+## Dependency
 
-This spec owns the wiki generator's inputs, generated output layout, navigation
-contract, CLI behavior, and failure modes. It does not own spec content itself,
-the Pages workflow runner policy (`wiki/devops/gh-ci-and-runner.md`), or the
-final statistics/dashboard payloads.
+`tools/wiki_creator/requirements.txt` pins `Markdown==3.8.2`. Python-Markdown is
+used for standards-compliant Markdown parsing with the `extra`, `sane_lists`,
+`toc`, and `attr_list` extensions. Repository-specific discovery, routing,
+introduction resolution, link rewriting, validation, navigation, and output
+remain custom code. Raw embedded HTML is not treated as a public authoring
+channel, keeping conversion safe and deterministic.
 
-Wiki generation is a builder-owned action, not a standalone human-entrypoint
-tool family (see `wiki/tools/BKM-tools.md`). The generator is invoked through the
-Python builder / repo-local wrappers; implementation lives under
-`tools/wiki_creator/`.
+This pinned release requires Python 3.9 or newer. That requirement applies to
+the wiki-generation target only; it does not change the builder bootstrap's
+existing repository-wide Python baseline.
 
-## Input Tree
+## Canonical Inputs
 
-The generator input is the checked-in `wiki/` tree (never `wiki/workshop/`) plus
-the repository `README.md` landing source and named agent-contract content.
-Generated top-level navigation roots are the direct directories under `wiki/`:
-
-| Input Root | Role In Site |
+| Input | Publication role |
 | --- | --- |
-| `README.md` | Generated home page / project landing content. |
-| `wiki/project/` | Project PRD, BKM, architecture, and root layout. |
-| `wiki/src/` | Source-area docs, with RTL, DV, SW, and FPGA as sidebar children. |
-| `wiki/devops/` | GitHub, CI, runner, and builder specs. |
-| `wiki/tools/` | Tool BKM and PRD/spec files. |
-| `wiki/issues/` | Issue outline, capabilities contract, and issue BKM. |
-| `.agents/skills/` | Repo-local skill `SKILL.md` files, rendered read-only but omitted from primary navigation. |
-| `AGENTS.md` | Root agent contract, rendered read-only with first-class top-bar navigation. |
+| `wiki/README.md` | `index.html`, F.R.O.G Overview, no sidebar |
+| `AGENTS.md` | Agents main page |
+| `wiki/project/**/*.md` | Project tree |
+| `wiki/src/**/*.md` | Source tree |
+| `wiki/tools/**/*.md` | Tools tree |
+| `wiki/devops/**/*.md` | Agents > DevOps tree |
+| `wiki/issues/**/*.md` | Agents > Git Issues tree |
 
-`.agents/skills/` and `AGENTS.md` are rendered or linked as read-only reference
-content; the generator never rewrites them. `README.md` remains the landing
-page, and `AGENTS.md` is the only other top-level repository file exposed as a
-primary wiki tab unless a later issue adds more.
+Root `README.md` and `.agents/skills/**/SKILL.md` are excluded and not generated.
+Recursive discovery is alphabetical and automatic beneath the five wiki roots.
+The top navbar is an explicit constant and cannot be extended by discovery.
+No visibility metadata is implemented.
 
-## Output Site Behavior
+## Routing And URL Contract
 
-| Rule | Contract |
-| --- | --- |
-| No checked-in HTML output | Generated Pages HTML is not committed as a `docs/` source tree. |
-| Generated output is artifact | Rendered pages, nav indexes, and assets are build artifacts, regenerable from inputs, and not committed unless a later issue changes policy. |
-| Local output location | Local generation writes under an ignored `workdir/` location, not into tracked source. |
-| Source of truth | Markdown under the input tree stays authoritative; the site is a derived view. The generated home page is derived from `README.md`. |
-| GitHub Wiki role | The repository GitHub Wiki only points readers to the generated GitHub Pages site; it is not a source for generated content. |
-| Reproducibility | The same inputs produce the same site; no hidden host-specific state. |
-| Theme | The shell supports light and dark themes with local browser persistence. |
-| Repository action | The shell exposes a direct link to the GitHub repository. |
+`wiki/README.md` uniquely maps to `index.html`. Other source pages retain the
+existing normalized path-based names, such as
+`wiki-project-bkm-project.html`; `AGENTS.md` remains `agents.html`. Neutral
+main-section fallbacks use `project-intro.html`, `source-intro.html`,
+`devops-intro.html`, and `git-issues-intro.html`. A source has exactly one
+generated canonical output.
 
-## Navigation Contract
+The former `wiki-readme.html` URL is preserved as a generated compatibility
+redirect to `index.html`. It contains only a canonical link, immediate meta
+refresh, and normal fallback link; it contains no Markdown-derived article
+content. It is reported separately under `compatibility_routes` and is excluded
+from the content-page manifest, normal page count, navbar, sidebars, breadcrumbs,
+and local table of contents. Other ordinary path-derived URLs remain unchanged.
 
-| Element | Requirement |
-| --- | --- |
-| Top bar | Provides the stable site title, direct `README.md` and `AGENTS.md` tabs, and tabs for direct `wiki/` directories: DevOps, Issues, Project, Src, and Tools. |
-| Landing | `index.html` renders repository `README.md` content. The site title links back to this landing page. |
-| Agent contract | The root `AGENTS.md` page renders as the agent-facing counterpart to the human README and is accessible from the top bar. |
-| Sidebar | Renders a directory-shaped tree scoped to the active top-level `wiki/` directory, visually indents child directories and pages under their parent directory, and expands only the active page path. |
-| Page identity | Each generated page has a stable, unique page id derived from its input path. |
-| Links | Internal cross-links between specs resolve to generated pages; external links are preserved. |
+Markdown links to public Markdown are rewritten to generated output names and
+anchors. External links are preserved. Links to excluded or missing Markdown,
+missing files, and missing anchors are validation errors.
 
-## CLI And Invocation Contract
+## Navbar And Sidebars
 
-Per `wiki/tools/BKM-tools.md`, the wiki target exposed through the builder/wrapper
-must provide:
+The navbar is exactly:
 
-| Requirement | Behavior |
-| --- | --- |
-| Help | A help flag prints usage, the build action, and flags. |
-| Structured output | A `-json`/`--json` mode reports inputs, generated outputs, and validation results for agents. |
-| Dry-run | A `-dry_run`/`--dry-run` mode validates inputs and reports planned output without writing the site. |
-| Exit codes | `0` success; `1` operational/validation failure; `2` usage error; stable across releases. |
-| Deterministic errors | The same bad input yields the same actionable message. |
+1. F.R.O.G Overview
+2. Project
+3. Source
+4. Tools
+5. Agents
+6. GitHub (`https://github.com/amichai-bd/frog-bui`)
 
-The default output is `workdir/wiki_site`. Other output paths are rejected unless
-they stay under ignored `workdir/`, so generated HTML cannot accidentally become
-checked-in source.
+F.R.O.G Overview is visually emphasized. The current section and page are
+marked active. GitHub has no internal page or sidebar.
 
-## Failure Modes
+Sidebars are directory trees. Child directories sort alphabetically before
+pages, which then sort by user-facing title. The active branch opens
+automatically. Directories remain expandable without an introduction, but only
+directories with an introduction are clickable. Mobile view exposes the tree
+through an accessible collapsible panel.
 
-The generator must fail with a nonzero exit code and an actionable message
-rather than publishing a broken or partial site:
+## Directory Introduction Resolution
 
-| Failure Mode | Required Behavior |
-| --- | --- |
-| Missing input | Report the missing expected input root or file path and stop. |
-| Broken link | Report the source page and the unresolved link target; fail the build. |
-| Duplicate page id | Report the conflicting input paths that map to the same page id; fail the build. |
-| Malformed Markdown | Report the file and the parse/render problem; fail the build. |
-| Unexpected generated-output path | Report any output written outside the declared generated location and fail, protecting checked-in source. |
-
-## Use Cases
-
-| Use Case | Runner | Behavior |
+| Tree | Root introduction | Descendant introduction |
 | --- | --- | --- |
-| Local preview | local / `runner:hosted` | Generate the site into the ignored local output and open it for review. |
-| CI publish | `runner:hosted` | Build the site from `wiki/` on every `main` push and deploy to GitHub Pages; no local license, simulator, or board required. |
+| Project | `wiki/project/README.md` or neutral warning fallback | local `README.md` |
+| Source | `wiki/src/README.md` or neutral warning fallback | case-insensitive `BKM-dirname.md` |
+| Tools | required `wiki/tools/BKM-tools.md` | case-insensitive `BKM-dirname.md` |
+| DevOps | `wiki/devops/README.md` or neutral warning fallback | local `README.md` |
+| Git Issues | `wiki/issues/README.md` or neutral warning fallback | local `README.md` |
 
-The Pages workflow and runner ownership are governed by
-`wiki/devops/gh-ci-and-runner.md`; Pages generation and publication stay on
-hosted runners and must not depend on hardware/licensed flows.
+An introduction is removed from ordinary leaf listings. Multiple
+case-insensitive matches are an ambiguity error. Missing descendant
+introductions warn and stay non-clickable; the generator does not fabricate
+internal placeholder content.
 
-## Validation
+## Titles, Breadcrumbs, And TOC
 
-| Check | Expected |
-| --- | --- |
-| Spec/PRD presence | `wiki/tools/wiki-creator/PRD.md` and this file exist and define input tree, output behavior, navigation, and failure modes. |
-| Input-tree rule | Input is `README.md`, `wiki/`, and named `.agents/skills/` plus `AGENTS.md`, never `wiki/workshop/`. |
-| Dry-run | Validates inputs and reports planned output without writing the site. |
-| Local generation | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` writes `index.html`, the `AGENTS.md` page, rendered wiki pages, `style.css`, `site.js`, and `.nojekyll`. |
-| CI artifact check | Pull request CI generates `workdir/wiki_site` and checks that the landing page and representative rendered pages exist. |
-| Failure modes | Missing inputs, broken internal links, duplicate page ids, and invalid output locations return a nonzero exit code with an actionable message. |
+The first H1 is the page title. If absent, separators in the filename are
+normalized into a readable title and a warning is emitted. Source paths,
+filenames, and `.md` are absent from normal chrome. Breadcrumbs follow the
+approved information hierarchy. Python-Markdown supplies a local table of
+contents for pages with linkable section headings.
 
-## Traceability
+## Markdown, Code, Images, And Mermaid
 
-| Link | Path |
-| --- | --- |
-| User requirements | `wiki/tools/wiki-creator/PRD.md` |
-| Tool philosophy / CLI contract | `wiki/tools/BKM-tools.md` |
-| Pages runner/deployment policy | `wiki/devops/gh-ci-and-runner.md` |
-| Wiki root contract | `wiki/project/BKM-project.md`, `wiki/project/root-layout.md` |
-| Implementation home | `tools/wiki_creator/` |
-| Issue | 08 — Create product wiki landing and `wiki-creator.py` requirements |
-| One-off hardening | 64 — improve generated wiki CI and Pages rendering |
+The enabled Markdown extensions cover H1-H6, paragraphs, bold, italic, inline
+code, fenced code with language classes, ordered/unordered and nested lists,
+links, images, tables, blockquotes, horizontal rules, and compatible extended
+syntax. Code preserves whitespace, scrolls horizontally, and is styled for
+light/dark themes. Syntax language classes are emitted; a client-side syntax
+highlighter is intentionally not required in this slice.
+
+Referenced SVG, PNG, JPG/JPEG, and WebP assets are copied to
+`assets/<repository-relative-path>` and references are rewritten. Empty alt text
+warns; missing or unsupported images fail. An image title is converted to a
+`figure` caption.
+
+Fenced `mermaid` blocks become Mermaid containers. The template loads pinned
+Mermaid 11.16.0 as an ES module with strict security mode. The generator tests
+the integration transformation. Local Mermaid grammar validation is deferred:
+adding a Node validation toolchain only for diagram syntax is disproportionate,
+so browser rendering reports diagram syntax failures during author preview.
+
+## Source Template And Theme
+
+`templates/page.html` owns the semantic shell. `assets/style.css` owns CSS
+variables, responsive layout, active/focus states, technical tables/code,
+image sizing, light/dark palettes, and print behavior. `assets/site.js` owns the
+persistent theme toggle and mobile sidebar. All locations resolve relative to
+the generator module, independent of the caller's working directory.
+
+The approved page shell does not include a local `On this page` table-of-contents
+panel. Documentation pages use only their hierarchical directory sidebar and
+the article consumes the remaining content area. F.R.O.G Overview has neither
+a directory sidebar nor a local table of contents; its article uses the full
+available content area subject to the shared readable maximum width.
+
+## Warning And Error Contract
+
+Warnings do not fail generation:
+
+- any #97 main-section README is absent;
+- a descendant directory has no recognized introduction;
+- a page lacks H1 and uses a derived title;
+- an image has empty alt text.
+
+Errors fail dry-run and generation:
+
+- required source, template, or static asset is missing;
+- internal link, heading anchor, file, or referenced image is missing;
+- image type is unsupported;
+- generated output names collide;
+- directory-introduction matches are ambiguous;
+- Markdown conversion fails;
+- navigation lacks a required landing;
+- output is outside repository `workdir/`.
+
+Reports include `ok`, inputs, excluded inputs, output, pages, copied assets,
+compatibility routes, warnings, errors, and dry-run state. Exit `0` means success; validation or
+operational failure returns `1`; argument parsing returns `2`.
+
+## Commands And Automation
+
+```text
+python -m pip install -r tools/wiki_creator/requirements.txt
+python -m unittest tools.wiki_creator.test_wiki_creator -v
+python tools/build/frog_builder.py -wiki_generation -dry_run -json
+python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site
+```
+
+Pull-request CI runs all four stages on `ubuntu-latest`. Pages installs the same
+pinned dependency, invokes the same full-generation command, uploads
+`workdir/wiki_site`, and deploys through the existing GitHub Pages actions.
+The CI workflow also uploads successful PR output as a seven-day
+`wiki-site-<run-id>` review artifact; the artifact is not source control.
+
+## Validation Coverage
+
+Focused fixtures cover approved/excluded discovery, recursive pages and
+directories, README and BKM introductions, non-clickable directories, exact
+navbar order, landing/sidebar behavior, absence of local table-of-contents
+panels, user-facing labels, bold/code/tables,
+Mermaid transformation, image validation/copy/rewrite/caption behavior, broken
+links, duplicate outputs, warnings, and output-path safety. Real-repository tests
+also build and inspect the current corpus without changing its technical content.
+
+## Deferred Work
+
+Issue #94 owns representative visual/design acceptance. Issue #95 owns broad
+content and contributor-workflow rollout. Full-site search, previous/next links,
+page-type icons, mandatory front matter, a client-side syntax-highlighting
+dependency, and local Mermaid grammar validation are optional future work.

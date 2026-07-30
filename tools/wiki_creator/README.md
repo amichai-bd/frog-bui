@@ -1,6 +1,14 @@
 # wiki_creator
 
-Placeholder ownership: Wiki generation tool implementation.
+This directory owns the builder-invoked static wiki generator.
+
+Permanent generator sources are split by responsibility:
+
+- `wiki_creator.py` — discovery, routing, rendering, validation, and generation.
+- `templates/page.html` — semantic generated-page shell.
+- `assets/style.css` and `assets/site.js` — responsive theme and interaction.
+- `requirements.txt` — pinned lightweight Markdown renderer.
+- `test_wiki_creator.py` — focused generator contract tests.
 
 Requirements and technical contract:
 
@@ -12,9 +20,12 @@ Wiki generation is a builder-owned action invoked through the Python builder /
 repo-local wrappers, not a standalone human-entrypoint tool:
 
 ```text
+python -m pip install -r tools/wiki_creator/requirements.txt
+python -m unittest tools.wiki_creator.test_wiki_creator -v
+python tools/build/frog_builder.py -wiki_generation -dry_run -json
 python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site
 ```
 
-The initial implementation renders checked-in Markdown into ignored local output
-or the GitHub Pages artifact. See `wiki/project/root-layout.md` and
-`wiki/tools/BKM-tools.md`.
+Markdown remains canonical. Everything written under `workdir/wiki_site/` is
+generated output and must not be edited or committed. See
+`wiki/project/root-layout.md` and `wiki/tools/BKM-tools.md`.

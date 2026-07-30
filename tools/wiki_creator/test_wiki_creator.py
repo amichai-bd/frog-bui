@@ -1,0 +1,221 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from contextlib import contextmanager
+from pathlib import Path
+
+from tools.wiki_creator import wiki_creator as wc
+
+
+class WikiCreatorTests(unittest.TestCase):
+    def test_approved_repository_discovery(self) -> None:
+        paths = wc.markdown_inputs()
+        rels = {path.relative_to(wc.REPO_ROOT).as_posix() for path in paths}
+        self.assertIn("wiki/README.md", rels)
+        self.assertIn("AGENTS.md", rels)
+        self.assertNotIn("README.md", rels)
+        self.assertFalse(any(path.startswith(".agents/skills/") for path in rels))
+        for root in ("wiki/project/", "wiki/src/", "wiki/tools/", "wiki/devops/", "wiki/issues/"):
+            self.assertTrue(any(path.startswith(root) for path in rels))
+
+    def test_real_site_contract_and_warnings(self) -> None:
+        with tempfile.TemporaryDirectory(dir=wc.REPO_ROOT / "workdir") as temp:
+            report = wc.build_site(Path(temp), dry_run=True)
+        self.assertTrue(report["ok"], report["errors"])
+        self.assertEqual(report["excluded_inputs"], ["README.md", ".agents/skills/**/SKILL.md"])
+        self.assertTrue(any("Project Intro" in item for item in report["warnings"]))
+        self.assertTrue(any("Source Intro" in item for item in report["warnings"]))
+
+    def test_full_generation_navigation_and_rendering(self) -> None:
+        output = wc.REPO_ROOT / "workdir" / "wiki_test_site"
+        try:
+            report = wc.build_site(output, dry_run=False)
+            self.assertTrue(report["ok"], report["errors"])
+            landing = (output / "index.html").read_text(encoding="utf-8")
+            agents = (output / "agents.html").read_text(encoding="utf-8")
+            tools = (output / "wiki-tools-bkm-tools.html").read_text(encoding="utf-8")
+            source_intro = (output / "source-intro.html").read_text(encoding="utf-8")
+            redirect = (output / "wiki-readme.html").read_text(encoding="utf-8")
+            expected = ["F.R.O.G Overview", "Project", "Source", "Tools", "Agents", "GitHub"]
+            positions = [landing.index(f">{label}<") for label in expected]
+            self.assertEqual(positions, sorted(positions))
+            self.assertNotIn('id="sidebar"', landing)
+            self.assertNotIn("On this page", landing)
+            self.assertIn('<div class="site-layout">', landing)
+            self.assertIn('href="https://github.com/amichai-bd/frog-bui"', landing)
+            self.assertNotIn(">README.md<", landing)
+            self.assertNotIn(">AGENTS.md<", landing)
+            self.assertIn('href="wiki-tools-bkm-tools.html">Tools</a>', landing)
+            self.assertIn("<strong>", agents)
+            self.assertIn("DevOps", agents)
+            self.assertIn("Git Issues", agents)
+            self.assertEqual(agents.count('id="sidebar"'), 1)
+            self.assertIn('<div class="site-layout with-sidebar">', agents)
+            self.assertNotIn("On this page", agents)
+            self.assertNotIn('class="page-toc"', agents)
+            self.assertNotIn("Project</summary>", agents)
+            self.assertNotIn("class=\"source\"", agents)
+            self.assertNotIn('>Tool Best Known Methodology</a></li>', tools)
+            article = source_intro.split('<article class="article">', 1)[1].split("</article>", 1)[0]
+            self.assertEqual(article, "<h1>Source Intro</h1>")
+            self.assertEqual(len(report["pages"]), 48)
+            self.assertNotIn("wiki-readme.html", {page["output"] for page in report["pages"]})
+            self.assertEqual(report["compatibility_routes"], [{"output": "wiki-readme.html", "target": "index.html"}])
+            self.assertIn('<link rel="canonical" href="index.html">', redirect)
+            self.assertIn('<meta http-equiv="refresh" content="0; url=index.html">', redirect)
+            self.assertIn('<a href="index.html">F.R.O.G Overview</a>', redirect)
+            self.assertNotIn('class="top-nav"', redirect)
+            self.assertNotIn('class="article"', redirect)
+            for generated_page in report["pages"]:
+                generated_html = (output / generated_page["output"]).read_text(encoding="utf-8")
+                self.assertNotIn('class="page-toc"', generated_html)
+                self.assertNotIn('aria-label="On this page"', generated_html)
+            self.assertEqual(agents.count("<aside"), 1)
+            self.assertIn('<aside id="sidebar" aria-label="Section navigation">', agents)
+        finally:
+            if output.exists():
+                import shutil
+                shutil.rmtree(output)
+
+    def test_markdown_features(self) -> None:
+        with self.fixture_repo({"wiki/src/README.md": "# Source\n\n**bold** and *italic*.\n\n```systemverilog\nmodule x;\nendmodule\n```\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n> quote\n\n- [x] done\n- [ ] open\n\n---\n"}) as root:
+            pages, _ = wc.collect_pages()
+            trees, virtual, _, errors = wc.build_trees(pages)
+            self.assertFalse(errors)
+            pages.extend(virtual)
+            page = next(item for item in pages if item.source == root / "wiki/src/README.md")
+            body = wc.render_markdown(page, {p.source: p for p in pages if p.source}, {})
+            self.assertIn("<strong>bold</strong>", body)
+            self.assertIn("<em>italic</em>", body)
+            self.assertIn('class="language-systemverilog"', body)
+            self.assertIn("<table>", body)
+            self.assertIn("<blockquote>", body)
+            self.assertIn('type="checkbox" checked disabled', body)
+            self.assertIn("<hr", body)
+
+    def test_mermaid_integration(self) -> None:
+        with self.fixture_repo({"wiki/src/README.md": "# Source\n\n```mermaid\ngraph TD\n A-->B\n```\n"}):
+            pages, _ = wc.collect_pages()
+            page = next(p for p in pages if p.source and p.source.name == "README.md" and p.tree_group == "Source")
+            body = wc.render_markdown(page, {p.source: p for p in pages if p.source}, {})
+            self.assertIn('<pre class="mermaid">', body)
+            template = (wc.TOOL_ROOT / "templates/page.html").read_text(encoding="utf-8")
+            self.assertIn("mermaid@11.16.0", template)
+            self.assertIn('securityLevel: "strict"', template)
+
+    def test_recursive_fixture_and_introductions(self) -> None:
+        extra = {
+            "wiki/project/README.md": "# Project Home\n",
+            "wiki/project/new_area/README.md": "# New Area\n",
+            "wiki/project/new_area/new_page.md": "# New Page\n",
+            "wiki/src/rtl/BKM-RTL.md": "# RTL Intro\n",
+            "wiki/src/rtl/deep.md": "# Deep Page\n",
+            "wiki/tools/BKM-tools.md": "# Tools\n",
+        }
+        with self.fixture_repo(extra):
+            pages, _ = wc.collect_pages()
+            trees, virtual, warnings, errors = wc.build_trees(pages)
+            self.assertFalse(errors)
+            project = trees["Project"]
+            self.assertEqual(project.introduction.title, "Project Home")
+            new_area = project.children["new_area"]
+            self.assertEqual(new_area.introduction.title, "New Area")
+            self.assertEqual([page.title for page in new_area.pages], ["New Page"])
+            rtl = trees["Source"].children["rtl"]
+            self.assertEqual(rtl.introduction.title, "RTL Intro")
+            self.assertNotIn(rtl.introduction, rtl.pages)
+            self.assertFalse(any(page.title == "New Area" for page in new_area.pages))
+
+    def test_directory_without_introduction_is_non_clickable(self) -> None:
+        with self.fixture_repo({"wiki/tools/BKM-tools.md": "# Tools\n", "wiki/tools/plain/page.md": "# Page\n"}):
+            pages, _ = wc.collect_pages()
+            trees, virtual, warnings, errors = wc.build_trees(pages)
+            self.assertFalse(errors)
+            node = trees["Tools"].children["plain"]
+            self.assertIsNone(node.introduction)
+            markup = wc._tree_html(trees["Tools"], node.pages[0], True)
+            self.assertIn('<span class="tree-directory">Plain</span>', markup)
+            self.assertTrue(any("non-clickable" in warning for warning in warnings))
+
+    def test_images_are_validated_rewritten_and_copied(self) -> None:
+        extra = {
+            "wiki/src/README.md": "# Source\n\n![Block diagram](img/block.svg \"Caption\")\n",
+            "wiki/src/img/block.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>\n",
+        }
+        with self.fixture_repo(extra):
+            pages, _ = wc.collect_pages()
+            errors, warnings, assets = wc.validate_references(pages)
+            self.assertFalse(errors)
+            self.assertEqual(len(assets), 1)
+            page = next(p for p in pages if p.source and p.source.name == "README.md" and p.tree_group == "Source")
+            body = wc.render_markdown(page, {p.source: p for p in pages if p.source}, assets)
+            self.assertIn('src="assets/wiki/src/img/block.svg"', body)
+            self.assertIn("<figcaption>Caption</figcaption>", body)
+
+    def test_missing_image_and_broken_link_fail(self) -> None:
+        extra = {"wiki/src/README.md": "# Source\n\n![Missing](missing.png)\n\n[Broken](missing.md)\n"}
+        with self.fixture_repo(extra):
+            pages, _ = wc.collect_pages()
+            errors, _, _ = wc.validate_references(pages)
+            self.assertTrue(any("missing image" in error for error in errors))
+            self.assertTrue(any("broken internal link" in error for error in errors))
+
+    def test_duplicate_output_fails(self) -> None:
+        with self.fixture_repo({"wiki/src/a-b.md": "# One\n", "wiki/src/a_b.md": "# Two\n"}):
+            with self.assertRaisesRegex(ValueError, "duplicate generated output"):
+                wc.collect_pages()
+
+    def test_output_path_guard(self) -> None:
+        with self.assertRaisesRegex(ValueError, "output must be under"):
+            wc._assert_output_location(wc.REPO_ROOT / "docs")
+
+    def test_generated_navigation_missing_page_fails(self) -> None:
+        with tempfile.TemporaryDirectory(dir=wc.REPO_ROOT / "workdir") as temp:
+            output = Path(temp)
+            (output / "index.html").write_text('<a href="missing.html">Missing</a>', encoding="utf-8")
+            self.assertIn("missing.html", wc.validate_generated_site(output)[0])
+
+    def test_compatibility_redirect_is_content_free(self) -> None:
+        redirect = wc.compatibility_redirect_html("index.html")
+        self.assertEqual(redirect.count("index.html"), 3)
+        self.assertIn('rel="canonical"', redirect)
+        self.assertIn('http-equiv="refresh"', redirect)
+        self.assertIn("F.R.O.G Overview", redirect)
+        self.assertNotIn("<article", redirect)
+        self.assertNotIn("<nav", redirect)
+
+    @contextmanager
+    def fixture_repo(self, extra: dict[str, str]):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp).resolve()
+            baseline = {
+                "wiki/README.md": "# Overview\n",
+                "AGENTS.md": "# Agents\n",
+                "wiki/project/base.md": "# Base\n",
+                "wiki/src/base.md": "# Base\n",
+                "wiki/tools/BKM-tools.md": "# Tools\n",
+                "wiki/devops/base.md": "# Base\n",
+                "wiki/issues/base.md": "# Base\n",
+            }
+            baseline.update(extra)
+            for name, content in baseline.items():
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+            old = (wc.REPO_ROOT, wc.APPROVED_ROOTS, wc.REQUIRED_INPUTS)
+            wc.REPO_ROOT = root
+            wc.APPROVED_ROOTS = {
+                "Project": root / "wiki/project", "Source": root / "wiki/src", "Tools": root / "wiki/tools",
+                "DevOps": root / "wiki/devops", "Git Issues": root / "wiki/issues",
+            }
+            wc.REQUIRED_INPUTS = [root / "wiki/README.md", root / "AGENTS.md", *wc.APPROVED_ROOTS.values()]
+            try:
+                yield root
+            finally:
+                wc.REPO_ROOT, wc.APPROVED_ROOTS, wc.REQUIRED_INPUTS = old
+
+
+if __name__ == "__main__":
+    unittest.main()

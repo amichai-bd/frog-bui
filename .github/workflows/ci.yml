@@ -25,10 +25,24 @@ jobs:
           test -s wiki/src/rtl/MAS/module-interface-ledger.md
       - name: Host dependency check
         run: python3 tools/build/frog_builder.py -bootstrap -tag ci
+      - name: Install wiki generator dependency
+        run: python3 -m pip install -r tools/wiki_creator/requirements.txt
+      - name: Wiki generator unit tests
+        run: python3 -m unittest tools.wiki_creator.test_wiki_creator -v
       - name: Wiki generation check
         run: |
-          python3 tools/build/frog_builder.py -wiki_generation -dry_run
+          python3 tools/build/frog_builder.py -wiki_generation -dry_run -json
           python3 tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site
           test -f workdir/wiki_site/index.html
           test -f workdir/wiki_site/.nojekyll
+          test -f workdir/wiki_site/agents.html
+          test -f workdir/wiki_site/project-intro.html
+          test -f workdir/wiki_site/source-intro.html
           test -s workdir/wiki_site/wiki-project-bkm-project.html
+      - name: Upload generated wiki review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wiki-site-${{ github.run_id }}
+          path: workdir/wiki_site
+          if-no-files-found: error
+          retention-days: 7

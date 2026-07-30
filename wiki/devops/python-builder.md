@@ -31,6 +31,10 @@ The bootstrap target depends only on the Python standard library and checked-in
 configuration so it runs on hosted CI without installing simulation, software,
 or FPGA toolchains.
 
+The wiki generator's pinned Markdown dependency is imported lazily only when
+`-wiki_generation` is selected, so bootstrap and unrelated builder actions keep
+that standard-library-only contract.
+
 ## Entrypoints
 
 The repo-local wrapper is the normal automation contract:
@@ -56,7 +60,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-rtl_compile` | hosted/self-hosted local | Run the bootstrap RTL package/macro static check; with `-simulator`, compile a generated smoke module if `vlib`/`vlog` are on `PATH`. |
 | `-software_image` | hosted | Validate/build a software-image selector. |
 | `-software_image_sim` | hosted | Run a DV/SW smoke selector through the builder-owned simulation entrypoint. |
-| `-wiki_generation` | hosted | Generate the static wiki site from checked-in Markdown. |
+| `-wiki_generation` | hosted | Validate or generate the static wiki site from approved checked-in Markdown; requires Python 3.9+ and the pinned dependency in `tools/wiki_creator/requirements.txt`. |
 | `-list_targets` | hosted | List implemented and planned target families. |
 
 Common flags are `-tag <tag>`, `-json`, `-dry_run`, and `-h`/`--help` where
@@ -193,7 +197,9 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -software_image -selector c-smoke -dry_run` | Validates the `c-smoke` software selector without writing generated output. |
 | `python tools/build/frog_builder.py -software_image_sim -selector c-smoke` | Validates the DV/SW smoke descriptor and writes a generated stub report under `workdir/`. |
 | `python tools/build/frog_builder.py -software_image_sim -selector c-smoke -json` | Valid JSON with selector checks, image dependency checks, and stubbed-pass report status. |
-| `python tools/build/frog_builder.py -wiki_generation -dry_run` | Wiki inputs validate and planned pages are reported without writing output. |
+| `python -m pip install -r tools/wiki_creator/requirements.txt` | Installs the pinned lightweight Markdown renderer used by the wiki target. |
+| `python -m unittest tools.wiki_creator.test_wiki_creator -v` | Runs focused wiki-generator contract tests. |
+| `python tools/build/frog_builder.py -wiki_generation -dry_run -json` | Wiki inputs, links, assets, navigation, rendering, and planned pages are reported without writing output. |
 | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` | Static wiki site is generated under ignored local output. |
 | `python tools/build/frog_builder.py -list_targets` | Implemented and planned builder target families. |
 | `python tools/ci_check/host_check.py -tag local` | Table report; exit `0` when required-now tools are present. |
