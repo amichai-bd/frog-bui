@@ -37,6 +37,7 @@ class WikiCreatorTests(unittest.TestCase):
             agents = (output / "agents.html").read_text(encoding="utf-8")
             tools = (output / "wiki-tools-bkm-tools.html").read_text(encoding="utf-8")
             source_intro = (output / "source-intro.html").read_text(encoding="utf-8")
+            redirect = (output / "wiki-readme.html").read_text(encoding="utf-8")
             expected = ["F.R.O.G Overview", "Project", "Source", "Tools", "Agents", "GitHub"]
             positions = [landing.index(f">{label}<") for label in expected]
             self.assertEqual(positions, sorted(positions))
@@ -53,6 +54,14 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertNotIn('>Tool Best Known Methodology</a></li>', tools)
             article = source_intro.split('<article class="article">', 1)[1].split("</article>", 1)[0]
             self.assertEqual(article, "<h1>Source Intro</h1>")
+            self.assertEqual(len(report["pages"]), 48)
+            self.assertNotIn("wiki-readme.html", {page["output"] for page in report["pages"]})
+            self.assertEqual(report["compatibility_routes"], [{"output": "wiki-readme.html", "target": "index.html"}])
+            self.assertIn('<link rel="canonical" href="index.html">', redirect)
+            self.assertIn('<meta http-equiv="refresh" content="0; url=index.html">', redirect)
+            self.assertIn('<a href="index.html">F.R.O.G Overview</a>', redirect)
+            self.assertNotIn('class="top-nav"', redirect)
+            self.assertNotIn('class="article"', redirect)
         finally:
             if output.exists():
                 import shutil
@@ -155,6 +164,15 @@ class WikiCreatorTests(unittest.TestCase):
             output = Path(temp)
             (output / "index.html").write_text('<a href="missing.html">Missing</a>', encoding="utf-8")
             self.assertIn("missing.html", wc.validate_generated_site(output)[0])
+
+    def test_compatibility_redirect_is_content_free(self) -> None:
+        redirect = wc.compatibility_redirect_html("index.html")
+        self.assertEqual(redirect.count("index.html"), 3)
+        self.assertIn('rel="canonical"', redirect)
+        self.assertIn('http-equiv="refresh"', redirect)
+        self.assertIn("F.R.O.G Overview", redirect)
+        self.assertNotIn("<article", redirect)
+        self.assertNotIn("<nav", redirect)
 
     @contextmanager
     def fixture_repo(self, extra: dict[str, str]):

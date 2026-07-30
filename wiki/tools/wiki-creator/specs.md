@@ -59,10 +59,12 @@ main-section fallbacks use `project-intro.html`, `source-intro.html`,
 `devops-intro.html`, and `git-issues-intro.html`. A source has exactly one
 generated canonical output.
 
-The formerly generated `wiki-readme.html` URL is intentionally retired because
-the same canonical `wiki/README.md` source now owns `index.html`; preserving both
-would create duplicate canonical pages. Other ordinary path-derived URLs remain
-unchanged.
+The former `wiki-readme.html` URL is preserved as a generated compatibility
+redirect to `index.html`. It contains only a canonical link, immediate meta
+refresh, and normal fallback link; it contains no Markdown-derived article
+content. It is reported separately under `compatibility_routes` and is excluded
+from the content-page manifest, normal page count, navbar, sidebars, breadcrumbs,
+and local table of contents. Other ordinary path-derived URLs remain unchanged.
 
 Markdown links to public Markdown are rewritten to generated output names and
 anchors. External links are preserved. Links to excluded or missing Markdown,
@@ -160,7 +162,7 @@ Errors fail dry-run and generation:
 - output is outside repository `workdir/`.
 
 Reports include `ok`, inputs, excluded inputs, output, pages, copied assets,
-warnings, errors, and dry-run state. Exit `0` means success; validation or
+compatibility routes, warnings, errors, and dry-run state. Exit `0` means success; validation or
 operational failure returns `1`; argument parsing returns `2`.
 
 ## Commands And Automation

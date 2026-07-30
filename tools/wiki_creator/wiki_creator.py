@@ -29,6 +29,7 @@ TOOL_ROOT = Path(__file__).resolve().parent
 DEFAULT_OUTPUT = REPO_ROOT / "workdir" / "wiki_site"
 GITHUB_PAGES_URL = "https://amichai-bd.github.io/frog-bui/"
 GITHUB_REPO_URL = "https://github.com/amichai-bd/frog-bui"
+COMPATIBILITY_ROUTES = {"wiki-readme.html": "index.html"}
 
 APPROVED_ROOTS = {
     "Project": REPO_ROOT / "wiki" / "project",
@@ -487,6 +488,25 @@ def _copy_assets(output: Path, assets: dict[Path, str]) -> None:
         shutil.copy2(source, destination)
 
 
+def compatibility_redirect_html(target: str) -> str:
+    """Return a content-free compatibility redirect to a canonical route."""
+    escaped = html.escape(target, quote=True)
+    return f"""<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex">
+    <link rel="canonical" href="{escaped}">
+    <meta http-equiv="refresh" content="0; url={escaped}">
+    <title>F.R.O.G documentation moved</title>
+  </head>
+  <body>
+    <p>This compatibility URL has moved to <a href="{escaped}">F.R.O.G Overview</a>.</p>
+  </body>
+</html>
+"""
+
+
 class _GeneratedReferenceParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
@@ -547,6 +567,10 @@ def build_site(output: Path, dry_run: bool) -> dict:
         "page_url": GITHUB_PAGES_URL,
         "pages": [{"source": _rel(page.source) if page.source else None, "output": page.output_name, "title": page.title, "section": page.section} for page in pages],
         "assets": sorted(assets.values()),
+        "compatibility_routes": [
+            {"output": output_name, "target": target}
+            for output_name, target in COMPATIBILITY_ROUTES.items()
+        ],
         "warnings": warnings,
         "errors": errors,
         "dry_run": dry_run,
@@ -563,6 +587,8 @@ def build_site(output: Path, dry_run: bool) -> dict:
         if destination.exists():
             raise ValueError(f"duplicate generated output path: {page.output_name}")
         destination.write_text(render_shell(page, pages, trees, body, toc), encoding="utf-8")
+    for output_name, target in COMPATIBILITY_ROUTES.items():
+        (output / output_name).write_text(compatibility_redirect_html(target), encoding="utf-8")
     (output / ".nojekyll").write_text("", encoding="utf-8")
     generated_errors = validate_generated_site(output)
     if generated_errors:
@@ -595,7 +621,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         _assert_output_location(Path(args.output))
         report = build_site(Path(args.output), args.dry_run)
     except Exception as exc:  # pragma: no cover - final CLI guard
-        report = {"ok": False, "input_roots": [], "excluded_inputs": [], "output": args.output, "page_url": GITHUB_PAGES_URL, "pages": [], "assets": [], "warnings": [], "errors": [str(exc)], "dry_run": args.dry_run}
+        report = {"ok": False, "input_roots": [], "excluded_inputs": [], "output": args.output, "page_url": GITHUB_PAGES_URL, "pages": [], "assets": [], "compatibility_routes": [], "warnings": [], "errors": [str(exc)], "dry_run": args.dry_run}
     print(json.dumps(report, indent=2) if args.as_json else render_report(report))
     return 0 if report["ok"] else 1
 
