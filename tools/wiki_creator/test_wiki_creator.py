@@ -42,6 +42,8 @@ class WikiCreatorTests(unittest.TestCase):
             positions = [landing.index(f">{label}<") for label in expected]
             self.assertEqual(positions, sorted(positions))
             self.assertNotIn('id="sidebar"', landing)
+            self.assertNotIn("On this page", landing)
+            self.assertIn('<div class="site-layout">', landing)
             self.assertIn('href="https://github.com/amichai-bd/frog-bui"', landing)
             self.assertNotIn(">README.md<", landing)
             self.assertNotIn(">AGENTS.md<", landing)
@@ -49,6 +51,10 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn("<strong>", agents)
             self.assertIn("DevOps", agents)
             self.assertIn("Git Issues", agents)
+            self.assertEqual(agents.count('id="sidebar"'), 1)
+            self.assertIn('<div class="site-layout with-sidebar">', agents)
+            self.assertNotIn("On this page", agents)
+            self.assertNotIn('class="page-toc"', agents)
             self.assertNotIn("Project</summary>", agents)
             self.assertNotIn("class=\"source\"", agents)
             self.assertNotIn('>Tool Best Known Methodology</a></li>', tools)
@@ -62,6 +68,12 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn('<a href="index.html">F.R.O.G Overview</a>', redirect)
             self.assertNotIn('class="top-nav"', redirect)
             self.assertNotIn('class="article"', redirect)
+            for generated_page in report["pages"]:
+                generated_html = (output / generated_page["output"]).read_text(encoding="utf-8")
+                self.assertNotIn('class="page-toc"', generated_html)
+                self.assertNotIn('aria-label="On this page"', generated_html)
+            self.assertEqual(agents.count("<aside"), 1)
+            self.assertIn('<aside id="sidebar" aria-label="Section navigation">', agents)
         finally:
             if output.exists():
                 import shutil
@@ -74,7 +86,7 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertFalse(errors)
             pages.extend(virtual)
             page = next(item for item in pages if item.source == root / "wiki/src/README.md")
-            body, _ = wc.render_markdown(page, {p.source: p for p in pages if p.source}, {})
+            body = wc.render_markdown(page, {p.source: p for p in pages if p.source}, {})
             self.assertIn("<strong>bold</strong>", body)
             self.assertIn("<em>italic</em>", body)
             self.assertIn('class="language-systemverilog"', body)
@@ -87,7 +99,7 @@ class WikiCreatorTests(unittest.TestCase):
         with self.fixture_repo({"wiki/src/README.md": "# Source\n\n```mermaid\ngraph TD\n A-->B\n```\n"}):
             pages, _ = wc.collect_pages()
             page = next(p for p in pages if p.source and p.source.name == "README.md" and p.tree_group == "Source")
-            body, _ = wc.render_markdown(page, {p.source: p for p in pages if p.source}, {})
+            body = wc.render_markdown(page, {p.source: p for p in pages if p.source}, {})
             self.assertIn('<pre class="mermaid">', body)
             template = (wc.TOOL_ROOT / "templates/page.html").read_text(encoding="utf-8")
             self.assertIn("mermaid@11.16.0", template)
@@ -138,7 +150,7 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertFalse(errors)
             self.assertEqual(len(assets), 1)
             page = next(p for p in pages if p.source and p.source.name == "README.md" and p.tree_group == "Source")
-            body, _ = wc.render_markdown(page, {p.source: p for p in pages if p.source}, assets)
+            body = wc.render_markdown(page, {p.source: p for p in pages if p.source}, assets)
             self.assertIn('src="assets/wiki/src/img/block.svg"', body)
             self.assertIn("<figcaption>Caption</figcaption>", body)
 

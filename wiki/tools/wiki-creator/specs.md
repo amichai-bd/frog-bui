@@ -141,6 +141,12 @@ image sizing, light/dark palettes, and print behavior. `assets/site.js` owns the
 persistent theme toggle and mobile sidebar. All locations resolve relative to
 the generator module, independent of the caller's working directory.
 
+The approved page shell does not include a local `On this page` table-of-contents
+panel. Documentation pages use only their hierarchical directory sidebar and
+the article consumes the remaining content area. F.R.O.G Overview has neither
+a directory sidebar nor a local table of contents; its article uses the full
+available content area subject to the shared readable maximum width.
+
 ## Warning And Error Contract
 
 Warnings do not fail generation:
@@ -184,7 +190,8 @@ The CI workflow also uploads successful PR output as a seven-day
 
 Focused fixtures cover approved/excluded discovery, recursive pages and
 directories, README and BKM introductions, non-clickable directories, exact
-navbar order, landing/sidebar behavior, user-facing labels, bold/code/tables,
+navbar order, landing/sidebar behavior, absence of local table-of-contents
+panels, user-facing labels, bold/code/tables,
 Mermaid transformation, image validation/copy/rewrite/caption behavior, broken
 links, duplicate outputs, warnings, and output-path safety. Real-repository tests
 also build and inspect the current corpus without changing its technical content.

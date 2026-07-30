@@ -324,9 +324,9 @@ def _rewrite_references(text: str, source: Path, page_by_source: dict[Path, Page
     return LINK_PATTERN.sub(replace, text)
 
 
-def render_markdown(page: Page, page_by_source: dict[Path, Page], assets: dict[Path, str]) -> tuple[str, str]:
+def render_markdown(page: Page, page_by_source: dict[Path, Page], assets: dict[Path, str]) -> str:
     if page.virtual_body is not None:
-        return page.virtual_body, ""
+        return page.virtual_body
     assert page.source is not None
     source = _rewrite_references(_read(page.source), page.source, page_by_source, assets)
     try:
@@ -347,9 +347,7 @@ def render_markdown(page: Page, page_by_source: dict[Path, Page], assets: dict[P
     )
     body = re.sub(r"<li>\[ \]\s*", '<li class="task-list-item"><input type="checkbox" disabled> ', body)
     body = re.sub(r"<li>\[[xX]\]\s*", '<li class="task-list-item"><input type="checkbox" checked disabled> ', body)
-    section_count = len(re.findall(r"^#{2,3}\s+", source, re.MULTILINE))
-    toc = converter.toc if section_count >= 2 else ""
-    return body, toc
+    return body
 
 
 def _contains(node: TreeNode, page: Page) -> bool:
@@ -435,18 +433,17 @@ def breadcrumbs_html(page: Page, pages: list[Page], trees: dict[str, TreeNode]) 
     return '<nav class="breadcrumbs" aria-label="Breadcrumbs">' + '<span aria-hidden="true"> / </span>'.join(crumbs) + '</nav>'
 
 
-def render_shell(page: Page, pages: list[Page], trees: dict[str, TreeNode], body: str, toc: str) -> str:
+def render_shell(page: Page, pages: list[Page], trees: dict[str, TreeNode], body: str) -> str:
     template = (TOOL_ROOT / "templates" / "page.html").read_text(encoding="utf-8")
     sidebar = sidebar_html(page, trees)
     sidebar_block = "" if not sidebar else f'<button class="sidebar-toggle" type="button" aria-expanded="false" aria-controls="sidebar">Contents</button><aside id="sidebar" aria-label="Section navigation">{sidebar}</aside>'
-    toc_block = f'<aside class="page-toc" aria-label="On this page"><h2>On this page</h2>{toc}</aside>' if toc else ""
     return template.format(
         title=html.escape(page.title),
         top_nav=top_nav_html(page, pages, trees),
         sidebar=sidebar_block,
+        layout_class=" with-sidebar" if sidebar else "",
         breadcrumbs=breadcrumbs_html(page, pages, trees),
         body=body,
-        toc=toc_block,
     )
 
 
@@ -582,11 +579,11 @@ def build_site(output: Path, dry_run: bool) -> dict:
     _copy_assets(output, assets)
     page_by_source = {page.source: page for page in pages if page.source}
     for page in pages:
-        body, toc = render_markdown(page, page_by_source, assets)
+        body = render_markdown(page, page_by_source, assets)
         destination = output / page.output_name
         if destination.exists():
             raise ValueError(f"duplicate generated output path: {page.output_name}")
-        destination.write_text(render_shell(page, pages, trees, body, toc), encoding="utf-8")
+        destination.write_text(render_shell(page, pages, trees, body), encoding="utf-8")
     for output_name, target in COMPATIBILITY_ROUTES.items():
         (output / output_name).write_text(compatibility_redirect_html(target), encoding="utf-8")
     (output / ".nojekyll").write_text("", encoding="utf-8")
