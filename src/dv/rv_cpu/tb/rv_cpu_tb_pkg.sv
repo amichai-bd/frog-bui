@@ -25,7 +25,7 @@ package rv_cpu_tb_pkg;
     endclass
 
     class rv_cpu_retire_event;
-        int unsigned sequence;
+        int unsigned commit_index;
         t_retire     retire;
     endclass
 
@@ -48,7 +48,7 @@ package rv_cpu_tb_pkg;
             observed_commits = 0;
         endfunction
 
-        virtual function void observe_commit(rv_cpu_retire_event event);
+        virtual function void observe_commit(rv_cpu_retire_event retire_event);
             observed_commits++;
         endfunction
 
@@ -154,12 +154,12 @@ package rv_cpu_tb_pkg;
                 rv_cpu_observation observation;
                 observations.get(observation);
                 if (observation.commit_valid) begin
-                    rv_cpu_retire_event event = new();
-                    event.sequence = committed_count;
-                    event.retire = observation.retire;
+                    rv_cpu_retire_event retire_event = new();
+                    retire_event.commit_index = committed_count;
+                    retire_event.retire = observation.retire;
                     committed_count++;
-                    reference_model.observe_commit(event);
-                    committed_events.put(event);
+                    reference_model.observe_commit(retire_event);
+                    committed_events.put(retire_event);
                 end
             end
         endtask
@@ -276,17 +276,17 @@ package rv_cpu_tb_pkg;
 
         task run();
             forever begin
-                rv_cpu_retire_event event;
-                committed_events.get(event);
+                rv_cpu_retire_event retire_event;
+                committed_events.get(retire_event);
                 if (checked_count >= RV_CPU_TB_EXPECTED_RETIRES) begin
                     drain_retires++;
-                    if (event.retire.instruction !== RV_CPU_TB_NOP) begin
+                    if (retire_event.retire.instruction !== RV_CPU_TB_NOP) begin
                         error_count++;
                         $display("FAIL category=drain retire past program at pc 0x%08x",
-                                 event.retire.pc);
+                                 retire_event.retire.pc);
                     end
                 end else begin
-                    check_event(event, expected[checked_count]);
+                    check_event(retire_event, expected[checked_count]);
                 end
                 checked_count++;
                 if (checked_count == RV_CPU_TB_EXPECTED_RETIRES)
@@ -294,25 +294,25 @@ package rv_cpu_tb_pkg;
             end
         endtask
 
-        function void check_event(rv_cpu_retire_event event, t_rv_cpu_expect item);
-            int index = event.sequence;
-            check_field(item.category, "pc", index, event.retire.pc, item.pc);
+        function void check_event(rv_cpu_retire_event retire_event, t_rv_cpu_expect item);
+            int index = retire_event.commit_index;
+            check_field(item.category, "pc", index, retire_event.retire.pc, item.pc);
             check_field(item.category, "rf_write_en", index,
-                        {31'b0, event.retire.rf_write_en}, {31'b0, item.rf_write_en});
+                        {31'b0, retire_event.retire.rf_write_en}, {31'b0, item.rf_write_en});
             check_field(item.category, "rf_rd", index,
-                        {27'b0, event.retire.rf_rd}, {27'b0, item.rf_rd});
+                        {27'b0, retire_event.retire.rf_rd}, {27'b0, item.rf_rd});
             if (item.rf_write_en)
-                check_field(item.category, "rf_data", index, event.retire.rf_data,
+                check_field(item.category, "rf_data", index, retire_event.retire.rf_data,
                             item.rf_data);
             check_field(item.category, "mem_valid", index,
-                        {31'b0, event.retire.mem_valid}, {31'b0, item.mem_valid});
+                        {31'b0, retire_event.retire.mem_valid}, {31'b0, item.mem_valid});
             check_field(item.category, "mem_write", index,
-                        {31'b0, event.retire.mem_write}, {31'b0, item.mem_write});
-            check_field(item.category, "mem_addr", index, event.retire.mem_addr,
+                        {31'b0, retire_event.retire.mem_write}, {31'b0, item.mem_write});
+            check_field(item.category, "mem_addr", index, retire_event.retire.mem_addr,
                         item.mem_addr);
-            check_field(item.category, "mem_wdata", index, event.retire.mem_wdata,
+            check_field(item.category, "mem_wdata", index, retire_event.retire.mem_wdata,
                         item.mem_wdata);
-            check_field(item.category, "mem_rdata", index, event.retire.mem_rdata,
+            check_field(item.category, "mem_rdata", index, retire_event.retire.mem_rdata,
                         item.mem_rdata);
         endfunction
 
@@ -350,7 +350,7 @@ package rv_cpu_tb_pkg;
 
     class rv_cpu_env;
         virtual rv_cpu_tb_if vif;
-        rv_cpu_tb_config config;
+        rv_cpu_tb_config tb_config;
         mailbox observations;
         mailbox committed_events;
         rv_cpu_agent agent;
@@ -358,20 +358,20 @@ package rv_cpu_tb_pkg;
         rv_cpu_retirement_tracker tracker;
         rv_cpu_scoreboard scoreboard;
 
-        function new(virtual rv_cpu_tb_if vif, rv_cpu_tb_config config);
+        function new(virtual rv_cpu_tb_if vif, rv_cpu_tb_config tb_config);
             this.vif = vif;
-            this.config = config;
+            this.tb_config = tb_config;
             observations = new();
             committed_events = new();
             reference_model = new();
-            agent = new(vif, observations, config.active_agent);
+            agent = new(vif, observations, tb_config.active_agent);
             tracker = new(observations, committed_events, reference_model);
             scoreboard = new(committed_events);
         endfunction
 
         task run();
             bit timed_out = 1'b0;
-            if (!config.active_agent || agent.driver == null) begin
+            if (!tb_config.active_agent || agent.driver == null) begin
                 $display("RESULT: FAIL");
                 $fatal(1, "rv_cpu_env smoke requires an active CPU agent");
             end
@@ -380,7 +380,7 @@ package rv_cpu_tb_pkg;
                 tracker.run();
                 scoreboard.run();
                 begin
-                    agent.driver.run_smoke(config.program_path);
+                    agent.driver.run_smoke(tb_config.program_path);
                     wait (scoreboard.expected_complete);
                     repeat (10) @(posedge vif.clk);
                 end

@@ -66,8 +66,8 @@ module tb_rv32i_smoke
     always #5 clk = ~clk;
 
     initial begin
-        rv_cpu_tb_config config = new();
-        rv_cpu_env env = new(tb_if, config);
+        rv_cpu_tb_config tb_config = new();
+        rv_cpu_env env = new(tb_if, tb_config);
         env.run();
     end
 endmodule
