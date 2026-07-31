@@ -58,6 +58,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-host_check` | hosted | Run the existing host dependency report. |
 | `-config_qa` | hosted | Validate builder-owned config seeds. |
 | `-rtl_compile` | hosted/self-hosted local | Run the bootstrap RTL package/macro static check; with `-simulator`, compile a generated smoke module if `vlib`/`vlog` are on `PATH`. |
+| `-dv_compile` | hosted/self-hosted local | Validate the structured CPU TB source contract; with `-simulator`, compile the environment and smoke top using `vlib`/`vlog`. |
 | `-software_image` | hosted | Validate/build a software-image selector. |
 | `-software_image_sim` | hosted | Run a DV/SW smoke selector through the builder-owned simulation entrypoint. |
 | `-wiki_generation` | hosted | Validate or generate the static wiki site from approved checked-in Markdown; requires Python 3.9+ and the pinned dependency in `tools/wiki_creator/requirements.txt`. |
@@ -193,6 +194,8 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -rtl_compile` | Bootstrap RTL package/macro static check. |
 | `python tools/build/frog_builder.py -rtl_compile -json` | Valid JSON with target, mode, source checks, simulator-compile status, and command results when run. |
 | `python tools/build/frog_builder.py -rtl_compile -simulator` | Runs the static check and attempts the local `vlib`/`vlog` smoke compile. |
+| `python tools/build/frog_builder.py -dv_compile` | Runs hosted-safe structured CPU TB source and component checks. |
+| `python tools/build/frog_builder.py -dv_compile -simulator` | Compiles the structured CPU TB when local `vlib`/`vlog` are available. |
 | `python tools/build/frog_builder.py -software_image -selector c-smoke` | Validates the `c-smoke` software selector and writes a generated image manifest under `workdir/`. |
 | `python tools/build/frog_builder.py -software_image -selector c-smoke -dry_run` | Validates the `c-smoke` software selector without writing generated output. |
 | `python tools/build/frog_builder.py -software_image_sim -selector c-smoke` | Validates the DV/SW smoke descriptor and writes a generated stub report under `workdir/`. |

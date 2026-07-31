@@ -16,6 +16,7 @@ issue #6 bootstrap slice implements hosted-safe targets only:
 - `-config_qa` - validate builder-owned config seeds.
 - `-list_targets` - list implemented and planned target families.
 - `-rtl_compile` - run the bootstrap RTL package/macro/datapath source check.
+- `-dv_compile` - validate the structured CPU testbench; add `-simulator` for ModelSim compilation.
 - `-software_image -selector c-smoke` - validate the first software-image selector.
 - `-software_image_sim -selector c-smoke` - validate the first DV/SW smoke selector.
 

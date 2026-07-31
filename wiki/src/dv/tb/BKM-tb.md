@@ -53,6 +53,30 @@ component structure is still useful for organization, but CPU correctness
 confidence comes from the strong RV32I reference model plus committed
 instruction comparison.
 
+## Implemented CPU Environment
+
+The first concrete environment is implemented by
+`src/dv/rv_cpu/tb/rv_cpu_tb_if.sv` and
+`src/dv/rv_cpu/tb/rv_cpu_tb_pkg.sv`. The package owns repo-local SystemVerilog
+classes; it does not import UVM. The issue #15 directed program now runs through
+`rv_cpu_env`, so the test top only wires the DUT and starts the environment.
+
+| Component | Implemented boundary | Leaf spec |
+| --- | --- | --- |
+| `rv_cpu_env` | Composes the agent, tracker, model hook, scoreboard, and end-of-test policy. | `env.md` |
+| `rv_cpu_agent` | Groups the CPU BFM, active driver, and passive monitor. | `agent.md` |
+| `rv_cpu_bfm` | Owns reset, debug-memory program loading, and CPU start tasks. | `bfm.md` |
+| `rv_cpu_driver` | Converts the smoke request into BFM calls. | `driver.md` |
+| `rv_cpu_monitor` | Samples typed retire records and lower-level hazard observation without driving. | `monitor.md` |
+| `rv_cpu_retirement_tracker` | Publishes only events for which `retire_valid_Q104H` is committed. | `retirement-tracker.md` |
+| `rv_cpu_scoreboard` | Performs directed expected-versus-actual checking and summary reporting. | `scoreboard.md` |
+| `rv_cpu_reference_model_hook` | Receives the commit stream; architectural prediction is reserved for issue #17. | `reference-model.md` |
+
+Run the hosted-safe source/structure check with
+`python tools/build/frog_builder.py -dv_compile`. Add `-simulator` to compile
+the environment when ModelSim/Questa is available. Run the level0 structured
+smoke with `python tools/build/frog_builder.py -rv32i_smoke`.
+
 ## Test Ownership
 
 Focused tests select scenarios and expected intent. The TB owns observation,
@@ -76,6 +100,7 @@ hard-code regression policy.
 | --- | --- |
 | `wiki/src/dv/tb/BKM-tb.md` | This file: lightweight UVM-style TB methodology. |
 | `wiki/src/dv/verification_plan.md` | Verification strategy, test classes, regression closure, and CPU comparison path. |
+| `wiki/src/dv/tb/*.md` | Concrete CPU component contracts and implementation mapping. |
 
 ## How Issues Should Reference This BKM
 

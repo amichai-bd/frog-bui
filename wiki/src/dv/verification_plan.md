@@ -131,6 +131,24 @@ python tools/build/frog_builder.py -rv32i_smoke
 On failure the simulation log prints `FAIL category=<name> ...` so the broken
 instruction class is obvious without a waveform.
 
+## Issue #16 Structured Testbench Path
+
+The RV32I smoke now enters through `rv_cpu_env` instead of placing stimulus,
+observation, and checking in the test top. Typed observations flow from the
+passive monitor to `rv_cpu_retirement_tracker`; only samples qualified by
+`retire_valid_Q104H` become committed events. The tracker sends that ordered
+stream to the directed scoreboard and the issue #17 reference-model hook.
+
+The level0 pass condition remains the 36 expected architectural retire events,
+the required load-use observation, no unexpected non-NOP drain event, and no
+timeout. Generic monitor observations may include lower-level signals for
+component checks, but only the tracker output contributes CPU architectural
+events. `-dv_compile` validates the component structure, while
+`-rv32i_smoke` compiles and runs the structured path on a self-hosted simulator.
+`cfg/ci/dv_regressions.json` registers that selector in `level0` and reserves
+empty `level1` and `level2` lists for later issues; tests do not encode their
+own regression selection policy.
+
 ## Regression Closure
 
 | Level | Use |

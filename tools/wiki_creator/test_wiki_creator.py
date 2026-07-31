@@ -60,7 +60,7 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertNotIn('>Tool Best Known Methodology</a></li>', tools)
             article = source_intro.split('<article class="article">', 1)[1].split("</article>", 1)[0]
             self.assertEqual(article, "<h1>Source Intro</h1>")
-            self.assertEqual(len(report["pages"]), 48)
+            self.assertEqual(len(report["pages"]), 56)
             self.assertNotIn("wiki-readme.html", {page["output"] for page in report["pages"]})
             self.assertEqual(report["compatibility_routes"], [{"output": "wiki-readme.html", "target": "index.html"}])
             self.assertIn('<link rel="canonical" href="index.html">', redirect)
