@@ -112,6 +112,25 @@ checks:
 Those procedural checks are issue #14 evidence because ASE does not evaluate
 `FROG_ASSERT*`. Issue #16 owns promoting them into the committed environment.
 
+## Issue #15 RV32I Directed Smoke
+
+`src/dv/rv_cpu/smoke/rv32i-smoke.dv.json` and
+`src/dv/rv_cpu/smoke/rv32i/` provide category-tagged directed coverage. Run:
+
+```text
+python tools/build/frog_builder.py -rv32i_smoke
+```
+
+| Category | Accepted Behavior |
+| --- | --- |
+| `arith` | LUI/AUIPC/ADDI/ADD/SUB/logical/shift retire expected `rf_data`. |
+| `branch` | Taken branches flush the wrong-path instruction; not-taken keeps fall-through. |
+| `jump` | JAL/JALR write the link register and redirect; wrong-path is flushed. |
+| `load_store` | SW/LW/LB/LBU match retire `mem_*` fields; load-use stall fires at least once. |
+
+On failure the simulation log prints `FAIL category=<name> ...` so the broken
+instruction class is obvious without a waveform.
+
 ## Regression Closure
 
 | Level | Use |

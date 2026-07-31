@@ -114,6 +114,16 @@ package rv_pkg;
     parameter logic [2:0] RV_FUNCT3_MEM_BYTE_U = 3'b100;
     parameter logic [2:0] RV_FUNCT3_MEM_HALF_U = 3'b101;
 
+    // Branch funct3 fields (not the same mapping as ALU funct3).
+    typedef enum logic [2:0] {
+        RV_FUNCT3_BEQ  = 3'b000,
+        RV_FUNCT3_BNE  = 3'b001,
+        RV_FUNCT3_BLT  = 3'b100,
+        RV_FUNCT3_BGE  = 3'b101,
+        RV_FUNCT3_BLTU = 3'b110,
+        RV_FUNCT3_BGEU = 3'b111
+    } t_branch_funct3;
+
     // Request byte enables are width-relative. The memory side shifts them by
     // the access offset, so control never needs the address to build them.
     parameter logic [3:0] MEM_BYTE_EN_NONE = 4'b0000;

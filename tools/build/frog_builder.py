@@ -49,6 +49,8 @@ TARGETS = [
            "Validate checked-in builder-owned configuration seeds."),
     Target("rtl_compile", "rtl-compile", "hosted", "implemented",
            "Run bootstrap RTL package and macro static checks."),
+    Target("rv32i_smoke", "dv-smoke", "self-hosted", "implemented",
+           "Run directed RV32I arith/branch/jump/load-store smoke via ModelSim."),
     Target("dv_compile", "dv-compile", "self-hosted-later", "planned",
            "Compile DV environments and testbench packages."),
     Target("software_image", "software-image", "hosted", "implemented",
@@ -175,6 +177,8 @@ RTL_STATIC_REQUIREMENTS = {
         "OPCODE_LUI",
         "OPCODE_AUIPC",
         "CTRL_CLASS_ALU",
+        "RV_FUNCT3_BEQ",
+        "RV_FUNCT3_BLT",
         "t_if_ctrl",
         "t_exe_ctrl",
         "t_ma_ctrl",
@@ -185,8 +189,12 @@ RTL_STATIC_REQUIREMENTS = {
         "retire_valid_Q104H",
         "OPCODE_LOAD",
         "OPCODE_STORE",
+        "OPCODE_JAL",
+        "OPCODE_JALR",
         "CTRL_CLASS_LOAD",
         "CTRL_CLASS_STORE",
+        "CTRL_CLASS_JUMP",
+        "WB_SEL_PC_PLUS4",
         "MEM_CMD_READ",
         "MEM_CMD_WRITE",
         "dmem_byte_en_Q103H",
@@ -208,6 +216,8 @@ RTL_STATIC_REQUIREMENTS = {
         "rv_regfile",
         "IMM_I_TYPE",
         "IMM_B_TYPE",
+        "IMM_J_TYPE",
+        "IMM_S_TYPE",
         "pc_Q102H",
         "imm_Q102H",
         "DFF_RST",
@@ -218,6 +228,7 @@ RTL_STATIC_REQUIREMENTS = {
         "t_exe_ctrl",
         "ALU_ADD",
         "BRANCH_BEQ",
+        "is_jalr_Q102H",
         "branch_target_Q102H",
         "alu_out_Q103H",
         "DFF_RST",
@@ -408,7 +419,7 @@ def run_config_qa() -> dict:
     return {"ok": all(check["ok"] for check in checks), "checks": checks}
 
 
-def _run_command(command: List[str], cwd: Path) -> dict:
+def _run_command(command: List[str], cwd: Path, timeout: int = 30) -> dict:
     try:
         completed = subprocess.run(
             command,
@@ -417,7 +428,7 @@ def _run_command(command: List[str], cwd: Path) -> dict:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             check=False,
-            timeout=30,
+            timeout=timeout,
         )
     except subprocess.TimeoutExpired as exc:
         return {
@@ -736,6 +747,150 @@ def run_software_image_sim(selector: str, dry_run: bool = False) -> dict:
     }
 
 
+def run_rv32i_smoke(dry_run: bool = False) -> dict:
+    """Run the committed directed RV32I smoke through ModelSim when available."""
+    smoke_dir = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke" / "rv32i"
+    gen_program = smoke_dir / "gen_program.py"
+    tb_path = smoke_dir / "tb_rv32i_smoke.sv"
+    descriptor = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke" / "rv32i-smoke.dv.json"
+
+    checks = [
+        _check_file_markers(
+            _repo_relative(gen_program),
+            ['"arith"', '"branch"', '"jump"', '"load_store"', "program.hex"],
+        ),
+        _check_file_markers(
+            _repo_relative(tb_path),
+            ["module tb_rv32i_smoke", "category=", "RESULT: PASS", "load_use"],
+        ),
+        _check_file_markers(
+            _repo_relative(descriptor),
+            [
+                '"schema": "frog.dv_smoke.v0"',
+                '"selector": "rv32i-smoke"',
+                "arith",
+                "branch",
+                "jump",
+                "load_store",
+            ],
+        ),
+    ]
+    static_ok = all(check["ok"] for check in checks)
+
+    report: dict = {
+        "target": "rv32i_smoke",
+        "dry_run": dry_run,
+        "checks": checks,
+        "ok": static_ok,
+        "simulator": "not-run",
+        "result": "not-run",
+        "reason": "",
+        "workdir": "",
+        "commands": [],
+    }
+
+    if dry_run or not static_ok:
+        report["result"] = "planned" if dry_run and static_ok else "FAIL"
+        report["reason"] = (
+            "dry-run requested" if dry_run else "static smoke sources failed marker checks"
+        )
+        report["ok"] = static_ok and dry_run
+        return report
+
+    vlib = shutil.which("vlib")
+    vlog = shutil.which("vlog")
+    vsim = shutil.which("vsim")
+    if not vlib or not vlog or not vsim:
+        report["ok"] = False
+        report["result"] = "FAIL"
+        report["reason"] = (
+            "ModelSim tools vlib/vlog/vsim not found on PATH; "
+            "issue #15 directed smoke requires a local ASE/Questa install"
+        )
+        return report
+
+    gen = _run_command([sys.executable, str(gen_program)], smoke_dir)
+    report["commands"].append(gen)
+    if not gen["ok"]:
+        report["ok"] = False
+        report["result"] = "FAIL"
+        report["reason"] = "gen_program.py failed"
+        return report
+
+    work_root = REPO_ROOT / "workdir" / "rv32i-smoke"
+    work_root.mkdir(parents=True, exist_ok=True)
+    work_lib = work_root / "work"
+    if work_lib.exists():
+        shutil.rmtree(work_lib)
+
+    cpu_sources = [
+        "rv_pkg.sv",
+        "rv_regfile.sv",
+        "rv_ctrl.sv",
+        "rv_if.sv",
+        "rv_dec.sv",
+        "rv_exe.sv",
+        "rv_ma.sv",
+        "rv_wb.sv",
+        "rv_cpu.sv",
+        "rv_imem.sv",
+        "rv_dmem_ram.sv",
+        "rv_mmio.sv",
+        "rv_ls.sv",
+        "rv_memory_subsystem.sv",
+    ]
+    rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
+    vlog_files = [str(rtl_cpu / name) for name in cpu_sources] + [str(tb_path)]
+
+    commands = [
+        [vlib, str(work_lib)],
+        [
+            vlog,
+            "-sv",
+            "-work",
+            str(work_lib),
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl'}",
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl' / 'common'}",
+            *vlog_files,
+        ],
+        [
+            vsim,
+            "-c",
+            "-quiet",
+            "-work",
+            str(work_lib),
+            "tb_rv32i_smoke",
+            "-do",
+            "run -all; quit -f",
+        ],
+    ]
+
+    # vsim must run with cwd=smoke_dir so $readmemh("program.hex") resolves
+    sim_ok = True
+    sim_output = ""
+    for index, command in enumerate(commands):
+        cwd = smoke_dir if index == 2 else REPO_ROOT
+        timeout = 120 if index == 2 else 60
+        result = _run_command(command, cwd, timeout=timeout)
+        report["commands"].append(result)
+        sim_output += result.get("output", "")
+        if not result["ok"]:
+            sim_ok = False
+            break
+
+    report["workdir"] = _repo_relative(work_root)
+    report["simulator"] = "modelsim"
+    passed = sim_ok and ("RESULT: PASS" in sim_output) and ("RESULT: FAIL" not in sim_output)
+    report["ok"] = passed
+    report["result"] = "PASS" if passed else "FAIL"
+    report["reason"] = (
+        "directed tb_rv32i_smoke completed" if passed else "simulation failed or RESULT: PASS missing"
+    )
+    # Keep a short tail for the text renderer
+    report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
+    return report
+
+
 def _render_config_qa_text(report: dict) -> str:
     lines = ["FROG config QA"]
     for check in report["checks"]:
@@ -743,6 +898,24 @@ def _render_config_qa_text(report: dict) -> str:
         lines.append(f"  - {check['path']}: {status}")
         if check["missing"]:
             lines.append("    missing markers: " + ", ".join(check["missing"]))
+    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
+    return "\n".join(lines)
+
+
+def _render_rv32i_smoke_text(report: dict) -> str:
+    lines = ["FROG RV32I directed smoke"]
+    for check in report.get("checks", []):
+        status = "ok" if check["ok"] else "FAIL"
+        lines.append(f"  - {check['path']}: {status}")
+        if check.get("missing"):
+            lines.append("    missing markers: " + ", ".join(check["missing"]))
+    lines.append("simulator: " + str(report.get("simulator", "not-run")))
+    if report.get("reason"):
+        lines.append("reason: " + report["reason"])
+    if report.get("sim_tail"):
+        lines.append("sim tail:")
+        for line in report["sim_tail"].splitlines():
+            lines.append("  " + line)
     lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
     return "\n".join(lines)
 
@@ -916,6 +1089,7 @@ def _usage() -> str:
         "  -host_check      run host dependency report\n"
         "  -config_qa       validate builder-owned config seeds\n"
         "  -rtl_compile     run bootstrap RTL package/macro static checks\n"
+        "  -rv32i_smoke     run directed RV32I arith/branch/jump/load-store smoke\n"
         "  -software_image  validate/build a software image selector\n"
         "  -software_image_sim run the first DV/SW smoke selector\n"
         "  -wiki_generation generate the static wiki site\n"
@@ -969,6 +1143,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             print(_render_rtl_compile_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-rv32i_smoke", "--rv32i-smoke"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        report = run_rv32i_smoke(dry_run=dry_run)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(_render_rv32i_smoke_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-software_image", "--software-image"):

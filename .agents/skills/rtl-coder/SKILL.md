@@ -91,6 +91,9 @@ Read before editing covered paths:
     Headers": one short line labeling each mux, hazard term, operation decode,
     and stage boundary. One line is the target, two is the limit, and never
     restate the expression in prose.
+18. Represent finite encoded fields with explicit, package-owned enums instead
+    of collections of loose parameters. Keep subsystem behavior, encodings,
+    and test commands in the owning HAS, MAS, and verification specs.
 
 ## Conflict Handling
 
@@ -101,7 +104,9 @@ blocker on the issue.
 ## Validation Notes
 
 - Run `python tools/build/frog_builder.py -rtl_compile` for bootstrap package,
-  macro, and CPU datapath source-contract checks; use simulator compile/lint once
-  the self-hosted runner flow exists and record the command and result.
+  macro, and CPU datapath source-contract checks; use `-simulator` when ModelSim
+  is available.
+- Run the narrowest builder-owned simulation or regression that exercises the
+  changed behavior, as named by the owning verification spec.
 - Update the HAS/MAS spec in the same PR as the RTL change.
 - Do not commit simulator logs, waveform databases, or other generated output.

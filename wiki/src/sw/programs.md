@@ -14,6 +14,7 @@ Purpose: define software programs owned by the workshop.
 | Program | Contract |
 | --- | --- |
 | `c-smoke` | Minimal freestanding C program writes `frog_smoke_signature = 0x46524f47`; used to validate builder, DV, and SW wiring. |
+| `rv32i-smoke` | Directed assembly smoke under `src/dv/rv_cpu/smoke/rv32i/` covering arith, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
 
 Later programs should define their pass/fail convention explicitly: halt,
 signature, MMIO, console output, or another checked mechanism.

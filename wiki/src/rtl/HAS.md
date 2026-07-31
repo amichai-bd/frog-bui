@@ -146,6 +146,19 @@ Issue #14 connects the memory-facing side of the pipeline:
 | Address map | `cfg/memory_map.yaml` stays the seed; `wiki/project/system-architecture.md` names the contract; `rv_pkg.sv` / `memory_map.h` consume it. |
 | Deferred devices | UART/debug controller (#22-#23), VGA storage/scanout (#24), and PS2 FIFO behavior (#27) stay stubbed behind the decoded windows. |
 
+## Issue #15 RV32I Baseline Smoke Coverage
+
+Issue #15 makes directed CPU simulation meaningful for the implemented baseline:
+
+| Category | Covered now |
+| --- | --- |
+| Arithmetic | `LUI`, `AUIPC`, `ADDI`, `ADD`, `SUB`, `XORI`, `ORI`, `ANDI`, `SLLI`, `SRLI`, `SRAI` |
+| Branch | `BEQ`, `BNE`, `BLT`, `BGE` (taken and not-taken) with wrong-path flush |
+| Jump | `JAL`, `JALR` with link writeback and redirect flush |
+| Load/store | `SW`, `LW`, `LB`, `LBU`, plus load-use stall |
+
+Builder entrypoint: `python tools/build/frog_builder.py -rv32i_smoke`. Failures name the category in the log. CSR, SYSTEM, FENCE, misaligned traps, and exhaustive ISA remain later.
+
 ## Issue #11 Package Expansion
 
 The package now has enough early shared vocabulary for later modules to avoid
