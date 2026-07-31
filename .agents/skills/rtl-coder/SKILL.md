@@ -91,16 +91,9 @@ Read before editing covered paths:
     Headers": one short line labeling each mux, hazard term, operation decode,
     and stage boundary. One line is the target, two is the limit, and never
     restate the expression in prose.
-18. Branch `funct3` uses `RV_FUNCT3_BEQ`/`BNE`/`BLT`/`BGE`/`BLTU`/`BGEU`. Do not
-    reuse ALU `RV_FUNCT3_*` names for branches; the bit patterns diverge after
-    `BNE`.
-19. JAL uses `IMM_J_TYPE` and `pc+imm`; JALR uses `IMM_I_TYPE` and
-    `(rs1+imm)&~1` via `exe_ctrl.is_jalr_Q102H`. Both are `CTRL_CLASS_JUMP` with
-    `WB_SEL_PC_PLUS4`.
-20. Directed RV32I smoke lives under `src/dv/rv_cpu/smoke/rv32i/` with category
-    tags `arith` / `branch` / `jump` / `load_store`. Run it through
-    `python tools/build/frog_builder.py -rv32i_smoke`. Failures must print
-    `FAIL category=<name>`.
+18. Represent finite encoded fields with explicit, package-owned enums instead
+    of collections of loose parameters. Keep subsystem behavior, encodings,
+    and test commands in the owning HAS, MAS, and verification specs.
 
 ## Conflict Handling
 
@@ -113,7 +106,7 @@ blocker on the issue.
 - Run `python tools/build/frog_builder.py -rtl_compile` for bootstrap package,
   macro, and CPU datapath source-contract checks; use `-simulator` when ModelSim
   is available.
-- Run `python tools/build/frog_builder.py -rv32i_smoke` after decode/ALU/branch/
-  jump/load-store changes that affect the baseline subset in `wiki/src/rtl/HAS.md`.
+- Run the narrowest builder-owned simulation or regression that exercises the
+  changed behavior, as named by the owning verification spec.
 - Update the HAS/MAS spec in the same PR as the RTL change.
 - Do not commit simulator logs, waveform databases, or other generated output.
