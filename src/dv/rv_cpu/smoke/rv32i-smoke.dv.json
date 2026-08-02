@@ -35,13 +35,13 @@
     "load_use_hazard_Q102H"
   ],
   "proves": [
-    "Representative RV32I arithmetic, branch, jump, and load/store paths commit expected retire values",
-    "Failing checks name the instruction category in the simulation log",
+    "Representative RV32I arithmetic, branch, jump, and load/store paths match independent architectural-model predictions at commit",
+    "The scoreboard compares every currently available t_retire field and failing checks name the instruction category, retire index, field, expected value, and actual value",
+    "An intentional non-failing mismatch probe demonstrates the diagnostic format",
     "Builder action -rv32i_smoke drives ModelSim through rv_cpu_env and its structured components"
   ],
   "does_not_prove": [
     "Exhaustive ISA compliance",
-    "CSR, trap, fence, or misaligned-access behavior",
-    "Architectural prediction by the Issue #17 reference-model hook"
+    "CSR, trap, fence, or misaligned-access behavior"
   ]
 }

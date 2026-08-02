@@ -52,6 +52,12 @@ Read before editing covered paths:
 8. Validate structure with `python tools/build/frog_builder.py -dv_compile`;
    use `-dv_compile -simulator` for compilation and `-rv32i_smoke` for the
    structured level0 simulation when ModelSim/Questa is available.
+9. Keep `rv_cpu_reference_model_hook` independent of DUT-private state: load
+   its program image, step its own PC/register/memory state once per tracker
+   event, and let `rv_cpu_scoreboard` compare every available `t_retire` field.
+10. When extending the implemented ISA subset, update model decode coverage and
+    the reference-model/scoreboard specs in the same issue. Unsupported retired
+    instructions must fail with the commit index, PC, and instruction value.
 
 ## Conflict Handling
 

@@ -1,9 +1,21 @@
-# CPU Reference-Model Hook
+# CPU RV32I Reference Model
 
-`rv_cpu_reference_model_hook` consumes the same completed, non-speculative
-events as the scoreboard and records the number observed. Its
-`predicts_architecture()` result is false in issue #16.
+`rv_cpu_reference_model_hook` is the architectural predictor used by the CPU
+scoreboard. It loads the same checked-in program image as the BFM, but owns an
+independent PC, 32-entry register file, and byte-addressed DMEM image. For every
+ordered event from `rv_cpu_retirement_tracker`, it fetches and decodes the
+instruction at the model PC, predicts architectural side effects, advances its
+own state, and returns a `t_rv_cpu_expect` record. It never reads private DUT
+pipeline, forwarding, stall, or register-file state.
 
-Issue #17 owns implementing RV32I state, stepping rules, and predicted events.
-Keeping the hook explicit now prevents a later model from depending on private
-pipeline timing or bypass behavior.
+The model covers the implemented milestone subset: LUI, AUIPC, RV32I register
+and immediate ALU operations, signed and unsigned branches, JAL/JALR, LB/LBU,
+LH/LHU, LW, and SB/SH/SW. CSR, SYSTEM, FENCE, traps, exceptions, and misaligned
+access behavior remain outside the implemented RTL subset. `predicts_architecture()`
+therefore returns true for the active model, while an unsupported committed
+instruction is an actionable scoreboard failure.
+
+Expected records contain PC, instruction, x0-qualified register writeback,
+memory address/direction/data/width, and the currently zero trap fields. The
+model uses the program image rather than the DUT's reported instruction, so an
+instruction-stream mismatch cannot silently steer prediction back into line.
