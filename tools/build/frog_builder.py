@@ -57,8 +57,8 @@ TARGETS = [
            "Validate the bootstrap software-image selector and emit a manifest."),
     Target("software_image_sim", "software-image-sim", "hosted", "implemented",
            "Run the bootstrap DV/SW smoke selector wiring check."),
-    Target("regression", "regression", "self-hosted-later", "planned",
-           "Run selected regression suites and collect logs."),
+    Target("regression", "regression", "self-hosted", "implemented",
+           "Run manifest-selected level0 or level1 CPU tests and collect logs."),
     Target("isa_coverage_report", "report", "hosted-later", "planned",
            "Create ISA and coverage reports from checked-in manifests/logs."),
     Target("quartus_synth", "fpga", "self-hosted-later", "planned",
@@ -76,6 +76,15 @@ TARGETS = [
 ]
 
 CONFIG_REQUIREMENTS = {
+    "cfg/ci/dv_regressions.json": [
+        '"schema": "frog.dv_regressions.v1"',
+        '"level0"',
+        '"level1"',
+        '"label": "cpu-rv32i-smoke"',
+        '"label": "cpu-dv-compile"',
+        '"required_log_markers"',
+        '"output_root": "workdir/regression"',
+    ],
     "cfg/ip.yaml": [
         "version:",
         "status:",
@@ -434,7 +443,7 @@ def _run_command(command: List[str], cwd: Path, timeout: int = 30) -> dict:
         return {
             "command": command,
             "returncode": None,
-            "output": exc.stdout or "command timed out after 30 seconds",
+            "output": exc.stdout or f"command timed out after {timeout} seconds",
             "ok": False,
             "timeout": True,
         }
@@ -915,6 +924,177 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
     return report
 
 
+REGRESSION_ACTIONS = {
+    "-dv_compile",
+    "-rv32i_smoke",
+    "-software_image_sim",
+}
+
+
+def _load_regression_manifest() -> dict:
+    manifest_path = REPO_ROOT / "cfg" / "ci" / "dv_regressions.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"cannot read regression manifest {manifest_path}: {exc}") from exc
+
+    if manifest.get("schema") != "frog.dv_regressions.v1":
+        raise ValueError("cfg/ci/dv_regressions.json must use frog.dv_regressions.v1")
+    if not isinstance(manifest.get("levels"), dict):
+        raise ValueError("cfg/ci/dv_regressions.json must define a levels object")
+    return manifest
+
+
+def _regression_tests_for_level(manifest: dict, level: str) -> List[dict]:
+    levels = manifest["levels"]
+    if level not in ("level0", "level1") or level not in levels:
+        raise ValueError("supported regression levels: level0, level1")
+
+    selected: List[dict] = []
+    active = set()
+
+    def append_level(selected_level: str) -> None:
+        if selected_level in active:
+            raise ValueError(f"cyclic regression include: {selected_level}")
+        level_config = levels.get(selected_level)
+        if not isinstance(level_config, dict):
+            raise ValueError(f"regression level {selected_level} must be an object")
+        active.add(selected_level)
+        for included_level in level_config.get("includes", []):
+            append_level(included_level)
+        active.remove(selected_level)
+        selected.extend(level_config.get("tests", []))
+
+    append_level(level)
+    labels = set()
+    for test in selected:
+        required = {
+            "label", "selector", "builder_action", "args", "runner",
+            "timeout_seconds", "required_log_markers",
+        }
+        missing = sorted(required - set(test))
+        if missing:
+            raise ValueError(
+                f"regression test is missing fields {', '.join(missing)}: {test}"
+            )
+        if test["label"] in labels:
+            raise ValueError(f"duplicate regression test label: {test['label']}")
+        if test["builder_action"] not in REGRESSION_ACTIONS:
+            raise ValueError(
+                f"unsupported regression builder action: {test['builder_action']}"
+            )
+        labels.add(test["label"])
+    return selected
+
+
+def _regression_output_root(manifest: dict) -> Path:
+    reporting = manifest.get("reporting")
+    if not isinstance(reporting, dict):
+        raise ValueError("regression manifest must define a reporting object")
+    configured_root = reporting.get("output_root")
+    if not isinstance(configured_root, str) or not configured_root:
+        raise ValueError("regression reporting.output_root must be a non-empty path")
+
+    relative_root = Path(configured_root)
+    if relative_root.is_absolute():
+        raise ValueError("regression reporting.output_root must be repository-relative")
+    output_root = (REPO_ROOT / relative_root).resolve()
+    workdir_root = (REPO_ROOT / "workdir").resolve()
+    if output_root != workdir_root and workdir_root not in output_root.parents:
+        raise ValueError("regression reporting.output_root must stay under workdir/")
+    return output_root
+
+
+def run_regression(level: str, label: Optional[str] = None,
+                   dry_run: bool = False) -> dict:
+    try:
+        manifest = _load_regression_manifest()
+        tests = _regression_tests_for_level(manifest, level)
+        configured_output_root = _regression_output_root(manifest)
+    except ValueError as exc:
+        return {
+            "target": "regression", "level": level, "label": label,
+            "dry_run": dry_run, "tests": [], "ok": False,
+            "result": "FAIL", "error": str(exc),
+        }
+
+    if label:
+        tests = [test for test in tests if test["label"] == label]
+        if not tests:
+            available = sorted(
+                test["label"] for test in _regression_tests_for_level(manifest, level)
+            )
+            return {
+                "target": "regression", "level": level, "label": label,
+                "dry_run": dry_run, "tests": [], "ok": False,
+                "result": "FAIL",
+                "error": (
+                    f"unknown test label '{label}' for {level}; available labels: "
+                    + ", ".join(available)
+                ),
+            }
+
+    results = []
+    output_root = configured_output_root / level
+    for test in tests:
+        command = [
+            sys.executable,
+            str(REPO_ROOT / "tools" / "build" / "frog_builder.py"),
+            test["builder_action"],
+            *test["args"],
+        ]
+        item = {
+            "label": test["label"],
+            "selector": test["selector"],
+            "command": command,
+            "runner": test["runner"],
+            "timeout_seconds": test["timeout_seconds"],
+            "required_log_markers": test["required_log_markers"],
+            "log": None,
+            "result": "planned" if dry_run else "not-run",
+            "ok": True if dry_run else False,
+        }
+        if dry_run:
+            results.append(item)
+            continue
+
+        command_result = _run_command(
+            command, REPO_ROOT, timeout=test["timeout_seconds"]
+        )
+        output = command_result.get("output", "")
+        log_path = output_root / f"{test['label']}.log"
+        output_root.mkdir(parents=True, exist_ok=True)
+        log_path.write_text(output, encoding="utf-8")
+        missing_markers = [
+            marker for marker in test["required_log_markers"] if marker not in output
+        ]
+        item.update({
+            "log": _repo_relative(log_path),
+            "returncode": command_result["returncode"],
+            "timeout": command_result["timeout"],
+            "missing_log_markers": missing_markers,
+            "result": "pass" if command_result["ok"] and not missing_markers else "FAIL",
+            "ok": command_result["ok"] and not missing_markers,
+            "output_tail": "\n".join(output.strip().splitlines()[-20:]),
+        })
+        results.append(item)
+        if not item["ok"]:
+            break
+
+    ok = all(item["ok"] for item in results) and len(results) == len(tests)
+    return {
+        "target": "regression",
+        "level": level,
+        "label": label,
+        "dry_run": dry_run,
+        "manifest": "cfg/ci/dv_regressions.json",
+        "output_root": _repo_relative(configured_output_root),
+        "tests": results,
+        "ok": ok,
+        "result": "planned" if dry_run and ok else ("pass" if ok else "FAIL"),
+    }
+
+
 def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
     """Validate the structured CPU TB and optionally compile it with ModelSim."""
     tb_root = REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb"
@@ -949,7 +1129,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         _check_file_markers(
             _repo_relative(regression_config),
             [
-                '"schema": "frog.dv_regressions.v0"',
+                '"schema": "frog.dv_regressions.v1"',
                 '"level0"',
                 '"level1"',
                 '"level2"',
@@ -1070,6 +1250,33 @@ def _render_rv32i_smoke_text(report: dict) -> str:
         for line in report["sim_tail"].splitlines():
             lines.append("  " + line)
     lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
+    return "\n".join(lines)
+
+
+def _render_regression_text(report: dict) -> str:
+    lines = [f"FROG CPU regression ({report['level']})"]
+    if report.get("error"):
+        lines.append("error: " + report["error"])
+    for test in report.get("tests", []):
+        lines.append(
+            f"  - {test['label']}: {test['result']} "
+            f"[selector={test['selector']}, runner={test['runner']}]"
+        )
+        lines.append("    command: " + " ".join(test["command"]))
+        if test.get("log"):
+            lines.append("    log: " + test["log"])
+        if test.get("missing_log_markers"):
+            lines.append(
+                "    missing log markers: "
+                + ", ".join(test["missing_log_markers"])
+            )
+        if not test.get("ok") and test.get("output_tail"):
+            lines.append("    output tail:")
+            for output_line in test["output_tail"].splitlines():
+                lines.append("      " + output_line)
+    if report.get("dry_run") and report.get("ok"):
+        lines.append("dry-run: commands validated; no tests run and no logs written")
+    lines.append("RESULT: " + report["result"])
     return "\n".join(lines)
 
 
@@ -1244,12 +1451,13 @@ def _usage() -> str:
         "  -rtl_compile     run bootstrap RTL package/macro static checks\n"
         "  -dv_compile      validate structured CPU TB; add -simulator to compile\n"
         "  -rv32i_smoke     run directed RV32I arith/branch/jump/load-store smoke\n"
+        "  -regression      run manifest-selected CPU tests with -level level0|level1\n"
         "  -software_image  validate/build a software image selector\n"
         "  -software_image_sim run the first DV/SW smoke selector\n"
         "  -wiki_generation generate the static wiki site\n"
         "  -list_targets    list implemented and planned builder targets\n"
         "\n"
-        "common flags: -tag <tag>, -json, -dry_run, -simulator\n"
+        "common flags: -tag <tag>, -json, -dry_run, -simulator, -label <test-label>\n"
     )
 
 
@@ -1318,6 +1526,23 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             print(_render_dv_compile_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-regression", "--regression"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        level = _value_after_flag(rest, "-level", "--level")
+        label = _value_after_flag(rest, "-label", "--label")
+        if level is None:
+            sys.stderr.write(
+                "frog-build regression: -level is required; supported levels: level0, level1\n"
+            )
+            return 2
+        report = run_regression(level=level, label=label, dry_run=dry_run)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(_render_regression_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-software_image", "--software-image"):

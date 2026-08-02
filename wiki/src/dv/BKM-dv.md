@@ -100,6 +100,14 @@ milestone or integration confidence. Reports should identify pass/fail/timeout
 status, the failing command, the test name, and enough trace context to debug
 without rerunning blind.
 
+CPU selection is checked in at `cfg/ci/dv_regressions.json`. Run it through
+`python tools/build/frog_builder.py -regression -level level0|level1`; do not
+encode suite membership in testbench sources. Level1 includes level0, and
+complete per-test logs belong below the manifest-owned output root or in
+retained CI artifacts. Overall budgets and runner names are policy metadata;
+the builder enforces per-test timeouts, required markers, and fixed fail-fast
+execution. Detailed contracts live in `wiki/src/dv/regression/`.
+
 ## Anti-Patterns
 
 | Anti-Pattern | Why It Fails |

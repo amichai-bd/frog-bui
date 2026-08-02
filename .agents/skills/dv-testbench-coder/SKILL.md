@@ -64,6 +64,11 @@ Read before editing covered paths:
 12. Keep reference-model decode independent: derive a DV-owned architectural
     instruction kind from raw instruction bits before executing model behavior;
     shared ISA constants may be reused, but DUT decoder outputs may not.
+13. Register CPU tests in `cfg/ci/dv_regressions.json` with stable labels,
+    runner and timeout requirements, and required log markers. Keep level0 fast;
+    make level1 a strict superset through manifest inclusion. Treat overall
+    runtime budgets and runner names as policy metadata; the builder enforces
+    per-test timeouts and required markers.
 
 ## Conflict Handling
 
@@ -75,3 +80,6 @@ together in the same PR or record the conflict as a blocker on the issue.
 - Run the named simulation or regression target and record command and result,
   or document the exact blocker if the simulator is unavailable.
 - Do not commit simulator logs, coverage databases, or waveform output.
+- Run `python tools/build/frog_builder.py -regression -level level0` for the
+  fast CPU gate and level1 for broader review confidence when the change crosses
+  CPU integration boundaries.

@@ -38,7 +38,12 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
 7. Keep `cfg/bin/frog-build` and `cfg/bin/frog-build.cmd` as thin wrappers
    around `tools/build/frog_builder.py`.
 8. Seed new builder targets in the target taxonomy before implementing a full
-   backend, and classify runner needs as hosted or self-hosted.
+    backend, and classify runner needs as hosted or self-hosted.
+9. Drive CPU regression selection from `cfg/ci/dv_regressions.json`; preserve
+   stable level and test labels, enforce timeouts and required log markers, and
+   write generated logs below the manifest-owned output root under `workdir/`.
+   Fail-fast is fixed behavior; overall budgets and runner names are policy
+   metadata, and published summary-field selection is deferred to Issue #20.
 
 ## CI Expectations
 
@@ -49,6 +54,9 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
   `python tools/build/frog_builder.py -bootstrap -tag ci`.
 - Builder-owned generated output belongs under ignored `workdir/` locations or
   CI artifacts, not source control.
+- Hosted CI validates regression manifests through bootstrap config QA and
+  level0/level1 dry-runs. Real CPU simulation runs only on registered
+  self-hosted simulator runners according to `wiki/devops/gh-ci-and-runner.md`.
 
 ## Conflict Handling
 
