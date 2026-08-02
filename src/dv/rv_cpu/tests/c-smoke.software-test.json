@@ -1,0 +1,12 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "c-smoke",
+  "software_manifest": "src/sw/assets/software_images/c-smoke.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/c-smoke/c-smoke.image.json",
+  "imem_mif": "workdir/build/software_images/c-smoke/c-smoke.imem.mif",
+  "dmem_mif": "workdir/build/software_images/c-smoke/c-smoke.dmem.mif",
+  "pass_signature": {
+    "symbol": "frog_smoke_signature",
+    "value": "0x46524f47"
+  }
+}

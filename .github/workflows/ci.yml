@@ -30,6 +30,14 @@ jobs:
           python3 -m unittest tools.build.test_frog_builder -v
           python3 tools/build/frog_builder.py -regression -level level0 -dry_run
           python3 tools/build/frog_builder.py -regression -level level1 -dry_run -json
+      - name: Validate software-image builder
+        run: |
+          python3 -m unittest tools.build.test_software_image -v
+          python3 tools/build/frog_builder.py -software_image -selector c-smoke -dry_run -json
+      - name: Install RISC-V software-image toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
+      - name: Build C smoke software image
+        run: python3 tools/build/frog_builder.py -software_image -selector c-smoke
       - name: Install wiki generator dependency
         run: python3 -m pip install -r tools/wiki_creator/requirements.txt
       - name: Wiki generator unit tests

@@ -9,15 +9,15 @@ Use this page when connecting target software to the hardware contract. The main
 
 Purpose: define linker memory layout and image-facing sections.
 
-## Seed Contract
+## Contract
 
 | Area | Contract |
 | --- | --- |
-| Address map | Bases and sizes come from `cfg/memory_map.yaml` via `src/sw/include/frog/memory_map.h`; do not hard-code a second map in the linker script comments alone. |
+| Address map | `src/sw/frog.ld` mirrors the checked-in regions in `cfg/memory_map.yaml`; reviewers must update both when a region moves. |
 | IMEM placement | `.text` and `.rodata` map to IMEM at `FROG_IMEM_BASE`. |
 | DMEM placement | `.data`, `.bss`, and the smoke signature map to DMEM at `FROG_DMEM_BASE`. |
 | Stack | `__stack_top` is provided by the linker script at the top of DMEM. |
 | Reserved sections | `.vga_text` and `.vga_font` are reserved for later image artifacts at the VGA windows named by the memory map. |
 
-ELF/HEX/MIF generation is declared by the software-image flow, but compiler and
-binary backend details mature in later SW/tool issues.
+The linker exports `__data_start`, `__data_end`, `__bss_start`, `__bss_end`, and
+`__stack_top`. The builder extracts `.text` into IMEM and `.data` into DMEM.

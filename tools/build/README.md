@@ -17,12 +17,13 @@ issue #6 bootstrap slice implements hosted-safe targets only:
 - `-list_targets` - list implemented and planned target families.
 - `-rtl_compile` - run the bootstrap RTL package/macro/datapath source check.
 - `-dv_compile` - validate the structured CPU testbench; add `-simulator` for ModelSim compilation.
-- `-software_image -selector c-smoke` - validate the first software-image selector.
+- `-software_image -selector c-smoke` - build the first RV32I software image;
+  add `-dry_run` to validate the plan without a RISC-V toolchain.
 - `-software_image_sim -selector c-smoke` - validate the first DV/SW smoke selector.
 - `-regression -level level0|level1` - run checked-in CPU regression labels and collect logs.
 
-Later issues extend this directory with simulation, software-image, regression,
-FPGA, statistics, and wiki-generation behavior. See
+Later issues extend this directory with FPGA, statistics, and integration
+behavior. See
 `wiki/devops/python-builder.md`.
 
 Use `python tools/build/frog_builder.py -regression -level <level> -dry_run` or

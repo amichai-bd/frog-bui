@@ -9,12 +9,13 @@ Use this page when connecting target software to the hardware contract. The main
 
 Purpose: define reset-entry software behavior.
 
-## Seed Contract
+## Contract
 
 | Area | Contract |
 | --- | --- |
-| Reset entry | `_start` in `src/sw/runtime/crt0.S` is the early reset entry and hands off to `main`. |
+| Reset entry | `_start` in `src/sw/crt0.S` is the reset entry and hands off to `main`. |
 | Stack top | `__stack_top` comes from the linker script at the top of DMEM. |
-| Data/BSS | Full initialized-data copying and BSS zeroing are deferred until a program requires them. |
+| Data/BSS | DMEM images preload `.data`; startup clears the word-aligned range `__bss_start` through `__bss_end` before calling `main`. |
+| Return | A returning `main` enters a deterministic infinite halt loop. |
 
 Startup code must stay freestanding and must not assume host OS services.

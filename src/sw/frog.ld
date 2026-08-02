@@ -1,5 +1,6 @@
-/* FROG early software-image linker contract. */
+/* FROG RV32I software-image layout; values mirror cfg/memory_map.yaml. */
 
+OUTPUT_ARCH(riscv)
 ENTRY(_start)
 
 MEMORY
@@ -12,29 +13,32 @@ MEMORY
 
 SECTIONS
 {
-    .text : {
+    .text : ALIGN(4) {
         KEEP(*(.text.start))
         *(.text*)
         *(.rodata*)
     } > IMEM
 
-    .data : {
+    .data : ALIGN(4) {
+        __data_start = .;
         *(.data*)
+        *(.sdata*)
         *(.frog_signature)
+        __data_end = .;
     } > DMEM
 
-    .bss (NOLOAD) : {
+    .bss (NOLOAD) : ALIGN(4) {
+        __bss_start = .;
         *(.bss*)
+        *(.sbss*)
         *(COMMON)
+        . = ALIGN(4);
+        __bss_end = .;
     } > DMEM
 
-    .vga_text (NOLOAD) : {
-        *(.vga_text*)
-    } > VGA_TEXT
-
-    .vga_font (NOLOAD) : {
-        *(.vga_font*)
-    } > VGA_FONT
+    .vga_text (NOLOAD) : ALIGN(4) { *(.vga_text*) } > VGA_TEXT
+    .vga_font (NOLOAD) : ALIGN(4) { *(.vga_font*) } > VGA_FONT
 
     __stack_top = ORIGIN(DMEM) + LENGTH(DMEM);
+    ASSERT(__bss_end <= __stack_top, "DMEM overflow")
 }

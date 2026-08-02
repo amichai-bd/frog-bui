@@ -37,6 +37,13 @@ Read before editing covered paths:
    `wiki/src/sw/platform-stack/` specs.
 4. Treat generated software images and blobs as build output, not source,
    unless a spec declares an asset as committed source.
+5. Keep `_start`, stack setup, BSS initialization, linker sections, and the
+   selector manifest aligned; derive selector behavior from the raw checked-in
+   manifest rather than host-only assumptions.
+6. Required image outputs are ELF, map, size, symbols, disassembly, BIN, HEX,
+   IMEM MIF, DMEM MIF, and the generated image manifest. Optional debug tools
+   must not invalidate otherwise usable image outputs; if `nm` is blocked,
+   record the diagnostic and fall back to `objdump -t`.
 
 ## Conflict Handling
 

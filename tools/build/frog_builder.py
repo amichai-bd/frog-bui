@@ -25,6 +25,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tools.ci_check import host_check  # noqa: E402
+from tools.build import software_image  # noqa: E402
 
 
 def _repo_relative(path: Path) -> str:
@@ -54,7 +55,7 @@ TARGETS = [
     Target("dv_compile", "dv-compile", "self-hosted", "implemented",
            "Validate the structured CPU TB; optionally compile it with ModelSim."),
     Target("software_image", "software-image", "hosted", "implemented",
-           "Validate the bootstrap software-image selector and emit a manifest."),
+           "Build deterministic freestanding RISC-V software-image artifacts."),
     Target("software_image_sim", "software-image-sim", "hosted", "implemented",
            "Run the bootstrap DV/SW smoke selector wiring check."),
     Target("regression", "regression", "self-hosted", "implemented",
@@ -341,13 +342,15 @@ SOFTWARE_IMAGE_SELECTORS = {
     "c-smoke": {
         "manifest": "src/sw/assets/software_images/c-smoke.manifest.json",
         "required_files": [
-            "src/sw/runtime/crt0.S",
+            "src/sw/crt0.S",
             "src/sw/runtime/c_smoke.c",
-            "src/sw/runtime/frog_linker.ld",
+            "src/sw/runtime/runtime.c",
+            "src/sw/frog.ld",
+            "src/dv/rv_cpu/tests/c-smoke.software-test.json",
             "cfg/memory_map.yaml",
         ],
         "manifest_markers": [
-            '"schema": "frog.software_image.v0"',
+            '"schema": "frog.software_image.v1"',
             '"selector": "c-smoke"',
             '"entry": "_start"',
             '".vga_text"',
@@ -669,41 +672,44 @@ def run_software_image(selector: str, dry_run: bool = False) -> dict:
     checks.append(_check_file_markers(selected["manifest"], selected["manifest_markers"]))
     ok = all(check["ok"] for check in checks)
 
-    output_dir = REPO_ROOT / "workdir" / "build" / "software_images" / selector
-    output_path = output_dir / f"{selector}.image.json"
-    artifacts = {
-        "image_manifest": _repo_relative(output_path),
-        "elf": f"future: workdir/build/software_images/{selector}/{selector}.elf",
-        "hex": f"future: workdir/build/software_images/{selector}/{selector}.hex",
-        "mif": f"future: workdir/build/software_images/{selector}/{selector}.mif",
-    }
-    written = []
-
-    if ok and not dry_run:
-        output_dir.mkdir(parents=True, exist_ok=True)
-        payload = {
-            "schema": "frog.generated_software_image.v0",
-            "selector": selector,
-            "source_manifest": selected["manifest"],
-            "status": "stubbed",
-            "compiler": "not-run",
-            "reason": "bootstrap flow validates selector/source wiring before the RISC-V compiler backend exists",
-            "artifacts": artifacts,
+    manifest = json.loads((REPO_ROOT / selected["manifest"]).read_text(encoding="utf-8"))
+    configured_output = Path(manifest["output_root"])
+    output_dir = (REPO_ROOT / configured_output).resolve()
+    generated_root = (REPO_ROOT / "workdir" / "build" / "software_images").resolve()
+    if configured_output.is_absolute() or generated_root not in output_dir.parents:
+        return {
+            "target": "software_image", "selector": selector, "ok": False,
+            "error": "software image output_root must select a child of workdir/build/software_images",
+            "supported_selectors": sorted(SOFTWARE_IMAGE_SELECTORS),
         }
-        output_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-        written.append(artifacts["image_manifest"])
+    artifacts = {
+        name: _repo_relative(output_dir / f"{selector}.{suffix}")
+        for name, suffix in manifest["artifact_suffixes"].items()
+    }
+    build_report = {
+        "ok": ok,
+        "compiler": "not-run",
+        "reason": "dry-run validated selector, inputs, and artifact plan",
+        "commands": [],
+        "written": [],
+    }
+    if ok and not dry_run:
+        build_report = software_image.build(
+            REPO_ROOT, REPO_ROOT / selected["manifest"], output_dir
+        )
 
     return {
         "target": "software_image",
         "selector": selector,
-        "mode": "bootstrap",
+        "mode": "build",
         "dry_run": dry_run,
-        "ok": ok,
+        "ok": ok and build_report["ok"],
         "checks": checks,
         "artifacts": artifacts,
-        "written": written,
-        "compiler": "not-run",
-        "reason": "bootstrap flow validates selector/source wiring before the RISC-V compiler backend exists",
+        "written": build_report["written"],
+        "commands": build_report["commands"],
+        "compiler": build_report["compiler"],
+        "reason": build_report["reason"],
     }
 
 
@@ -1325,6 +1331,11 @@ def _render_software_image_text(report: dict) -> str:
     _render_check_list(lines, report["checks"])
     lines.append("compiler: " + report["compiler"])
     lines.append("reason: " + report["reason"])
+    for command in report.get("commands", []):
+        if not command.get("ok", False):
+            lines.append("failed command: " + " ".join(command.get("command", [])))
+            for output_line in command.get("output", "").strip().splitlines()[-12:]:
+                lines.append("  " + output_line)
     if report["dry_run"]:
         lines.append("dry-run: no files written")
     elif report["written"]:
