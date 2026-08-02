@@ -1,5 +1,11 @@
-# stats
+# CI statistics
 
-Placeholder ownership: Statistics collection and reporting helpers.
+`ci_stats.py` normalizes builder JSON results into reviewer-facing JSON and
+Markdown reports. The public entrypoint remains builder-owned:
 
-Filled by later workshop issues. See `wiki/project/root-layout.md`.
+```text
+python tools/build/frog_builder.py -stats_collection
+```
+
+Generated reports are written below ignored `workdir/reports/`; hosted CI
+uploads them as `ci-stats-<run-id>` artifacts.

@@ -36,6 +36,9 @@ Read before editing covered paths:
 3. Read configuration from `cfg/` instead of hard-coding host-specific paths.
 4. Keep user intent in `PRD.md` separate from the technical contract in
    `specs.md`; update both with behavior changes.
+5. Statistics helpers normalize existing builder reports; they do not invoke
+   simulator, synthesis, or board tools independently. Keep the builder action
+   as the supported entrypoint and generated reports under `workdir/`.
 
 ## Conflict Handling
 

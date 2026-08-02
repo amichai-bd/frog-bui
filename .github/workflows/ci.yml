@@ -24,12 +24,17 @@ jobs:
           test -s wiki/src/rtl/HAS.md
           test -s wiki/src/rtl/MAS/module-interface-ledger.md
       - name: Host dependency check
-        run: python3 tools/build/frog_builder.py -bootstrap -tag ci
+        run: |
+          mkdir -p workdir/reports/ci-input
+          python3 tools/build/frog_builder.py -bootstrap -tag ci -json > workdir/reports/ci-input/bootstrap.json
+          cat workdir/reports/ci-input/bootstrap.json
       - name: Validate CPU regression manifests
         run: |
           python3 -m unittest tools.build.test_frog_builder -v
-          python3 tools/build/frog_builder.py -regression -level level0 -dry_run
-          python3 tools/build/frog_builder.py -regression -level level1 -dry_run -json
+          python3 tools/build/frog_builder.py -regression -level level0 -dry_run -json > workdir/reports/ci-input/regression-level0.json
+          python3 tools/build/frog_builder.py -regression -level level1 -dry_run -json > workdir/reports/ci-input/regression-level1.json
+          cat workdir/reports/ci-input/regression-level0.json
+          cat workdir/reports/ci-input/regression-level1.json
       - name: Install RISC-V software-image toolchain
         run: sudo apt-get update && sudo apt-get install -y gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
       - name: Validate software-image builder
@@ -37,7 +42,9 @@ jobs:
           python3 -m unittest tools.build.test_software_image -v
           python3 tools/build/frog_builder.py -software_image -selector c-smoke -dry_run -json
       - name: Build C smoke software image
-        run: python3 tools/build/frog_builder.py -software_image -selector c-smoke
+        run: |
+          python3 tools/build/frog_builder.py -software_image -selector c-smoke -json > workdir/reports/ci-input/software-image.json
+          cat workdir/reports/ci-input/software-image.json
       - name: Install wiki generator dependency
         run: python3 -m pip install -r tools/wiki_creator/requirements.txt
       - name: Wiki generator unit tests
@@ -45,13 +52,27 @@ jobs:
       - name: Wiki generation check
         run: |
           python3 tools/build/frog_builder.py -wiki_generation -dry_run -json
-          python3 tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site
+          python3 tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site -json > workdir/reports/ci-input/wiki-generation.json
+          cat workdir/reports/ci-input/wiki-generation.json
           test -f workdir/wiki_site/index.html
           test -f workdir/wiki_site/.nojekyll
           test -f workdir/wiki_site/agents.html
           test -f workdir/wiki_site/project-intro.html
           test -f workdir/wiki_site/source-intro.html
           test -s workdir/wiki_site/wiki-project-bkm-project.html
+      - name: Collect CI statistics
+        if: always()
+        run: |
+          python3 tools/build/frog_builder.py -stats_collection
+          python3 -m unittest tools.stats.test_ci_stats -v
+      - name: Upload CI statistics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-stats-${{ github.run_id }}
+          path: workdir/reports/ci-stats
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload generated wiki review artifact
         uses: actions/upload-artifact@v4
         with:

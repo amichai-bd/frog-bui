@@ -62,6 +62,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM MIF, and manifest artifacts for a software selector. |
 | `-software_image_sim` | hosted | Run a DV/SW smoke selector through the builder-owned simulation entrypoint. |
 | `-regression -level level0|level1` | self-hosted | Expand the checked-in CPU manifest, run selected labels with per-test timeouts, and collect logs. |
+| `-stats_collection` | hosted | Normalize configured builder JSON into reviewer-facing JSON and Markdown CI statistics. |
 | `-wiki_generation` | hosted | Validate or generate the static wiki site from approved checked-in Markdown; requires Python 3.9+ and the pinned dependency in `tools/wiki_creator/requirements.txt`. |
 | `-list_targets` | hosted | List implemented and planned target families. |
 
@@ -94,7 +95,7 @@ families:
 | `quartus_full_compile` | Quartus full compile | planned | self-hosted later |
 | `mif_reload` | MIF reload | planned | self-hosted later |
 | `safe_program` | safe programming | planned | self-hosted later |
-| `stats_collection` | stats collection | planned | hosted later |
+| `stats_collection` | stats collection | implemented JSON/Markdown CI report | hosted |
 | `wiki_generation` | wiki generation | implemented | hosted |
 
 Later issues may change a planned target to implemented only through
@@ -112,7 +113,18 @@ required output marker. It consumes `reporting.output_root`, currently
 `runtime_budget_seconds` is a planning expectation, not an enforced aggregate
 timeout. Each test's `runner` is CI-scheduling metadata that the builder reports
 without verifying runner identity; simulator-backed actions require ModelSim or
-Questa on `PATH`. Published summary-field selection is deferred to Issue #20.
+Questa on `PATH`. Published summary fields belong to the statistics contract
+below rather than the regression-selection manifest.
+
+The Issue #20 statistics action consumes the report paths in
+`cfg/ci/stats_collection.json`. It distinguishes executed checks from
+`dry-run-contract` regression selection, counts nested regression tests as
+passed, failed, or planned, and writes `ci-stats.json` plus `ci-stats.md` below
+`workdir/reports/ci-stats/`. Missing required input makes the action fail after
+writing a diagnostic report. Missing declared output and required skipped
+reports also fail; planned/skipped tests are counted separately from passes.
+The hosted workflow uploads that directory as
+`ci-stats-<run-id>` for 14 days.
 
 The `rtl_compile` target always runs a hosted bootstrap static check. It
 validates that `src/rtl/common/macros.svh`, `src/rtl/rv_cpu/rv_pkg.sv`, and the
@@ -220,6 +232,9 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python -m unittest tools.build.test_software_image -v` | Checks little-endian MIF conversion, missing-toolchain diagnostics, and the `nm` to `objdump -t` fallback. |
 | `python tools/build/frog_builder.py -software_image_sim -selector c-smoke` | Validates the DV/SW smoke descriptor and writes a generated stub report under `workdir/`. |
 | `python tools/build/frog_builder.py -software_image_sim -selector c-smoke -json` | Valid JSON with selector checks, image dependency checks, and stubbed-pass report status. |
+| `python -m unittest tools.stats.test_ci_stats -v` | Pass/fail/planned counting, missing-required-input, output, and dry-run contracts pass. |
+| `python tools/build/frog_builder.py -stats_collection -dry_run` | Configured report contract validates without reading inputs or writing output. |
+| `python tools/build/frog_builder.py -stats_collection` | Writes JSON and Markdown statistics from the configured builder reports; missing required inputs fail actionably. |
 | `python -m pip install -r tools/wiki_creator/requirements.txt` | Installs the pinned lightweight Markdown renderer used by the wiki target. |
 | `python -m unittest tools.wiki_creator.test_wiki_creator -v` | Runs focused wiki-generator contract tests. |
 | `python tools/build/frog_builder.py -wiki_generation -dry_run -json` | Wiki inputs, links, assets, navigation, rendering, and planned pages are reported without writing output. |

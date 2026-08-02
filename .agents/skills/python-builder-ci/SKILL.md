@@ -43,7 +43,13 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
    stable level and test labels, enforce timeouts and required log markers, and
    write generated logs below the manifest-owned output root under `workdir/`.
    Fail-fast is fixed behavior; overall budgets and runner names are policy
-   metadata, and published summary-field selection is deferred to Issue #20.
+   metadata. Publish normalized summary fields through the Issue #20 statistics
+   contract instead of duplicating them in the regression manifest.
+10. Publish normalized builder/regression evidence through
+    `-stats_collection`, using `cfg/ci/stats_collection.json`. Keep real
+    simulator results distinct from hosted dry-run contracts, retain report
+    and log paths for triage, and stage JSON/Markdown below
+    `workdir/reports/ci-stats/` for CI upload.
 
 ## CI Expectations
 
@@ -57,6 +63,9 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
 - Hosted CI validates regression manifests through bootstrap config QA and
   level0/level1 dry-runs. Real CPU simulation runs only on registered
   self-hosted simulator runners according to `wiki/devops/gh-ci-and-runner.md`.
+- Hosted CI uploads `ci-stats-<run-id>` for 14 days. Statistics collection uses
+  failure-preserving workflow steps and must not relabel planned simulator
+  tests, required skips, or missing expected outputs as executed passes.
 
 ## Conflict Handling
 

@@ -21,6 +21,7 @@ issue #6 bootstrap slice implements hosted-safe targets only:
   add `-dry_run` to validate the plan without a RISC-V toolchain.
 - `-software_image_sim -selector c-smoke` - validate the first DV/SW smoke selector.
 - `-regression -level level0|level1` - run checked-in CPU regression labels and collect logs.
+- `-stats_collection` - normalize configured builder JSON into CI statistics.
 
 Later issues extend this directory with FPGA, statistics, and integration
 behavior. See
@@ -33,3 +34,8 @@ for machine-readable results. Generated logs use the manifest's
 `reporting.output_root`, currently ignored `workdir/regression/`. Per-test
 timeouts and required markers are enforced; overall runtime budgets and runner
 names are policy metadata. Execution is always fail-fast for Issue #18.
+
+`-stats_collection` reads `cfg/ci/stats_collection.json` and writes
+`ci-stats.json` plus `ci-stats.md` below `workdir/reports/ci-stats/`. Use
+`-dry_run`/`--dry-run` to validate the contract without inputs or output, and
+`-json` for machine-readable terminal output.
