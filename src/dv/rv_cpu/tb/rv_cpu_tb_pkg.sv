@@ -102,6 +102,7 @@ package rv_cpu_tb_pkg;
             logic [31:0] address;
             logic [31:0] store_imm;
             logic [6:0] opcode;
+            logic [6:0] funct7;
             logic [2:0] funct3;
             logic [4:0] rs1;
             logic [4:0] rs2;
@@ -109,10 +110,13 @@ package rv_cpu_tb_pkg;
             int unsigned memory_offset;
             bit supported;
             bit branch_taken;
+            bit store_pending;
+            logic [1:0] store_size;
 
             expected = '{default: '0};
             instruction = program_words[model_pc[RV_ADDR_W-1:2]];
             opcode = instruction[6:0];
+            funct7 = instruction[31:25];
             funct3 = instruction[14:12];
             rs1 = instruction[19:15];
             rs2 = instruction[24:20];
@@ -125,6 +129,8 @@ package rv_cpu_tb_pkg;
             store_imm = {{20{instruction[31]}}, instruction[31:25], instruction[11:7]};
             supported = 1'b1;
             branch_taken = 1'b0;
+            store_pending = 1'b0;
+            store_size = '0;
 
             expected.category = category_for(opcode);
             expected.pc = model_pc;
@@ -136,16 +142,23 @@ package rv_cpu_tb_pkg;
                 7'b0010011: begin
                     case (funct3)
                         3'b000: result = rs1_data + sext12(instruction[31:20]);
-                        3'b001: result = rs1_data << instruction[24:20];
+                        3'b001: begin
+                            if (funct7 == 7'b0000000)
+                                result = rs1_data << instruction[24:20];
+                            else
+                                supported = 1'b0;
+                        end
                         3'b010: result = $signed(rs1_data) <
                                              $signed(sext12(instruction[31:20]));
                         3'b011: result = rs1_data < sext12(instruction[31:20]);
                         3'b100: result = rs1_data ^ sext12(instruction[31:20]);
                         3'b101: begin
-                            if (instruction[30])
+                            if (funct7 == 7'b0100000)
                                 result = $signed(rs1_data) >>> instruction[24:20];
-                            else
+                            else if (funct7 == 7'b0000000)
                                 result = rs1_data >> instruction[24:20];
+                            else
+                                supported = 1'b0;
                         end
                         3'b110: result = rs1_data | sext12(instruction[31:20]);
                         3'b111: result = rs1_data & sext12(instruction[31:20]);
@@ -154,20 +167,58 @@ package rv_cpu_tb_pkg;
                 end
                 7'b0110011: begin
                     case (funct3)
-                        3'b000: result = instruction[30] ? rs1_data - rs2_data :
-                                                          rs1_data + rs2_data;
-                        3'b001: result = rs1_data << rs2_data[4:0];
-                        3'b010: result = $signed(rs1_data) < $signed(rs2_data);
-                        3'b011: result = rs1_data < rs2_data;
-                        3'b100: result = rs1_data ^ rs2_data;
-                        3'b101: begin
-                            if (instruction[30])
-                                result = $signed(rs1_data) >>> rs2_data[4:0];
+                        3'b000: begin
+                            if (funct7 == 7'b0000000)
+                                result = rs1_data + rs2_data;
+                            else if (funct7 == 7'b0100000)
+                                result = rs1_data - rs2_data;
                             else
-                                result = rs1_data >> rs2_data[4:0];
+                                supported = 1'b0;
                         end
-                        3'b110: result = rs1_data | rs2_data;
-                        3'b111: result = rs1_data & rs2_data;
+                        3'b001: begin
+                            if (funct7 == 7'b0000000)
+                                result = rs1_data << rs2_data[4:0];
+                            else
+                                supported = 1'b0;
+                        end
+                        3'b010: begin
+                            if (funct7 == 7'b0000000)
+                                result = $signed(rs1_data) < $signed(rs2_data);
+                            else
+                                supported = 1'b0;
+                        end
+                        3'b011: begin
+                            if (funct7 == 7'b0000000)
+                                result = rs1_data < rs2_data;
+                            else
+                                supported = 1'b0;
+                        end
+                        3'b100: begin
+                            if (funct7 == 7'b0000000)
+                                result = rs1_data ^ rs2_data;
+                            else
+                                supported = 1'b0;
+                        end
+                        3'b101: begin
+                            if (funct7 == 7'b0100000)
+                                result = $signed(rs1_data) >>> rs2_data[4:0];
+                            else if (funct7 == 7'b0000000)
+                                result = rs1_data >> rs2_data[4:0];
+                            else
+                                supported = 1'b0;
+                        end
+                        3'b110: begin
+                            if (funct7 == 7'b0000000)
+                                result = rs1_data | rs2_data;
+                            else
+                                supported = 1'b0;
+                        end
+                        3'b111: begin
+                            if (funct7 == 7'b0000000)
+                                result = rs1_data & rs2_data;
+                            else
+                                supported = 1'b0;
+                        end
                         default: supported = 1'b0;
                     endcase
                 end
@@ -189,8 +240,12 @@ package rv_cpu_tb_pkg;
                     next_pc = model_pc + jal_imm(instruction);
                 end
                 7'b1100111: begin
-                    result = model_pc + 4;
-                    next_pc = (rs1_data + sext12(instruction[31:20])) & 32'hffff_fffe;
+                    if (funct3 == 3'b000) begin
+                        result = model_pc + 4;
+                        next_pc = (rs1_data + sext12(instruction[31:20])) & 32'hffff_fffe;
+                    end else begin
+                        supported = 1'b0;
+                    end
                 end
                 7'b0100011: begin
                     address = rs1_data + store_imm;
@@ -202,19 +257,18 @@ package rv_cpu_tb_pkg;
                     case (funct3)
                         3'b000: begin
                             expected.mem_byte_en = MEM_BYTE_EN_BYTE;
-                            data_memory[memory_offset] = rs2_data[7:0];
+                            store_pending = 1'b1;
+                            store_size = 2'd1;
                         end
                         3'b001: begin
                             expected.mem_byte_en = MEM_BYTE_EN_HALF;
-                            data_memory[memory_offset] = rs2_data[7:0];
-                            data_memory[memory_offset + 1] = rs2_data[15:8];
+                            store_pending = 1'b1;
+                            store_size = 2'd2;
                         end
                         3'b010: begin
                             expected.mem_byte_en = MEM_BYTE_EN_WORD;
-                            data_memory[memory_offset] = rs2_data[7:0];
-                            data_memory[memory_offset + 1] = rs2_data[15:8];
-                            data_memory[memory_offset + 2] = rs2_data[23:16];
-                            data_memory[memory_offset + 3] = rs2_data[31:24];
+                            store_pending = 1'b1;
+                            store_size = 2'd3;
                         end
                         default: supported = 1'b0;
                     endcase
@@ -259,6 +313,9 @@ package rv_cpu_tb_pkg;
                 default: supported = 1'b0;
             endcase
 
+            if (!supported)
+                return 1'b0;
+
             if (opcode == 7'b0110111 || opcode == 7'b0010111 ||
                 opcode == 7'b0010011 || opcode == 7'b0110011 ||
                 opcode == 7'b1101111 || opcode == 7'b1100111 ||
@@ -270,10 +327,80 @@ package rv_cpu_tb_pkg;
                     registers[rd] = result;
             end
 
+            if (store_pending) begin
+                data_memory[memory_offset] = rs2_data[7:0];
+                if (store_size >= 2'd2)
+                    data_memory[memory_offset + 1] = rs2_data[15:8];
+                if (store_size == 2'd3) begin
+                    data_memory[memory_offset + 2] = rs2_data[23:16];
+                    data_memory[memory_offset + 3] = rs2_data[31:24];
+                end
+            end
+
             registers[0] = '0;
             model_pc = next_pc;
             observed_commits++;
-            return supported;
+            return 1'b1;
+        endfunction
+
+        function void seed_illegal_encoding_test(logic [31:0] instruction);
+            reset();
+            model_pc = RV_RESET_PC;
+            observed_commits = 7;
+            registers[2] = 32'h1234_5678;
+            registers[3] = 32'h0102_0304;
+            for (int i = 0; i < FROG_DMEM_SIZE_BYTES; i++)
+                data_memory[i] = 8'ha5;
+            program_words[0] = instruction;
+        endfunction
+
+        function bit illegal_test_state_unchanged();
+            bit unchanged = (model_pc == RV_RESET_PC) && (observed_commits == 7);
+            for (int i = 0; i < 32; i++) begin
+                logic [31:0] expected_register = '0;
+                if (i == 2)
+                    expected_register = 32'h1234_5678;
+                else if (i == 3)
+                    expected_register = 32'h0102_0304;
+                if (registers[i] !== expected_register)
+                    unchanged = 1'b0;
+            end
+            for (int i = 0; i < FROG_DMEM_SIZE_BYTES; i++) begin
+                if (data_memory[i] !== 8'ha5)
+                    unchanged = 1'b0;
+            end
+            return unchanged;
+        endfunction
+
+        function bit check_unsupported_encoding(logic [31:0] instruction,
+                                                string test_name);
+            rv_cpu_retire_event retire_event = new();
+            t_rv_cpu_expect expected;
+            bit supported;
+            seed_illegal_encoding_test(instruction);
+            supported = predict_commit(retire_event, expected);
+            if (supported || !illegal_test_state_unchanged()) begin
+                $display("FAIL category=decoder-legality case=%s supported=%0d state_unchanged=%0d",
+                         test_name, supported, illegal_test_state_unchanged());
+                return 1'b0;
+            end
+            $display("DECODER-LEGALITY PASS case=%s instruction=0x%08x state_unchanged=1",
+                     test_name, instruction);
+            return 1'b1;
+        endfunction
+
+        function bit run_illegal_encoding_tests();
+            bit passed = 1'b1;
+            passed &= check_unsupported_encoding(
+                {7'b0000001, 5'd3, 5'd2, 3'b000, 5'd1, 7'b0110011}, "m-extension");
+            passed &= check_unsupported_encoding(
+                {7'b0010000, 5'd3, 5'd2, 3'b110, 5'd1, 7'b0110011}, "invalid-r-funct7");
+            passed &= check_unsupported_encoding(
+                {7'b0000001, 5'd4, 5'd2, 3'b001, 5'd1, 7'b0010011}, "invalid-shift-upper");
+            passed &= check_unsupported_encoding(
+                {12'h004, 5'd2, 3'b001, 5'd1, 7'b1100111}, "invalid-jalr-funct3");
+            reset();
+            return passed;
         endfunction
 
         virtual function bit predicts_architecture();
@@ -487,6 +614,13 @@ package rv_cpu_tb_pkg;
             end
         endfunction
 
+        function void run_decoder_legality_checks();
+            if (!reference_model.run_illegal_encoding_tests()) begin
+                error_count++;
+                $display("FAIL category=decoder-legality one or more focused checks failed");
+            end
+        endfunction
+
         function void timeout();
             error_count++;
             $display("FAIL category=timeout after %0d cycles with %0d retires",
@@ -546,6 +680,7 @@ package rv_cpu_tb_pkg;
                 $display("RESULT: FAIL");
                 $fatal(1, "rv_cpu_env smoke requires an active CPU agent");
             end
+            scoreboard.run_decoder_legality_checks();
             reference_model.load_program(tb_config.program_path);
             scoreboard.run_mismatch_probe();
             fork

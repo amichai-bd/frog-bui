@@ -169,6 +169,12 @@ passing architectural run.
 CSR, SYSTEM, FENCE, architectural traps/exceptions, and misaligned-access
 policy remain deferred with their corresponding RTL functionality.
 
+The model accepts only complete legal RV32I encodings for its supported subset.
+Full R-type `funct7`, shift-immediate upper bits, and JALR `funct3` are checked;
+M-extension and reserved encodings are unsupported. Focused ModelSim checks
+prove those illegal encodings do not change model PC, registers, DMEM, or the
+observed-commit count.
+
 ## Regression Closure
 
 | Level | Use |

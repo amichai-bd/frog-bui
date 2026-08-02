@@ -58,6 +58,9 @@ Read before editing covered paths:
 10. When extending the implemented ISA subset, update model decode coverage and
     the reference-model/scoreboard specs in the same issue. Unsupported retired
     instructions must fail with the commit index, PC, and instruction value.
+11. Validate complete legal RV32I encodings, including R-type `funct7`,
+    shift-immediate upper bits, and JALR `funct3`; M-extension and reserved
+    encodings are unsupported and must not mutate model architectural state.
 
 ## Conflict Handling
 

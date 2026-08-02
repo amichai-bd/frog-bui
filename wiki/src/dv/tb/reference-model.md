@@ -15,6 +15,12 @@ access behavior remain outside the implemented RTL subset. `predicts_architectur
 therefore returns true for the active model, while an unsupported committed
 instruction is an actionable scoreboard failure.
 
+Decode validates the complete legal RV32I encoding for modeled instructions,
+including R-type `funct7`, shift-immediate upper bits, and JALR `funct3`.
+M-extension and reserved encodings are unsupported. Decode calculates only
+temporary expected state; an unsupported instruction returns before PC,
+register, DMEM, or observed-commit state is updated.
+
 Expected records contain PC, instruction, x0-qualified register writeback,
 memory address/direction/data/width, and the currently zero trap fields. The
 model uses the program image rather than the DUT's reported instruction, so an
