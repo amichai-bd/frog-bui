@@ -5,6 +5,9 @@ package rv_cpu_tb_pkg;
     localparam int RV_CPU_TB_EXPECTED_RETIRES = 36;
     localparam int RV_CPU_TB_TIMEOUT_CYCLES = 4000;
     localparam logic [RV_INSN_W-1:0] RV_CPU_TB_NOP = 32'h0000_0013;
+    localparam logic [6:0] RV32I_FUNCT7_BASE = 7'b0000000;
+    localparam logic [6:0] RV32I_FUNCT7_SUB_SRA = 7'b0100000;
+    localparam logic [6:0] RV32I_FUNCT7_M_EXTENSION = 7'b0000001;
 
     typedef struct {
         string                category;
@@ -22,6 +25,156 @@ package rv_cpu_tb_pkg;
         logic                 trap;
         logic [RV_XLEN-1:0]   trap_cause;
     } t_rv_cpu_expect;
+
+    typedef enum {
+        RV32I_INSTR_ILLEGAL,
+        RV32I_INSTR_LUI,
+        RV32I_INSTR_AUIPC,
+        RV32I_INSTR_ADDI,
+        RV32I_INSTR_SLTI,
+        RV32I_INSTR_SLTIU,
+        RV32I_INSTR_XORI,
+        RV32I_INSTR_ORI,
+        RV32I_INSTR_ANDI,
+        RV32I_INSTR_SLLI,
+        RV32I_INSTR_SRLI,
+        RV32I_INSTR_SRAI,
+        RV32I_INSTR_ADD,
+        RV32I_INSTR_SUB,
+        RV32I_INSTR_SLL,
+        RV32I_INSTR_SLT,
+        RV32I_INSTR_SLTU,
+        RV32I_INSTR_XOR,
+        RV32I_INSTR_SRL,
+        RV32I_INSTR_SRA,
+        RV32I_INSTR_OR,
+        RV32I_INSTR_AND,
+        RV32I_INSTR_BEQ,
+        RV32I_INSTR_BNE,
+        RV32I_INSTR_BLT,
+        RV32I_INSTR_BGE,
+        RV32I_INSTR_BLTU,
+        RV32I_INSTR_BGEU,
+        RV32I_INSTR_JAL,
+        RV32I_INSTR_JALR,
+        RV32I_INSTR_LB,
+        RV32I_INSTR_LH,
+        RV32I_INSTR_LW,
+        RV32I_INSTR_LBU,
+        RV32I_INSTR_LHU,
+        RV32I_INSTR_SB,
+        RV32I_INSTR_SH,
+        RV32I_INSTR_SW
+    } t_rv32i_instruction;
+
+    function automatic t_rv32i_instruction decode_instruction(
+        logic [RV_INSN_W-1:0] instruction
+    );
+        t_opcode opcode;
+        logic [2:0] funct3;
+        logic [6:0] funct7;
+
+        opcode = t_opcode'(instruction[6:0]);
+        funct3 = instruction[14:12];
+        funct7 = instruction[31:25];
+
+        case (opcode)
+            OPCODE_LUI: return RV32I_INSTR_LUI;
+            OPCODE_AUIPC: return RV32I_INSTR_AUIPC;
+            OPCODE_I_OP: begin
+                case (funct3)
+                    RV_FUNCT3_ADD_SUB: return RV32I_INSTR_ADDI;
+                    RV_FUNCT3_SLT: return RV32I_INSTR_SLTI;
+                    RV_FUNCT3_SLTU: return RV32I_INSTR_SLTIU;
+                    RV_FUNCT3_XOR: return RV32I_INSTR_XORI;
+                    RV_FUNCT3_OR: return RV32I_INSTR_ORI;
+                    RV_FUNCT3_AND: return RV32I_INSTR_ANDI;
+                    RV_FUNCT3_SLL: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_SLLI;
+                    end
+                    RV_FUNCT3_SRL_SRA: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_SRLI;
+                        if (funct7 == RV32I_FUNCT7_SUB_SRA)
+                            return RV32I_INSTR_SRAI;
+                    end
+                endcase
+            end
+            OPCODE_R_OP: begin
+                case (funct3)
+                    RV_FUNCT3_ADD_SUB: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_ADD;
+                        if (funct7 == RV32I_FUNCT7_SUB_SRA)
+                            return RV32I_INSTR_SUB;
+                    end
+                    RV_FUNCT3_SLL: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_SLL;
+                    end
+                    RV_FUNCT3_SLT: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_SLT;
+                    end
+                    RV_FUNCT3_SLTU: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_SLTU;
+                    end
+                    RV_FUNCT3_XOR: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_XOR;
+                    end
+                    RV_FUNCT3_SRL_SRA: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_SRL;
+                        if (funct7 == RV32I_FUNCT7_SUB_SRA)
+                            return RV32I_INSTR_SRA;
+                    end
+                    RV_FUNCT3_OR: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_OR;
+                    end
+                    RV_FUNCT3_AND: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_AND;
+                    end
+                endcase
+            end
+            OPCODE_BRANCH: begin
+                case (funct3)
+                    RV_FUNCT3_BEQ: return RV32I_INSTR_BEQ;
+                    RV_FUNCT3_BNE: return RV32I_INSTR_BNE;
+                    RV_FUNCT3_BLT: return RV32I_INSTR_BLT;
+                    RV_FUNCT3_BGE: return RV32I_INSTR_BGE;
+                    RV_FUNCT3_BLTU: return RV32I_INSTR_BLTU;
+                    RV_FUNCT3_BGEU: return RV32I_INSTR_BGEU;
+                endcase
+            end
+            OPCODE_JAL: return RV32I_INSTR_JAL;
+            OPCODE_JALR: begin
+                if (funct3 == RV_FUNCT3_ADD_SUB)
+                    return RV32I_INSTR_JALR;
+            end
+            OPCODE_LOAD: begin
+                case (funct3)
+                    RV_FUNCT3_MEM_BYTE: return RV32I_INSTR_LB;
+                    RV_FUNCT3_MEM_HALF: return RV32I_INSTR_LH;
+                    RV_FUNCT3_MEM_WORD: return RV32I_INSTR_LW;
+                    RV_FUNCT3_MEM_BYTE_U: return RV32I_INSTR_LBU;
+                    RV_FUNCT3_MEM_HALF_U: return RV32I_INSTR_LHU;
+                endcase
+            end
+            OPCODE_STORE: begin
+                case (funct3)
+                    RV_FUNCT3_MEM_BYTE: return RV32I_INSTR_SB;
+                    RV_FUNCT3_MEM_HALF: return RV32I_INSTR_SH;
+                    RV_FUNCT3_MEM_WORD: return RV32I_INSTR_SW;
+                endcase
+            end
+        endcase
+        return RV32I_INSTR_ILLEGAL;
+    endfunction
 
     class rv_cpu_observation;
         logic    commit_valid;
@@ -83,11 +236,15 @@ package rv_cpu_tb_pkg;
                     instruction[20], instruction[30:21], 1'b0};
         endfunction
 
-        function automatic string category_for(logic [6:0] opcode);
-            case (opcode)
-                7'b1100011: return "branch";
-                7'b1100111, 7'b1101111: return "jump";
-                7'b0000011, 7'b0100011: return "load_store";
+        function automatic string category_for(t_rv32i_instruction instruction_kind);
+            case (instruction_kind)
+                RV32I_INSTR_BEQ, RV32I_INSTR_BNE, RV32I_INSTR_BLT,
+                RV32I_INSTR_BGE, RV32I_INSTR_BLTU, RV32I_INSTR_BGEU:
+                    return "branch";
+                RV32I_INSTR_JAL, RV32I_INSTR_JALR: return "jump";
+                RV32I_INSTR_LB, RV32I_INSTR_LH, RV32I_INSTR_LW,
+                RV32I_INSTR_LBU, RV32I_INSTR_LHU, RV32I_INSTR_SB,
+                RV32I_INSTR_SH, RV32I_INSTR_SW: return "load_store";
                 default: return "arith";
             endcase
         endfunction
@@ -101,12 +258,10 @@ package rv_cpu_tb_pkg;
             logic [31:0] result;
             logic [31:0] address;
             logic [31:0] store_imm;
-            logic [6:0] opcode;
-            logic [6:0] funct7;
-            logic [2:0] funct3;
             logic [4:0] rs1;
             logic [4:0] rs2;
             logic [4:0] rd;
+            t_rv32i_instruction decoded_instruction;
             int unsigned memory_offset;
             bit supported;
             bit branch_taken;
@@ -115,9 +270,10 @@ package rv_cpu_tb_pkg;
 
             expected = '{default: '0};
             instruction = program_words[model_pc[RV_ADDR_W-1:2]];
-            opcode = instruction[6:0];
-            funct7 = instruction[31:25];
-            funct3 = instruction[14:12];
+            decoded_instruction = decode_instruction(instruction);
+            if (decoded_instruction == RV32I_INSTR_ILLEGAL)
+                return 1'b0;
+
             rs1 = instruction[19:15];
             rs2 = instruction[24:20];
             rd = instruction[11:7];
@@ -132,181 +288,113 @@ package rv_cpu_tb_pkg;
             store_pending = 1'b0;
             store_size = '0;
 
-            expected.category = category_for(opcode);
+            expected.category = category_for(decoded_instruction);
             expected.pc = model_pc;
             expected.instruction = instruction;
 
-            case (opcode)
-                7'b0110111: result = {instruction[31:12], 12'b0};
-                7'b0010111: result = model_pc + {instruction[31:12], 12'b0};
-                7'b0010011: begin
-                    case (funct3)
-                        3'b000: result = rs1_data + sext12(instruction[31:20]);
-                        3'b001: begin
-                            if (funct7 == 7'b0000000)
-                                result = rs1_data << instruction[24:20];
-                            else
-                                supported = 1'b0;
-                        end
-                        3'b010: result = $signed(rs1_data) <
-                                             $signed(sext12(instruction[31:20]));
-                        3'b011: result = rs1_data < sext12(instruction[31:20]);
-                        3'b100: result = rs1_data ^ sext12(instruction[31:20]);
-                        3'b101: begin
-                            if (funct7 == 7'b0100000)
-                                result = $signed(rs1_data) >>> instruction[24:20];
-                            else if (funct7 == 7'b0000000)
-                                result = rs1_data >> instruction[24:20];
-                            else
-                                supported = 1'b0;
-                        end
-                        3'b110: result = rs1_data | sext12(instruction[31:20]);
-                        3'b111: result = rs1_data & sext12(instruction[31:20]);
-                        default: supported = 1'b0;
-                    endcase
-                end
-                7'b0110011: begin
-                    case (funct3)
-                        3'b000: begin
-                            if (funct7 == 7'b0000000)
-                                result = rs1_data + rs2_data;
-                            else if (funct7 == 7'b0100000)
-                                result = rs1_data - rs2_data;
-                            else
-                                supported = 1'b0;
-                        end
-                        3'b001: begin
-                            if (funct7 == 7'b0000000)
-                                result = rs1_data << rs2_data[4:0];
-                            else
-                                supported = 1'b0;
-                        end
-                        3'b010: begin
-                            if (funct7 == 7'b0000000)
-                                result = $signed(rs1_data) < $signed(rs2_data);
-                            else
-                                supported = 1'b0;
-                        end
-                        3'b011: begin
-                            if (funct7 == 7'b0000000)
-                                result = rs1_data < rs2_data;
-                            else
-                                supported = 1'b0;
-                        end
-                        3'b100: begin
-                            if (funct7 == 7'b0000000)
-                                result = rs1_data ^ rs2_data;
-                            else
-                                supported = 1'b0;
-                        end
-                        3'b101: begin
-                            if (funct7 == 7'b0100000)
-                                result = $signed(rs1_data) >>> rs2_data[4:0];
-                            else if (funct7 == 7'b0000000)
-                                result = rs1_data >> rs2_data[4:0];
-                            else
-                                supported = 1'b0;
-                        end
-                        3'b110: begin
-                            if (funct7 == 7'b0000000)
-                                result = rs1_data | rs2_data;
-                            else
-                                supported = 1'b0;
-                        end
-                        3'b111: begin
-                            if (funct7 == 7'b0000000)
-                                result = rs1_data & rs2_data;
-                            else
-                                supported = 1'b0;
-                        end
-                        default: supported = 1'b0;
-                    endcase
-                end
-                7'b1100011: begin
-                    case (funct3)
-                        3'b000: branch_taken = rs1_data == rs2_data;
-                        3'b001: branch_taken = rs1_data != rs2_data;
-                        3'b100: branch_taken = $signed(rs1_data) < $signed(rs2_data);
-                        3'b101: branch_taken = $signed(rs1_data) >= $signed(rs2_data);
-                        3'b110: branch_taken = rs1_data < rs2_data;
-                        3'b111: branch_taken = rs1_data >= rs2_data;
-                        default: supported = 1'b0;
+            case (decoded_instruction)
+                RV32I_INSTR_LUI: result = {instruction[31:12], 12'b0};
+                RV32I_INSTR_AUIPC: result = model_pc + {instruction[31:12], 12'b0};
+                RV32I_INSTR_ADDI: result = rs1_data + sext12(instruction[31:20]);
+                RV32I_INSTR_SLTI: result = $signed(rs1_data) <
+                                                 $signed(sext12(instruction[31:20]));
+                RV32I_INSTR_SLTIU: result = rs1_data < sext12(instruction[31:20]);
+                RV32I_INSTR_XORI: result = rs1_data ^ sext12(instruction[31:20]);
+                RV32I_INSTR_ORI: result = rs1_data | sext12(instruction[31:20]);
+                RV32I_INSTR_ANDI: result = rs1_data & sext12(instruction[31:20]);
+                RV32I_INSTR_SLLI: result = rs1_data << instruction[24:20];
+                RV32I_INSTR_SRLI: result = rs1_data >> instruction[24:20];
+                RV32I_INSTR_SRAI: result = $signed(rs1_data) >>> instruction[24:20];
+                RV32I_INSTR_ADD: result = rs1_data + rs2_data;
+                RV32I_INSTR_SUB: result = rs1_data - rs2_data;
+                RV32I_INSTR_SLL: result = rs1_data << rs2_data[4:0];
+                RV32I_INSTR_SLT: result = $signed(rs1_data) < $signed(rs2_data);
+                RV32I_INSTR_SLTU: result = rs1_data < rs2_data;
+                RV32I_INSTR_XOR: result = rs1_data ^ rs2_data;
+                RV32I_INSTR_SRL: result = rs1_data >> rs2_data[4:0];
+                RV32I_INSTR_SRA: result = $signed(rs1_data) >>> rs2_data[4:0];
+                RV32I_INSTR_OR: result = rs1_data | rs2_data;
+                RV32I_INSTR_AND: result = rs1_data & rs2_data;
+                RV32I_INSTR_BEQ, RV32I_INSTR_BNE, RV32I_INSTR_BLT,
+                RV32I_INSTR_BGE, RV32I_INSTR_BLTU, RV32I_INSTR_BGEU: begin
+                    case (decoded_instruction)
+                        RV32I_INSTR_BEQ: branch_taken = rs1_data == rs2_data;
+                        RV32I_INSTR_BNE: branch_taken = rs1_data != rs2_data;
+                        RV32I_INSTR_BLT: branch_taken = $signed(rs1_data) < $signed(rs2_data);
+                        RV32I_INSTR_BGE: branch_taken = $signed(rs1_data) >= $signed(rs2_data);
+                        RV32I_INSTR_BLTU: branch_taken = rs1_data < rs2_data;
+                        RV32I_INSTR_BGEU: branch_taken = rs1_data >= rs2_data;
                     endcase
                     if (branch_taken)
                         next_pc = model_pc + branch_imm(instruction);
                 end
-                7'b1101111: begin
+                RV32I_INSTR_JAL: begin
                     result = model_pc + 4;
                     next_pc = model_pc + jal_imm(instruction);
                 end
-                7'b1100111: begin
-                    if (funct3 == 3'b000) begin
-                        result = model_pc + 4;
-                        next_pc = (rs1_data + sext12(instruction[31:20])) & 32'hffff_fffe;
-                    end else begin
-                        supported = 1'b0;
-                    end
+                RV32I_INSTR_JALR: begin
+                    result = model_pc + 4;
+                    next_pc = (rs1_data + sext12(instruction[31:20])) & 32'hffff_fffe;
                 end
-                7'b0100011: begin
+                RV32I_INSTR_SB, RV32I_INSTR_SH, RV32I_INSTR_SW: begin
                     address = rs1_data + store_imm;
                     expected.mem_valid = 1'b1;
                     expected.mem_write = 1'b1;
                     expected.mem_addr = address;
                     expected.mem_wdata = rs2_data;
                     memory_offset = address - FROG_DMEM_BASE_ADDR;
-                    case (funct3)
-                        3'b000: begin
+                    case (decoded_instruction)
+                        RV32I_INSTR_SB: begin
                             expected.mem_byte_en = MEM_BYTE_EN_BYTE;
                             store_pending = 1'b1;
                             store_size = 2'd1;
                         end
-                        3'b001: begin
+                        RV32I_INSTR_SH: begin
                             expected.mem_byte_en = MEM_BYTE_EN_HALF;
                             store_pending = 1'b1;
                             store_size = 2'd2;
                         end
-                        3'b010: begin
+                        RV32I_INSTR_SW: begin
                             expected.mem_byte_en = MEM_BYTE_EN_WORD;
                             store_pending = 1'b1;
                             store_size = 2'd3;
                         end
-                        default: supported = 1'b0;
                     endcase
                 end
-                7'b0000011: begin
+                RV32I_INSTR_LB, RV32I_INSTR_LH, RV32I_INSTR_LW,
+                RV32I_INSTR_LBU, RV32I_INSTR_LHU: begin
                     address = rs1_data + sext12(instruction[31:20]);
                     memory_offset = address - FROG_DMEM_BASE_ADDR;
                     expected.mem_valid = 1'b1;
                     expected.mem_addr = address;
-                    case (funct3)
-                        3'b000: begin
+                    case (decoded_instruction)
+                        RV32I_INSTR_LB: begin
                             result = {{24{data_memory[memory_offset][7]}},
                                       data_memory[memory_offset]};
                             expected.mem_byte_en = MEM_BYTE_EN_BYTE;
                         end
-                        3'b001: begin
+                        RV32I_INSTR_LH: begin
                             result = {{16{data_memory[memory_offset + 1][7]}},
                                       data_memory[memory_offset + 1],
                                       data_memory[memory_offset]};
                             expected.mem_byte_en = MEM_BYTE_EN_HALF;
                         end
-                        3'b010: begin
+                        RV32I_INSTR_LW: begin
                             result = {data_memory[memory_offset + 3],
                                       data_memory[memory_offset + 2],
                                       data_memory[memory_offset + 1],
                                       data_memory[memory_offset]};
                             expected.mem_byte_en = MEM_BYTE_EN_WORD;
                         end
-                        3'b100: begin
+                        RV32I_INSTR_LBU: begin
                             result = {24'b0, data_memory[memory_offset]};
                             expected.mem_byte_en = MEM_BYTE_EN_BYTE;
                         end
-                        3'b101: begin
+                        RV32I_INSTR_LHU: begin
                             result = {16'b0, data_memory[memory_offset + 1],
                                      data_memory[memory_offset]};
                             expected.mem_byte_en = MEM_BYTE_EN_HALF;
                         end
-                        default: supported = 1'b0;
                     endcase
                     expected.mem_rdata = result;
                 end
@@ -316,10 +404,18 @@ package rv_cpu_tb_pkg;
             if (!supported)
                 return 1'b0;
 
-            if (opcode == 7'b0110111 || opcode == 7'b0010111 ||
-                opcode == 7'b0010011 || opcode == 7'b0110011 ||
-                opcode == 7'b1101111 || opcode == 7'b1100111 ||
-                opcode == 7'b0000011) begin
+            if (decoded_instruction inside {
+                RV32I_INSTR_LUI, RV32I_INSTR_AUIPC,
+                RV32I_INSTR_ADDI, RV32I_INSTR_SLTI, RV32I_INSTR_SLTIU,
+                RV32I_INSTR_XORI, RV32I_INSTR_ORI, RV32I_INSTR_ANDI,
+                RV32I_INSTR_SLLI, RV32I_INSTR_SRLI, RV32I_INSTR_SRAI,
+                RV32I_INSTR_ADD, RV32I_INSTR_SUB, RV32I_INSTR_SLL,
+                RV32I_INSTR_SLT, RV32I_INSTR_SLTU, RV32I_INSTR_XOR,
+                RV32I_INSTR_SRL, RV32I_INSTR_SRA, RV32I_INSTR_OR,
+                RV32I_INSTR_AND, RV32I_INSTR_JAL, RV32I_INSTR_JALR,
+                RV32I_INSTR_LB, RV32I_INSTR_LH, RV32I_INSTR_LW,
+                RV32I_INSTR_LBU, RV32I_INSTR_LHU
+            }) begin
                 expected.rf_write_en = rd != 0;
                 expected.rf_rd = rd;
                 expected.rf_data = result;
@@ -376,29 +472,72 @@ package rv_cpu_tb_pkg;
                                                 string test_name);
             rv_cpu_retire_event retire_event = new();
             t_rv_cpu_expect expected;
+            t_rv32i_instruction decoded_instruction;
             bit supported;
+            decoded_instruction = decode_instruction(instruction);
             seed_illegal_encoding_test(instruction);
             supported = predict_commit(retire_event, expected);
-            if (supported || !illegal_test_state_unchanged()) begin
-                $display("FAIL category=decoder-legality case=%s supported=%0d state_unchanged=%0d",
-                         test_name, supported, illegal_test_state_unchanged());
+            if (decoded_instruction != RV32I_INSTR_ILLEGAL || supported ||
+                !illegal_test_state_unchanged()) begin
+                $display("FAIL category=decoder-legality case=%s decoded=%0d supported=%0d state_unchanged=%0d",
+                         test_name, decoded_instruction, supported,
+                         illegal_test_state_unchanged());
                 return 1'b0;
             end
-            $display("DECODER-LEGALITY PASS case=%s instruction=0x%08x state_unchanged=1",
+            $display("DECODER-LEGALITY PASS case=%s instruction=0x%08x decoded=ILLEGAL state_unchanged=1",
                      test_name, instruction);
+            return 1'b1;
+        endfunction
+
+        function bit check_legal_decode(logic [31:0] instruction,
+                                        t_rv32i_instruction expected_instruction,
+                                        string test_name);
+            t_rv32i_instruction actual_instruction = decode_instruction(instruction);
+            if (actual_instruction != expected_instruction) begin
+                $display("FAIL category=enum-decode case=%s instruction=0x%08x expected=%0d actual=%0d",
+                         test_name, instruction, expected_instruction, actual_instruction);
+                return 1'b0;
+            end
+            $display("ENUM-DECODE PASS case=%s instruction=0x%08x enum=%0d",
+                     test_name, instruction, actual_instruction);
             return 1'b1;
         endfunction
 
         function bit run_illegal_encoding_tests();
             bit passed = 1'b1;
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_BASE, 5'd3, 5'd2, RV_FUNCT3_ADD_SUB, 5'd1, OPCODE_R_OP},
+                RV32I_INSTR_ADD, "add");
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_SUB_SRA, 5'd3, 5'd2, RV_FUNCT3_ADD_SUB, 5'd1, OPCODE_R_OP},
+                RV32I_INSTR_SUB, "sub");
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_BASE, 5'd3, 5'd2, RV_FUNCT3_SRL_SRA, 5'd1, OPCODE_R_OP},
+                RV32I_INSTR_SRL, "srl");
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_SUB_SRA, 5'd3, 5'd2, RV_FUNCT3_SRL_SRA, 5'd1, OPCODE_R_OP},
+                RV32I_INSTR_SRA, "sra");
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_BASE, 5'd4, 5'd2, RV_FUNCT3_SLL, 5'd1, OPCODE_I_OP},
+                RV32I_INSTR_SLLI, "slli");
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_BASE, 5'd4, 5'd2, RV_FUNCT3_SRL_SRA, 5'd1, OPCODE_I_OP},
+                RV32I_INSTR_SRLI, "srli");
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_SUB_SRA, 5'd4, 5'd2, RV_FUNCT3_SRL_SRA, 5'd1, OPCODE_I_OP},
+                RV32I_INSTR_SRAI, "srai");
             passed &= check_unsupported_encoding(
-                {7'b0000001, 5'd3, 5'd2, 3'b000, 5'd1, 7'b0110011}, "m-extension");
+                {RV32I_FUNCT7_M_EXTENSION, 5'd3, 5'd2, RV_FUNCT3_ADD_SUB,
+                 5'd1, OPCODE_R_OP}, "m-extension");
             passed &= check_unsupported_encoding(
-                {7'b0010000, 5'd3, 5'd2, 3'b110, 5'd1, 7'b0110011}, "invalid-r-funct7");
+                {7'b0010000, 5'd3, 5'd2, RV_FUNCT3_OR, 5'd1, OPCODE_R_OP},
+                "invalid-r-funct7");
             passed &= check_unsupported_encoding(
-                {7'b0000001, 5'd4, 5'd2, 3'b001, 5'd1, 7'b0010011}, "invalid-shift-upper");
+                {RV32I_FUNCT7_M_EXTENSION, 5'd4, 5'd2, RV_FUNCT3_SLL,
+                 5'd1, OPCODE_I_OP}, "invalid-shift-upper");
             passed &= check_unsupported_encoding(
-                {12'h004, 5'd2, 3'b001, 5'd1, 7'b1100111}, "invalid-jalr-funct3");
+                {12'h004, 5'd2, RV_FUNCT3_SLL, 5'd1, OPCODE_JALR},
+                "invalid-jalr-funct3");
             reset();
             return passed;
         endfunction

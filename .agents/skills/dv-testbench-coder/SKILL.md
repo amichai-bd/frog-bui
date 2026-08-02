@@ -61,6 +61,9 @@ Read before editing covered paths:
 11. Validate complete legal RV32I encodings, including R-type `funct7`,
     shift-immediate upper bits, and JALR `funct3`; M-extension and reserved
     encodings are unsupported and must not mutate model architectural state.
+12. Keep reference-model decode independent: derive a DV-owned architectural
+    instruction kind from raw instruction bits before executing model behavior;
+    shared ISA constants may be reused, but DUT decoder outputs may not.
 
 ## Conflict Handling
 

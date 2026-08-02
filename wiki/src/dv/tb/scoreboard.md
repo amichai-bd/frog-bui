@@ -15,4 +15,6 @@ expected-versus-actual diagnostic shape used by real failures.
 Focused decoder-legality checks reject an M-extension instruction, a reserved
 R-type `funct7`, a reserved shift-immediate upper encoding, and a nonzero JALR
 `funct3`. Each check also verifies that model PC, all registers, every DMEM
-byte, and the observed-commit count remain unchanged.
+byte, and the observed-commit count remain unchanged. The same focused checks
+compare legal ADD, SUB, SRL, SRA, SLLI, SRLI, and SRAI encodings directly
+against their expected DV-owned full-instruction enum values.
