@@ -83,6 +83,7 @@ CONFIG_REQUIREMENTS = {
         '"label": "cpu-rv32i-smoke"',
         '"label": "cpu-dv-compile"',
         '"required_log_markers"',
+        '"output_root": "workdir/regression"',
     ],
     "cfg/ip.yaml": [
         "version:",
@@ -442,7 +443,7 @@ def _run_command(command: List[str], cwd: Path, timeout: int = 30) -> dict:
         return {
             "command": command,
             "returncode": None,
-            "output": exc.stdout or "command timed out after 30 seconds",
+            "output": exc.stdout or f"command timed out after {timeout} seconds",
             "ok": False,
             "timeout": True,
         }
@@ -986,11 +987,30 @@ def _regression_tests_for_level(manifest: dict, level: str) -> List[dict]:
     return selected
 
 
+def _regression_output_root(manifest: dict) -> Path:
+    reporting = manifest.get("reporting")
+    if not isinstance(reporting, dict):
+        raise ValueError("regression manifest must define a reporting object")
+    configured_root = reporting.get("output_root")
+    if not isinstance(configured_root, str) or not configured_root:
+        raise ValueError("regression reporting.output_root must be a non-empty path")
+
+    relative_root = Path(configured_root)
+    if relative_root.is_absolute():
+        raise ValueError("regression reporting.output_root must be repository-relative")
+    output_root = (REPO_ROOT / relative_root).resolve()
+    workdir_root = (REPO_ROOT / "workdir").resolve()
+    if output_root != workdir_root and workdir_root not in output_root.parents:
+        raise ValueError("regression reporting.output_root must stay under workdir/")
+    return output_root
+
+
 def run_regression(level: str, label: Optional[str] = None,
                    dry_run: bool = False) -> dict:
     try:
         manifest = _load_regression_manifest()
         tests = _regression_tests_for_level(manifest, level)
+        configured_output_root = _regression_output_root(manifest)
     except ValueError as exc:
         return {
             "target": "regression", "level": level, "label": label,
@@ -1015,7 +1035,7 @@ def run_regression(level: str, label: Optional[str] = None,
             }
 
     results = []
-    output_root = REPO_ROOT / "workdir" / "regression" / level
+    output_root = configured_output_root / level
     for test in tests:
         command = [
             sys.executable,
@@ -1068,6 +1088,7 @@ def run_regression(level: str, label: Optional[str] = None,
         "label": label,
         "dry_run": dry_run,
         "manifest": "cfg/ci/dv_regressions.json",
+        "output_root": _repo_relative(configured_output_root),
         "tests": results,
         "ok": ok,
         "result": "planned" if dry_run and ok else ("pass" if ok else "FAIL"),

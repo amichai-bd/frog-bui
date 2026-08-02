@@ -9,21 +9,28 @@ levels, and ordered tests. A test entry contains:
 
 | Field | Contract |
 | --- | --- |
-| `label` | Stable `frog-build` test label, unique in the expanded level. |
+| `label` | Stable regression test label, unique in the expanded level. |
 | `selector` | Human-readable DV or software-image selector. |
 | `builder_action` | Approved builder action invoked by the regression runner. |
 | `args` | Ordered arguments passed to that action. |
-| `runner` | Required runner class. CPU simulation uses `self-hosted`. |
+| `runner` | CI-scheduling metadata reported by the builder; it does not verify runner identity. |
 | `timeout_seconds` | Per-test timeout enforced by the builder. |
 | `required_log_markers` | Output strings required in addition to exit code zero. |
 
-`-regression -level <level>` expands included levels first, executes tests in
-manifest order, and stops at the first failure. Each executed test writes its
-complete output to `workdir/regression/<level>/<label>.log`. These logs are
-ignored generated output and may be uploaded by CI as review artifacts.
+`runtime_budget_seconds` is an overall planning expectation; it is not an
+aggregate runtime timeout. Only each test's `timeout_seconds` is enforced.
 
-`-dry_run` validates and prints the expanded commands without running tests or
-writing logs. `-json` reports the level, label, command, result, and log path.
+`python tools/build/frog_builder.py -regression -level <level>` expands included
+levels first, executes tests in manifest order, and always stops at the first
+failure. Fail-fast is fixed behavior, not a configurable manifest setting.
+Each executed test writes complete output below the consumed
+`reporting.output_root` as `<level>/<label>.log`. The configured root must be a
+repository-relative path under `workdir/`; it is currently
+`workdir/regression`.
+
+`-dry_run` and `-dry-run` validate and print expanded commands without running
+tests or writing logs. `-json` emits the builder's current structured result;
+published summary-field selection remains deferred to Issue #20. `-label`
+selects one exact stable label after level inclusion is expanded.
 An unknown level, label, action, malformed entry, timeout, nonzero command, or
 missing required log marker fails with a nonzero exit status.
-

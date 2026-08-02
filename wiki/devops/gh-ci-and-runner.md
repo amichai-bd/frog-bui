@@ -91,8 +91,13 @@ Hosted CI validates `cfg/ci/dv_regressions.json` through bootstrap config QA
 and dry-runs both expanded levels on every PR.
 The manifest maps the level0 suite to the `required-code` self-hosted rung and
 level1 to nightly, pre-merge-on-request, or manual self-hosted execution. CI and
-agents invoke both through `frog-build -regression -level <level>` and may
-retain `workdir/regression/<level>/*.log` as failure or review artifacts.
+agents invoke both through
+`python tools/build/frog_builder.py -regression -level <level>` and may retain
+`workdir/regression/<level>/*.log` as failure or review artifacts. Manifest runner
+values are CI-scheduling metadata: the local builder reports them but does not
+verify runner identity. Real simulator-backed actions require a self-hosted or
+local environment with ModelSim or Questa available; hosted jobs execute only
+manifest dry-runs.
 
 ## Interfaces And Artifacts
 

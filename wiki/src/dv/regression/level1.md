@@ -2,7 +2,8 @@
 
 Level1 is the broader CPU review-confidence suite. It includes all level0 tests
 and adds the implemented structured-testbench compile and software-image
-integration contract. Its current suite budget is 420 seconds.
+integration contract. Its 420-second suite budget is a planning expectation;
+only the individual manifest timeouts are enforced.
 
 Run it with:
 
@@ -23,7 +24,10 @@ change crosses RTL, DV, and software-image boundaries. It is scheduled,
 pre-merge-on-request, or manual on a registered self-hosted simulator runner;
 it is not a GitHub-hosted PR requirement.
 
+The runner values are CI-scheduling metadata. The builder reports them but does
+not verify runner identity; simulator-backed actions require ModelSim or Questa
+on `PATH` in the selected self-hosted or local environment.
+
 The software-image entry remains the currently implemented builder contract
 check; it does not claim a second RTL simulation. Future issues may add tests
 by extending the manifest without changing existing label meanings.
-

@@ -41,7 +41,9 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     backend, and classify runner needs as hosted or self-hosted.
 9. Drive CPU regression selection from `cfg/ci/dv_regressions.json`; preserve
    stable level and test labels, enforce timeouts and required log markers, and
-   write generated logs only below ignored `workdir/regression/` paths.
+   write generated logs below the manifest-owned output root under `workdir/`.
+   Fail-fast is fixed behavior; overall budgets and runner names are policy
+   metadata, and published summary-field selection is deferred to Issue #20.
 
 ## CI Expectations
 

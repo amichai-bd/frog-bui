@@ -1,8 +1,10 @@
 # CPU Level0 Regression
 
 Level0 is the fast architectural gate for normal CPU RTL, DV, and software
-iteration. It should stay small enough for per-PR execution on a registered
-self-hosted simulator runner, with a current suite budget of 180 seconds.
+iteration. It should stay small enough for per-PR execution on a self-hosted or
+local simulator environment. Its 180-second suite budget is a planning
+expectation; the builder enforces the `cpu-rv32i-smoke` test's 180-second
+per-test timeout.
 
 Run it with:
 
@@ -19,6 +21,9 @@ or the reference-model/retirement contract. Hosted CI validates the manifest;
 the real suite remains `required-code` on a registered self-hosted simulator
 runner because GitHub-hosted runners do not provide ModelSim.
 
+The manifest runner value is scheduling metadata. The builder reports it but
+does not verify runner identity; the selected smoke fails normally if ModelSim
+or Questa is unavailable on `PATH`.
+
 Required evidence is exit status zero plus `TB summary:` and `RESULT: PASS` in
 the per-test log.
-

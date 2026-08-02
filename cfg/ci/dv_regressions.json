@@ -49,8 +49,6 @@
     }
   },
   "reporting": {
-    "output_root": "workdir/regression",
-    "required_summary_fields": ["level", "label", "command", "result", "log"],
-    "fail_fast": true
+    "output_root": "workdir/regression"
   }
 }

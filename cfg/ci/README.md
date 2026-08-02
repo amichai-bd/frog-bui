@@ -16,4 +16,11 @@ under ignored `workdir/` locations or CI artifacts.
 manifest. It owns level purpose, ordered test labels, builder actions, runner
 class, timeouts, and required log markers. Level1 includes level0 so broader
 runs cannot accidentally omit the fast architectural gate. Generated logs are
-written below ignored `workdir/regression/` paths.
+written below the manifest-owned `reporting.output_root`, currently ignored
+`workdir/regression/`.
+
+`runtime_budget_seconds` and each test's `runner` are planning and CI-scheduling
+metadata. The builder enforces only per-test `timeout_seconds`; it reports but
+does not verify runner identity. Fail-fast is fixed Issue #18 behavior rather
+than a configurable manifest field. Published summary-field policy remains
+deferred to Issue #20.

@@ -25,7 +25,10 @@ Later issues extend this directory with simulation, software-image, regression,
 FPGA, statistics, and wiki-generation behavior. See
 `wiki/devops/python-builder.md`.
 
-Use `-regression -level <level> -dry_run` to inspect the expanded manifest
-without running tests. Use `-label <test-label>` for one stable test label and
-`-json` for machine-readable results. Generated logs remain under ignored
-`workdir/regression/` paths.
+Use `python tools/build/frog_builder.py -regression -level <level> -dry_run` or
+the equivalent `-dry-run` spelling to inspect the expanded manifest without
+running tests. Use `-label <test-label>` for one stable test label and `-json`
+for machine-readable results. Generated logs use the manifest's
+`reporting.output_root`, currently ignored `workdir/regression/`. Per-test
+timeouts and required markers are enforced; overall runtime budgets and runner
+names are policy metadata. Execution is always fail-fast for Issue #18.

@@ -103,10 +103,16 @@ Do not add standalone Quartus, simulator, programming, or stats user entrypoints
 
 The CPU regression target reads `cfg/ci/dv_regressions.json`; `-level` is
 required and supports `level0` and `level1`. `-label` selects one stable label
-from the expanded level, `-dry_run` validates commands without executing or
-writing logs, and `-json` emits structured results. Normal execution fails fast
-on timeout, nonzero exit, or a missing required output marker and writes full
-per-test logs below ignored `workdir/regression/<level>/`.
+from the expanded level. Both `-dry_run` and `-dry-run` validate commands
+without executing or writing logs, and `-json` emits structured results. Normal
+execution has fixed fail-fast behavior on timeout, nonzero exit, or a missing
+required output marker. It consumes `reporting.output_root`, currently
+`workdir/regression`, and writes `<level>/<label>.log` below it.
+
+`runtime_budget_seconds` is a planning expectation, not an enforced aggregate
+timeout. Each test's `runner` is CI-scheduling metadata that the builder reports
+without verifying runner identity; simulator-backed actions require ModelSim or
+Questa on `PATH`. Published summary-field selection is deferred to Issue #20.
 
 The `rtl_compile` target always runs a hosted bootstrap static check. It
 validates that `src/rtl/common/macros.svh`, `src/rtl/rv_cpu/rv_pkg.sv`, and the
@@ -207,6 +213,8 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -regression -level level0 -dry_run` | Validates and expands the fast CPU manifest without running tests or writing logs. |
 | `python tools/build/frog_builder.py -regression -level level0` | Runs the real RV32I architectural smoke and records its log on a simulator host. |
 | `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | Reports the level0-inclusive broader suite and exact commands as JSON. |
+| `python tools/build/frog_builder.py -regression -level level1 -label cpu-dv-compile -dry_run` | Selects one exact stable label after level expansion. |
+| `python -m unittest tools.build.test_frog_builder -v` | Proves timeout diagnostics use the configured timeout value. |
 | `python tools/build/frog_builder.py -software_image -selector c-smoke` | Validates the `c-smoke` software selector and writes a generated image manifest under `workdir/`. |
 | `python tools/build/frog_builder.py -software_image -selector c-smoke -dry_run` | Validates the `c-smoke` software selector without writing generated output. |
 | `python tools/build/frog_builder.py -software_image_sim -selector c-smoke` | Validates the DV/SW smoke descriptor and writes a generated stub report under `workdir/`. |
