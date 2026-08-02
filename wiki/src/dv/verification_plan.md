@@ -186,3 +186,18 @@ not change model PC, registers, DMEM, or the observed-commit count.
 
 Every regression report should name the selected level, command, result,
 failing test, and artifact or log path needed for debug.
+
+Issue #18 implements the checked-in `frog.dv_regressions.v1` manifest and the
+builder command `-regression -level level0|level1`. Level0 selects the real
+`cpu-rv32i-smoke` architectural simulation. Level1 includes level0 and adds the
+structured CPU TB simulator compile plus the current `c-smoke` software-image
+integration contract. Stable labels, runtime budgets, runner classes, per-test
+timeouts, and required output markers are owned by the manifest; tests do not
+select their own regression level.
+
+Hosted CI validates the manifest through bootstrap config QA and level0/level1
+dry-runs. Real CPU regressions remain on a registered self-hosted
+ModelSim/Questa runner: level0 is
+`required-code` when that runner exists, while level1 is nightly,
+pre-merge-on-request, or manual. See `regression/level0.md`,
+`regression/level1.md`, and `regression/manifest-format.md`.

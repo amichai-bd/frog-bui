@@ -57,7 +57,7 @@ ip:
       - workdir/build/rv_cpu/rtl.f
     dv_roots:
       - src/dv/rv_cpu
-    regression_manifest_dir: wiki/src/dv/regression
+    regression_manifest_dir: cfg/ci
     software_image_test_dirs:
       - src/sw/runtime
       - src/sw/assets

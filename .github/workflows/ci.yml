@@ -25,6 +25,10 @@ jobs:
           test -s wiki/src/rtl/MAS/module-interface-ledger.md
       - name: Host dependency check
         run: python3 tools/build/frog_builder.py -bootstrap -tag ci
+      - name: Validate CPU regression manifests
+        run: |
+          python3 tools/build/frog_builder.py -regression -level level0 -dry_run
+          python3 tools/build/frog_builder.py -regression -level level1 -dry_run -json
       - name: Install wiki generator dependency
         run: python3 -m pip install -r tools/wiki_creator/requirements.txt
       - name: Wiki generator unit tests

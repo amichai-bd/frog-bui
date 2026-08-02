@@ -61,6 +61,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-dv_compile` | hosted/self-hosted local | Validate the structured CPU TB source contract; with `-simulator`, compile the environment and smoke top using `vlib`/`vlog`. |
 | `-software_image` | hosted | Validate/build a software-image selector. |
 | `-software_image_sim` | hosted | Run a DV/SW smoke selector through the builder-owned simulation entrypoint. |
+| `-regression -level level0|level1` | self-hosted | Expand the checked-in CPU manifest, run selected labels with per-test timeouts, and collect logs. |
 | `-wiki_generation` | hosted | Validate or generate the static wiki site from approved checked-in Markdown; requires Python 3.9+ and the pinned dependency in `tools/wiki_creator/requirements.txt`. |
 | `-list_targets` | hosted | List implemented and planned target families. |
 
@@ -87,7 +88,7 @@ families:
 | `dv_compile` | DV compile | planned | self-hosted later |
 | `software_image` | software image | implemented bootstrap selector check | hosted |
 | `software_image_sim` | software-image simulation test | implemented bootstrap wiring check | hosted |
-| `regression` | regression suite | planned | self-hosted later |
+| `regression` | regression suite | implemented for CPU level0/level1 | self-hosted |
 | `isa_coverage_report` | ISA/coverage report | planned | hosted later |
 | `quartus_synth` | Quartus synthesis | planned | self-hosted later |
 | `quartus_full_compile` | Quartus full compile | planned | self-hosted later |
@@ -99,6 +100,13 @@ families:
 Later issues may change a planned target to implemented only through
 `tools/build/`, `cfg/bin/frog-build`, and the relevant checked-in `cfg/` inputs.
 Do not add standalone Quartus, simulator, programming, or stats user entrypoints.
+
+The CPU regression target reads `cfg/ci/dv_regressions.json`; `-level` is
+required and supports `level0` and `level1`. `-label` selects one stable label
+from the expanded level, `-dry_run` validates commands without executing or
+writing logs, and `-json` emits structured results. Normal execution fails fast
+on timeout, nonzero exit, or a missing required output marker and writes full
+per-test logs below ignored `workdir/regression/<level>/`.
 
 The `rtl_compile` target always runs a hosted bootstrap static check. It
 validates that `src/rtl/common/macros.svh`, `src/rtl/rv_cpu/rv_pkg.sv`, and the
@@ -196,6 +204,9 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -rtl_compile -simulator` | Runs the static check and attempts the local `vlib`/`vlog` smoke compile. |
 | `python tools/build/frog_builder.py -dv_compile` | Runs hosted-safe structured CPU TB source and component checks. |
 | `python tools/build/frog_builder.py -dv_compile -simulator` | Compiles the structured CPU TB when local `vlib`/`vlog` are available. |
+| `python tools/build/frog_builder.py -regression -level level0 -dry_run` | Validates and expands the fast CPU manifest without running tests or writing logs. |
+| `python tools/build/frog_builder.py -regression -level level0` | Runs the real RV32I architectural smoke and records its log on a simulator host. |
+| `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | Reports the level0-inclusive broader suite and exact commands as JSON. |
 | `python tools/build/frog_builder.py -software_image -selector c-smoke` | Validates the `c-smoke` software selector and writes a generated image manifest under `workdir/`. |
 | `python tools/build/frog_builder.py -software_image -selector c-smoke -dry_run` | Validates the `c-smoke` software selector without writing generated output. |
 | `python tools/build/frog_builder.py -software_image_sim -selector c-smoke` | Validates the DV/SW smoke descriptor and writes a generated stub report under `workdir/`. |

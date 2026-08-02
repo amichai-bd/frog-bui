@@ -1,14 +1,56 @@
 {
-  "schema": "frog.dv_regressions.v0",
+  "schema": "frog.dv_regressions.v1",
   "levels": {
-    "level0": [
-      {
-        "selector": "rv32i-smoke",
-        "builder_action": "-rv32i_smoke",
-        "runner": "self-hosted"
-      }
-    ],
-    "level1": [],
-    "level2": []
+    "level0": {
+      "purpose": "Fast CPU architectural gate for normal RTL, DV, and software iteration.",
+      "runtime_budget_seconds": 180,
+      "ci_policy": "required-code on a registered self-hosted simulator runner",
+      "tests": [
+        {
+          "label": "cpu-rv32i-smoke",
+          "selector": "rv32i-smoke",
+          "builder_action": "-rv32i_smoke",
+          "args": [],
+          "runner": "self-hosted",
+          "timeout_seconds": 180,
+          "required_log_markers": ["TB summary:", "RESULT: PASS"]
+        }
+      ]
+    },
+    "level1": {
+      "purpose": "Broader CPU review confidence including level0 and implemented integration contracts.",
+      "runtime_budget_seconds": 420,
+      "ci_policy": "nightly, pre-merge on request, or manual on a self-hosted simulator runner",
+      "includes": ["level0"],
+      "tests": [
+        {
+          "label": "cpu-dv-compile",
+          "selector": "structured-cpu-tb",
+          "builder_action": "-dv_compile",
+          "args": ["-simulator"],
+          "runner": "self-hosted",
+          "timeout_seconds": 120,
+          "required_log_markers": ["FROG DV compile", "RESULT: pass"]
+        },
+        {
+          "label": "cpu-software-image-contract",
+          "selector": "c-smoke",
+          "builder_action": "-software_image_sim",
+          "args": ["-selector", "c-smoke"],
+          "runner": "self-hosted",
+          "timeout_seconds": 120,
+          "required_log_markers": ["FROG software image simulation", "RESULT: pass"]
+        }
+      ]
+    },
+    "level2": {
+      "status": "reserved",
+      "tests": []
+    }
+  },
+  "reporting": {
+    "output_root": "workdir/regression",
+    "required_summary_fields": ["level", "label", "command", "result", "log"],
+    "fail_fast": true
   }
 }

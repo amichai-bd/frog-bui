@@ -19,7 +19,13 @@ issue #6 bootstrap slice implements hosted-safe targets only:
 - `-dv_compile` - validate the structured CPU testbench; add `-simulator` for ModelSim compilation.
 - `-software_image -selector c-smoke` - validate the first software-image selector.
 - `-software_image_sim -selector c-smoke` - validate the first DV/SW smoke selector.
+- `-regression -level level0|level1` - run checked-in CPU regression labels and collect logs.
 
 Later issues extend this directory with simulation, software-image, regression,
 FPGA, statistics, and wiki-generation behavior. See
 `wiki/devops/python-builder.md`.
+
+Use `-regression -level <level> -dry_run` to inspect the expanded manifest
+without running tests. Use `-label <test-label>` for one stable test label and
+`-json` for machine-readable results. Generated logs remain under ignored
+`workdir/regression/` paths.

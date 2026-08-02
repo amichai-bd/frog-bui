@@ -87,6 +87,13 @@ Rules that follow from this matrix:
   runner; until one exists they are documented as manual/scheduled rather than
   blocking hosted PRs.
 
+Hosted CI validates `cfg/ci/dv_regressions.json` through bootstrap config QA
+and dry-runs both expanded levels on every PR.
+The manifest maps the level0 suite to the `required-code` self-hosted rung and
+level1 to nightly, pre-merge-on-request, or manual self-hosted execution. CI and
+agents invoke both through `frog-build -regression -level <level>` and may
+retain `workdir/regression/<level>/*.log` as failure or review artifacts.
+
 ## Interfaces And Artifacts
 
 | Path or signal | Role |
