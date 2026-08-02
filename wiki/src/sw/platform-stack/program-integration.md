@@ -19,4 +19,4 @@ Purpose: define how named software programs connect to builder and DV flows.
 
 `c-smoke` writes `frog_smoke_signature = 0x46524f47` in DMEM. The Issue #19
 handoff supplies consumable IMEM/DMEM MIF files; executing that C image in CPU
-simulation remains the dependent DV integration step.
+simulation remains the dependent DV integration step owned by Issue #28.

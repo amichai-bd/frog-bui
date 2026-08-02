@@ -39,6 +39,8 @@ SECTIONS
     .vga_text (NOLOAD) : ALIGN(4) { *(.vga_text*) } > VGA_TEXT
     .vga_font (NOLOAD) : ALIGN(4) { *(.vga_font*) } > VGA_FONT
 
+    __stack_size = 0x1000;
     __stack_top = ORIGIN(DMEM) + LENGTH(DMEM);
-    ASSERT(__bss_end <= __stack_top, "DMEM overflow")
+    __stack_bottom = __stack_top - __stack_size;
+    ASSERT(__bss_end <= __stack_bottom, "DMEM data/BSS overlaps reserved stack")
 }

@@ -44,6 +44,9 @@ Read before editing covered paths:
    IMEM MIF, DMEM MIF, and the generated image manifest. Optional debug tools
    must not invalidate otherwise usable image outputs; if `nm` is blocked,
    record the diagnostic and fall back to `objdump -t`.
+7. Compile stable named objects and remove declared prior outputs before a
+   rebuild so required artifacts are deterministic and a failed build cannot
+   leave a stale successful manifest.
 
 ## Conflict Handling
 

@@ -18,7 +18,8 @@ Purpose: define generated software-image artifact contracts.
 | Output root | Builder writes only below `workdir/build/software_images/<selector>/`. |
 | Required outputs | ELF, map, size, symbols, disassembly, BIN, Intel HEX, IMEM BIN/MIF, DMEM BIN/MIF, and generated image manifest. |
 | Debug fallback | `nm -n` normally writes symbols. If unavailable or host-blocked, `objdump -t` supplies the symbols sidecar with a diagnostic note; required images remain valid. |
-| Reproducibility | The generated manifest records paths, byte sizes, and SHA-256 digests. Generated artifacts are ignored output, never committed source. |
+| Reproducibility | Sources compile to stable named objects before linking. The manifest records input/output hashes, toolchain/flags, ISA/ABI, entry address, region/section layout, memory outputs, diagnostics, and success status. Generated artifacts are ignored output. |
+| Failure policy | A rebuild removes prior declared outputs before validation/build; missing inputs, unresolved symbols, region overflow, or required conversion failure returns nonzero and cannot leave a stale success manifest. |
 
 `-dry_run` is hosted-safe and validates the plan without a toolchain. A real
 build requires a complete `riscv64-unknown-elf-*` or

@@ -20,7 +20,12 @@ class SoftwareImageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             manifest = root / "source.json"
-            manifest.write_text(json.dumps({"selector": "c-smoke"}), encoding="utf-8")
+            (root / "frog.ld").write_text("linker", encoding="utf-8")
+            (root / "memory.yaml").write_text("regions: []", encoding="utf-8")
+            manifest.write_text(json.dumps({
+                "selector": "c-smoke", "sources": [],
+                "linker_script": "frog.ld", "memory_map": "memory.yaml",
+            }), encoding="utf-8")
             with mock.patch.object(software_image, "find_toolchain", return_value=None):
                 result = software_image.build(root, manifest, root / "workdir")
         self.assertFalse(result["ok"])
@@ -35,6 +40,8 @@ class SoftwareImageTests(unittest.TestCase):
             manifest.write_text(json.dumps({
                 "selector": "c-smoke",
                 "entry": "_start",
+                "architecture": "rv32i",
+                "abi": "ilp32",
                 "sources": ["crt0.S", "runtime.c", "c_smoke.c"],
                 "linker_script": "frog.ld",
                 "memory_map": "memory_map.yaml",
@@ -52,18 +59,35 @@ class SoftwareImageTests(unittest.TestCase):
                      "objcopy": "objcopy", "objdump": "objdump",
                      "size": "size", "nm": "nm"}
 
-            def fake_run(command, _cwd, timeout=120):
+            def fake_run(command, command_cwd, timeout=120):
                 del timeout
+                if command == ["gcc", "--version"]:
+                    return {"command": command, "ok": True, "returncode": 0,
+                            "output": "fake gcc 1.0\n"}
                 if command[0] == "gcc":
-                    Path(command[command.index("-o") + 1]).write_bytes(b"ELF")
-                    map_arg = next(item for item in command if item.startswith("-Wl,-Map="))
-                    Path(map_arg.split("=", 1)[1]).write_text("map\n", encoding="utf-8")
+                    output_path = Path(command[command.index("-o") + 1])
+                    if not output_path.is_absolute():
+                        output_path = command_cwd / output_path
+                    output_path.write_bytes(b"ELF")
+                    map_args = [item for item in command if item.startswith("-Wl,-Map=")]
+                    if map_args:
+                        Path(map_args[0].split("=", 1)[1]).write_text("map\n", encoding="utf-8")
                 elif command[0] == "objcopy":
                     Path(command[-1]).write_bytes(bytes.fromhex("13010000"))
                 elif command[0] == "nm":
                     return {"command": command, "ok": False, "returncode": 1,
                             "output": "blocked"}
-                output_text = "symbol table\n" if command[:2] == ["objdump", "-t"] else "ok\n"
+                if command[:3] == ["objdump", "-f", "-h"]:
+                    output_text = (
+                        "start address 0x00000000\n"
+                        "  0 .text 00000004 00000000 00000000 00001000 2**2\n"
+                        "  1 .data 00000004 10000000 10000000 00002000 2**2\n"
+                        "  2 .bss 00000000 10000004 10000004 00002004 2**2\n"
+                    )
+                elif command[:2] == ["objdump", "-t"]:
+                    output_text = "symbol table\n"
+                else:
+                    output_text = "ok\n"
                 return {"command": command, "ok": True, "returncode": 0,
                         "output": output_text}
 
@@ -76,6 +100,130 @@ class SoftwareImageTests(unittest.TestCase):
             self.assertTrue((output / "c-smoke.imem.mif").exists())
             self.assertTrue((output / "c-smoke.dmem.mif").exists())
             self.assertTrue((output / "c-smoke.image.json").exists())
+
+    def test_missing_source_removes_stale_success_manifest(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "frog.ld").write_text("linker", encoding="utf-8")
+            (root / "memory.yaml").write_text("regions: []", encoding="utf-8")
+            manifest = root / "source.json"
+            manifest.write_text(json.dumps({
+                "selector": "bad", "sources": ["missing.c"],
+                "linker_script": "frog.ld", "memory_map": "memory.yaml",
+            }), encoding="utf-8")
+            output = root / "workdir" / "bad"
+            output.mkdir(parents=True)
+            stale_manifest = output / "bad.image.json"
+            stale_manifest.write_text('{"status":"success"}\n', encoding="utf-8")
+            result = software_image.build(root, manifest, output)
+            self.assertFalse(result["ok"])
+            self.assertIn("missing.c", result["reason"])
+            self.assertFalse(stale_manifest.exists())
+
+    def test_required_artifact_failure_does_not_write_manifest(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for source in ("crt0.S", "program.c", "frog.ld", "memory.yaml"):
+                (root / source).write_text("source", encoding="utf-8")
+            manifest = root / "source.json"
+            manifest.write_text(json.dumps({
+                "selector": "bad-artifact", "entry": "_start",
+                "architecture": "rv32i", "abi": "ilp32",
+                "sources": ["crt0.S", "program.c"],
+                "linker_script": "frog.ld", "memory_map": "memory.yaml",
+                "memory_regions": {"imem": {}, "dmem": {}},
+            }), encoding="utf-8")
+            output = root / "workdir" / "bad-artifact"
+            tools = {"prefix": "riscv64-unknown-elf-", "gcc": "gcc",
+                     "objcopy": "objcopy", "objdump": "objdump",
+                     "size": "size", "nm": "nm"}
+
+            def fail_objcopy(command, command_cwd, timeout=120):
+                del timeout
+                if command[0] == "gcc":
+                    output_path = Path(command[command.index("-o") + 1])
+                    if not output_path.is_absolute():
+                        output_path = command_cwd / output_path
+                    output_path.write_bytes(b"ELF")
+                    for item in command:
+                        if item.startswith("-Wl,-Map="):
+                            Path(item.split("=", 1)[1]).write_text("map\n", encoding="utf-8")
+                    return {"command": command, "ok": True, "returncode": 0,
+                            "output": ""}
+                return {"command": command, "ok": False, "returncode": 7,
+                        "output": "forced objcopy failure"}
+
+            with mock.patch.object(software_image, "find_toolchain", return_value=tools), \
+                    mock.patch.object(software_image, "run", side_effect=fail_objcopy):
+                result = software_image.build(root, manifest, output)
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["reason"], "required artifact command failed")
+            self.assertIn("forced objcopy failure", result["commands"][-1]["output"])
+            self.assertFalse((output / "bad-artifact.image.json").exists())
+
+
+@unittest.skipUnless(software_image.find_toolchain(), "RISC-V toolchain not on PATH")
+class SoftwareImageToolchainNegativeTests(unittest.TestCase):
+    def _fixture(self, program_name, program_text):
+        temporary = tempfile.TemporaryDirectory()
+        root = Path(temporary.name)
+        (root / "crt0.S").write_text(
+            '.section .text.start,"ax"\n.global _start\n_start:\n call main\n1: j 1b\n',
+            encoding="utf-8",
+        )
+        (root / program_name).write_text(program_text, encoding="utf-8")
+        (root / "frog.ld").write_text(
+            "OUTPUT_ARCH(riscv)\nENTRY(_start)\n"
+            "MEMORY {\n IMEM (rx) : ORIGIN = 0, LENGTH = 0x10000\n"
+            " DMEM (rw) : ORIGIN = 0x10000000, LENGTH = 0x10000\n}\n"
+            "SECTIONS {\n .text : { *(.text*) } > IMEM\n"
+            " .data : { *(.data*) } > DMEM\n .bss : { *(.bss*) } > DMEM\n}\n",
+            encoding="utf-8",
+        )
+        (root / "memory.yaml").write_text(
+            "regions:\n  - name: imem\n    base: 0x0\n    size: 0x10000\n"
+            "  - name: dmem\n    base: 0x10000000\n    size: 0x10000\n",
+            encoding="utf-8",
+        )
+        manifest = root / "source.json"
+        manifest.write_text(json.dumps({
+            "selector": "negative", "entry": "_start", "architecture": "rv32i",
+            "abi": "ilp32", "sources": ["crt0.S", program_name],
+            "linker_script": "frog.ld", "memory_map": "memory.yaml",
+            "memory_regions": {"imem": {"section": ".text"},
+                               "dmem": {"section": ".data"}},
+        }), encoding="utf-8")
+        return temporary, root, manifest
+
+    def _assert_link_failure(self, program_name, program_text, expected):
+        temporary, root, manifest = self._fixture(program_name, program_text)
+        try:
+            output = root / "workdir" / "negative"
+            result = software_image.build(root, manifest, output)
+            self.assertFalse(result["ok"])
+            combined_output = "\n".join(item.get("output", "") for item in result["commands"])
+            self.assertIn(expected, combined_output)
+            self.assertFalse((output / "negative.image.json").exists())
+        finally:
+            temporary.cleanup()
+
+    def test_unresolved_symbol_fails_without_manifest(self):
+        self._assert_link_failure(
+            "program.c", "extern void missing_symbol(void); int main(void){missing_symbol();return 0;}",
+            "undefined reference to `missing_symbol'",
+        )
+
+    def test_imem_overflow_fails_without_manifest(self):
+        self._assert_link_failure(
+            "overflow.S", '.section .text.payload,"ax"\n.space 70000\n.global main\nmain: ret\n',
+            "will not fit in region `IMEM'",
+        )
+
+    def test_dmem_overflow_fails_without_manifest(self):
+        self._assert_link_failure(
+            "overflow.S", '.section .data.payload,"aw"\n.space 70000\n.section .text\n.global main\nmain: ret\n',
+            "region `DMEM' overflowed",
+        )
 
 
 if __name__ == "__main__":

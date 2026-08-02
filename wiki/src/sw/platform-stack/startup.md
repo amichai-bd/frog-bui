@@ -14,7 +14,7 @@ Purpose: define reset-entry software behavior.
 | Area | Contract |
 | --- | --- |
 | Reset entry | `_start` in `src/sw/crt0.S` is the reset entry and hands off to `main`. |
-| Stack top | `__stack_top` comes from the linker script at the top of DMEM. |
+| Stack | `__stack_top` initializes `sp`; the linker reserves 4 KiB down to `__stack_bottom`. |
 | Data/BSS | DMEM images preload `.data`; startup clears the word-aligned range `__bss_start` through `__bss_end` before calling `main`. |
 | Return | A returning `main` enters a deterministic infinite halt loop. |
 

@@ -689,14 +689,26 @@ def run_software_image(selector: str, dry_run: bool = False) -> dict:
     build_report = {
         "ok": ok,
         "compiler": "not-run",
-        "reason": "dry-run validated selector, inputs, and artifact plan",
+        "reason": (
+            "dry-run validated selector, inputs, and artifact plan"
+            if ok else "required software-image input validation failed"
+        ),
         "commands": [],
         "written": [],
     }
-    if ok and not dry_run:
+    if not dry_run:
         build_report = software_image.build(
             REPO_ROOT, REPO_ROOT / selected["manifest"], output_dir
         )
+        if not ok:
+            software_image.clear_declared_outputs(output_dir, selector)
+            build_report["ok"] = False
+            if build_report["reason"] == "software image built":
+                failed_paths = [check["path"] for check in checks if not check["ok"]]
+                build_report["reason"] = (
+                    "required software-image input validation failed: "
+                    + ", ".join(failed_paths)
+                )
 
     return {
         "target": "software_image",
@@ -1333,7 +1345,12 @@ def _render_software_image_text(report: dict) -> str:
     lines.append("reason: " + report["reason"])
     for command in report.get("commands", []):
         if not command.get("ok", False):
-            lines.append("failed command: " + " ".join(command.get("command", [])))
+            command_text = " ".join(command.get("command", []))
+            lines.append(
+                "failed command: " + command_text
+                if command_text
+                else "optional tool diagnostic:"
+            )
             for output_line in command.get("output", "").strip().splitlines()[-12:]:
                 lines.append("  " + output_line)
     if report["dry_run"]:
