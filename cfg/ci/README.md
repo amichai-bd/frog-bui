@@ -22,5 +22,10 @@ written below the manifest-owned `reporting.output_root`, currently ignored
 `runtime_budget_seconds` and each test's `runner` are planning and CI-scheduling
 metadata. The builder enforces only per-test `timeout_seconds`; it reports but
 does not verify runner identity. Fail-fast is fixed Issue #18 behavior rather
-than a configurable manifest field. Published summary-field policy remains
-deferred to Issue #20.
+than a configurable manifest field.
+
+`stats_collection.json` is the Issue #20 `frog.ci_stats_config.v1` publication
+contract. It maps builder JSON reports to stable compile/test/regression labels,
+runner ownership, execution mode, report/log paths, and triage notes. The
+builder writes normalized JSON and Markdown below `workdir/reports/ci-stats/`;
+hosted CI retains them as `ci-stats-<run-id>` for 14 days.

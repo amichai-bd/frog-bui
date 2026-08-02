@@ -68,6 +68,7 @@ Gating levels:
 | Level0 regression | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Per-PR regression once the simulator runner exists. |
 | Level1 regression | DV | `runner:self-hosted` | scheduled, hardware-licensed-only | Broader nightly/pre-merge regression. |
 | Level2 regression | DV | `runner:self-hosted` | scheduled, hardware-licensed-only | Full regression; scheduled or manual. |
+| CI statistics | Tools | `runner:hosted` | required-pr | Normalizes available builder reports; hosted regression inputs remain dry-run contracts. |
 | Quartus synthesis | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Builder-owned analysis/synthesis on a licensed Quartus host. |
 | Full FPGA compile | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Produces the SOF from the pin-assigned board project. |
 | MIF reload | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Software-image refresh through the declared reload path. |
@@ -110,10 +111,28 @@ manifest dry-runs.
 | `tools/ci_check/` | Bootstrap and policy checks called by the builder. |
 | `workdir/` | Ignored local generated output root. |
 | CI artifacts | Retained logs/reports when a workflow needs reviewer-visible output. |
+| `cfg/ci/stats_collection.json` | Statistics input, runner, mode, retention, and triage contract. |
+| `workdir/reports/ci-stats/` | Generated `ci-stats.json` and `ci-stats.md` staging directory. |
 
 Generated logs, MIFs, SOFs, simulator databases, Quartus output directories, and
 builder scratch files are not source. CI may retain them as artifacts when they
 help review a failure or result.
+
+## Early Statistics Job Contract
+
+| Statistics label | Builder command | Owning runner / requirement | Expected report or log |
+| --- | --- | --- | --- |
+| `hosted-bootstrap` | `python tools/build/frog_builder.py -bootstrap -tag ci -json` | hosted / required | `workdir/reports/ci-input/bootstrap.json` |
+| `cpu-level0-regression-contract` | `python tools/build/frog_builder.py -regression -level level0 -dry_run -json` | self-hosted simulation, produced as hosted dry-run / required contract | input JSON; real logs at `workdir/regression/level0/*.log` |
+| `cpu-level1-regression-contract` | `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | self-hosted simulation, produced as hosted dry-run / required contract | input JSON; real logs at `workdir/regression/level1/*.log` |
+| `c-smoke-software-image` | `python tools/build/frog_builder.py -software_image -selector c-smoke -json` | hosted / required | input JSON and `workdir/build/software_images/c-smoke/` |
+| `wiki-generation` | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site -json` | hosted / required | input JSON and generated wiki tree |
+
+The workflow job is `bootstrap`. Its final `Collect CI statistics` step writes
+the two files uploaded as `ci-stats-<run-id>`. Exact input paths and actionable
+failure-triage notes are configuration-owned in
+`cfg/ci/stats_collection.json`, so this table and the collector cannot silently
+assign different runner or log contracts.
 
 ## Behavior
 
@@ -135,6 +154,14 @@ help review a failure or result.
 - Successful CI runs upload the generated `workdir/wiki_site` tree as a
   `wiki-site-<run-id>` review artifact retained for seven days. This provides a
   downloadable PR preview without committing generated output.
+- Every hosted run attempts statistics collection with `if: always()` and
+  uploads `ci-stats-<run-id>` for 14 days. The artifact contains JSON and
+  Markdown summaries with compile/test/regression counts, runner ownership,
+  report/log paths, and failure-triage notes. Missing required inputs are
+  reported as failures rather than silently omitted.
+- Level0/Level1 entries produced on hosted CI use `dry-run-contract` mode and
+  retain nested test status `planned`. Only a self-hosted/local report from a
+  real simulator run may describe those tests as executed passes or failures.
 - Hosted checks must fail with deterministic command output and actionable
   remediation.
 - Required-later tools may be reported as optional in hosted bootstrap checks.
@@ -153,3 +180,5 @@ help review a failure or result.
 | `python tools/build/frog_builder.py -wiki_generation -dry_run -json` | Approved inputs, internal links/assets, navigation, rendering, and output IDs validate without writing output. |
 | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` | Hosted-safe generated wiki artifact is written under ignored `workdir/`. |
 | `python tools/build/frog_builder.py -list_targets` | Lists implemented hosted targets and planned later targets. |
+| `python tools/build/frog_builder.py -stats_collection -dry_run` | Validates the statistics artifact contract without report inputs or output. |
+| `python tools/build/frog_builder.py -stats_collection` | Produces the JSON/Markdown CI statistics staging artifact. |

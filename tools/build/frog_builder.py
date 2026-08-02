@@ -26,6 +26,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from tools.ci_check import host_check  # noqa: E402
 from tools.build import software_image  # noqa: E402
+from tools.stats import ci_stats  # noqa: E402
 
 
 def _repo_relative(path: Path) -> str:
@@ -70,8 +71,8 @@ TARGETS = [
            "Reload generated MIF content through builder-owned FPGA flow."),
     Target("safe_program", "fpga", "self-hosted-later", "planned",
            "Program a board only through checked builder safeguards."),
-    Target("stats_collection", "stats", "hosted-later", "planned",
-           "Collect size, coverage, and implementation statistics."),
+    Target("stats_collection", "stats", "hosted", "implemented",
+           "Collect builder and regression results into CI statistics artifacts."),
     Target("wiki_generation", "wiki", "hosted", "implemented",
            "Run wiki generation and consistency checks."),
 ]
@@ -85,6 +86,14 @@ CONFIG_REQUIREMENTS = {
         '"label": "cpu-dv-compile"',
         '"required_log_markers"',
         '"output_root": "workdir/regression"',
+    ],
+    "cfg/ci/stats_collection.json": [
+        '"schema": "frog.ci_stats_config.v1"',
+        '"output_root": "workdir/reports/ci-stats"',
+        '"retention_days": 14',
+        '"category": "regression"',
+        '"runner": "self-hosted"',
+        '"mode": "dry-run-contract"',
     ],
     "cfg/ip.yaml": [
         "version:",
@@ -1298,6 +1307,34 @@ def _render_regression_text(report: dict) -> str:
     return "\n".join(lines)
 
 
+def _render_stats_text(report: dict) -> str:
+    lines = ["FROG CI statistics"]
+    for item in report.get("reports", []):
+        lines.append(
+            f"  - {item['label']}: {item['status']} "
+            f"[category={item['category']}, runner={item['runner']}, mode={item['mode']}]"
+        )
+        lines.append(f"    report: {item['report_path']}")
+        if not item["ok"]:
+            lines.append(f"    diagnostic: {item['diagnostic']}")
+            lines.append(f"    triage: {item['failure_triage']}")
+    summary = report.get("summary", {})
+    if summary:
+        lines.append(
+            "summary: "
+            f"reports={summary['reports_total']} pass={summary['reports_passed']} "
+            f"fail={summary['reports_failed']} missing={summary['reports_missing']} "
+            f"planned={summary['reports_planned']} tests={summary['tests_total']}"
+        )
+    if report.get("written"):
+        lines.append("written:")
+        lines.extend(f"  - {path}" for path in report["written"])
+    elif report.get("dry_run"):
+        lines.append("dry-run: report contract validated; no files written")
+    lines.append("RESULT: " + ("pass" if report.get("ok") else "FAIL"))
+    return "\n".join(lines)
+
+
 def _render_rtl_compile_text(report: dict) -> str:
     lines = ["FROG RTL compile target (bootstrap mode)"]
     for check in report["checks"]:
@@ -1482,6 +1519,7 @@ def _usage() -> str:
         "  -regression      run manifest-selected CPU tests with -level level0|level1\n"
         "  -software_image  validate/build a software image selector\n"
         "  -software_image_sim run the first DV/SW smoke selector\n"
+        "  -stats_collection collect builder JSON reports into CI statistics\n"
         "  -wiki_generation generate the static wiki site\n"
         "  -list_targets    list implemented and planned builder targets\n"
         "\n"
@@ -1593,6 +1631,32 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             print(_render_software_image_sim_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-stats_collection", "--stats-collection"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        config_value = _value_after_flag(rest, "-config", "--config")
+        output_value = _value_after_flag(rest, "-output", "--output")
+        config_path = REPO_ROOT / (config_value or "cfg/ci/stats_collection.json")
+        output_path = Path(output_value) if output_value else None
+        try:
+            report = ci_stats.collect(
+                REPO_ROOT, config_path, output_override=output_path, dry_run=dry_run
+            )
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            report = {
+                "target": "stats_collection", "ok": False,
+                "dry_run": dry_run, "reports": [], "written": [],
+                "error": str(exc),
+            }
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            if report.get("error"):
+                print("FROG CI statistics\nerror: " + report["error"] + "\nRESULT: FAIL")
+            else:
+                print(_render_stats_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-wiki_generation", "--wiki-generation"):

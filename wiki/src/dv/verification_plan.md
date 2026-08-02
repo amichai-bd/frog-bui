@@ -199,7 +199,8 @@ Overall `runtime_budget_seconds` and per-test `runner` values are planning and
 CI-scheduling metadata. The builder reports runner requirements without
 verifying runner identity and enforces only each `timeout_seconds` value. It
 consumes `reporting.output_root` for generated logs and uses fixed fail-fast
-execution. Published summary-field selection remains deferred to Issue #20.
+execution. Issue #20 publishes normalized pass/fail/planned counts and paths
+through `cfg/ci/stats_collection.json`; hosted dry-runs remain visibly planned.
 
 Hosted CI validates the manifest through bootstrap config QA and level0/level1
 dry-runs. Real CPU regressions remain on a registered self-hosted

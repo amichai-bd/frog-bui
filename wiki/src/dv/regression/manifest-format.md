@@ -29,8 +29,9 @@ repository-relative path under `workdir/`; it is currently
 `workdir/regression`.
 
 `-dry_run` and `-dry-run` validate and print expanded commands without running
-tests or writing logs. `-json` emits the builder's current structured result;
-published summary-field selection remains deferred to Issue #20. `-label`
-selects one exact stable label after level inclusion is expanded.
+tests or writing logs. `-json` emits the builder's structured result. Issue #20
+normalizes that report through `cfg/ci/stats_collection.json`; dry-run tests
+remain `planned` rather than executed passes. `-label` selects one exact stable
+label after level inclusion is expanded.
 An unknown level, label, action, malformed entry, timeout, nonzero command, or
 missing required log marker fails with a nonzero exit status.

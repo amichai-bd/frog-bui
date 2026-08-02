@@ -71,6 +71,7 @@ ip:
         - rtl_compile
         - software_image
         - software_image_sim
+        - stats_collection
       self_hosted_later:
         - dv_compile
         - quartus_synth
@@ -88,6 +89,7 @@ ci_selectors:
       - rtl_compile
       - software_image
       - software_image_sim
+      - stats_collection
   self_hosted_later:
     runner_label: runner:self-hosted
     targets:
