@@ -51,8 +51,8 @@ TARGETS = [
            "Run bootstrap RTL package and macro static checks."),
     Target("rv32i_smoke", "dv-smoke", "self-hosted", "implemented",
            "Run directed RV32I arith/branch/jump/load-store smoke via ModelSim."),
-    Target("dv_compile", "dv-compile", "self-hosted-later", "planned",
-           "Compile DV environments and testbench packages."),
+    Target("dv_compile", "dv-compile", "self-hosted", "implemented",
+           "Validate the structured CPU TB; optionally compile it with ModelSim."),
     Target("software_image", "software-image", "hosted", "implemented",
            "Validate the bootstrap software-image selector and emit a manifest."),
     Target("software_image_sim", "software-image-sim", "hosted", "implemented",
@@ -751,6 +751,9 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
     """Run the committed directed RV32I smoke through ModelSim when available."""
     smoke_dir = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke" / "rv32i"
     gen_program = smoke_dir / "gen_program.py"
+    tb_root = REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb"
+    tb_if_path = tb_root / "rv_cpu_tb_if.sv"
+    tb_pkg_path = tb_root / "rv_cpu_tb_pkg.sv"
     tb_path = smoke_dir / "tb_rv32i_smoke.sv"
     descriptor = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke" / "rv32i-smoke.dv.json"
 
@@ -760,8 +763,25 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
             ['"arith"', '"branch"', '"jump"', '"load_store"', "program.hex"],
         ),
         _check_file_markers(
+            _repo_relative(tb_if_path),
+            ["interface rv_cpu_tb_if", "retire_Q104H", "load_use_hazard_Q102H"],
+        ),
+        _check_file_markers(
+            _repo_relative(tb_pkg_path),
+            [
+                "class rv_cpu_env",
+                "class rv_cpu_agent",
+                "class rv_cpu_bfm",
+                "class rv_cpu_driver",
+                "class rv_cpu_monitor",
+                "class rv_cpu_scoreboard",
+                "class rv_cpu_retirement_tracker",
+                "class rv_cpu_reference_model_hook",
+            ],
+        ),
+        _check_file_markers(
             _repo_relative(tb_path),
-            ["module tb_rv32i_smoke", "category=", "RESULT: PASS", "load_use"],
+            ["module tb_rv32i_smoke", "rv_cpu_tb_config", "rv_cpu_env", "env.run()"],
         ),
         _check_file_markers(
             _repo_relative(descriptor),
@@ -840,7 +860,11 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
         "rv_memory_subsystem.sv",
     ]
     rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
-    vlog_files = [str(rtl_cpu / name) for name in cpu_sources] + [str(tb_path)]
+    vlog_files = [str(rtl_cpu / name) for name in cpu_sources] + [
+        str(tb_if_path),
+        str(tb_pkg_path),
+        str(tb_path),
+    ]
 
     commands = [
         [vlib, str(work_lib)],
@@ -889,6 +913,135 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
     # Keep a short tail for the text renderer
     report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
     return report
+
+
+def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
+    """Validate the structured CPU TB and optionally compile it with ModelSim."""
+    tb_root = REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb"
+    smoke_tb = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke" / "rv32i" / "tb_rv32i_smoke.sv"
+    tb_if_path = tb_root / "rv_cpu_tb_if.sv"
+    tb_pkg_path = tb_root / "rv_cpu_tb_pkg.sv"
+    regression_config = REPO_ROOT / "cfg" / "ci" / "dv_regressions.json"
+    checks = [
+        _check_file_markers(
+            _repo_relative(tb_if_path),
+            ["interface rv_cpu_tb_if", "retire_Q104H", "debug_mem_req"],
+        ),
+        _check_file_markers(
+            _repo_relative(tb_pkg_path),
+            [
+                "class rv_cpu_env",
+                "class rv_cpu_agent",
+                "class rv_cpu_bfm",
+                "class rv_cpu_driver",
+                "class rv_cpu_monitor",
+                "class rv_cpu_scoreboard",
+                "class rv_cpu_retirement_tracker",
+                "class rv_cpu_reference_model_hook",
+                "RESULT: PASS",
+                "RESULT: FAIL",
+            ],
+        ),
+        _check_file_markers(
+            _repo_relative(smoke_tb),
+            ["module tb_rv32i_smoke", "rv_cpu_tb_config", "rv_cpu_env", "env.run()"],
+        ),
+        _check_file_markers(
+            _repo_relative(regression_config),
+            [
+                '"schema": "frog.dv_regressions.v0"',
+                '"level0"',
+                '"level1"',
+                '"level2"',
+                '"selector": "rv32i-smoke"',
+                '"builder_action": "-rv32i_smoke"',
+            ],
+        ),
+    ]
+    static_ok = all(check["ok"] for check in checks)
+    report: dict = {
+        "target": "dv_compile",
+        "dry_run": dry_run,
+        "checks": checks,
+        "ok": static_ok,
+        "simulator": "not-run",
+        "result": "planned" if dry_run and static_ok else ("pass" if static_ok else "FAIL"),
+        "reason": "",
+        "workdir": "",
+        "commands": [],
+    }
+    if dry_run or not static_ok or not run_simulator:
+        report["reason"] = (
+            "dry-run requested"
+            if dry_run
+            else "structured TB source-contract validation completed"
+            if static_ok
+            else "structured TB source-contract validation failed"
+        )
+        return report
+
+    vlib = shutil.which("vlib")
+    vlog = shutil.which("vlog")
+    if not vlib or not vlog:
+        report["ok"] = False
+        report["result"] = "FAIL"
+        report["reason"] = (
+            "ModelSim tools vlib/vlog not found on PATH; rerun -dv_compile without "
+            "-simulator for hosted-safe source validation or install ASE/Questa"
+        )
+        return report
+
+    cpu_sources = [
+        "rv_pkg.sv", "rv_regfile.sv", "rv_ctrl.sv", "rv_if.sv", "rv_dec.sv",
+        "rv_exe.sv", "rv_ma.sv", "rv_wb.sv", "rv_cpu.sv", "rv_imem.sv",
+        "rv_dmem_ram.sv", "rv_mmio.sv", "rv_ls.sv", "rv_memory_subsystem.sv",
+    ]
+    rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
+    vlog_files = [str(rtl_cpu / name) for name in cpu_sources] + [
+        str(tb_if_path), str(tb_pkg_path), str(smoke_tb)
+    ]
+    work_root = REPO_ROOT / "workdir" / "dv-compile"
+    work_root.mkdir(parents=True, exist_ok=True)
+    work_lib = work_root / "work"
+    if work_lib.exists():
+        shutil.rmtree(work_lib)
+    commands = [
+        [vlib, str(work_lib)],
+        [
+            vlog, "-sv", "-work", str(work_lib),
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl'}",
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl' / 'common'}",
+            *vlog_files,
+        ],
+    ]
+    for command in commands:
+        result = _run_command(command, REPO_ROOT, timeout=60)
+        report["commands"].append(result)
+        if not result["ok"]:
+            report["ok"] = False
+            report["result"] = "FAIL"
+            report["reason"] = "ModelSim structured TB compile failed"
+            break
+    else:
+        report["ok"] = True
+        report["simulator"] = "modelsim"
+        report["result"] = "pass"
+        report["reason"] = "structured CPU TB compiled with ModelSim"
+    report["workdir"] = _repo_relative(work_root)
+    return report
+
+
+def _render_dv_compile_text(report: dict) -> str:
+    lines = ["FROG DV compile"]
+    for check in report["checks"]:
+        lines.append(f"  - {check['path']}: {'ok' if check['ok'] else 'FAIL'}")
+        if check["missing"]:
+            lines.append("    missing markers: " + ", ".join(check["missing"]))
+    lines.append(f"simulator: {report['simulator']}")
+    if report["reason"]:
+        lines.append("reason: " + report["reason"])
+    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
+    return "\n".join(lines)
 
 
 def _render_config_qa_text(report: dict) -> str:
@@ -1089,6 +1242,7 @@ def _usage() -> str:
         "  -host_check      run host dependency report\n"
         "  -config_qa       validate builder-owned config seeds\n"
         "  -rtl_compile     run bootstrap RTL package/macro static checks\n"
+        "  -dv_compile      validate structured CPU TB; add -simulator to compile\n"
         "  -rv32i_smoke     run directed RV32I arith/branch/jump/load-store smoke\n"
         "  -software_image  validate/build a software image selector\n"
         "  -software_image_sim run the first DV/SW smoke selector\n"
@@ -1153,6 +1307,17 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             print(_render_rv32i_smoke_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-dv_compile", "--dv-compile"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        run_simulator = "-simulator" in rest or "--simulator" in rest
+        report = run_dv_compile(dry_run=dry_run, run_simulator=run_simulator)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(_render_dv_compile_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-software_image", "--software-image"):

@@ -6,6 +6,8 @@
   "builder_action": "-rv32i_smoke",
   "sources": [
     "src/dv/rv_cpu/smoke/rv32i/gen_program.py",
+    "src/dv/rv_cpu/tb/rv_cpu_tb_if.sv",
+    "src/dv/rv_cpu/tb/rv_cpu_tb_pkg.sv",
     "src/dv/rv_cpu/smoke/rv32i/tb_rv32i_smoke.sv"
   ],
   "categories": [
@@ -35,11 +37,11 @@
   "proves": [
     "Representative RV32I arithmetic, branch, jump, and load/store paths commit expected retire values",
     "Failing checks name the instruction category in the simulation log",
-    "Builder action -rv32i_smoke drives ModelSim against the committed directed testbench"
+    "Builder action -rv32i_smoke drives ModelSim through rv_cpu_env and its structured components"
   ],
   "does_not_prove": [
     "Exhaustive ISA compliance",
     "CSR, trap, fence, or misaligned-access behavior",
-    "Reference-model scoreboarding"
+    "Architectural prediction by the Issue #17 reference-model hook"
   ]
 }

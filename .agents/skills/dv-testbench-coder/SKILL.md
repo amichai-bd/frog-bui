@@ -43,6 +43,15 @@ Read before editing covered paths:
 5. Spell public RTL ports, package fields, and trace identifiers exactly as
    defined by the owning HAS/MAS and `wiki/src/rtl/BKM-RTL.md`. Do not introduce
    a separate DV naming convention for RTL signals.
+6. Keep the non-UVM CPU TB structure in `src/dv/rv_cpu/tb/`: `rv_cpu_env`
+   composes, `rv_cpu_agent` groups protocol pieces, `rv_cpu_bfm` owns signal
+   tasks, `rv_cpu_driver` translates intent, and `rv_cpu_monitor` observes.
+7. Route CPU architectural events through `rv_cpu_retirement_tracker`; only
+   completed events qualified by `retire_valid_Q104H` reach the scoreboard and
+   reference-model hook.
+8. Validate structure with `python tools/build/frog_builder.py -dv_compile`;
+   use `-dv_compile -simulator` for compilation and `-rv32i_smoke` for the
+   structured level0 simulation when ModelSim/Questa is available.
 
 ## Conflict Handling
 

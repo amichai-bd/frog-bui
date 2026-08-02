@@ -1,0 +1,14 @@
+{
+  "schema": "frog.dv_regressions.v0",
+  "levels": {
+    "level0": [
+      {
+        "selector": "rv32i-smoke",
+        "builder_action": "-rv32i_smoke",
+        "runner": "self-hosted"
+      }
+    ],
+    "level1": [],
+    "level2": []
+  }
+}
