@@ -5,10 +5,14 @@ package rv_cpu_tb_pkg;
     localparam int RV_CPU_TB_EXPECTED_RETIRES = 36;
     localparam int RV_CPU_TB_TIMEOUT_CYCLES = 4000;
     localparam logic [RV_INSN_W-1:0] RV_CPU_TB_NOP = 32'h0000_0013;
+    localparam logic [6:0] RV32I_FUNCT7_BASE = 7'b0000000;
+    localparam logic [6:0] RV32I_FUNCT7_SUB_SRA = 7'b0100000;
+    localparam logic [6:0] RV32I_FUNCT7_M_EXTENSION = 7'b0000001;
 
     typedef struct {
         string                category;
         logic [RV_ADDR_W-1:0] pc;
+        logic [RV_INSN_W-1:0] instruction;
         logic                 rf_write_en;
         logic [4:0]           rf_rd;
         logic [RV_XLEN-1:0]   rf_data;
@@ -17,7 +21,160 @@ package rv_cpu_tb_pkg;
         logic [RV_ADDR_W-1:0] mem_addr;
         logic [RV_XLEN-1:0]   mem_wdata;
         logic [RV_XLEN-1:0]   mem_rdata;
+        logic [3:0]           mem_byte_en;
+        logic                 trap;
+        logic [RV_XLEN-1:0]   trap_cause;
     } t_rv_cpu_expect;
+
+    typedef enum {
+        RV32I_INSTR_ILLEGAL,
+        RV32I_INSTR_LUI,
+        RV32I_INSTR_AUIPC,
+        RV32I_INSTR_ADDI,
+        RV32I_INSTR_SLTI,
+        RV32I_INSTR_SLTIU,
+        RV32I_INSTR_XORI,
+        RV32I_INSTR_ORI,
+        RV32I_INSTR_ANDI,
+        RV32I_INSTR_SLLI,
+        RV32I_INSTR_SRLI,
+        RV32I_INSTR_SRAI,
+        RV32I_INSTR_ADD,
+        RV32I_INSTR_SUB,
+        RV32I_INSTR_SLL,
+        RV32I_INSTR_SLT,
+        RV32I_INSTR_SLTU,
+        RV32I_INSTR_XOR,
+        RV32I_INSTR_SRL,
+        RV32I_INSTR_SRA,
+        RV32I_INSTR_OR,
+        RV32I_INSTR_AND,
+        RV32I_INSTR_BEQ,
+        RV32I_INSTR_BNE,
+        RV32I_INSTR_BLT,
+        RV32I_INSTR_BGE,
+        RV32I_INSTR_BLTU,
+        RV32I_INSTR_BGEU,
+        RV32I_INSTR_JAL,
+        RV32I_INSTR_JALR,
+        RV32I_INSTR_LB,
+        RV32I_INSTR_LH,
+        RV32I_INSTR_LW,
+        RV32I_INSTR_LBU,
+        RV32I_INSTR_LHU,
+        RV32I_INSTR_SB,
+        RV32I_INSTR_SH,
+        RV32I_INSTR_SW
+    } t_rv32i_instruction;
+
+    function automatic t_rv32i_instruction decode_instruction(
+        logic [RV_INSN_W-1:0] instruction
+    );
+        t_opcode opcode;
+        logic [2:0] funct3;
+        logic [6:0] funct7;
+
+        opcode = t_opcode'(instruction[6:0]);
+        funct3 = instruction[14:12];
+        funct7 = instruction[31:25];
+
+        case (opcode)
+            OPCODE_LUI: return RV32I_INSTR_LUI;
+            OPCODE_AUIPC: return RV32I_INSTR_AUIPC;
+            OPCODE_I_OP: begin
+                case (funct3)
+                    RV_FUNCT3_ADD_SUB: return RV32I_INSTR_ADDI;
+                    RV_FUNCT3_SLT: return RV32I_INSTR_SLTI;
+                    RV_FUNCT3_SLTU: return RV32I_INSTR_SLTIU;
+                    RV_FUNCT3_XOR: return RV32I_INSTR_XORI;
+                    RV_FUNCT3_OR: return RV32I_INSTR_ORI;
+                    RV_FUNCT3_AND: return RV32I_INSTR_ANDI;
+                    RV_FUNCT3_SLL: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_SLLI;
+                    end
+                    RV_FUNCT3_SRL_SRA: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_SRLI;
+                        if (funct7 == RV32I_FUNCT7_SUB_SRA)
+                            return RV32I_INSTR_SRAI;
+                    end
+                endcase
+            end
+            OPCODE_R_OP: begin
+                case (funct3)
+                    RV_FUNCT3_ADD_SUB: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_ADD;
+                        if (funct7 == RV32I_FUNCT7_SUB_SRA)
+                            return RV32I_INSTR_SUB;
+                    end
+                    RV_FUNCT3_SLL: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_SLL;
+                    end
+                    RV_FUNCT3_SLT: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_SLT;
+                    end
+                    RV_FUNCT3_SLTU: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_SLTU;
+                    end
+                    RV_FUNCT3_XOR: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_XOR;
+                    end
+                    RV_FUNCT3_SRL_SRA: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_SRL;
+                        if (funct7 == RV32I_FUNCT7_SUB_SRA)
+                            return RV32I_INSTR_SRA;
+                    end
+                    RV_FUNCT3_OR: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_OR;
+                    end
+                    RV_FUNCT3_AND: begin
+                        if (funct7 == RV32I_FUNCT7_BASE)
+                            return RV32I_INSTR_AND;
+                    end
+                endcase
+            end
+            OPCODE_BRANCH: begin
+                case (funct3)
+                    RV_FUNCT3_BEQ: return RV32I_INSTR_BEQ;
+                    RV_FUNCT3_BNE: return RV32I_INSTR_BNE;
+                    RV_FUNCT3_BLT: return RV32I_INSTR_BLT;
+                    RV_FUNCT3_BGE: return RV32I_INSTR_BGE;
+                    RV_FUNCT3_BLTU: return RV32I_INSTR_BLTU;
+                    RV_FUNCT3_BGEU: return RV32I_INSTR_BGEU;
+                endcase
+            end
+            OPCODE_JAL: return RV32I_INSTR_JAL;
+            OPCODE_JALR: begin
+                if (funct3 == RV_FUNCT3_ADD_SUB)
+                    return RV32I_INSTR_JALR;
+            end
+            OPCODE_LOAD: begin
+                case (funct3)
+                    RV_FUNCT3_MEM_BYTE: return RV32I_INSTR_LB;
+                    RV_FUNCT3_MEM_HALF: return RV32I_INSTR_LH;
+                    RV_FUNCT3_MEM_WORD: return RV32I_INSTR_LW;
+                    RV_FUNCT3_MEM_BYTE_U: return RV32I_INSTR_LBU;
+                    RV_FUNCT3_MEM_HALF_U: return RV32I_INSTR_LHU;
+                endcase
+            end
+            OPCODE_STORE: begin
+                case (funct3)
+                    RV_FUNCT3_MEM_BYTE: return RV32I_INSTR_SB;
+                    RV_FUNCT3_MEM_HALF: return RV32I_INSTR_SH;
+                    RV_FUNCT3_MEM_WORD: return RV32I_INSTR_SW;
+                endcase
+            end
+        endcase
+        return RV32I_INSTR_ILLEGAL;
+    endfunction
 
     class rv_cpu_observation;
         logic    commit_valid;
@@ -39,21 +196,354 @@ package rv_cpu_tb_pkg;
         endfunction
     endclass
 
-    // Issue #17 extends this hook with architectural prediction. It already
-    // consumes exactly the same completed, non-speculative stream as checking.
     class rv_cpu_reference_model_hook;
+        logic [RV_INSN_W-1:0] program_words [RV_CPU_TB_IMEM_WORDS];
+        logic [RV_XLEN-1:0] registers [32];
+        logic [7:0] data_memory [FROG_DMEM_SIZE_BYTES];
+        logic [RV_ADDR_W-1:0] model_pc;
         int unsigned observed_commits;
 
         function new();
-            observed_commits = 0;
+            reset();
         endfunction
 
-        virtual function void observe_commit(rv_cpu_retire_event retire_event);
+        function void reset();
+            model_pc = RV_RESET_PC;
+            observed_commits = 0;
+            for (int i = 0; i < 32; i++)
+                registers[i] = '0;
+            for (int i = 0; i < FROG_DMEM_SIZE_BYTES; i++)
+                data_memory[i] = '0;
+            for (int i = 0; i < RV_CPU_TB_IMEM_WORDS; i++)
+                program_words[i] = RV_CPU_TB_NOP;
+        endfunction
+
+        function void load_program(string path);
+            $readmemh(path, program_words);
+        endfunction
+
+        function automatic logic [31:0] sext12(logic [11:0] value);
+            return {{20{value[11]}}, value};
+        endfunction
+
+        function automatic logic [31:0] branch_imm(logic [31:0] instruction);
+            return {{19{instruction[31]}}, instruction[31], instruction[7],
+                    instruction[30:25], instruction[11:8], 1'b0};
+        endfunction
+
+        function automatic logic [31:0] jal_imm(logic [31:0] instruction);
+            return {{11{instruction[31]}}, instruction[31], instruction[19:12],
+                    instruction[20], instruction[30:21], 1'b0};
+        endfunction
+
+        function automatic string category_for(t_rv32i_instruction instruction_kind);
+            case (instruction_kind)
+                RV32I_INSTR_BEQ, RV32I_INSTR_BNE, RV32I_INSTR_BLT,
+                RV32I_INSTR_BGE, RV32I_INSTR_BLTU, RV32I_INSTR_BGEU:
+                    return "branch";
+                RV32I_INSTR_JAL, RV32I_INSTR_JALR: return "jump";
+                RV32I_INSTR_LB, RV32I_INSTR_LH, RV32I_INSTR_LW,
+                RV32I_INSTR_LBU, RV32I_INSTR_LHU, RV32I_INSTR_SB,
+                RV32I_INSTR_SH, RV32I_INSTR_SW: return "load_store";
+                default: return "arith";
+            endcase
+        endfunction
+
+        function bit predict_commit(rv_cpu_retire_event retire_event,
+                                    output t_rv_cpu_expect expected);
+            logic [31:0] instruction;
+            logic [31:0] next_pc;
+            logic [31:0] rs1_data;
+            logic [31:0] rs2_data;
+            logic [31:0] result;
+            logic [31:0] address;
+            logic [31:0] store_imm;
+            logic [4:0] rs1;
+            logic [4:0] rs2;
+            logic [4:0] rd;
+            t_rv32i_instruction decoded_instruction;
+            int unsigned memory_offset;
+            bit supported;
+            bit branch_taken;
+            bit store_pending;
+            logic [1:0] store_size;
+
+            expected = '{default: '0};
+            instruction = program_words[model_pc[RV_ADDR_W-1:2]];
+            decoded_instruction = decode_instruction(instruction);
+            if (decoded_instruction == RV32I_INSTR_ILLEGAL)
+                return 1'b0;
+
+            rs1 = instruction[19:15];
+            rs2 = instruction[24:20];
+            rd = instruction[11:7];
+            rs1_data = registers[rs1];
+            rs2_data = registers[rs2];
+            next_pc = model_pc + 4;
+            result = '0;
+            address = '0;
+            store_imm = {{20{instruction[31]}}, instruction[31:25], instruction[11:7]};
+            supported = 1'b1;
+            branch_taken = 1'b0;
+            store_pending = 1'b0;
+            store_size = '0;
+
+            expected.category = category_for(decoded_instruction);
+            expected.pc = model_pc;
+            expected.instruction = instruction;
+
+            case (decoded_instruction)
+                RV32I_INSTR_LUI: result = {instruction[31:12], 12'b0};
+                RV32I_INSTR_AUIPC: result = model_pc + {instruction[31:12], 12'b0};
+                RV32I_INSTR_ADDI: result = rs1_data + sext12(instruction[31:20]);
+                RV32I_INSTR_SLTI: result = $signed(rs1_data) <
+                                                 $signed(sext12(instruction[31:20]));
+                RV32I_INSTR_SLTIU: result = rs1_data < sext12(instruction[31:20]);
+                RV32I_INSTR_XORI: result = rs1_data ^ sext12(instruction[31:20]);
+                RV32I_INSTR_ORI: result = rs1_data | sext12(instruction[31:20]);
+                RV32I_INSTR_ANDI: result = rs1_data & sext12(instruction[31:20]);
+                RV32I_INSTR_SLLI: result = rs1_data << instruction[24:20];
+                RV32I_INSTR_SRLI: result = rs1_data >> instruction[24:20];
+                RV32I_INSTR_SRAI: result = $signed(rs1_data) >>> instruction[24:20];
+                RV32I_INSTR_ADD: result = rs1_data + rs2_data;
+                RV32I_INSTR_SUB: result = rs1_data - rs2_data;
+                RV32I_INSTR_SLL: result = rs1_data << rs2_data[4:0];
+                RV32I_INSTR_SLT: result = $signed(rs1_data) < $signed(rs2_data);
+                RV32I_INSTR_SLTU: result = rs1_data < rs2_data;
+                RV32I_INSTR_XOR: result = rs1_data ^ rs2_data;
+                RV32I_INSTR_SRL: result = rs1_data >> rs2_data[4:0];
+                RV32I_INSTR_SRA: result = $signed(rs1_data) >>> rs2_data[4:0];
+                RV32I_INSTR_OR: result = rs1_data | rs2_data;
+                RV32I_INSTR_AND: result = rs1_data & rs2_data;
+                RV32I_INSTR_BEQ, RV32I_INSTR_BNE, RV32I_INSTR_BLT,
+                RV32I_INSTR_BGE, RV32I_INSTR_BLTU, RV32I_INSTR_BGEU: begin
+                    case (decoded_instruction)
+                        RV32I_INSTR_BEQ: branch_taken = rs1_data == rs2_data;
+                        RV32I_INSTR_BNE: branch_taken = rs1_data != rs2_data;
+                        RV32I_INSTR_BLT: branch_taken = $signed(rs1_data) < $signed(rs2_data);
+                        RV32I_INSTR_BGE: branch_taken = $signed(rs1_data) >= $signed(rs2_data);
+                        RV32I_INSTR_BLTU: branch_taken = rs1_data < rs2_data;
+                        RV32I_INSTR_BGEU: branch_taken = rs1_data >= rs2_data;
+                    endcase
+                    if (branch_taken)
+                        next_pc = model_pc + branch_imm(instruction);
+                end
+                RV32I_INSTR_JAL: begin
+                    result = model_pc + 4;
+                    next_pc = model_pc + jal_imm(instruction);
+                end
+                RV32I_INSTR_JALR: begin
+                    result = model_pc + 4;
+                    next_pc = (rs1_data + sext12(instruction[31:20])) & 32'hffff_fffe;
+                end
+                RV32I_INSTR_SB, RV32I_INSTR_SH, RV32I_INSTR_SW: begin
+                    address = rs1_data + store_imm;
+                    expected.mem_valid = 1'b1;
+                    expected.mem_write = 1'b1;
+                    expected.mem_addr = address;
+                    expected.mem_wdata = rs2_data;
+                    memory_offset = address - FROG_DMEM_BASE_ADDR;
+                    case (decoded_instruction)
+                        RV32I_INSTR_SB: begin
+                            expected.mem_byte_en = MEM_BYTE_EN_BYTE;
+                            store_pending = 1'b1;
+                            store_size = 2'd1;
+                        end
+                        RV32I_INSTR_SH: begin
+                            expected.mem_byte_en = MEM_BYTE_EN_HALF;
+                            store_pending = 1'b1;
+                            store_size = 2'd2;
+                        end
+                        RV32I_INSTR_SW: begin
+                            expected.mem_byte_en = MEM_BYTE_EN_WORD;
+                            store_pending = 1'b1;
+                            store_size = 2'd3;
+                        end
+                    endcase
+                end
+                RV32I_INSTR_LB, RV32I_INSTR_LH, RV32I_INSTR_LW,
+                RV32I_INSTR_LBU, RV32I_INSTR_LHU: begin
+                    address = rs1_data + sext12(instruction[31:20]);
+                    memory_offset = address - FROG_DMEM_BASE_ADDR;
+                    expected.mem_valid = 1'b1;
+                    expected.mem_addr = address;
+                    case (decoded_instruction)
+                        RV32I_INSTR_LB: begin
+                            result = {{24{data_memory[memory_offset][7]}},
+                                      data_memory[memory_offset]};
+                            expected.mem_byte_en = MEM_BYTE_EN_BYTE;
+                        end
+                        RV32I_INSTR_LH: begin
+                            result = {{16{data_memory[memory_offset + 1][7]}},
+                                      data_memory[memory_offset + 1],
+                                      data_memory[memory_offset]};
+                            expected.mem_byte_en = MEM_BYTE_EN_HALF;
+                        end
+                        RV32I_INSTR_LW: begin
+                            result = {data_memory[memory_offset + 3],
+                                      data_memory[memory_offset + 2],
+                                      data_memory[memory_offset + 1],
+                                      data_memory[memory_offset]};
+                            expected.mem_byte_en = MEM_BYTE_EN_WORD;
+                        end
+                        RV32I_INSTR_LBU: begin
+                            result = {24'b0, data_memory[memory_offset]};
+                            expected.mem_byte_en = MEM_BYTE_EN_BYTE;
+                        end
+                        RV32I_INSTR_LHU: begin
+                            result = {16'b0, data_memory[memory_offset + 1],
+                                     data_memory[memory_offset]};
+                            expected.mem_byte_en = MEM_BYTE_EN_HALF;
+                        end
+                    endcase
+                    expected.mem_rdata = result;
+                end
+                default: supported = 1'b0;
+            endcase
+
+            if (!supported)
+                return 1'b0;
+
+            if (decoded_instruction inside {
+                RV32I_INSTR_LUI, RV32I_INSTR_AUIPC,
+                RV32I_INSTR_ADDI, RV32I_INSTR_SLTI, RV32I_INSTR_SLTIU,
+                RV32I_INSTR_XORI, RV32I_INSTR_ORI, RV32I_INSTR_ANDI,
+                RV32I_INSTR_SLLI, RV32I_INSTR_SRLI, RV32I_INSTR_SRAI,
+                RV32I_INSTR_ADD, RV32I_INSTR_SUB, RV32I_INSTR_SLL,
+                RV32I_INSTR_SLT, RV32I_INSTR_SLTU, RV32I_INSTR_XOR,
+                RV32I_INSTR_SRL, RV32I_INSTR_SRA, RV32I_INSTR_OR,
+                RV32I_INSTR_AND, RV32I_INSTR_JAL, RV32I_INSTR_JALR,
+                RV32I_INSTR_LB, RV32I_INSTR_LH, RV32I_INSTR_LW,
+                RV32I_INSTR_LBU, RV32I_INSTR_LHU
+            }) begin
+                expected.rf_write_en = rd != 0;
+                expected.rf_rd = rd;
+                expected.rf_data = result;
+                if (rd != 0)
+                    registers[rd] = result;
+            end
+
+            if (store_pending) begin
+                data_memory[memory_offset] = rs2_data[7:0];
+                if (store_size >= 2'd2)
+                    data_memory[memory_offset + 1] = rs2_data[15:8];
+                if (store_size == 2'd3) begin
+                    data_memory[memory_offset + 2] = rs2_data[23:16];
+                    data_memory[memory_offset + 3] = rs2_data[31:24];
+                end
+            end
+
+            registers[0] = '0;
+            model_pc = next_pc;
             observed_commits++;
+            return 1'b1;
+        endfunction
+
+        function void seed_illegal_encoding_test(logic [31:0] instruction);
+            reset();
+            model_pc = RV_RESET_PC;
+            observed_commits = 7;
+            registers[2] = 32'h1234_5678;
+            registers[3] = 32'h0102_0304;
+            for (int i = 0; i < FROG_DMEM_SIZE_BYTES; i++)
+                data_memory[i] = 8'ha5;
+            program_words[0] = instruction;
+        endfunction
+
+        function bit illegal_test_state_unchanged();
+            bit unchanged = (model_pc == RV_RESET_PC) && (observed_commits == 7);
+            for (int i = 0; i < 32; i++) begin
+                logic [31:0] expected_register = '0;
+                if (i == 2)
+                    expected_register = 32'h1234_5678;
+                else if (i == 3)
+                    expected_register = 32'h0102_0304;
+                if (registers[i] !== expected_register)
+                    unchanged = 1'b0;
+            end
+            for (int i = 0; i < FROG_DMEM_SIZE_BYTES; i++) begin
+                if (data_memory[i] !== 8'ha5)
+                    unchanged = 1'b0;
+            end
+            return unchanged;
+        endfunction
+
+        function bit check_unsupported_encoding(logic [31:0] instruction,
+                                                string test_name);
+            rv_cpu_retire_event retire_event = new();
+            t_rv_cpu_expect expected;
+            t_rv32i_instruction decoded_instruction;
+            bit supported;
+            decoded_instruction = decode_instruction(instruction);
+            seed_illegal_encoding_test(instruction);
+            supported = predict_commit(retire_event, expected);
+            if (decoded_instruction != RV32I_INSTR_ILLEGAL || supported ||
+                !illegal_test_state_unchanged()) begin
+                $display("FAIL category=decoder-legality case=%s decoded=%0d supported=%0d state_unchanged=%0d",
+                         test_name, decoded_instruction, supported,
+                         illegal_test_state_unchanged());
+                return 1'b0;
+            end
+            $display("DECODER-LEGALITY PASS case=%s instruction=0x%08x decoded=ILLEGAL state_unchanged=1",
+                     test_name, instruction);
+            return 1'b1;
+        endfunction
+
+        function bit check_legal_decode(logic [31:0] instruction,
+                                        t_rv32i_instruction expected_instruction,
+                                        string test_name);
+            t_rv32i_instruction actual_instruction = decode_instruction(instruction);
+            if (actual_instruction != expected_instruction) begin
+                $display("FAIL category=enum-decode case=%s instruction=0x%08x expected=%0d actual=%0d",
+                         test_name, instruction, expected_instruction, actual_instruction);
+                return 1'b0;
+            end
+            $display("ENUM-DECODE PASS case=%s instruction=0x%08x enum=%0d",
+                     test_name, instruction, actual_instruction);
+            return 1'b1;
+        endfunction
+
+        function bit run_illegal_encoding_tests();
+            bit passed = 1'b1;
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_BASE, 5'd3, 5'd2, RV_FUNCT3_ADD_SUB, 5'd1, OPCODE_R_OP},
+                RV32I_INSTR_ADD, "add");
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_SUB_SRA, 5'd3, 5'd2, RV_FUNCT3_ADD_SUB, 5'd1, OPCODE_R_OP},
+                RV32I_INSTR_SUB, "sub");
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_BASE, 5'd3, 5'd2, RV_FUNCT3_SRL_SRA, 5'd1, OPCODE_R_OP},
+                RV32I_INSTR_SRL, "srl");
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_SUB_SRA, 5'd3, 5'd2, RV_FUNCT3_SRL_SRA, 5'd1, OPCODE_R_OP},
+                RV32I_INSTR_SRA, "sra");
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_BASE, 5'd4, 5'd2, RV_FUNCT3_SLL, 5'd1, OPCODE_I_OP},
+                RV32I_INSTR_SLLI, "slli");
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_BASE, 5'd4, 5'd2, RV_FUNCT3_SRL_SRA, 5'd1, OPCODE_I_OP},
+                RV32I_INSTR_SRLI, "srli");
+            passed &= check_legal_decode(
+                {RV32I_FUNCT7_SUB_SRA, 5'd4, 5'd2, RV_FUNCT3_SRL_SRA, 5'd1, OPCODE_I_OP},
+                RV32I_INSTR_SRAI, "srai");
+            passed &= check_unsupported_encoding(
+                {RV32I_FUNCT7_M_EXTENSION, 5'd3, 5'd2, RV_FUNCT3_ADD_SUB,
+                 5'd1, OPCODE_R_OP}, "m-extension");
+            passed &= check_unsupported_encoding(
+                {7'b0010000, 5'd3, 5'd2, RV_FUNCT3_OR, 5'd1, OPCODE_R_OP},
+                "invalid-r-funct7");
+            passed &= check_unsupported_encoding(
+                {RV32I_FUNCT7_M_EXTENSION, 5'd4, 5'd2, RV_FUNCT3_SLL,
+                 5'd1, OPCODE_I_OP}, "invalid-shift-upper");
+            passed &= check_unsupported_encoding(
+                {12'h004, 5'd2, RV_FUNCT3_SLL, 5'd1, OPCODE_JALR},
+                "invalid-jalr-funct3");
+            reset();
+            return passed;
         endfunction
 
         virtual function bit predicts_architecture();
-            return 1'b0;
+            return 1'b1;
         endfunction
     endclass
 
@@ -138,14 +628,11 @@ package rv_cpu_tb_pkg;
     class rv_cpu_retirement_tracker;
         mailbox observations;
         mailbox committed_events;
-        rv_cpu_reference_model_hook reference_model;
         int unsigned committed_count;
 
-        function new(mailbox observations, mailbox committed_events,
-                     rv_cpu_reference_model_hook reference_model);
+        function new(mailbox observations, mailbox committed_events);
             this.observations = observations;
             this.committed_events = committed_events;
-            this.reference_model = reference_model;
             committed_count = 0;
         endfunction
 
@@ -158,7 +645,6 @@ package rv_cpu_tb_pkg;
                     retire_event.commit_index = committed_count;
                     retire_event.retire = observation.retire;
                     committed_count++;
-                    reference_model.observe_commit(retire_event);
                     committed_events.put(retire_event);
                 end
             end
@@ -167,127 +653,59 @@ package rv_cpu_tb_pkg;
 
     class rv_cpu_scoreboard;
         mailbox committed_events;
-        t_rv_cpu_expect expected [RV_CPU_TB_EXPECTED_RETIRES];
+        rv_cpu_reference_model_hook reference_model;
         int unsigned checked_count;
         int unsigned drain_retires;
         int unsigned error_count;
         bit expected_complete;
 
-        function new(mailbox committed_events);
+        function new(mailbox committed_events, rv_cpu_reference_model_hook reference_model);
             this.committed_events = committed_events;
+            this.reference_model = reference_model;
             checked_count = 0;
             drain_retires = 0;
             error_count = 0;
             expected_complete = 1'b0;
-            build_expectations();
         endfunction
 
-        function automatic t_rv_cpu_expect exp_alu(string category, int index,
-                                                    logic [4:0] rd, logic [31:0] data);
-            t_rv_cpu_expect item = '{default: '0};
-            item.category = category;
-            item.pc = index * 4;
-            item.rf_write_en = 1'b1;
-            item.rf_rd = rd;
-            item.rf_data = data;
-            return item;
-        endfunction
-
-        function automatic t_rv_cpu_expect exp_branch(string category, int index);
-            t_rv_cpu_expect item = '{default: '0};
-            item.category = category;
-            item.pc = index * 4;
-            return item;
-        endfunction
-
-        function automatic t_rv_cpu_expect exp_store(string category, int index,
-                                                      logic [31:0] address,
-                                                      logic [31:0] data);
-            t_rv_cpu_expect item = '{default: '0};
-            item.category = category;
-            item.pc = index * 4;
-            item.mem_valid = 1'b1;
-            item.mem_write = 1'b1;
-            item.mem_addr = address;
-            item.mem_wdata = data;
-            return item;
-        endfunction
-
-        function automatic t_rv_cpu_expect exp_load(string category, int index,
-                                                     logic [4:0] rd, logic [31:0] data,
-                                                     logic [31:0] address);
-            t_rv_cpu_expect item = exp_alu(category, index, rd, data);
-            item.mem_valid = 1'b1;
-            item.mem_addr = address;
-            item.mem_rdata = data;
-            return item;
-        endfunction
-
-        function void build_expectations();
-            expected[0]  = exp_alu("arith", 0, 5'd1, 32'h0000_1000);
-            expected[1]  = exp_alu("arith", 1, 5'd1, 32'h0000_1005);
-            expected[2]  = exp_alu("arith", 2, 5'd2, 32'h0000_0003);
-            expected[3]  = exp_alu("arith", 3, 5'd3, 32'h0000_1008);
-            expected[4]  = exp_alu("arith", 4, 5'd4, 32'h0000_1005);
-            expected[5]  = exp_alu("arith", 5, 5'd5, 32'h0000_100a);
-            expected[6]  = exp_alu("arith", 6, 5'd6, 32'h0000_100b);
-            expected[7]  = exp_alu("arith", 7, 5'd7, 32'h0000_000b);
-            expected[8]  = exp_alu("arith", 8, 5'd8, 32'h0000_00b0);
-            expected[9]  = exp_alu("arith", 9, 5'd9, 32'h0000_002c);
-            expected[10] = exp_alu("arith", 10, 5'd10, 32'hffff_fff8);
-            expected[11] = exp_alu("arith", 11, 5'd11, 32'hffff_fffe);
-            expected[12] = exp_alu("arith", 12, 5'd12, 32'h0000_0030);
-            expected[13] = exp_branch("branch", 13);
-            expected[14] = exp_alu("branch", 15, 5'd13, 32'h0000_0022);
-            expected[15] = exp_branch("branch", 16);
-            expected[16] = exp_alu("branch", 17, 5'd14, 32'h0000_0033);
-            expected[17] = exp_alu("branch", 18, 5'd15, 32'h0000_0001);
-            expected[18] = exp_alu("branch", 19, 5'd16, 32'h0000_0002);
-            expected[19] = exp_branch("branch", 20);
-            expected[20] = exp_alu("branch", 22, 5'd17, 32'h0000_0055);
-            expected[21] = exp_branch("branch", 23);
-            expected[22] = exp_alu("branch", 25, 5'd18, 32'h0000_0077);
-            expected[23] = exp_alu("jump", 26, 5'd19, 32'h0000_006c);
-            expected[24] = exp_alu("jump", 28, 5'd20, 32'h0000_0099);
-            expected[25] = exp_alu("jump", 29, 5'd22, 32'h0000_0080);
-            expected[26] = exp_alu("jump", 30, 5'd21, 32'h0000_007c);
-            expected[27] = exp_alu("jump", 32, 5'd23, 32'h0000_00bb);
-            expected[28] = exp_alu("load_store", 33, 5'd24, 32'h1000_0000);
-            expected[29] = exp_alu("load_store", 34, 5'd25, 32'h0000_0123);
-            expected[30] = exp_store("load_store", 35, 32'h1000_0000, 32'h0000_0123);
-            expected[31] = exp_load("load_store", 36, 5'd26, 32'h0000_0123,
-                                    32'h1000_0000);
-            expected[32] = exp_alu("load_store", 37, 5'd27, 32'h0000_0124);
-            expected[33] = exp_load("load_store", 38, 5'd28, 32'h0000_0023,
-                                    32'h1000_0000);
-            expected[34] = exp_load("load_store", 39, 5'd29, 32'h0000_0001,
-                                    32'h1000_0001);
-            expected[35] = exp_alu("load_store", 40, 5'd30, 32'h0000_0055);
+        function bit compare_field(string category, string name, int index,
+                                   logic [31:0] actual, logic [31:0] expected_value,
+                                   bit record_error);
+            if (actual !== expected_value) begin
+                if (record_error) begin
+                    error_count++;
+                    $display("FAIL category=%s retire[%0d] %-12s expected 0x%08x actual 0x%08x",
+                             category, index, name, expected_value, actual);
+                end else begin
+                    $display("EXPECTED-MISMATCH category=%s retire[%0d] %-12s expected 0x%08x actual 0x%08x",
+                             category, index, name, expected_value, actual);
+                end
+                return 1'b0;
+            end
+            return 1'b1;
         endfunction
 
         function void check_field(string category, string name, int index,
                                   logic [31:0] actual, logic [31:0] expected_value);
-            if (actual !== expected_value) begin
-                error_count++;
-                $display("FAIL category=%s retire[%0d] %-12s expected 0x%08x actual 0x%08x",
-                         category, index, name, expected_value, actual);
-            end
+            void'(compare_field(category, name, index, actual, expected_value, 1'b1));
         endfunction
 
         task run();
             forever begin
                 rv_cpu_retire_event retire_event;
+                t_rv_cpu_expect expected;
+                bit supported;
                 committed_events.get(retire_event);
-                if (checked_count >= RV_CPU_TB_EXPECTED_RETIRES) begin
-                    drain_retires++;
-                    if (retire_event.retire.instruction !== RV_CPU_TB_NOP) begin
-                        error_count++;
-                        $display("FAIL category=drain retire past program at pc 0x%08x",
-                                 retire_event.retire.pc);
-                    end
+                supported = reference_model.predict_commit(retire_event, expected);
+                if (!supported) begin
+                    error_count++;
+                    $display("FAIL category=model retire[%0d] unsupported instruction 0x%08x at pc 0x%08x",
+                             retire_event.commit_index, expected.instruction, expected.pc);
                 end else begin
-                    check_event(retire_event, expected[checked_count]);
+                    check_event(retire_event, expected);
                 end
+                if (checked_count >= RV_CPU_TB_EXPECTED_RETIRES)
+                    drain_retires++;
                 checked_count++;
                 if (checked_count == RV_CPU_TB_EXPECTED_RETIRES)
                     expected_complete = 1'b1;
@@ -297,6 +715,8 @@ package rv_cpu_tb_pkg;
         function void check_event(rv_cpu_retire_event retire_event, t_rv_cpu_expect item);
             int index = retire_event.commit_index;
             check_field(item.category, "pc", index, retire_event.retire.pc, item.pc);
+            check_field(item.category, "instruction", index,
+                        retire_event.retire.instruction, item.instruction);
             check_field(item.category, "rf_write_en", index,
                         {31'b0, retire_event.retire.rf_write_en}, {31'b0, item.rf_write_en});
             check_field(item.category, "rf_rd", index,
@@ -314,6 +734,30 @@ package rv_cpu_tb_pkg;
                         item.mem_wdata);
             check_field(item.category, "mem_rdata", index, retire_event.retire.mem_rdata,
                         item.mem_rdata);
+            check_field(item.category, "mem_byte_en", index,
+                        {28'b0, retire_event.retire.mem_byte_en}, {28'b0, item.mem_byte_en});
+            check_field(item.category, "trap", index,
+                        {31'b0, retire_event.retire.trap}, {31'b0, item.trap});
+            check_field(item.category, "trap_cause", index,
+                        retire_event.retire.trap_cause, item.trap_cause);
+        endfunction
+
+        function void run_mismatch_probe();
+            bit matched;
+            matched = compare_field("probe", "instruction", 0,
+                                    RV_CPU_TB_NOP ^ 32'h0000_1000,
+                                    RV_CPU_TB_NOP, 1'b0);
+            if (matched) begin
+                error_count++;
+                $display("FAIL category=probe intentional mismatch was not detected");
+            end
+        endfunction
+
+        function void run_decoder_legality_checks();
+            if (!reference_model.run_illegal_encoding_tests()) begin
+                error_count++;
+                $display("FAIL category=decoder-legality one or more focused checks failed");
+            end
         endfunction
 
         function void timeout();
@@ -365,8 +809,8 @@ package rv_cpu_tb_pkg;
             committed_events = new();
             reference_model = new();
             agent = new(vif, observations, tb_config.active_agent);
-            tracker = new(observations, committed_events, reference_model);
-            scoreboard = new(committed_events);
+            tracker = new(observations, committed_events);
+            scoreboard = new(committed_events, reference_model);
         endfunction
 
         task run();
@@ -375,6 +819,9 @@ package rv_cpu_tb_pkg;
                 $display("RESULT: FAIL");
                 $fatal(1, "rv_cpu_env smoke requires an active CPU agent");
             end
+            scoreboard.run_decoder_legality_checks();
+            reference_model.load_program(tb_config.program_path);
+            scoreboard.run_mismatch_probe();
             fork
                 agent.monitor.run();
                 tracker.run();

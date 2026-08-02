@@ -52,6 +52,18 @@ Read before editing covered paths:
 8. Validate structure with `python tools/build/frog_builder.py -dv_compile`;
    use `-dv_compile -simulator` for compilation and `-rv32i_smoke` for the
    structured level0 simulation when ModelSim/Questa is available.
+9. Keep `rv_cpu_reference_model_hook` independent of DUT-private state: load
+   its program image, step its own PC/register/memory state once per tracker
+   event, and let `rv_cpu_scoreboard` compare every available `t_retire` field.
+10. When extending the implemented ISA subset, update model decode coverage and
+    the reference-model/scoreboard specs in the same issue. Unsupported retired
+    instructions must fail with the commit index, PC, and instruction value.
+11. Validate complete legal RV32I encodings, including R-type `funct7`,
+    shift-immediate upper bits, and JALR `funct3`; M-extension and reserved
+    encodings are unsupported and must not mutate model architectural state.
+12. Keep reference-model decode independent: derive a DV-owned architectural
+    instruction kind from raw instruction bits before executing model behavior;
+    shared ISA constants may be reused, but DUT decoder outputs may not.
 
 ## Conflict Handling
 

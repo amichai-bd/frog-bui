@@ -149,6 +149,33 @@ events. `-dv_compile` validates the component structure, while
 empty `level1` and `level2` lists for later issues; tests do not encode their
 own regression selection policy.
 
+## Issue #17 Architectural Reference Comparison
+
+The level0 RV32I smoke now derives expectations from an independent
+architectural model instead of a hand-authored retire table. The model owns its
+own PC, registers, program image, and data-memory image and supports every
+instruction class currently accepted by the baseline RTL decode: LUI/AUIPC,
+register/immediate ALU operations, signed/unsigned branches, JAL/JALR, byte,
+halfword, and word loads/stores.
+
+Each `retire_valid_Q104H` event steps the model exactly once. The scoreboard
+compares PC, instruction, register writeback, memory effect fields and byte
+enables, plus trap/cause fields. Instructions suppressed by reset, debug hold,
+stall bubbles, branch flush, or another kill never reach the tracker and never
+step the model. The test also prints a labeled intentional mismatch probe so
+reviewers can verify the expected/actual diagnostic format without failing the
+passing architectural run.
+
+CSR, SYSTEM, FENCE, architectural traps/exceptions, and misaligned-access
+policy remain deferred with their corresponding RTL functionality.
+
+The model accepts only complete legal RV32I encodings for its supported subset.
+Full R-type `funct7`, shift-immediate upper bits, and JALR `funct3` are checked;
+M-extension and reserved encodings are unsupported. A DV-owned full-instruction
+enum separates independent raw-instruction decode from architectural execution.
+Focused ModelSim checks prove legal enum mappings and prove illegal encodings do
+not change model PC, registers, DMEM, or the observed-commit count.
+
 ## Regression Closure
 
 | Level | Use |

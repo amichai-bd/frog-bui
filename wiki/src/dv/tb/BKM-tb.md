@@ -70,12 +70,18 @@ classes; it does not import UVM. The issue #15 directed program now runs through
 | `rv_cpu_monitor` | Samples typed retire records and lower-level hazard observation without driving. | `monitor.md` |
 | `rv_cpu_retirement_tracker` | Publishes only events for which `retire_valid_Q104H` is committed. | `retirement-tracker.md` |
 | `rv_cpu_scoreboard` | Performs directed expected-versus-actual checking and summary reporting. | `scoreboard.md` |
-| `rv_cpu_reference_model_hook` | Receives the commit stream; architectural prediction is reserved for issue #17. | `reference-model.md` |
+| `rv_cpu_reference_model_hook` | Predicts RV32I architectural state and retire effects from its own program/register/memory state. | `reference-model.md` |
 
 Run the hosted-safe source/structure check with
 `python tools/build/frog_builder.py -dv_compile`. Add `-simulator` to compile
 the environment when ModelSim/Questa is available. Run the level0 structured
 smoke with `python tools/build/frog_builder.py -rv32i_smoke`.
+
+The scoreboard steps the model once per tracker event and compares every
+available public retire field. Reset, debug hold, stalls, flushes, and killed
+instructions are suppressed by RTL before the tracker; they never step the
+model. Trap fields are compared now and remain zero until the RTL implements
+architectural trap retirement.
 
 ## Test Ownership
 
