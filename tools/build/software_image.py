@@ -1,0 +1,297 @@
+"""Deterministic freestanding RISC-V software-image generation."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Optional
+
+
+TOOL_PREFIXES = ("riscv64-unknown-elf-", "riscv32-unknown-elf-")
+
+
+def find_toolchain() -> Optional[dict[str, str]]:
+    """Return one complete bare-metal GCC toolchain from PATH."""
+    for prefix in TOOL_PREFIXES:
+        tools = {
+            name: shutil.which(prefix + name)
+            for name in ("gcc", "objcopy", "objdump", "size", "nm")
+        }
+        if all(tools[name] for name in ("gcc", "objcopy", "objdump", "size")):
+            return {"prefix": prefix, **tools}
+    return None
+
+
+def run(command: list[str], cwd: Path, timeout: int = 120) -> dict:
+    try:
+        completed = subprocess.run(
+            command,
+            cwd=str(cwd),
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+            timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"command": command, "ok": False, "returncode": None,
+                "output": str(exc)}
+    return {"command": command, "ok": completed.returncode == 0,
+            "returncode": completed.returncode, "output": completed.stdout}
+
+
+def binary_to_mif(data: bytes, depth_words: int) -> str:
+    """Convert little-endian bytes into a deterministic 32-bit Quartus MIF."""
+    if len(data) > depth_words * 4:
+        raise ValueError("binary content exceeds declared MIF depth")
+    padded = data + bytes((-len(data)) % 4)
+    lines = [
+        "WIDTH=32;",
+        f"DEPTH={depth_words};",
+        "ADDRESS_RADIX=HEX;",
+        "DATA_RADIX=HEX;",
+        "CONTENT BEGIN",
+    ]
+    for address in range(0, len(padded), 4):
+        word = int.from_bytes(padded[address:address + 4], "little")
+        lines.append(f"    {address // 4:04X} : {word:08X};")
+    if len(padded) // 4 < depth_words:
+        lines.append(f"    [{len(padded) // 4:04X}..{depth_words - 1:04X}] : 00000000;")
+    lines.extend(["END;", ""])
+    return "\n".join(lines)
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _parse_objdump_metadata(output: str) -> tuple[int, dict[str, dict[str, int]]]:
+    entry_match = re.search(r"start address 0x([0-9a-fA-F]+)", output)
+    if entry_match is None:
+        raise ValueError("objdump output did not contain an ELF start address")
+    sections: dict[str, dict[str, int]] = {}
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) >= 7 and fields[0].isdigit() and fields[1].startswith("."):
+            try:
+                sections[fields[1]] = {
+                    "size": int(fields[2], 16),
+                    "vma": int(fields[3], 16),
+                    "lma": int(fields[4], 16),
+                }
+            except ValueError:
+                continue
+    return int(entry_match.group(1), 16), sections
+
+
+def _write_command_output(result: dict, path: Path) -> None:
+    if result["ok"]:
+        path.write_text(result["output"], encoding="utf-8")
+
+
+def load_memory_regions(path: Path) -> dict[str, dict[str, int]]:
+    """Read region base/size pairs from the deliberately simple checked-in YAML."""
+    regions: dict[str, dict[str, int]] = {}
+    current: Optional[str] = None
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        stripped = raw_line.strip()
+        if stripped.startswith("- name:"):
+            current = stripped.split(":", 1)[1].strip()
+            regions[current] = {}
+        elif current and stripped.startswith(("base:", "size:")):
+            key, value = stripped.split(":", 1)
+            regions[current][key] = int(value.strip(), 0)
+    return regions
+
+
+def declared_paths(output_dir: Path, selector: str) -> dict[str, Path]:
+    return {
+        "elf": output_dir / f"{selector}.elf",
+        "map": output_dir / f"{selector}.map",
+        "size": output_dir / f"{selector}.size",
+        "symbols": output_dir / f"{selector}.symbols",
+        "disassembly": output_dir / f"{selector}.disassembly",
+        "bin": output_dir / f"{selector}.bin",
+        "hex": output_dir / f"{selector}.hex",
+        "imem_bin": output_dir / f"{selector}.imem.bin",
+        "dmem_bin": output_dir / f"{selector}.dmem.bin",
+        "imem_mif": output_dir / f"{selector}.imem.mif",
+        "dmem_mif": output_dir / f"{selector}.dmem.mif",
+        "manifest": output_dir / f"{selector}.image.json",
+    }
+
+
+def clear_declared_outputs(output_dir: Path, selector: str) -> None:
+    for path in declared_paths(output_dir, selector).values():
+        path.unlink(missing_ok=True)
+
+
+def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
+    """Build one checked-in selector manifest into the declared artifact set."""
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    selector = manifest["selector"]
+    output_dir.mkdir(parents=True, exist_ok=True)
+    paths = declared_paths(output_dir, selector)
+    # A failed rebuild must never leave a stale successful artifact or manifest.
+    clear_declared_outputs(output_dir, selector)
+    required_inputs = [*manifest["sources"], manifest["linker_script"], manifest["memory_map"]]
+    missing_inputs = [item for item in required_inputs if not (repo_root / item).is_file()]
+    if missing_inputs:
+        return {
+            "ok": False,
+            "compiler": "not-run",
+            "reason": "missing required software-image input: " + ", ".join(missing_inputs),
+            "commands": [],
+            "written": [],
+        }
+    toolchain = find_toolchain()
+    if toolchain is None:
+        return {
+            "ok": False,
+            "compiler": "not-found",
+            "reason": "RISC-V bare-metal GCC toolchain not found on PATH; install riscv64-unknown-elf or riscv32-unknown-elf tools",
+            "commands": [],
+            "written": [],
+        }
+
+    scratch_dir = output_dir.parent / f".{selector}-objects"
+    scratch_dir.mkdir(parents=True, exist_ok=True)
+    for stale_object in scratch_dir.glob("*.o"):
+        stale_object.unlink()
+    compile_flags = [
+        "-march=rv32i", "-mabi=ilp32", "-ffreestanding", "-fno-builtin", "-Os", "-g",
+        f"-ffile-prefix-map={repo_root}=.", f"-fdebug-prefix-map={repo_root}=.",
+        f"-I{repo_root / 'src' / 'sw' / 'include'}",
+    ]
+    commands = []
+    objects = []
+    for index, source in enumerate(manifest["sources"]):
+        object_name = f"{index:02d}-{Path(source).stem}.o"
+        objects.append(object_name)
+        command = [toolchain["gcc"], *compile_flags, "-c", str(repo_root / source),
+                   "-o", object_name]
+        commands.append(run(command, scratch_dir))
+        if not commands[-1]["ok"]:
+            return {"ok": False, "compiler": toolchain["prefix"] + "gcc",
+                    "reason": f"compile failed for {source}", "commands": commands,
+                    "written": []}
+
+    link_flags = [
+        "-march=rv32i", "-mabi=ilp32", "-nostdlib", "-nostartfiles",
+        f"-Wl,-Map={paths['map']}", "-Wl,--build-id=none",
+        f"-T{repo_root / manifest['linker_script']}",
+    ]
+    gcc_command = [toolchain["gcc"], *link_flags, "-o", str(paths["elf"]), *objects]
+    commands.append(run(gcc_command, scratch_dir))
+    if not commands[-1]["ok"]:
+        return {"ok": False, "compiler": toolchain["prefix"] + "gcc",
+                "reason": "compile/link failed", "commands": commands, "written": []}
+
+    command_specs = [
+        ([toolchain["objcopy"], "-O", "binary", "--only-section=.text", str(paths["elf"]), str(paths["bin"])], None),
+        ([toolchain["objcopy"], "-O", "ihex", str(paths["elf"]), str(paths["hex"])], None),
+        ([toolchain["objcopy"], "-O", "binary", "--only-section=.text", str(paths["elf"]), str(paths["imem_bin"])], None),
+        ([toolchain["objcopy"], "-O", "binary", "--only-section=.data", str(paths["elf"]), str(paths["dmem_bin"])], None),
+        ([toolchain["size"], "-A", str(paths["elf"])], paths["size"]),
+        ([toolchain["objdump"], "-d", "-S", str(paths["elf"])], paths["disassembly"]),
+        ([toolchain["objdump"], "-f", "-h", str(paths["elf"])], None),
+    ]
+    for command, output_path in command_specs:
+        result = run(command, repo_root)
+        commands.append(result)
+        if output_path is not None:
+            _write_command_output(result, output_path)
+        if not result["ok"]:
+            return {"ok": False, "compiler": toolchain["prefix"] + "gcc",
+                    "reason": "required artifact command failed", "commands": commands,
+                    "written": []}
+    metadata_result = commands[-1]
+    try:
+        entry_address, sections = _parse_objdump_metadata(metadata_result["output"])
+    except ValueError as exc:
+        return {"ok": False, "compiler": toolchain["prefix"] + "gcc",
+                "reason": str(exc), "commands": commands, "written": []}
+
+    symbol_note = "symbols extracted with nm"
+    if toolchain.get("nm"):
+        symbol_result = run([toolchain["nm"], "-n", str(paths["elf"])], repo_root)
+    else:
+        symbol_result = {"ok": False, "output": "nm is unavailable", "command": []}
+    commands.append(symbol_result)
+    if symbol_result["ok"]:
+        paths["symbols"].write_text(symbol_result["output"], encoding="utf-8")
+    else:
+        fallback = run([toolchain["objdump"], "-t", str(paths["elf"])], repo_root)
+        commands.append(fallback)
+        if not fallback["ok"]:
+            symbol_note = "nm failed or was blocked; objdump -t fallback also failed"
+            paths["symbols"].write_text(
+                symbol_note + "\n" + fallback.get("output", ""), encoding="utf-8"
+            )
+        else:
+            symbol_note = "nm failed or was blocked; symbols extracted with objdump -t"
+            paths["symbols"].write_text(symbol_note + "\n\n" + fallback["output"], encoding="utf-8")
+
+    memory = load_memory_regions(repo_root / manifest["memory_map"])
+    paths["imem_mif"].write_text(
+        binary_to_mif(paths["imem_bin"].read_bytes(), memory["imem"]["size"] // 4),
+        encoding="utf-8",
+    )
+    paths["dmem_mif"].write_text(
+        binary_to_mif(paths["dmem_bin"].read_bytes(), memory["dmem"]["size"] // 4),
+        encoding="utf-8",
+    )
+    generated = {name: {"path": path.relative_to(repo_root).as_posix(),
+                        "bytes": path.stat().st_size, "sha256": _sha256(path)}
+                 for name, path in paths.items() if name != "manifest" and path.exists()}
+    version_result = run([toolchain["gcc"], "--version"], repo_root)
+    commands.append(version_result)
+    compiler_version = version_result["output"].splitlines()[0] if version_result["ok"] else "unavailable"
+    source_inputs = [
+        {"path": source, "bytes": (repo_root / source).stat().st_size,
+         "sha256": _sha256(repo_root / source)}
+        for source in manifest["sources"]
+    ]
+    selected_sections = {
+        name: sections[name]
+        for name in (".text", ".data", ".bss", ".vga_text", ".vga_font")
+        if name in sections
+    }
+    payload = {
+        "schema": "frog.generated_software_image.v1",
+        "status": "success",
+        "selector": selector,
+        "sources": source_inputs,
+        "linker_script": manifest["linker_script"],
+        "memory_map": manifest["memory_map"],
+        "isa": manifest["architecture"],
+        "abi": manifest["abi"],
+        "entry": manifest["entry"],
+        "entry_address": entry_address,
+        "toolchain": {
+            "compiler": toolchain["prefix"] + "gcc",
+            "version": compiler_version,
+            "compile_flags": compile_flags,
+            "link_flags": link_flags,
+        },
+        "memory_regions": {
+            name: memory[name] for name in manifest["memory_regions"]
+        },
+        "sections": selected_sections,
+        "memory_outputs": {
+            "imem": generated["imem_mif"]["path"],
+            "dmem": generated["dmem_mif"]["path"],
+            "extra": [],
+        },
+        "symbol_note": symbol_note,
+        "diagnostics": [symbol_note],
+        "artifacts": generated,
+    }
+    paths["manifest"].write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return {"ok": True, "compiler": payload["toolchain"]["compiler"], "reason": "software image built",
+            "commands": commands,
+            "written": [path.relative_to(repo_root).as_posix() for path in paths.values()]}

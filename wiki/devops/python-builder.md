@@ -59,7 +59,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-config_qa` | hosted | Validate builder-owned config seeds. |
 | `-rtl_compile` | hosted/self-hosted local | Run the bootstrap RTL package/macro static check; with `-simulator`, compile a generated smoke module if `vlib`/`vlog` are on `PATH`. |
 | `-dv_compile` | hosted/self-hosted local | Validate the structured CPU TB source contract; with `-simulator`, compile the environment and smoke top using `vlib`/`vlog`. |
-| `-software_image` | hosted | Validate/build a software-image selector. |
+| `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM MIF, and manifest artifacts for a software selector. |
 | `-software_image_sim` | hosted | Run a DV/SW smoke selector through the builder-owned simulation entrypoint. |
 | `-regression -level level0|level1` | self-hosted | Expand the checked-in CPU manifest, run selected labels with per-test timeouts, and collect logs. |
 | `-wiki_generation` | hosted | Validate or generate the static wiki site from approved checked-in Markdown; requires Python 3.9+ and the pinned dependency in `tools/wiki_creator/requirements.txt`. |
@@ -86,7 +86,7 @@ families:
 | `config_qa` | config QA | implemented | hosted |
 | `rtl_compile` | RTL compile/static | implemented bootstrap static check with optional local simulator compile flag | hosted/self-hosted local |
 | `dv_compile` | DV compile | planned | self-hosted later |
-| `software_image` | software image | implemented bootstrap selector check | hosted |
+| `software_image` | software image | implemented deterministic RV32I artifact build; dry-run needs no toolchain | hosted |
 | `software_image_sim` | software-image simulation test | implemented bootstrap wiring check | hosted |
 | `regression` | regression suite | implemented for CPU level0/level1 | self-hosted |
 | `isa_coverage_report` | ISA/coverage report | planned | hosted later |
@@ -215,8 +215,9 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | Reports the level0-inclusive broader suite and exact commands as JSON. |
 | `python tools/build/frog_builder.py -regression -level level1 -label cpu-dv-compile -dry_run` | Selects one exact stable label after level expansion. |
 | `python -m unittest tools.build.test_frog_builder -v` | Proves timeout diagnostics use the configured timeout value. |
-| `python tools/build/frog_builder.py -software_image -selector c-smoke` | Validates the `c-smoke` software selector and writes a generated image manifest under `workdir/`. |
-| `python tools/build/frog_builder.py -software_image -selector c-smoke -dry_run` | Validates the `c-smoke` software selector without writing generated output. |
+| `python tools/build/frog_builder.py -software_image -selector c-smoke` | Builds the `c-smoke` artifact set below `workdir/build/software_images/c-smoke/`; fails actionably if a complete bare-metal RISC-V GCC toolchain is absent. |
+| `python tools/build/frog_builder.py -software_image -selector c-smoke -dry_run` | Validates sources, manifest, and artifact plan without requiring the toolchain or writing output. |
+| `python -m unittest tools.build.test_software_image -v` | Checks little-endian MIF conversion, missing-toolchain diagnostics, and the `nm` to `objdump -t` fallback. |
 | `python tools/build/frog_builder.py -software_image_sim -selector c-smoke` | Validates the DV/SW smoke descriptor and writes a generated stub report under `workdir/`. |
 | `python tools/build/frog_builder.py -software_image_sim -selector c-smoke -json` | Valid JSON with selector checks, image dependency checks, and stubbed-pass report status. |
 | `python -m pip install -r tools/wiki_creator/requirements.txt` | Installs the pinned lightweight Markdown renderer used by the wiki target. |

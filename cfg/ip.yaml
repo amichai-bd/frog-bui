@@ -45,7 +45,7 @@ tools:
     requirement: later
     path_hint: PATH
   riscv_gcc:
-    requirement: later
+    requirement: software-image-build
     path_hint: PATH
 
 ip:
@@ -59,6 +59,7 @@ ip:
       - src/dv/rv_cpu
     regression_manifest_dir: cfg/ci
     software_image_test_dirs:
+      - src/dv/rv_cpu/tests
       - src/sw/runtime
       - src/sw/assets
     fpga_targets:

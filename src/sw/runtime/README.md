@@ -1,5 +1,7 @@
 # runtime
 
-Placeholder ownership: Runtime and startup support code.
+Ownership: minimal freestanding runtime support.
 
-Filled by later workshop issues. See `wiki/project/root-layout.md`.
+- `runtime.c` provides `memset` and `memcpy` without a host C library.
+- `c_smoke.c` is the first selector program.
+- Startup and placement live at `src/sw/crt0.S` and `src/sw/frog.ld`.

@@ -9,13 +9,18 @@ Use this page when connecting target software to the hardware contract. The main
 
 Purpose: define generated software-image artifact contracts.
 
-## Seed Contract
+## Contract
 
 | Artifact | Contract |
 | --- | --- |
-| Manifest schema | `frog.software_image.v0` records selector, source files, linker script, memory map, reserved sections, and expected signature. |
+| Manifest schema | `frog.software_image.v1` records selector, architecture/ABI, sources, linker script, regions, sections, expected signature, artifact suffixes, and output root. |
 | First selector | `c-smoke` is the first software-image selector. |
-| Generated manifest | Builder writes `workdir/build/software_images/c-smoke/c-smoke.image.json`. |
-| Binary outputs | ELF, HEX, BIN, and MIF outputs are future generated artifacts, not source. |
+| Output root | Builder writes only below `workdir/build/software_images/<selector>/`. |
+| Required outputs | ELF, map, size, symbols, disassembly, BIN, Intel HEX, IMEM BIN/MIF, DMEM BIN/MIF, and generated image manifest. |
+| Debug fallback | `nm -n` normally writes symbols. If unavailable or host-blocked, `objdump -t` supplies the symbols sidecar with a diagnostic note; required images remain valid. |
+| Reproducibility | Sources compile to stable named objects before linking. The manifest records input/output hashes, toolchain/flags, ISA/ABI, entry address, region/section layout, memory outputs, diagnostics, and success status. Generated artifacts are ignored output. |
+| Failure policy | A rebuild removes prior declared outputs before validation/build; missing inputs, unresolved symbols, region overflow, or required conversion failure returns nonzero and cannot leave a stale success manifest. |
 
-Hosted validation checks wiring without requiring a RISC-V compiler backend.
+`-dry_run` is hosted-safe and validates the plan without a toolchain. A real
+build requires a complete `riscv64-unknown-elf-*` or
+`riscv32-unknown-elf-*` bare-metal GCC toolchain on `PATH`.

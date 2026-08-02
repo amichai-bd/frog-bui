@@ -1,26 +1,39 @@
 {
-  "schema": "frog.software_image.v0",
+  "schema": "frog.software_image.v1",
   "selector": "c-smoke",
-  "description": "Early C smoke image used to prove builder, DV, and software-image wiring.",
+  "description": "Freestanding RV32I C smoke image for builder and DV integration.",
   "entry": "_start",
+  "architecture": "rv32i",
+  "abi": "ilp32",
   "sources": [
-    "src/sw/runtime/crt0.S",
+    "src/sw/crt0.S",
+    "src/sw/runtime/runtime.c",
     "src/sw/runtime/c_smoke.c"
   ],
-  "linker_script": "src/sw/runtime/frog_linker.ld",
+  "linker_script": "src/sw/frog.ld",
   "memory_map": "cfg/memory_map.yaml",
-  "reserved_sections": [
-    ".vga_text",
-    ".vga_font"
-  ],
+  "memory_regions": {
+    "imem": {"section": ".text"},
+    "dmem": {"section": ".data"}
+  },
+  "reserved_sections": [".vga_text", ".vga_font"],
   "expected_signature": {
     "symbol": "frog_smoke_signature",
     "value": "0x46524f47"
   },
-  "generated_artifacts": [
-    "workdir/build/software_images/c-smoke/c-smoke.image.json",
-    "future: workdir/build/software_images/c-smoke/c-smoke.elf",
-    "future: workdir/build/software_images/c-smoke/c-smoke.hex",
-    "future: workdir/build/software_images/c-smoke/c-smoke.mif"
-  ]
+  "artifact_suffixes": {
+    "elf": "elf",
+    "map": "map",
+    "size": "size",
+    "symbols": "symbols",
+    "disassembly": "disassembly",
+    "bin": "bin",
+    "hex": "hex",
+    "imem_bin": "imem.bin",
+    "dmem_bin": "dmem.bin",
+    "imem_mif": "imem.mif",
+    "dmem_mif": "dmem.mif",
+    "image_manifest": "image.json"
+  },
+  "output_root": "workdir/build/software_images/c-smoke"
 }

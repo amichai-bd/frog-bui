@@ -60,6 +60,7 @@ Gating levels:
 | --- | --- | --- | --- | --- |
 | Host check | Tools | `runner:hosted` | required-pr | `python tools/build/frog_builder.py -bootstrap -tag ci`; standard-library only. |
 | Config QA | Tools | `runner:hosted` | required-pr | Validates checked-in `cfg/` inputs; no vendor tools. |
+| Software image | SW | `runner:hosted` | required-code | Installs the open bare-metal RISC-V GCC/binutils packages, runs focused builder tests, and builds `c-smoke`; generated images are not uploaded or committed. |
 | Wiki generation and validation | Docs/spec | `runner:hosted` | required-pr | Installs the pinned lightweight Markdown dependency, runs generator unit tests, validates links/assets/navigation, and builds the Pages artifact. |
 | RTL compile | RTL | `runner:self-hosted` | required-code, hardware-licensed-only | Package/module compile or lint via licensed simulator; scheduled/manual until a runner is registered. |
 | DV compile | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Testbench elaboration via licensed simulator. |
