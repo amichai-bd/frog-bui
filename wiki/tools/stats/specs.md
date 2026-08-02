@@ -21,7 +21,8 @@ Options:
 
 `cfg/ci/stats_collection.json` uses `frog.ci_stats_config.v1`. Each entry names
 its stable label, category, exact builder command, owning runner, whether it is
-required, execution mode, JSON input, report/log paths, and failure-triage note.
+required, execution mode, JSON input, expected outputs, report/log paths, and
+failure-triage note.
 Input JSON must be an object with a boolean `ok` field. Regression reports may
 also contain `tests`; pass, fail, and planned counts are normalized.
 
@@ -38,8 +39,10 @@ The collector writes:
 
 Both contain overall status, report/test counts, per-report status, category,
 mode, owning runner, command, source report, log paths, and failure triage.
-Missing required input makes collection fail, but the failure summary is still
-written so `if: always()` artifact upload can preserve it.
+Missing required input/output, a failed report, or a required skipped report
+makes collection fail, but the failure summary is still written so
+`if: always()` artifact upload can preserve it. Planned and skipped nested tests
+have separate counters and cannot increment the passed counter.
 
 Hosted CI uploads `ci-stats-<run-id>` for 14 days. These generated files remain
 ignored local/CI output and are not committed.

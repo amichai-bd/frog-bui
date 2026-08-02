@@ -65,7 +65,7 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
   self-hosted simulator runners according to `wiki/devops/gh-ci-and-runner.md`.
 - Hosted CI uploads `ci-stats-<run-id>` for 14 days. Statistics collection uses
   failure-preserving workflow steps and must not relabel planned simulator
-  tests as executed passes.
+  tests, required skips, or missing expected outputs as executed passes.
 
 ## Conflict Handling
 

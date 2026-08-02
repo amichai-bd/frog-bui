@@ -29,6 +29,7 @@ class CiStatsTests(unittest.TestCase):
                 "command": "frog-build -regression", "runner": "self-hosted",
                 "required": required, "mode": "dry-run-contract",
                 "input": "workdir/input/level0.json",
+                "expected_outputs": ["workdir/input/level0.json"],
                 "log_paths": ["workdir/regression/level0/*.log"],
                 "failure_triage": "inspect log",
             }],
@@ -87,6 +88,27 @@ class CiStatsTests(unittest.TestCase):
         )
         report = ci_stats.collect(self.repo, self.config_path)
         self.assertTrue(report["ok"])
+
+    def test_required_skipped_report_cannot_pass(self):
+        self._write_config()
+        (self.repo / "workdir/input/level0.json").write_text(json.dumps({
+            "ok": True, "dry_run": True, "result": "skipped",
+        }))
+        report = ci_stats.collect(self.repo, self.config_path)
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["reports"][0]["status"], "skipped")
+
+    def test_missing_expected_output_cannot_pass(self):
+        self._write_config()
+        config = json.loads(self.config_path.read_text())
+        config["reports"][0]["expected_outputs"].append("workdir/missing.log")
+        self.config_path.write_text(json.dumps(config))
+        (self.repo / "workdir/input/level0.json").write_text(json.dumps({
+            "ok": True, "dry_run": True,
+        }))
+        report = ci_stats.collect(self.repo, self.config_path)
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["reports"][0]["status"], "missing-output")
 
 
 if __name__ == "__main__":

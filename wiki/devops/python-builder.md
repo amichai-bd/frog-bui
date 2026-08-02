@@ -121,7 +121,9 @@ The Issue #20 statistics action consumes the report paths in
 `dry-run-contract` regression selection, counts nested regression tests as
 passed, failed, or planned, and writes `ci-stats.json` plus `ci-stats.md` below
 `workdir/reports/ci-stats/`. Missing required input makes the action fail after
-writing a diagnostic report. The hosted workflow uploads that directory as
+writing a diagnostic report. Missing declared output and required skipped
+reports also fail; planned/skipped tests are counted separately from passes.
+The hosted workflow uploads that directory as
 `ci-stats-<run-id>` for 14 days.
 
 The `rtl_compile` target always runs a hosted bootstrap static check. It

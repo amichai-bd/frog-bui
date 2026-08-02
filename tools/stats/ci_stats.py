@@ -25,7 +25,9 @@ def _repo_path(repo_root: Path, value: str, field: str) -> Path:
 
 
 def _test_counts(payload: dict) -> dict[str, int]:
-    counts = {"total": 0, "passed": 0, "failed": 0, "planned": 0}
+    counts = {
+        "total": 0, "passed": 0, "failed": 0, "planned": 0, "skipped": 0,
+    }
     tests = payload.get("tests", [])
     if not isinstance(tests, list):
         return counts
@@ -36,6 +38,8 @@ def _test_counts(payload: dict) -> dict[str, int]:
         result = str(test.get("result", "")).lower()
         if result == "planned":
             counts["planned"] += 1
+        elif result in {"skipped", "not-run"}:
+            counts["skipped"] += 1
         elif test.get("ok") is True:
             counts["passed"] += 1
         else:
@@ -46,7 +50,7 @@ def _test_counts(payload: dict) -> dict[str, int]:
 def _load_report(repo_root: Path, entry: dict, dry_run: bool) -> dict:
     required_fields = {
         "label", "category", "command", "runner", "required", "mode",
-        "input", "log_paths", "failure_triage",
+        "input", "expected_outputs", "log_paths", "failure_triage",
     }
     missing = sorted(required_fields - set(entry))
     if missing:
@@ -65,18 +69,24 @@ def _load_report(repo_root: Path, entry: dict, dry_run: bool) -> dict:
         isinstance(path, str) for path in entry["log_paths"]
     ):
         raise ValueError("statistics log_paths must be a list of strings")
+    if not isinstance(entry["expected_outputs"], list) or not all(
+        isinstance(path, str) for path in entry["expected_outputs"]
+    ):
+        raise ValueError("statistics expected_outputs must be a list of strings")
     input_path = _repo_path(repo_root, entry["input"], "report input")
     item = {
         key: entry[key]
         for key in (
             "label", "category", "command", "runner", "required", "mode",
-            "log_paths", "failure_triage",
+            "expected_outputs", "log_paths", "failure_triage",
         )
     }
     if "producer_runner" in entry:
         item["producer_runner"] = entry["producer_runner"]
     item["report_path"] = entry["input"]
-    item["test_counts"] = {"total": 0, "passed": 0, "failed": 0, "planned": 0}
+    item["test_counts"] = {
+        "total": 0, "passed": 0, "failed": 0, "planned": 0, "skipped": 0,
+    }
 
     if dry_run:
         item.update({"status": "planned", "ok": True, "diagnostic": "dry-run"})
@@ -111,6 +121,23 @@ def _load_report(repo_root: Path, entry: dict, dry_run: bool) -> dict:
             "diagnostic": "dry-run-contract report must use a dry-run payload",
         })
         return item
+    payload_result = str(payload.get("result", payload.get("status", ""))).lower()
+    if payload_result in {"skipped", "not-run"}:
+        item.update({
+            "status": "skipped", "ok": not entry["required"],
+            "diagnostic": f"required report was not executed: {payload_result}",
+        })
+        return item
+    missing_outputs = [
+        output for output in entry["expected_outputs"]
+        if not _repo_path(repo_root, output, "expected output").exists()
+    ]
+    if missing_outputs:
+        item.update({
+            "status": "missing-output", "ok": False,
+            "diagnostic": "expected output is missing: " + ", ".join(missing_outputs),
+        })
+        return item
     item["test_counts"] = _test_counts(payload)
     item.update({
         "status": "pass" if payload["ok"] else "fail",
@@ -123,9 +150,9 @@ def _load_report(repo_root: Path, entry: dict, dry_run: bool) -> dict:
 def _summary(items: list[dict]) -> dict[str, int]:
     summary = {
         "reports_total": len(items), "reports_passed": 0, "reports_failed": 0,
-        "reports_missing": 0, "reports_planned": 0,
+        "reports_missing": 0, "reports_planned": 0, "reports_skipped": 0,
         "tests_total": 0, "tests_passed": 0, "tests_failed": 0,
-        "tests_planned": 0,
+        "tests_planned": 0, "tests_skipped": 0,
     }
     for item in items:
         status = item["status"]
@@ -133,12 +160,14 @@ def _summary(items: list[dict]) -> dict[str, int]:
             summary["reports_passed"] += 1
         elif status == "planned":
             summary["reports_planned"] += 1
-        elif status == "missing":
+        elif status.startswith("missing"):
             summary["reports_missing"] += 1
+        elif status == "skipped":
+            summary["reports_skipped"] += 1
         else:
             summary["reports_failed"] += 1
         counts = item["test_counts"]
-        for field in ("total", "passed", "failed", "planned"):
+        for field in ("total", "passed", "failed", "planned", "skipped"):
             summary[f"tests_{field}"] += counts[field]
     return summary
 
@@ -148,7 +177,10 @@ def _category_summary(items: list[dict]) -> dict[str, dict[str, int]]:
     for item in items:
         counts = categories.setdefault(
             item["category"],
-            {"total": 0, "passed": 0, "failed": 0, "missing": 0, "planned": 0},
+            {
+                "total": 0, "passed": 0, "failed": 0, "missing": 0,
+                "planned": 0, "skipped": 0,
+            },
         )
         counts["total"] += 1
         status = item["status"]
@@ -156,8 +188,10 @@ def _category_summary(items: list[dict]) -> dict[str, dict[str, int]]:
             counts["passed"] += 1
         elif status == "planned":
             counts["planned"] += 1
-        elif status == "missing":
+        elif status.startswith("missing"):
             counts["missing"] += 1
+        elif status == "skipped":
+            counts["skipped"] += 1
         else:
             counts["failed"] += 1
     return categories
@@ -168,29 +202,31 @@ def render_markdown(report: dict) -> str:
     lines = [
         "# FROG CI Statistics", "",
         f"Overall status: **{'PASS' if report['ok'] else 'FAIL'}**", "",
-        "| Reports | Passed | Failed | Missing | Planned |",
-        "| ---: | ---: | ---: | ---: | ---: |",
+        "| Reports | Passed | Failed | Missing | Planned | Skipped |",
+        "| ---: | ---: | ---: | ---: | ---: | ---: |",
         (
             f"| {summary['reports_total']} | {summary['reports_passed']} | "
             f"{summary['reports_failed']} | {summary['reports_missing']} | "
-            f"{summary['reports_planned']} |"
+            f"{summary['reports_planned']} | {summary['reports_skipped']} |"
         ), "",
         "## Categories", "",
-        "| Category | Total | Passed | Failed | Missing | Planned |",
-        "| --- | ---: | ---: | ---: | ---: | ---: |",
+        "| Category | Total | Passed | Failed | Missing | Planned | Skipped |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for category, counts in sorted(report["categories"].items()):
         lines.append(
             f"| {category} | {counts['total']} | {counts['passed']} | "
-            f"{counts['failed']} | {counts['missing']} | {counts['planned']} |"
+            f"{counts['failed']} | {counts['missing']} | {counts['planned']} | "
+            f"{counts['skipped']} |"
         )
     lines.extend([
         "",
-        "| Tests | Passed | Failed | Planned |",
-        "| ---: | ---: | ---: | ---: |",
+        "| Tests | Passed | Failed | Planned | Skipped |",
+        "| ---: | ---: | ---: | ---: | ---: |",
         (
             f"| {summary['tests_total']} | {summary['tests_passed']} | "
-            f"{summary['tests_failed']} | {summary['tests_planned']} |"
+            f"{summary['tests_failed']} | {summary['tests_planned']} | "
+            f"{summary['tests_skipped']} |"
         ), "", "## Reports", "",
         "| Label | Category | Status | Owning runner | Mode | Report/log paths |",
         "| --- | --- | --- | --- | --- | --- |",

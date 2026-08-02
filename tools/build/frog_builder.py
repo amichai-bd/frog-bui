@@ -1324,7 +1324,8 @@ def _render_stats_text(report: dict) -> str:
             "summary: "
             f"reports={summary['reports_total']} pass={summary['reports_passed']} "
             f"fail={summary['reports_failed']} missing={summary['reports_missing']} "
-            f"planned={summary['reports_planned']} tests={summary['tests_total']}"
+            f"planned={summary['reports_planned']} skipped={summary['reports_skipped']} "
+            f"tests={summary['tests_total']}"
         )
     if report.get("written"):
         lines.append("written:")
