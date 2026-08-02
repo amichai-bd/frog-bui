@@ -4,12 +4,12 @@
     "level0": {
       "purpose": "Fast CPU architectural gate for normal RTL, DV, and software iteration.",
       "runtime_budget_seconds": 180,
-      "runtime_budget_note": "Planning limit for the complete level; the builder enforces each test's timeout_seconds.",
+      "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "required-code on a registered self-hosted simulator runner",
       "tests": [
         {
           "label": "cpu-rv32i-smoke",
-          "description": "Runs python tools/build/frog_builder.py -rv32i_smoke for the architectural CPU smoke.",
+          "_comment": "Runs python tools/build/frog_builder.py -rv32i_smoke for the architectural CPU smoke.",
           "selector": "rv32i-smoke",
           "builder_action": "-rv32i_smoke",
           "args": [],
@@ -22,13 +22,13 @@
     "level1": {
       "purpose": "Broader CPU review confidence including level0 and implemented integration contracts.",
       "runtime_budget_seconds": 420,
-      "runtime_budget_note": "Planning limit for the complete level; the builder enforces each test's timeout_seconds.",
+      "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "nightly, pre-merge on request, or manual on a self-hosted simulator runner",
       "includes": ["level0"],
       "tests": [
         {
           "label": "cpu-dv-compile",
-          "description": "Runs python tools/build/frog_builder.py -dv_compile -simulator to compile the structured CPU testbench.",
+          "_comment": "Runs python tools/build/frog_builder.py -dv_compile -simulator to compile the structured CPU testbench.",
           "selector": "structured-cpu-tb",
           "builder_action": "-dv_compile",
           "args": ["-simulator"],
@@ -38,7 +38,7 @@
         },
         {
           "label": "cpu-software-image-contract",
-          "description": "Runs the c-smoke software-image integration contract; this is not a second RTL simulation.",
+          "_comment": "Runs the c-smoke software-image integration contract; this is not a second RTL simulation.",
           "selector": "c-smoke",
           "builder_action": "-software_image_sim",
           "args": ["-selector", "c-smoke"],
