@@ -40,7 +40,7 @@ module rv_mmio
     // Register read
     //----------------------------------------------------------
 
-    // Mux for the addressed register word (deferred windows read as zero)
+    // Read live SW/KEY inputs directly; reserved and unmapped bits return zero.
     always_comb begin
         unique case (reg_offset_Q103H)
             MMIO_HEX0_OFFSET:           rd_word_Q103H = mmio_regs.hex[0];
@@ -62,13 +62,12 @@ module rv_mmio
     // Register write
     //----------------------------------------------------------
 
-    // Merging against the read mux keeps a partial write from disturbing the
-    // untouched lanes of whichever register was addressed
+    // Merge enabled byte lanes with the current addressed-register value.
     assign merged_word_Q103H = mmio_merge_word(rd_word_Q103H,
                                                req_Q103H.wr_word,
                                                req_Q103H.lane_wr_en);
 
-    // Writes to an input or deferred register are ignored, not errors
+    // Decode writes, mask reserved bits, and ignore read-only or deferred devices.
     always_comb begin
         next_mmio_regs = mmio_regs;
 

@@ -6,11 +6,13 @@
 
 #include <frog/memory_map.h>
 
+// Perform one volatile 32-bit read from the software-visible MMIO aperture.
 static inline uint32_t frog_mmio_read32(uint32_t offset)
 {
     return *(volatile const uint32_t *)(uintptr_t)(FROG_MMIO_BASE + offset);
 }
 
+// Perform one volatile 32-bit write to the software-visible MMIO aperture.
 static inline void frog_mmio_write32(uint32_t offset, uint32_t value)
 {
     *(volatile uint32_t *)(uintptr_t)(FROG_MMIO_BASE + offset) = value;
