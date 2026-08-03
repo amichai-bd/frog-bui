@@ -162,7 +162,8 @@ def _extract_sim_errors(output: str, limit: int = 20) -> List[str]:
 def _format_command_label(command: List[str]) -> str:
     if not command:
         return "(empty)"
-    return Path(command[0]).name
+    # Normalize Windows separators so Linux CI still shows just the tool name.
+    return Path(str(command[0]).replace("\\", "/")).name
 
 
 def _command_transcript(stem: str, workdir: str, commands: List[dict]) -> str:

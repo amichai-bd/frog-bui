@@ -9,6 +9,12 @@ from tools.build import frog_builder
 
 
 class BuilderUxTests(unittest.TestCase):
+    def test_format_command_label_strips_windows_paths_on_posix(self):
+        label = frog_builder._format_command_label(
+            [r"C:\intelFPGA\20.1\modelsim_ase\win32aloem\vlib.EXE", "work"]
+        )
+        self.assertEqual(label, "vlib.EXE")
+
     def test_extract_sim_errors_keeps_modelsim_error_lines(self):
         output = "\n".join([
             "# compiling...",
