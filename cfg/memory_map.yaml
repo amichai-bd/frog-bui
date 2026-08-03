@@ -51,6 +51,44 @@ registers:
       tx_data: 0x0c
       debug_addr: 0x10
       debug_data: 0x14
+  board:
+    base_region: mmio
+    access_width: 32
+    offsets:
+      hex0: 0x20
+      hex1: 0x24
+      hex2: 0x28
+      hex3: 0x2c
+      hex4: 0x30
+      hex5: 0x34
+      ledr: 0x38
+      switches: 0x3c
+      keys: 0x40
+      vga_text_color: 0x44
+      vga_status: 0x48
+      ps2_data: 0x4c
+      ps2_status: 0x50
+      ps2_control: 0x54
+    access:
+      hex0_hex5: rw
+      ledr: rw
+      switches: ro
+      keys: ro
+      vga_text_color: rw
+      vga_status: ro_deferred
+      ps2_data: ro_deferred
+      ps2_status: ro_deferred
+      ps2_control: rw_deferred
+    write_masks:
+      hex0_hex5: 0x000000ff
+      ledr: 0x000003ff
+      vga_text_color: 0x000000ff
+      ps2_control: 0x00000001
+    reset_values:
+      hex0_hex5: 0x00000000
+      ledr: 0x00000000
+      vga_text_color: 0x000000f4
+      ps2_control: 0x00000000
   vga:
     text_base_region: vga_text
     font_base_region: vga_font

@@ -51,7 +51,7 @@ aligned with the MAS files and implementation.
 | `rv_imem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | Combinational fetch word plus Q103H word request/Q104H data response. | #19 | Instruction memory and debug/image-load access. |
 | `rv_dmem_ram` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | Word-address RAM with byte enables. | #15 | Data-memory storage array. |
 | `rv_ls` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | `t_core2mem_req` fanout to IMEM/DMEM/MMIO/VGA regions with lane positioning. | #24 | Load/store region decode; folded former `rv_dmem_wrap` shaping. |
-| `rv_mmio` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | shell-implemented | Core word request, FPGA inputs/outputs, MMIO register shell. | #21/#24/#27 | MMIO registers and FPGA-visible state; UART/PS2/VGA fields stubbed. |
+| `rv_mmio` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#21 | board-registers-implemented | Core word request, FPGA inputs/outputs, masked board MMIO registers. | #22/#24/#27 | HEX/LEDR/SW/KEY and base control state implemented; UART/PS2/VGA status fields stubbed. |
 | `rv_uart_debug_ctrl` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | Debug request/response plus CPU halt/reset handshake. | #22/#23 | CPU debug halt/reset bridge from UART/debug memory requests. |
 
 ## VGA Subsystem

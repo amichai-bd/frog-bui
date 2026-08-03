@@ -53,6 +53,8 @@ TARGETS = [
            "Run bootstrap RTL package and macro static checks."),
     Target("rv32i_smoke", "dv-smoke", "self-hosted", "implemented",
            "Run directed RV32I arith/branch/jump/load-store smoke via ModelSim."),
+    Target("mmio_smoke", "dv-smoke", "self-hosted", "implemented",
+           "Run the directed MMIO register component smoke via ModelSim."),
     Target("dv_compile", "dv-compile", "self-hosted", "implemented",
            "Validate the structured CPU TB; optionally compile it with ModelSim."),
     Target("software_image", "software-image", "hosted", "implemented",
@@ -83,6 +85,7 @@ CONFIG_REQUIREMENTS = {
         '"level0"',
         '"level1"',
         '"label": "cpu-rv32i-smoke"',
+        '"label": "mmio-register-smoke"',
         '"label": "cpu-dv-compile"',
         '"required_log_markers"',
         '"output_root": "workdir/regression"',
@@ -353,7 +356,9 @@ SOFTWARE_IMAGE_SELECTORS = {
         "required_files": [
             "src/sw/crt0.S",
             "src/sw/runtime/c_smoke.c",
+            "src/sw/runtime/mmio_api_smoke.c",
             "src/sw/runtime/runtime.c",
+            "src/sw/include/frog/mmio.h",
             "src/sw/frog.ld",
             "src/dv/rv_cpu/tests/c-smoke.software-test.json",
             "cfg/memory_map.yaml",
@@ -365,6 +370,7 @@ SOFTWARE_IMAGE_SELECTORS = {
             '".vga_text"',
             '".vga_font"',
             '"expected_signature"',
+            '"src/sw/runtime/mmio_api_smoke.c"',
         ],
     },
 }
@@ -951,8 +957,144 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
     return report
 
 
+def run_mmio_smoke(dry_run: bool = False) -> dict:
+    """Run the committed directed MMIO component smoke with ModelSim/Questa."""
+    smoke_root = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke"
+    tb_path = smoke_root / "tb_mmio_smoke.sv"
+    descriptor = smoke_root / "mmio-register-smoke.dv.json"
+    rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
+    pkg_path = rtl_cpu / "rv_pkg.sv"
+    mmio_path = rtl_cpu / "rv_mmio.sv"
+
+    checks = [
+        _check_file_markers(
+            _repo_relative(tb_path),
+            [
+                "module tb_mmio_smoke",
+                "MMIO_HEX0_OFFSET",
+                "MMIO_LEDR_OFFSET",
+                "MMIO_SW_OFFSET",
+                "MMIO_KEY_OFFSET",
+                "ready_Q103H",
+                "MMIO TB summary:",
+                "RESULT: PASS",
+            ],
+        ),
+        _check_file_markers(
+            _repo_relative(descriptor),
+            [
+                '"selector": "mmio-register-smoke"',
+                '"builder_action": "-mmio_smoke"',
+                '"testbench": "src/dv/rv_cpu/smoke/tb_mmio_smoke.sv"',
+                '"result": "planned"',
+                '"simulation": "not-run"',
+            ],
+        ),
+        _check_file_markers(
+            _repo_relative(mmio_path),
+            ["module rv_mmio", "MMIO_HEX_WR_MASK", "MMIO_LEDR_WR_MASK"],
+        ),
+    ]
+    static_ok = all(check["ok"] for check in checks)
+    report: dict = {
+        "target": "mmio_smoke",
+        "selector": "mmio-register-smoke",
+        "dry_run": dry_run,
+        "checks": checks,
+        "ok": static_ok,
+        "simulator": "not-run",
+        "result": "not-run",
+        "reason": "",
+        "workdir": "",
+        "commands": [],
+    }
+
+    if dry_run or not static_ok:
+        report["result"] = "planned" if dry_run and static_ok else "FAIL"
+        report["reason"] = (
+            "dry-run validated MMIO sources and command contract; simulation did not run"
+            if dry_run
+            else "static MMIO smoke sources failed marker checks"
+        )
+        report["ok"] = static_ok and dry_run
+        return report
+
+    vlib = shutil.which("vlib")
+    vlog = shutil.which("vlog")
+    vsim = shutil.which("vsim")
+    if not vlib or not vlog or not vsim:
+        report["ok"] = False
+        report["result"] = "FAIL"
+        report["reason"] = (
+            "ModelSim/Questa tools vlib/vlog/vsim not found on PATH; "
+            "run -mmio_smoke on a local or self-hosted simulator runner"
+        )
+        return report
+
+    work_root = REPO_ROOT / "workdir" / "mmio-smoke"
+    work_root.mkdir(parents=True, exist_ok=True)
+    work_lib = work_root / "work"
+    if work_lib.exists():
+        shutil.rmtree(work_lib)
+
+    commands = [
+        [vlib, str(work_lib)],
+        [
+            vlog,
+            "-sv",
+            "-work",
+            str(work_lib),
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl'}",
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl' / 'common'}",
+            str(pkg_path),
+            str(mmio_path),
+            str(tb_path),
+        ],
+        [
+            vsim,
+            "-c",
+            "-quiet",
+            "-work",
+            str(work_lib),
+            "tb_mmio_smoke",
+            "-do",
+            "run -all; quit -f",
+        ],
+    ]
+
+    sim_ok = True
+    sim_output = ""
+    for index, command in enumerate(commands):
+        timeout = 120 if index == 2 else 60
+        result = _run_command(command, REPO_ROOT, timeout=timeout)
+        report["commands"].append(result)
+        sim_output += result.get("output", "")
+        if not result["ok"]:
+            sim_ok = False
+            break
+
+    report["workdir"] = _repo_relative(work_root)
+    report["simulator"] = "modelsim"
+    passed = (
+        sim_ok
+        and "MMIO TB summary:" in sim_output
+        and "RESULT: PASS" in sim_output
+        and "RESULT: FAIL" not in sim_output
+    )
+    report["ok"] = passed
+    report["result"] = "PASS" if passed else "FAIL"
+    report["reason"] = (
+        "directed tb_mmio_smoke completed"
+        if passed
+        else "MMIO simulation failed or required PASS markers were missing"
+    )
+    report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
+    return report
+
+
 REGRESSION_ACTIONS = {
     "-dv_compile",
+    "-mmio_smoke",
     "-rv32i_smoke",
     "-software_image_sim",
 }
@@ -1280,6 +1422,24 @@ def _render_rv32i_smoke_text(report: dict) -> str:
     return "\n".join(lines)
 
 
+def _render_mmio_smoke_text(report: dict) -> str:
+    lines = ["FROG MMIO directed smoke"]
+    for check in report.get("checks", []):
+        status = "ok" if check["ok"] else "FAIL"
+        lines.append(f"  - {check['path']}: {status}")
+        if check.get("missing"):
+            lines.append("    missing markers: " + ", ".join(check["missing"]))
+    lines.append("simulator: " + str(report.get("simulator", "not-run")))
+    if report.get("reason"):
+        lines.append("reason: " + report["reason"])
+    if report.get("sim_tail"):
+        lines.append("sim tail:")
+        for line in report["sim_tail"].splitlines():
+            lines.append("  " + line)
+    lines.append("RESULT: " + report["result"])
+    return "\n".join(lines)
+
+
 def _render_regression_text(report: dict) -> str:
     lines = [f"FROG CPU regression ({report['level']})"]
     if report.get("error"):
@@ -1517,6 +1677,7 @@ def _usage() -> str:
         "  -rtl_compile     run bootstrap RTL package/macro static checks\n"
         "  -dv_compile      validate structured CPU TB; add -simulator to compile\n"
         "  -rv32i_smoke     run directed RV32I arith/branch/jump/load-store smoke\n"
+        "  -mmio_smoke      run directed MMIO register smoke with ModelSim/Questa\n"
         "  -regression      run manifest-selected CPU tests with -level level0|level1\n"
         "  -software_image  validate/build a software image selector\n"
         "  -software_image_sim run the first DV/SW smoke selector\n"
@@ -1582,6 +1743,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             print(_render_rv32i_smoke_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-mmio_smoke", "--mmio-smoke"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        report = run_mmio_smoke(dry_run=dry_run)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(_render_mmio_smoke_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-dv_compile", "--dv-compile"):

@@ -40,7 +40,7 @@ module rv_mmio
     // Register read
     //----------------------------------------------------------
 
-    // Mux for the addressed register word (deferred windows read as zero)
+    // Read live SW/KEY inputs directly; reserved and unmapped bits return zero.
     always_comb begin
         unique case (reg_offset_Q103H)
             MMIO_HEX0_OFFSET:           rd_word_Q103H = mmio_regs.hex[0];
@@ -62,27 +62,26 @@ module rv_mmio
     // Register write
     //----------------------------------------------------------
 
-    // Merging against the read mux keeps a partial write from disturbing the
-    // untouched lanes of whichever register was addressed
+    // Merge enabled byte lanes with the current addressed-register value.
     assign merged_word_Q103H = mmio_merge_word(rd_word_Q103H,
                                                req_Q103H.wr_word,
                                                req_Q103H.lane_wr_en);
 
-    // Writes to an input or deferred register are ignored, not errors
+    // Decode writes, mask reserved bits, and ignore read-only or deferred devices.
     always_comb begin
         next_mmio_regs = mmio_regs;
 
         if (req_Q103H.wr_en) begin
             unique case (reg_offset_Q103H)
-                MMIO_HEX0_OFFSET:           next_mmio_regs.hex[0] = merged_word_Q103H;
-                MMIO_HEX1_OFFSET:           next_mmio_regs.hex[1] = merged_word_Q103H;
-                MMIO_HEX2_OFFSET:           next_mmio_regs.hex[2] = merged_word_Q103H;
-                MMIO_HEX3_OFFSET:           next_mmio_regs.hex[3] = merged_word_Q103H;
-                MMIO_HEX4_OFFSET:           next_mmio_regs.hex[4] = merged_word_Q103H;
-                MMIO_HEX5_OFFSET:           next_mmio_regs.hex[5] = merged_word_Q103H;
-                MMIO_LEDR_OFFSET:           next_mmio_regs.ledr = merged_word_Q103H;
-                MMIO_VGA_TEXT_COLOR_OFFSET: next_mmio_regs.vga_text_color = merged_word_Q103H;
-                MMIO_PS2_CONTROL_OFFSET:    next_mmio_regs.ps2_enable = merged_word_Q103H[0];
+                MMIO_HEX0_OFFSET:           next_mmio_regs.hex[0] = merged_word_Q103H & MMIO_HEX_WR_MASK;
+                MMIO_HEX1_OFFSET:           next_mmio_regs.hex[1] = merged_word_Q103H & MMIO_HEX_WR_MASK;
+                MMIO_HEX2_OFFSET:           next_mmio_regs.hex[2] = merged_word_Q103H & MMIO_HEX_WR_MASK;
+                MMIO_HEX3_OFFSET:           next_mmio_regs.hex[3] = merged_word_Q103H & MMIO_HEX_WR_MASK;
+                MMIO_HEX4_OFFSET:           next_mmio_regs.hex[4] = merged_word_Q103H & MMIO_HEX_WR_MASK;
+                MMIO_HEX5_OFFSET:           next_mmio_regs.hex[5] = merged_word_Q103H & MMIO_HEX_WR_MASK;
+                MMIO_LEDR_OFFSET:           next_mmio_regs.ledr = merged_word_Q103H & MMIO_LEDR_WR_MASK;
+                MMIO_VGA_TEXT_COLOR_OFFSET: next_mmio_regs.vga_text_color = merged_word_Q103H & MMIO_VGA_TEXT_COLOR_WR_MASK;
+                MMIO_PS2_CONTROL_OFFSET:    next_mmio_regs.ps2_enable = (merged_word_Q103H & MMIO_PS2_CONTROL_WR_MASK) != '0;
                 default:                    next_mmio_regs = mmio_regs;
             endcase
         end
@@ -116,6 +115,8 @@ module rv_mmio
 
     `FROG_ASSERT_KNOWN(mmio_rd_word_known, clk, rst, rd_word_Q103H)
     `FROG_ASSERT_KNOWN(mmio_regs_known, clk, rst, mmio_regs)
+    `FROG_ASSERT_STABLE_WHEN(mmio_rd_word_stable_when_held, clk, rst,
+                             !ready_Q103H, rd_word_Q104H)
 
     `FROG_ASSERT_NEVER(mmio_write_without_lanes, clk, rst,
                        req_Q103H.wr_en && (req_Q103H.lane_wr_en == MEM_BYTE_EN_NONE))

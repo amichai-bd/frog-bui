@@ -1,0 +1,202 @@
+`timescale 1ns/1ps
+
+module tb_mmio_smoke;
+    import rv_pkg::*;
+
+    logic clk = 1'b0;
+    logic rst = 1'b1;
+    logic ready_Q103H = 1'b1;
+    t_mem_word_req req_Q103H = '0;
+    t_fpga_inputs fpga_inputs = '0;
+    logic [RV_XLEN-1:0] rd_word_Q104H;
+    t_fpga_outputs fpga_outputs;
+    t_mmio_regs mmio_regs;
+    t_mmio_regs saved_mmio_regs;
+    int unsigned cycle_count = 0;
+
+    always #5 clk = ~clk;
+    always @(posedge clk) cycle_count <= cycle_count + 1;
+
+    rv_mmio dut (.*);
+
+    function automatic logic [7:0] fpga_hex(input int unsigned display);
+        unique case (display)
+            0:       return fpga_outputs.hex0;
+            1:       return fpga_outputs.hex1;
+            2:       return fpga_outputs.hex2;
+            3:       return fpga_outputs.hex3;
+            4:       return fpga_outputs.hex4;
+            5:       return fpga_outputs.hex5;
+            default: return 'x;
+        endcase
+    endfunction
+
+    task automatic drive_idle;
+        @(negedge clk);
+        req_Q103H = '0;
+    endtask
+
+    task automatic drive_read(input logic [31:0] offset,
+                              input logic [31:0] expected);
+        @(negedge clk);
+        req_Q103H = '{rd_en: 1'b1, wr_en: 1'b0, word_idx: offset >> 2,
+                      lane_wr_en: MEM_BYTE_EN_NONE, wr_word: '0};
+        @(posedge clk);
+        #1;
+        if (rd_word_Q104H !== expected) begin
+            $fatal(1, "MMIO read offset=%08x expected=%08x actual=%08x",
+                   offset, expected, rd_word_Q104H);
+        end
+        drive_idle();
+    endtask
+
+    task automatic drive_write(input logic [31:0] offset,
+                               input logic [31:0] value,
+                               input logic [3:0] lanes);
+        @(negedge clk);
+        req_Q103H = '{rd_en: 1'b0, wr_en: 1'b1, word_idx: offset >> 2,
+                      lane_wr_en: lanes, wr_word: value};
+        @(posedge clk);
+        #1;
+        drive_idle();
+    endtask
+
+    task automatic check_reset_values;
+        if (mmio_regs.ledr !== 32'h0000_0000)
+            $fatal(1, "LEDR reset mismatch actual=%08x", mmio_regs.ledr);
+        if (fpga_outputs.ledr !== 10'h000)
+            $fatal(1, "LEDR output reset mismatch actual=%03x", fpga_outputs.ledr);
+        for (int unsigned display = 0; display < 6; display++) begin
+            if (mmio_regs.hex[display] !== 32'h0000_0000)
+                $fatal(1, "HEX%0d reset mismatch actual=%08x",
+                       display, mmio_regs.hex[display]);
+            if (fpga_hex(display) !== 8'h00)
+                $fatal(1, "HEX%0d output reset mismatch actual=%02x",
+                       display, fpga_hex(display));
+        end
+    endtask
+
+    task automatic check_hex_registers;
+        logic [31:0] offset;
+        logic [7:0] expected;
+        for (int unsigned display = 0; display < 6; display++) begin
+            offset = MMIO_HEX0_OFFSET + (display * 4);
+            expected = 8'h21 + display;
+            drive_write(offset, 32'hffff_0000 | expected, MEM_BYTE_EN_WORD);
+            drive_read(offset, {24'b0, expected});
+            if (fpga_hex(display) !== expected)
+                $fatal(1, "HEX%0d output mismatch expected=%02x actual=%02x",
+                       display, expected, fpga_hex(display));
+        end
+
+        drive_write(MMIO_HEX0_OFFSET, 32'h0000_003c, 4'b0001);
+        drive_read(MMIO_HEX0_OFFSET, 32'h0000_003c);
+        drive_write(MMIO_HEX0_OFFSET, 32'hffff_0000, 4'b1100);
+        drive_read(MMIO_HEX0_OFFSET, 32'h0000_003c);
+        drive_write(MMIO_HEX1_OFFSET, 32'h0000_ff00, 4'b0010);
+        drive_read(MMIO_HEX1_OFFSET, 32'h0000_0022);
+    endtask
+
+    task automatic check_ledr_register;
+        drive_write(MMIO_LEDR_OFFSET, 32'hffff_ffff, MEM_BYTE_EN_WORD);
+        drive_read(MMIO_LEDR_OFFSET, 32'h0000_03ff);
+        if (fpga_outputs.ledr !== 10'h3ff)
+            $fatal(1, "LEDR output mask mismatch actual=%03x", fpga_outputs.ledr);
+
+        drive_write(MMIO_LEDR_OFFSET, 32'h0000_005a, 4'b0001);
+        drive_read(MMIO_LEDR_OFFSET, 32'h0000_035a);
+        drive_write(MMIO_LEDR_OFFSET, 32'h0000_0200, 4'b0010);
+        drive_read(MMIO_LEDR_OFFSET, 32'h0000_025a);
+        drive_write(MMIO_LEDR_OFFSET, 32'hffff_0000, 4'b1100);
+        drive_read(MMIO_LEDR_OFFSET, 32'h0000_025a);
+    endtask
+
+    task automatic check_read_only_inputs;
+        fpga_inputs.sw = 10'h2a5;
+        fpga_inputs.key = 2'b10;
+        drive_read(MMIO_SW_OFFSET, 32'h0000_02a5);
+        drive_read(MMIO_KEY_OFFSET, 32'h0000_0002);
+
+        saved_mmio_regs = mmio_regs;
+        drive_write(MMIO_SW_OFFSET, 32'hffff_ffff, MEM_BYTE_EN_WORD);
+        if (mmio_regs !== saved_mmio_regs)
+            $fatal(1, "SW write modified MMIO state");
+        drive_read(MMIO_SW_OFFSET, 32'h0000_02a5);
+
+        drive_write(MMIO_KEY_OFFSET, 32'hffff_ffff, MEM_BYTE_EN_WORD);
+        if (mmio_regs !== saved_mmio_regs)
+            $fatal(1, "KEY write modified MMIO state");
+        drive_read(MMIO_KEY_OFFSET, 32'h0000_0002);
+    endtask
+
+    task automatic check_unmapped_access;
+        saved_mmio_regs = mmio_regs;
+        drive_read(32'h0000_0058, 32'h0000_0000);
+        drive_write(32'h0000_0058, 32'hffff_ffff, MEM_BYTE_EN_WORD);
+        if (mmio_regs !== saved_mmio_regs)
+            $fatal(1, "unmapped write modified MMIO state");
+        drive_read(32'h0000_fffc, 32'h0000_0000);
+    endtask
+
+    task automatic check_ready_hold;
+        drive_read(MMIO_HEX0_OFFSET, 32'h0000_003c);
+        // drive_read returns on the safe negedge after clearing the request.
+        // Assert hold here so no ready-high idle edge can advance Q104H first.
+        ready_Q103H = 1'b0;
+        req_Q103H = '{rd_en: 1'b1, wr_en: 1'b0,
+                      word_idx: MMIO_KEY_OFFSET >> 2,
+                      lane_wr_en: MEM_BYTE_EN_NONE, wr_word: '0};
+        repeat (2) begin
+            @(posedge clk);
+            #1;
+            if (rd_word_Q104H !== 32'h0000_003c) begin
+                $fatal(1, {"held MMIO response changed: cycle=%0d expected=%08x ",
+                           "actual=%08x ready=%0b rd_en=%0b wr_en=%0b ",
+                           "word_idx=%08x lanes=%04b wr_word=%08x"},
+                       cycle_count, 32'h0000_003c, rd_word_Q104H,
+                       ready_Q103H, req_Q103H.rd_en, req_Q103H.wr_en,
+                       req_Q103H.word_idx, req_Q103H.lane_wr_en,
+                       req_Q103H.wr_word);
+            end
+        end
+        @(negedge clk);
+        ready_Q103H = 1'b1;
+        @(posedge clk);
+        #1;
+        if (rd_word_Q104H !== 32'h0000_0002) begin
+            $fatal(1, {"MMIO response did not advance: cycle=%0d expected=%08x ",
+                       "actual=%08x ready=%0b rd_en=%0b wr_en=%0b ",
+                       "word_idx=%08x lanes=%04b wr_word=%08x"},
+                   cycle_count, 32'h0000_0002, rd_word_Q104H,
+                   ready_Q103H, req_Q103H.rd_en, req_Q103H.wr_en,
+                   req_Q103H.word_idx, req_Q103H.lane_wr_en,
+                   req_Q103H.wr_word);
+        end
+        drive_idle();
+    endtask
+
+    initial begin
+        req_Q103H = '0;
+        fpga_inputs = '0;
+        ready_Q103H = 1'b1;
+        rst = 1'b1;
+
+        repeat (2) @(posedge clk);
+        @(negedge clk);
+        #1;
+        check_reset_values();
+        rst = 1'b0;
+        @(posedge clk);
+        #1;
+
+        check_hex_registers();
+        check_ledr_register();
+        check_read_only_inputs();
+        check_unmapped_access();
+        check_ready_hold();
+
+        $display("MMIO TB summary: reset/read/write/mask/partial/read-only/unmapped/ready checks passed");
+        $display("RESULT: PASS");
+        $finish;
+    end
+endmodule

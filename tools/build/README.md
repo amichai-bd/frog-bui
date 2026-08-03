@@ -17,6 +17,8 @@ issue #6 bootstrap slice implements hosted-safe targets only:
 - `-list_targets` - list implemented and planned target families.
 - `-rtl_compile` - run the bootstrap RTL package/macro/datapath source check.
 - `-dv_compile` - validate the structured CPU testbench; add `-simulator` for ModelSim compilation.
+- `-mmio_smoke` - compile and run the directed `rv_mmio` component test with
+  ModelSim/Questa; use `-dry_run` for hosted-safe command-contract validation.
 - `-software_image -selector c-smoke` - build the first RV32I software image;
   add `-dry_run` to validate the plan without a RISC-V toolchain.
 - `-software_image_sim -selector c-smoke` - validate the first DV/SW smoke selector.

@@ -94,6 +94,9 @@ Read before editing covered paths:
 18. Represent finite encoded fields with explicit, package-owned enums instead
     of collections of loose parameters. Keep subsystem behavior, encodings,
     and test commands in the owning HAS, MAS, and verification specs.
+19. For software-visible MMIO, keep offsets and field masks aligned across
+    `cfg/memory_map.yaml`, `rv_pkg.sv`, and the owning MAS. Specify reset,
+    access, reserved-bit, partial-write, and unmapped-address behavior.
 
 ## Conflict Handling
 
