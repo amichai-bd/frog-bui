@@ -3,10 +3,20 @@
   "levels": {
     "level0": {
       "purpose": "Fast CPU architectural gate for normal RTL, DV, and software iteration.",
-      "runtime_budget_seconds": 300,
+      "runtime_budget_seconds": 420,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "required-code on a registered self-hosted simulator runner",
       "tests": [
+        {
+          "label": "uart-debug-smoke",
+          "_comment": "Runs packet decode, burst, error, monitor, and checker coverage through the builder-owned ModelSim/Questa action.",
+          "selector": "uart-debug-smoke",
+          "builder_action": "-uart_debug_smoke",
+          "args": [],
+          "runner": "self-hosted",
+          "timeout_seconds": 120,
+          "required_log_markers": ["UART debug TB summary:", "RESULT: PASS"]
+        },
         {
           "label": "mmio-register-smoke",
           "_comment": "Runs the directed rv_mmio component test through the builder-owned ModelSim/Questa action.",
@@ -31,7 +41,7 @@
     },
     "level1": {
       "purpose": "Broader CPU review confidence including level0 and implemented integration contracts.",
-      "runtime_budget_seconds": 540,
+      "runtime_budget_seconds": 660,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "nightly, pre-merge on request, or manual on a self-hosted simulator runner",
       "includes": ["level0"],

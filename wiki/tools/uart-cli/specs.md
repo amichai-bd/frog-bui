@@ -23,3 +23,14 @@ command would otherwise touch hardware.
 | Debug actions | Expose supported reset, halt/resume, memory, register, or packet commands as they mature. |
 | Output | Provide concise human text and JSON when useful for automation. |
 | Failures | Report unsupported selector, timeout, frame/protocol error, or unavailable port before retrying blindly. |
+
+## Wire protocol
+
+The CLI must encode and decode the 16-byte little-endian protocol in
+`wiki/src/rtl/MAS/MAS_uart.md`. Public actions map to ping, read, write,
+burst-read, burst-write, halt, reset-PC, resume, and load-image opcodes. JSON
+output must include sequence, opcode, address, data, byte-enable, burst length,
+status name/value, and CRC/frame diagnostics. A non-OK target status is an
+operational failure; CRC, malformed, unsupported-version, timeout, and unknown
+opcode errors must be distinct and actionable. Hardware-free dry-run prints the
+exact packet fields and CRC without opening a serial port.

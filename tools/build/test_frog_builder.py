@@ -8,6 +8,22 @@ from tools.build import frog_builder
 
 
 class RegressionRunnerTests(unittest.TestCase):
+    def test_uart_debug_smoke_dry_run_is_planned_not_executed(self):
+        report = frog_builder.run_uart_debug_smoke(dry_run=True)
+
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["result"], "planned")
+        self.assertEqual(report["simulator"], "not-run")
+        self.assertIn("simulation did not run", report["reason"])
+
+    def test_uart_debug_smoke_is_registered_for_regression(self):
+        manifest = frog_builder._load_regression_manifest()
+        tests = frog_builder._regression_tests_for_level(manifest, "level0")
+        uart = [test for test in tests if test["label"] == "uart-debug-smoke"]
+
+        self.assertEqual(len(uart), 1)
+        self.assertEqual(uart[0]["builder_action"], "-uart_debug_smoke")
+
     def test_mmio_smoke_dry_run_is_planned_not_executed(self):
         report = frog_builder.run_mmio_smoke(dry_run=True)
 

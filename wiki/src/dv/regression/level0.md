@@ -1,8 +1,8 @@
-# CPU Level0 Regression
+# CPU And UART Level0 Regression
 
-Level0 is the fast architectural gate for normal CPU RTL, DV, and software
+Level0 is the fast architectural/component gate for normal CPU/UART RTL, DV, and software
 iteration. It should stay small enough for per-PR execution on a self-hosted or
-local simulator environment. Its 300-second suite budget is a planning
+local simulator environment. Its 420-second suite budget is a planning
 expectation; the builder enforces each test's checked-in timeout.
 
 Run it with:
@@ -11,12 +11,14 @@ Run it with:
 python tools/build/frog_builder.py -regression -level level0
 ```
 
-The manifest selects `mmio-register-smoke` and `cpu-rv32i-smoke`. The MMIO test
+The manifest selects `uart-debug-smoke`, `mmio-register-smoke`, and
+`cpu-rv32i-smoke`. The UART test checks packet monitor/checker and CPU debug
+bridge behavior. The MMIO test
 runs the focused `rv_mmio` component simulation; the CPU test runs the real
 `rv32i-smoke` ModelSim flow, including the committed-instruction reference
 model, scoreboard, decoder-legality checks, and final testbench summary.
 
-Run level0 before review for changes to CPU RTL, CPU DV, the RV32I smoke image,
+Run level0 before review for changes to CPU/UART RTL, CPU/UART DV, the RV32I smoke image,
 or the reference-model/retirement contract. Hosted CI validates the manifest;
 the real suite remains `required-code` on a registered self-hosted simulator
 runner because GitHub-hosted runners do not provide ModelSim.

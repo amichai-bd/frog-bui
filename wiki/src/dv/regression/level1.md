@@ -2,7 +2,7 @@
 
 Level1 is the broader CPU review-confidence suite. It includes all level0 tests
 and adds the implemented structured-testbench compile and software-image
-integration contract. Its 540-second suite budget is a planning expectation;
+integration contract. Its 660-second suite budget is a planning expectation;
 only the individual manifest timeouts are enforced.
 
 Run it with:

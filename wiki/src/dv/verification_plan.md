@@ -129,6 +129,20 @@ print expected and actual data, request fields, ready state, and cycle count.
 the test as planned. UART, VGA status, and PS2 behavior remain with their owning
 issues.
 
+## Issue #22 UART/debug component coverage
+
+`src/dv/uart_ctrl/tb/tb_uart_debug_smoke.sv` feeds complete packet bytes into
+the committed parser. The passive `uart_ctrl_monitor` records every decoded
+transaction; `uart_ctrl_checker` compares opcode, sequence, address, data,
+byte-enable, burst length, and status with actionable expected/actual output.
+Directed cases cover ping, read, write, burst-read, burst-write, and a bad-CRC
+negative packet. The same test directly checks halt/ack, debug-memory read and
+write requests, one burst request beat, reset-PC qualification, and resume
+through `rv_uart_debug_ctrl`. Run `python tools/build/frog_builder.py -uart_debug_smoke` on
+ModelSim/Questa. Hosted-safe `-dry_run` checks source, descriptor, monitor, and
+checker contracts while explicitly reporting simulation as not run. Issue #23
+adds multi-beat execution and SoC/host integration coverage.
+
 ## Issue #15 RV32I Directed Smoke
 
 `src/dv/rv_cpu/smoke/rv32i-smoke.dv.json` and

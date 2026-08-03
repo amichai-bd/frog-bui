@@ -52,7 +52,7 @@ aligned with the MAS files and implementation.
 | `rv_dmem_ram` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | Word-address RAM with byte enables. | #15 | Data-memory storage array. |
 | `rv_ls` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | `t_core2mem_req` fanout to IMEM/DMEM/MMIO/VGA regions with lane positioning. | #24 | Load/store region decode; folded former `rv_dmem_wrap` shaping. |
 | `rv_mmio` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#21 | board-registers-implemented | Core word request, FPGA inputs/outputs, masked board MMIO registers. | #22/#24/#27 | HEX/LEDR/SW/KEY and base control state implemented; UART/PS2/VGA status fields stubbed. |
-| `rv_uart_debug_ctrl` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #11 | contract-defined | Debug request/response plus CPU halt/reset handshake. | #22/#23 | CPU debug halt/reset bridge from UART/debug memory requests. |
+| `rv_uart_debug_ctrl` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #22 | implemented | Typed UART debug request/response, debug-memory request/response, and CPU halt/reset handshake. | FPGA integration issue | Enforces halt-before-memory/reset; UART top sequences burst-read beats. |
 
 ## VGA Subsystem
 
@@ -70,13 +70,13 @@ aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `uart_ctrl` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | UART pins plus packet/MMIO request-response records from UART package. | #22 | UART packet controller top. |
-| `uart_ctrl_rx` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | UART RX pin to byte-valid/data/frame-error. | #22 | UART receive bit timing and frame-error reporting. |
-| `uart_ctrl_tx` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | Byte-valid/data to UART TX pin with ready. | #22 | UART transmit bit timing. |
-| `uart_ctrl_packet_rx` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | RX byte stream to decoded command and error counters. | #22/#23 | Packet receive, command decode, and CRC/frame counters. |
-| `uart_ctrl_packet_tx` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | Response fields to serialized UART TX packets. | #22/#23 | Packet response serializer. |
-| `uart_ctrl_cr_mmio` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | UART-control MMIO request/response to board-visible registers. | #22/#23 | UART-control MMIO response and board output registers. |
-| `uart_ctrl_standalone` | `wiki/src/rtl/MAS/MAS_uart.md` | #11 | planned | Standalone UART demo wrapper around UART controller and board pins. | #22 | Standalone UART demo/integration wrapper. |
+| `uart_ctrl` | `wiki/src/rtl/MAS/MAS_uart.md` | #22 | implemented | UART pins plus typed packet/MMIO/debug request-response records. | FPGA integration issue | Dispatch, burst-read iteration, and per-beat burst-write acknowledgement implemented. |
+| `uart_ctrl_rx` | `wiki/src/rtl/MAS/MAS_uart.md` | #22 | implemented | UART RX pin to byte-valid/data/frame-error. | none | 8-N-1 receive timing and frame-error reporting. |
+| `uart_ctrl_tx` | `wiki/src/rtl/MAS/MAS_uart.md` | #22 | implemented | Byte-valid/data to UART TX pin with ready. | none | 8-N-1 transmit timing. |
+| `uart_ctrl_packet_rx` | `wiki/src/rtl/MAS/MAS_uart.md` | #22 | implemented | RX byte stream to decoded typed command and CRC/frame counters. | #23 | Fixed-packet decode complete; streamed burst payload deferred. |
+| `uart_ctrl_packet_tx` | `wiki/src/rtl/MAS/MAS_uart.md` | #22 | implemented | Response fields and remaining burst count to fixed serialized UART response packet. | none | One packet is emitted for each response beat. |
+| `uart_ctrl_cr_mmio` | `wiki/src/rtl/MAS/MAS_uart.md` | #22 | implemented | UART-control MMIO request/response to standalone board-visible registers. | #23 | SoC memory-map binding deferred. |
+| `uart_ctrl_standalone` | `wiki/src/rtl/MAS/MAS_uart.md` | #22 | implemented | Standalone UART demo wrapper around controller and board pins. | none | CPU-debug commands report unsupported in standalone mode. |
 
 ## PS2 Input
 

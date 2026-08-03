@@ -69,6 +69,10 @@ Read before editing covered paths:
     make level1 a strict superset through manifest inclusion. Treat overall
     runtime budgets and runner names as policy metadata; the builder enforces
     per-test timeouts and required markers.
+14. UART/debug verification uses typed `t_uart_ctrl_cmd` observations: the
+    monitor is passive, the checker compares every public packet field and
+    status, and negative cases distinguish malformed, CRC, unsupported, and
+    unknown-command diagnostics. Run the builder-owned `-uart_debug_smoke`.
 
 ## Conflict Handling
 

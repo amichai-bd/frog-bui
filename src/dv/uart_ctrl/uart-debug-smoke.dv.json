@@ -1,0 +1,24 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "uart-debug-smoke",
+  "builder_action": "-uart_debug_smoke",
+  "regression_level": "level0",
+  "runner": "self-hosted",
+  "testbench": "src/dv/uart_ctrl/tb/tb_uart_debug_smoke.sv",
+  "coverage": [
+    "ping",
+    "read",
+    "write",
+    "burst-read",
+    "burst-write",
+    "crc-error",
+    "halt-resume",
+    "reset-pc",
+    "debug-memory-read-write"
+  ],
+  "components": ["uart_ctrl_monitor", "uart_ctrl_checker"],
+  "dry_run": {
+    "result": "planned",
+    "simulation": "not-run"
+  }
+}

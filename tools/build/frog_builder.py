@@ -55,6 +55,8 @@ TARGETS = [
            "Run directed RV32I arith/branch/jump/load-store smoke via ModelSim."),
     Target("mmio_smoke", "dv-smoke", "self-hosted", "implemented",
            "Run the directed MMIO register component smoke via ModelSim."),
+    Target("uart_debug_smoke", "dv-smoke", "self-hosted", "implemented",
+           "Run directed UART/debug packet monitor/checker coverage via ModelSim."),
     Target("dv_compile", "dv-compile", "self-hosted", "implemented",
            "Validate the structured CPU TB; optionally compile it with ModelSim."),
     Target("software_image", "software-image", "hosted", "implemented",
@@ -86,6 +88,7 @@ CONFIG_REQUIREMENTS = {
         '"level1"',
         '"label": "cpu-rv32i-smoke"',
         '"label": "mmio-register-smoke"',
+        '"label": "uart-debug-smoke"',
         '"label": "cpu-dv-compile"',
         '"required_log_markers"',
         '"output_root": "workdir/regression"',
@@ -335,6 +338,68 @@ RTL_STATIC_REQUIREMENTS = {
         "DEBUG_MEM_STATUS_DONE",
         "mem_no_core_debug_collision",
     ],
+    "src/rtl/uart_ctrl/uart_ctrl_pkg.sv": [
+        "package uart_ctrl_pkg;",
+        "UART_CTRL_REQ_SOF",
+        "UART_CTRL_CMD_PING",
+        "UART_CTRL_CMD_HALT",
+        "UART_CTRL_STATUS_CRC_ERROR",
+        "t_uart_ctrl_cmd",
+        "t_uart_ctrl_debug_req",
+        "uart_ctrl_crc16_byte",
+    ],
+    "src/rtl/uart_ctrl/uart_ctrl_rx.sv": [
+        "module uart_ctrl_rx",
+        "CLKS_PER_BIT",
+        "UART_CTRL_RX_START",
+        "rx_frame_error",
+        "DFF_RST_VAL",
+    ],
+    "src/rtl/uart_ctrl/uart_ctrl_tx.sv": [
+        "module uart_ctrl_tx",
+        "CLKS_PER_BIT",
+        "UART_CTRL_TX_START",
+        "tx_ready",
+        "DFF_RST_VAL",
+    ],
+    "src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv": [
+        "module uart_ctrl_packet_rx",
+        "UART_CTRL_PACKET_BYTES",
+        "UART_CTRL_STATUS_CRC_ERROR",
+        "crc_error_count",
+        "frame_error_count",
+    ],
+    "src/rtl/uart_ctrl/uart_ctrl_packet_tx.sv": [
+        "module uart_ctrl_packet_tx",
+        "UART_CTRL_RESP_SOF",
+        "uart_ctrl_crc16_byte",
+        "u_uart_ctrl_tx",
+    ],
+    "src/rtl/uart_ctrl/uart_ctrl.sv": [
+        "module uart_ctrl",
+        "t_uart_ctrl_mmio_req",
+        "t_uart_ctrl_debug_req",
+        "UART_CTRL_CMD_PING",
+        "uart_mmio_req_stable",
+    ],
+    "src/rtl/uart_ctrl/uart_ctrl_cr_mmio.sv": [
+        "module uart_ctrl_cr_mmio",
+        "UART_CTRL_REG_SWITCHES",
+        "UART_CTRL_STATUS_READ_ONLY_WRITE",
+        "crc_error_count",
+    ],
+    "src/rtl/uart_ctrl/uart_ctrl_standalone.sv": [
+        "module uart_ctrl_standalone",
+        "u_uart_ctrl",
+        "u_uart_ctrl_cr_mmio",
+    ],
+    "src/rtl/rv_cpu/rv_uart_debug_ctrl.sv": [
+        "module rv_uart_debug_ctrl",
+        "t_uart_ctrl_debug_req",
+        "t_debug_mem_req",
+        "UART_CTRL_CMD_RESET_PC",
+        "debug_ctrl_no_memory_without_halt",
+    ],
     "src/rtl/rv_cpu/rv_cpu.sv": [
         "module rv_cpu",
         "import rv_pkg::*;",
@@ -496,8 +561,10 @@ def _run_optional_rtl_simulator_compile() -> dict:
     rtl_root = src_dir / "rtl"
     common_dir = rtl_root / "common"
     cpu_dir = rtl_root / "rv_cpu"
+    uart_dir = rtl_root / "uart_ctrl"
     common_dir.mkdir(parents=True, exist_ok=True)
     cpu_dir.mkdir(parents=True, exist_ok=True)
+    uart_dir.mkdir(parents=True, exist_ok=True)
     pkg_path = cpu_dir / "rv_pkg.sv"
     macros_path = common_dir / "macros.svh"
     shutil.copy2(REPO_ROOT / "src" / "rtl" / "rv_cpu" / "rv_pkg.sv", pkg_path)
@@ -516,9 +583,25 @@ def _run_optional_rtl_simulator_compile() -> dict:
         "rv_mmio.sv",
         "rv_ls.sv",
         "rv_memory_subsystem.sv",
+        "rv_uart_debug_ctrl.sv",
     ]
     for source in cpu_sources:
         shutil.copy2(REPO_ROOT / "src" / "rtl" / "rv_cpu" / source, cpu_dir / source)
+    uart_sources = [
+        "uart_ctrl_rx.sv",
+        "uart_ctrl_tx.sv",
+        "uart_ctrl_packet_rx.sv",
+        "uart_ctrl_packet_tx.sv",
+        "uart_ctrl.sv",
+        "uart_ctrl_cr_mmio.sv",
+        "uart_ctrl_standalone.sv",
+    ]
+    uart_pkg_path = uart_dir / "uart_ctrl_pkg.sv"
+    shutil.copy2(REPO_ROOT / "src" / "rtl" / "uart_ctrl" / "uart_ctrl_pkg.sv",
+                 uart_pkg_path)
+    for source in uart_sources:
+        shutil.copy2(REPO_ROOT / "src" / "rtl" / "uart_ctrl" / source,
+                     uart_dir / source)
     smoke_path = build_dir / "rtl_compile_smoke.sv"
     smoke_path.write_text(
         """module rtl_compile_smoke
@@ -590,9 +673,15 @@ endmodule
     )
 
     work_lib = build_dir / "work"
-    vlog_sources = [str(pkg_path)] + [str(cpu_dir / source) for source in cpu_sources] + [
-        str(smoke_path)
+    cpu_sources_without_bridge = [
+        source for source in cpu_sources if source != "rv_uart_debug_ctrl.sv"
     ]
+    vlog_sources = (
+        [str(pkg_path), str(uart_pkg_path)]
+        + [str(cpu_dir / source) for source in cpu_sources_without_bridge]
+        + [str(uart_dir / source) for source in uart_sources]
+        + [str(cpu_dir / "rv_uart_debug_ctrl.sv"), str(smoke_path)]
+    )
     commands = [
         [vlib, str(work_lib)],
         [
@@ -1092,9 +1181,126 @@ def run_mmio_smoke(dry_run: bool = False) -> dict:
     return report
 
 
+def run_uart_debug_smoke(dry_run: bool = False) -> dict:
+    """Run directed UART packet monitor/checker coverage with ModelSim/Questa."""
+    dv_root = REPO_ROOT / "src" / "dv" / "uart_ctrl"
+    tb_root = dv_root / "tb"
+    rtl_root = REPO_ROOT / "src" / "rtl"
+    uart_root = rtl_root / "uart_ctrl"
+    paths = {
+        "descriptor": dv_root / "uart-debug-smoke.dv.json",
+        "monitor": tb_root / "uart_ctrl_monitor.sv",
+        "checker": tb_root / "uart_ctrl_checker.sv",
+        "tb": tb_root / "tb_uart_debug_smoke.sv",
+        "pkg": uart_root / "uart_ctrl_pkg.sv",
+        "packet_rx": uart_root / "uart_ctrl_packet_rx.sv",
+        "rv_pkg": rtl_root / "rv_cpu" / "rv_pkg.sv",
+        "debug_ctrl": rtl_root / "rv_cpu" / "rv_uart_debug_ctrl.sv",
+    }
+    checks = [
+        _check_file_markers(_repo_relative(paths["descriptor"]), [
+            '"selector": "uart-debug-smoke"',
+            '"builder_action": "-uart_debug_smoke"',
+            '"uart_ctrl_monitor"',
+            '"uart_ctrl_checker"',
+            '"simulation": "not-run"',
+        ]),
+        _check_file_markers(_repo_relative(paths["tb"]), [
+            "module tb_uart_debug_smoke",
+            "UART_CTRL_CMD_PING",
+            "UART_CTRL_CMD_READ_BURST",
+            "UART_CTRL_CMD_WRITE_BURST",
+            "UART_CTRL_STATUS_CRC_ERROR",
+            "u_rv_uart_debug_ctrl",
+            "complete_memory",
+            "send_serial_burst_read",
+            "UART debug TB summary:",
+            "RESULT: PASS",
+        ]),
+        _check_file_markers(_repo_relative(paths["monitor"]), [
+            "module uart_ctrl_monitor", "observed_count", "last_cmd",
+        ]),
+        _check_file_markers(_repo_relative(paths["checker"]), [
+            "module uart_ctrl_checker", "expected_status", "fail_count",
+        ]),
+    ]
+    static_ok = all(check["ok"] for check in checks)
+    report: dict = {
+        "target": "uart_debug_smoke",
+        "selector": "uart-debug-smoke",
+        "dry_run": dry_run,
+        "checks": checks,
+        "ok": static_ok,
+        "simulator": "not-run",
+        "result": "not-run",
+        "reason": "",
+        "workdir": "",
+        "commands": [],
+    }
+
+    if dry_run or not static_ok:
+        report["result"] = "planned" if dry_run and static_ok else "FAIL"
+        report["reason"] = (
+            "dry-run validated UART/debug sources and command contract; simulation did not run"
+            if dry_run else "static UART/debug smoke sources failed marker checks"
+        )
+        report["ok"] = static_ok and dry_run
+        return report
+
+    vlib = shutil.which("vlib")
+    vlog = shutil.which("vlog")
+    vsim = shutil.which("vsim")
+    if not vlib or not vlog or not vsim:
+        report["ok"] = False
+        report["result"] = "FAIL"
+        report["reason"] = (
+            "ModelSim/Questa tools vlib/vlog/vsim not found on PATH; "
+            "run -uart_debug_smoke on a local or self-hosted simulator runner"
+        )
+        return report
+
+    work_root = REPO_ROOT / "workdir" / "uart-debug-smoke"
+    work_root.mkdir(parents=True, exist_ok=True)
+    work_lib = work_root / "work"
+    if work_lib.exists():
+        shutil.rmtree(work_lib)
+    commands = [
+        [vlib, str(work_lib)],
+        [
+            vlog, "-sv", "-work", str(work_lib),
+            f"+incdir+{rtl_root}", f"+incdir+{rtl_root / 'common'}",
+            str(paths["rv_pkg"]), str(paths["pkg"]), str(paths["packet_rx"]),
+            str(paths["debug_ctrl"]),
+            str(paths["monitor"]), str(paths["checker"]), str(paths["tb"]),
+        ],
+        [vsim, "-c", "-quiet", "-work", str(work_lib),
+         "tb_uart_debug_smoke", "-do", "run -all; quit -f"],
+    ]
+    sim_ok = True
+    sim_output = ""
+    for index, command in enumerate(commands):
+        result = _run_command(command, REPO_ROOT, timeout=120 if index == 2 else 60)
+        report["commands"].append(result)
+        sim_output += result.get("output", "")
+        if not result["ok"]:
+            sim_ok = False
+            break
+    report["workdir"] = _repo_relative(work_root)
+    report["simulator"] = "modelsim"
+    passed = (sim_ok and "UART debug TB summary:" in sim_output and
+              "RESULT: PASS" in sim_output and "RESULT: FAIL" not in sim_output)
+    report["ok"] = passed
+    report["result"] = "PASS" if passed else "FAIL"
+    report["reason"] = ("directed tb_uart_debug_smoke completed" if passed else
+                        "UART/debug simulation failed or PASS markers were missing")
+    report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
+    return report
+
+
 REGRESSION_ACTIONS = {
     "-dv_compile",
     "-mmio_smoke",
+    "-uart_debug_smoke",
     "-rv32i_smoke",
     "-software_image_sim",
 }
@@ -1265,12 +1471,16 @@ def run_regression(level: str, label: Optional[str] = None,
 
 
 def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
-    """Validate the structured CPU TB and optionally compile it with ModelSim."""
+    """Validate CPU and UART TB structures; optionally compile with ModelSim."""
     tb_root = REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb"
     smoke_tb = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke" / "rv32i" / "tb_rv32i_smoke.sv"
     tb_if_path = tb_root / "rv_cpu_tb_if.sv"
     tb_pkg_path = tb_root / "rv_cpu_tb_pkg.sv"
     regression_config = REPO_ROOT / "cfg" / "ci" / "dv_regressions.json"
+    uart_tb_root = REPO_ROOT / "src" / "dv" / "uart_ctrl" / "tb"
+    uart_monitor = uart_tb_root / "uart_ctrl_monitor.sv"
+    uart_checker = uart_tb_root / "uart_ctrl_checker.sv"
+    uart_smoke_tb = uart_tb_root / "tb_uart_debug_smoke.sv"
     checks = [
         _check_file_markers(
             _repo_relative(tb_if_path),
@@ -1296,6 +1506,18 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
             ["module tb_rv32i_smoke", "rv_cpu_tb_config", "rv_cpu_env", "env.run()"],
         ),
         _check_file_markers(
+            _repo_relative(uart_monitor),
+            ["module uart_ctrl_monitor", "t_uart_ctrl_cmd", "observed_count"],
+        ),
+        _check_file_markers(
+            _repo_relative(uart_checker),
+            ["module uart_ctrl_checker", "expected_status", "fail_count"],
+        ),
+        _check_file_markers(
+            _repo_relative(uart_smoke_tb),
+            ["module tb_uart_debug_smoke", "u_rv_uart_debug_ctrl", "RESULT: PASS"],
+        ),
+        _check_file_markers(
             _repo_relative(regression_config),
             [
                 '"schema": "frog.dv_regressions.v1"',
@@ -1304,6 +1526,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
                 '"level2"',
                 '"selector": "rv32i-smoke"',
                 '"builder_action": "-rv32i_smoke"',
+                '"builder_action": "-uart_debug_smoke"',
             ],
         ),
     ]
@@ -1346,9 +1569,20 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         "rv_dmem_ram.sv", "rv_mmio.sv", "rv_ls.sv", "rv_memory_subsystem.sv",
     ]
     rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
-    vlog_files = [str(rtl_cpu / name) for name in cpu_sources] + [
-        str(tb_if_path), str(tb_pkg_path), str(smoke_tb)
+    uart_rtl = REPO_ROOT / "src" / "rtl" / "uart_ctrl"
+    uart_sources = [
+        "uart_ctrl_pkg.sv", "uart_ctrl_rx.sv", "uart_ctrl_tx.sv",
+        "uart_ctrl_packet_rx.sv", "uart_ctrl_packet_tx.sv", "uart_ctrl.sv",
+        "uart_ctrl_cr_mmio.sv", "uart_ctrl_standalone.sv",
     ]
+    vlog_files = (
+        [str(rtl_cpu / "rv_pkg.sv"), str(uart_rtl / "uart_ctrl_pkg.sv")]
+        + [str(rtl_cpu / name) for name in cpu_sources if name != "rv_pkg.sv"]
+        + [str(uart_rtl / name) for name in uart_sources if name != "uart_ctrl_pkg.sv"]
+        + [str(rtl_cpu / "rv_uart_debug_ctrl.sv"), str(tb_if_path),
+           str(tb_pkg_path), str(smoke_tb), str(uart_monitor), str(uart_checker),
+           str(uart_smoke_tb)]
+    )
     work_root = REPO_ROOT / "workdir" / "dv-compile"
     work_root.mkdir(parents=True, exist_ok=True)
     work_lib = work_root / "work"
@@ -1375,7 +1609,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         report["ok"] = True
         report["simulator"] = "modelsim"
         report["result"] = "pass"
-        report["reason"] = "structured CPU TB compiled with ModelSim"
+        report["reason"] = "structured CPU and UART TBs compiled with ModelSim"
     report["workdir"] = _repo_relative(work_root)
     return report
 
@@ -1436,6 +1670,23 @@ def _render_mmio_smoke_text(report: dict) -> str:
         lines.append("sim tail:")
         for line in report["sim_tail"].splitlines():
             lines.append("  " + line)
+    lines.append("RESULT: " + report["result"])
+    return "\n".join(lines)
+
+
+def _render_uart_debug_smoke_text(report: dict) -> str:
+    lines = ["FROG UART/debug directed smoke"]
+    for check in report.get("checks", []):
+        status = "ok" if check["ok"] else "FAIL"
+        lines.append(f"  - {check['path']}: {status}")
+        if check.get("missing"):
+            lines.append("    missing markers: " + ", ".join(check["missing"]))
+    lines.append("simulator: " + str(report.get("simulator", "not-run")))
+    if report.get("reason"):
+        lines.append("reason: " + report["reason"])
+    if report.get("sim_tail"):
+        lines.append("sim tail:")
+        lines.extend("  " + line for line in report["sim_tail"].splitlines())
     lines.append("RESULT: " + report["result"])
     return "\n".join(lines)
 
@@ -1678,6 +1929,7 @@ def _usage() -> str:
         "  -dv_compile      validate structured CPU TB; add -simulator to compile\n"
         "  -rv32i_smoke     run directed RV32I arith/branch/jump/load-store smoke\n"
         "  -mmio_smoke      run directed MMIO register smoke with ModelSim/Questa\n"
+        "  -uart_debug_smoke run directed UART/debug packet smoke with ModelSim/Questa\n"
         "  -regression      run manifest-selected CPU tests with -level level0|level1\n"
         "  -software_image  validate/build a software image selector\n"
         "  -software_image_sim run the first DV/SW smoke selector\n"
@@ -1753,6 +2005,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             print(_render_mmio_smoke_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-uart_debug_smoke", "--uart-debug-smoke"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        report = run_uart_debug_smoke(dry_run=dry_run)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            print(_render_uart_debug_smoke_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-dv_compile", "--dv-compile"):
