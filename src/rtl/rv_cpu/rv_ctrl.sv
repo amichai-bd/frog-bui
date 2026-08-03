@@ -88,6 +88,7 @@ module rv_ctrl
     logic load_use_hazard_Q102H;
     logic stall_Q101H;
     logic pipe_hold;
+    logic debug_memory_inflight;
     logic advance_Q102H;
     logic retire_valid_Q104H;
 
@@ -311,8 +312,14 @@ module rv_ctrl
     // Hazard, redirect, and hold decisions
     //----------------------------------------------------------
 
-    // Debug hold freezes every stage instead of draining, so nothing is lost
-    assign pipe_hold = debug_halt_req;
+    // Stop fetch immediately, but let an older memory operation reach Q104H
+    // before acknowledging the halt. Once acknowledged, every stage freezes.
+    assign debug_memory_inflight =
+        (ctrl_valid_Q102H && (dec_ctrl_Q102H.mem_cmd != MEM_CMD_NONE)) ||
+        (ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd != MEM_CMD_NONE)) ||
+        (ctrl_valid_Q104H && (dec_ctrl_Q104H.mem_cmd != MEM_CMD_NONE));
+    assign debug_halt_ack = debug_halt_req && !debug_memory_inflight;
+    assign pipe_hold = debug_halt_ack;
 
     assign is_branch_Q102H = dec_ctrl_Q102H.decode_class == CTRL_CLASS_BRANCH;
     assign is_jump_Q102H   = dec_ctrl_Q102H.decode_class == CTRL_CLASS_JUMP;
@@ -367,14 +374,11 @@ module rv_ctrl
     // stalled slots already cleared their valid bit upstream)
     assign retire_valid_Q104H = ctrl_valid_Q104H && !pipe_hold;
 
-    // The freeze takes effect in the same cycle as the request
-    assign debug_halt_ack = debug_halt_req;
-
     //----------------------------------------------------------
     // Fetch-stage control
     //----------------------------------------------------------
 
-    assign ready_Q101H = !pipe_hold && !stall_Q101H;
+    assign ready_Q101H = !debug_halt_req && !stall_Q101H;
 
     assign if_ctrl.ready_Q100H                     = ready_Q101H;
     assign if_ctrl.ready_Q101H                     = ready_Q101H;
