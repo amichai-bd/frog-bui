@@ -140,6 +140,18 @@ in a local temp mirror when `vlib` and `vlog` are available. Hosted CI machines
 without simulator tools pass or fail based on the static source contract.
 The decode-control type marker is the single name `t_dec_ctrl`.
 
+Human-facing text output for `-rtl_compile`, `-dv_compile -simulator`, and
+simulator smoke actions (`-rv32i_smoke`, `-mmio_smoke`, `-uart_debug_smoke`)
+colors `PASS` green and `FAIL` red when stdout is a TTY and `NO_COLOR` is unset.
+Use `FORCE_COLOR=1` to force ANSI colors in redirected contexts. Terminal output
+summarizes static checks and tool-level PASS/FAIL instead of dumping absolute
+file paths. When a simulator/compile path runs (or static checks fail), the
+builder writes a full transcript under
+`workdir/builder-logs/<action>_<timestamp>.log` (plus `<action>_latest.log`) and
+prints a relative path plus `file://` URI. Failures also print a short extracted
+error summary in the terminal; `-json` remains uncolored and includes
+`log_path` / `log_uri` / `error_lines` when present.
+
 ## Host Dependency Check
 
 ### Report Fields
@@ -210,7 +222,7 @@ trees, and wiki specs. Generated output stays out of source control:
 | --- | --- |
 | Builder caches and local package output | Ignored under `workdir/` or tool cache directories. |
 | Generated filelists/manifests | Ignored when created under `workdir/build/`; checked-in seeds live under `cfg/` or `wiki/`. |
-| Logs and test reports | Ignored under `workdir/testlogs/` or retained as CI artifacts. |
+| Logs and test reports | Ignored under `workdir/testlogs/`, `workdir/builder-logs/`, or retained as CI artifacts. |
 | MIF/SOF and Quartus reports | Ignored under `workdir/fpga/` or vendor output directories. |
 | `workdir/` | Local scratch and generated working output, never source by default. |
 
@@ -223,7 +235,7 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -config_qa` | Config seed validation; exit `0` when required markers are present. |
 | `python tools/build/frog_builder.py -rtl_compile` | Bootstrap RTL package/macro static check. |
 | `python tools/build/frog_builder.py -rtl_compile -json` | Valid JSON with target, mode, source checks, simulator-compile status, and command results when run. |
-| `python tools/build/frog_builder.py -rtl_compile -simulator` | Runs the static check and attempts the local `vlib`/`vlog` smoke compile. |
+| `python tools/build/frog_builder.py -rtl_compile -simulator` | Runs the static check and attempts the local `vlib`/`vlog` smoke compile; writes `workdir/builder-logs/rtl_compile_*.log` and prints a log link. |
 | `python tools/build/frog_builder.py -dv_compile` | Runs hosted-safe structured CPU TB source and component checks. |
 | `python tools/build/frog_builder.py -dv_compile -simulator` | Compiles the structured CPU TB when local `vlib`/`vlog` are available. |
 | `python tools/build/frog_builder.py -mmio_smoke -dry_run` | Validates the MMIO smoke source, selector, and builder command without running a simulator. |

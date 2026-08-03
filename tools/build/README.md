@@ -15,8 +15,11 @@ issue #6 bootstrap slice implements hosted-safe targets only:
 - `-host_check` - route to `tools/ci_check/host_check.py`.
 - `-config_qa` - validate builder-owned config seeds.
 - `-list_targets` - list implemented and planned target families.
-- `-rtl_compile` - run the bootstrap RTL package/macro/datapath source check.
-- `-dv_compile` - validate the structured CPU testbench; add `-simulator` for ModelSim compilation.
+- `-rtl_compile` - run the bootstrap RTL package/macro/datapath source check;
+  with `-simulator`, also run local `vlib`/`vlog` and write
+  `workdir/builder-logs/rtl_compile_*.log`.
+- `-dv_compile` - validate the structured CPU testbench; add `-simulator` for ModelSim compilation
+  (writes `workdir/builder-logs/dv_compile_*.log`).
 - `-mmio_smoke` - compile and run the directed `rv_mmio` component test with
   ModelSim/Questa; use `-dry_run` for hosted-safe command-contract validation.
 - `-uart_debug_smoke` - compile and run UART/debug packet monitor/checker and

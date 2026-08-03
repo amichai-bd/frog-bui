@@ -1,10 +1,100 @@
 """Focused tests for the FROG builder regression runner."""
 
+import os
 import subprocess
 import unittest
 from unittest import mock
 
 from tools.build import frog_builder
+
+
+class BuilderUxTests(unittest.TestCase):
+    def test_format_command_label_strips_windows_paths_on_posix(self):
+        label = frog_builder._format_command_label(
+            [r"C:\intelFPGA\20.1\modelsim_ase\win32aloem\vlib.EXE", "work"]
+        )
+        self.assertEqual(label, "vlib.EXE")
+
+    def test_extract_sim_errors_keeps_modelsim_error_lines(self):
+        output = "\n".join([
+            "# compiling...",
+            "** Error: rv_if.sv(12): near \"endmodule\": syntax error",
+            "# ** Error: (vlog-13069) rv_if.sv(12): near \"endmodule\": syntax error",
+            "done",
+        ])
+        errors = frog_builder._extract_sim_errors(output)
+        self.assertTrue(any("syntax error" in line for line in errors))
+        self.assertTrue(any("vlog-13069" in line or "rv_if.sv" in line for line in errors))
+
+    def test_rtl_compile_text_summarizes_without_absolute_paths(self):
+        report = {
+            "ok": True,
+            "checks": [
+                {"path": "src/rtl/rv_cpu/rv_pkg.sv", "ok": True, "missing": [], "notes": []},
+                {"path": "src/rtl/rv_cpu/rv_if.sv", "ok": True, "missing": [], "notes": []},
+            ],
+            "simulator_compile": {
+                "status": "run",
+                "ok": True,
+                "commands": [
+                    {
+                        "command": [r"C:\intelFPGA\20.1\modelsim_ase\win32aloem\vlib.EXE", "work"],
+                        "ok": True,
+                        "returncode": 0,
+                        "output": "",
+                    },
+                    {
+                        "command": [r"C:\intelFPGA\20.1\modelsim_ase\win32aloem\vlog.EXE", "-sv", "rv_pkg.sv"],
+                        "ok": True,
+                        "returncode": 0,
+                        "output": "",
+                    },
+                ],
+                "log_path": "workdir/builder-logs/rtl_compile_latest.log",
+                "log_latest": "workdir/builder-logs/rtl_compile_latest.log",
+                "log_uri": "file:///tmp/rtl_compile_latest.log",
+                "error_lines": [],
+            },
+        }
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
+            text = frog_builder._render_rtl_compile_text(report)
+        self.assertIn("static checks: 2/2 PASS", text)
+        self.assertIn("vlib.EXE: PASS", text)
+        self.assertIn("vlog.EXE: PASS", text)
+        self.assertIn("Log file: workdir/builder-logs/rtl_compile_latest.log", text)
+        self.assertIn("RESULT: PASS", text)
+        self.assertNotIn(r"C:\intelFPGA", text)
+        self.assertNotIn("src/rtl/rv_cpu/rv_pkg.sv", text)
+
+    def test_rtl_compile_text_shows_errors_on_fail(self):
+        report = {
+            "ok": False,
+            "checks": [
+                {"path": "src/rtl/rv_cpu/rv_if.sv", "ok": True, "missing": [], "notes": []},
+            ],
+            "simulator_compile": {
+                "status": "run",
+                "ok": False,
+                "commands": [
+                    {
+                        "command": ["vlog", "-sv", "rv_if.sv"],
+                        "ok": False,
+                        "returncode": 1,
+                        "output": '** Error: (vlog-13069) rv_if.sv(12): near "endmodule": syntax error\n',
+                    },
+                ],
+                "log_path": "workdir/builder-logs/rtl_compile_fail.log",
+                "error_lines": [
+                    '** Error: (vlog-13069) rv_if.sv(12): near "endmodule": syntax error',
+                ],
+            },
+        }
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
+            text = frog_builder._render_rtl_compile_text(report)
+        self.assertIn("Errors:", text)
+        self.assertIn("vlog-13069", text)
+        self.assertIn("RESULT: FAIL", text)
+        self.assertIn("Log file:", text)
 
 
 class RegressionRunnerTests(unittest.TestCase):

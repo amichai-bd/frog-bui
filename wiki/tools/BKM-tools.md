@@ -72,6 +72,14 @@ the agent:
 | Why it failed | Unsupported selector, stale build output, missing dependency, invalid state. |
 | How to recover | Build the required target, pass a supported flag, rerun with dry-run, or inspect a named log. |
 
+Builder compile/sim text output should also:
+
+| Detail | Expected Behavior |
+| --- | --- |
+| Colored RESULT | Print `PASS` in green and `FAIL` in red when stdout is a TTY (`NO_COLOR` disables; `FORCE_COLOR` forces). |
+| Actionable log link | On simulator/compile runs, write a full transcript under `workdir/builder-logs/` and print the relative path plus a `file://` URI. |
+| Short error summary | Prefer extracted `vlog`/`vsim` error lines in the terminal; keep the full transcript in the log. |
+
 ## Expected Tool Behaviors
 
 | Tool | BKM Direction |
