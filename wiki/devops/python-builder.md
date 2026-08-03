@@ -140,17 +140,19 @@ in a local temp mirror when `vlib` and `vlog` are available. Hosted CI machines
 without simulator tools pass or fail based on the static source contract.
 The decode-control type marker is the single name `t_dec_ctrl`.
 
-Human-facing text output for `-rtl_compile`, `-dv_compile -simulator`, and
-simulator smoke actions (`-rv32i_smoke`, `-mmio_smoke`, `-uart_debug_smoke`)
-colors `PASS` green and `FAIL` red when stdout is a TTY and `NO_COLOR` is unset.
-Use `FORCE_COLOR=1` to force ANSI colors in redirected contexts. Terminal output
-summarizes static checks and tool-level PASS/FAIL instead of dumping absolute
-file paths. When a simulator/compile path runs (or static checks fail), the
-builder writes a full transcript under
-`workdir/builder-logs/<action>_<timestamp>.log` (plus `<action>_latest.log`) and
-prints a relative path plus `file://` URI. Failures also print a short extracted
-error summary in the terminal; `-json` remains uncolored and includes
-`log_path` / `log_uri` / `error_lines` when present.
+Human-facing text output for `-rtl_compile`, `-dv_compile -simulator`,
+simulator smoke actions (`-rv32i_smoke`, `-mmio_smoke`, `-uart_debug_smoke`),
+and `-regression` colors `PASS` green and `FAIL` red when stdout is a TTY and
+`NO_COLOR` is unset. Use `FORCE_COLOR=1` to force ANSI colors in redirected
+contexts. Terminal output summarizes static checks, tool-level PASS/FAIL, and
+testbench summary markers instead of dumping absolute file paths. Smoke actions
+reprint the TB summary line from the simulator so regression
+`required_log_markers` keep working. When a simulator/compile/regression path
+runs, the builder writes a full transcript under
+`workdir/builder-logs/<action>_latest.log` (timestamped copies are retained on
+disk) and prints only that latest log path. Failures print a short extracted
+error or marker summary; `-json` remains uncolored and includes `log_latest` /
+`log_path` / `error_lines` when present.
 
 ## Host Dependency Check
 

@@ -77,8 +77,9 @@ Builder compile/sim text output should also:
 | Detail | Expected Behavior |
 | --- | --- |
 | Colored RESULT | Print `PASS` in green and `FAIL` in red when stdout is a TTY (`NO_COLOR` disables; `FORCE_COLOR` forces). |
-| Actionable log link | On simulator/compile runs, write a full transcript under `workdir/builder-logs/` and print the relative path plus a `file://` URI. |
-| Short error summary | Prefer extracted `vlog`/`vsim` error lines in the terminal; keep the full transcript in the log. |
+| Actionable log link | On simulator/compile/regression runs, write a full transcript under `workdir/builder-logs/` and print only the stable `*_latest.log` path. |
+| Short error summary | Prefer extracted `vlog`/`vsim` error lines or missing marker reasons in the terminal; keep the full transcript in the log. |
+| Regression scannability | List each selected test with PASS/FAIL; expand details only for failures. |
 
 ## Expected Tool Behaviors
 
