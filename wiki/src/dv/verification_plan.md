@@ -115,10 +115,15 @@ Those procedural checks are issue #14 evidence because ASE does not evaluate
 ## Issue #21 MMIO Component Coverage
 
 `src/dv/rv_cpu/smoke/tb_mmio_smoke.sv` is the committed directed component
-test for the board-register contract. It checks register reset values, live
-switch/key reads, full and byte-lane writes, reserved-bit masks, FPGA output
-mirrors, ignored writes to read-only inputs, and zero data from unmapped
-offsets. UART, VGA status, and PS2 behavior remain with their owning issues.
+test for the board-register contract. Run it with
+`python tools/build/frog_builder.py -mmio_smoke` on a ModelSim/Questa host.
+It checks individual LEDR and HEX0-HEX5 reset values, every board-output
+register's read/write mirror, live switch/key reads, ignored writes to both
+read-only inputs, full-word and supported byte-lane writes, reserved-bit masks,
+unmapped reads and writes, and Q104H response hold while `ready_Q103H` is low.
+`-mmio_smoke -dry_run` validates only the source/command contract and reports
+the test as planned. UART, VGA status, and PS2 behavior remain with their owning
+issues.
 
 ## Issue #15 RV32I Directed Smoke
 
@@ -197,7 +202,8 @@ failing test, and artifact or log path needed for debug.
 
 Issue #18 implements the checked-in `frog.dv_regressions.v1` manifest and the
 builder command `-regression -level level0|level1`. Level0 selects the real
-`cpu-rv32i-smoke` architectural simulation. Level1 includes level0 and adds the
+`mmio-register-smoke` component test and `cpu-rv32i-smoke` architectural
+simulation. Level1 includes level0 and adds the
 structured CPU TB simulator compile plus the current `c-smoke` software-image
 integration contract. Stable labels, runtime budgets, runner classes, per-test
 timeouts, and required output markers are owned by the manifest; tests do not

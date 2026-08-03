@@ -45,6 +45,11 @@ jobs:
         run: |
           python3 tools/build/frog_builder.py -software_image -selector c-smoke -json > workdir/reports/ci-input/software-image.json
           cat workdir/reports/ci-input/software-image.json
+      - name: Verify C smoke MMIO API execution path
+        run: |
+          grep -F '<main>:' workdir/build/software_images/c-smoke/c-smoke.disassembly
+          grep -F '<frog_mmio_api_smoke>:' workdir/build/software_images/c-smoke/c-smoke.disassembly
+          grep -E '(jal|call).*frog_mmio_api_smoke' workdir/build/software_images/c-smoke/c-smoke.disassembly
       - name: Install wiki generator dependency
         run: python3 -m pip install -r tools/wiki_creator/requirements.txt
       - name: Wiki generator unit tests

@@ -59,6 +59,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-config_qa` | hosted | Validate builder-owned config seeds. |
 | `-rtl_compile` | hosted/self-hosted local | Run the bootstrap RTL package/macro static check; with `-simulator`, compile a generated smoke module if `vlib`/`vlog` are on `PATH`. |
 | `-dv_compile` | hosted/self-hosted local | Validate the structured CPU TB source contract; with `-simulator`, compile the environment and smoke top using `vlib`/`vlog`. |
+| `-mmio_smoke` | self-hosted local | Compile and execute `tb_mmio_smoke` with `vlib`/`vlog`/`vsim`; `-dry_run` validates the checked-in command contract without claiming simulation passed. |
 | `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM MIF, and manifest artifacts for a software selector. |
 | `-software_image_sim` | hosted | Run a DV/SW smoke selector through the builder-owned simulation entrypoint. |
 | `-regression -level level0|level1` | self-hosted | Expand the checked-in CPU manifest, run selected labels with per-test timeouts, and collect logs. |
@@ -87,6 +88,7 @@ families:
 | `config_qa` | config QA | implemented | hosted |
 | `rtl_compile` | RTL compile/static | implemented bootstrap static check with optional local simulator compile flag | hosted/self-hosted local |
 | `dv_compile` | DV compile | planned | self-hosted later |
+| `mmio_smoke` | DV smoke | implemented directed component simulation | self-hosted |
 | `software_image` | software image | implemented deterministic RV32I artifact build; dry-run needs no toolchain | hosted |
 | `software_image_sim` | software-image simulation test | implemented bootstrap wiring check | hosted |
 | `regression` | regression suite | implemented for CPU level0/level1 | self-hosted |
@@ -222,6 +224,8 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -rtl_compile -simulator` | Runs the static check and attempts the local `vlib`/`vlog` smoke compile. |
 | `python tools/build/frog_builder.py -dv_compile` | Runs hosted-safe structured CPU TB source and component checks. |
 | `python tools/build/frog_builder.py -dv_compile -simulator` | Compiles the structured CPU TB when local `vlib`/`vlog` are available. |
+| `python tools/build/frog_builder.py -mmio_smoke -dry_run` | Validates the MMIO smoke source, selector, and builder command without running a simulator. |
+| `python tools/build/frog_builder.py -mmio_smoke` | Compiles and runs `tb_mmio_smoke` with ModelSim/Questa and requires its summary and `RESULT: PASS` markers. |
 | `python tools/build/frog_builder.py -regression -level level0 -dry_run` | Validates and expands the fast CPU manifest without running tests or writing logs. |
 | `python tools/build/frog_builder.py -regression -level level0` | Runs the real RV32I architectural smoke and records its log on a simulator host. |
 | `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | Reports the level0-inclusive broader suite and exact commands as JSON. |

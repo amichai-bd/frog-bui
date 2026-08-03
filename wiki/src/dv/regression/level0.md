@@ -2,9 +2,8 @@
 
 Level0 is the fast architectural gate for normal CPU RTL, DV, and software
 iteration. It should stay small enough for per-PR execution on a self-hosted or
-local simulator environment. Its 180-second suite budget is a planning
-expectation; the builder enforces the `cpu-rv32i-smoke` test's 180-second
-per-test timeout.
+local simulator environment. Its 300-second suite budget is a planning
+expectation; the builder enforces each test's checked-in timeout.
 
 Run it with:
 
@@ -12,8 +11,9 @@ Run it with:
 python tools/build/frog_builder.py -regression -level level0
 ```
 
-The manifest currently selects the `cpu-rv32i-smoke` label. That test runs the
-real `rv32i-smoke` ModelSim flow, including the committed-instruction reference
+The manifest selects `mmio-register-smoke` and `cpu-rv32i-smoke`. The MMIO test
+runs the focused `rv_mmio` component simulation; the CPU test runs the real
+`rv32i-smoke` ModelSim flow, including the committed-instruction reference
 model, scoreboard, decoder-legality checks, and final testbench summary.
 
 Run level0 before review for changes to CPU RTL, CPU DV, the RV32I smoke image,
@@ -25,5 +25,6 @@ The manifest runner value is scheduling metadata. The builder reports it but
 does not verify runner identity; the selected smoke fails normally if ModelSim
 or Questa is unavailable on `PATH`.
 
-Required evidence is exit status zero plus `TB summary:` and `RESULT: PASS` in
-the per-test log.
+Required evidence is exit status zero plus each test's configured summary and
+`RESULT: PASS` markers in its per-test log. Hosted `-dry_run` reports both tests
+as planned and never as executed passes.

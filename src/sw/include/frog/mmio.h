@@ -21,7 +21,7 @@ static inline void frog_ledr_write(uint32_t value)
     frog_mmio_write32(FROG_MMIO_LEDR_OFFSET, value & FROG_MMIO_LEDR_MASK);
 }
 
-static inline void frog_hex_write(unsigned int display, uint8_t segments)
+static inline void frog_hex_write(uint32_t display, uint8_t segments)
 {
     if (display < 6u) {
         frog_mmio_write32(FROG_MMIO_HEX0_OFFSET + (display * 4u), segments);

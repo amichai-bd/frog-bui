@@ -2,7 +2,7 @@
 
 Level1 is the broader CPU review-confidence suite. It includes all level0 tests
 and adds the implemented structured-testbench compile and software-image
-integration contract. Its 420-second suite budget is a planning expectation;
+integration contract. Its 540-second suite budget is a planning expectation;
 only the individual manifest timeouts are enforced.
 
 Run it with:
@@ -15,6 +15,7 @@ The expanded labels are:
 
 | Label | Purpose |
 | --- | --- |
+| `mmio-register-smoke` | Inherited directed MMIO component simulation. |
 | `cpu-rv32i-smoke` | Inherited real architectural level0 simulation. |
 | `cpu-dv-compile` | Compile the structured CPU testbench with ModelSim. |
 | `cpu-software-image-contract` | Validate the current `c-smoke` software-image/DV integration contract. |

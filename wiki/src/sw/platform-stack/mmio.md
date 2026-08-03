@@ -20,6 +20,9 @@ The authoritative access, reset, field, and deferred-behavior table is
 
 ## Validation
 
-`src/sw/runtime/mmio_api_smoke.c` must compile for the freestanding RV32I
-target and exercise representative input/output helpers. RTL behavior is
-checked by `src/dv/rv_cpu/smoke/tb_mmio_smoke.sv`.
+`src/sw/runtime/c_smoke.c` calls `frog_mmio_api_smoke`, so the freestanding
+RV32I image executes representative LED, HEX, switch, and key public helpers
+rather than merely linking an unused function. Build it with
+`python tools/build/frog_builder.py -software_image -selector c-smoke`.
+RTL behavior is checked by
+`python tools/build/frog_builder.py -mmio_smoke` on a ModelSim/Questa host.
