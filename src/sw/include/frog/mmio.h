@@ -1,0 +1,41 @@
+/* Public FROG MMIO access API. */
+#ifndef FROG_MMIO_H
+#define FROG_MMIO_H
+
+#include <stdint.h>
+
+#include <frog/memory_map.h>
+
+static inline uint32_t frog_mmio_read32(uint32_t offset)
+{
+    return *(volatile const uint32_t *)(uintptr_t)(FROG_MMIO_BASE + offset);
+}
+
+static inline void frog_mmio_write32(uint32_t offset, uint32_t value)
+{
+    *(volatile uint32_t *)(uintptr_t)(FROG_MMIO_BASE + offset) = value;
+}
+
+static inline void frog_ledr_write(uint32_t value)
+{
+    frog_mmio_write32(FROG_MMIO_LEDR_OFFSET, value & FROG_MMIO_LEDR_MASK);
+}
+
+static inline void frog_hex_write(unsigned int display, uint8_t segments)
+{
+    if (display < 6u) {
+        frog_mmio_write32(FROG_MMIO_HEX0_OFFSET + (display * 4u), segments);
+    }
+}
+
+static inline uint32_t frog_switches_read(void)
+{
+    return frog_mmio_read32(FROG_MMIO_SW_OFFSET) & FROG_MMIO_SWITCHES_MASK;
+}
+
+static inline uint32_t frog_keys_read(void)
+{
+    return frog_mmio_read32(FROG_MMIO_KEY_OFFSET) & FROG_MMIO_KEYS_MASK;
+}
+
+#endif /* FROG_MMIO_H */

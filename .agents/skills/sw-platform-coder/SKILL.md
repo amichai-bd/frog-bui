@@ -47,6 +47,9 @@ Read before editing covered paths:
 7. Compile stable named objects and remove declared prior outputs before a
    rebuild so required artifacts are deterministic and a failed build cannot
    leave a stale successful manifest.
+8. Put public MMIO accessors in `src/sw/include/frog/`, derive their addresses
+   and masks from the shared register contract, and use volatile accesses with
+   explicit-width integer types.
 
 ## Conflict Handling
 

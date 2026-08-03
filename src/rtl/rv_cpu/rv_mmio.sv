@@ -74,15 +74,15 @@ module rv_mmio
 
         if (req_Q103H.wr_en) begin
             unique case (reg_offset_Q103H)
-                MMIO_HEX0_OFFSET:           next_mmio_regs.hex[0] = merged_word_Q103H;
-                MMIO_HEX1_OFFSET:           next_mmio_regs.hex[1] = merged_word_Q103H;
-                MMIO_HEX2_OFFSET:           next_mmio_regs.hex[2] = merged_word_Q103H;
-                MMIO_HEX3_OFFSET:           next_mmio_regs.hex[3] = merged_word_Q103H;
-                MMIO_HEX4_OFFSET:           next_mmio_regs.hex[4] = merged_word_Q103H;
-                MMIO_HEX5_OFFSET:           next_mmio_regs.hex[5] = merged_word_Q103H;
-                MMIO_LEDR_OFFSET:           next_mmio_regs.ledr = merged_word_Q103H;
-                MMIO_VGA_TEXT_COLOR_OFFSET: next_mmio_regs.vga_text_color = merged_word_Q103H;
-                MMIO_PS2_CONTROL_OFFSET:    next_mmio_regs.ps2_enable = merged_word_Q103H[0];
+                MMIO_HEX0_OFFSET:           next_mmio_regs.hex[0] = merged_word_Q103H & MMIO_HEX_WR_MASK;
+                MMIO_HEX1_OFFSET:           next_mmio_regs.hex[1] = merged_word_Q103H & MMIO_HEX_WR_MASK;
+                MMIO_HEX2_OFFSET:           next_mmio_regs.hex[2] = merged_word_Q103H & MMIO_HEX_WR_MASK;
+                MMIO_HEX3_OFFSET:           next_mmio_regs.hex[3] = merged_word_Q103H & MMIO_HEX_WR_MASK;
+                MMIO_HEX4_OFFSET:           next_mmio_regs.hex[4] = merged_word_Q103H & MMIO_HEX_WR_MASK;
+                MMIO_HEX5_OFFSET:           next_mmio_regs.hex[5] = merged_word_Q103H & MMIO_HEX_WR_MASK;
+                MMIO_LEDR_OFFSET:           next_mmio_regs.ledr = merged_word_Q103H & MMIO_LEDR_WR_MASK;
+                MMIO_VGA_TEXT_COLOR_OFFSET: next_mmio_regs.vga_text_color = merged_word_Q103H & MMIO_VGA_TEXT_COLOR_WR_MASK;
+                MMIO_PS2_CONTROL_OFFSET:    next_mmio_regs.ps2_enable = (merged_word_Q103H & MMIO_PS2_CONTROL_WR_MASK) != '0;
                 default:                    next_mmio_regs = mmio_regs;
             endcase
         end

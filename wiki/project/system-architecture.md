@@ -56,6 +56,9 @@ Routing rules:
 - VGA text/font windows sit inside the MMIO aperture numerically and must be
   matched before the remaining aperture becomes MMIO register space.
 - Software observes the map through `src/sw/include/frog/memory_map.h`.
+- The board-register table is owned by `cfg/memory_map.yaml` and detailed in
+  `wiki/src/rtl/MAS/MAS_memory_subsystem.md`; software uses
+  `src/sw/include/frog/mmio.h` rather than spelling volatile addresses locally.
 - DV observes memory effects on the committed retire stream
   (`t_retire.mem_*`), not private pipeline timing.
 

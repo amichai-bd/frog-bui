@@ -48,4 +48,12 @@
 #define FROG_MMIO_PS2_STATUS_OFFSET       0x50u
 #define FROG_MMIO_PS2_CONTROL_OFFSET      0x54u
 
+/* Implemented board-register field masks. Reserved bits read as zero. */
+#define FROG_MMIO_HEX_MASK                 0x000000ffu
+#define FROG_MMIO_LEDR_MASK                0x000003ffu
+#define FROG_MMIO_SWITCHES_MASK            0x000003ffu
+#define FROG_MMIO_KEYS_MASK                0x00000003u
+#define FROG_MMIO_VGA_TEXT_COLOR_MASK      0x000000ffu
+#define FROG_MMIO_PS2_CONTROL_ENABLE_MASK  0x00000001u
+
 #endif /* FROG_MEMORY_MAP_H */

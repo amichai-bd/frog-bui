@@ -112,6 +112,14 @@ checks:
 Those procedural checks are issue #14 evidence because ASE does not evaluate
 `FROG_ASSERT*`. Issue #16 owns promoting them into the committed environment.
 
+## Issue #21 MMIO Component Coverage
+
+`src/dv/rv_cpu/smoke/tb_mmio_smoke.sv` is the committed directed component
+test for the board-register contract. It checks register reset values, live
+switch/key reads, full and byte-lane writes, reserved-bit masks, FPGA output
+mirrors, ignored writes to read-only inputs, and zero data from unmapped
+offsets. UART, VGA status, and PS2 behavior remain with their owning issues.
+
 ## Issue #15 RV32I Directed Smoke
 
 `src/dv/rv_cpu/smoke/rv32i-smoke.dv.json` and

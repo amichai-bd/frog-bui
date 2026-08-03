@@ -59,8 +59,30 @@ separate `rv_dmem_wrap` module; wrap behavior is folded into `rv_ls` plus
 | `rv_imem` | Word address, fetch read enable, Q103H `t_mem_word_req`, instruction and Q104H data-word outputs. | Combinational fetch read into Q101H; registered data-side read in Q104H; accepts debug/image-load writes. | Memory-inference `always` exception for the array; data read registered. | Address in range when enabled; instruction known after reset. | `FROG_IMEM_*`, `t_mem_word_req`. | Software-image and instruction-fetch tests. | Image artifacts #19. |
 | `rv_dmem_ram` | Q103H `t_mem_word_req`; Q104H read word. | Owns data-memory storage with byte-lane write enables. | Memory-inference `always` exception; registered read. | Byte enable legal, word index in range. | `FROG_DMEM_*`, `t_mem_word_req`. | Load/store directed tests and debug memory checks. | Issue #15 strengthens coverage. |
 | `rv_ls` | Core/debug `t_core2mem_req`, region read words; emits per-region `t_mem_word_req` and `t_core2mem_resp`. | Decodes one access into exactly one memory-map region, positions byte lanes, and extracts/sign-extends the Q104H read word. | Region/access/response flops use `DFF_RST_EN`. | Exactly one region or error; no core write to IMEM; known read data when valid. | `t_core2mem_req`, `t_mem_region`, `mem_region_from_addr`, `mmio_*` helpers. | Memory/MMIO side effects represented in retire trace. | VGA storage behind decoded windows #24. |
-| `rv_mmio` | `t_mem_word_req`, FPGA inputs; emits Q104H read word, FPGA outputs, `t_mmio_regs`. | Owns MMIO registers and board-visible I/O mirror. UART/PS2/VGA status windows that are not yet implemented read as zero and ignore writes. | Registers use `DFF_RST_VAL` with `MMIO_REGS_RESET_VALUE`; read response uses `DFF_RST_EN`. | Read-only input writes ignored; known register state. | `t_mmio_regs`, `t_fpga_inputs`, `t_fpga_outputs`, `MMIO_*_OFFSET`. | MMIO tests and software-driven board-state checks. | Issues #21, #22, #24, #27 fill deferred registers. |
+| `rv_mmio` | `t_mem_word_req`, FPGA inputs; emits Q104H read word, FPGA outputs, `t_mmio_regs`. | Owns the board-register table below. Writable fields mask reserved bits; input and deferred registers ignore writes; unmapped/deferred reads return zero. | Registers use `DFF_RST_VAL` with `MMIO_REGS_RESET_VALUE`; read response uses `DFF_RST_EN`. | Read-only input writes ignored; known register state. | `t_mmio_regs`, `t_fpga_inputs`, `t_fpga_outputs`, `MMIO_*_OFFSET`, `MMIO_*_WR_MASK`. | `tb_mmio_smoke.sv` checks reset, reads, writes, byte lanes, masks, read-only behavior, and unmapped reads. | UART #22, VGA #24, and PS2 #27 fill deferred registers. |
 | `rv_uart_debug_ctrl` | Debug memory request/response, CPU halt ack, halt request, PC reset. | Bridges UART/debug memory operations to CPU halt/reset and debug memory transactions. | Request/response state uses macros; UART packet behavior belongs to `MAS_uart.md`. | No debug reset without halt protocol, known status response. | `t_debug_mem_req`, `t_debug_mem_resp`. | Debug load/reset smoke and later UART CLI tests. | Issues #22-#23. |
+
+## Board MMIO Register Contract
+
+All registers are naturally aligned 32-bit words at `FROG_MMIO_BASE_ADDR +
+offset`. Reads return zero in reserved bits. Byte/halfword stores use the
+positioned lane enables supplied by `rv_ls`; implemented writable fields retain
+untouched lanes and then apply the field mask. Reset is synchronous active-high.
+
+| Offset | Register | Access | Reset | Implemented field / behavior |
+| --- | --- | --- | --- | --- |
+| `0x20`-`0x34` | `HEX0`-`HEX5` | RW | `0` | Bits `[7:0]` drive the six seven-segment outputs. |
+| `0x38` | `LEDR` | RW | `0` | Bits `[9:0]` drive the red LEDs. |
+| `0x3c` | `SW` | RO | live | Bits `[9:0]` sample switches; writes are ignored. |
+| `0x40` | `KEY` | RO | live | Bits `[1:0]` sample keys without polarity conversion; writes are ignored. |
+| `0x44` | `VGA_TEXT_COLOR` | RW | `0x000000f4` | Bits `[7:0]`; consumed by VGA issue #24. |
+| `0x48` | `VGA_STATUS` | RO | `0` | Deferred to #24; reads zero and writes are ignored. |
+| `0x4c` | `PS2_DATA` | RO | `0` | Deferred to #27; reads zero and writes are ignored. |
+| `0x50` | `PS2_STATUS` | RO | `0` | Deferred to #27; reads zero and writes are ignored. |
+| `0x54` | `PS2_CONTROL` | RW | `0` | Bit `[0]` is enable; further behavior is deferred to #27. |
+
+Offsets `0x00`-`0x14` remain reserved for UART/debug issues #22-#23. Other
+unmapped offsets read zero and ignore writes.
 
 ## VGA Relationship
 

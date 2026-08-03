@@ -3,6 +3,7 @@
   "selector": "memory-subsystem",
   "regression_level": "level0",
   "test_class": "rtl-memory-smoke",
+  "testbench": "src/dv/rv_cpu/smoke/tb_mmio_smoke.sv",
   "rtl_modules": [
     "src/rtl/rv_cpu/rv_pkg.sv",
     "src/rtl/rv_cpu/rv_cpu.sv",
@@ -28,10 +29,11 @@
   "proves": [
     "Builder RTL static check covers the memory subsystem shell modules",
     "CPU load/store traffic uses the typed core memory request/response records",
-    "Committed memory effects are visible on the retire stream for later scoreboards"
+    "Committed memory effects are visible on the retire stream for later scoreboards",
+    "Directed MMIO simulation checks reset values, input reads, masked output writes, partial writes, read-only writes, and unmapped reads"
   ],
   "notes": [
-    "Directed load/store/MMIO/load-use evidence for issue #14 lives under workdir/ (gitignored) because ModelSim ASE does not evaluate FROG_ASSERT*.",
-    "Issue #16 owns promoting that directed evidence into the committed testbench environment."
+    "Run the committed MMIO component test with rv_pkg.sv, macros.svh, rv_mmio.sv, and tb_mmio_smoke.sv.",
+    "CPU-level MMIO software-image integration remains separate from this component contract."
   ]
 }

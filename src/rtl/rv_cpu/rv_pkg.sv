@@ -53,6 +53,10 @@ package rv_pkg;
     parameter logic [31:0] MMIO_PS2_DATA_OFFSET = 32'h0000_004c;
     parameter logic [31:0] MMIO_PS2_STATUS_OFFSET = 32'h0000_0050;
     parameter logic [31:0] MMIO_PS2_CONTROL_OFFSET = 32'h0000_0054;
+    parameter logic [31:0] MMIO_HEX_WR_MASK = 32'h0000_00ff;
+    parameter logic [31:0] MMIO_LEDR_WR_MASK = 32'h0000_03ff;
+    parameter logic [31:0] MMIO_VGA_TEXT_COLOR_WR_MASK = 32'h0000_00ff;
+    parameter logic [31:0] MMIO_PS2_CONTROL_WR_MASK = 32'h0000_0001;
     parameter logic [31:0] FROG_VGA_TEXT_COLOR_RESET = 32'h0000_00f4;
 
     parameter logic [11:0] CSR_MISA = 12'h301;

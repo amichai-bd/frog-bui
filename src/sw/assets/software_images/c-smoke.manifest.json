@@ -8,7 +8,8 @@
   "sources": [
     "src/sw/crt0.S",
     "src/sw/runtime/runtime.c",
-    "src/sw/runtime/c_smoke.c"
+    "src/sw/runtime/c_smoke.c",
+    "src/sw/runtime/mmio_api_smoke.c"
   ],
   "linker_script": "src/sw/frog.ld",
   "memory_map": "cfg/memory_map.yaml",
