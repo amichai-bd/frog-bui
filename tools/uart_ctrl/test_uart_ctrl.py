@@ -1,0 +1,346 @@
+from __future__ import annotations
+
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+from tools.uart_ctrl import protocol, uart_ctrl
+
+
+def make_response(
+    *,
+    status: protocol.Status = protocol.Status.OK,
+    sequence: int = 0,
+    address: int = 0,
+    data: int = 0,
+    byte_enable: int = 0xF,
+    burst_length: int = 1,
+) -> bytes:
+    packet = bytearray(protocol.PACKET_BYTES)
+    packet[0] = protocol.RESPONSE_SOF
+    packet[1] = protocol.PROTOCOL_VERSION
+    packet[2] = int(status)
+    packet[3] = sequence
+    packet[4:8] = address.to_bytes(4, "little")
+    packet[8:12] = data.to_bytes(4, "little")
+    packet[12] = byte_enable
+    packet[13] = burst_length
+    packet[14:16] = protocol.crc16_ccitt(packet[: protocol.CRC_BYTES]).to_bytes(2, "little")
+    return bytes(packet)
+
+
+class FakeTransport:
+    def __init__(self, captured: list[bytes], status: protocol.Status = protocol.Status.OK) -> None:
+        self.captured = captured
+        self.status = status
+
+    def __enter__(self) -> "FakeTransport":
+        return self
+
+    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        return None
+
+    def exchange(self, packet: bytes, response_count: int) -> list[bytes]:
+        self.captured.append(packet)
+        sequence = packet[3]
+        address = int.from_bytes(packet[4:8], "little")
+        byte_enable = packet[12]
+        return [
+            make_response(
+                status=self.status,
+                sequence=sequence,
+                address=address + index * 4,
+                data=0x1000 + index,
+                byte_enable=byte_enable,
+                burst_length=max(1, response_count - index),
+            )
+            for index in range(response_count)
+        ]
+
+
+class TimeoutTransport(FakeTransport):
+    def exchange(self, packet: bytes, response_count: int) -> list[bytes]:
+        self.captured.append(packet)
+        raise uart_ctrl.TransportTimeoutError("forced response timeout")
+
+
+class ProtocolTests(unittest.TestCase):
+    def test_ping_packet_matches_independent_crc_vector(self) -> None:
+        request = protocol.Request(protocol.Opcode.PING, sequence=0)
+        self.assertEqual(protocol.crc16_ccitt(request.encode()[:14]), 0x3730)
+        self.assertEqual(request.encode().hex(), "a5017f0000000000000000000f013037")
+
+    def test_response_decodes_little_endian_fields(self) -> None:
+        packet = make_response(
+            sequence=0x23,
+            address=0x10000004,
+            data=0x12345678,
+            byte_enable=0xC,
+            burst_length=3,
+        )
+        response = protocol.Response.decode(packet, expected_sequence=0x23)
+        self.assertEqual(response.status, protocol.Status.OK)
+        self.assertEqual(response.address, 0x10000004)
+        self.assertEqual(response.data, 0x12345678)
+        self.assertEqual(response.byte_enable, 0xC)
+        self.assertEqual(response.burst_length, 3)
+
+    def test_crc_error_is_distinct(self) -> None:
+        packet = bytearray(make_response())
+        packet[14] ^= 0x01
+        with self.assertRaises(protocol.PacketCRCError):
+            protocol.Response.decode(bytes(packet))
+
+    def test_sequence_error_is_distinct(self) -> None:
+        with self.assertRaises(protocol.PacketSequenceError):
+            protocol.Response.decode(make_response(sequence=3), expected_sequence=4)
+
+    def test_non_ok_response_preserves_invalid_echo_fields(self) -> None:
+        response = protocol.Response.decode(
+            make_response(
+                status=protocol.Status.MALFORMED,
+                byte_enable=0,
+                burst_length=0,
+            )
+        )
+        with self.assertRaises(protocol.TargetStatusError):
+            response.ensure_ok()
+
+
+class ImageTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name)
+        self.cfg = self.root / "memory_map.yaml"
+        self.cfg.write_text(
+            "regions:\n"
+            "  - name: imem\n"
+            "    base: 0x00000000\n"
+            "    size: 0x00000100\n"
+            "  - name: dmem\n"
+            "    base: 0x10000000\n"
+            "    size: 0x00000100\n",
+            encoding="utf-8",
+        )
+
+    def tearDown(self) -> None:
+        self.temporary.cleanup()
+
+    def write_mif(self, name: str, entries: list[tuple[int, int]]) -> Path:
+        path = self.root / name
+        lines = [
+            "WIDTH=32;",
+            "DEPTH=64;",
+            "ADDRESS_RADIX=HEX;",
+            "DATA_RADIX=HEX;",
+            "CONTENT BEGIN",
+        ]
+        lines.extend(f"    {address:04X} : {data:08X};" for address, data in entries)
+        lines.extend(["    [0002..003F] : 00000000;", "END;", ""])
+        path.write_text("\n".join(lines), encoding="utf-8")
+        return path
+
+    def test_mif_parser_returns_only_explicit_words(self) -> None:
+        path = self.write_mif("image.mif", [(0, 0x12345678), (1, 0xA5A55A5A)])
+        self.assertEqual(
+            uart_ctrl.parse_mif(path),
+            [(0, 0x12345678), (4, 0xA5A55A5A)],
+        )
+
+    def test_nonzero_range_fill_is_rejected(self) -> None:
+        path = self.root / "bad.mif"
+        path.write_text(
+            "WIDTH=32;\nDEPTH=4;\nADDRESS_RADIX=HEX;\nDATA_RADIX=HEX;\n"
+            "CONTENT BEGIN\n[0000..0003] : 00000001;\nEND;\n",
+            encoding="utf-8",
+        )
+        with self.assertRaises(uart_ctrl.ImageError):
+            uart_ctrl.parse_mif(path)
+
+    def test_explicit_mifs_resolve_config_region_bases(self) -> None:
+        imem = self.write_mif("imem.mif", [(0, 0x11223344)])
+        dmem = self.write_mif("dmem.mif", [(0, 0x55667788)])
+        parser = uart_ctrl.build_parser()
+        args = parser.parse_args(
+            [
+                "--dry-run",
+                "load-image",
+                "--imem",
+                str(imem),
+                "--dmem",
+                str(dmem),
+                "--cfg",
+                str(self.cfg),
+            ]
+        )
+        words, _ = uart_ctrl.load_image_words(args)
+        self.assertEqual(words, [(0, 0x11223344), (0x10000000, 0x55667788)])
+
+    def test_generated_manifest_drives_load_image_plan(self) -> None:
+        imem = self.write_mif("imem.mif", [(0, 0x11223344)])
+        dmem = self.write_mif("dmem.mif", [(0, 0x55667788)])
+        manifest = self.root / "image.json"
+        manifest.write_text(
+            json.dumps(
+                {
+                    "schema": "frog.generated_software_image.v1",
+                    "status": "success",
+                    "memory_regions": {
+                        "imem": {"base": 0, "size": 0x100},
+                        "dmem": {"base": 0x10000000, "size": 0x100},
+                    },
+                    "memory_outputs": {"imem": str(imem), "dmem": str(dmem)},
+                }
+            ),
+            encoding="utf-8",
+        )
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--json", "--dry-run", "load-image", "--image-manifest", str(manifest)],
+                transport_factory=lambda *_: self.fail("dry-run opened transport"),
+            )
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 0)
+        self.assertTrue(result["ok"])
+        self.assertEqual(
+            [request["opcode"]["name"] for request in result["requests"]],
+            ["halt", "load-image", "load-image", "reset-pc", "resume"],
+        )
+        self.assertEqual(result["requests"][1]["address"], 0)
+        self.assertEqual(result["requests"][2]["address"], 0x10000000)
+
+    def test_missing_manifest_is_an_operational_image_error(self) -> None:
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                [
+                    "--json",
+                    "--dry-run",
+                    "load-image",
+                    "--image-manifest",
+                    str(self.root / "missing.json"),
+                ]
+            )
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 1)
+        self.assertEqual(result["error"]["kind"], "image-error")
+
+
+class CLITests(unittest.TestCase):
+    def test_help_lists_complete_command_set(self) -> None:
+        help_text = uart_ctrl.build_parser().format_help()
+        for command in (
+            "ping",
+            "read",
+            "write",
+            "burst-read",
+            "burst-write",
+            "halt",
+            "reset-pc",
+            "resume",
+            "load-image",
+        ):
+            self.assertIn(command, help_text)
+
+    def test_dry_run_json_never_opens_transport(self) -> None:
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--json", "--dry-run", "read", "0x10000000"],
+                transport_factory=lambda *_: self.fail("dry-run opened transport"),
+            )
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 0)
+        self.assertEqual(result["mode"], "dry-run")
+        self.assertIsNone(result["port"])
+        self.assertEqual(result["requests"][0]["address"], 0x10000000)
+        self.assertEqual(len(result["requests"][0]["packet_hex"]), 32)
+
+    def test_live_ping_uses_fake_transport_and_decodes_json(self) -> None:
+        captured: list[bytes] = []
+
+        def factory(port: str, baud: int, timeout: float) -> FakeTransport:
+            self.assertEqual((port, baud, timeout), ("loopback", 115200, 1.0))
+            return FakeTransport(captured)
+
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(["--json", "--port", "loopback", "ping"], factory)
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 0)
+        self.assertEqual(len(captured), 1)
+        self.assertEqual(result["responses"][0]["status"]["name"], "ok")
+        self.assertEqual(result["responses"][0]["opcode"]["name"], "ping")
+
+    def test_target_status_failure_is_actionable_json(self) -> None:
+        stdout = io.StringIO()
+        captured: list[bytes] = []
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--json", "--port", "loopback", "read", "0x10000000"],
+                lambda *_: FakeTransport(captured, protocol.Status.HALT_REQUIRED),
+            )
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 1)
+        self.assertEqual(result["error"]["kind"], "target-status-error")
+        self.assertIn("Run halt", result["error"]["remediation"])
+
+    def test_timeout_is_not_retried(self) -> None:
+        captured: list[bytes] = []
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--json", "--port", "loopback", "write", "0x10000000", "1"],
+                lambda *_: TimeoutTransport(captured),
+            )
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 1)
+        self.assertEqual(result["error"]["kind"], "timeout")
+        self.assertEqual(len(captured), 1)
+
+    def test_burst_read_decodes_every_response(self) -> None:
+        captured: list[bytes] = []
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--json", "--port", "loopback", "burst-read", "0x10000000", "3"],
+                lambda *_: FakeTransport(captured),
+            )
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 0)
+        self.assertEqual(len(captured), 1)
+        self.assertEqual(len(result["responses"]), 3)
+        self.assertEqual(
+            [response["address"] for response in result["responses"]],
+            [0x10000000, 0x10000004, 0x10000008],
+        )
+
+    def test_usage_error_has_exit_two_and_json(self) -> None:
+        stderr = io.StringIO()
+        with redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+            uart_ctrl.main(["--json", "--dry-run", "read", "0x3"])
+        self.assertEqual(raised.exception.code, 2)
+        result = json.loads(stderr.getvalue())
+        self.assertEqual(result["error"]["kind"], "usage-error")
+        self.assertIn("word aligned", result["error"]["message"])
+
+    def test_burst_write_uses_one_acknowledged_packet_per_word(self) -> None:
+        parser = uart_ctrl.build_parser()
+        args = parser.parse_args(
+            ["--dry-run", "burst-write", "0x10000000", "1", "2", "3"]
+        )
+        exchanges, _ = uart_ctrl.build_plan(args)
+        self.assertEqual([exchange.request.address for exchange in exchanges], [
+            0x10000000,
+            0x10000004,
+            0x10000008,
+        ])
+        self.assertEqual([exchange.request.burst_length for exchange in exchanges], [3, 2, 1])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,20 +2,97 @@
 
 ## TLDR
 
-This page is about Tool PRD: uart-cli. This page define user-facing requirements for the UART/debug command-line tool.
+`frog-uart-ctrl` is the scriptable host control surface for the FROG
+UART/debug protocol. It gives humans and agents deterministic packet commands,
+JSON output, hardware-free dry-run, and a safe software-image loading sequence.
 
-This is a product-requirements page: it explains user goals and acceptance intent before the technical spec turns those goals into interfaces and commands.
+This PRD owns user intent. Exact flags, packet fields, JSON envelopes, errors,
+and validation live in `wiki/tools/uart-cli/specs.md`.
 
+## Purpose
 
-Purpose: define user-facing requirements for the UART/debug command-line tool.
+The CLI connects a host to the fixed UART/debug protocol in
+`wiki/src/rtl/MAS/MAS_uart.md`. A user can inspect or update target memory,
+control CPU halt/reset/resume, validate packets without hardware, and load the
+initialized regions produced by the builder software-image flow.
 
-The CLI is the scriptable control surface for UART/debug flows. It should let a
-human or agent connect to the board or simulation endpoint, issue supported
-debug commands, and receive deterministic text or JSON output.
+## Users
+
+- Developers debugging a FROG target over a local serial port.
+- Agents that need stable commands, JSON, exit codes, and remediation text.
+- CI jobs that validate arguments, packets, CRCs, and image plans without a
+  UART device.
 
 ## Goals
 
-- Provide repeatable command-line access to UART/debug actions.
-- Keep errors actionable: name the port, command, timeout, or protocol failure.
-- Support dry-run or no-hardware checks where practical.
-- Avoid GUI-only behavior; automation must work through the CLI.
+- Provide repeatable command-line access to every Issue #22 opcode: `ping`,
+  `read`, `write`, `burst-read`, `burst-write`, `halt`, `reset-pc`, `resume`,
+  and `load-image`.
+- Make the exact outgoing packet, sequence, address, data, byte enable, burst
+  length, and CRC visible in dry-run and JSON.
+- Stop immediately and actionably on timeout, malformed response, CRC failure,
+  sequence mismatch, or non-OK target status.
+- Prevent implicit duplicate writes by performing no automatic retries.
+- Validate files and the full load-image plan before opening serial hardware.
+- Keep normal hosted tests independent of `pyserial` and board access.
+
+## Primary Workflows
+
+### Validate a command without hardware
+
+```text
+frog-uart-ctrl --json --dry-run read 0x10000000
+```
+
+The command validates inputs and reports the exact 16-byte request and CRC. It
+does not import the serial backend or open a port.
+
+### Run a live command
+
+```text
+frog-uart-ctrl --port COM4 --timeout 1.0 --json ping
+```
+
+Live use requires the pinned `pyserial` dependency. Success reports both the
+request and decoded response; any protocol or target failure returns nonzero.
+
+### Load a builder-generated software image
+
+```text
+frog-uart-ctrl --port COM4 load-image \
+  --image-manifest workdir/build/software_images/c-smoke/c-smoke.image.json
+```
+
+The CLI validates the successful generated manifest and its IMEM/DMEM MIFs,
+halts the CPU, transmits only explicit initialized MIF words, resets the PC,
+and resumes. Each packet must receive an OK acknowledgement before the next
+packet is sent.
+
+Explicit MIF inputs are also supported with `--imem`, `--dmem`, and the
+checked-in `cfg/memory_map.yaml` region bases.
+
+## Safety And Recovery
+
+- Live commands require an explicit `--port`.
+- Dry-run has no hardware or serial dependency.
+- Load-image validates every source and address before opening the port.
+- A failed load stops before reset/resume; the CPU therefore remains halted.
+- The CLI never retries automatically. The error identifies whether the user
+  should fix an argument, port, timeout, CRC/link, target status, or image.
+
+## Non-Goals
+
+- GUI implementation; the GUI remains a later convenience layer over the same
+  backend concepts.
+- FPGA/SoC top-level UART wiring or physical-board acceptance.
+- Quartus MIF reload, synthesis, programming, or full compile. Those remain
+  builder-owned FPGA actions; UART `load-image` is a sequence of debug writes.
+- Requiring serial hardware or licensed tools in normal hosted CI.
+
+## Acceptance
+
+- Help lists every command and stable global flag.
+- Protocol, response, image, CLI, and fake-transport unit tests pass.
+- JSON and human output are deterministic and expose actionable failures.
+- Dry-run proves the exact packet stream without importing/opening serial.
+- PRD, technical spec, wrappers, skill guidance, and implementation agree.

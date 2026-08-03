@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+# Repo-local wrapper for the FROG UART/debug CLI.
+set -eu
+
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+repo=$(CDPATH= cd -- "$here/../.." && pwd)
+python="${FROG_PYTHON:-python3}"
+
+exec "$python" "$repo/tools/uart_ctrl/uart_ctrl.py" "$@"
