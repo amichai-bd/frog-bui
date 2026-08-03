@@ -55,7 +55,7 @@ touching any other module's ports.
 | Condition | Control Contract |
 | --- | --- |
 | Reset | Clears all valid bits and suppresses retire. |
-| Debug hold | Freezes every stage rather than draining, so no in-flight instruction is lost on halt or replayed on release; `debug_halt_ack` asserts in the same cycle as the request and no retire event is published while held. |
+| Debug hold | Stops new fetch immediately, drains any Q102H-Q104H memory operation through the shared memory path, then asserts `debug_halt_ack` and freezes every stage. No retire event is published while acknowledged/held; non-memory in-flight work resumes without loss or duplication after resume. |
 | Stall | Holds the affected stage's payload and control stable and sends a bubble to the younger stage; must not duplicate retire events. |
 | Flush/kill | Clears younger speculative valid bits after branch, jump, trap, or debug reset. |
 | Trap | The faulting instruction may retire as a trap event only if the CSR contract marks it architecturally committed. |

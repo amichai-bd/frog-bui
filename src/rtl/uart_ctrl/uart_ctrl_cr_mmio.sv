@@ -1,5 +1,8 @@
 `include "../common/macros.svh"
 
+// Implements the standalone UART demo register bank behind uart_ctrl.
+// It receives typed MMIO reads/writes, applies byte enables to LEDR/HEX/scratch,
+// reports switches and packet-error counters, and returns typed status/data.
 module uart_ctrl_cr_mmio
     import uart_ctrl_pkg::*;
 (

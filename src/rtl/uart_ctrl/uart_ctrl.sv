@@ -1,9 +1,14 @@
 `include "../common/macros.svh"
 
+// Top-level UART packet engine connecting serial RX/TX to one MMIO or CPU
+// debug request at a time. It validates decoded commands, holds requests until
+// their typed response arrives, sequences burst reads, and returns one packet
+// per result through uart_ctrl_packet_tx.
 module uart_ctrl
     import uart_ctrl_pkg::*;
 #(
     parameter int CLKS_PER_BIT = 217,
+    parameter int PACKET_TIMEOUT_CLKS = CLKS_PER_BIT * 20,
     parameter logic [31:0] IMPLEMENTATION_ID = 32'h5543_5452,
     parameter bit USE_DEBUG_MEMORY = 1'b1
 ) (
@@ -39,15 +44,17 @@ module uart_ctrl
     logic [31:0] next_response_data;
     logic packet_tx_busy;
     logic packet_tx_start;
+    t_uart_ctrl_resp packet_resp;
 
     function automatic logic opcode_is_debug(input t_uart_ctrl_opcode opcode);
         return opcode inside {UART_CTRL_CMD_HALT, UART_CTRL_CMD_RESET_PC,
                               UART_CTRL_CMD_RESUME, UART_CTRL_CMD_LOAD_IMAGE};
     endfunction
 
-    function automatic logic opcode_is_mmio(input t_uart_ctrl_opcode opcode);
+    function automatic logic opcode_is_memory(input t_uart_ctrl_opcode opcode);
         return opcode inside {UART_CTRL_CMD_READ, UART_CTRL_CMD_WRITE,
-                              UART_CTRL_CMD_READ_BURST, UART_CTRL_CMD_WRITE_BURST};
+                              UART_CTRL_CMD_READ_BURST, UART_CTRL_CMD_WRITE_BURST,
+                              UART_CTRL_CMD_LOAD_IMAGE};
     endfunction
 
     always_comb begin
@@ -68,14 +75,15 @@ module uart_ctrl
                     else if (cmd.opcode == UART_CTRL_CMD_PING)
                         next_state = UART_CTRL_SEND_RESPONSE;
                     else if (!uart_ctrl_byte_en_legal(cmd.byte_en) &&
-                             opcode_is_mmio(cmd.opcode)) begin
+                             opcode_is_memory(cmd.opcode)) begin
                         next_response_status = UART_CTRL_STATUS_ILLEGAL_BYTE_EN;
                         next_state = UART_CTRL_SEND_RESPONSE;
                     end else if ((cmd.address[1:0] != 2'b00) &&
-                                 opcode_is_mmio(cmd.opcode)) begin
+                                 opcode_is_memory(cmd.opcode)) begin
                         next_response_status = UART_CTRL_STATUS_MISALIGNED_ADDR;
                         next_state = UART_CTRL_SEND_RESPONSE;
-                    end else if (opcode_is_mmio(cmd.opcode)) begin
+                    end else if (opcode_is_memory(cmd.opcode) &&
+                                 (cmd.opcode != UART_CTRL_CMD_LOAD_IMAGE)) begin
                         next_state = USE_DEBUG_MEMORY ? UART_CTRL_WAIT_DEBUG :
                                                        UART_CTRL_WAIT_MMIO;
                     end else if (opcode_is_debug(cmd.opcode)) begin
@@ -140,6 +148,13 @@ module uart_ctrl
     assign debug_req.burst_len = active_cmd.burst_len;
     assign debug_req_valid = state == UART_CTRL_WAIT_DEBUG;
 
+    assign packet_resp.status = response_status;
+    assign packet_resp.seq = active_cmd.seq;
+    assign packet_resp.address = active_cmd.address;
+    assign packet_resp.data = response_data;
+    assign packet_resp.byte_en = active_cmd.byte_en;
+    assign packet_resp.burst_len = active_cmd.burst_len;
+
     uart_ctrl_rx #(.CLKS_PER_BIT(CLKS_PER_BIT)) u_uart_ctrl_rx (
         .clk             (clk),
         .rst             (rst),
@@ -149,7 +164,9 @@ module uart_ctrl
         .rx_frame_error  (rx_frame_error)
     );
 
-    uart_ctrl_packet_rx u_uart_ctrl_packet_rx (
+    uart_ctrl_packet_rx #(
+        .PACKET_TIMEOUT_CLKS(PACKET_TIMEOUT_CLKS)
+    ) u_uart_ctrl_packet_rx (
         .clk                (clk),
         .rst                (rst),
         .rx_valid           (rx_valid),
@@ -165,12 +182,7 @@ module uart_ctrl
         .clk      (clk),
         .rst      (rst),
         .start    (packet_tx_start),
-        .status   (response_status),
-        .seq      (active_cmd.seq),
-        .address  (active_cmd.address),
-        .data     (response_data),
-        .byte_en  (active_cmd.byte_en),
-        .burst_len(active_cmd.burst_len),
+        .resp     (packet_resp),
         .busy     (packet_tx_busy),
         .uart_tx  (uart_tx)
     );

@@ -1,5 +1,8 @@
 `include "../common/macros.svh"
 
+// Transmits one byte from uart_ctrl_packet_tx as an 8-N-1 UART frame.
+// It accepts data only while tx_ready, holds start/data/stop bits for
+// CLKS_PER_BIT clocks, sends data LSB first, and returns TX high after reset.
 module uart_ctrl_tx
     import uart_ctrl_pkg::*;
 #(

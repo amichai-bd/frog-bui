@@ -7,11 +7,18 @@ CRC-16/CCITT checking, command dispatch, deterministic responses, and the
 bridge into CPU halt/reset/debug-memory control. USB-Blaster remains the FPGA
 programming path; UART is the live control path after an image is running.
 
+The serial format is 8-N-1, LSB first. `CLKS_PER_BIT` defaults to 217; this is
+approximately 115200 baud for a 25 MHz clock (or 230400 baud at 50 MHz). The
+integrator must choose the parameter for the actual clock/baud pair. RX uses a
+two-flop synchronizer, validates start at mid-bit, then samples data/stop at
+one-bit intervals. Reset abandons an RX/TX byte; TX returns idle high.
+
 ## Packet contract
 
 All multi-byte values are little-endian. Requests and responses are 16 bytes.
 CRC covers bytes 0 through 13, starts at `0xffff`, and uses polynomial
-`0x1021`; CRC low byte is transmitted first.
+`0x1021`; input and result are not reflected, final XOR is `0x0000`, and the
+CRC low byte is transmitted first.
 
 | Byte | Request | Response |
 | --- | --- | --- |
@@ -32,7 +39,8 @@ unsupported-version, unknown-opcode, misaligned-address, decode-miss,
 read-only-write, illegal-byte-enable, CRC-error, busy, halt-required, and
 memory-error.
 
-Ping returns `IMPLEMENTATION_ID`. A CRC/version/malformed request still
+Ping returns `IMPLEMENTATION_ID`. Unknown wire opcodes decode to the explicit
+`UART_CTRL_CMD_RESERVED` value and return unknown-opcode. A CRC/version/malformed request still
 produces one diagnostic response carrying the received sequence. Unknown
 commands never issue MMIO or debug requests. Read/write addresses must be
 word-aligned; legal byte enables are one byte lane, either aligned halfword,
@@ -41,6 +49,14 @@ one response per word; each response carries the remaining word count. A
 burst-write or load-image packet carries one word and its remaining count, so
 the host sends one acknowledged packet per beat with ascending addresses; a
 count of one is the last beat.
+
+Burst length is a count of 32-bit word beats, never bytes. Zero and values
+above 16 are malformed. Each successful beat advances the address by four;
+all accesses are word-address aligned, while byte enables select the written
+lanes within that word. Burst reads return responses in ascending-address
+order and stop on the first failed beat. Burst write and load-image are host
+sequences of individually acknowledged packets, so a failed beat ends the
+host sequence. Each beat is decoded independently at region boundaries.
 
 ## Module contracts
 
@@ -68,19 +84,21 @@ count of one is the last beat.
 - Interface: RX byte/error stream to typed `t_uart_ctrl_cmd`, one-cycle
   `cmd_valid`, and saturating-by-width CRC/frame counters.
 - Behavior/state: searches for request SOF, collects 16 bytes, calculates CRC,
-  decodes fields, and assigns one deterministic status. Parser state, index,
-  bytes, CRC, counters, command, and valid use `DFF_RST*`; reset clears counters
-  and partial packets.
-- Assertions/DV: index range and known valid. `uart_ctrl_monitor` records every
-  decoded transaction and `uart_ctrl_checker` reports field-by-field mismatch.
+  decodes fields, and assigns one deterministic status. A partial packet with
+  no next byte for `PACKET_TIMEOUT_CLKS` or a framed-byte error becomes one
+  malformed command; CRC or format errors never reach a side-effecting backend.
+  Parser state, index, bytes, CRC, timeout, counters, command, and valid use
+  `DFF_RST*`; reset clears counters and partial packets.
+- Assertions/DV: index/timeout range and known valid. `uart_ctrl_monitor`
+  independently reconstructs expected commands from raw bytes with its own CRC.
 
 ### `uart_ctrl_packet_tx`
 
-- Interface: response start/status/sequence/address/data/byte-enable to busy
-  and serial TX.
+- Interface: response start and packed `t_uart_ctrl_resp` to busy and serial TX.
 - Behavior/state: builds the response packet, including remaining burst count,
   and advances one byte only when
-  `uart_ctrl_tx` accepts it. Byte index/sending reset to zero using `DFF_RST`.
+  `uart_ctrl_tx` accepts it. Busy remains asserted through the final physical
+  stop bit. Byte index/sending reset to zero using `DFF_RST`.
 - Assertions/DV: known busy and response CRC/field checking.
 
 ### `uart_ctrl`
@@ -120,9 +138,38 @@ memory records. Run `python tools/build/frog_builder.py -uart_debug_smoke` for
 the executable packet monitor/checker test or add `-dry_run` for hosted-safe
 contract validation.
 
+### `rv_uart_debug_ctrl`
+
+- Interface: packed `t_uart_ctrl_debug_req/resp`, `t_debug_mem_req/resp`, and
+  CPU halt request/ack plus the fixed-vector PC-reset pulse.
+- Behavior/state: IDLE latches one request; WAIT_HALT waits for confirmed CPU
+  quiescence; ISSUE_MEMORY emits exactly one request cycle; WAIT_MEMORY waits
+  for DONE/ERROR; RESPOND emits one ready cycle. Halt stays requested until
+  resume. Reset-PC and memory operations return halt-required without `halt_ack`.
+- Flops/reset: state, active request, response, halt request, and reset-PC pulse
+  reset to idle/zero. Assertions forbid memory/reset-PC without halt, require a
+  one-cycle memory issue, and require stable request fields during issue.
+
+## Software image loading
+
+`load-image` is not a file parser or autonomous hardware transfer engine. It is
+a host-side series of halt-qualified, individually acknowledged 32-bit debug
+writes. Addresses in the IMEM window write `rv_imem`; addresses in the DMEM
+window write `rv_dmem_ram`; other decoded regions follow normal memory/MMIO
+rules. A host places `.text` at linked IMEM addresses and initialized data at
+linked DMEM addresses. BSS initialization remains software/host policy.
+
+The instruction-fetch port reads the same `rv_imem` storage, so a connected
+system can execute newly written instructions after resume. The bridge refuses
+loads until confirmed halt, preventing fetch of a partially loaded image.
+Reset-PC ignores packet address and pulses the CPU back to fixed `RV_RESET_PC`;
+resume merely removes halt. This PR does not add the SoC/FPGA top-level wiring
+that connects UART, bridge, CPU, and memory, so board-level image loading is a
+documented component capability, not an end-to-end operational feature yet.
+
 ## Known deferrals
 
 Issue #23 owns host CLI packet generation/consumption, timeout/retry policy,
-JSON/dry-run behavior, and load-image file iteration. FPGA top/pin wiring stays
-with the board integration issue. The protocol, burst sequencing, and CPU
-debug-memory/halt/reset bridge are implemented here.
+JSON/dry-run behavior, and load-image file/region iteration. FPGA/SoC top and
+pin wiring stay with board integration. The component protocol and bridge are
+implemented here, but full image-loading integration is deferred.

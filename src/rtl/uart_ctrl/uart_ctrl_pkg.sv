@@ -1,16 +1,25 @@
 // FROG UART/debug protocol package.
-// Owns the wire encodings and typed command/response records.
+// Defines the fixed wire layout, typed commands/responses, state encodings,
+// CRC helper, and byte-enable helpers shared by UART RTL and DV.
 
 package uart_ctrl_pkg;
 
-    parameter logic [7:0] UART_CTRL_REQ_SOF  = 8'ha5;
-    parameter logic [7:0] UART_CTRL_RESP_SOF = 8'h5a;
-    parameter logic [7:0] UART_CTRL_VERSION  = 8'h01;
+    parameter int UART_CTRL_BYTE_W = 8;
+    parameter int UART_CTRL_SEQ_W = 8;
+    parameter int UART_CTRL_ADDR_W = 32;
+    parameter int UART_CTRL_DATA_W = 32;
+    parameter int UART_CTRL_BYTE_EN_W = 4;
+    parameter int UART_CTRL_BURST_LEN_W = 8;
+    parameter int UART_CTRL_CRC_W = 16;
+    parameter logic [UART_CTRL_BYTE_W-1:0] UART_CTRL_REQ_SOF  = 8'ha5;
+    parameter logic [UART_CTRL_BYTE_W-1:0] UART_CTRL_RESP_SOF = 8'h5a;
+    parameter logic [UART_CTRL_BYTE_W-1:0] UART_CTRL_VERSION  = 8'h01;
     parameter int UART_CTRL_PACKET_BYTES = 16;
     parameter int UART_CTRL_CRC_BYTES = 14;
     parameter int UART_CTRL_MAX_BURST_WORDS = 16;
-    parameter logic [15:0] UART_CTRL_CRC16_INIT = 16'hffff;
-    parameter logic [15:0] UART_CTRL_CRC16_POLY = 16'h1021;
+    parameter logic [UART_CTRL_CRC_W-1:0] UART_CTRL_CRC16_INIT = 16'hffff;
+    parameter logic [UART_CTRL_CRC_W-1:0] UART_CTRL_CRC16_POLY = 16'h1021;
+    parameter logic [UART_CTRL_CRC_W-1:0] UART_CTRL_CRC16_XOR_OUT = 16'h0000;
 
     typedef enum logic [7:0] {
         UART_CTRL_CMD_READ        = 8'h00,
@@ -21,7 +30,8 @@ package uart_ctrl_pkg;
         UART_CTRL_CMD_RESET_PC    = 8'h11,
         UART_CTRL_CMD_RESUME      = 8'h12,
         UART_CTRL_CMD_LOAD_IMAGE  = 8'h13,
-        UART_CTRL_CMD_PING        = 8'h7f
+        UART_CTRL_CMD_PING        = 8'h7f,
+        UART_CTRL_CMD_RESERVED    = 8'hff
     } t_uart_ctrl_opcode;
 
     typedef enum logic [7:0] {
@@ -66,6 +76,14 @@ package uart_ctrl_pkg;
         UART_CTRL_WAIT_RESPONSE_TX
     } t_uart_ctrl_state;
 
+    typedef enum logic [2:0] {
+        UART_DEBUG_IDLE,
+        UART_DEBUG_WAIT_HALT,
+        UART_DEBUG_ISSUE_MEMORY,
+        UART_DEBUG_WAIT_MEMORY,
+        UART_DEBUG_RESPOND
+    } t_uart_debug_state;
+
     typedef enum logic {
         UART_CTRL_MMIO_READ,
         UART_CTRL_MMIO_WRITE
@@ -73,41 +91,67 @@ package uart_ctrl_pkg;
 
     typedef struct packed {
         t_uart_ctrl_opcode opcode;
-        logic [7:0]        seq;
-        logic [31:0]       address;
-        logic [31:0]       data;
-        logic [3:0]        byte_en;
-        logic [7:0]        burst_len;
+        logic [UART_CTRL_SEQ_W-1:0]       seq;
+        logic [UART_CTRL_ADDR_W-1:0]      address;
+        logic [UART_CTRL_DATA_W-1:0]      data;
+        logic [UART_CTRL_BYTE_EN_W-1:0]   byte_en;
+        logic [UART_CTRL_BURST_LEN_W-1:0] burst_len;
         t_uart_ctrl_status status;
         logic              burst_last;
     } t_uart_ctrl_cmd;
 
     typedef struct packed {
+        t_uart_ctrl_status status;
+        logic [UART_CTRL_SEQ_W-1:0]       seq;
+        logic [UART_CTRL_ADDR_W-1:0]      address;
+        logic [UART_CTRL_DATA_W-1:0]      data;
+        logic [UART_CTRL_BYTE_EN_W-1:0]   byte_en;
+        logic [UART_CTRL_BURST_LEN_W-1:0] burst_len;
+    } t_uart_ctrl_resp;
+
+    typedef struct packed {
         t_uart_ctrl_mmio_opcode opcode;
-        logic [31:0]            address;
-        logic [31:0]            wr_data;
-        logic [3:0]             byte_en;
+        logic [UART_CTRL_ADDR_W-1:0]    address;
+        logic [UART_CTRL_DATA_W-1:0]    wr_data;
+        logic [UART_CTRL_BYTE_EN_W-1:0] byte_en;
     } t_uart_ctrl_mmio_req;
 
     typedef struct packed {
         logic              ready;
         t_uart_ctrl_status status;
-        logic [31:0]       rd_data;
+        logic [UART_CTRL_DATA_W-1:0] rd_data;
     } t_uart_ctrl_mmio_resp;
 
     typedef struct packed {
         t_uart_ctrl_opcode opcode;
-        logic [31:0]       address;
-        logic [31:0]       data;
-        logic [3:0]        byte_en;
-        logic [7:0]        burst_len;
+        logic [UART_CTRL_ADDR_W-1:0]      address;
+        logic [UART_CTRL_DATA_W-1:0]      data;
+        logic [UART_CTRL_BYTE_EN_W-1:0]   byte_en;
+        logic [UART_CTRL_BURST_LEN_W-1:0] burst_len;
     } t_uart_ctrl_debug_req;
 
     typedef struct packed {
         logic              ready;
         t_uart_ctrl_status status;
-        logic [31:0]       data;
+        logic [UART_CTRL_DATA_W-1:0] data;
     } t_uart_ctrl_debug_resp;
+
+    function automatic t_uart_ctrl_opcode uart_ctrl_opcode_from_byte(
+        input logic [UART_CTRL_BYTE_W-1:0] opcode_byte
+    );
+        case (opcode_byte)
+            UART_CTRL_CMD_READ:        return UART_CTRL_CMD_READ;
+            UART_CTRL_CMD_WRITE:       return UART_CTRL_CMD_WRITE;
+            UART_CTRL_CMD_READ_BURST:  return UART_CTRL_CMD_READ_BURST;
+            UART_CTRL_CMD_WRITE_BURST: return UART_CTRL_CMD_WRITE_BURST;
+            UART_CTRL_CMD_HALT:        return UART_CTRL_CMD_HALT;
+            UART_CTRL_CMD_RESET_PC:    return UART_CTRL_CMD_RESET_PC;
+            UART_CTRL_CMD_RESUME:      return UART_CTRL_CMD_RESUME;
+            UART_CTRL_CMD_LOAD_IMAGE:  return UART_CTRL_CMD_LOAD_IMAGE;
+            UART_CTRL_CMD_PING:        return UART_CTRL_CMD_PING;
+            default:                   return UART_CTRL_CMD_RESERVED;
+        endcase
+    endfunction
 
     function automatic logic [15:0] uart_ctrl_crc16_byte(
         input logic [15:0] crc,

@@ -1,5 +1,8 @@
 `include "../common/macros.svh"
 
+// Serializes one typed response from uart_ctrl onto the UART TX pin.
+// It lays out response fields in little-endian byte order, calculates CRC over
+// bytes 0-13, and feeds each byte to uart_ctrl_tx while reporting packet busy.
 module uart_ctrl_packet_tx
     import uart_ctrl_pkg::*;
 #(
@@ -8,12 +11,7 @@ module uart_ctrl_packet_tx
     input  logic        clk,
     input  logic        rst,
     input  logic        start,
-    input  logic [7:0]  status,
-    input  logic [7:0]  seq,
-    input  logic [31:0] address,
-    input  logic [31:0] data,
-    input  logic [3:0]  byte_en,
-    input  logic [7:0]  burst_len,
+    input  t_uart_ctrl_resp resp,
 
     output logic        busy,
     output logic        uart_tx
@@ -33,18 +31,18 @@ module uart_ctrl_packet_tx
         header_bytes = '0;
         header_bytes[0] = UART_CTRL_RESP_SOF;
         header_bytes[1] = UART_CTRL_VERSION;
-        header_bytes[2] = status;
-        header_bytes[3] = seq;
-        header_bytes[4] = address[7:0];
-        header_bytes[5] = address[15:8];
-        header_bytes[6] = address[23:16];
-        header_bytes[7] = address[31:24];
-        header_bytes[8] = data[7:0];
-        header_bytes[9] = data[15:8];
-        header_bytes[10] = data[23:16];
-        header_bytes[11] = data[31:24];
-        header_bytes[12] = {4'h0, byte_en};
-        header_bytes[13] = burst_len;
+        header_bytes[2] = resp.status;
+        header_bytes[3] = resp.seq;
+        header_bytes[4] = resp.address[7:0];
+        header_bytes[5] = resp.address[15:8];
+        header_bytes[6] = resp.address[23:16];
+        header_bytes[7] = resp.address[31:24];
+        header_bytes[8] = resp.data[7:0];
+        header_bytes[9] = resp.data[15:8];
+        header_bytes[10] = resp.data[23:16];
+        header_bytes[11] = resp.data[31:24];
+        header_bytes[12] = {4'h0, resp.byte_en};
+        header_bytes[13] = resp.burst_len;
     end
 
     always_comb begin
@@ -78,7 +76,8 @@ module uart_ctrl_packet_tx
     end
 
     assign tx_valid = sending;
-    assign busy = sending;
+    // Remain busy until the physical transmitter finishes the final stop bit.
+    assign busy = sending || !tx_ready;
 
     uart_ctrl_tx #(.CLKS_PER_BIT(CLKS_PER_BIT)) u_uart_ctrl_tx (
         .clk       (clk),

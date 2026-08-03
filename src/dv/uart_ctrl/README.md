@@ -6,3 +6,7 @@ field-by-field checker for normal, burst, and error packet paths.
 
 Run `python tools/build/frog_builder.py -uart_debug_smoke`; use `-dry_run` on a
 host without ModelSim/Questa.
+
+A real run writes its transcript to
+`workdir/uart-debug-smoke/uart-debug-smoke.log`. A regression run also writes
+`workdir/regression/<level>/uart-debug-smoke.log` and the level report.

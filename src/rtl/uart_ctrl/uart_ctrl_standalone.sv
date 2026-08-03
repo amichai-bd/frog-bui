@@ -1,3 +1,6 @@
+// Board-demo wrapper connecting UART serial traffic to uart_ctrl_cr_mmio.
+// It receives UART packets and switches, produces UART responses and LEDR/HEX
+// outputs, and intentionally rejects CPU-debug-only commands in this wrapper.
 module uart_ctrl_standalone
     import uart_ctrl_pkg::*;
 #(

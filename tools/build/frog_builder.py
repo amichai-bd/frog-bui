@@ -1193,7 +1193,11 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
         "checker": tb_root / "uart_ctrl_checker.sv",
         "tb": tb_root / "tb_uart_debug_smoke.sv",
         "pkg": uart_root / "uart_ctrl_pkg.sv",
+        "rx": uart_root / "uart_ctrl_rx.sv",
+        "tx": uart_root / "uart_ctrl_tx.sv",
         "packet_rx": uart_root / "uart_ctrl_packet_rx.sv",
+        "packet_tx": uart_root / "uart_ctrl_packet_tx.sv",
+        "uart_ctrl": uart_root / "uart_ctrl.sv",
         "rv_pkg": rtl_root / "rv_cpu" / "rv_pkg.sv",
         "debug_ctrl": rtl_root / "rv_cpu" / "rv_uart_debug_ctrl.sv",
     }
@@ -1218,10 +1222,10 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
             "RESULT: PASS",
         ]),
         _check_file_markers(_repo_relative(paths["monitor"]), [
-            "module uart_ctrl_monitor", "observed_count", "last_cmd",
+            "module uart_ctrl_monitor", "expected_cmd", "observed_count",
         ]),
         _check_file_markers(_repo_relative(paths["checker"]), [
-            "module uart_ctrl_checker", "expected_status", "fail_count",
+            "module uart_ctrl_checker", "expected_valid", "fail_count",
         ]),
     ]
     static_ok = all(check["ok"] for check in checks)
@@ -1269,8 +1273,10 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
         [
             vlog, "-sv", "-work", str(work_lib),
             f"+incdir+{rtl_root}", f"+incdir+{rtl_root / 'common'}",
-            str(paths["rv_pkg"]), str(paths["pkg"]), str(paths["packet_rx"]),
-            str(paths["debug_ctrl"]),
+            str(paths["rv_pkg"]), str(paths["pkg"]),
+            str(paths["rx"]), str(paths["tx"]),
+            str(paths["packet_rx"]), str(paths["packet_tx"]),
+            str(paths["uart_ctrl"]), str(paths["debug_ctrl"]),
             str(paths["monitor"]), str(paths["checker"]), str(paths["tb"]),
         ],
         [vsim, "-c", "-quiet", "-work", str(work_lib),
@@ -1286,6 +1292,9 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
             sim_ok = False
             break
     report["workdir"] = _repo_relative(work_root)
+    log_path = work_root / "uart-debug-smoke.log"
+    log_path.write_text(sim_output, encoding="utf-8")
+    report["log"] = _repo_relative(log_path)
     report["simulator"] = "modelsim"
     passed = (sim_ok and "UART debug TB summary:" in sim_output and
               "RESULT: PASS" in sim_output and "RESULT: FAIL" not in sim_output)
@@ -1511,7 +1520,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         ),
         _check_file_markers(
             _repo_relative(uart_checker),
-            ["module uart_ctrl_checker", "expected_status", "fail_count"],
+            ["module uart_ctrl_checker", "expected_valid", "fail_count"],
         ),
         _check_file_markers(
             _repo_relative(uart_smoke_tb),

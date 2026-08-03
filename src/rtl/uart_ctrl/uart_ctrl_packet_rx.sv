@@ -1,7 +1,14 @@
 `include "../common/macros.svh"
 
+// Converts framed RX bytes into one typed UART command for uart_ctrl.
+// It finds request SOF, collects the fixed header/address/data/byte-enable/
+// burst fields, checks version/format/CRC, times out truncated packets, and
+// emits either a decoded command or a side-effect-free error command.
 module uart_ctrl_packet_rx
     import uart_ctrl_pkg::*;
+#(
+    parameter int PACKET_TIMEOUT_CLKS = 4096
+)
 (
     input  logic           clk,
     input  logic           rst,
@@ -28,6 +35,9 @@ module uart_ctrl_packet_rx
     t_uart_ctrl_cmd next_cmd;
     logic next_cmd_valid;
     logic [15:0] received_crc;
+    localparam int TIMEOUT_COUNT_W = $clog2(PACKET_TIMEOUT_CLKS + 1);
+    logic [TIMEOUT_COUNT_W-1:0] packet_timeout_count;
+    logic [TIMEOUT_COUNT_W-1:0] next_packet_timeout_count;
 
     assign received_crc = {rx_data, packet_bytes[14]};
 
@@ -40,6 +50,7 @@ module uart_ctrl_packet_rx
         next_frame_error_count = frame_error_count;
         next_cmd = cmd;
         next_cmd_valid = 1'b0;
+        next_packet_timeout_count = packet_timeout_count;
 
         if (rx_valid && rx_frame_error) begin
             if (frame_error_count != 16'hffff)
@@ -47,10 +58,20 @@ module uart_ctrl_packet_rx
             next_state = UART_CTRL_PKT_RX_IDLE;
             next_byte_count = '0;
             next_running_crc = UART_CTRL_CRC16_INIT;
+            next_packet_timeout_count = '0;
+            if (state == UART_CTRL_PKT_RX_COLLECT) begin
+                next_cmd = '0;
+                next_cmd.opcode = uart_ctrl_opcode_from_byte(packet_bytes[2]);
+                next_cmd.seq = packet_bytes[3];
+                next_cmd.status = UART_CTRL_STATUS_MALFORMED;
+                next_cmd_valid = 1'b1;
+            end
         end else if (rx_valid) begin
+            next_packet_timeout_count = '0;
             case (state)
                 UART_CTRL_PKT_RX_IDLE: begin
                     if (rx_data == UART_CTRL_REQ_SOF) begin
+                        next_packet_bytes = '0;
                         next_packet_bytes[0] = rx_data;
                         next_running_crc = uart_ctrl_crc16_byte(UART_CTRL_CRC16_INIT, rx_data);
                         next_byte_count = 4'd1;
@@ -64,7 +85,7 @@ module uart_ctrl_packet_rx
 
                     if (byte_count == UART_CTRL_PACKET_BYTES - 1) begin
                         next_cmd = '0;
-                        next_cmd.opcode = t_uart_ctrl_opcode'(packet_bytes[2]);
+                        next_cmd.opcode = uart_ctrl_opcode_from_byte(packet_bytes[2]);
                         next_cmd.seq = packet_bytes[3];
                         next_cmd.address = {packet_bytes[7], packet_bytes[6],
                                             packet_bytes[5], packet_bytes[4]};
@@ -96,6 +117,20 @@ module uart_ctrl_packet_rx
                 end
                 default: next_state = UART_CTRL_PKT_RX_IDLE;
             endcase
+        end else if (state == UART_CTRL_PKT_RX_COLLECT) begin
+            if (packet_timeout_count == PACKET_TIMEOUT_CLKS - 1) begin
+                next_cmd = '0;
+                next_cmd.opcode = uart_ctrl_opcode_from_byte(packet_bytes[2]);
+                next_cmd.seq = packet_bytes[3];
+                next_cmd.status = UART_CTRL_STATUS_MALFORMED;
+                next_cmd_valid = 1'b1;
+                next_state = UART_CTRL_PKT_RX_IDLE;
+                next_byte_count = '0;
+                next_running_crc = UART_CTRL_CRC16_INIT;
+                next_packet_timeout_count = '0;
+            end else begin
+                next_packet_timeout_count = packet_timeout_count + 1'b1;
+            end
         end
     end
 
@@ -107,9 +142,12 @@ module uart_ctrl_packet_rx
     `DFF_RST(frame_error_count, next_frame_error_count, clk, rst)
     `DFF_RST(cmd, next_cmd, clk, rst)
     `DFF_RST(cmd_valid, next_cmd_valid, clk, rst)
+    `DFF_RST(packet_timeout_count, next_packet_timeout_count, clk, rst)
 
     `FROG_ASSERT_KNOWN(uart_packet_cmd_valid_known, clk, rst, cmd_valid)
     `FROG_ASSERT(uart_packet_byte_count_range, clk, rst,
                  byte_count < UART_CTRL_PACKET_BYTES)
+    `FROG_ASSERT(uart_packet_timeout_range, clk, rst,
+                 packet_timeout_count < PACKET_TIMEOUT_CLKS)
 
 endmodule

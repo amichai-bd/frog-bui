@@ -131,17 +131,20 @@ issues.
 
 ## Issue #22 UART/debug component coverage
 
-`src/dv/uart_ctrl/tb/tb_uart_debug_smoke.sv` feeds complete packet bytes into
-the committed parser. The passive `uart_ctrl_monitor` records every decoded
-transaction; `uart_ctrl_checker` compares opcode, sequence, address, data,
-byte-enable, burst length, and status with actionable expected/actual output.
-Directed cases cover ping, read, write, burst-read, burst-write, and a bad-CRC
-negative packet. The same test directly checks halt/ack, debug-memory read and
-write requests, one burst request beat, reset-PC qualification, and resume
-through `rv_uart_debug_ctrl`. Run `python tools/build/frog_builder.py -uart_debug_smoke` on
+`src/dv/uart_ctrl/tb/tb_uart_debug_smoke.sv` feeds packet bytes into the
+committed parser. The passive monitor independently reconstructs expected
+transactions from raw bytes with a DV-owned CRC implementation; the checker
+compares all public fields. Directed cases cover ping, read, write, burst-read,
+burst-write, bad CRC and recovery, reserved opcode, invalid length, truncated
+packet timeout and recovery, and reset during a partial packet. The same test
+checks halt-required rejection, confirmed halt, one-cycle debug-memory read,
+write and IMEM load-image requests, burst request, reset-PC qualification, and
+resume through `rv_uart_debug_ctrl`. Run `python tools/build/frog_builder.py -uart_debug_smoke` on
 ModelSim/Questa. Hosted-safe `-dry_run` checks source, descriptor, monitor, and
-checker contracts while explicitly reporting simulation as not run. Issue #23
-adds multi-beat execution and SoC/host integration coverage.
+checker contracts while explicitly reporting simulation as not run. Full
+memory readback/byte-enable scoreboarding, failed-beat burst termination,
+serial response decoding, framing-error injection, and connected CPU/IMEM/DMEM
+image execution remain follow-up gaps; Issue #23 adds host integration.
 
 ## Issue #15 RV32I Directed Smoke
 

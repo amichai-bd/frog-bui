@@ -1,3 +1,6 @@
+// Directed UART/debug smoke test. It independently packetizes raw bytes,
+// checks parser recovery and bridge handshakes, and exercises a complete
+// serial burst-read path through uart_ctrl with delayed debug responses.
 module tb_uart_debug_smoke;
     import uart_ctrl_pkg::*;
     import rv_pkg::*;
@@ -11,16 +14,9 @@ module tb_uart_debug_smoke;
     t_uart_ctrl_cmd cmd;
     logic [15:0] crc_error_count;
     logic [15:0] frame_error_count;
-    logic check_en;
-    t_uart_ctrl_opcode expected_opcode;
-    logic [7:0] expected_seq;
-    logic [31:0] expected_address;
-    logic [31:0] expected_data;
-    logic [3:0] expected_byte_en;
-    logic [7:0] expected_burst_len;
-    t_uart_ctrl_status expected_status;
+    logic expected_valid;
+    t_uart_ctrl_cmd expected_cmd;
     logic [31:0] observed_count;
-    t_uart_ctrl_cmd last_cmd;
     logic [31:0] pass_count;
     logic [31:0] fail_count;
     t_uart_ctrl_debug_req bridge_req;
@@ -55,7 +51,7 @@ module tb_uart_debug_smoke;
         $finish;
     end
 
-    uart_ctrl_packet_rx u_uart_ctrl_packet_rx (
+    uart_ctrl_packet_rx #(.PACKET_TIMEOUT_CLKS(64)) u_uart_ctrl_packet_rx (
         .clk                (clk),
         .rst                (rst),
         .rx_valid           (rx_valid),
@@ -70,25 +66,21 @@ module tb_uart_debug_smoke;
     uart_ctrl_monitor u_uart_ctrl_monitor (
         .clk             (clk),
         .rst             (rst),
-        .cmd_valid       (cmd_valid),
-        .cmd             (cmd),
-        .observed_count  (observed_count),
-        .last_cmd        (last_cmd)
+        .rx_valid        (rx_valid),
+        .rx_data         (rx_data),
+        .rx_frame_error  (rx_frame_error),
+        .expected_valid  (expected_valid),
+        .expected_cmd    (expected_cmd),
+        .observed_count  (observed_count)
     );
 
     uart_ctrl_checker u_uart_ctrl_checker (
         .clk                 (clk),
         .rst                 (rst),
-        .check_en            (check_en),
-        .expected_opcode     (expected_opcode),
-        .expected_seq        (expected_seq),
-        .expected_address    (expected_address),
-        .expected_data       (expected_data),
-        .expected_byte_en    (expected_byte_en),
-        .expected_burst_len  (expected_burst_len),
-        .expected_status     (expected_status),
-        .cmd_valid           (cmd_valid),
-        .cmd                 (cmd),
+        .expected_valid      (expected_valid),
+        .expected_cmd        (expected_cmd),
+        .actual_valid        (cmd_valid),
+        .actual_cmd          (cmd),
         .pass_count          (pass_count),
         .fail_count          (fail_count)
     );
@@ -150,6 +142,18 @@ module tb_uart_debug_smoke;
         rx_valid = 1'b0;
     endtask
 
+    function automatic logic [15:0] dv_stim_crc16_byte(
+        input logic [15:0] current_crc,
+        input logic [7:0] value
+    );
+        logic [15:0] next_crc;
+        next_crc = current_crc ^ {value, 8'h00};
+        for (int bit_idx = 0; bit_idx < 8; bit_idx++)
+            next_crc = next_crc[15] ?
+                       (next_crc << 1) ^ 16'h1021 : (next_crc << 1);
+        return next_crc;
+    endfunction
+
     task automatic send_packet(
         input t_uart_ctrl_opcode opcode,
         input logic [7:0] seq,
@@ -177,7 +181,7 @@ module tb_uart_debug_smoke;
         bytes[13] = burst_len;
         crc = UART_CTRL_CRC16_INIT;
         for (int byte_idx = 0; byte_idx < UART_CTRL_CRC_BYTES; byte_idx++) begin
-            crc = uart_ctrl_crc16_byte(crc, bytes[byte_idx]);
+            crc = dv_stim_crc16_byte(crc, bytes[byte_idx]);
             send_byte(bytes[byte_idx]);
         end
         send_byte(crc[7:0] ^ {7'h0, corrupt_crc});
@@ -196,13 +200,6 @@ module tb_uart_debug_smoke;
         input t_uart_ctrl_status status,
         input logic corrupt_crc
     );
-        expected_opcode = opcode;
-        expected_seq = seq;
-        expected_address = address;
-        expected_data = data;
-        expected_byte_en = byte_en;
-        expected_burst_len = burst_len;
-        expected_status = status;
         send_packet(opcode, seq, address, data, byte_en, burst_len, corrupt_crc);
     endtask
 
@@ -251,7 +248,7 @@ module tb_uart_debug_smoke;
         bytes[13] = 8'd3;
         crc = UART_CTRL_CRC16_INIT;
         for (int byte_idx = 0; byte_idx < UART_CTRL_CRC_BYTES; byte_idx++) begin
-            crc = uart_ctrl_crc16_byte(crc, bytes[byte_idx]);
+            crc = dv_stim_crc16_byte(crc, bytes[byte_idx]);
             send_serial_byte(bytes[byte_idx]);
         end
         send_serial_byte(crc[7:0]);
@@ -273,6 +270,8 @@ module tb_uart_debug_smoke;
                    expected_address, debug_mem_req.wr_data, expected_data);
         end else bridge_pass_count++;
         @(negedge clk);
+        if (debug_mem_req_valid)
+            $error("UART debug bridge duplicated a memory request");
         debug_mem_resp.status = DEBUG_MEM_STATUS_DONE;
         debug_mem_resp.rd_data = read_data;
         @(negedge clk);
@@ -288,7 +287,6 @@ module tb_uart_debug_smoke;
         rx_valid = 1'b0;
         rx_data = '0;
         rx_frame_error = 1'b0;
-        check_en = 1'b1;
         bridge_req = '0;
         bridge_req_valid = 1'b0;
         debug_mem_resp = '0;
@@ -297,6 +295,14 @@ module tb_uart_debug_smoke;
         serial_rx = 1'b1;
         repeat (3) @(posedge clk);
         @(negedge clk);
+        rst = 1'b0;
+
+        // A reset discards a partial packet without publishing a command.
+        send_byte(UART_CTRL_REQ_SOF);
+        send_byte(UART_CTRL_VERSION);
+        @(negedge clk);
+        rst = 1'b1;
+        repeat (2) @(negedge clk);
         rst = 1'b0;
 
         expect_packet(UART_CTRL_CMD_PING, 8'h01, 32'h0, 32'h0,
@@ -311,6 +317,30 @@ module tb_uart_debug_smoke;
                       4'hf, 8'd2, UART_CTRL_STATUS_OK, 1'b0);
         expect_packet(UART_CTRL_CMD_HALT, 8'h06, 32'h0, 32'h0,
                       4'hf, 8'd1, UART_CTRL_STATUS_CRC_ERROR, 1'b1);
+        // Recovery after a bad CRC, an unsupported opcode, and malformed len.
+        expect_packet(UART_CTRL_CMD_PING, 8'h07, 32'h0, 32'h0,
+                      4'hf, 8'd1, UART_CTRL_STATUS_OK, 1'b0);
+        expect_packet(UART_CTRL_CMD_RESERVED, 8'h08, 32'h0, 32'h0,
+                      4'hf, 8'd1, UART_CTRL_STATUS_OK, 1'b0);
+        expect_packet(UART_CTRL_CMD_READ, 8'h09, 32'h1000_0000, 32'h0,
+                      4'hf, 8'd0, UART_CTRL_STATUS_MALFORMED, 1'b0);
+
+        // A truncated packet times out as malformed, then the parser recovers.
+        send_byte(UART_CTRL_REQ_SOF);
+        send_byte(UART_CTRL_VERSION);
+        send_byte(UART_CTRL_CMD_WRITE);
+        send_byte(8'h0a);
+        wait (cmd_valid);
+        @(negedge clk);
+        expect_packet(UART_CTRL_CMD_PING, 8'h0b, 32'h0, 32'h0,
+                      4'hf, 8'd1, UART_CTRL_STATUS_OK, 1'b0);
+
+        // Memory and PC control are rejected until halt is confirmed.
+        issue_bridge_req(UART_CTRL_CMD_READ, 32'h1000_0000, 32'h0, 4'hf, 8'd1);
+        wait (bridge_resp.ready);
+        if (bridge_resp.status != UART_CTRL_STATUS_HALT_REQUIRED)
+            $error("UART debug bridge allowed memory before halt");
+        else bridge_pass_count++;
 
         issue_bridge_req(UART_CTRL_CMD_HALT, 32'h0, 32'h0, 4'hf, 8'd1);
         wait (debug_halt_req);
@@ -323,6 +353,10 @@ module tb_uart_debug_smoke;
 
         issue_bridge_req(UART_CTRL_CMD_WRITE, 32'h1000_0014, 32'h1234_5678, 4'hf, 8'd1);
         complete_memory(MEM_CMD_WRITE, 32'h1000_0014, 32'h1234_5678, 32'h0);
+
+        issue_bridge_req(UART_CTRL_CMD_LOAD_IMAGE, 32'h0000_0040,
+                         32'h0000_0013, 4'hf, 8'd1);
+        complete_memory(MEM_CMD_WRITE, 32'h0000_0040, 32'h0000_0013, 32'h0);
 
         issue_bridge_req(UART_CTRL_CMD_READ_BURST, 32'h1000_0020, 32'h0, 4'hf, 8'd4);
         complete_memory(MEM_CMD_READ, 32'h1000_0020, 32'h0, 32'hfeed_beef);
@@ -346,8 +380,8 @@ module tb_uart_debug_smoke;
                  observed_count, pass_count, fail_count,
                  bridge_pass_count, integration_req_count,
                  integration_fail_count, crc_error_count, frame_error_count);
-        if ((observed_count == 6) && (pass_count == 6) &&
-            (fail_count == 0) && (bridge_pass_count == 6) &&
+        if ((observed_count == 11) && (pass_count == 11) &&
+            (fail_count == 0) && (bridge_pass_count == 8) &&
             (integration_req_count == 3) && (integration_fail_count == 0) &&
             (crc_error_count == 1) &&
             (frame_error_count == 0)) begin

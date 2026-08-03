@@ -219,7 +219,7 @@ module rv_cpu
     //----------------------------------------------------------
 
     `FROG_ASSERT_KNOWN(cpu_retire_valid_known, clk, rst, retire_valid_Q104H)
-    `FROG_ASSERT_NEVER(cpu_no_retire_during_debug, clk, rst,
-                       debug_halt_req && retire_valid_Q104H)
+    `FROG_ASSERT_NEVER(cpu_no_retire_while_debug_halted, clk, rst,
+                       debug_halt_ack && retire_valid_Q104H)
 
 endmodule
