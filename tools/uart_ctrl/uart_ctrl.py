@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Optional
@@ -122,8 +124,8 @@ def positive_float(text: str) -> float:
         value = float(text)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(f"{text!r} is not a number") from exc
-    if value <= 0:
-        raise argparse.ArgumentTypeError("value must be greater than zero")
+    if not math.isfinite(value) or value <= 0:
+        raise argparse.ArgumentTypeError("value must be a finite number greater than zero")
     return value
 
 
@@ -272,7 +274,7 @@ def parse_mif(path: Path) -> list[tuple[int, int]]:
         raise ImageError(f"MIF file does not exist: {path}")
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         raise ImageError(f"cannot read MIF file {path}: {exc}") from exc
     normalized = [line.split("--", 1)[0].strip() for line in lines]
     normalized = [line for line in normalized if line]
@@ -287,6 +289,8 @@ def parse_mif(path: Path) -> list[tuple[int, int]]:
         depth = int(depth_line.split("=", 1)[1].rstrip(";"), 10)
     except ValueError as exc:
         raise ImageError(f"{path} has an invalid decimal DEPTH") from exc
+    if depth <= 0:
+        raise ImageError(f"{path} DEPTH must be greater than zero")
     in_content = False
     saw_end = False
     words: dict[int, int] = {}
@@ -339,12 +343,16 @@ def load_memory_regions(path: Path) -> dict[str, dict[str, int]]:
     current: Optional[str] = None
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         raise ImageError(f"cannot read memory-map config {path}: {exc}") from exc
     for raw_line in lines:
         stripped = raw_line.strip()
         if stripped.startswith("- name:"):
             current = stripped.split(":", 1)[1].strip()
+            if not current:
+                raise ImageError(f"memory-map config {path} contains an empty region name")
+            if current in regions:
+                raise ImageError(f"memory-map config {path} repeats region {current}")
             regions[current] = {}
         elif current and stripped.startswith(("base:", "size:")):
             key, value = stripped.split(":", 1)
@@ -355,7 +363,30 @@ def load_memory_regions(path: Path) -> dict[str, dict[str, int]]:
     for name in ("imem", "dmem"):
         if name not in regions or not {"base", "size"}.issubset(regions[name]):
             raise ImageError(f"memory-map config {path} is missing {name} base/size")
+        regions[name] = _validate_region(regions[name], name, str(path))
     return regions
+
+
+def _validate_region(region: object, name: str, source: str) -> dict[str, int]:
+    if not isinstance(region, dict):
+        raise ImageError(f"{source} has an invalid {name} memory region")
+    values: dict[str, int] = {}
+    for field in ("base", "size"):
+        value = region.get(field)
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ImageError(f"{source} {name} {field} must be an integer")
+        values[field] = value
+    base = values["base"]
+    size = values["size"]
+    if not 0 <= base <= 0xFFFFFFFF:
+        raise ImageError(f"{source} {name} base must fit in 32 unsigned bits")
+    if not 0 < size <= 0x100000000:
+        raise ImageError(f"{source} {name} size must be between 1 and 0x100000000 bytes")
+    if base & 0x3 or size & 0x3:
+        raise ImageError(f"{source} {name} base and size must be 32-bit word aligned")
+    if base + size > 0x100000000:
+        raise ImageError(f"{source} {name} region exceeds the 32-bit address space")
+    return values
 
 
 def _resolve_manifest_artifact(manifest_path: Path, value: object) -> Path:
@@ -399,8 +430,10 @@ def load_image_words(args: argparse.Namespace) -> tuple[list[tuple[int, int]], l
             raise ImageError(f"image manifest does not exist: {manifest_path}")
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise ImageError(f"cannot read image manifest {manifest_path}: {exc}") from exc
+        if not isinstance(manifest, dict):
+            raise ImageError(f"manifest {manifest_path} must contain a JSON object")
         if manifest.get("schema") != "frog.generated_software_image.v1":
             raise ImageError(
                 f"manifest {manifest_path} schema must be frog.generated_software_image.v1"
@@ -414,9 +447,7 @@ def load_image_words(args: argparse.Namespace) -> tuple[list[tuple[int, int]], l
         for name in ("imem", "dmem"):
             if name not in outputs:
                 continue
-            region = regions.get(name)
-            if not isinstance(region, dict) or not {"base", "size"}.issubset(region):
-                raise ImageError(f"manifest {manifest_path} is missing {name} base/size")
+            region = _validate_region(regions.get(name), name, f"manifest {manifest_path}")
             path = _resolve_manifest_artifact(manifest_path, outputs[name])
             words.extend(_region_words(path, region, name))
             sources.append(str(path))
@@ -539,6 +570,7 @@ class SerialTransport:
         except Exception as exc:  # pyserial exposes platform-specific subclasses.
             raise TransportError(f"cannot open serial port {port}: {exc}") from exc
         self.port = port
+        self.timeout = timeout
 
     def __enter__(self) -> "SerialTransport":
         return self
@@ -548,8 +580,18 @@ class SerialTransport:
 
     def _read_exact(self, size: int) -> bytes:
         received = bytearray()
+        deadline = time.monotonic() + self.timeout
         while len(received) < size:
-            chunk = self._serial.read(size - len(received))
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TransportTimeoutError(
+                    f"timed out on {self.port} after receiving {len(received)}/{size} response bytes"
+                )
+            self._serial.timeout = remaining
+            try:
+                chunk = self._serial.read(size - len(received))
+            except Exception as exc:
+                raise TransportError(f"serial read failed on {self.port}: {exc}") from exc
             if not chunk:
                 raise TransportTimeoutError(
                     f"timed out on {self.port} after receiving {len(received)}/{size} response bytes"
@@ -567,10 +609,46 @@ class SerialTransport:
             raise TransportError(
                 f"serial write on {self.port} accepted {written}/{len(packet)} packet bytes"
             )
-        return [self._read_exact(PACKET_BYTES) for _ in range(response_count)]
+        responses: list[bytes] = []
+        for _ in range(response_count):
+            response_packet = self._read_exact(PACKET_BYTES)
+            responses.append(response_packet)
+            try:
+                Response.decode(response_packet, expected_sequence=packet[3]).ensure_ok()
+            except ProtocolError:
+                # Return the first malformed or non-OK response immediately so
+                # the caller reports its real cause instead of waiting for
+                # burst responses that the target intentionally will not send.
+                break
+        return responses
 
 
 TransportFactory = Callable[[str, int, float], object]
+
+
+def _validate_response_echo(
+    exchange: PlannedExchange,
+    response: Response,
+    response_index: int,
+) -> None:
+    request = exchange.request
+    expected_address = request.address + response_index * 4
+    expected_burst_length = request.burst_length - response_index
+    mismatches: list[str] = []
+    if response.address != expected_address:
+        mismatches.append(
+            f"address is 0x{response.address:08x}; expected 0x{expected_address:08x}"
+        )
+    if response.byte_enable != request.byte_enable:
+        mismatches.append(
+            f"byte enable is 0x{response.byte_enable:x}; expected 0x{request.byte_enable:x}"
+        )
+    if response.burst_length != expected_burst_length:
+        mismatches.append(
+            f"burst length is {response.burst_length}; expected {expected_burst_length}"
+        )
+    if mismatches:
+        raise ProtocolError("OK response echo mismatch: " + "; ".join(mismatches))
 
 
 def execute_plan(
@@ -583,19 +661,20 @@ def execute_plan(
     with transport_context as transport:
         for exchange in exchanges:
             packets = transport.exchange(exchange.request.encode(), exchange.response_count)
-            if len(packets) != exchange.response_count:
-                raise TransportError(
-                    f"transport returned {len(packets)}/{exchange.response_count} response packets"
-                )
-            for packet in packets:
+            for response_index, packet in enumerate(packets):
                 response = Response.decode(packet, expected_sequence=exchange.request.sequence)
                 response.ensure_ok()
+                _validate_response_echo(exchange, response, response_index)
                 response_json = response.to_dict()
                 response_json["opcode"] = {
                     "name": OPCODE_NAMES[exchange.request.opcode],
                     "value": int(exchange.request.opcode),
                 }
                 responses.append(response_json)
+            if len(packets) != exchange.response_count:
+                raise TransportError(
+                    f"transport returned {len(packets)}/{exchange.response_count} response packets"
+                )
     return responses
 
 

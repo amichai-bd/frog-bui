@@ -31,7 +31,7 @@ cfg/bin/frog-uart-ctrl <global flags> <command> <command flags>
 | --- | --- | --- |
 | `--port <name>` | none | Required for live commands; examples are `COM4` and `/dev/ttyUSB0`. |
 | `--baud <positive decimal>` | `115200` | Passed to the serial backend. |
-| `--timeout <positive seconds>` | `1.0` | Maximum wait for each response packet. |
+| `--timeout <positive seconds>` | `1.0` | Finite maximum wait for each complete response packet; zero, negative, infinity, and NaN are usage errors. |
 | `--json` / `-json` | text | Emits one `frog.uart_cli.v1` JSON envelope. |
 | `--dry-run` / `-dry-run` / `-dry_run` | live | Validates inputs/files and emits exact request packets without importing or opening serial. |
 | `-h` / `--help` | N/A | Prints commands and flags; exits `0`. |
@@ -69,7 +69,9 @@ The CLI validates before side effects:
 
 - request field ranges, legal byte enables, word alignment, and burst `1..16`;
 - response length, SOF `0x5a`, version `1`, reserved bits, CRC, and sequence;
-- all OK response fields and every non-OK target status.
+- every OK response echo: address, byte enable, and remaining burst count must
+  match the request/beat; and
+- every non-OK target status.
 
 Burst-write and load-image use one request/acknowledgement per word. The burst
 field counts down within groups of at most 16 packets. Burst-read uses one
@@ -84,7 +86,9 @@ burst-read packets share the one request sequence.
 There are no automatic retries. Timeout, short response, malformed frame, CRC
 error, sequence mismatch, serial failure, or non-OK status stops the command.
 This prevents a host from silently duplicating side-effecting writes. A caller
-may correct the cause and rerun explicitly.
+may correct the cause and rerun explicitly. If a burst-read beat returns a
+malformed or non-OK response, the host reports that response immediately and
+does not wait for later beats that the target intentionally will not send.
 
 ## Load-Image Inputs And Ordering
 
@@ -93,6 +97,9 @@ Exactly one input style is selected:
 1. `--image-manifest <path>` consumes a successful
    `frog.generated_software_image.v1` builder manifest. It reads IMEM/DMEM base
    and size from `memory_regions` and resolves the MIFs in `memory_outputs`.
+   This is the generated output schema; the checked-in selector input uses the
+   distinct `frog.software_image.v1` schema documented in
+   `wiki/src/sw/platform-stack/software-image-artifacts.md`.
 2. `--imem <path>` and/or `--dmem <path>` consume explicit MIFs. `--cfg`
    defaults to `cfg/memory_map.yaml` and supplies each region base/size.
 
@@ -124,9 +131,10 @@ Live access lazily imports `pyserial==3.5` from
 python -m pip install -r tools/uart_ctrl/requirements.txt
 ```
 
-Missing dependency, unavailable port, partial write, and timeout are distinct
-operational errors. Help, parsing, codec tests, MIF planning, JSON, and dry-run
-do not import `pyserial` and require no hardware.
+Missing dependency, unavailable port, partial write, read failure, and timeout
+are distinct operational errors. The timeout is one total deadline per response
+packet, including partial reads. Help, parsing, codec tests, MIF planning, JSON,
+and dry-run do not import `pyserial` and require no hardware.
 
 ## JSON Contract
 
@@ -207,6 +215,7 @@ python -m py_compile tools/uart_ctrl/protocol.py tools/uart_ctrl/uart_ctrl.py to
 python tools/build/frog_builder.py -bootstrap -tag local
 ```
 
-Hosted CI runs the unit tests plus ping/read dry-runs. A physical UART device is
-not a required PR gate; board-visible validation remains a later integration
-handoff.
+Hosted CI runs the unit tests, ping/read dry-runs, and a `load-image` dry-run
+against the real `c-smoke` generated manifest/MIF outputs produced earlier in
+the job. A physical UART device is not a required PR gate; board-visible
+validation remains a later integration handoff.

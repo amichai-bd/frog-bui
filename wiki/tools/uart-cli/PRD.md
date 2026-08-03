@@ -31,7 +31,8 @@ initialized regions produced by the builder software-image flow.
 - Make the exact outgoing packet, sequence, address, data, byte enable, burst
   length, and CRC visible in dry-run and JSON.
 - Stop immediately and actionably on timeout, malformed response, CRC failure,
-  sequence mismatch, or non-OK target status.
+  sequence/response-echo mismatch, or non-OK target status, including a failed
+  beat that terminates a burst read.
 - Prevent implicit duplicate writes by performing no automatic retries.
 - Validate files and the full load-image plan before opening serial hardware.
 - Keep normal hosted tests independent of `pyserial` and board access.

@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 from tools.uart_ctrl import protocol, uart_ctrl
 
@@ -65,6 +66,17 @@ class TimeoutTransport(FakeTransport):
     def exchange(self, packet: bytes, response_count: int) -> list[bytes]:
         self.captured.append(packet)
         raise uart_ctrl.TransportTimeoutError("forced response timeout")
+
+
+class MismatchedAddressTransport(FakeTransport):
+    def exchange(self, packet: bytes, response_count: int) -> list[bytes]:
+        responses = super().exchange(packet, response_count)
+        first = bytearray(responses[0])
+        address = int.from_bytes(first[4:8], "little") + 4
+        first[4:8] = address.to_bytes(4, "little")
+        first[14:16] = protocol.crc16_ccitt(first[: protocol.CRC_BYTES]).to_bytes(2, "little")
+        responses[0] = bytes(first)
+        return responses
 
 
 class ProtocolTests(unittest.TestCase):
@@ -229,6 +241,30 @@ class ImageTests(unittest.TestCase):
         self.assertEqual(return_code, 1)
         self.assertEqual(result["error"]["kind"], "image-error")
 
+    def test_manifest_region_fields_must_be_integers(self) -> None:
+        imem = self.write_mif("imem.mif", [(0, 0x11223344)])
+        manifest = self.root / "bad-region.json"
+        manifest.write_text(
+            json.dumps(
+                {
+                    "schema": "frog.generated_software_image.v1",
+                    "status": "success",
+                    "memory_regions": {"imem": {"base": "0", "size": 0x100}},
+                    "memory_outputs": {"imem": str(imem)},
+                }
+            ),
+            encoding="utf-8",
+        )
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--json", "--dry-run", "load-image", "--image-manifest", str(manifest)]
+            )
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 1)
+        self.assertEqual(result["error"]["kind"], "image-error")
+        self.assertIn("base must be an integer", result["error"]["message"])
+
 
 class CLITests(unittest.TestCase):
     def test_help_lists_complete_command_set(self) -> None:
@@ -302,6 +338,30 @@ class CLITests(unittest.TestCase):
         self.assertEqual(result["error"]["kind"], "timeout")
         self.assertEqual(len(captured), 1)
 
+    def test_timeout_must_be_finite(self) -> None:
+        for timeout in ("nan", "inf", "-inf"):
+            with self.subTest(timeout=timeout):
+                stderr = io.StringIO()
+                with redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
+                    uart_ctrl.main(["--json", "--dry-run", f"--timeout={timeout}", "ping"])
+                self.assertEqual(raised.exception.code, 2)
+                result = json.loads(stderr.getvalue())
+                self.assertEqual(result["error"]["kind"], "usage-error")
+                self.assertIn("finite", result["error"]["message"])
+
+    def test_ok_response_echo_mismatch_is_rejected(self) -> None:
+        stdout = io.StringIO()
+        captured: list[bytes] = []
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--json", "--port", "loopback", "read", "0x10000000"],
+                lambda *_: MismatchedAddressTransport(captured),
+            )
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 1)
+        self.assertEqual(result["error"]["kind"], "protocol-error")
+        self.assertIn("echo mismatch", result["error"]["message"])
+
     def test_burst_read_decodes_every_response(self) -> None:
         captured: list[bytes] = []
         stdout = io.StringIO()
@@ -340,6 +400,117 @@ class CLITests(unittest.TestCase):
             0x10000008,
         ])
         self.assertEqual([exchange.request.burst_length for exchange in exchanges], [3, 2, 1])
+
+    def test_serial_read_uses_one_total_response_deadline(self) -> None:
+        class ChunkedSerial:
+            def __init__(self) -> None:
+                self._timeout = 0.0
+                self.assigned_timeouts: list[float] = []
+                self.chunks = [b"a" * 8, b"b" * 8]
+
+            @property
+            def timeout(self) -> float:
+                return self._timeout
+
+            @timeout.setter
+            def timeout(self, value: float) -> None:
+                self._timeout = value
+                self.assigned_timeouts.append(value)
+
+            def read(self, size: int) -> bytes:
+                return self.chunks.pop(0)
+
+        serial = ChunkedSerial()
+        transport = uart_ctrl.SerialTransport.__new__(uart_ctrl.SerialTransport)
+        transport._serial = serial
+        transport.port = "loopback"
+        transport.timeout = 1.0
+        with mock.patch.object(uart_ctrl.time, "monotonic", side_effect=[10.0, 10.1, 10.6]):
+            self.assertEqual(transport._read_exact(16), b"a" * 8 + b"b" * 8)
+        self.assertEqual(len(serial.assigned_timeouts), 2)
+        self.assertAlmostEqual(serial.assigned_timeouts[0], 0.9)
+        self.assertAlmostEqual(serial.assigned_timeouts[1], 0.4)
+
+    def test_serial_read_exception_is_actionable(self) -> None:
+        class BrokenSerial:
+            timeout = 1.0
+
+            def read(self, size: int) -> bytes:
+                raise OSError("device disconnected")
+
+        transport = uart_ctrl.SerialTransport.__new__(uart_ctrl.SerialTransport)
+        transport._serial = BrokenSerial()
+        transport.port = "loopback"
+        transport.timeout = 1.0
+        with self.assertRaisesRegex(uart_ctrl.TransportError, "serial read failed"):
+            transport._read_exact(16)
+
+    def test_serial_burst_stops_reading_after_target_error(self) -> None:
+        class WriteSerial:
+            timeout = 1.0
+
+            def write(self, packet: bytes) -> int:
+                return len(packet)
+
+            def flush(self) -> None:
+                return None
+
+        request = protocol.Request(
+            protocol.Opcode.BURST_READ,
+            sequence=0,
+            address=0x10000000,
+            burst_length=3,
+        ).encode()
+        transport = uart_ctrl.SerialTransport.__new__(uart_ctrl.SerialTransport)
+        transport._serial = WriteSerial()
+        transport.port = "loopback"
+        transport.timeout = 1.0
+        transport._read_exact = mock.Mock(
+            side_effect=[
+                make_response(
+                    sequence=0,
+                    address=0x10000000,
+                    burst_length=3,
+                ),
+                make_response(
+                    status=protocol.Status.MEMORY_ERROR,
+                    sequence=0,
+                    address=0x10000004,
+                    burst_length=2,
+                ),
+            ]
+        )
+        responses = transport.exchange(request, response_count=3)
+        self.assertEqual(len(responses), 2)
+        self.assertEqual(transport._read_exact.call_count, 2)
+
+        planner = uart_ctrl.Planner()
+        planner.add(
+            protocol.Opcode.BURST_READ,
+            address=0x10000000,
+            burst_length=3,
+            response_count=3,
+        )
+
+        class ShortErrorTransport:
+            def __enter__(self) -> "ShortErrorTransport":
+                return self
+
+            def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+                return None
+
+            def exchange(self, packet: bytes, response_count: int) -> list[bytes]:
+                return responses
+
+        args = uart_ctrl.build_parser().parse_args(
+            ["--port", "loopback", "burst-read", "0x10000000", "3"]
+        )
+        with self.assertRaises(protocol.TargetStatusError):
+            uart_ctrl.execute_plan(
+                planner.exchanges,
+                args,
+                lambda *_: ShortErrorTransport(),
+            )
 
 
 if __name__ == "__main__":
