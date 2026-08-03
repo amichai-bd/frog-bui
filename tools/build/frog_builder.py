@@ -12,13 +12,16 @@ import argparse
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional
+from urllib.parse import quote
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
@@ -28,9 +31,183 @@ from tools.ci_check import host_check  # noqa: E402
 from tools.build import software_image  # noqa: E402
 from tools.stats import ci_stats  # noqa: E402
 
+_ANSI_RESET = "\033[0m"
+_ANSI_GREEN = "\033[32m"
+_ANSI_RED = "\033[31m"
+_ANSI_BOLD = "\033[1m"
+_ANSI_DIM = "\033[2m"
+_SIM_ERROR_RE = re.compile(
+    r"(?i)(\*\*\s*error|\berror:|\bfatal:|\bfailed\b|undefined variable|"
+    r"syntax error|near\s+\".+\":)"
+)
+
 
 def _repo_relative(path: Path) -> str:
     return path.relative_to(REPO_ROOT).as_posix()
+
+
+def _color_enabled() -> bool:
+    if os.environ.get("NO_COLOR"):
+        return False
+    if os.environ.get("FORCE_COLOR"):
+        return True
+    stream = sys.stdout
+    if not hasattr(stream, "isatty") or not stream.isatty():
+        return False
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+            handle = kernel32.GetStdHandle(-11)
+            mode = ctypes.c_uint32()
+            if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):
+                kernel32.SetConsoleMode(handle, mode.value | 0x0004)
+        except Exception:
+            pass
+    return True
+
+
+def _safe_print(text: str) -> None:
+    """Print builder text without crashing on Windows legacy code pages."""
+    try:
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    try:
+        print(text)
+    except UnicodeEncodeError:
+        encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+        sys.stdout.buffer.write(
+            (text + "\n").encode(encoding, errors="replace")
+        )
+        sys.stdout.buffer.flush()
+
+
+def _paint(text: str, *codes: str) -> str:
+    if not codes or not _color_enabled():
+        return text
+    return f"{''.join(codes)}{text}{_ANSI_RESET}"
+
+
+def _status_ok(ok: bool) -> str:
+    if ok:
+        return _paint("PASS", _ANSI_BOLD, _ANSI_GREEN)
+    return _paint("FAIL", _ANSI_BOLD, _ANSI_RED)
+
+
+def _result_line(ok: bool) -> str:
+    return f"RESULT: {_status_ok(ok)}"
+
+
+def _file_uri(path: Path) -> str:
+    resolved = path.resolve()
+    as_posix = resolved.as_posix()
+    if resolved.drive:
+        # file:///C:/Users/...
+        return "file:///" + quote(as_posix, safe="/:")
+    return resolved.as_uri()
+
+
+def _builder_log_dir() -> Path:
+    path = REPO_ROOT / "workdir" / "builder-logs"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _write_builder_log(stem: str, body: str) -> dict:
+    """Write a human-readable builder run log under workdir/builder-logs/."""
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    log_dir = _builder_log_dir()
+    stamped = log_dir / f"{stem}_{stamp}.log"
+    latest = log_dir / f"{stem}_latest.log"
+    stamped.write_text(body, encoding="utf-8")
+    latest.write_text(body, encoding="utf-8")
+    return {
+        "log_path": _repo_relative(stamped),
+        "log_latest": _repo_relative(latest),
+        "log_uri": _file_uri(stamped),
+    }
+
+
+def _extract_sim_errors(output: str, limit: int = 20) -> List[str]:
+    """Pull the most actionable ModelSim/vlog lines from a transcript."""
+    if not output:
+        return []
+    lines = output.replace("\r\n", "\n").replace("\r", "\n").splitlines()
+    matched: List[str] = []
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if _SIM_ERROR_RE.search(stripped):
+            matched.append(stripped)
+            if index + 1 < len(lines):
+                nxt = lines[index + 1].strip()
+                if nxt and (
+                    nxt.startswith("#")
+                    or nxt.startswith("**")
+                    or ": " in nxt
+                    or nxt.endswith(".sv")
+                ):
+                    if nxt not in matched:
+                        matched.append(nxt)
+    if matched:
+        return matched[:limit]
+    nonempty = [line.strip() for line in lines if line.strip()]
+    return nonempty[-min(limit, 12) :]
+
+
+def _format_command_label(command: List[str]) -> str:
+    if not command:
+        return "(empty)"
+    return Path(command[0]).name
+
+
+def _command_transcript(stem: str, workdir: str, commands: List[dict]) -> str:
+    parts = [
+        f"FROG builder {stem} log",
+        f"workdir: {workdir}" if workdir else "workdir: (none)",
+        "",
+    ]
+    for result in commands:
+        label = _format_command_label(result.get("command") or [])
+        parts.append("=" * 72)
+        parts.append(f"command: {' '.join(result.get('command') or [])}")
+        parts.append(f"tool: {label}")
+        parts.append(
+            f"status: {'PASS' if result.get('ok') else 'FAIL'} "
+            f"(returncode={result.get('returncode')})"
+        )
+        parts.append("-" * 72)
+        parts.append((result.get("output") or "").rstrip() or "(no output)")
+        parts.append("")
+    combined = "\n".join((result.get("output") or "") for result in commands)
+    ok = all(result.get("ok") for result in commands) if commands else True
+    error_lines = [] if ok else _extract_sim_errors(combined)
+    if error_lines:
+        parts.append("=" * 72)
+        parts.append("extracted errors:")
+        parts.extend(f"  {line}" for line in error_lines)
+        parts.append("")
+    return "\n".join(parts) + "\n"
+
+
+def _attach_sim_log(report: dict, stem: str) -> None:
+    """Write a builder-logs transcript for simulator-backed reports."""
+    commands = report.get("commands") or []
+    if not commands:
+        return
+    body = _command_transcript(stem, report.get("workdir") or "", commands)
+    if report.get("reason"):
+        body = f"reason: {report['reason']}\nresult: {report.get('result')}\n\n" + body
+    if report.get("sim_tail") and not report.get("ok"):
+        body += "\n" + "=" * 72 + "\nsim tail:\n" + report["sim_tail"] + "\n"
+    report.update(_write_builder_log(stem, body))
+    if not report.get("ok"):
+        combined = "\n".join((item.get("output") or "") for item in commands)
+        report["error_lines"] = _extract_sim_errors(combined)
 
 
 @dataclass(frozen=True)
@@ -694,12 +871,21 @@ endmodule
             *vlog_sources,
         ],
     ]
-    results = [_run_command(command, REPO_ROOT) for command in commands]
+    results = [_run_command(command, REPO_ROOT, timeout=60) for command in commands]
+    ok = all(result["ok"] for result in results)
+    combined_output = "\n".join((result.get("output") or "") for result in results)
+    error_lines = [] if ok else _extract_sim_errors(combined_output)
+    log_meta = _write_builder_log(
+        "rtl_compile",
+        _command_transcript("rtl_compile", str(build_dir), results),
+    )
     return {
         "status": "run",
         "workdir": str(build_dir),
         "commands": results,
-        "ok": all(result["ok"] for result in results),
+        "ok": ok,
+        "error_lines": error_lines,
+        **log_meta,
     }
 
 
@@ -751,6 +937,32 @@ def run_rtl_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
             "reason": "static checks failed",
             "ok": False,
         }
+
+    if not dry_run and (run_simulator or not static_ok):
+        # Keep a durable transcript for simulator runs and static failures.
+        if "log_path" not in simulator_compile:
+            failed = [check for check in checks if not check["ok"]]
+            body_lines = [
+                "FROG builder rtl_compile log",
+                f"static_ok: {static_ok}",
+                f"simulator_status: {simulator_compile.get('status')}",
+                f"simulator_reason: {simulator_compile.get('reason', '')}",
+                "",
+                f"checks: {sum(1 for check in checks if check['ok'])}/{len(checks)} passed",
+            ]
+            if failed:
+                body_lines.append("static failures:")
+                for check in failed:
+                    body_lines.append(f"  - {check['path']}")
+                    if check.get("missing"):
+                        body_lines.append(
+                            "    missing markers: " + ", ".join(check["missing"])
+                        )
+                    for note in check.get("notes") or []:
+                        body_lines.append("    note: " + note)
+            simulator_compile.update(
+                _write_builder_log("rtl_compile", "\n".join(body_lines) + "\n")
+            )
 
     return {
         "target": "rtl_compile",
@@ -1043,6 +1255,7 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
     )
     # Keep a short tail for the text renderer
     report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
+    _attach_sim_log(report, "rv32i_smoke")
     return report
 
 
@@ -1178,6 +1391,7 @@ def run_mmio_smoke(dry_run: bool = False) -> dict:
         else "MMIO simulation failed or required PASS markers were missing"
     )
     report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
+    _attach_sim_log(report, "mmio_smoke")
     return report
 
 
@@ -1303,6 +1517,7 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
     report["reason"] = ("directed tb_uart_debug_smoke completed" if passed else
                         "UART/debug simulation failed or PASS markers were missing")
     report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
+    _attach_sim_log(report, "uart_debug_smoke")
     return report
 
 
@@ -1620,84 +1835,124 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         report["result"] = "pass"
         report["reason"] = "structured CPU and UART TBs compiled with ModelSim"
     report["workdir"] = _repo_relative(work_root)
+    _attach_sim_log(report, "dv_compile")
     return report
 
 
+def _append_log_links(lines: List[str], payload: dict) -> None:
+    log_path = payload.get("log_path") or payload.get("log")
+    if not log_path:
+        return
+    lines.append("")
+    lines.append(_paint("Log file:", _ANSI_BOLD) + f" {log_path}")
+    if payload.get("log_latest"):
+        lines.append(f"  latest:  {payload['log_latest']}")
+    if payload.get("log_uri"):
+        lines.append(f"  open:    {payload['log_uri']}")
+
+
+def _append_static_summary(lines: List[str], checks: List[dict], label: str = "static checks") -> None:
+    passed = sum(1 for check in checks if check["ok"])
+    failed_checks = [check for check in checks if not check["ok"]]
+    lines.append(
+        f"{label}: {passed}/{len(checks)} {_status_ok(not failed_checks)}"
+    )
+    if failed_checks:
+        lines.append("static failures:")
+        for check in failed_checks:
+            lines.append(f"  - {check['path']}: {_status_ok(False)}")
+            if check.get("missing"):
+                lines.append("    missing markers: " + ", ".join(check["missing"]))
+            for note in check.get("notes") or []:
+                lines.append("    note: " + note)
+    else:
+        lines.append(_paint("  (all required markers present)", _ANSI_DIM))
+
+
+def _append_error_summary(lines: List[str], report: dict) -> None:
+    error_lines = list(report.get("error_lines") or [])
+    if not error_lines and not report.get("ok", True):
+        for command in report.get("commands") or []:
+            if not command.get("ok", True):
+                error_lines = _extract_sim_errors(command.get("output") or "")
+                break
+        if not error_lines and report.get("sim_tail"):
+            error_lines = _extract_sim_errors(report["sim_tail"])
+    if error_lines:
+        lines.append("")
+        lines.append(_paint("Errors:", _ANSI_BOLD, _ANSI_RED))
+        for error_line in error_lines[:12]:
+            lines.append("  " + error_line)
+
+
+def _append_tool_results(lines: List[str], commands: List[dict]) -> None:
+    for command in commands:
+        tool = _format_command_label(command.get("command") or [])
+        lines.append(f"  - {tool}: {_status_ok(command.get('ok', False))}")
+
+
 def _render_dv_compile_text(report: dict) -> str:
-    lines = ["FROG DV compile"]
-    for check in report["checks"]:
-        lines.append(f"  - {check['path']}: {'ok' if check['ok'] else 'FAIL'}")
-        if check["missing"]:
-            lines.append("    missing markers: " + ", ".join(check["missing"]))
+    lines = [
+        _paint("FROG DV compile", _ANSI_BOLD),
+        _paint("-" * 48, _ANSI_DIM),
+    ]
+    _append_static_summary(lines, report.get("checks") or [])
+    lines.append("")
     lines.append(f"simulator: {report['simulator']}")
+    if report.get("commands"):
+        _append_tool_results(lines, report["commands"])
     if report["reason"]:
         lines.append("reason: " + report["reason"])
-    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
+    _append_error_summary(lines, report)
+    _append_log_links(lines, report)
+    lines.append("")
+    lines.append(_result_line(report["ok"]))
     return "\n".join(lines)
 
 
 def _render_config_qa_text(report: dict) -> str:
     lines = ["FROG config QA"]
     for check in report["checks"]:
-        status = "ok" if check["ok"] else "FAIL"
-        lines.append(f"  - {check['path']}: {status}")
+        lines.append(f"  - {check['path']}: {_status_ok(check['ok'])}")
         if check["missing"]:
             lines.append("    missing markers: " + ", ".join(check["missing"]))
-    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
+    lines.append(_result_line(report["ok"]))
+    return "\n".join(lines)
+
+
+def _render_sim_smoke_text(title: str, report: dict) -> str:
+    lines = [
+        _paint(title, _ANSI_BOLD),
+        _paint("-" * 48, _ANSI_DIM),
+    ]
+    _append_static_summary(lines, report.get("checks") or [])
+    lines.append("")
+    lines.append("simulator: " + str(report.get("simulator", "not-run")))
+    if report.get("commands"):
+        _append_tool_results(lines, report["commands"])
+    if report.get("reason"):
+        lines.append("reason: " + report["reason"])
+    _append_error_summary(lines, report)
+    _append_log_links(lines, report)
+    lines.append("")
+    result = report.get("result")
+    if result in ("planned", "not-run"):
+        lines.append("RESULT: " + str(result))
+    else:
+        lines.append(_result_line(bool(report.get("ok"))))
     return "\n".join(lines)
 
 
 def _render_rv32i_smoke_text(report: dict) -> str:
-    lines = ["FROG RV32I directed smoke"]
-    for check in report.get("checks", []):
-        status = "ok" if check["ok"] else "FAIL"
-        lines.append(f"  - {check['path']}: {status}")
-        if check.get("missing"):
-            lines.append("    missing markers: " + ", ".join(check["missing"]))
-    lines.append("simulator: " + str(report.get("simulator", "not-run")))
-    if report.get("reason"):
-        lines.append("reason: " + report["reason"])
-    if report.get("sim_tail"):
-        lines.append("sim tail:")
-        for line in report["sim_tail"].splitlines():
-            lines.append("  " + line)
-    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
-    return "\n".join(lines)
+    return _render_sim_smoke_text("FROG RV32I directed smoke", report)
 
 
 def _render_mmio_smoke_text(report: dict) -> str:
-    lines = ["FROG MMIO directed smoke"]
-    for check in report.get("checks", []):
-        status = "ok" if check["ok"] else "FAIL"
-        lines.append(f"  - {check['path']}: {status}")
-        if check.get("missing"):
-            lines.append("    missing markers: " + ", ".join(check["missing"]))
-    lines.append("simulator: " + str(report.get("simulator", "not-run")))
-    if report.get("reason"):
-        lines.append("reason: " + report["reason"])
-    if report.get("sim_tail"):
-        lines.append("sim tail:")
-        for line in report["sim_tail"].splitlines():
-            lines.append("  " + line)
-    lines.append("RESULT: " + report["result"])
-    return "\n".join(lines)
+    return _render_sim_smoke_text("FROG MMIO directed smoke", report)
 
 
 def _render_uart_debug_smoke_text(report: dict) -> str:
-    lines = ["FROG UART/debug directed smoke"]
-    for check in report.get("checks", []):
-        status = "ok" if check["ok"] else "FAIL"
-        lines.append(f"  - {check['path']}: {status}")
-        if check.get("missing"):
-            lines.append("    missing markers: " + ", ".join(check["missing"]))
-    lines.append("simulator: " + str(report.get("simulator", "not-run")))
-    if report.get("reason"):
-        lines.append("reason: " + report["reason"])
-    if report.get("sim_tail"):
-        lines.append("sim tail:")
-        lines.extend("  " + line for line in report["sim_tail"].splitlines())
-    lines.append("RESULT: " + report["result"])
-    return "\n".join(lines)
+    return _render_sim_smoke_text("FROG UART/debug directed smoke", report)
 
 
 def _render_regression_text(report: dict) -> str:
@@ -1752,38 +2007,34 @@ def _render_stats_text(report: dict) -> str:
         lines.extend(f"  - {path}" for path in report["written"])
     elif report.get("dry_run"):
         lines.append("dry-run: report contract validated; no files written")
-    lines.append("RESULT: " + ("pass" if report.get("ok") else "FAIL"))
+    lines.append(_result_line(bool(report.get("ok"))))
     return "\n".join(lines)
 
 
 def _render_rtl_compile_text(report: dict) -> str:
-    lines = ["FROG RTL compile target (bootstrap mode)"]
-    for check in report["checks"]:
-        status = "ok" if check["ok"] else "FAIL"
-        lines.append(f"  - {check['path']}: {status}")
-        if check["missing"]:
-            lines.append("    missing markers: " + ", ".join(check["missing"]))
-        for note in check["notes"]:
-            lines.append("    note: " + note)
+    lines = [
+        _paint("FROG RTL compile", _ANSI_BOLD),
+        _paint("-" * 48, _ANSI_DIM),
+    ]
+    _append_static_summary(lines, report.get("checks") or [])
+
     sim = report["simulator_compile"]
-    lines.append("simulator compile: " + sim["status"])
+    lines.append("")
+    lines.append(f"simulator compile: {sim['status']}")
     if sim.get("reason"):
         lines.append("  reason: " + sim["reason"])
-    for command in sim.get("commands", []):
-        rendered = " ".join(command["command"])
-        lines.append(f"  - {rendered}: {'pass' if command['ok'] else 'FAIL'}")
-        if not command["ok"] and command.get("output"):
-            output_lines = command["output"].strip().splitlines()
-            for output_line in output_lines[-12:]:
-                lines.append("    " + output_line)
-    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
+    if sim.get("commands"):
+        _append_tool_results(lines, sim["commands"])
+    _append_error_summary(lines, sim)
+    _append_log_links(lines, sim)
+    lines.append("")
+    lines.append(_result_line(report["ok"]))
     return "\n".join(lines)
 
 
 def _render_check_list(lines: List[str], checks: List[dict]) -> None:
     for check in checks:
-        status = "ok" if check["ok"] else "FAIL"
-        lines.append(f"  - {check['path']}: {status}")
+        lines.append(f"  - {check['path']}: {_status_ok(check['ok'])}")
         if check.get("missing"):
             lines.append("    missing markers: " + ", ".join(check["missing"]))
 
@@ -1792,7 +2043,7 @@ def _render_software_image_text(report: dict) -> str:
     if not report.get("ok", False) and "error" in report:
         return "\n".join([
             f"FROG software image ({report['selector']})",
-            "RESULT: FAIL",
+            _result_line(False),
             report["error"],
             "supported selectors: " + ", ".join(report["supported_selectors"]),
         ])
@@ -1817,7 +2068,7 @@ def _render_software_image_text(report: dict) -> str:
         lines.append("written:")
         for path in report["written"]:
             lines.append(f"  - {path}")
-    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
+    lines.append(_result_line(report["ok"]))
     return "\n".join(lines)
 
 
@@ -1825,13 +2076,13 @@ def _render_software_image_sim_text(report: dict) -> str:
     if not report.get("ok", False) and "error" in report:
         return "\n".join([
             f"FROG software image simulation ({report['selector']})",
-            "RESULT: FAIL",
+            _result_line(False),
             report["error"],
             "supported selectors: " + ", ".join(report["supported_selectors"]),
         ])
 
     lines = [f"FROG software image simulation ({report['selector']})"]
-    lines.append("software_image: " + ("pass" if report["software_image"]["ok"] else "FAIL"))
+    lines.append("software_image: " + _status_ok(report["software_image"]["ok"]))
     _render_check_list(lines, report["checks"])
     lines.append("simulator: " + report["simulator"])
     lines.append("reason: " + report["reason"])
@@ -1841,7 +2092,7 @@ def _render_software_image_sim_text(report: dict) -> str:
         lines.append("written:")
         for path in report["written"]:
             lines.append(f"  - {path}")
-    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
+    lines.append(_result_line(report["ok"]))
     return "\n".join(lines)
 
 
@@ -1885,7 +2136,7 @@ def _render_bootstrap_text(report: dict) -> str:
         return "\n".join(lines)
 
     for step in report["steps"]:
-        lines.append(f"{step['name']}: {'pass' if step['ok'] else 'FAIL'}")
+        lines.append(f"{step['name']}: {_status_ok(step['ok'])}")
         if step["name"] == "config_qa":
             lines.append(_render_config_qa_text(step["report"]))
     lines.append("")
@@ -1894,7 +2145,7 @@ def _render_bootstrap_text(report: dict) -> str:
         if target["status"] == "implemented":
             lines.append(f"  - {target['name']} [{target['runner']}]")
     lines.append("")
-    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
+    lines.append(_result_line(report["ok"]))
     return "\n".join(lines)
 
 
@@ -1993,7 +2244,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if as_json:
             print(json.dumps(report, indent=2))
         else:
-            print(_render_rtl_compile_text(report))
+            _safe_print(_render_rtl_compile_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-rv32i_smoke", "--rv32i-smoke"):
@@ -2003,7 +2254,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if as_json:
             print(json.dumps(report, indent=2))
         else:
-            print(_render_rv32i_smoke_text(report))
+            _safe_print(_render_rv32i_smoke_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-mmio_smoke", "--mmio-smoke"):
@@ -2013,7 +2264,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if as_json:
             print(json.dumps(report, indent=2))
         else:
-            print(_render_mmio_smoke_text(report))
+            _safe_print(_render_mmio_smoke_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-uart_debug_smoke", "--uart-debug-smoke"):
@@ -2023,7 +2274,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if as_json:
             print(json.dumps(report, indent=2))
         else:
-            print(_render_uart_debug_smoke_text(report))
+            _safe_print(_render_uart_debug_smoke_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-dv_compile", "--dv-compile"):
@@ -2034,7 +2285,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if as_json:
             print(json.dumps(report, indent=2))
         else:
-            print(_render_dv_compile_text(report))
+            _safe_print(_render_dv_compile_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-regression", "--regression"):
