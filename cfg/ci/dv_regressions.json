@@ -54,7 +54,7 @@
           "args": ["-simulator"],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["FROG DV compile", "RESULT: pass"]
+          "required_log_markers": ["FROG DV compile", "RESULT: PASS"]
         },
         {
           "label": "cpu-software-image-contract",
@@ -64,7 +64,7 @@
           "args": ["-selector", "c-smoke"],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["FROG software image simulation", "RESULT: pass"]
+          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"]
         }
       ]
     },

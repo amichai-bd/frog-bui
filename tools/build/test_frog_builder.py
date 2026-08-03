@@ -61,7 +61,9 @@ class BuilderUxTests(unittest.TestCase):
         self.assertIn("static checks: 2/2 PASS", text)
         self.assertIn("vlib.EXE: PASS", text)
         self.assertIn("vlog.EXE: PASS", text)
-        self.assertIn("Log file: workdir/builder-logs/rtl_compile_latest.log", text)
+        self.assertIn("Log: workdir/builder-logs/rtl_compile_latest.log", text)
+        self.assertNotIn("latest:", text)
+        self.assertNotIn("open:", text)
         self.assertIn("RESULT: PASS", text)
         self.assertNotIn(r"C:\intelFPGA", text)
         self.assertNotIn("src/rtl/rv_cpu/rv_pkg.sv", text)
@@ -83,7 +85,7 @@ class BuilderUxTests(unittest.TestCase):
                         "output": '** Error: (vlog-13069) rv_if.sv(12): near "endmodule": syntax error\n',
                     },
                 ],
-                "log_path": "workdir/builder-logs/rtl_compile_fail.log",
+                "log_latest": "workdir/builder-logs/rtl_compile_latest.log",
                 "error_lines": [
                     '** Error: (vlog-13069) rv_if.sv(12): near "endmodule": syntax error',
                 ],
@@ -94,7 +96,70 @@ class BuilderUxTests(unittest.TestCase):
         self.assertIn("Errors:", text)
         self.assertIn("vlog-13069", text)
         self.assertIn("RESULT: FAIL", text)
-        self.assertIn("Log file:", text)
+        self.assertIn("Log: workdir/builder-logs/rtl_compile_latest.log", text)
+
+    def test_smoke_text_keeps_tb_summary_marker_for_regression(self):
+        report = {
+            "ok": True,
+            "result": "PASS",
+            "simulator": "modelsim",
+            "reason": "directed tb_uart_debug_smoke completed",
+            "checks": [
+                {"path": "src/dv/uart_ctrl/tb/tb_uart_debug_smoke.sv", "ok": True, "missing": []},
+            ],
+            "commands": [
+                {"command": ["vsim", "-c", "tb_uart_debug_smoke"], "ok": True},
+            ],
+            "tb_summary_lines": [
+                "UART debug TB summary: observed=11 pass=11 fail=0",
+            ],
+            "log_latest": "workdir/builder-logs/uart_debug_smoke_latest.log",
+        }
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
+            text = frog_builder._render_uart_debug_smoke_text(report)
+        self.assertIn("UART debug TB summary:", text)
+        self.assertIn("RESULT: PASS", text)
+        self.assertIn("Log: workdir/builder-logs/uart_debug_smoke_latest.log", text)
+
+    def test_regression_text_summarizes_pass_fail_without_noise(self):
+        report = {
+            "level": "level0",
+            "ok": False,
+            "result": "FAIL",
+            "tests": [
+                {
+                    "label": "uart-debug-smoke",
+                    "selector": "uart-debug-smoke",
+                    "runner": "self-hosted",
+                    "result": "PASS",
+                    "ok": True,
+                    "log": "workdir/regression/level0/uart-debug-smoke.log",
+                },
+                {
+                    "label": "mmio-register-smoke",
+                    "selector": "mmio-register-smoke",
+                    "runner": "self-hosted",
+                    "result": "FAIL",
+                    "ok": False,
+                    "returncode": 1,
+                    "missing_log_markers": ["MMIO TB summary:"],
+                    "failure_summary": ["RESULT: FAIL"],
+                    "log": "workdir/regression/level0/mmio-register-smoke.log",
+                },
+            ],
+            "log_latest": "workdir/builder-logs/regression_level0_latest.log",
+        }
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
+            text = frog_builder._render_regression_text(report)
+        self.assertIn("tests: 1/2 FAIL", text)
+        self.assertIn("uart-debug-smoke", text)
+        self.assertIn("mmio-register-smoke", text)
+        self.assertIn("missing markers: MMIO TB summary:", text)
+        self.assertIn("log: workdir/regression/level0/mmio-register-smoke.log", text)
+        self.assertNotIn("command:", text)
+        self.assertNotIn("output tail:", text)
+        self.assertIn("Log: workdir/builder-logs/regression_level0_latest.log", text)
+        self.assertIn("RESULT: FAIL", text)
 
 
 class RegressionRunnerTests(unittest.TestCase):

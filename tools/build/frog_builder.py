@@ -101,6 +101,13 @@ def _result_line(ok: bool) -> str:
     return f"RESULT: {_status_ok(ok)}"
 
 
+_ANSI_RE = re.compile(r"\033\[[0-9;]*m")
+
+
+def _strip_ansi(text: str) -> str:
+    return _ANSI_RE.sub("", text or "")
+
+
 def _file_uri(path: Path) -> str:
     resolved = path.resolve()
     as_posix = resolved.as_posix()
@@ -125,10 +132,53 @@ def _write_builder_log(stem: str, body: str) -> dict:
     stamped.write_text(body, encoding="utf-8")
     latest.write_text(body, encoding="utf-8")
     return {
-        "log_path": _repo_relative(stamped),
+        # Prefer the stable latest path in human output; keep stamped for history.
+        "log_path": _repo_relative(latest),
         "log_latest": _repo_relative(latest),
-        "log_uri": _file_uri(stamped),
+        "log_stamped": _repo_relative(stamped),
+        "log_uri": _file_uri(latest),
     }
+
+
+def _display_path(path_text: str) -> str:
+    """Prefer repo-relative paths in logs and summaries."""
+    if not path_text:
+        return path_text
+    normalized = path_text.replace("\\", "/")
+    try:
+        path = Path(path_text)
+        if path.is_absolute():
+            return path.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except (OSError, ValueError):
+        pass
+    repo_posix = REPO_ROOT.resolve().as_posix()
+    if normalized.lower().startswith(repo_posix.lower() + "/"):
+        return normalized[len(repo_posix) + 1 :]
+    return Path(normalized).name if "/" in normalized and normalized.endswith(
+        (".sv", ".svh", ".EXE", ".exe")
+    ) else path_text
+
+
+def _format_command_for_log(command: List[str]) -> str:
+    if not command:
+        return "(empty)"
+    tool = _format_command_label(command)
+    args: List[str] = []
+    for item in command[1:]:
+        text = str(item)
+        if text.startswith("+incdir+"):
+            args.append("+incdir+" + _display_path(text[len("+incdir+"):]))
+        elif text.startswith("-"):
+            args.append(text)
+        elif "\\" in text or "/" in text:
+            args.append(_display_path(text))
+        else:
+            args.append(text)
+    # Keep long file lists compact in the log header.
+    if len(args) > 8:
+        shown = " ".join(args[:4])
+        return f"{tool} {shown} ... (+{len(args) - 4} args)"
+    return tool if not args else f"{tool} {' '.join(args)}"
 
 
 def _extract_sim_errors(output: str, limit: int = 20) -> List[str]:
@@ -138,16 +188,15 @@ def _extract_sim_errors(output: str, limit: int = 20) -> List[str]:
     lines = output.replace("\r\n", "\n").replace("\r", "\n").splitlines()
     matched: List[str] = []
     for index, line in enumerate(lines):
-        stripped = line.strip()
+        stripped = line.strip().lstrip("#").strip()
         if not stripped:
             continue
         if _SIM_ERROR_RE.search(stripped):
             matched.append(stripped)
             if index + 1 < len(lines):
-                nxt = lines[index + 1].strip()
+                nxt = lines[index + 1].strip().lstrip("#").strip()
                 if nxt and (
-                    nxt.startswith("#")
-                    or nxt.startswith("**")
+                    nxt.startswith("**")
                     or ": " in nxt
                     or nxt.endswith(".sv")
                 ):
@@ -159,6 +208,21 @@ def _extract_sim_errors(output: str, limit: int = 20) -> List[str]:
     return nonempty[-min(limit, 12) :]
 
 
+def _extract_tb_summary_lines(output: str) -> List[str]:
+    """Keep testbench summary markers visible in human/regression output."""
+    if not output:
+        return []
+    summaries: List[str] = []
+    for line in output.replace("\r\n", "\n").replace("\r", "\n").splitlines():
+        stripped = line.strip().lstrip("#").strip()
+        if not stripped:
+            continue
+        lower = stripped.lower()
+        if "tb summary:" in lower:
+            summaries.append(stripped)
+    return summaries
+
+
 def _format_command_label(command: List[str]) -> str:
     if not command:
         return "(empty)"
@@ -166,30 +230,59 @@ def _format_command_label(command: List[str]) -> str:
     return Path(str(command[0]).replace("\\", "/")).name
 
 
+def _shorten_log_line(line: str) -> str:
+    """Rewrite absolute repo paths to repo-relative form inside log bodies."""
+    if not line:
+        return line
+    repo = str(REPO_ROOT.resolve())
+    variants = sorted(
+        {repo, repo.replace("\\", "/"), repo.replace("/", "\\")},
+        key=len,
+        reverse=True,
+    )
+    updated = line
+    for variant in variants:
+        if variant and variant in updated:
+            updated = updated.replace(variant + "\\", "")
+            updated = updated.replace(variant + "/", "")
+            updated = updated.replace(variant, "")
+    return updated.replace("\\", "/")
+
+
 def _command_transcript(stem: str, workdir: str, commands: List[dict]) -> str:
     parts = [
         f"FROG builder {stem} log",
-        f"workdir: {workdir}" if workdir else "workdir: (none)",
+        f"workdir: {_display_path(workdir) if workdir else '(none)'}",
         "",
     ]
-    for result in commands:
-        label = _format_command_label(result.get("command") or [])
-        parts.append("=" * 72)
-        parts.append(f"command: {' '.join(result.get('command') or [])}")
-        parts.append(f"tool: {label}")
-        parts.append(
-            f"status: {'PASS' if result.get('ok') else 'FAIL'} "
-            f"(returncode={result.get('returncode')})"
-        )
-        parts.append("-" * 72)
-        parts.append((result.get("output") or "").rstrip() or "(no output)")
+    for index, result in enumerate(commands, start=1):
+        command = result.get("command") or []
+        label = _format_command_label(command)
+        status = "PASS" if result.get("ok") else "FAIL"
+        parts.append(f"[{index}] {label}: {status} (returncode={result.get('returncode')})")
+        parts.append(f"    {_format_command_for_log(command)}")
+        output = (result.get("output") or "").replace("\r\n", "\n").replace("\r", "\n")
+        if not output.strip():
+            parts.append("    (no output)")
+        else:
+            for line in output.strip().splitlines():
+                cleaned = line.rstrip()
+                if cleaned.startswith("# "):
+                    cleaned = cleaned[2:]
+                elif cleaned.startswith("#"):
+                    cleaned = cleaned[1:].lstrip()
+                parts.append("    " + _shorten_log_line(cleaned))
         parts.append("")
     combined = "\n".join((result.get("output") or "") for result in commands)
+    summaries = _extract_tb_summary_lines(combined)
+    if summaries:
+        parts.append("TB summary:")
+        parts.extend(f"  {line}" for line in summaries)
+        parts.append("")
     ok = all(result.get("ok") for result in commands) if commands else True
     error_lines = [] if ok else _extract_sim_errors(combined)
     if error_lines:
-        parts.append("=" * 72)
-        parts.append("extracted errors:")
+        parts.append("Extracted errors:")
         parts.extend(f"  {line}" for line in error_lines)
         parts.append("")
     return "\n".join(parts) + "\n"
@@ -200,14 +293,21 @@ def _attach_sim_log(report: dict, stem: str) -> None:
     commands = report.get("commands") or []
     if not commands:
         return
-    body = _command_transcript(stem, report.get("workdir") or "", commands)
-    if report.get("reason"):
-        body = f"reason: {report['reason']}\nresult: {report.get('result')}\n\n" + body
-    if report.get("sim_tail") and not report.get("ok"):
-        body += "\n" + "=" * 72 + "\nsim tail:\n" + report["sim_tail"] + "\n"
+    combined = "\n".join((item.get("output") or "") for item in commands)
+    report["tb_summary_lines"] = _extract_tb_summary_lines(
+        report.get("sim_tail") or combined
+    )
+    header = [
+        f"action: {stem}",
+        f"result: {report.get('result')}",
+        f"reason: {report.get('reason') or ''}",
+        "",
+    ]
+    body = "\n".join(header) + _command_transcript(
+        stem, report.get("workdir") or "", commands
+    )
     report.update(_write_builder_log(stem, body))
     if not report.get("ok"):
-        combined = "\n".join((item.get("output") or "") for item in commands)
         report["error_lines"] = _extract_sim_errors(combined)
 
 
@@ -1662,27 +1762,49 @@ def run_regression(level: str, label: Optional[str] = None,
             command, REPO_ROOT, timeout=test["timeout_seconds"]
         )
         output = command_result.get("output", "")
+        plain_output = _strip_ansi(output)
         log_path = output_root / f"{test['label']}.log"
         output_root.mkdir(parents=True, exist_ok=True)
-        log_path.write_text(output, encoding="utf-8")
+        log_path.write_text(plain_output, encoding="utf-8")
         missing_markers = [
-            marker for marker in test["required_log_markers"] if marker not in output
+            marker
+            for marker in test["required_log_markers"]
+            if marker not in plain_output
         ]
+        passed = command_result["ok"] and not missing_markers
+        failure_summary: List[str] = []
+        if not passed:
+            for line in plain_output.splitlines():
+                stripped = line.strip()
+                if not stripped:
+                    continue
+                lower = stripped.lower()
+                if (
+                    "tb summary:" in lower
+                    or stripped.startswith("Errors:")
+                    or stripped.startswith("error:")
+                    or stripped.startswith("reason:")
+                    or "** Error" in stripped
+                    or stripped.startswith("RESULT:")
+                ):
+                    failure_summary.append(stripped)
+            failure_summary = failure_summary[-8:]
         item.update({
             "log": _repo_relative(log_path),
             "returncode": command_result["returncode"],
             "timeout": command_result["timeout"],
             "missing_log_markers": missing_markers,
-            "result": "pass" if command_result["ok"] and not missing_markers else "FAIL",
-            "ok": command_result["ok"] and not missing_markers,
-            "output_tail": "\n".join(output.strip().splitlines()[-20:]),
+            "result": "PASS" if passed else "FAIL",
+            "ok": passed,
+            "failure_summary": failure_summary,
+            "output_tail": "\n".join(plain_output.strip().splitlines()[-20:]),
         })
         results.append(item)
         if not item["ok"]:
             break
 
     ok = all(item["ok"] for item in results) and len(results) == len(tests)
-    return {
+    report = {
         "target": "regression",
         "level": level,
         "label": label,
@@ -1691,8 +1813,37 @@ def run_regression(level: str, label: Optional[str] = None,
         "output_root": _repo_relative(configured_output_root),
         "tests": results,
         "ok": ok,
-        "result": "planned" if dry_run and ok else ("pass" if ok else "FAIL"),
+        "result": "planned" if dry_run and ok else ("PASS" if ok else "FAIL"),
     }
+    if not dry_run:
+        summary_lines = [
+            f"FROG CPU regression ({level})",
+            f"result: {report['result']}",
+            f"tests: {sum(1 for test in results if test.get('ok'))}/{len(results)}",
+            "",
+        ]
+        for test in results:
+            summary_lines.append(
+                f"- {test['label']}: {test['result']}"
+                + (f"  log={test['log']}" if test.get("log") else "")
+            )
+            if test.get("missing_log_markers"):
+                summary_lines.append(
+                    "  missing markers: "
+                    + ", ".join(test["missing_log_markers"])
+                )
+            if not test.get("ok") and test.get("output_tail"):
+                summary_lines.append("  output tail:")
+                summary_lines.extend(
+                    f"    {line}" for line in test["output_tail"].splitlines()
+                )
+        report.update(
+            _write_builder_log(
+                f"regression_{level}",
+                "\n".join(summary_lines) + "\n",
+            )
+        )
+    return report
 
 
 def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
@@ -1841,15 +1992,16 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
 
 
 def _append_log_links(lines: List[str], payload: dict) -> None:
-    log_path = payload.get("log_path") or payload.get("log")
+    """Print only the stable latest log path (timestamped copies stay on disk)."""
+    log_path = (
+        payload.get("log_latest")
+        or payload.get("log_path")
+        or payload.get("log")
+    )
     if not log_path:
         return
     lines.append("")
-    lines.append(_paint("Log file:", _ANSI_BOLD) + f" {log_path}")
-    if payload.get("log_latest"):
-        lines.append(f"  latest:  {payload['log_latest']}")
-    if payload.get("log_uri"):
-        lines.append(f"  open:    {payload['log_uri']}")
+    lines.append(_paint("Log:", _ANSI_BOLD) + f" {log_path}")
 
 
 def _append_static_summary(lines: List[str], checks: List[dict], label: str = "static checks") -> None:
@@ -1890,6 +2042,17 @@ def _append_tool_results(lines: List[str], commands: List[dict]) -> None:
     for command in commands:
         tool = _format_command_label(command.get("command") or [])
         lines.append(f"  - {tool}: {_status_ok(command.get('ok', False))}")
+
+
+def _append_tb_summary(lines: List[str], report: dict) -> None:
+    summaries = list(report.get("tb_summary_lines") or [])
+    if not summaries and report.get("sim_tail"):
+        summaries = _extract_tb_summary_lines(report["sim_tail"])
+    if not summaries:
+        return
+    lines.append("")
+    for summary in summaries:
+        lines.append(summary)
 
 
 def _render_dv_compile_text(report: dict) -> str:
@@ -1933,6 +2096,7 @@ def _render_sim_smoke_text(title: str, report: dict) -> str:
         _append_tool_results(lines, report["commands"])
     if report.get("reason"):
         lines.append("reason: " + report["reason"])
+    _append_tb_summary(lines, report)
     _append_error_summary(lines, report)
     _append_log_links(lines, report)
     lines.append("")
@@ -1957,29 +2121,58 @@ def _render_uart_debug_smoke_text(report: dict) -> str:
 
 
 def _render_regression_text(report: dict) -> str:
-    lines = [f"FROG CPU regression ({report['level']})"]
+    level = report["level"]
+    lines = [
+        _paint(f"FROG CPU regression ({level})", _ANSI_BOLD),
+        _paint("-" * 48, _ANSI_DIM),
+    ]
     if report.get("error"):
-        lines.append("error: " + report["error"])
-    for test in report.get("tests", []):
-        lines.append(
-            f"  - {test['label']}: {test['result']} "
-            f"[selector={test['selector']}, runner={test['runner']}]"
-        )
-        lines.append("    command: " + " ".join(test["command"]))
-        if test.get("log"):
-            lines.append("    log: " + test["log"])
+        lines.append(_paint("error:", _ANSI_BOLD, _ANSI_RED) + " " + report["error"])
+
+    tests = report.get("tests") or []
+    passed = sum(1 for test in tests if test.get("ok"))
+    total = len(tests)
+    if tests:
+        lines.append(f"tests: {passed}/{total} {_status_ok(passed == total and report.get('ok', False))}")
+        lines.append("")
+
+    for test in tests:
+        status = _status_ok(bool(test.get("ok"))) if test.get("result") not in (
+            "planned", "not-run"
+        ) else str(test.get("result"))
+        lines.append(f"  {test['label']:<28} {status}")
+        if test.get("result") in ("planned", "not-run"):
+            continue
+        if test.get("ok"):
+            continue
+        # Failure details only — keep the pass list scannable.
+        if test.get("timeout"):
+            lines.append(
+                f"    reason: timed out after {test.get('timeout_seconds')}s"
+            )
+        elif test.get("returncode") not in (0, None) and test.get("returncode") != 0:
+            lines.append(f"    reason: exit code {test.get('returncode')}")
         if test.get("missing_log_markers"):
             lines.append(
-                "    missing log markers: "
+                "    missing markers: "
                 + ", ".join(test["missing_log_markers"])
             )
-        if not test.get("ok") and test.get("output_tail"):
-            lines.append("    output tail:")
-            for output_line in test["output_tail"].splitlines():
-                lines.append("      " + output_line)
+        if test.get("failure_summary"):
+            for summary_line in test["failure_summary"]:
+                lines.append("    " + summary_line)
+        if test.get("log"):
+            lines.append(f"    log: {test['log']}")
+
     if report.get("dry_run") and report.get("ok"):
+        lines.append("")
         lines.append("dry-run: commands validated; no tests run and no logs written")
-    lines.append("RESULT: " + report["result"])
+    _append_log_links(lines, report)
+    lines.append("")
+    result = report.get("result")
+    if result == "planned":
+        lines.append("RESULT: planned")
+    else:
+        lines.append(_result_line(bool(report.get("ok"))))
     return "\n".join(lines)
 
 
@@ -2303,7 +2496,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if as_json:
             print(json.dumps(report, indent=2))
         else:
-            print(_render_regression_text(report))
+            _safe_print(_render_regression_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-software_image", "--software-image"):
