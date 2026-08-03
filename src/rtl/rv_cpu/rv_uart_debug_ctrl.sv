@@ -10,12 +10,12 @@ module rv_uart_debug_ctrl
 (
     input  logic                  clk,
     input  logic                  rst,
-    input  t_uart_ctrl_debug_req  uart_req,
+    input  wire t_uart_ctrl_debug_req  uart_req,
     input  logic                  uart_req_valid,
     output t_uart_ctrl_debug_resp uart_resp,
     output t_debug_mem_req        debug_mem_req,
     output logic                  debug_mem_req_valid,
-    input  t_debug_mem_resp       debug_mem_resp,
+    input  wire t_debug_mem_resp       debug_mem_resp,
     input  logic                  debug_halt_ack,
     output logic                  debug_halt_req,
     output logic                  debug_pc_rst

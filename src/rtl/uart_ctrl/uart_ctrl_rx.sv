@@ -18,6 +18,7 @@ module uart_ctrl_rx
 );
 
     localparam int CLOCK_COUNT_W = $clog2(CLKS_PER_BIT + 1);
+    localparam int START_SAMPLE_COUNT = (CLKS_PER_BIT / 2) - 1;
     t_uart_ctrl_rx_state state;
     t_uart_ctrl_rx_state next_state;
     logic [CLOCK_COUNT_W-1:0] clock_count;
@@ -46,7 +47,7 @@ module uart_ctrl_rx
                 if (!uart_rx_sync) next_state = UART_CTRL_RX_START;
             end
             UART_CTRL_RX_START: begin
-                if (clock_count == (CLKS_PER_BIT / 2)) begin
+                if (clock_count == START_SAMPLE_COUNT) begin
                     next_clock_count = '0;
                     next_state = uart_rx_sync ? UART_CTRL_RX_IDLE : UART_CTRL_RX_DATA;
                 end else begin

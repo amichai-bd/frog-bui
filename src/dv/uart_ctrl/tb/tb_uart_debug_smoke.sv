@@ -46,7 +46,9 @@ module tb_uart_debug_smoke;
 
     initial begin
         repeat (20000) @(posedge clk);
-        $display("UART debug TB summary: timeout");
+        $display("UART debug TB summary: timeout integration_req_count=%0d crc=%0d frame=%0d",
+                 integration_req_count, integration_crc_errors,
+                 integration_frame_errors);
         $display("RESULT: FAIL");
         $finish;
     end
@@ -283,6 +285,16 @@ module tb_uart_debug_smoke;
                    bridge_resp.status, bridge_resp.data);
     endtask
 
+    task automatic wait_for_serial_burst;
+        for (int wait_cycle = 0; wait_cycle < 5000; wait_cycle++) begin
+            if (integration_req_count == 3) return;
+            @(posedge clk);
+        end
+        $fatal(1, "UART serial burst timed out requests=%0d crc_errors=%0d frame_errors=%0d",
+               integration_req_count, integration_crc_errors,
+               integration_frame_errors);
+    endtask
+
     initial begin
         rx_valid = 1'b0;
         rx_data = '0;
@@ -334,6 +346,7 @@ module tb_uart_debug_smoke;
         @(negedge clk);
         expect_packet(UART_CTRL_CMD_PING, 8'h0b, 32'h0, 32'h0,
                       4'hf, 8'd1, UART_CTRL_STATUS_OK, 1'b0);
+        $display("UART debug TB progress: parser cases complete");
 
         // Memory and PC control are rejected until halt is confirmed.
         issue_bridge_req(UART_CTRL_CMD_READ, 32'h1000_0000, 32'h0, 4'hf, 8'd1);
@@ -341,12 +354,14 @@ module tb_uart_debug_smoke;
         if (bridge_resp.status != UART_CTRL_STATUS_HALT_REQUIRED)
             $error("UART debug bridge allowed memory before halt");
         else bridge_pass_count++;
+        $display("UART debug TB progress: halt-required complete");
 
         issue_bridge_req(UART_CTRL_CMD_HALT, 32'h0, 32'h0, 4'hf, 8'd1);
         wait (debug_halt_req);
         debug_halt_ack = 1'b1;
         wait (bridge_resp.ready);
         bridge_pass_count++;
+        $display("UART debug TB progress: halt complete");
 
         issue_bridge_req(UART_CTRL_CMD_READ, 32'h1000_0010, 32'h0, 4'hf, 8'd1);
         complete_memory(MEM_CMD_READ, 32'h1000_0010, 32'h0, 32'hcafe_f00d);
@@ -357,6 +372,7 @@ module tb_uart_debug_smoke;
         issue_bridge_req(UART_CTRL_CMD_LOAD_IMAGE, 32'h0000_0040,
                          32'h0000_0013, 4'hf, 8'd1);
         complete_memory(MEM_CMD_WRITE, 32'h0000_0040, 32'h0000_0013, 32'h0);
+        $display("UART debug TB progress: memory cases complete");
 
         issue_bridge_req(UART_CTRL_CMD_READ_BURST, 32'h1000_0020, 32'h0, 4'hf, 8'd4);
         complete_memory(MEM_CMD_READ, 32'h1000_0020, 32'h0, 32'hfeed_beef);
@@ -370,9 +386,11 @@ module tb_uart_debug_smoke;
         wait (bridge_resp.ready);
         if (debug_halt_req) $error("UART debug resume did not clear halt request");
         else bridge_pass_count++;
+        $display("UART debug TB progress: control cases complete");
 
         send_serial_burst_read();
-        wait (integration_req_count == 3);
+        $display("UART debug TB progress: serial request sent");
+        wait_for_serial_burst();
         repeat (20) @(posedge clk);
 
         repeat (2) @(posedge clk);

@@ -19,11 +19,11 @@ module uart_ctrl
 
     output t_uart_ctrl_mmio_req   mmio_req,
     output logic                  mmio_req_valid,
-    input  t_uart_ctrl_mmio_resp  mmio_resp,
+    input  wire t_uart_ctrl_mmio_resp  mmio_resp,
 
     output t_uart_ctrl_debug_req  debug_req,
     output logic                  debug_req_valid,
-    input  t_uart_ctrl_debug_resp debug_resp,
+    input  wire t_uart_ctrl_debug_resp debug_resp,
 
     output logic [15:0]           crc_error_count,
     output logic [15:0]           frame_error_count

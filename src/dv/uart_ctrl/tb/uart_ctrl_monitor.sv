@@ -50,15 +50,20 @@ module uart_ctrl_monitor
         endcase
     endfunction
 
-    task automatic publish_expected(input t_uart_ctrl_status status);
+    task automatic publish_expected(
+        input t_uart_ctrl_status status,
+        input logic complete_packet
+    );
         expected_cmd <= '0;
         expected_cmd.opcode <= dv_decode_opcode(bytes[2]);
         expected_cmd.seq <= bytes[3];
-        expected_cmd.address <= {bytes[7], bytes[6], bytes[5], bytes[4]};
-        expected_cmd.data <= {bytes[11], bytes[10], bytes[9], bytes[8]};
-        expected_cmd.byte_en <= bytes[12][3:0];
-        expected_cmd.burst_len <= bytes[13];
-        expected_cmd.burst_last <= bytes[13] <= 8'd1;
+        if (complete_packet) begin
+            expected_cmd.address <= {bytes[7], bytes[6], bytes[5], bytes[4]};
+            expected_cmd.data <= {bytes[11], bytes[10], bytes[9], bytes[8]};
+            expected_cmd.byte_en <= bytes[12][3:0];
+            expected_cmd.burst_len <= bytes[13];
+            expected_cmd.burst_last <= bytes[13] <= 8'd1;
+        end
         expected_cmd.status <= status;
         expected_valid <= 1'b1;
         observed_count <= observed_count + 1'b1;
@@ -76,7 +81,8 @@ module uart_ctrl_monitor
             expected_valid <= 1'b0;
             observed_count <= '0;
         end else if (rx_valid && rx_frame_error) begin
-            if (collecting) publish_expected(UART_CTRL_STATUS_MALFORMED);
+            if (collecting)
+                publish_expected(UART_CTRL_STATUS_MALFORMED, 1'b0);
             collecting <= 1'b0;
             byte_count <= '0;
             timeout_count <= '0;
@@ -97,14 +103,14 @@ module uart_ctrl_monitor
                 if (byte_count == 4'd15) begin
                     received_crc = {rx_data, bytes[14]};
                     if (received_crc != crc)
-                        publish_expected(UART_CTRL_STATUS_CRC_ERROR);
+                        publish_expected(UART_CTRL_STATUS_CRC_ERROR, 1'b1);
                     else if (bytes[1] != 8'h01)
-                        publish_expected(UART_CTRL_STATUS_UNSUPPORTED_VERSION);
+                        publish_expected(UART_CTRL_STATUS_UNSUPPORTED_VERSION, 1'b1);
                     else if ((bytes[12][7:4] != 4'h0) ||
                              (bytes[13] == 8'h00) || (bytes[13] > 8'd16))
-                        publish_expected(UART_CTRL_STATUS_MALFORMED);
+                        publish_expected(UART_CTRL_STATUS_MALFORMED, 1'b1);
                     else
-                        publish_expected(UART_CTRL_STATUS_OK);
+                        publish_expected(UART_CTRL_STATUS_OK, 1'b1);
                     collecting <= 1'b0;
                     byte_count <= '0;
                     crc <= 16'hffff;
@@ -114,7 +120,7 @@ module uart_ctrl_monitor
             end
         end else if (collecting) begin
             if (timeout_count == PACKET_TIMEOUT_CLKS - 1) begin
-                publish_expected(UART_CTRL_STATUS_MALFORMED);
+                publish_expected(UART_CTRL_STATUS_MALFORMED, 1'b0);
                 collecting <= 1'b0;
                 byte_count <= '0;
                 timeout_count <= '0;
