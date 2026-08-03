@@ -120,7 +120,11 @@ test for the board-register contract. Run it with
 It checks individual LEDR and HEX0-HEX5 reset values, every board-output
 register's read/write mirror, live switch/key reads, ignored writes to both
 read-only inputs, full-word and supported byte-lane writes, reserved-bit masks,
-unmapped reads and writes, and Q104H response hold while `ready_Q103H` is low.
+unmapped reads and writes, and Q104H response hold when `ready_Q103H` is low
+before each sampled rising edge. A ready-high edge is an advance even when the
+current request is idle; the procedural test arms the hold on a safe falling
+edge and checks both held cycles plus the first subsequent advance. Failures
+print expected and actual data, request fields, ready state, and cycle count.
 `-mmio_smoke -dry_run` validates only the source/command contract and reports
 the test as planned. UART, VGA status, and PS2 behavior remain with their owning
 issues.

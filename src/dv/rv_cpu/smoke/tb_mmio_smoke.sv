@@ -12,8 +12,10 @@ module tb_mmio_smoke;
     t_fpga_outputs fpga_outputs;
     t_mmio_regs mmio_regs;
     t_mmio_regs saved_mmio_regs;
+    int unsigned cycle_count = 0;
 
     always #5 clk = ~clk;
+    always @(posedge clk) cycle_count <= cycle_count + 1;
 
     rv_mmio dut (.*);
 
@@ -138,7 +140,8 @@ module tb_mmio_smoke;
 
     task automatic check_ready_hold;
         drive_read(MMIO_HEX0_OFFSET, 32'h0000_003c);
-        @(negedge clk);
+        // drive_read returns on the safe negedge after clearing the request.
+        // Assert hold here so no ready-high idle edge can advance Q104H first.
         ready_Q103H = 1'b0;
         req_Q103H = '{rd_en: 1'b1, wr_en: 1'b0,
                       word_idx: MMIO_KEY_OFFSET >> 2,
@@ -146,15 +149,29 @@ module tb_mmio_smoke;
         repeat (2) begin
             @(posedge clk);
             #1;
-            if (rd_word_Q104H !== 32'h0000_003c)
-                $fatal(1, "held MMIO response changed while ready was low");
+            if (rd_word_Q104H !== 32'h0000_003c) begin
+                $fatal(1, {"held MMIO response changed: cycle=%0d expected=%08x ",
+                           "actual=%08x ready=%0b rd_en=%0b wr_en=%0b ",
+                           "word_idx=%08x lanes=%04b wr_word=%08x"},
+                       cycle_count, 32'h0000_003c, rd_word_Q104H,
+                       ready_Q103H, req_Q103H.rd_en, req_Q103H.wr_en,
+                       req_Q103H.word_idx, req_Q103H.lane_wr_en,
+                       req_Q103H.wr_word);
+            end
         end
         @(negedge clk);
         ready_Q103H = 1'b1;
         @(posedge clk);
         #1;
-        if (rd_word_Q104H !== 32'h0000_0002)
-            $fatal(1, "MMIO response did not advance when ready returned");
+        if (rd_word_Q104H !== 32'h0000_0002) begin
+            $fatal(1, {"MMIO response did not advance: cycle=%0d expected=%08x ",
+                       "actual=%08x ready=%0b rd_en=%0b wr_en=%0b ",
+                       "word_idx=%08x lanes=%04b wr_word=%08x"},
+                   cycle_count, 32'h0000_0002, rd_word_Q104H,
+                   ready_Q103H, req_Q103H.rd_en, req_Q103H.wr_en,
+                   req_Q103H.word_idx, req_Q103H.lane_wr_en,
+                   req_Q103H.wr_word);
+        end
         drive_idle();
     endtask
 

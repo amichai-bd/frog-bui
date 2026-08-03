@@ -116,6 +116,8 @@ module rv_mmio
 
     `FROG_ASSERT_KNOWN(mmio_rd_word_known, clk, rst, rd_word_Q103H)
     `FROG_ASSERT_KNOWN(mmio_regs_known, clk, rst, mmio_regs)
+    `FROG_ASSERT_STABLE_WHEN(mmio_rd_word_stable_when_held, clk, rst,
+                             !ready_Q103H, rd_word_Q104H)
 
     `FROG_ASSERT_NEVER(mmio_write_without_lanes, clk, rst,
                        req_Q103H.wr_en && (req_Q103H.lane_wr_en == MEM_BYTE_EN_NONE))
