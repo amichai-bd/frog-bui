@@ -13,7 +13,8 @@ Purpose: define generated software-image artifact contracts.
 
 | Artifact | Contract |
 | --- | --- |
-| Manifest schema | `frog.software_image.v1` records selector, architecture/ABI, sources, linker script, regions, sections, expected signature, artifact suffixes, and output root. |
+| Checked-in selector schema | `frog.software_image.v1` records selector, architecture/ABI, sources, linker script, regions, sections, expected signature, artifact suffixes, and output root. |
+| Generated image schema | `frog.generated_software_image.v1` records successful build status, resolved memory regions, IMEM/DMEM MIF paths, hashes, toolchain details, sections, diagnostics, and the complete generated artifact inventory. UART `load-image` consumes this generated manifest, not the checked-in selector. |
 | First selector | `c-smoke` is the first software-image selector. |
 | Output root | Builder writes only below `workdir/build/software_images/<selector>/`. |
 | Required outputs | ELF, map, size, symbols, disassembly, BIN, Intel HEX, IMEM BIN/MIF, DMEM BIN/MIF, and generated image manifest. |

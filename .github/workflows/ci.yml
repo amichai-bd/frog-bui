@@ -41,10 +41,16 @@ jobs:
         run: |
           python3 -m unittest tools.build.test_software_image -v
           python3 tools/build/frog_builder.py -software_image -selector c-smoke -dry_run -json
+      - name: Validate UART control CLI
+        run: |
+          python3 -m unittest tools.uart_ctrl.test_uart_ctrl -v
+          python3 tools/uart_ctrl/uart_ctrl.py --json --dry-run ping
+          python3 tools/uart_ctrl/uart_ctrl.py --json --dry-run read 0x10000000
       - name: Build C smoke software image
         run: |
           python3 tools/build/frog_builder.py -software_image -selector c-smoke -json > workdir/reports/ci-input/software-image.json
           cat workdir/reports/ci-input/software-image.json
+          python3 tools/uart_ctrl/uart_ctrl.py --json --dry-run load-image --image-manifest workdir/build/software_images/c-smoke/c-smoke.image.json
       - name: Verify C smoke MMIO API execution path
         run: |
           grep -F '<main>:' workdir/build/software_images/c-smoke/c-smoke.disassembly

@@ -39,6 +39,11 @@ Read before editing covered paths:
 5. Statistics helpers normalize existing builder reports; they do not invoke
    simulator, synthesis, or board tools independently. Keep the builder action
    as the supported entrypoint and generated reports under `workdir/`.
+6. Keep UART packet encoding/decoding independent of the serial backend so
+   hosted tests and `--dry-run` never import or open hardware. Live UART access
+   may lazily use the pinned dependency in `tools/uart_ctrl/requirements.txt`.
+7. Use `load-image` for acknowledged UART debug-memory writes. Do not call it
+   MIF reload: Quartus MIF reload remains a later builder-owned FPGA action.
 
 ## Conflict Handling
 
@@ -49,4 +54,6 @@ together in the same PR or record the conflict as a blocker on the issue.
 
 - Run the tool's primary command (including `--help`, JSON, or dry-run paths)
   and record command and result.
+- Run `python -m unittest tools.uart_ctrl.test_uart_ctrl -v` for UART CLI or
+  protocol changes; live board access is not required for hosted validation.
 - Update the tool PRD/spec in the same PR as the code change.

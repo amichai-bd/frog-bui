@@ -2,48 +2,220 @@
 
 ## TLDR
 
-This page is about Tool Specification: uart-cli. This page define the technical contract for the UART/debug CLI.
+`frog-uart-ctrl` implements the version-1, fixed 16-byte UART/debug protocol in
+`wiki/src/rtl/MAS/MAS_uart.md`. The Python codec is hardware-independent;
+`--dry-run` validates and prints exact packets, while live commands lazily use
+`pyserial` and require an explicit port.
 
-This is a technical-specification page: it turns the paired PRD into flags, inputs, outputs, errors, artifacts, and validation expectations.
+## Ownership And Entrypoints
 
-
-Purpose: define the technical contract for the UART/debug CLI.
-
-## Contract
-
-The CLI should follow `wiki/tools/BKM-tools.md`: help output, stable exit codes,
-clear errors, optional JSON output for agents, and dry-run behavior where a
-command would otherwise touch hardware.
-
-## Expected Command Areas
-
-| Area | Contract |
+| Path | Contract |
 | --- | --- |
-| Connection | Select port, baud/config, timeout, and target mode explicitly. |
-| Debug actions | Expose supported reset, halt/resume, memory, register, or packet commands as they mature. |
-| Output | Provide concise human text and JSON when useful for automation. |
-| Failures | Report unsupported selector, timeout, frame/protocol error, or unavailable port before retrying blindly. |
+| `tools/uart_ctrl/protocol.py` | Opcode/status enums, CRC, request encoding, response validation. No serial dependency. |
+| `tools/uart_ctrl/uart_ctrl.py` | Argument parsing, image/MIF planning, live transport, output, and exit policy. |
+| `tools/uart_ctrl/test_uart_ctrl.py` | Hosted-safe protocol, image, CLI, JSON, and fake-transport tests. |
+| `tools/uart_ctrl/requirements.txt` | Pins the live-only `pyserial` dependency. |
+| `cfg/bin/frog-uart-ctrl` | POSIX wrapper. |
+| `cfg/bin/frog-uart-ctrl.cmd` | Windows wrapper. |
 
-## Wire protocol
+Direct Python and wrapper forms are equivalent:
 
-The CLI must encode and decode the 16-byte little-endian protocol in
-`wiki/src/rtl/MAS/MAS_uart.md`. Public actions map to ping, read, write,
-burst-read, burst-write, halt, reset-PC, resume, and load-image opcodes. JSON
-output must include sequence, opcode, address, data, byte-enable, burst length,
-status name/value, and CRC/frame diagnostics. A non-OK target status is an
-operational failure; CRC, malformed, unsupported-version, timeout, and unknown
-opcode errors must be distinct and actionable. Hardware-free dry-run prints the
-exact packet fields and CRC without opening a serial port.
+```text
+python tools/uart_ctrl/uart_ctrl.py <global flags> <command> <command flags>
+cfg/bin/frog-uart-ctrl <global flags> <command> <command flags>
+```
 
-The command IDs are read `0x00`, write `0x01`, burst-read `0x02`, burst-write
-`0x03`, halt `0x10`, reset-PC `0x11`, resume `0x12`, load-image beat `0x13`,
-and ping `0x7f`. Status IDs are OK `0x00`, malformed `0x01`, unsupported-version
-`0x02`, unknown-opcode `0x03`, misaligned-address `0x04`, decode-miss `0x05`,
-read-only-write `0x06`, illegal-byte-enable `0x07`, CRC-error `0x08`, busy
-`0x09`, halt-required `0x0a`, and memory-error `0x0b`.
+## Global Flags
 
-The CLI does not exist in Issue #22. Consequently JSON and dry-run are normative
-requirements for Issue #23, not executable evidence in this PR. Load-image must
-halt first, emit linked `.text` words at IMEM addresses and initialized data at
-DMEM addresses as acknowledged `0x13` packets, request fixed-vector reset-PC,
-and resume only after all successful acknowledgements.
+| Flag | Default | Behavior |
+| --- | --- | --- |
+| `--port <name>` | none | Required for live commands; examples are `COM4` and `/dev/ttyUSB0`. |
+| `--baud <positive decimal>` | `115200` | Passed to the serial backend. |
+| `--timeout <positive seconds>` | `1.0` | Finite maximum wait for each complete response packet; zero, negative, infinity, and NaN are usage errors. |
+| `--json` / `-json` | text | Emits one `frog.uart_cli.v1` JSON envelope. |
+| `--dry-run` / `-dry-run` / `-dry_run` | live | Validates inputs/files and emits exact request packets without importing or opening serial. |
+| `-h` / `--help` | N/A | Prints commands and flags; exits `0`. |
+
+Global flags precede the command. Numeric command values accept decimal or
+Python-style `0x` hexadecimal forms. Addresses are unsigned 32-bit values and
+must be word aligned.
+
+## Commands
+
+| Command | Arguments | Packet behavior |
+| --- | --- | --- |
+| `ping` | none | Sends opcode `0x7f`; response data is the implementation ID. |
+| `read` | `<address> [--byte-enable <mask>]` | Sends one opcode `0x00` request. |
+| `write` | `<address> <data> [--byte-enable <mask>]` | Sends one opcode `0x01` request. |
+| `burst-read` | `<address> <words> [--byte-enable <mask>]` | Sends one opcode `0x02` request for `1..16` words and requires that many responses. |
+| `burst-write` | `<address> <data>... [--byte-enable <mask>]` | Sends `1..16` individually acknowledged opcode `0x03` packets at ascending word addresses. |
+| `halt` | none | Sends opcode `0x10` and waits for halt acknowledgement. |
+| `reset-pc` | none | Sends opcode `0x11`; target may return `halt-required`. |
+| `resume` | none | Sends opcode `0x12`. |
+| `load-image` | image inputs below | Sends halt, opcode `0x13` writes, reset-PC, then resume; every packet is acknowledged. |
+
+Legal byte enables are one byte lane (`0x1`, `0x2`, `0x4`, `0x8`), an aligned
+halfword (`0x3`, `0xc`), or all lanes (`0xf`, the default).
+
+## Packet Codec
+
+Requests and responses are exactly 16 bytes, little-endian. CRC covers bytes
+0-13, starts at `0xffff`, uses polynomial `0x1021`, is not reflected, has no
+final XOR, and is serialized low byte first. The complete RTL-owned byte table,
+opcode IDs, and status IDs remain authoritative in
+`wiki/src/rtl/MAS/MAS_uart.md`.
+
+The CLI validates before side effects:
+
+- request field ranges, legal byte enables, word alignment, and burst `1..16`;
+- response length, SOF `0x5a`, version `1`, reserved bits, CRC, and sequence;
+- every OK response echo: address, byte enable, and remaining burst count must
+  match the request/beat; and
+- every non-OK target status.
+
+Burst-write and load-image use one request/acknowledgement per word. The burst
+field counts down within groups of at most 16 packets. Burst-read uses one
+request and validates all returned packets against the request sequence.
+
+## Sequence And Retry Policy
+
+Sequence starts at zero for each CLI invocation and increments modulo 256 for
+each request. Every response must echo its request sequence. Multi-response
+burst-read packets share the one request sequence.
+
+There are no automatic retries. Timeout, short response, malformed frame, CRC
+error, sequence mismatch, serial failure, or non-OK status stops the command.
+This prevents a host from silently duplicating side-effecting writes. A caller
+may correct the cause and rerun explicitly. If a burst-read beat returns a
+malformed or non-OK response, the host reports that response immediately and
+does not wait for later beats that the target intentionally will not send.
+
+## Load-Image Inputs And Ordering
+
+Exactly one input style is selected:
+
+1. `--image-manifest <path>` consumes a successful
+   `frog.generated_software_image.v1` builder manifest. It reads IMEM/DMEM base
+   and size from `memory_regions` and resolves the MIFs in `memory_outputs`.
+   This is the generated output schema; the checked-in selector input uses the
+   distinct `frog.software_image.v1` schema documented in
+   `wiki/src/sw/platform-stack/software-image-artifacts.md`.
+2. `--imem <path>` and/or `--dmem <path>` consume explicit MIFs. `--cfg`
+   defaults to `cfg/memory_map.yaml` and supplies each region base/size.
+
+MIFs must declare width 32 with HEX address/data radix. Explicit address/value
+entries are transmitted in ascending order. Builder-generated trailing zero
+range fills are ignored because UART image loading owns linked `.text` and
+initialized `.data`, not full-memory clearing. A nonzero range fill is rejected
+and must be expanded into explicit words.
+
+All sources, schemas, region bounds, duplicate addresses, alignments, and packet
+fields are validated before live transport opens. The live order is:
+
+```text
+halt -> load-image word acknowledgements -> reset-pc -> resume
+```
+
+Failure stops immediately. In particular, a failed word or reset prevents
+resume so the CPU remains halted with a clearly reported partial load.
+
+This flow is not Quartus MIF reload. FPGA reload/programming remain later
+builder-owned actions under Issue #33 and related FPGA issues.
+
+## Serial Dependency
+
+Live access lazily imports `pyserial==3.5` from
+`tools/uart_ctrl/requirements.txt`:
+
+```text
+python -m pip install -r tools/uart_ctrl/requirements.txt
+```
+
+Missing dependency, unavailable port, partial write, read failure, and timeout
+are distinct operational errors. The timeout is one total deadline per response
+packet, including partial reads. Help, parsing, codec tests, MIF planning, JSON,
+and dry-run do not import `pyserial` and require no hardware.
+
+## JSON Contract
+
+Every successful JSON invocation uses this stable envelope:
+
+```json
+{
+  "schema": "frog.uart_cli.v1",
+  "ok": true,
+  "command": "read",
+  "mode": "dry-run",
+  "port": null,
+  "baud": 115200,
+  "timeout_seconds": 1.0,
+  "requests": [
+    {
+      "sequence": 0,
+      "opcode": {"name": "read", "value": 0},
+      "address": 268435456,
+      "data": 0,
+      "byte_enable": 15,
+      "burst_length": 1,
+      "expected_responses": 1,
+      "crc": 0,
+      "packet_hex": "a501..."
+    }
+  ],
+  "responses": [],
+  "diagnostics": []
+}
+```
+
+`crc` and `packet_hex` contain the actual computed values; the abbreviated
+example is structural. Live response rows include the associated request
+opcode plus status name/value, sequence, address, data, byte enable, burst
+length, CRC, and raw packet hex.
+
+Operational failures return exit `1` and an error object:
+
+```json
+{
+  "schema": "frog.uart_cli.v1",
+  "ok": false,
+  "command": "read",
+  "mode": "live",
+  "error": {
+    "kind": "timeout",
+    "message": "timed out ...",
+    "remediation": "Check --timeout and the target baud/clock settings, then retry explicitly."
+  }
+}
+```
+
+Argument failures return exit `2` with `kind: usage-error`. Error kinds include
+`image-error`, `serial-error`, `timeout`, `protocol-error`, `crc-error`,
+`sequence-error`, and `target-status-error`.
+
+## Text Output And Exit Codes
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | Help, dry-run, or live command succeeded. |
+| `1` | Image, serial, timeout, protocol, CRC, sequence, or target-status failure. |
+| `2` | Unsupported/missing argument or invalid value. |
+
+Text success begins with `RESULT: PASS` and prints request packet/CRC fields.
+Text failure begins with `RESULT: FAIL`, identifies the error kind, and prints
+remediation. JSON is intended for agents; text is intended for interactive use.
+
+## Validation
+
+```text
+python tools/uart_ctrl/uart_ctrl.py --help
+python tools/uart_ctrl/uart_ctrl.py --json --dry-run ping
+python tools/uart_ctrl/uart_ctrl.py --json --dry-run read 0x10000000
+python -m unittest tools.uart_ctrl.test_uart_ctrl -v
+python -m py_compile tools/uart_ctrl/protocol.py tools/uart_ctrl/uart_ctrl.py tools/uart_ctrl/test_uart_ctrl.py
+python tools/build/frog_builder.py -bootstrap -tag local
+```
+
+Hosted CI runs the unit tests, ping/read dry-runs, and a `load-image` dry-run
+against the real `c-smoke` generated manifest/MIF outputs produced earlier in
+the job. A physical UART device is not a required PR gate; board-visible
+validation remains a later integration handoff.
