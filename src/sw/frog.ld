@@ -36,8 +36,8 @@ SECTIONS
         __bss_end = .;
     } > DMEM
 
-    .vga_text (NOLOAD) : ALIGN(4) { *(.vga_text*) } > VGA_TEXT
-    .vga_font (NOLOAD) : ALIGN(4) { *(.vga_font*) } > VGA_FONT
+    .vga_text : ALIGN(4) { KEEP(*(.vga_text*)) } > VGA_TEXT
+    .vga_font : ALIGN(4) { KEEP(*(.vga_font*)) } > VGA_FONT
 
     __stack_size = 0x1000;
     __stack_top = ORIGIN(DMEM) + LENGTH(DMEM);

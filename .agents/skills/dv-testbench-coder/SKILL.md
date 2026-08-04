@@ -73,6 +73,10 @@ Read before editing covered paths:
     monitor is passive, the checker compares every public packet field and
     status, and negative cases distinguish malformed, CRC, unsupported, and
     unknown-command diagnostics. Run the builder-owned `-uart_debug_smoke`.
+15. VGA verification must cross the complete public boundary: debug-port
+    text/font reads and writes, at least one set and clear glyph pixel, sync
+    timing/polarity, blanked RGB, and CPU-domain status after CDC settling.
+    Register it under the stable `vga-display-smoke` level0 label.
 
 ## Conflict Handling
 

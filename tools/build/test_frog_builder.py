@@ -1,6 +1,7 @@
 """Focused tests for the FROG builder regression runner."""
 
 import os
+import re
 import subprocess
 import unittest
 from unittest import mock
@@ -225,9 +226,48 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(len(mmio), 1)
         self.assertEqual(mmio[0]["builder_action"], "-mmio_smoke")
 
+    def test_vga_smoke_dry_run_is_planned_not_executed(self):
+        report = frog_builder.run_vga_smoke(dry_run=True)
+
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["result"], "planned")
+        self.assertEqual(report["simulator"], "not-run")
+        self.assertIn("simulation did not run", report["reason"])
+
+    def test_vga_smoke_is_registered_for_regression(self):
+        manifest = frog_builder._load_regression_manifest()
+        tests = frog_builder._regression_tests_for_level(manifest, "level0")
+        vga = [test for test in tests if test["label"] == "vga-display-smoke"]
+
+        self.assertEqual(len(vga), 1)
+        self.assertEqual(vga[0]["builder_action"], "-vga_smoke")
+
+    @mock.patch.object(frog_builder.shutil, "which", side_effect=lambda name: name)
+    @mock.patch.object(frog_builder, "_run_command")
+    def test_vga_smoke_compiles_complete_source_list(self, run_command, _which):
+        run_command.return_value = {
+            "ok": True, "returncode": 0, "timeout": False,
+            "output": "VGA TB summary:\nRESULT: PASS\n",
+        }
+        report = frog_builder.run_vga_smoke()
+        self.assertTrue(report["ok"])
+        compile_command = run_command.call_args_list[1].args[0]
+
+        for source in (
+            "rv_vga_text_ram.sv", "rv_vga_font_ram.sv",
+            "rv_vga_sync_gen.sv", "rv_graphics_engine.sv",
+            "rv_vga_subsystem.sv", "tb_vga_smoke.sv",
+        ):
+            self.assertTrue(
+                any(str(item).endswith(source) for item in compile_command), source
+            )
+
     def test_c_smoke_calls_mmio_api_exercise(self):
         source = (
             frog_builder.REPO_ROOT / "src" / "sw" / "runtime" / "c_smoke.c"
+        ).read_text(encoding="utf-8")
+        mmio_source = (
+            frog_builder.REPO_ROOT / "src" / "sw" / "runtime" / "mmio_api_smoke.c"
         ).read_text(encoding="utf-8")
         manifest = (
             frog_builder.REPO_ROOT
@@ -237,6 +277,20 @@ class RegressionRunnerTests(unittest.TestCase):
 
         self.assertIn("frog_mmio_api_smoke();", source)
         self.assertIn('"src/sw/runtime/mmio_api_smoke.c"', manifest)
+        self.assertIn("frog_vga_text_color_write", mmio_source)
+        self.assertIn("frog_vga_status_read", mmio_source)
+
+    def test_vga_font_seeds_every_non_space_printable_ascii_codepoint(self):
+        font_source = (
+            frog_builder.REPO_ROOT / "src" / "sw" / "assets" / "frog_font_cp437.c"
+        ).read_text(encoding="utf-8")
+        seeded_codes = {
+            int(match, 16)
+            for match in re.findall(r"FROG_GLYPH_5X7\(0x([0-9a-fA-F]{2})", font_source)
+        }
+
+        self.assertEqual(seeded_codes, set(range(0x21, 0x7F)))
+        self.assertIn("frog_font_cp437[FROG_VGA_FONT_BYTES]", font_source)
 
     def test_timeout_diagnostic_uses_configured_timeout(self):
         configured_timeout = 17

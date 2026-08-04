@@ -41,15 +41,19 @@ Read before editing covered paths:
    selector manifest aligned; derive selector behavior from the raw checked-in
    manifest rather than host-only assumptions.
 6. Required image outputs are ELF, map, size, symbols, disassembly, BIN, HEX,
-   IMEM MIF, DMEM MIF, and the generated image manifest. Optional debug tools
-   must not invalidate otherwise usable image outputs; if `nm` is blocked,
-   record the diagnostic and fall back to `objdump -t`.
+   IMEM BIN/MIF, DMEM BIN/MIF, VGA text BIN/MIF, VGA font BIN/MIF, and the
+   generated image manifest. Optional debug tools must not invalidate
+   otherwise usable image outputs; if `nm` is blocked, record the diagnostic
+   and fall back to `objdump -t`.
 7. Compile stable named objects and remove declared prior outputs before a
    rebuild so required artifacts are deterministic and a failed build cannot
    leave a stale successful manifest.
 8. Put public MMIO accessors in `src/sw/include/frog/`, derive their addresses
    and masks from the shared register contract, and use volatile accesses with
    explicit-width integer types.
+9. Keep the display layout explicit: 80x30 byte-per-cell text, 256 8x16 glyphs,
+   foreground/background IRGB nibbles, and four named generated memory outputs.
+   Checked-in font/text seeds are source; their generated BIN/MIF files are not.
 
 ## Conflict Handling
 

@@ -144,7 +144,22 @@ Issue #14 connects the memory-facing side of the pipeline:
 | `rv_memory_subsystem` | Fans fetch, core, and debug traffic across IMEM/DMEM/MMIO/VGA windows. |
 | Combinational IMEM read | Remains the architectural fetch timing decision so Q100H/Q101H stay shared and a taken branch still flushes exactly one wrong-path instruction. |
 | Address map | `cfg/memory_map.yaml` stays the seed; `wiki/project/system-architecture.md` names the contract; `rv_pkg.sv` / `memory_map.h` consume it. |
-| Deferred devices | UART/debug controller (#22-#23), VGA storage/scanout (#24), and PS2 FIFO behavior (#27) stay stubbed behind the decoded windows. |
+| Implemented devices | UART/debug control (#22-#23) and VGA storage/scanout (#24) occupy their decoded windows. |
+| Deferred device | PS2 FIFO behavior (#27) stays stubbed behind its MMIO registers. |
+
+## Issue #24 VGA Text Display
+
+Issue #24 implements the display boundary without taking ownership of the
+later board top or application demos:
+
+| Change | Contract |
+| --- | --- |
+| Text storage | 4096-byte CPU/debug-writable dual-clock RAM; the visible 80x30 grid consumes the first 2400 bytes. |
+| Font storage | 4096-byte CPU/debug-writable dual-clock RAM indexed as 256 glyphs x 16 rows x one byte. |
+| Scanout | 25 MHz, 640x480 visible pixels inside an 800x525 raster; 8x16 glyphs and active-low sync. |
+| Color/status | `VGA_TEXT_COLOR[7:4]` is foreground IRGB, `[3:0]` is background IRGB; status bits report visible, horizontal blank, and vertical blank after synchronization to `clk`. |
+| CDC | Text/font memories are inferred dual-clock storage. Color is synchronized into the pixel domain and applied at a frame boundary; status bits are synchronized into the CPU domain. |
+| Handoff | Board PLL/top wiring remains #31/#32, display libraries/demo remain #25/#26, and hardware acceptance remains #47. |
 
 ## Issue #15 RV32I Baseline Smoke Coverage
 

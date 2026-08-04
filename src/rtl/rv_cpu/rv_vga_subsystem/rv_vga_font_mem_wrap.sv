@@ -1,0 +1,39 @@
+// VGA font-memory access wrapper
+//----------------------------------------------------------
+// Adapt the shaped CPU/debug word request to the font RAM and scanout port.
+//----------------------------------------------------------
+
+`include "../../common/macros.svh"
+
+module rv_vga_font_mem_wrap
+    import rv_pkg::*;
+(
+    input  logic                           clk,
+    input  logic                           clk_25MHz,
+    input  logic                           rst,
+    input  logic                           ready_Q103H,
+    input  t_mem_word_req                  req_Q103H,
+    input  logic [FROG_VGA_BYTE_IDX_W-1:0] pixel_byte_addr,
+
+    output logic [RV_XLEN-1:0]             rd_word_Q104H,
+    output logic [7:0]                     pixel_font_row
+);
+
+    rv_vga_font_ram u_rv_vga_font_ram (
+        .clk                    (clk),
+        .clk_25MHz              (clk_25MHz),
+        .rst                    (rst),
+        .ready_Q103H            (ready_Q103H),
+        .cpu_rd_en_Q103H        (req_Q103H.rd_en),
+        .cpu_wr_en_Q103H        (req_Q103H.wr_en),
+        .cpu_word_idx_Q103H     (req_Q103H.word_idx[FROG_VGA_WORD_IDX_W-1:0]),
+        .cpu_lane_wr_en_Q103H   (req_Q103H.lane_wr_en),
+        .cpu_wr_word_Q103H      (req_Q103H.wr_word),
+        .pixel_byte_addr        (pixel_byte_addr),
+        .cpu_rd_word_Q104H      (rd_word_Q104H),
+        .pixel_font_row         (pixel_font_row)
+    );
+
+    `FROG_ASSERT_KNOWN(vga_font_req_known, clk, rst, req_Q103H)
+
+endmodule

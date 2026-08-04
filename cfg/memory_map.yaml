@@ -75,7 +75,7 @@ registers:
       switches: ro
       keys: ro
       vga_text_color: rw
-      vga_status: ro_deferred
+      vga_status: ro
       ps2_data: ro_deferred
       ps2_status: ro_deferred
       ps2_control: rw_deferred
@@ -92,5 +92,23 @@ registers:
   vga:
     text_base_region: vga_text
     font_base_region: vga_font
+    text_columns: 80
+    text_rows: 30
+    text_cell_bytes: 1
+    glyph_width: 8
+    glyph_height: 16
+    glyph_count: 256
+    timing:
+      pixel_clock_hz: 25000000
+      visible_width: 640
+      visible_height: 480
+      total_width: 800
+      total_height: 525
+      hsync_active_low: true
+      vsync_active_low: true
+    status_bits:
+      visible: 0
+      hblank: 1
+      vblank: 2
 
 consumer_rule: RTL/SW/DV/FPGA specs consume this map rather than duplicate constants.

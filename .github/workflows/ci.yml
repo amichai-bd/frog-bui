@@ -28,7 +28,7 @@ jobs:
           mkdir -p workdir/reports/ci-input
           python3 tools/build/frog_builder.py -bootstrap -tag ci -json > workdir/reports/ci-input/bootstrap.json
           cat workdir/reports/ci-input/bootstrap.json
-      - name: Validate CPU regression manifests
+      - name: Validate platform regression manifests
         run: |
           python3 -m unittest tools.build.test_frog_builder -v
           python3 tools/build/frog_builder.py -regression -level level0 -dry_run -json > workdir/reports/ci-input/regression-level0.json

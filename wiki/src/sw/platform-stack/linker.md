@@ -17,9 +17,12 @@ Purpose: define linker memory layout and image-facing sections.
 | IMEM placement | `.text` and `.rodata` map to IMEM at `FROG_IMEM_BASE`. |
 | DMEM placement | `.data`, `.bss`, and the smoke signature map to DMEM at `FROG_DMEM_BASE`. |
 | Stack | `__stack_top` is the top of DMEM; `__stack_bottom` reserves the upper 4 KiB and the link fails if data/BSS overlaps it. |
-| Reserved sections | `.vga_text` and `.vga_font` are reserved for later image artifacts at the VGA windows named by the memory map. |
+| VGA text placement | Loadable `.vga_text` maps to the 4096-byte VGA text window and retains the deterministic text seed. |
+| VGA font placement | Loadable `.vga_font` maps to the 4096-byte VGA font window and retains the complete 4096-byte font asset. |
 
 The linker exports `__data_start`, `__data_end`, `__bss_start`, `__bss_end`,
 `__stack_size`, `__stack_bottom`, and `__stack_top`. Linker MEMORY bounds reject
 IMEM/DMEM section overflow; an assertion protects the reserved stack. The
-builder extracts `.text` into IMEM and `.data` into DMEM.
+builder extracts `.text`, `.data`, `.vga_text`, and `.vga_font` into their
+four named memory images. The VGA sections are not copied through DMEM startup;
+their independent MIF/UART load paths place them directly in display memory.

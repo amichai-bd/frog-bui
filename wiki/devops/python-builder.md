@@ -61,9 +61,10 @@ python tools/build/frog_builder.py <action> [flags]
 | `-dv_compile` | hosted/self-hosted local | Validate the structured CPU TB source contract; with `-simulator`, compile the environment and smoke top using `vlib`/`vlog`. |
 | `-mmio_smoke` | self-hosted local | Compile and execute `tb_mmio_smoke` with `vlib`/`vlog`/`vsim`; `-dry_run` validates the checked-in command contract without claiming simulation passed. |
 | `-uart_debug_smoke` | self-hosted local | Compile and execute UART packet monitor/checker and CPU debug-bridge coverage; `-dry_run` validates the contract without claiming simulation passed. |
-| `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM MIF, and manifest artifacts for a software selector. |
+| `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM/VGA-text/VGA-font MIF, and manifest artifacts for a software selector. |
+| `-vga_smoke` | self-hosted simulator | Run the directed VGA text/font memory, glyph-pixel, raster-timing, and status simulation. |
 | `-software_image_sim` | hosted | Run a DV/SW smoke selector through the builder-owned simulation entrypoint. |
-| `-regression -level level0|level1` | self-hosted | Expand the checked-in CPU manifest, run selected labels with per-test timeouts, and collect logs. |
+| `-regression -level level0|level1` | self-hosted | Expand the checked-in platform manifest, run selected labels with per-test timeouts, and collect logs. |
 | `-stats_collection` | hosted | Normalize configured builder JSON into reviewer-facing JSON and Markdown CI statistics. |
 | `-wiki_generation` | hosted | Validate or generate the static wiki site from approved checked-in Markdown; requires Python 3.9+ and the pinned dependency in `tools/wiki_creator/requirements.txt`. |
 | `-list_targets` | hosted | List implemented and planned target families. |
@@ -91,9 +92,10 @@ families:
 | `dv_compile` | DV compile | planned | self-hosted later |
 | `mmio_smoke` | DV smoke | implemented directed component simulation | self-hosted |
 | `uart_debug_smoke` | DV smoke | implemented packet/bridge simulation | self-hosted |
+| `vga_smoke` | DV smoke | implemented text/font/pixel/timing/status simulation | self-hosted |
 | `software_image` | software image | implemented deterministic RV32I artifact build; dry-run needs no toolchain | hosted |
 | `software_image_sim` | software-image simulation test | implemented bootstrap wiring check | hosted |
-| `regression` | regression suite | implemented for CPU level0/level1 | self-hosted |
+| `regression` | regression suite | implemented for platform level0/level1 | self-hosted |
 | `isa_coverage_report` | ISA/coverage report | planned | hosted later |
 | `quartus_synth` | Quartus synthesis | planned | self-hosted later |
 | `quartus_full_compile` | Quartus full compile | planned | self-hosted later |
@@ -106,7 +108,7 @@ Later issues may change a planned target to implemented only through
 `tools/build/`, `cfg/bin/frog-build`, and the relevant checked-in `cfg/` inputs.
 Do not add standalone Quartus, simulator, programming, or stats user entrypoints.
 
-The CPU regression target reads `cfg/ci/dv_regressions.json`; `-level` is
+The platform regression target reads `cfg/ci/dv_regressions.json`; `-level` is
 required and supports `level0` and `level1`. `-label` selects one stable label
 from the expanded level. Both `-dry_run` and `-dry-run` validate commands
 without executing or writing logs, and `-json` emits structured results. Normal
@@ -244,8 +246,8 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -mmio_smoke` | Compiles and runs `tb_mmio_smoke` with ModelSim/Questa and requires its summary and `RESULT: PASS` markers. |
 | `python tools/build/frog_builder.py -uart_debug_smoke -dry_run` | Validates UART/debug RTL, descriptor, monitor, checker, and command wiring without running a simulator. |
 | `python tools/build/frog_builder.py -uart_debug_smoke` | Compiles and runs `tb_uart_debug_smoke` with ModelSim/Questa and requires its summary and `RESULT: PASS` markers. |
-| `python tools/build/frog_builder.py -regression -level level0 -dry_run` | Validates and expands the fast CPU manifest without running tests or writing logs. |
-| `python tools/build/frog_builder.py -regression -level level0` | Runs the real RV32I architectural smoke and records its log on a simulator host. |
+| `python tools/build/frog_builder.py -regression -level level0 -dry_run` | Validates and expands the fast platform manifest without running tests or writing logs. |
+| `python tools/build/frog_builder.py -regression -level level0` | Runs the UART, MMIO, VGA, and RV32I level0 simulations and records their logs on a simulator host. |
 | `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | Reports the level0-inclusive broader suite and exact commands as JSON. |
 | `python tools/build/frog_builder.py -regression -level level1 -label cpu-dv-compile -dry_run` | Selects one exact stable label after level expansion. |
 | `python -m unittest tools.build.test_frog_builder -v` | Proves timeout diagnostics use the configured timeout value. |

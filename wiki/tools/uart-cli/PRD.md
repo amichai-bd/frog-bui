@@ -64,10 +64,10 @@ frog-uart-ctrl --port COM4 load-image \
   --image-manifest workdir/build/software_images/c-smoke/c-smoke.image.json
 ```
 
-The CLI validates the successful generated manifest and its IMEM/DMEM MIFs,
-halts the CPU, transmits only explicit initialized MIF words, resets the PC,
-and resumes. Each packet must receive an OK acknowledgement before the next
-packet is sent.
+The CLI validates the successful generated manifest and its IMEM, DMEM, VGA
+text, and VGA font MIFs, halts the CPU, transmits only explicit initialized MIF
+words, resets the PC, and resumes. Each packet must receive an OK
+acknowledgement before the next packet is sent.
 
 Explicit MIF inputs are also supported with `--imem`, `--dmem`, and the
 checked-in `cfg/memory_map.yaml` region bases.

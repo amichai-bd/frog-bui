@@ -127,7 +127,25 @@ edge and checks both held cycles plus the first subsequent advance. Failures
 print expected and actual data, request fields, ready state, and cycle count.
 `-mmio_smoke -dry_run` validates only the source/command contract and reports
 the test as planned. UART, VGA status, and PS2 behavior remain with their owning
-issues.
+component tests.
+
+## Issue #24 VGA Component Coverage
+
+`src/dv/rv_cpu/smoke/tb_vga_smoke.sv` drives the complete memory-subsystem VGA
+boundary with independent CPU and 25 MHz clocks. Builder `-vga_smoke` checks:
+
+| Case | Accepted Behavior |
+| --- | --- |
+| Text/font word access | Full-word debug writes return the same text and font data. |
+| Byte-enable access | A partial byte write changes only the selected lane. |
+| Glyph pixel | One set font bit produces the programmed foreground and one clear bit produces the background. |
+| Raster timing | HS and VS transitions occur in the 800x525 timing sequence and RGB is zero outside visibility. |
+| Status CDC | Raster-driven vertical blank appears at `VGA_STATUS[2]` after the CPU-domain synchronizer settles. |
+
+The descriptor is `vga-display-smoke.dv.json`. Its summary marker reports
+memory, pixel, and timing check counts. Level0 runs the same real simulation;
+hosted `-dry_run` remains planned, not passed. Frame image comparison and
+physical monitor validation remain follow-up coverage.
 
 ## Issue #22 UART/debug component coverage
 
@@ -223,8 +241,8 @@ failing test, and artifact or log path needed for debug.
 
 Issue #18 implements the checked-in `frog.dv_regressions.v1` manifest and the
 builder command `-regression -level level0|level1`. Level0 selects the real
-`mmio-register-smoke` component test and `cpu-rv32i-smoke` architectural
-simulation. Level1 includes level0 and adds the
+`uart-debug-smoke`, `mmio-register-smoke`, `vga-display-smoke`, and
+`cpu-rv32i-smoke` simulations. Level1 includes level0 and adds the
 structured CPU TB simulator compile plus the current `c-smoke` software-image
 integration contract. Stable labels, runtime budgets, runner classes, per-test
 timeouts, and required output markers are owned by the manifest; tests do not
@@ -238,7 +256,7 @@ execution. Issue #20 publishes normalized pass/fail/planned counts and paths
 through `cfg/ci/stats_collection.json`; hosted dry-runs remain visibly planned.
 
 Hosted CI validates the manifest through bootstrap config QA and level0/level1
-dry-runs. Real CPU regressions remain on a registered self-hosted
+dry-runs. Real simulator regressions remain on a registered self-hosted
 ModelSim/Questa runner: level0 is
 `required-code` when that runner exists, while level1 is nightly,
 pre-merge-on-request, or manual. See `regression/level0.md`,

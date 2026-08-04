@@ -70,6 +70,7 @@ copy vendor manuals into the wiki.
 | Path | Role |
 | --- | --- |
 | `wiki/src/fpga/BKM-fpga.md` | This file: FPGA philosophy, safety, and builder-owned flow policy. |
+| `wiki/src/fpga/de10_lite/vga-display.md` | 25 MHz VGA scanout and text/font image handoff to the later board project. |
 | `src/fpga/rv_cpu/de10_lite/` | DE10-Lite board project sources. |
 | `tools/fpga/` | Builder-owned FPGA wrapper helpers. |
 

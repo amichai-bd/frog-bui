@@ -8,6 +8,7 @@ module tb_mmio_smoke;
     logic ready_Q103H = 1'b1;
     t_mem_word_req req_Q103H = '0;
     t_fpga_inputs fpga_inputs = '0;
+    t_vga_status vga_status = '0;
     logic [RV_XLEN-1:0] rd_word_Q104H;
     t_fpga_outputs fpga_outputs;
     t_mmio_regs mmio_regs;
@@ -66,6 +67,8 @@ module tb_mmio_smoke;
             $fatal(1, "LEDR reset mismatch actual=%08x", mmio_regs.ledr);
         if (fpga_outputs.ledr !== 10'h000)
             $fatal(1, "LEDR output reset mismatch actual=%03x", fpga_outputs.ledr);
+        if (mmio_regs.vga_text_color !== FROG_VGA_TEXT_COLOR_RESET)
+            $fatal(1, "VGA color reset mismatch actual=%08x", mmio_regs.vga_text_color);
         for (int unsigned display = 0; display < 6; display++) begin
             if (mmio_regs.hex[display] !== 32'h0000_0000)
                 $fatal(1, "HEX%0d reset mismatch actual=%08x",
@@ -74,6 +77,22 @@ module tb_mmio_smoke;
                 $fatal(1, "HEX%0d output reset mismatch actual=%02x",
                        display, fpga_hex(display));
         end
+    endtask
+
+    task automatic check_vga_registers;
+        vga_status = '{visible: 1'b1, hblank: 1'b0, vblank: 1'b1};
+        repeat (3) @(posedge clk);
+        drive_read(MMIO_VGA_STATUS_OFFSET, 32'h0000_0005);
+
+        saved_mmio_regs = mmio_regs;
+        drive_write(MMIO_VGA_STATUS_OFFSET, 32'hffff_ffff, MEM_BYTE_EN_WORD);
+        if (mmio_regs !== saved_mmio_regs)
+            $fatal(1, "VGA_STATUS write modified MMIO state");
+
+        drive_write(MMIO_VGA_TEXT_COLOR_OFFSET, 32'h0000_002e, 4'b0001);
+        drive_read(MMIO_VGA_TEXT_COLOR_OFFSET, 32'h0000_002e);
+        drive_write(MMIO_VGA_TEXT_COLOR_OFFSET, 32'hffff_0000, 4'b1100);
+        drive_read(MMIO_VGA_TEXT_COLOR_OFFSET, 32'h0000_002e);
     endtask
 
     task automatic check_hex_registers;
@@ -178,6 +197,7 @@ module tb_mmio_smoke;
     initial begin
         req_Q103H = '0;
         fpga_inputs = '0;
+        vga_status = '0;
         ready_Q103H = 1'b1;
         rst = 1'b1;
 
@@ -191,11 +211,12 @@ module tb_mmio_smoke;
 
         check_hex_registers();
         check_ledr_register();
+        check_vga_registers();
         check_read_only_inputs();
         check_unmapped_access();
         check_ready_hold();
 
-        $display("MMIO TB summary: reset/read/write/mask/partial/read-only/unmapped/ready checks passed");
+        $display("MMIO TB summary: reset/read/write/mask/partial/read-only/VGA/unmapped/ready checks passed");
         $display("RESULT: PASS");
         $finish;
     end

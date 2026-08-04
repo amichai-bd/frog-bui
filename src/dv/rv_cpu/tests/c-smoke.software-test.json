@@ -5,6 +5,8 @@
   "generated_image_manifest": "workdir/build/software_images/c-smoke/c-smoke.image.json",
   "imem_mif": "workdir/build/software_images/c-smoke/c-smoke.imem.mif",
   "dmem_mif": "workdir/build/software_images/c-smoke/c-smoke.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/c-smoke/c-smoke.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/c-smoke/c-smoke.vga_font.mif",
   "pass_signature": {
     "symbol": "frog_smoke_signature",
     "value": "0x46524f47"

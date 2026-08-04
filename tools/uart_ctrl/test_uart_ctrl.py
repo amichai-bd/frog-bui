@@ -194,6 +194,8 @@ class ImageTests(unittest.TestCase):
     def test_generated_manifest_drives_load_image_plan(self) -> None:
         imem = self.write_mif("imem.mif", [(0, 0x11223344)])
         dmem = self.write_mif("dmem.mif", [(0, 0x55667788)])
+        vga_text = self.write_mif("vga_text.mif", [(0, 0x41424344)])
+        vga_font = self.write_mif("vga_font.mif", [(0, 0x18183C3C)])
         manifest = self.root / "image.json"
         manifest.write_text(
             json.dumps(
@@ -203,8 +205,15 @@ class ImageTests(unittest.TestCase):
                     "memory_regions": {
                         "imem": {"base": 0, "size": 0x100},
                         "dmem": {"base": 0x10000000, "size": 0x100},
+                        "vga_text": {"base": 0x20001000, "size": 0x100},
+                        "vga_font": {"base": 0x20002000, "size": 0x100},
                     },
-                    "memory_outputs": {"imem": str(imem), "dmem": str(dmem)},
+                    "memory_outputs": {
+                        "imem": str(imem),
+                        "dmem": str(dmem),
+                        "vga_text": str(vga_text),
+                        "vga_font": str(vga_font),
+                    },
                 }
             ),
             encoding="utf-8",
@@ -220,10 +229,20 @@ class ImageTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(
             [request["opcode"]["name"] for request in result["requests"]],
-            ["halt", "load-image", "load-image", "reset-pc", "resume"],
+            [
+                "halt",
+                "load-image",
+                "load-image",
+                "load-image",
+                "load-image",
+                "reset-pc",
+                "resume",
+            ],
         )
         self.assertEqual(result["requests"][1]["address"], 0)
         self.assertEqual(result["requests"][2]["address"], 0x10000000)
+        self.assertEqual(result["requests"][3]["address"], 0x20001000)
+        self.assertEqual(result["requests"][4]["address"], 0x20002000)
 
     def test_missing_manifest_is_an_operational_image_error(self) -> None:
         stdout = io.StringIO()

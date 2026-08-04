@@ -1,7 +1,7 @@
-# CPU Regression
+# Platform Regression
 
-This directory owns CPU regression-level policy and the checked-in manifest
-contract. `level0.md` defines the fast architectural gate, `level1.md` defines
+This directory owns platform regression-level policy and the checked-in manifest
+contract. `level0.md` defines the fast architectural/component gate, `level1.md` defines
 the broader level0-inclusive suite, and `manifest-format.md` defines the fields
 consumed by `python tools/build/frog_builder.py -regression`.
 

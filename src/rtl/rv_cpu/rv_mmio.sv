@@ -18,6 +18,7 @@ module rv_mmio
     input  logic               ready_Q103H,  // response advance enable
     input  t_mem_word_req      req_Q103H,
     input  t_fpga_inputs       fpga_inputs,
+    input  t_vga_status        vga_status,
 
     output logic [RV_XLEN-1:0] rd_word_Q104H,
     output t_fpga_outputs      fpga_outputs,
@@ -31,10 +32,19 @@ module rv_mmio
     logic [31:0]        reg_offset_Q103H;
     logic [RV_XLEN-1:0] rd_word_Q103H;
     logic [RV_XLEN-1:0] merged_word_Q103H;
+    logic [RV_XLEN-1:0] vga_status_word;
     t_mmio_regs         next_mmio_regs;
+    t_vga_status        vga_status_sync_P1;
+    t_vga_status        vga_status_sync_P2;
 
     // The shaped request carries a word index; the offset table is byte based
     assign reg_offset_Q103H = {req_Q103H.word_idx[29:0], 2'b00};
+    assign vga_status_word = {
+        29'b0,
+        vga_status_sync_P2.vblank,
+        vga_status_sync_P2.hblank,
+        vga_status_sync_P2.visible
+    } & MMIO_VGA_STATUS_RD_MASK;
 
     //----------------------------------------------------------
     // Register read
@@ -53,6 +63,7 @@ module rv_mmio
             MMIO_SW_OFFSET:             rd_word_Q103H = {22'b0, fpga_inputs.sw};
             MMIO_KEY_OFFSET:            rd_word_Q103H = {30'b0, fpga_inputs.key};
             MMIO_VGA_TEXT_COLOR_OFFSET: rd_word_Q103H = mmio_regs.vga_text_color;
+            MMIO_VGA_STATUS_OFFSET:     rd_word_Q103H = vga_status_word;
             MMIO_PS2_CONTROL_OFFSET:    rd_word_Q103H = {31'b0, mmio_regs.ps2_enable};
             default:                    rd_word_Q103H = '0;
         endcase
@@ -109,12 +120,25 @@ module rv_mmio
     // Q103H -> Q104H, so an MMIO read answers on the same stage as a DMEM read
     `DFF_RST_EN(rd_word_Q104H, rd_word_Q103H, clk, ready_Q103H, rst, '0)
 
+    // CDC exception: status bits are observations and pass through two flops
+    // before software can read them in the CPU clock domain.
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            vga_status_sync_P1 <= '0;
+            vga_status_sync_P2 <= '0;
+        end else begin
+            vga_status_sync_P1 <= vga_status;
+            vga_status_sync_P2 <= vga_status_sync_P1;
+        end
+    end
+
     //----------------------------------------------------------
     // Assertions
     //----------------------------------------------------------
 
     `FROG_ASSERT_KNOWN(mmio_rd_word_known, clk, rst, rd_word_Q103H)
     `FROG_ASSERT_KNOWN(mmio_regs_known, clk, rst, mmio_regs)
+    `FROG_ASSERT_KNOWN(mmio_vga_status_known, clk, rst, vga_status_sync_P2)
     `FROG_ASSERT_STABLE_WHEN(mmio_rd_word_stable_when_held, clk, rst,
                              !ready_Q103H, rd_word_Q104H)
 

@@ -2,34 +2,141 @@
 
 ## TLDR
 
-This page is about Module Architecture Specification: VGA. This page define the combined module architecture contract for the VGA text, font, graphics, memory-wrapper, and sync subsystem.
+The VGA subsystem implements a software-writable 80x30 text display at
+640x480. It owns two 4096-byte dual-clock memories, 8x16 glyph lookup, 25 MHz
+raster timing, a frame-stable global color pair, and synchronized status.
 
-Use this page before implementing or reviewing the related RTL module or subsystem. The main thing to notice is the contract shape: purpose, interface, expected behavior, state, assertions, package dependencies, DV hooks, and known deferrals.
+## Scope And Ownership
 
+`rv_vga_subsystem` is instantiated by `rv_memory_subsystem`. The CPU/debug
+domain uses `clk`; raster generation uses `clk_25MHz`. The subsystem owns
+storage and scanout, but not the later DE10-Lite PLL/top-level pin binding,
+application display library, or hardware acceptance.
 
-Purpose: define the combined module architecture contract for the VGA text,
-font, graphics, memory-wrapper, and sync subsystem.
+The source-of-truth addresses and dimensions are in `cfg/memory_map.yaml` and
+mirrored for RTL in `rv_pkg.sv`:
 
-## Purpose
+| Contract | Value |
+| --- | --- |
+| Text memory | `FROG_VGA_TEXT_BASE_ADDR`, 4096 bytes |
+| Font memory | `FROG_VGA_FONT_BASE_ADDR`, 4096 bytes |
+| Visible text | 80 columns x 30 rows, one byte per cell |
+| Font layout | 256 character codes x 16 rows, one 8-pixel byte per row |
+| Visible raster | 640 x 480 pixels |
+| Total raster | 800 x 525 clocks |
+| Pixel clock | 25 MHz |
+| Sync polarity | Horizontal and vertical sync active low |
 
-The VGA subsystem owns visible display timing and pixel generation. CPU/debug
-access to text and font memory is part of the memory map, but scanout behavior,
-pixel-clock timing, and VGA output records are owned here.
+Text bytes are direct glyph indices. There is no per-cell attribute byte;
+`VGA_TEXT_COLOR` supplies one global foreground/background pair.
+
+## Raster Timing
+
+`rv_vga_sync_gen` increments horizontal position `0..799`, then vertical
+position `0..524`. The timing intervals are:
+
+| Axis | Visible | Front porch | Sync | Back porch |
+| --- | --- | --- | --- | --- |
+| Horizontal | 0-639 | 640-655 | 656-751 | 752-799 |
+| Vertical | 0-479 | 480-489 | 490-491 | 492-524 |
+
+`visible` is true only in the 640x480 rectangle. `hblank` and `vblank` report
+their respective non-visible intervals. RGB is forced to zero outside
+`visible`; sync continues through blanking.
+
+## Pixel Pipeline
+
+The memories have synchronous pixel-domain read ports, so the graphics engine
+uses a two-read pipeline:
+
+1. Convert the visible coordinate to `cell = (y >> 4) * 80 + (x >> 3)` and
+   request one text byte.
+2. Combine that character with `glyph_row = y[3:0]` and request font byte
+   `character * 16 + glyph_row`.
+3. Select bit `7 - x[2:0]` from the returned font row, then select the global
+   foreground or background color.
+
+Coordinates, visibility, and sync are delayed with the memory requests so the
+emitted pixel and timing signals describe the same raster position.
+
+## Color Contract
+
+`VGA_TEXT_COLOR[7:4]` is the foreground IRGB index and bits `[3:0]` are the
+background IRGB index. Reset is `0xf4` (bright white on dark red). IRGB is
+expanded to the DE10-Lite 4-bit-per-channel record as follows:
+
+- the intensity bit selects the active level (`0xf` bright, `0xa` normal);
+- each R/G/B bit selects either the active level or zero;
+- an inactive channel uses `0x5` only when intensity is set, preserving a dim
+  gray contribution for the bright palette.
+
+The CPU-domain color register passes through two pixel-domain sampling flops.
+The sampled pair becomes active only when the raster wraps to `(0,0)`, so one
+frame cannot contain two color configurations. This is the documented
+multi-bit stable-register CDC exception; software may write asynchronously,
+and a new value may take up to one frame plus synchronization latency to show.
+
+## Memory And CDC Contract
+
+`rv_vga_text_ram` and `rv_vga_font_ram` each expose:
+
+- a CPU-domain 32-bit word port with four byte write enables and registered
+  Q104H read data; and
+- a pixel-domain byte read port.
+
+The shared byte array is a deliberate dual-clock RAM-inference exception to
+the ordinary flop macro rule. CPU/debug accesses must remain aligned and within
+the selected 4096-byte region. Concurrent read/write to the same byte across
+clock domains is intentionally device-dependent; software must update content
+without assuming a deterministic same-edge collision result. Stable stored
+bytes are visible to scanout without an additional coherency protocol.
+
+`t_vga_status` originates in the pixel domain. `rv_mmio` synchronizes all three
+level bits through two CPU-domain stages before exposing `VGA_STATUS`; no pulse
+is crossed.
 
 ## Module Contracts
 
 | Module | Interface | Expected Behavior | Flops And State | Assertions | Package Dependencies | DV Hooks | Known Deferrals |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `rv_vga_subsystem` | CPU/debug text/font memory ports, `clk`, `clk_25MHz`, `rst`, color input, and `t_vga_outputs`/`t_vga_status`. | Integrates text/font memory wrappers with graphics engine and sync generation. | CPU-domain response flops use macros; pixel-domain state documents CDC/reset exceptions. | Region select known, VGA outputs known after reset, CDC boundary documented. | `FROG_VGA_*`, `t_debug_mem_req`, `t_debug_mem_resp`, `t_vga_color`, `t_vga_outputs`, `t_vga_status`. | Software-driven display tests and rendered-frame checks. | Issue #24. |
-| `rv_graphics_engine` | Pixel clock/reset, text/font read ports, color input, VGA/status outputs. | Converts text/font rows into visible pixels and reports blanking/visible status. | Pixel counters/pipeline flops use macros unless sync helper owns them. | Text/font addresses in range, visible/status known. | `FROG_VGA_TEXT_COLS`, `FROG_VGA_TEXT_ROWS`, `t_vga_color`, `t_vga_outputs`, `t_vga_status`. | Frame/image post-processing checks. | Issue #24. |
-| `rv_vga_sync_gen` | Pixel clock/reset to sync, blanking, and coordinate counters. | Generates 640x480-style timing according to parameters. | Counters use `DFF_RST_VAL`/`DFF_RST_EN`. | Counter ranges and sync polarity known. | No package dependency required unless timing moves to package later. | Timing component tests. | Issue #24. |
-| `rv_vga_text_mem_wrap` | CPU/debug text memory ports plus VGA text read port. | Arbitrates CPU/debug writes and VGA read access to text memory. | RAM inference/direct `always_ff` exception allowed if documented; response flops use macros. | Address range, byte enable, and stable response checks. | `t_debug_mem_req`, `t_debug_mem_resp`. | Text-memory load/readback tests. | Issue #24. |
-| `rv_vga_text_ram` | CPU and VGA RAM ports. | Stores text characters/attributes for scanout. | Memory inference exception allowed and must be documented. | Address range and write-enable checks. | None beyond widths unless package types are added later. | RAM component tests. | Issue #24. |
-| `rv_vga_font_mem_wrap` | CPU/debug font memory ports plus VGA font read port. | Wraps font memory for CPU/debug updates and pixel readout. | RAM inference/direct `always_ff` exception allowed if documented; response flops use macros. | Address range, byte enable, and stable response checks. | `t_debug_mem_req`, `t_debug_mem_resp`. | Font-memory load/readback tests. | Issue #24. |
-| `rv_vga_font_ram` | CPU and VGA RAM ports. | Stores glyph rows for scanout. | Memory inference exception allowed and must be documented. | Address range and write-enable checks. | None beyond widths unless package types are added later. | RAM component tests. | Issue #24. |
+| `rv_vga_subsystem` | `clk`, `clk_25MHz`, synchronous `rst`, `ready_Q103H`, text/font `t_mem_word_req`, 8-bit color; Q104H text/font words, `t_vga_outputs`, `t_vga_status`. | Integrates both memories, sync generation, and the graphics pipeline without adding response latency. | No independent state; child modules own all state. | Status known after reset. | VGA constants plus memory, output, and status records from `rv_pkg`. | Top-level DUT in `tb_vga_smoke`; outputs are visible to later board tests. | Board clock/top wiring #31/#32. |
+| `rv_graphics_engine` | Pixel clock/reset; coordinates, raw sync/status, synchronous text/font bytes, CPU-domain color; byte addresses plus aligned VGA/status outputs. | Runs the two-read pipeline, maps the selected font bit to IRGB-expanded RGB, blanks RGB outside visibility, and applies color only at frame start. | `glyph_col_P1/P2`, `glyph_row_P1`, `sync_outputs_P1/P2`, and `sync_status_P1/P2` reset to zero/idle through `DFF_RST_VAL`. `color_sync_P1/P2` and `active_color` reset to `0xf4`; `next_active_color` is the documented next-state term. | Text/font addresses in range and outputs known. | Grid/glyph/memory constants, reset color, `t_vga_color`, `t_vga_outputs`, `t_vga_status`, and `vga_color_from_index`. | Foreground/background pixel checks and blanking/timing observation. | Display library/demo #25/#26. |
+| `rv_vga_sync_gen` | Pixel clock and synchronous reset; coordinates, raw VGA sync record, and status record. | Counts `0..799` by `0..524`, generates active-low sync, and derives visible/hblank/vblank combinationally. | `pixel_x`/`pixel_y` reset to zero with `DFF_RST_VAL`; `next_pixel_x`/`next_pixel_y` wrap at the declared totals. No enable or flush. | Counters in range and outputs known. | Horizontal/vertical timing constants plus VGA records from `rv_pkg`. | HS/VS boundary checks and internal coordinate wait hook in `tb_vga_smoke`. | PLL source #32. |
+| `rv_vga_text_mem_wrap` | Both clocks/reset, Q103H ready and `t_mem_word_req`, pixel byte address; Q104H word and character byte. | Truncates the region-local word index to the 1024-word RAM and directly connects its response/pixel ports. | No independent state. | Request record known. | VGA index widths, `t_mem_word_req`, and `RV_XLEN`. | Full/partial/top-word text accesses in `tb_vga_smoke`. | None. |
+| `rv_vga_text_ram` | CPU word read/write port with four lanes and ready; pixel byte read port on `clk_25MHz`. | Stores 4096 bytes, applies CPU byte writes, advances the Q104H read only with ready, and performs synchronous pixel reads. | Byte array initializes to zero. Direct clocked memory processes are the dual-clock inference exception. CPU/pixel outputs reset to zero; Q104H holds while ready is low. | CPU word and pixel byte addresses in range; a write has at least one lane. | VGA text size/index constants, `RV_XLEN`, and byte-enable constants. | Initial/read/write/partial/top-word checks plus pixel character lookup. | FPGA MIF binding/reload #33. |
+| `rv_vga_font_mem_wrap` | Both clocks/reset, Q103H ready and `t_mem_word_req`, pixel byte address; Q104H word and font-row byte. | Truncates the region-local word index to the 1024-word RAM and directly connects its response/pixel ports. | No independent state. | Request record known. | VGA index widths, `t_mem_word_req`, and `RV_XLEN`. | Full/top-word font accesses and glyph lookup in `tb_vga_smoke`. | None. |
+| `rv_vga_font_ram` | CPU word read/write port with four lanes and ready; pixel byte read port on `clk_25MHz`. | Stores 4096 bytes, applies CPU byte writes, advances the Q104H read only with ready, and performs synchronous glyph-row reads. | Byte array initializes to zero. Direct clocked memory processes are the dual-clock inference exception. CPU/pixel outputs reset to zero; Q104H holds while ready is low. | CPU word and pixel byte addresses in range; a write has at least one lane. | VGA font size/index constants, `RV_XLEN`, and byte-enable constants. | Initial/read/write/top-word checks plus one set/clear glyph-row lookup. | FPGA MIF binding/reload #33. |
 
-## Clock And Reset Policy
+## MMIO Status
 
-CPU/debug access uses `clk`; scanout uses `clk_25MHz`. Any crossing between
-domains must be named in this MAS before implementation and either use a
-documented dual-port RAM primitive/inference pattern or explicit synchronizer.
+At `MMIO_VGA_STATUS_OFFSET`, reserved bits read zero and writes are ignored:
+
+| Bit | Meaning |
+| --- | --- |
+| 0 | Visible pixel interval |
+| 1 | Horizontal blank interval |
+| 2 | Vertical blank interval |
+
+`VGA_TEXT_COLOR` is independently verified as an 8-bit masked RW register.
+
+## DV And Builder Hooks
+
+Builder action `-vga_smoke` compiles `tb_vga_smoke.sv` and must prove:
+
+- full-word and partial-byte text/font writes read back correctly;
+- one set glyph pixel uses foreground and one clear glyph pixel uses
+  background;
+- horizontal and vertical sync transition at their specified intervals; and
+- raster status reaches the CPU-domain MMIO register after synchronization.
+
+The level-0 regression includes `vga-display-smoke`. FPGA synthesis/full
+compile, MIF reload, programming, and board measurements remain builder-owned
+self-hosted actions.
+
+## Known Deferrals
+
+- #25: software display library.
+- #26: display demo.
+- #31/#32: DE10-Lite top-level and 25 MHz PLL integration.
+- #33: FPGA synthesis/full-compile/MIF-reload/program/statistics flows.
+- #47: physical VGA acceptance and demonstration evidence.
