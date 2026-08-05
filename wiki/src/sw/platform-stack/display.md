@@ -20,12 +20,13 @@ software even though the header helpers return integer addresses.
 
 ## Initial Assets
 
-`frog_font_cp437` is a 4096-byte, CP437-indexed asset placed in `.vga_font`.
-Printable ASCII entries have deterministic glyphs and unspecified control or
-extended entries are blank. `frog_vga_text_seed.c` places one zero word in
-`.vga_text`; the generated MIF fills the remainder with zero. This guarantees
-that every selector using the standard linker/source manifest emits both VGA
-artifacts.
+`frog_font_cp437_words` is a complete 4096-byte, CP437-indexed asset placed in
+`.vga_font`. All 256 glyphs are defined. The C table packs four consecutive
+glyph-row bytes into each little-endian `uint32_t`; the extracted section still
+follows the byte-addressed layout above. `frog_vga_text_seed.c` places one zero
+word in `.vga_text`; the generated MIF fills the remainder with zero. This
+guarantees that every selector using the standard linker/source manifest emits
+both VGA artifacts.
 
 The checked-in C assets are source. Generated VGA BIN/MIF files and image
 manifests belong below `workdir/` and must not be committed.

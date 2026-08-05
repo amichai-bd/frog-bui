@@ -280,17 +280,61 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("frog_vga_text_color_write", mmio_source)
         self.assertIn("frog_vga_status_read", mmio_source)
 
-    def test_vga_font_seeds_every_non_space_printable_ascii_codepoint(self):
+    def test_vga_font_defines_complete_cp437_table_and_matching_drawings(self):
         font_source = (
             frog_builder.REPO_ROOT / "src" / "sw" / "assets" / "frog_font_cp437.c"
         ).read_text(encoding="utf-8")
-        seeded_codes = {
-            int(match, 16)
-            for match in re.findall(r"FROG_GLYPH_5X7\(0x([0-9a-fA-F]{2})", font_source)
-        }
+        glyph_matches = list(
+            re.finditer(r"^\s*// 0x([0-9a-fA-F]{2})(?:\s|$)", font_source, re.MULTILINE)
+        )
 
-        self.assertEqual(seeded_codes, set(range(0x21, 0x7F)))
-        self.assertIn("frog_font_cp437[FROG_VGA_FONT_BYTES]", font_source)
+        self.assertEqual(
+            [int(match.group(1), 16) for match in glyph_matches], list(range(256))
+        )
+        self.assertIn(
+            "frog_font_cp437_words[FROG_VGA_FONT_WORDS]", font_source
+        )
+
+        for glyph_index, match in enumerate(glyph_matches):
+            block_end = (
+                glyph_matches[glyph_index + 1].start()
+                if glyph_index + 1 < len(glyph_matches)
+                else font_source.index("};", match.end())
+            )
+            glyph_block = font_source[match.end():block_end]
+            packed_words = [
+                int(word, 16)
+                for word in re.findall(
+                    r"^\s*0x([0-9a-fA-F]{8})u,?", glyph_block, re.MULTILINE
+                )
+            ]
+            row_comments = re.findall(
+                r"// ([0-9]{2}): ([.#]{8})", glyph_block
+            )
+
+            self.assertEqual(len(packed_words), 4, f"glyph 0x{glyph_index:02X}")
+            self.assertEqual(
+                [int(row) for row, _ in row_comments],
+                list(range(16)),
+                f"glyph 0x{glyph_index:02X}",
+            )
+
+            packed_rows = [
+                (word >> (byte_index * 8)) & 0xFF
+                for word in packed_words
+                for byte_index in range(4)
+            ]
+            drawn_rows = [drawing for _, drawing in row_comments]
+            expected_drawings = [
+                "".join(
+                    "#" if row_byte & (1 << bit_index) else "."
+                    for bit_index in range(7, -1, -1)
+                )
+                for row_byte in packed_rows
+            ]
+            self.assertEqual(
+                drawn_rows, expected_drawings, f"glyph 0x{glyph_index:02X}"
+            )
 
     def test_timeout_diagnostic_uses_configured_timeout(self):
         configured_timeout = 17

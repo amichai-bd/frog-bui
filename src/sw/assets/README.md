@@ -3,8 +3,9 @@
 Ownership: Software image assets such as fonts and display seeds.
 
 - `frog_font_cp437.c` provides a deterministic 4096-byte, CP437-indexed 8x16
-  font image in `.vga_font`. Printable ASCII characters are seeded; unlisted
-  codepoints are blank.
+  font image in `.vga_font`. All 256 codepoints are defined. Four consecutive
+  glyph rows are packed into each little-endian `uint32_t`, and the source
+  comments draw every 8-pixel row beside its packed word.
 - `frog_vga_text_seed.c` guarantees that `.vga_text` exists so every software
   image emits a deterministic VGA text MIF.
 
