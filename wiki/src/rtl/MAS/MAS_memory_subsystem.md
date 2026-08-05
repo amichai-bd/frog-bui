@@ -59,7 +59,7 @@ that address determines which memory-map region receives the request. The
 following diagram shows the three representative paths implemented today.
 
 ```mermaid
-flowchart LR
+flowchart TD
     A["LOAD / STORE request"]
     B["rv_exe<br/>Calculate effective address"]
     C["rv_ma<br/>Build and forward the memory request"]
@@ -67,7 +67,7 @@ flowchart LR
     A --> B --> C
 
     subgraph MEM["rv_memory_subsystem"]
-        D["rv_ls<br/>Derive target word index, position write data,<br/>and generate byte-enable signals"]
+        D["rv_ls<br/>Derive target word index,<br/>position write data,<br/>and generate byte-enable signals"]
 
         E["rv_dmem_ram"]
         F["rv_mmio"]
@@ -75,7 +75,7 @@ flowchart LR
 
         D -->|"DMEM LOAD request"| E
         D -->|"DMEM STORE request"| E
-        E -->|"32-bit read word"| D
+        E -->|"32-bit LOAD read word"| D
         D -->|"MMIO address"| F
         F -->|"LED MMIO address"| G
     end
