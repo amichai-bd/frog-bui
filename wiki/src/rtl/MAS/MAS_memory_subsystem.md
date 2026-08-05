@@ -60,46 +60,39 @@ following diagram shows the three representative paths implemented today.
 
 ```mermaid
 flowchart LR
-    EXE["rv_exe<br/>Effective address = rs1 + immediate<br/>Store data = forwarded rs2"]
-    MA["rv_ma<br/>Memory command, byte address,<br/>access width, and signedness"]
+    A["LOAD / STORE request"]
+    B["rv_exe<br/>Calculate effective address"]
+    C["rv_ma<br/>Build and forward the memory request"]
+
+    A --> B --> C
 
     subgraph MEM["rv_memory_subsystem"]
-        LS["rv_ls<br/>Derive the target word index,<br/>position store data in the addressed byte lanes,<br/>and generate byte-enable signals"]
-        DMEM["rv_dmem_ram<br/>DMEM storage"]
-        MMIO["rv_mmio<br/>MMIO register-offset decoding"]
-        LEDREG["LED MMIO register"]
+        D["rv_ls<br/>Derive target word index, position write data,<br/>and generate byte-enable signals"]
+
+        E["rv_dmem_ram"]
+        F["rv_mmio"]
+        G["LED MMIO register"]
+
+        D -->|"DMEM LOAD request"| E
+        D -->|"DMEM STORE request"| E
+        E -->|"32-bit read word"| D
+        D -->|"MMIO address"| F
+        F -->|"LED MMIO address"| G
     end
 
-    WB["rv_wb<br/>Write the formatted LOAD result to rd"]
-    LEDOUT["fpga_outputs.ledr[9:0]"]
-    LEDCHANGE["FPGA-facing LED output changes"]
+    C --> D
 
-    EXE --> MA
-    MA -->|"Q103H memory request"| LS
-
-    LS -->|"DMEM STORE:<br/>word index, positioned write data,<br/>and byte enables"| DMEM
-    LS -->|"DMEM LOAD request"| DMEM
-    DMEM -->|"Q104H complete 32-bit read word"| LS
-    LS -->|"Extracted and sign- or zero-extended LOAD result"| WB
-
-    LS -->|"MMIO STORE:<br/>local word index, positioned write data,<br/>and byte enables"| MMIO
-    MMIO -->|"Clocked and masked register update"| LEDREG
-    LEDREG -->|"Low 10 bits continuously drive"| LEDOUT
-    LEDOUT --> LEDCHANGE
+    D -->|"Formatted LOAD data"| H["LOAD data<br/>rv_wb writes rd"]
+    G --> J["FPGA-facing LED output changes"]
 ```
 
 The diagram separates two responsibilities that are easy to confuse.
 `rv_memory_subsystem` is the top-level integration shell: it selects the CPU or
 permitted debug request and connects the shared load/store path to the memory
-implementations. Its `u_rv_ls` instance performs the region decode, derives the
-region-local word index from the byte address, positions store data in the
-addressed byte lanes, generates the corresponding byte enables, and fans the
-shaped request out to DMEM, MMIO, IMEM, or the VGA windows. On a LOAD, the
-selected implementation returns a complete 32-bit word to `rv_ls`; `rv_ls`
-then extracts the requested byte, halfword, or word and applies the required
-sign or zero extension before the formatted result continues to `rv_wb`.
-`rv_mmio` is downstream of the region routing and decodes individual register
-offsets only after the request has been identified as MMIO.
+implementations. Its `u_rv_ls` instance performs the actual region decode and
+fans one shaped request out to DMEM, MMIO, IMEM, or the VGA windows. `rv_mmio`
+is downstream of that region routing and decodes individual register offsets
+only after the request has been identified as MMIO.
 
 ### Module Roles
 
@@ -108,8 +101,8 @@ offsets only after the request has been identified as MMIO.
 | `rv_exe` | Adds `rs1` and the decoded immediate to form the effective address. It also carries the forwarded `rs2` value used as store data into Q103H. |
 | `rv_ma` | Builds the Q103H `t_core2mem_req`: `cmd`, byte address, store data, width-relative byte enables, and load signedness. It also stages the request into Q104H for the retire record. |
 | `rv_memory_subsystem` | Selects the core request or a permitted halted-debug request and integrates `rv_ls`, the RAMs, and `rv_mmio`. It returns the selected Q104H response to the CPU. |
-| `rv_ls` | Uses `mem_region_from_addr` to select one region, derives the target word index from the byte address, positions store data in the addressed byte lanes, generates byte enables, selects the Q104H read word, and extracts and sign- or zero-extends load data. |
-| `rv_dmem_ram` | Owns DMEM storage. On the active clock edge it updates only the Q103H byte lanes enabled by a store, and it registers a complete 32-bit read word for a Q104H load response. |
+| `rv_ls` | Uses `mem_region_from_addr` to select one region, converts the request into a region-local `t_mem_word_req`, positions store byte lanes, selects the Q104H read word, and extracts/sign-extends load data. |
+| `rv_dmem_ram` | Owns DMEM storage. It applies the Q103H lane write enables for stores and registers a read word for Q104H loads. |
 | `rv_mmio` | Decodes offsets within the MMIO aperture, merges partial writes, owns `t_mmio_regs`, and mirrors register state to the FPGA outputs. |
 | LED register | A write to `MMIO_LEDR_OFFSET` updates `mmio_regs.ledr`; its low ten bits continuously drive `fpga_outputs.ledr`. |
 | `rv_wb` | Selects `dmem_rd_data_Q104H` for `WB_SEL_MEM`, writes a completed LOAD value to `rd`, and publishes the committed memory effect. A STORE publishes its memory effect but does not write `rd`. |
@@ -123,10 +116,9 @@ offsets only after the request has been identified as MMIO.
 3. `rv_memory_subsystem` passes the active core request to `rv_ls`. `rv_ls`
    recognizes the DMEM address, creates `dmem_req_Q103H`, and leaves the other
    region requests inactive.
-4. `rv_dmem_ram` returns the complete addressed 32-bit word in Q104H. The
-   response returns through `rv_ls`, which selects that word, extracts the
-   requested byte, halfword, or word, and applies the requested sign or zero
-   extension.
+4. `rv_dmem_ram` registers the addressed word for Q104H. `rv_ls` selects that
+   word, extracts the addressed byte or halfword when required, and applies the
+   requested sign or zero extension.
 5. The subsystem returns the result as `dmem_rd_data_Q104H`. `rv_wb` selects it
    for `WB_SEL_MEM` and writes it to `rd` when the instruction commits.
 
@@ -135,13 +127,11 @@ offsets only after the request has been identified as MMIO.
 1. `rv_exe` calculates the effective address and forwards the `rs2` store value
    as `dmem_wr_data_Q103H`.
 2. `rv_ma` creates a `MEM_CMD_WRITE` request with the decoded access width.
-3. `rv_ls` recognizes the DMEM address, derives the target word index, shifts
-   the width-relative byte enable according to `address[1:0]`, positions the
-   write data in the addressed byte lanes, and sends only `dmem_req_Q103H` to
-   `rv_dmem_ram`.
-4. On the active clock edge, `rv_dmem_ram` updates only the enabled byte lanes.
-   It does not send a STORE result outward. The instruction later commits a
-   memory-write effect through `rv_wb`; it does not write a destination
+3. `rv_ls` recognizes the DMEM address, shifts the width-relative byte enable
+   according to `address[1:0]`, positions the write data, and asserts only
+   `dmem_req_Q103H`.
+4. `rv_dmem_ram` updates the enabled byte lanes. The instruction later commits
+   a memory-write effect through `rv_wb`; it does not write a destination
    register.
 
 ### STORE To The FPGA LED Register
@@ -150,17 +140,13 @@ offsets only after the request has been identified as MMIO.
    The difference is its effective address: the LED address lies in the MMIO
    aperture at `FROG_MMIO_BASE_ADDR + MMIO_LEDR_OFFSET`. The offset identifies
    the register within MMIO; by itself it is not the complete effective address.
-2. `rv_ls` recognizes the MMIO region, derives the local word index, positions
-   the write data, and generates the byte enables in `mmio_req_Q103H` rather
-   than asserting `dmem_req_Q103H`.
+2. `rv_ls` recognizes the MMIO region and asserts `mmio_req_Q103H` rather than
+   `dmem_req_Q103H`.
 3. `rv_mmio` converts the region-local word index back to a byte offset. When
    that offset is `MMIO_LEDR_OFFSET`, it merges the enabled lanes into
-   `mmio_regs.ledr` on the active clock edge and applies the `0x0000_03ff` LED
-   write mask.
+   `mmio_regs.ledr`.
 4. `fpga_outputs.ledr` continuously reflects `mmio_regs.ledr[9:0]`, so the
-   FPGA-facing LED output changes after the register update. This contract does
-   not by itself claim a connection to the physical DE10-Lite LED pins. The
-   MMIO request does not reach `rv_dmem_ram`, so no DMEM write occurs.
+   FPGA-facing LED output changes after the register update. No RAM write occurs.
 
 ### Memory-Map Sources
 
