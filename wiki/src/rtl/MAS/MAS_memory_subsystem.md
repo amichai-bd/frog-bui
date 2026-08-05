@@ -51,6 +51,137 @@ MMIO only see region-local word requests (`t_mem_word_req`). There is no
 separate `rv_dmem_wrap` module; wrap behavior is folded into `rv_ls` plus
 `rv_dmem_ram`.
 
+## CPU Memory-Access And MMIO Routing
+
+A CPU LOAD or STORE does not select RAM or an FPGA peripheral by instruction
+type alone. `rv_exe` calculates the effective byte address from `rs1 + imm`, and
+that address determines which memory-map region receives the request. The
+following diagram shows the three representative paths implemented today.
+
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 100, "rankSpacing": 80, "curve": "basis", "subGraphTitleMargin": {"bottom": 30}}}}%%
+flowchart TD
+    A["LOAD / STORE request"]
+    B["rv_exe<br/>Calculate effective address"]
+    C["rv_ma<br/>Build and forward the memory request"]
+
+    A --> B --> C
+
+    subgraph MEM[" "]
+        ENTRY["rv_memory_subsystem"]
+        D["rv_ls<br/>Derive target word index,<br/>position write data,<br/>and generate byte-enable signals"]
+
+        E["rv_dmem_ram"]
+        F["rv_mmio"]
+        G["LED MMIO register"]
+        LOAD_PATH["DMEM LOAD request"]
+        STORE_PATH["DMEM STORE request"]
+        RETURN_PATH["32-bit LOAD read word"]
+        MMIO_PATH["MMIO address"]
+        LED_PATH["LED MMIO address"]
+
+        D --- LOAD_PATH --> E
+        D --- STORE_PATH --> E
+        E --- RETURN_PATH --> D
+        D --- MMIO_PATH --> F
+        F --- LED_PATH --> G
+    end
+
+    C --- ENTRY --> D
+
+    WB_PATH["Formatted LOAD data"]
+    D --- WB_PATH --> H["LOAD data<br/>rv_wb writes rd"]
+    G --> J["FPGA-facing LED output changes"]
+
+    style ENTRY fill:none,stroke:none
+    style LOAD_PATH fill:none,stroke:none
+    style STORE_PATH fill:none,stroke:none
+    style RETURN_PATH fill:none,stroke:none
+    style MMIO_PATH fill:none,stroke:none
+    style LED_PATH fill:none,stroke:none
+    style WB_PATH fill:none,stroke:none
+```
+
+The diagram separates two responsibilities that are easy to confuse.
+`rv_memory_subsystem` is the top-level integration shell: it selects the CPU or
+permitted debug request and connects the shared load/store path to the memory
+implementations. Its `u_rv_ls` instance performs the actual region decode and
+fans one shaped request out to DMEM, MMIO, IMEM, or the VGA windows. `rv_mmio`
+is downstream of that region routing and decodes individual register offsets
+only after the request has been identified as MMIO.
+
+### Module Roles
+
+| Module or endpoint | Role in an access |
+| --- | --- |
+| `rv_exe` | Adds `rs1` and the decoded immediate to form the effective address. It also carries the forwarded `rs2` value used as store data into Q103H. |
+| `rv_ma` | Builds the Q103H `t_core2mem_req`: `cmd`, byte address, store data, width-relative byte enables, and load signedness. It also stages the request into Q104H for the retire record. |
+| `rv_memory_subsystem` | Selects the core request or a permitted halted-debug request and integrates `rv_ls`, the RAMs, and `rv_mmio`. It returns the selected Q104H response to the CPU. |
+| `rv_ls` | Uses `mem_region_from_addr` to select one region, converts the request into a region-local `t_mem_word_req`, positions store byte lanes, selects the Q104H read word, and extracts/sign-extends load data. |
+| `rv_dmem_ram` | Owns DMEM storage. It applies the Q103H lane write enables for stores and registers a read word for Q104H loads. |
+| `rv_mmio` | Decodes offsets within the MMIO aperture, merges partial writes, owns `t_mmio_regs`, and mirrors register state to the FPGA outputs. |
+| LED register | A write to `MMIO_LEDR_OFFSET` updates `mmio_regs.ledr`; its low ten bits continuously drive `fpga_outputs.ledr`. |
+| `rv_wb` | Selects `dmem_rd_data_Q104H` for `WB_SEL_MEM`, writes a completed LOAD value to `rd`, and publishes the committed memory effect. A STORE publishes its memory effect but does not write `rd`. |
+
+### LOAD From DMEM
+
+1. `rv_exe` calculates the effective address and registers it as
+   `alu_out_Q103H`.
+2. `rv_ma` creates a `MEM_CMD_READ` request using the decoded access width and
+   signedness.
+3. `rv_memory_subsystem` passes the active core request to `rv_ls`. `rv_ls`
+   recognizes the DMEM address, creates `dmem_req_Q103H`, and leaves the other
+   region requests inactive.
+4. `rv_dmem_ram` registers the addressed word for Q104H. `rv_ls` selects that
+   word, extracts the addressed byte or halfword when required, and applies the
+   requested sign or zero extension.
+5. The subsystem returns the result as `dmem_rd_data_Q104H`. `rv_wb` selects it
+   for `WB_SEL_MEM` and writes it to `rd` when the instruction commits.
+
+### STORE To DMEM
+
+1. `rv_exe` calculates the effective address and forwards the `rs2` store value
+   as `dmem_wr_data_Q103H`.
+2. `rv_ma` creates a `MEM_CMD_WRITE` request with the decoded access width.
+3. `rv_ls` recognizes the DMEM address, shifts the width-relative byte enable
+   according to `address[1:0]`, positions the write data, and asserts only
+   `dmem_req_Q103H`.
+4. `rv_dmem_ram` updates the enabled byte lanes. The instruction later commits
+   a memory-write effect through `rv_wb`; it does not write a destination
+   register.
+
+### STORE To The FPGA LED Register
+
+1. `rv_exe` and `rv_ma` prepare the same kind of STORE request used for DMEM.
+   The difference is its effective address: the LED address lies in the MMIO
+   aperture at `FROG_MMIO_BASE_ADDR + MMIO_LEDR_OFFSET`. The offset identifies
+   the register within MMIO; by itself it is not the complete effective address.
+2. `rv_ls` recognizes the MMIO region and asserts `mmio_req_Q103H` rather than
+   `dmem_req_Q103H`.
+3. `rv_mmio` converts the region-local word index back to a byte offset. When
+   that offset is `MMIO_LEDR_OFFSET`, it merges the enabled lanes into
+   `mmio_regs.ledr`.
+4. `fpga_outputs.ledr` continuously reflects `mmio_regs.ledr[9:0]`, so the
+   FPGA-facing LED output changes after the register update. No RAM write occurs.
+
+### Memory-Map Sources
+
+The region-map seed is
+[`cfg/memory_map.yaml`](https://github.com/amichai-bd/frog-bui/blob/main/cfg/memory_map.yaml).
+The [system architecture](../../../project/system-architecture.md) names the
+region ownership. The RTL mirror, region decoder, and MMIO offsets live in
+[`rv_pkg.sv`](https://github.com/amichai-bd/frog-bui/blob/main/src/rtl/rv_cpu/rv_pkg.sv),
+and software consumes the matching definitions through
+[`memory_map.h`](https://github.com/amichai-bd/frog-bui/blob/main/src/sw/include/frog/memory_map.h).
+The directed memory smoke configuration records the applicable DV boundary in
+[`memory-subsystem.dv.json`](https://github.com/amichai-bd/frog-bui/blob/main/src/dv/rv_cpu/smoke/memory-subsystem.dv.json).
+
+At the time of this specification, DMEM begins at `0x1000_0000`, MMIO begins at
+`0x2000_0000`, and the LED register offset is `0x38`, giving LED address
+`0x2000_0038`. These values are explanatory, not a second source of truth. Any
+concrete address in documentation must remain aligned with configuration, RTL,
+the software header, architecture documentation, and DV expectations.
+
 ## Module Contracts
 
 | Module | Interface | Expected Behavior | Flops And State | Assertions | Package Dependencies | DV Hooks | Known Deferrals |
