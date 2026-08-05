@@ -28,36 +28,46 @@ static uint8_t frog_fpga_demo_hex_character(uint32_t value)
                      (uint32_t)'A' + value - 10u);
 }
 
-int main(void)
+static void frog_fpga_demo_initialize(void)
 {
-    uint32_t keys;
-    uint32_t switches;
-
     frog_vga_text_clear();
     frog_vga_text_color_write(0x0fu, 0x04u);
     (void)frog_vga_text_write_string(0u, 0u, "FROG FPGA DEMO");
     (void)frog_vga_text_write_string(2u, 0u, "SW=000 KEY=0");
     frog_demo_signature = FROG_FPGA_DEMO_READY;
+}
+
+static void frog_fpga_demo_step(void)
+{
+    uint32_t keys;
+    uint32_t switches;
+
+    switches = frog_switches_read();
+    keys = frog_keys_read();
+    frog_ledr_write(switches);
+    frog_hex_write(0u, frog_fpga_demo_segments(switches));
+    frog_hex_write(1u, frog_fpga_demo_segments(switches >> 4));
+    frog_hex_write(2u, frog_fpga_demo_segments(switches >> 8));
+    frog_hex_write(5u, frog_fpga_demo_segments(keys));
+    (void)frog_vga_text_write(
+        2u, 3u, frog_fpga_demo_hex_character(switches >> 8)
+    );
+    (void)frog_vga_text_write(
+        2u, 4u, frog_fpga_demo_hex_character(switches >> 4)
+    );
+    (void)frog_vga_text_write(
+        2u, 5u, frog_fpga_demo_hex_character(switches)
+    );
+    (void)frog_vga_text_write(
+        2u, 11u, frog_fpga_demo_hex_character(keys)
+    );
+}
+
+int main(void)
+{
+    frog_fpga_demo_initialize();
 
     for (;;) {
-        switches = frog_switches_read();
-        keys = frog_keys_read();
-        frog_ledr_write(switches);
-        frog_hex_write(0u, frog_fpga_demo_segments(switches));
-        frog_hex_write(1u, frog_fpga_demo_segments(switches >> 4));
-        frog_hex_write(2u, frog_fpga_demo_segments(switches >> 8));
-        frog_hex_write(5u, frog_fpga_demo_segments(keys));
-        (void)frog_vga_text_write(
-            2u, 3u, frog_fpga_demo_hex_character(switches >> 8)
-        );
-        (void)frog_vga_text_write(
-            2u, 4u, frog_fpga_demo_hex_character(switches >> 4)
-        );
-        (void)frog_vga_text_write(
-            2u, 5u, frog_fpga_demo_hex_character(switches)
-        );
-        (void)frog_vga_text_write(
-            2u, 11u, frog_fpga_demo_hex_character(keys)
-        );
+        frog_fpga_demo_step();
     }
 }

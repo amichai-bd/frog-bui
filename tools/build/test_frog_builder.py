@@ -436,6 +436,55 @@ class RegressionRunnerTests(unittest.TestCase):
 
         self.assertEqual(len(signatures), len(demos))
 
+    def test_issue26_level1_regression_contracts(self):
+        expected = {
+            "mmio-basic-software-contract": {
+                "selector": "mmio-basic",
+                "builder_action": "-software_image_sim",
+                "args": ["-selector", "mmio-basic"],
+                "runner": "self-hosted",
+                "timeout_seconds": 120,
+                "required_log_markers": [
+                    "FROG software image simulation", "RESULT: PASS",
+                ],
+            },
+            "vga-pixel-software-contract": {
+                "selector": "vga-pixel-smoke",
+                "builder_action": "-software_image_sim",
+                "args": ["-selector", "vga-pixel-smoke"],
+                "runner": "self-hosted",
+                "timeout_seconds": 120,
+                "required_log_markers": [
+                    "FROG software image simulation", "RESULT: PASS",
+                ],
+            },
+            "console-demo-software-contract": {
+                "selector": "console-demo",
+                "builder_action": "-software_image_sim",
+                "args": ["-selector", "console-demo"],
+                "runner": "self-hosted",
+                "timeout_seconds": 120,
+                "required_log_markers": [
+                    "FROG software image simulation", "RESULT: PASS",
+                ],
+            },
+        }
+        manifest = json.loads((
+            frog_builder.REPO_ROOT / "cfg" / "ci" / "dv_regressions.json"
+        ).read_text(encoding="utf-8"))
+        level1 = manifest["levels"]["level1"]
+        entries = {test["label"]: test for test in level1["tests"]}
+
+        self.assertEqual(level1["includes"], ["level0"])
+        self.assertEqual(len(entries), len(level1["tests"]),
+                         "regression labels must be unique")
+        for label, expected_fields in expected.items():
+            self.assertIn(label, entries)
+            actual_fields = {
+                field: entries[label][field] for field in expected_fields
+            }
+            self.assertEqual(actual_fields, expected_fields)
+
     def _assert_host_c_test(self, source_name):
         compiler = next(
             (path for name in ("cc", "gcc", "clang")

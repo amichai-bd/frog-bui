@@ -6,9 +6,26 @@
 
 #include <frog/memory_map.h>
 
+#define DISPLAY_GUARD_BYTES 16u
+#define DISPLAY_GUARD_VALUE 0xa5u
+#define TEXT_SENTINEL_VALUE 0x5au
+#define FONT_SENTINEL_VALUE 0xc3u
+
+_Static_assert(FROG_VGA_TEXT_SIZE == FROG_VGA_FONT_SIZE,
+               "host display guard type requires equal mapped sizes");
+
+typedef struct {
+    uint8_t prefix[DISPLAY_GUARD_BYTES];
+    uint8_t bytes[FROG_VGA_TEXT_SIZE];
+    uint8_t suffix[DISPLAY_GUARD_BYTES];
+} guarded_display_memory_t;
+
 static uint32_t mmio_words[FROG_UART_DEBUG_SIZE / sizeof(uint32_t)];
-static uint8_t text_bytes[FROG_VGA_TEXT_SIZE];
-static uint8_t font_bytes[FROG_VGA_FONT_SIZE];
+static guarded_display_memory_t text_memory;
+static guarded_display_memory_t font_memory;
+
+#define text_bytes (text_memory.bytes)
+#define font_bytes (font_memory.bytes)
 
 #undef FROG_MMIO_BASE
 #define FROG_MMIO_BASE ((uintptr_t)mmio_words)
@@ -46,6 +63,12 @@ static uint8_t font_bytes[FROG_VGA_FONT_SIZE];
 #undef main
 #undef frog_demo_signature
 
+#define frog_demo_signature frog_fpga_demo_signature
+#define main frog_fpga_demo_main
+#include "../../src/sw/runtime/fpga_demo.c"
+#undef main
+#undef frog_demo_signature
+
 #define CHECK(condition)                                                      \
     do {                                                                      \
         if (!(condition)) {                                                   \
@@ -56,6 +79,28 @@ static uint8_t font_bytes[FROG_VGA_FONT_SIZE];
     } while (0)
 
 #define MMIO_WORD(offset) mmio_words[(offset) / sizeof(uint32_t)]
+
+static void reset_display_memory(
+    guarded_display_memory_t *memory,
+    uint8_t fill
+)
+{
+    memset(memory, DISPLAY_GUARD_VALUE, sizeof(*memory));
+    memset(memory->bytes, fill, sizeof(memory->bytes));
+}
+
+static bool display_guards_intact(const guarded_display_memory_t *memory)
+{
+    size_t index;
+
+    for (index = 0u; index < DISPLAY_GUARD_BYTES; ++index) {
+        if (memory->prefix[index] != DISPLAY_GUARD_VALUE ||
+            memory->suffix[index] != DISPLAY_GUARD_VALUE) {
+            return false;
+        }
+    }
+    return true;
+}
 
 static bool test_mmio_basic(void)
 {
@@ -79,33 +124,112 @@ static bool test_mmio_basic(void)
 
 static bool test_vga_pixel_smoke(void)
 {
+    static const uint8_t expected_glyph[FROG_VGA_GLYPH_HEIGHT] = {
+        0xffu, 0x81u, 0xbdu, 0xa5u,
+        0xa5u, 0xbdu, 0x81u, 0xffu,
+        0xffu, 0x81u, 0xbdu, 0xa5u,
+        0xa5u, 0xbdu, 0x81u, 0xffu
+    };
+    static const char banner[] = "FROG VGA PIXEL SMOKE";
+    size_t glyph_base = FROG_VGA_DEMO_CODEPOINT * FROG_VGA_GLYPH_HEIGHT;
+    size_t index;
+
     memset(mmio_words, 0, sizeof(mmio_words));
-    memset(text_bytes, 0, sizeof(text_bytes));
-    memset(font_bytes, 0, sizeof(font_bytes));
+    reset_display_memory(&text_memory, TEXT_SENTINEL_VALUE);
+    reset_display_memory(&font_memory, FONT_SENTINEL_VALUE);
     frog_vga_pixel_signature = 0u;
 
     CHECK(frog_vga_pixel_smoke_main() == 0);
     CHECK(frog_vga_pixel_signature == FROG_VGA_PIXEL_PASS);
-    CHECK(memcmp(text_bytes, "FROG VGA PIXEL SMOKE", 20u) == 0);
-    CHECK(text_bytes[2u * FROG_VGA_TEXT_COLS] == FROG_VGA_DEMO_CODEPOINT);
-    CHECK(font_bytes[FROG_VGA_DEMO_CODEPOINT * FROG_VGA_GLYPH_HEIGHT] == 0xffu);
-    CHECK(font_bytes[
-        FROG_VGA_DEMO_CODEPOINT * FROG_VGA_GLYPH_HEIGHT + 3u
-    ] == 0xa5u);
+    for (index = 0u; index < FROG_VGA_TEXT_VISIBLE_BYTES; ++index) {
+        uint8_t expected = (uint8_t)' ';
+
+        if (index < sizeof(banner) - 1u) {
+            expected = (uint8_t)banner[index];
+        } else if (index == 2u * FROG_VGA_TEXT_COLS) {
+            expected = FROG_VGA_DEMO_CODEPOINT;
+        }
+        CHECK(text_bytes[index] == expected);
+    }
+    for (index = FROG_VGA_TEXT_VISIBLE_BYTES;
+         index < FROG_VGA_TEXT_SIZE;
+         ++index) {
+        CHECK(text_bytes[index] == TEXT_SENTINEL_VALUE);
+    }
+    for (index = 0u; index < FROG_VGA_FONT_SIZE; ++index) {
+        uint8_t expected = FONT_SENTINEL_VALUE;
+
+        if (index >= glyph_base &&
+            index < glyph_base + FROG_VGA_GLYPH_HEIGHT) {
+            expected = expected_glyph[index - glyph_base];
+        }
+        CHECK(font_bytes[index] == expected);
+    }
     CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0xf1u);
+    CHECK(display_guards_intact(&text_memory));
+    CHECK(display_guards_intact(&font_memory));
     return true;
 }
 
 static bool test_console_demo(void)
 {
+    static const char banner[] = "FROG CONSOLE";
+    size_t index;
+
     memset(mmio_words, 0, sizeof(mmio_words));
-    memset(text_bytes, 0, sizeof(text_bytes));
+    reset_display_memory(&text_memory, TEXT_SENTINEL_VALUE);
     frog_console_demo_signature = 0u;
 
     CHECK(frog_console_demo_main() == 0);
     CHECK(frog_console_demo_signature == FROG_CONSOLE_DEMO_PASS);
-    CHECK(memcmp(text_bytes, "FROG CONSOLE", 12u) == 0);
+    for (index = 0u; index < FROG_VGA_TEXT_VISIBLE_BYTES; ++index) {
+        uint8_t expected = index < sizeof(banner) - 1u ?
+                           (uint8_t)banner[index] : (uint8_t)' ';
+
+        CHECK(text_bytes[index] == expected);
+    }
+    for (index = FROG_VGA_TEXT_VISIBLE_BYTES;
+         index < FROG_VGA_TEXT_SIZE;
+         ++index) {
+        CHECK(text_bytes[index] == TEXT_SENTINEL_VALUE);
+    }
     CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0xe0u);
+    CHECK(display_guards_intact(&text_memory));
+    return true;
+}
+
+static bool test_fpga_demo_step(void)
+{
+    static const char banner[] = "FROG FPGA DEMO";
+    static const char status[] = "SW=2AB KEY=3";
+    uint8_t expected_text[FROG_VGA_TEXT_VISIBLE_BYTES];
+
+    memset(mmio_words, 0, sizeof(mmio_words));
+    reset_display_memory(&text_memory, TEXT_SENTINEL_VALUE);
+    frog_fpga_demo_signature = 0u;
+
+    frog_fpga_demo_initialize();
+    MMIO_WORD(FROG_MMIO_SW_OFFSET) = 0x2abu;
+    MMIO_WORD(FROG_MMIO_KEY_OFFSET) = 0x03u;
+    frog_fpga_demo_step();
+
+    CHECK(frog_fpga_demo_signature == FROG_FPGA_DEMO_READY);
+    CHECK(MMIO_WORD(FROG_MMIO_LEDR_OFFSET) == 0x2abu);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX0_OFFSET) == 0x7cu);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX1_OFFSET) == 0x77u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX2_OFFSET) == 0x5bu);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX5_OFFSET) == 0x4fu);
+    CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0xf4u);
+
+    memset(expected_text, (uint8_t)' ', sizeof(expected_text));
+    memcpy(expected_text, banner, sizeof(banner) - 1u);
+    memcpy(
+        &expected_text[2u * FROG_VGA_TEXT_COLS],
+        status,
+        sizeof(status) - 1u
+    );
+    CHECK(memcmp(text_bytes, expected_text, sizeof(expected_text)) == 0);
+    CHECK(display_guards_intact(&text_memory));
     return true;
 }
 
@@ -113,7 +237,8 @@ int main(void)
 {
     if (!test_mmio_basic() ||
         !test_vga_pixel_smoke() ||
-        !test_console_demo()) {
+        !test_console_demo() ||
+        !test_fpga_demo_step()) {
         return 1;
     }
     return 0;
