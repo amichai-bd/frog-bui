@@ -68,8 +68,11 @@ jobs:
           test -f workdir/wiki_site/index.html
           test -f workdir/wiki_site/.nojekyll
           test -f workdir/wiki_site/agents.html
-          test -f workdir/wiki_site/project-intro.html
-          test -f workdir/wiki_site/source-intro.html
+          test -f workdir/wiki_site/wiki-project-readme.html
+          test -f workdir/wiki_site/wiki-src-readme.html
+          test -f workdir/wiki_site/wiki-devops-readme.html
+          test -f workdir/wiki_site/wiki-issues-readme.html
+          test -f workdir/wiki_site/wiki-tools-bkm-tools.html
           test -s workdir/wiki_site/wiki-project-bkm-project.html
       - name: Collect CI statistics
         if: always()
