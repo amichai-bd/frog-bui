@@ -1,0 +1,290 @@
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <frog/console_input.h>
+#include <frog/keyboard.h>
+#include <frog/vga_font.h>
+#include <frog/vga_text.h>
+
+typedef struct {
+    uint8_t prefix[16];
+    uint8_t bytes[FROG_VGA_TEXT_SIZE];
+    uint8_t suffix[16];
+} guarded_text_memory_t;
+
+typedef struct {
+    uint8_t prefix[16];
+    uint8_t bytes[FROG_VGA_FONT_SIZE];
+    uint8_t suffix[16];
+} guarded_font_memory_t;
+
+static guarded_text_memory_t text_memory;
+static guarded_font_memory_t font_memory;
+
+#undef FROG_VGA_TEXT_BASE
+#define FROG_VGA_TEXT_BASE ((uintptr_t)text_memory.bytes)
+#undef FROG_VGA_FONT_BASE
+#define FROG_VGA_FONT_BASE ((uintptr_t)font_memory.bytes)
+
+#include "../../src/sw/runtime/vga_text.c"
+#include "../../src/sw/runtime/vga_font.c"
+#include "../../src/sw/runtime/keyboard.c"
+#include "../../src/sw/runtime/console_input.c"
+
+#define CHECK(condition)                                                      \
+    do {                                                                      \
+        if (!(condition)) {                                                   \
+            fprintf(stderr, "check failed at line %d: %s\n",                \
+                    __LINE__, #condition);                                    \
+            return false;                                                     \
+        }                                                                     \
+    } while (0)
+
+typedef struct {
+    const uint8_t *bytes;
+    size_t count;
+    size_t index;
+} scancode_source_t;
+
+static bool read_scancode(void *context, uint8_t *scancode)
+{
+    scancode_source_t *source = (scancode_source_t *)context;
+
+    if (source->index >= source->count) {
+        return false;
+    }
+    *scancode = source->bytes[source->index++];
+    return true;
+}
+
+static bool guards_equal(const uint8_t *bytes, size_t count, uint8_t expected)
+{
+    size_t index;
+
+    for (index = 0u; index < count; ++index) {
+        if (bytes[index] != expected) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool test_vga_text_boundaries(void)
+{
+    uint8_t value = 0u;
+    size_t index;
+
+    memset(&text_memory, 0xa5, sizeof(text_memory));
+    frog_vga_text_fill((uint8_t)'X');
+    for (index = 0u; index < FROG_VGA_TEXT_VISIBLE_BYTES; ++index) {
+        CHECK(text_memory.bytes[index] == (uint8_t)'X');
+    }
+    CHECK(guards_equal(
+        &text_memory.bytes[FROG_VGA_TEXT_VISIBLE_BYTES],
+        FROG_VGA_TEXT_SIZE - FROG_VGA_TEXT_VISIBLE_BYTES,
+        0xa5u
+    ));
+
+    CHECK(frog_vga_text_write(
+        FROG_VGA_TEXT_ROWS - 1u,
+        FROG_VGA_TEXT_COLS - 1u,
+        (uint8_t)'Z'
+    ));
+    CHECK(frog_vga_text_read(
+        FROG_VGA_TEXT_ROWS - 1u,
+        FROG_VGA_TEXT_COLS - 1u,
+        &value
+    ));
+    CHECK(value == (uint8_t)'Z');
+    CHECK(!frog_vga_text_write(FROG_VGA_TEXT_ROWS, 0u, 0u));
+    CHECK(!frog_vga_text_write(0u, FROG_VGA_TEXT_COLS, 0u));
+    CHECK(!frog_vga_text_read(FROG_VGA_TEXT_ROWS, 0u, &value));
+    CHECK(!frog_vga_text_read(0u, FROG_VGA_TEXT_COLS, &value));
+    CHECK(!frog_vga_text_read(0u, 0u, NULL));
+    CHECK(frog_vga_text_write_string(
+        FROG_VGA_TEXT_ROWS - 1u,
+        FROG_VGA_TEXT_COLS - 2u,
+        "ABC"
+    ) == 2u);
+    CHECK(text_memory.bytes[FROG_VGA_TEXT_VISIBLE_BYTES - 2u] == (uint8_t)'A');
+    CHECK(text_memory.bytes[FROG_VGA_TEXT_VISIBLE_BYTES - 1u] == (uint8_t)'B');
+    CHECK(frog_vga_text_write_string(FROG_VGA_TEXT_ROWS, 0u, "A") == 0u);
+    CHECK(frog_vga_text_write_string(0u, FROG_VGA_TEXT_COLS, "A") == 0u);
+    CHECK(frog_vga_text_write_string(0u, 0u, NULL) == 0u);
+
+    frog_vga_text_clear();
+    for (index = 0u; index < FROG_VGA_TEXT_VISIBLE_BYTES; ++index) {
+        CHECK(text_memory.bytes[index] == (uint8_t)' ');
+    }
+    CHECK(guards_equal(text_memory.prefix, sizeof(text_memory.prefix), 0xa5u));
+    CHECK(guards_equal(text_memory.suffix, sizeof(text_memory.suffix), 0xa5u));
+    CHECK(guards_equal(
+        &text_memory.bytes[FROG_VGA_TEXT_VISIBLE_BYTES],
+        FROG_VGA_TEXT_SIZE - FROG_VGA_TEXT_VISIBLE_BYTES,
+        0xa5u
+    ));
+    return true;
+}
+
+static bool test_vga_font_boundaries(void)
+{
+    uint8_t glyph[FROG_VGA_GLYPH_HEIGHT];
+    uint8_t value = 0u;
+    size_t row;
+
+    memset(&font_memory, 0xa5, sizeof(font_memory));
+    for (row = 0u; row < FROG_VGA_GLYPH_HEIGHT; ++row) {
+        glyph[row] = (uint8_t)(row + 1u);
+    }
+
+    CHECK(frog_vga_font_write_row(
+        FROG_VGA_FONT_GLYPHS - 1u,
+        FROG_VGA_GLYPH_HEIGHT - 1u,
+        0x5au
+    ));
+    CHECK(frog_vga_font_read_row(
+        FROG_VGA_FONT_GLYPHS - 1u,
+        FROG_VGA_GLYPH_HEIGHT - 1u,
+        &value
+    ));
+    CHECK(value == 0x5au);
+    CHECK(!frog_vga_font_write_row(FROG_VGA_FONT_GLYPHS, 0u, 0u));
+    CHECK(!frog_vga_font_write_row(0u, FROG_VGA_GLYPH_HEIGHT, 0u));
+    CHECK(!frog_vga_font_read_row(FROG_VGA_FONT_GLYPHS, 0u, &value));
+    CHECK(!frog_vga_font_read_row(0u, FROG_VGA_GLYPH_HEIGHT, &value));
+    CHECK(!frog_vga_font_read_row(0u, 0u, NULL));
+    CHECK(!frog_vga_font_write_glyph(FROG_VGA_FONT_GLYPHS, glyph));
+    CHECK(!frog_vga_font_write_glyph(0u, NULL));
+    CHECK(frog_vga_font_write_glyph(FROG_VGA_FONT_GLYPHS - 1u, glyph));
+    for (row = 0u; row < FROG_VGA_GLYPH_HEIGHT; ++row) {
+        CHECK(frog_vga_font_read_row(
+            FROG_VGA_FONT_GLYPHS - 1u,
+            row,
+            &value
+        ));
+        CHECK(value == glyph[row]);
+    }
+    CHECK(guards_equal(font_memory.prefix, sizeof(font_memory.prefix), 0xa5u));
+    CHECK(guards_equal(font_memory.suffix, sizeof(font_memory.suffix), 0xa5u));
+    return true;
+}
+
+static bool test_keyboard_behavior(void)
+{
+    frog_keyboard_state_t first;
+    frog_keyboard_state_t second;
+    frog_keyboard_event_t event;
+
+    frog_keyboard_init(&first);
+    frog_keyboard_init(&second);
+    CHECK(frog_keyboard_feed_set2(&first, 0x1cu, &event));
+    CHECK(event.key == (frog_key_code_t)'a');
+    CHECK(event.ascii == (uint8_t)'a');
+    CHECK(event.pressed && !event.extended);
+    CHECK(!frog_keyboard_feed_set2(&first, 0xf0u, &event));
+    CHECK(first.break_pending);
+    CHECK(frog_keyboard_feed_set2(&first, 0x1cu, &event));
+    CHECK(!event.pressed && event.ascii == 0u);
+    CHECK(!first.break_pending);
+
+    CHECK(!frog_keyboard_feed_set2(&first, 0xe0u, &event));
+    CHECK(!frog_keyboard_feed_set2(&first, 0xf0u, &event));
+    CHECK(frog_keyboard_feed_set2(&first, 0x75u, &event));
+    CHECK(event.key == FROG_KEY_ARROW_UP);
+    CHECK(!event.pressed && event.extended && event.ascii == 0u);
+    CHECK(!first.break_pending && !first.extended_pending);
+    CHECK(!frog_keyboard_feed_set2(&first, 0xe0u, &event));
+    CHECK(frog_keyboard_feed_set2(&first, 0x75u, &event));
+    CHECK(event.key == FROG_KEY_ARROW_UP && event.pressed && event.extended);
+
+    frog_keyboard_init(&first);
+    CHECK(frog_keyboard_feed_set2(&first, 0x59u, &event));
+    CHECK(first.right_shift && event.key == FROG_KEY_RIGHT_SHIFT);
+    CHECK(frog_keyboard_feed_set2(&first, 0x16u, &event));
+    CHECK(event.ascii == (uint8_t)'!');
+    CHECK(!frog_keyboard_feed_set2(&first, 0xf0u, &event));
+    CHECK(frog_keyboard_feed_set2(&first, 0x59u, &event));
+    CHECK(!first.right_shift && !event.pressed);
+
+    CHECK(frog_keyboard_feed_set2(&first, 0x58u, &event));
+    CHECK(first.caps_lock && event.key == FROG_KEY_CAPS_LOCK);
+    CHECK(frog_keyboard_feed_set2(&first, 0x1cu, &event));
+    CHECK(event.ascii == (uint8_t)'A');
+    CHECK(frog_keyboard_feed_set2(&first, 0x12u, &event));
+    CHECK(frog_keyboard_feed_set2(&first, 0x1cu, &event));
+    CHECK(event.ascii == (uint8_t)'a');
+    CHECK(!frog_keyboard_feed_set2(&first, 0xf0u, &event));
+    CHECK(frog_keyboard_feed_set2(&first, 0x12u, &event));
+    CHECK(!first.left_shift);
+    CHECK(!frog_keyboard_feed_set2(&first, 0xf0u, &event));
+    CHECK(frog_keyboard_feed_set2(&first, 0x58u, &event));
+    CHECK(first.caps_lock);
+
+    CHECK(frog_keyboard_feed_set2(&first, 0x00u, &event));
+    CHECK(event.key == FROG_KEY_UNKNOWN && event.ascii == 0u);
+    CHECK(frog_keyboard_feed_set2(&second, 0x1cu, &event));
+    CHECK(event.ascii == (uint8_t)'a');
+    return true;
+}
+
+static bool test_console_behavior(void)
+{
+    static const uint8_t scancodes[] = {
+        0x1cu,
+        0xf0u, 0x1cu,
+        0x12u, 0x16u,
+        0xf0u, 0x16u,
+        0xf0u, 0x12u,
+        0x32u
+    };
+    scancode_source_t source = {
+        scancodes,
+        sizeof(scancodes) / sizeof(scancodes[0]),
+        0u
+    };
+    frog_console_input_t console;
+    char output[2] = {0};
+
+    frog_console_input_init(&console);
+    CHECK(frog_console_input_poll(
+        &console, read_scancode, &source, output, 0u
+    ) == 0u);
+    CHECK(source.index == 0u);
+    CHECK(frog_console_input_poll(
+        &console, read_scancode, &source, output, sizeof(output)
+    ) == 2u);
+    CHECK(output[0] == 'a' && output[1] == '!');
+    CHECK(source.index == 5u);
+    CHECK(frog_console_input_poll(
+        &console, read_scancode, &source, output, sizeof(output)
+    ) == 1u);
+    CHECK(output[0] == 'b');
+    CHECK(source.index == source.count);
+    CHECK(frog_console_input_poll(
+        &console, read_scancode, &source, output, sizeof(output)
+    ) == 0u);
+    CHECK(frog_console_input_poll(
+        NULL, read_scancode, &source, output, sizeof(output)
+    ) == 0u);
+    CHECK(frog_console_input_poll(
+        &console, NULL, &source, output, sizeof(output)
+    ) == 0u);
+    CHECK(frog_console_input_poll(
+        &console, read_scancode, &source, NULL, sizeof(output)
+    ) == 0u);
+    return true;
+}
+
+int main(void)
+{
+    if (!test_vga_text_boundaries() ||
+        !test_vga_font_boundaries() ||
+        !test_keyboard_behavior() ||
+        !test_console_behavior()) {
+        return 1;
+    }
+    return 0;
+}

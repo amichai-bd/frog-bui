@@ -1165,11 +1165,20 @@ def run_software_image(selector: str, dry_run: bool = False) -> dict:
             "supported_selectors": sorted(SOFTWARE_IMAGE_SELECTORS),
         }
 
-    checks = [_check_file_markers(path, []) for path in selected["required_files"]]
+    manifest = json.loads((REPO_ROOT / selected["manifest"]).read_text(encoding="utf-8"))
+    manifest_inputs = [
+        *manifest["sources"],
+        manifest["linker_script"],
+        manifest["memory_map"],
+    ]
+    required_files = list(dict.fromkeys([
+        *selected["required_files"],
+        *manifest_inputs,
+    ]))
+    checks = [_check_file_markers(path, []) for path in required_files]
     checks.append(_check_file_markers(selected["manifest"], selected["manifest_markers"]))
     ok = all(check["ok"] for check in checks)
 
-    manifest = json.loads((REPO_ROOT / selected["manifest"]).read_text(encoding="utf-8"))
     configured_output = Path(manifest["output_root"])
     output_dir = (REPO_ROOT / configured_output).resolve()
     generated_root = (REPO_ROOT / "workdir" / "build" / "software_images").resolve()
