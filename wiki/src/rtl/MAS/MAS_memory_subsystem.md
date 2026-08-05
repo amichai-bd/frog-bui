@@ -67,35 +67,39 @@ flowchart TD
 
     A --> B --> C
 
-    subgraph MEM["rv_memory_subsystem"]
-        ENTRY[" "]
+    subgraph MEM[" "]
+        ENTRY["rv_memory_subsystem"]
         D["rv_ls<br/>Derive target word index,<br/>position write data,<br/>and generate byte-enable signals"]
 
         E["rv_dmem_ram"]
         F["rv_mmio"]
         G["LED MMIO register"]
-        LOAD_PATH[" "]
-        STORE_PATH[" "]
-        MMIO_PATH[" "]
+        LOAD_PATH["DMEM LOAD request"]
+        STORE_PATH["DMEM STORE request"]
+        RETURN_PATH["32-bit LOAD read word"]
+        MMIO_PATH["MMIO address"]
+        LED_PATH["LED MMIO address"]
 
-        D --- LOAD_PATH -->|"DMEM LOAD request"| E
-        D --- STORE_PATH -->|"DMEM STORE request"| E
-        E -->|"32-bit LOAD read word"| D
-        D --- MMIO_PATH -->|"MMIO address"| F
-        F -->|"LED MMIO address"| G
+        D --- LOAD_PATH --> E
+        D --- STORE_PATH --> E
+        E --- RETURN_PATH --> D
+        D --- MMIO_PATH --> F
+        F --- LED_PATH --> G
     end
 
     C --- ENTRY --> D
 
-    WB_PATH[" "]
-    D --- WB_PATH -->|"Formatted LOAD data"| H["LOAD data<br/>rv_wb writes rd"]
+    WB_PATH["Formatted LOAD data"]
+    D --- WB_PATH --> H["LOAD data<br/>rv_wb writes rd"]
     G --> J["FPGA-facing LED output changes"]
 
-    style ENTRY fill:none,stroke:none,color:transparent
-    style LOAD_PATH fill:none,stroke:none,color:transparent
-    style STORE_PATH fill:none,stroke:none,color:transparent
-    style MMIO_PATH fill:none,stroke:none,color:transparent
-    style WB_PATH fill:none,stroke:none,color:transparent
+    style ENTRY fill:none,stroke:none
+    style LOAD_PATH fill:none,stroke:none
+    style STORE_PATH fill:none,stroke:none
+    style RETURN_PATH fill:none,stroke:none
+    style MMIO_PATH fill:none,stroke:none
+    style LED_PATH fill:none,stroke:none
+    style WB_PATH fill:none,stroke:none
 ```
 
 The diagram separates two responsibilities that are easy to confuse.
