@@ -1,0 +1,18 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "mmio-basic",
+  "software_image": "src/sw/assets/software_images/mmio-basic.manifest.json",
+  "regression_level": "level1",
+  "test_class": "software-image-demo-contract",
+  "proves": [
+    "The builder resolves the mmio-basic manifest and all declared inputs",
+    "The program contains deterministic LEDR, HEX0-HEX5, and VGA color write/readback checks",
+    "The image declares one named pass signature and all four memory MIF outputs"
+  ],
+  "does_not_prove": [
+    "RTL CPU execution",
+    "Physical board output",
+    "Live switch, key, or UART behavior"
+  ],
+  "future_compare_point": "Issue #28 SoC execution observes frog_demo_signature and board MMIO effects"
+}

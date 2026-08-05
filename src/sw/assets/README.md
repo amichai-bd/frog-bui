@@ -9,6 +9,8 @@ Ownership: Software image assets such as fonts and display seeds.
   lives in `frog/font_cp437.h`.
 - `frog_vga_text_seed.c` guarantees that `.vga_text` exists so every software
   image emits a deterministic VGA text MIF.
+- `software_images/` contains the checked-in `c-smoke`, `mmio-basic`,
+  `vga-pixel-smoke`, `console-demo`, and `fpga-demo` selector manifests.
 
 Generated BIN/MIF output remains under `workdir/` and is not source. See
 `wiki/src/sw/platform-stack/display.md` and

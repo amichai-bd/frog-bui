@@ -1,0 +1,14 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "vga-pixel-smoke",
+  "software_manifest": "src/sw/assets/software_images/vga-pixel-smoke.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/vga-pixel-smoke/vga-pixel-smoke.image.json",
+  "imem_mif": "workdir/build/software_images/vga-pixel-smoke/vga-pixel-smoke.imem.mif",
+  "dmem_mif": "workdir/build/software_images/vga-pixel-smoke/vga-pixel-smoke.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/vga-pixel-smoke/vga-pixel-smoke.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/vga-pixel-smoke/vga-pixel-smoke.vga_font.mif",
+  "pass_signature": {
+    "symbol": "frog_demo_signature",
+    "value": "0x56474150"
+  }
+}

@@ -251,11 +251,11 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | Reports the level0-inclusive broader suite and exact commands as JSON. |
 | `python tools/build/frog_builder.py -regression -level level1 -label cpu-dv-compile -dry_run` | Selects one exact stable label after level expansion. |
 | `python -m unittest tools.build.test_frog_builder -v` | Proves timeout diagnostics use the configured timeout value. |
-| `python tools/build/frog_builder.py -software_image -selector c-smoke` | Builds the `c-smoke` artifact set below `workdir/build/software_images/c-smoke/`; fails actionably if a complete bare-metal RISC-V GCC toolchain is absent. |
-| `python tools/build/frog_builder.py -software_image -selector c-smoke -dry_run` | Validates sources, manifest, and artifact plan without requiring the toolchain or writing output. |
+| `python tools/build/frog_builder.py -software_image -selector <name>` | Builds `c-smoke`, `mmio-basic`, `vga-pixel-smoke`, `console-demo`, or `fpga-demo` below `workdir/build/software_images/<name>/`; fails actionably if a complete bare-metal RISC-V GCC toolchain is absent. |
+| `python tools/build/frog_builder.py -software_image -selector <name> -dry_run` | Validates every manifest source, linker script, memory map, selector descriptor, and artifact plan without requiring the toolchain or writing output. |
 | `python -m unittest tools.build.test_software_image -v` | Checks little-endian MIF conversion, missing-toolchain diagnostics, and the `nm` to `objdump -t` fallback. |
-| `python tools/build/frog_builder.py -software_image_sim -selector c-smoke` | Validates the DV/SW smoke descriptor and writes a generated stub report under `workdir/`. |
-| `python tools/build/frog_builder.py -software_image_sim -selector c-smoke -json` | Valid JSON with selector checks, image dependency checks, and stubbed-pass report status. |
+| `python tools/build/frog_builder.py -software_image_sim -selector <name>` | Validates the DV/SW descriptor for `c-smoke`, `mmio-basic`, `vga-pixel-smoke`, or `console-demo` and writes a generated stub report under `workdir/`; it does not execute RTL. |
+| `python tools/build/frog_builder.py -software_image_sim -selector <name> -json` | Valid JSON with selector checks, image dependency checks, and stubbed-pass contract status. |
 | `python -m unittest tools.stats.test_ci_stats -v` | Pass/fail/planned counting, missing-required-input, output, and dry-run contracts pass. |
 | `python tools/build/frog_builder.py -stats_collection -dry_run` | Configured report contract validates without reading inputs or writing output. |
 | `python tools/build/frog_builder.py -stats_collection` | Writes JSON and Markdown statistics from the configured builder reports; missing required inputs fail actionably. |

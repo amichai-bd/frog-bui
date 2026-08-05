@@ -1,0 +1,18 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "console-demo",
+  "software_image": "src/sw/assets/software_images/console-demo.manifest.json",
+  "regression_level": "level1",
+  "test_class": "software-image-demo-contract",
+  "proves": [
+    "The builder resolves the console-demo manifest and all declared inputs",
+    "The program translates deterministic callback-fed Set-2 bytes into FROG CONSOLE text",
+    "The image declares one named pass signature and all four memory MIF outputs"
+  ],
+  "does_not_prove": [
+    "RTL CPU execution",
+    "Implemented PS2 ready, FIFO, pop, valid, or error behavior",
+    "Physical keyboard or VGA output"
+  ],
+  "future_compare_point": "Issue #27 supplies a connected source and Issue #28 observes signature and VGA text effects"
+}

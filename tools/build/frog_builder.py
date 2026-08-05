@@ -342,7 +342,7 @@ TARGETS = [
     Target("software_image", "software-image", "hosted", "implemented",
            "Build deterministic freestanding RISC-V software-image artifacts."),
     Target("software_image_sim", "software-image-sim", "hosted", "implemented",
-           "Run the bootstrap DV/SW smoke selector wiring check."),
+           "Run a bootstrap DV/SW software selector wiring check."),
     Target("regression", "regression", "self-hosted", "implemented",
            "Run manifest-selected level0 or level1 CPU tests and collect logs."),
     Target("isa_coverage_report", "report", "hosted-later", "planned",
@@ -742,6 +742,25 @@ RTL_STATIC_REQUIREMENTS = {
     ],
 }
 
+def _demo_software_image_selector(selector: str, program_source: str) -> dict:
+    return {
+        "manifest": f"src/sw/assets/software_images/{selector}.manifest.json",
+        "required_files": [
+            program_source,
+            f"src/dv/rv_cpu/tests/{selector}.software-test.json",
+        ],
+        "manifest_markers": [
+            '"schema": "frog.software_image.v1"',
+            f'"selector": "{selector}"',
+            '"entry": "_start"',
+            '"expected_signature"',
+            f'"{program_source}"',
+            '"vga_text_mif"',
+            '"vga_font_mif"',
+        ],
+    }
+
+
 SOFTWARE_IMAGE_SELECTORS = {
     "c-smoke": {
         "manifest": "src/sw/assets/software_images/c-smoke.manifest.json",
@@ -771,7 +790,34 @@ SOFTWARE_IMAGE_SELECTORS = {
             '"vga_font_mif"',
         ],
     },
+    "mmio-basic": _demo_software_image_selector(
+        "mmio-basic", "src/sw/runtime/mmio_basic.c"
+    ),
+    "vga-pixel-smoke": _demo_software_image_selector(
+        "vga-pixel-smoke", "src/sw/runtime/vga_pixel_smoke.c"
+    ),
+    "console-demo": _demo_software_image_selector(
+        "console-demo", "src/sw/runtime/console_demo.c"
+    ),
+    "fpga-demo": _demo_software_image_selector(
+        "fpga-demo", "src/sw/runtime/fpga_demo.c"
+    ),
 }
+
+
+def _demo_software_image_sim_selector(selector: str) -> dict:
+    return {
+        "descriptor": f"src/dv/rv_cpu/smoke/{selector}.dv.json",
+        "descriptor_markers": [
+            '"schema": "frog.dv_smoke.v0"',
+            f'"selector": "{selector}"',
+            '"regression_level": "level1"',
+            '"software-image-demo-contract"',
+            "all four memory MIF outputs",
+            "Issue #28",
+        ],
+    }
+
 
 SOFTWARE_IMAGE_SIM_SELECTORS = {
     "c-smoke": {
@@ -785,6 +831,9 @@ SOFTWARE_IMAGE_SIM_SELECTORS = {
             "committed-instruction stream",
         ],
     },
+    "mmio-basic": _demo_software_image_sim_selector("mmio-basic"),
+    "vga-pixel-smoke": _demo_software_image_sim_selector("vga-pixel-smoke"),
+    "console-demo": _demo_software_image_sim_selector("console-demo"),
 }
 
 
@@ -2665,7 +2714,7 @@ def _usage() -> str:
         "  -uart_debug_smoke run directed UART/debug packet smoke with ModelSim/Questa\n"
         "  -regression      run manifest-selected platform tests with -level level0|level1\n"
         "  -software_image  validate/build a software image selector\n"
-        "  -software_image_sim run the first DV/SW smoke selector\n"
+        "  -software_image_sim run a DV/SW software selector contract\n"
         "  -stats_collection collect builder JSON reports into CI statistics\n"
         "  -wiki_generation generate the static wiki site\n"
         "  -list_targets    list implemented and planned builder targets\n"

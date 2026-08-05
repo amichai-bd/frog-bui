@@ -43,6 +43,25 @@ the same `frog.generated_software_image.v1` manifest as IMEM/DMEM. They must
 not mix memory artifacts from separate builds. MIF binding/reload behavior is
 owned by Issue #33 and stays behind the Python builder.
 
+## Issue #26 Demo Image Handoff
+
+`fpga-demo` is the board-visible software selector reserved for the later
+DE10-Lite flow. After initialization it displays `FROG FPGA DEMO`, mirrors the
+ten switches to LEDR, shows switch/key nibbles on HEX, and updates the VGA
+`SW`/`KEY` fields. Its `frog_demo_signature` value `0x46504741` means the live
+loop initialized; it is not physical-board pass evidence.
+
+The standard builder also produces `mmio-basic`, `vga-pixel-smoke`, and
+`console-demo`. All selectors publish IMEM, DMEM, VGA text, and VGA font MIFs
+from one generated manifest. UART/debug is only the host load/control path;
+none of these programs implements a CPU UART terminal. Connected keyboard
+transport remains Issue #27, so `console-demo` uses deterministic callback-fed
+scancodes rather than raw PS/2 status or pop behavior.
+
+Issue #26 stops at hosted image builds. Issues #31-#35 still own the board top,
+pins/clocks, Quartus build, MIF reload, safe programming, and physical
+acceptance. No Issue #26 CI result should be described as FPGA execution.
+
 ## Validation Ladder
 
 Issue #24 acceptance stops at builder `-vga_smoke`, which proves the RTL

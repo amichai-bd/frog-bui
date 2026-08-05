@@ -15,7 +15,7 @@ Purpose: define generated software-image artifact contracts.
 | --- | --- |
 | Checked-in selector schema | `frog.software_image.v1` records selector, architecture/ABI, sources, linker script, regions, sections, expected signature, artifact suffixes, and output root. |
 | Generated image schema | `frog.generated_software_image.v1` records successful build status, resolved memory regions, IMEM/DMEM/VGA-text/VGA-font MIF paths, hashes, toolchain details, sections, diagnostics, and the complete generated artifact inventory. UART `load-image` consumes this generated manifest, not the checked-in selector. |
-| First selector | `c-smoke` is the first software-image selector. |
+| Registered selectors | `c-smoke`, `mmio-basic`, `vga-pixel-smoke`, `console-demo`, and `fpga-demo` use the same artifact schema and isolated output roots. |
 | Output root | Builder writes only below `workdir/build/software_images/<selector>/`. |
 | Required outputs | ELF, map, size, symbols, disassembly, BIN, Intel HEX, IMEM BIN/MIF, DMEM BIN/MIF, VGA text BIN/MIF, VGA font BIN/MIF, and generated image manifest. |
 | Debug fallback | `nm -n` normally writes symbols. If unavailable or host-blocked, `objdump -t` supplies the symbols sidecar with a diagnostic note; required images remain valid. |
