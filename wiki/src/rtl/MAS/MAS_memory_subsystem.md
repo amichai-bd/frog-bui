@@ -78,17 +78,17 @@ flowchart TD
         STORE_PATH[" "]
         MMIO_PATH[" "]
 
-        D ---|"DMEM LOAD request"| LOAD_PATH --> E
-        D ---|"DMEM STORE request"| STORE_PATH --> E
+        D --- LOAD_PATH -->|"DMEM LOAD request"| E
+        D --- STORE_PATH -->|"DMEM STORE request"| E
         E -->|"32-bit LOAD read word"| D
-        D ---|"MMIO address"| MMIO_PATH --> F
+        D --- MMIO_PATH -->|"MMIO address"| F
         F -->|"LED MMIO address"| G
     end
 
     C --- ENTRY --> D
 
     WB_PATH[" "]
-    D ---|"Formatted LOAD data"| WB_PATH --> H["LOAD data<br/>rv_wb writes rd"]
+    D --- WB_PATH -->|"Formatted LOAD data"| H["LOAD data<br/>rv_wb writes rd"]
     G --> J["FPGA-facing LED output changes"]
 
     style ENTRY fill:none,stroke:none,color:transparent
