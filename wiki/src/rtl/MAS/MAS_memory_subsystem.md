@@ -59,7 +59,7 @@ that address determines which memory-map region receives the request. The
 following diagram shows the three representative paths implemented today.
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 80, "rankSpacing": 80, "curve": "basis"}}}%%
+%%{init: {"flowchart": {"nodeSpacing": 100, "rankSpacing": 80, "curve": "basis", "subGraphTitleMargin": {"bottom": 30}}}}%%
 flowchart TD
     A["LOAD / STORE request"]
     B["rv_exe<br/>Calculate effective address"]
@@ -68,23 +68,34 @@ flowchart TD
     A --> B --> C
 
     subgraph MEM["rv_memory_subsystem"]
+        ENTRY[" "]
         D["rv_ls<br/>Derive target word index,<br/>position write data,<br/>and generate byte-enable signals"]
 
         E["rv_dmem_ram"]
         F["rv_mmio"]
         G["LED MMIO register"]
+        LOAD_PATH[" "]
+        STORE_PATH[" "]
+        MMIO_PATH[" "]
 
-        D -->|"DMEM LOAD request"| E
-        D -->|"DMEM STORE request"| E
+        D ---|"DMEM LOAD request"| LOAD_PATH --> E
+        D ---|"DMEM STORE request"| STORE_PATH --> E
         E -->|"32-bit LOAD read word"| D
-        D -->|"MMIO address"| F
+        D ---|"MMIO address"| MMIO_PATH --> F
         F -->|"LED MMIO address"| G
     end
 
-    C --> D
+    C --- ENTRY --> D
 
-    D -->|"Formatted LOAD data"| H["LOAD data<br/>rv_wb writes rd"]
+    WB_PATH[" "]
+    D ---|"Formatted LOAD data"| WB_PATH --> H["LOAD data<br/>rv_wb writes rd"]
     G --> J["FPGA-facing LED output changes"]
+
+    style ENTRY fill:none,stroke:none,color:transparent
+    style LOAD_PATH fill:none,stroke:none,color:transparent
+    style STORE_PATH fill:none,stroke:none,color:transparent
+    style MMIO_PATH fill:none,stroke:none,color:transparent
+    style WB_PATH fill:none,stroke:none,color:transparent
 ```
 
 The diagram separates two responsibilities that are easy to confuse.
