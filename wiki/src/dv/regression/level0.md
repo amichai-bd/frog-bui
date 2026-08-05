@@ -12,13 +12,18 @@ python tools/build/frog_builder.py -regression -level level0
 ```
 
 The manifest selects `uart-debug-smoke`, `mmio-register-smoke`,
-`vga-display-smoke`, and `cpu-rv32i-smoke`. The UART test checks packet
+`vga-display-smoke`, `cpu-rv32i-smoke`, and `cpu-fibonacci-c-smoke`. The UART test checks packet
 monitor/checker and CPU debug bridge behavior. The MMIO test
 runs the focused `rv_mmio` component simulation; the CPU test runs the real
 `rv32i-smoke` ModelSim flow, including the committed-instruction reference
 model, scoreboard, decoder-legality checks, and final testbench summary. The
 VGA test covers text/font reads and writes, foreground/background glyph
 pixels, raster sync transitions, and synchronized status.
+
+The Fibonacci test builds a freestanding RV32I C image, loads its IMEM/DMEM
+content into the real CPU simulation, and requires CPU-written fifth/sixth
+values `3`/`5` plus completion signature `0x4649424f`. It is deliberately
+independent of UART and VGA.
 
 Run level0 before review for changes to CPU/UART/VGA RTL or DV, the RV32I smoke
 image, software display assets, or the reference-model/retirement contract.

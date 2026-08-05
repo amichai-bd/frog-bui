@@ -331,6 +331,8 @@ TARGETS = [
            "Run bootstrap RTL package and macro static checks."),
     Target("rv32i_smoke", "dv-smoke", "self-hosted", "implemented",
            "Run directed RV32I arith/branch/jump/load-store smoke via ModelSim."),
+    Target("fibonacci_cpu_smoke", "dv-smoke", "self-hosted", "implemented",
+           "Execute the C Fibonacci image on rv_cpu and check its DMEM result."),
     Target("mmio_smoke", "dv-smoke", "self-hosted", "implemented",
            "Run the directed MMIO register component smoke via ModelSim."),
     Target("vga_smoke", "dv-smoke", "self-hosted", "implemented",
@@ -367,6 +369,7 @@ CONFIG_REQUIREMENTS = {
         '"level0"',
         '"level1"',
         '"label": "cpu-rv32i-smoke"',
+        '"label": "cpu-fibonacci-c-smoke"',
         '"label": "mmio-register-smoke"',
         '"label": "uart-debug-smoke"',
         '"label": "vga-display-smoke"',
@@ -769,6 +772,24 @@ SOFTWARE_IMAGE_SELECTORS = {
             '"src/sw/runtime/mmio_api_smoke.c"',
             '"vga_text_mif"',
             '"vga_font_mif"',
+        ],
+    },
+    "fibonacci-cpu-smoke": {
+        "manifest": "src/sw/assets/software_images/fibonacci-cpu-smoke.manifest.json",
+        "required_files": [
+            "src/sw/crt0.S",
+            "src/sw/runtime/runtime.c",
+            "src/sw/runtime/fibonacci_cpu_smoke.c",
+            "src/sw/frog.ld",
+            "src/dv/rv_cpu/tests/fibonacci-cpu-smoke.software-test.json",
+            "cfg/memory_map.yaml",
+        ],
+        "manifest_markers": [
+            '"schema": "frog.software_image.v1"',
+            '"selector": "fibonacci-cpu-smoke"',
+            '"entry": "_start"',
+            '"expected_signature"',
+            '"src/sw/runtime/fibonacci_cpu_smoke.c"',
         ],
     },
 }
@@ -1450,6 +1471,123 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
     return report
 
 
+def _binary_to_readmemh(source: Path, destination: Path) -> None:
+    """Write little-endian binary as one 32-bit word per $readmemh line."""
+    payload = source.read_bytes()
+    payload += bytes((-len(payload)) % 4)
+    words = [
+        int.from_bytes(payload[offset:offset + 4], "little")
+        for offset in range(0, len(payload), 4)
+    ]
+    destination.write_text(
+        "\n".join(f"{word:08x}" for word in words) + ("\n" if words else ""),
+        encoding="ascii",
+    )
+
+
+def run_fibonacci_cpu_smoke(dry_run: bool = False) -> dict:
+    """Build and execute the freestanding C Fibonacci image on the real CPU RTL."""
+    selector = "fibonacci-cpu-smoke"
+    tb_path = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke" / "tb_fibonacci_cpu_smoke.sv"
+    descriptor = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke" / "fibonacci-cpu-smoke.dv.json"
+    source = REPO_ROOT / "src" / "sw" / "runtime" / "fibonacci_cpu_smoke.c"
+    checks = [
+        _check_file_markers(_repo_relative(source), [
+            "for (position = 3u; position <= 6u; ++position)",
+            "frog_fibonacci_result.fifth", "frog_fibonacci_result.sixth",
+            "FROG_FIBONACCI_DONE",
+        ]),
+        _check_file_markers(_repo_relative(tb_path), [
+            "module tb_fibonacci_cpu_smoke", "$readmemh", "EXPECTED_FIFTH",
+            "EXPECTED_SIXTH", "Fibonacci CPU TB summary:", "RESULT: PASS",
+        ]),
+        _check_file_markers(_repo_relative(descriptor), [
+            '"selector": "fibonacci-cpu-smoke"',
+            '"builder_action": "-fibonacci_cpu_smoke"', "UART, VGA",
+        ]),
+    ]
+    static_ok = all(check["ok"] for check in checks)
+    report = {
+        "target": "fibonacci_cpu_smoke", "selector": selector,
+        "dry_run": dry_run, "checks": checks, "ok": static_ok,
+        "simulator": "not-run", "result": "not-run", "reason": "",
+        "workdir": "", "commands": [], "observed": {},
+    }
+    if dry_run or not static_ok:
+        report["result"] = "planned" if dry_run and static_ok else "FAIL"
+        report["reason"] = "dry-run validated the C/manifest/TB execution plan" if dry_run else "static Fibonacci smoke checks failed"
+        report["ok"] = static_ok and dry_run
+        return report
+
+    image_report = run_software_image(selector, dry_run=False)
+    report["software_image"] = image_report
+    report["commands"].extend(image_report.get("commands", []))
+    if not image_report["ok"]:
+        report["ok"] = False
+        report["result"] = "FAIL"
+        report["reason"] = "software image build failed: " + image_report["reason"]
+        return report
+
+    vlib, vlog, vsim = (shutil.which(name) for name in ("vlib", "vlog", "vsim"))
+    if not vlib or not vlog or not vsim:
+        report["ok"] = False
+        report["result"] = "FAIL"
+        report["reason"] = "ModelSim tools vlib/vlog/vsim not found on PATH; real CPU execution did not run"
+        return report
+
+    work_root = REPO_ROOT / "workdir" / "fibonacci-cpu-smoke"
+    work_root.mkdir(parents=True, exist_ok=True)
+    work_lib = work_root / "work"
+    if work_lib.exists():
+        shutil.rmtree(work_lib)
+    image_root = REPO_ROOT / "workdir" / "build" / "software_images" / selector
+    imem_hex, dmem_hex = work_root / "imem.hex", work_root / "dmem.hex"
+    _binary_to_readmemh(image_root / f"{selector}.imem.bin", imem_hex)
+    _binary_to_readmemh(image_root / f"{selector}.dmem.bin", dmem_hex)
+
+    rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
+    cpu_sources = [
+        "rv_pkg.sv", "rv_regfile.sv", "rv_ctrl.sv", "rv_if.sv", "rv_dec.sv",
+        "rv_exe.sv", "rv_ma.sv", "rv_wb.sv", "rv_cpu.sv", "rv_imem.sv",
+        "rv_dmem_ram.sv", "rv_mmio.sv", "rv_ls.sv", "rv_memory_subsystem.sv",
+    ]
+    vga_root = rtl_cpu / "rv_vga_subsystem"
+    vga_sources = [
+        "rv_vga_text_ram.sv", "rv_vga_text_mem_wrap.sv", "rv_vga_font_ram.sv",
+        "rv_vga_font_mem_wrap.sv", "rv_vga_sync_gen.sv", "rv_graphics_engine.sv",
+        "rv_vga_subsystem.sv",
+    ]
+    commands = [
+        [vlib, str(work_lib)],
+        [vlog, "-sv", "-work", str(work_lib),
+         f"+incdir+{REPO_ROOT / 'src' / 'rtl'}",
+         f"+incdir+{REPO_ROOT / 'src' / 'rtl' / 'common'}",
+         *[str(rtl_cpu / name) for name in cpu_sources],
+         *[str(vga_root / name) for name in vga_sources], str(tb_path)],
+        [vsim, "-c", "-quiet", "-work", str(work_lib), "tb_fibonacci_cpu_smoke",
+         f"+IMEM_HEX={imem_hex.as_posix()}", f"+DMEM_HEX={dmem_hex.as_posix()}",
+         "-do", "run -all; quit -f"],
+    ]
+    sim_output = ""
+    sim_ok = True
+    for index, command in enumerate(commands):
+        result = _run_command(command, REPO_ROOT, timeout=120 if index == 2 else 60)
+        report["commands"].append(result)
+        sim_output += result.get("output", "")
+        if not result["ok"]:
+            sim_ok = False
+            break
+    report["workdir"] = _repo_relative(work_root)
+    report["simulator"] = "modelsim"
+    passed = sim_ok and "Fibonacci CPU TB summary:" in sim_output and "RESULT: PASS" in sim_output and "RESULT: FAIL" not in sim_output
+    report["ok"] = passed
+    report["result"] = "PASS" if passed else "FAIL"
+    report["reason"] = "CPU executed C Fibonacci image and produced fifth=3 sixth=5" if passed else "CPU simulation failed, timed out, or produced the wrong Fibonacci signature"
+    report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
+    _attach_sim_log(report, "fibonacci_cpu_smoke")
+    return report
+
+
 def run_mmio_smoke(dry_run: bool = False) -> dict:
     """Run the committed directed MMIO component smoke with ModelSim/Questa."""
     smoke_root = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke"
@@ -1880,6 +2018,7 @@ REGRESSION_ACTIONS = {
     "-vga_smoke",
     "-uart_debug_smoke",
     "-rv32i_smoke",
+    "-fibonacci_cpu_smoke",
     "-software_image_sim",
 }
 
@@ -2377,6 +2516,10 @@ def _render_rv32i_smoke_text(report: dict) -> str:
     return _render_sim_smoke_text("FROG RV32I directed smoke", report)
 
 
+def _render_fibonacci_cpu_smoke_text(report: dict) -> str:
+    return _render_sim_smoke_text("FROG C Fibonacci CPU smoke", report)
+
+
 def _render_mmio_smoke_text(report: dict) -> str:
     return _render_sim_smoke_text("FROG MMIO directed smoke", report)
 
@@ -2651,6 +2794,7 @@ def _usage() -> str:
         "  -rtl_compile     run bootstrap RTL package/macro static checks\n"
         "  -dv_compile      validate structured CPU TB; add -simulator to compile\n"
         "  -rv32i_smoke     run directed RV32I arith/branch/jump/load-store smoke\n"
+        "  -fibonacci_cpu_smoke build and execute the C Fibonacci CPU smoke\n"
         "  -mmio_smoke      run directed MMIO register smoke with ModelSim/Questa\n"
         "  -vga_smoke       run VGA text/font memory, pixel, and timing smoke\n"
         "  -uart_debug_smoke run directed UART/debug packet smoke with ModelSim/Questa\n"
@@ -2719,6 +2863,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             _safe_print(_render_rv32i_smoke_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-fibonacci_cpu_smoke", "--fibonacci-cpu-smoke"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        report = run_fibonacci_cpu_smoke(dry_run=dry_run)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            _safe_print(_render_fibonacci_cpu_smoke_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-mmio_smoke", "--mmio-smoke"):

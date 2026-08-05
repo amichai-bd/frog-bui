@@ -27,6 +27,7 @@ issue #6 bootstrap slice implements hosted-safe targets only:
 - `-software_image -selector c-smoke` - build the first RV32I software image;
   add `-dry_run` to validate the plan without a RISC-V toolchain.
 - `-software_image_sim -selector c-smoke` - validate the first DV/SW smoke selector.
+- `-fibonacci_cpu_smoke` - build and execute the C Fibonacci image on `rv_cpu`, checking DMEM results `3` and `5`.
 - `-regression -level level0|level1` - run checked-in CPU regression labels and collect logs.
 - `-stats_collection` - normalize configured builder JSON into CI statistics.
 

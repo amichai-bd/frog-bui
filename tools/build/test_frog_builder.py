@@ -164,6 +164,33 @@ class BuilderUxTests(unittest.TestCase):
 
 
 class RegressionRunnerTests(unittest.TestCase):
+    def test_fibonacci_cpu_smoke_dry_run_validates_execution_plan(self):
+        report = frog_builder.run_fibonacci_cpu_smoke(dry_run=True)
+
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["result"], "planned")
+        self.assertEqual(report["simulator"], "not-run")
+
+    def test_fibonacci_cpu_smoke_is_registered_for_level0(self):
+        manifest = frog_builder._load_regression_manifest()
+        tests = frog_builder._regression_tests_for_level(manifest, "level0")
+        selected = [test for test in tests if test["label"] == "cpu-fibonacci-c-smoke"]
+
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0]["builder_action"], "-fibonacci_cpu_smoke")
+
+    def test_binary_to_readmemh_uses_little_endian_words(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "image.bin"
+            destination = Path(temp) / "image.hex"
+            source.write_bytes(bytes.fromhex("030000004f424946"))
+            frog_builder._binary_to_readmemh(source, destination)
+            self.assertEqual(destination.read_text(encoding="ascii"),
+                             "00000003\n4649424f\n")
+
     def test_uart_debug_smoke_dry_run_is_planned_not_executed(self):
         report = frog_builder.run_uart_debug_smoke(dry_run=True)
 

@@ -46,6 +46,16 @@
           "runner": "self-hosted",
           "timeout_seconds": 180,
           "required_log_markers": ["TB summary:", "RESULT: PASS"]
+        },
+        {
+          "label": "cpu-fibonacci-c-smoke",
+          "_comment": "Builds a freestanding C image, executes it on rv_cpu, and checks CPU-written Fibonacci results in DMEM.",
+          "selector": "fibonacci-cpu-smoke",
+          "builder_action": "-fibonacci_cpu_smoke",
+          "args": [],
+          "runner": "self-hosted",
+          "timeout_seconds": 180,
+          "required_log_markers": ["Fibonacci CPU TB summary:", "RESULT: PASS"]
         }
       ]
     },

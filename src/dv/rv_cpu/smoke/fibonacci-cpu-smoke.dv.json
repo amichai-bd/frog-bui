@@ -1,0 +1,10 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "fibonacci-cpu-smoke",
+  "builder_action": "-fibonacci_cpu_smoke",
+  "regression_level": "level0",
+  "test_class": "software-image-smoke",
+  "testbench": "src/dv/rv_cpu/smoke/tb_fibonacci_cpu_smoke.sv",
+  "oracle": "CPU-written DMEM words: fifth=3, sixth=5, done=0x4649424f",
+  "peripheral_independence": "UART, VGA, and host-side Fibonacci calculation are not used"
+}

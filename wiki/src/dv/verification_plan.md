@@ -15,6 +15,11 @@ FROG verification uses focused tests plus a lightweight UVM-style testbench.
 The main CPU confidence path is architectural comparison at instruction
 commit, not cycle-by-cycle matching of private pipeline signals.
 
+The `fibonacci-cpu-smoke` software-image test adds a focused end-to-end CPU
+check: compiled freestanding C executes on `rv_cpu`, and DV observes the first
+three DMEM words for fifth=`3`, sixth=`5`, and completion=`0x4649424f`. The
+test times out or fails on wrong/missing values and does not use UART or VGA.
+
 ## Test Classes
 
 | Class | Purpose |

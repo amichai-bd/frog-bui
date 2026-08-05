@@ -21,6 +21,7 @@ SECTIONS
 
     .data : ALIGN(4) {
         __data_start = .;
+        KEEP(*(.frog_fibonacci))
         *(.data*)
         *(.sdata*)
         *(.frog_signature)

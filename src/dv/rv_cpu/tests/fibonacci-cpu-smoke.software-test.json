@@ -1,0 +1,10 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "fibonacci-cpu-smoke",
+  "software_manifest": "src/sw/assets/software_images/fibonacci-cpu-smoke.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/fibonacci-cpu-smoke/fibonacci-cpu-smoke.image.json",
+  "imem_image": "workdir/fibonacci-cpu-smoke/imem.hex",
+  "dmem_image": "workdir/fibonacci-cpu-smoke/dmem.hex",
+  "result_word_indices": {"fifth": 0, "sixth": 1, "done": 2},
+  "expected": {"fifth": 3, "sixth": 5, "done": "0x4649424f"}
+}
