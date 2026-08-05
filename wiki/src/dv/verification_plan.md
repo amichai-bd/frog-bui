@@ -147,6 +147,27 @@ memory, pixel, and timing check counts. Level0 runs the same real simulation;
 hosted `-dry_run` remains planned, not passed. Frame image comparison and
 physical monitor validation remain follow-up coverage.
 
+## Issue #25 Platform-Library Software Coverage
+
+The existing `c-smoke` software-image selector now explicitly compiles the
+MMIO, bounded VGA text/font, PS/2 Set-2 keyboard, and callback-driven console
+library sources. `platform_api_smoke.c` carries target-side checks for:
+
+| Case | Accepted Behavior |
+| --- | --- |
+| Text/font bounds | Valid text/font accesses read back; invalid row, column, glyph, or glyph-row accesses are rejected. |
+| Set-2 make/break | Plain make emits ASCII; prefix bytes emit no event; break emits no character. |
+| Modifiers | Shifted symbols, Shift letter case, Caps Lock, and Shift-plus-Caps behavior are deterministic. |
+| Extended/unknown | Arrow input publishes the typed extended key with no ASCII; unsupported complete codes publish `FROG_KEY_UNKNOWN`. |
+| Console capacity | Releases/modifiers are filtered, output characters preserve order, and polling consumes no byte beyond caller capacity. |
+
+`tools.build.test_frog_builder` checks that the selector includes every runtime
+source and that the target program calls both MMIO and platform self-checks.
+`-software_image -dry_run` and `-software_image_sim -dry_run` validate the
+checked-in plan only. They do not claim the target checks executed. Issue #28
+owns CPU/SoC execution and signature observation; Issue #27 owns a connected
+PS/2 MMIO source and its valid/FIFO/pop/error behavior.
+
 ## Issue #22 UART/debug component coverage
 
 `src/dv/uart_ctrl/tb/tb_uart_debug_smoke.sv` feeds packet bytes into the

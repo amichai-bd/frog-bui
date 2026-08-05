@@ -1,0 +1,58 @@
+#include <frog/console_input.h>
+
+void frog_console_input_init(frog_console_input_t *input)
+{
+    if (input != NULL) {
+        frog_keyboard_init(&input->keyboard);
+    }
+}
+
+bool frog_console_input_feed_scancode(
+    frog_console_input_t *input,
+    uint8_t scancode_byte,
+    char *character
+)
+{
+    frog_keyboard_event_t event;
+
+    if (input == NULL) {
+        return false;
+    }
+    if (!frog_keyboard_feed_set2(&input->keyboard, scancode_byte, &event) ||
+        !event.pressed || event.ascii == 0u) {
+        return false;
+    }
+    if (character == NULL) {
+        return false;
+    }
+
+    *character = (char)event.ascii;
+    return true;
+}
+
+size_t frog_console_input_poll(
+    frog_console_input_t *input,
+    frog_console_scancode_source_t source,
+    void *context,
+    char *buffer,
+    size_t capacity
+)
+{
+    size_t count = 0u;
+    uint8_t scancode_byte;
+
+    if (input == NULL || source == NULL || buffer == NULL) {
+        return 0u;
+    }
+
+    while (count < capacity && source(context, &scancode_byte)) {
+        if (frog_console_input_feed_scancode(
+                input,
+                scancode_byte,
+                &buffer[count]
+            )) {
+            ++count;
+        }
+    }
+    return count;
+}

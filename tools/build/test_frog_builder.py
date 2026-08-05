@@ -1,9 +1,13 @@
 """Focused tests for the FROG builder regression runner."""
 
+import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from tools.build import frog_builder
@@ -262,23 +266,111 @@ class RegressionRunnerTests(unittest.TestCase):
                 any(str(item).endswith(source) for item in compile_command), source
             )
 
-    def test_c_smoke_calls_mmio_api_exercise(self):
+    def test_c_smoke_calls_platform_api_exercises(self):
         source = (
             frog_builder.REPO_ROOT / "src" / "sw" / "runtime" / "c_smoke.c"
         ).read_text(encoding="utf-8")
         mmio_source = (
             frog_builder.REPO_ROOT / "src" / "sw" / "runtime" / "mmio_api_smoke.c"
         ).read_text(encoding="utf-8")
-        manifest = (
+        platform_source = (
+            frog_builder.REPO_ROOT
+            / "src" / "sw" / "runtime" / "platform_api_smoke.c"
+        ).read_text(encoding="utf-8")
+        manifest = json.loads((
             frog_builder.REPO_ROOT
             / "src" / "sw" / "assets" / "software_images"
             / "c-smoke.manifest.json"
-        ).read_text(encoding="utf-8")
+        ).read_text(encoding="utf-8"))
 
         self.assertIn("frog_mmio_api_smoke();", source)
-        self.assertIn('"src/sw/runtime/mmio_api_smoke.c"', manifest)
+        self.assertIn("frog_platform_api_smoke();", source)
+        self.assertIn("src/sw/runtime/mmio_api_smoke.c", manifest["sources"])
+        for runtime_source in (
+            "vga_text.c", "vga_font.c", "keyboard.c", "console_input.c",
+            "platform_api_smoke.c",
+        ):
+            self.assertIn(f"src/sw/runtime/{runtime_source}", manifest["sources"])
         self.assertIn("frog_vga_text_color_write", mmio_source)
         self.assertIn("frog_vga_status_read", mmio_source)
+        for check in (
+            "frog_vga_text_write_string", "frog_vga_font_write_row",
+            "frog_keyboard_feed_set2", "FROG_KEY_ARROW_UP",
+            "frog_console_input_poll", "source.index != 5u",
+            "frog_ps2_status_read_raw",
+        ):
+            self.assertIn(check, platform_source)
+
+    def test_c_smoke_dry_run_checks_every_manifest_input(self):
+        manifest = json.loads((
+            frog_builder.REPO_ROOT
+            / "src" / "sw" / "assets" / "software_images"
+            / "c-smoke.manifest.json"
+        ).read_text(encoding="utf-8"))
+        report = frog_builder.run_software_image("c-smoke", dry_run=True)
+        checked_paths = {check["path"] for check in report["checks"]}
+        manifest_inputs = {
+            *manifest["sources"],
+            manifest["linker_script"],
+            manifest["memory_map"],
+        }
+
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(manifest_inputs - checked_paths, set())
+
+    def test_platform_library_behaviors_execute_on_host(self):
+        compiler = next(
+            (path for name in ("cc", "gcc", "clang")
+             if (path := shutil.which(name)) is not None),
+            None,
+        )
+        if compiler is None:
+            self.skipTest("host C compiler not on PATH")
+
+        workdir = frog_builder.REPO_ROOT / "workdir"
+        workdir.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=workdir) as temp:
+            executable = Path(temp) / (
+                "platform_library_host_test.exe"
+                if os.name == "nt" else "platform_library_host_test"
+            )
+            compile_result = subprocess.run(
+                [
+                    compiler,
+                    "-std=c11",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    f"-I{frog_builder.REPO_ROOT / 'src' / 'sw' / 'include'}",
+                    str(
+                        frog_builder.REPO_ROOT
+                        / "tools" / "build" / "platform_library_host_test.c"
+                    ),
+                    "-o",
+                    str(executable),
+                ],
+                cwd=frog_builder.REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(
+                compile_result.returncode,
+                0,
+                compile_result.stdout + compile_result.stderr,
+            )
+            run_result = subprocess.run(
+                [str(executable)],
+                cwd=frog_builder.REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(
+                run_result.returncode,
+                0,
+                run_result.stdout + run_result.stderr,
+            )
 
     def test_vga_font_defines_complete_cp437_table_and_matching_drawings(self):
         font_source = (

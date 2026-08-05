@@ -14,9 +14,24 @@ initial bytes; later code may update either region directly.
 | VGA font | `FROG_VGA_FONT_BASE` | `character_code * 16 + glyph_row`; each byte is one left-to-right row, bit 7 first. |
 
 Public headers `frog/vga_text.h` and `frog/vga_font.h` own the dimensions and
-address helpers. Callers must bounds-check row/column values before using the
-helpers. The memories are `volatile` hardware storage when dereferenced by
-software even though the header helpers return integer addresses.
+address helpers. Their runtime functions validate row/column/glyph bounds
+before dereferencing the `volatile` hardware storage. The raw address helpers
+remain available for code that deliberately owns its own validation.
+
+## Public Display Helpers
+
+`frog_vga_text_read` and `frog_vga_text_write` access one valid cell.
+`frog_vga_text_fill` touches the 2400 visible cells only, and
+`frog_vga_text_clear` fills those cells with space. The bounded string helper
+copies row-major bytes, may cross a row boundary, and stops at NUL or the final
+visible cell; it does not interpret control characters, scroll, or own a
+cursor.
+
+`frog_vga_font_read_row` and `frog_vga_font_write_row` access one valid glyph
+row. `frog_vga_font_write_glyph` copies exactly 16 rows. Invalid bounds or null
+buffers are rejected without touching memory. `frog/font_cp437.h` exposes the
+packed checked-in asset separately from the writable font-memory API. See
+`platform-libraries.md` for the complete public API and self-check contract.
 
 ## Initial Assets
 
@@ -58,6 +73,6 @@ memory.
 
 ## Deferrals
 
-The reusable display library is #25 and the application demo is #26. Issue #24
-only supplies layout headers, deterministic initial assets, and the hardware
-contract needed by those follow-ups.
+Issue #25 supplies the reusable bounded display library. The application demo,
+cursor/scroll/formatting policy, and polished presentation remain #26. Board
+clock/pin integration and physical display validation remain later FPGA work.

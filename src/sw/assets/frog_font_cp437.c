@@ -5,7 +5,7 @@
 // uint32_t stores four little-endian 8-pixel rows for one glyph. Every glyph
 // label is followed by its packed words and a visible row-by-row drawing.
 
-#include <frog/vga_font.h>
+#include <frog/font_cp437.h>
 
 _Static_assert(FROG_VGA_FONT_WORDS * sizeof(uint32_t) == FROG_VGA_FONT_BYTES,
                "CP437 font asset must fill the VGA font memory");

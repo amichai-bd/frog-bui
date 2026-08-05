@@ -1,6 +1,7 @@
 #ifndef FROG_VGA_FONT_H
 #define FROG_VGA_FONT_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -13,12 +14,19 @@
 #define FROG_VGA_FONT_WORDS        (FROG_VGA_FONT_BYTES / sizeof(uint32_t))
 #define FROG_VGA_FONT_SECTION      __attribute__((section(".vga_font"), used, aligned(4)))
 
-extern const uint32_t frog_font_cp437_words[FROG_VGA_FONT_WORDS];
-
-static inline uintptr_t frog_vga_font_row_address(uint8_t codepoint, size_t row)
+static inline uintptr_t frog_vga_font_row_address(size_t codepoint, size_t row)
 {
     return (uintptr_t)FROG_VGA_FONT_BASE +
-           (size_t)codepoint * FROG_VGA_GLYPH_HEIGHT + row;
+           codepoint * FROG_VGA_GLYPH_HEIGHT + row;
 }
+
+bool frog_vga_font_read_row(size_t codepoint, size_t row, uint8_t *pixels);
+bool frog_vga_font_write_row(size_t codepoint, size_t row, uint8_t pixels);
+
+// Copy all 16 left-to-right bit rows into one valid codepoint slot.
+bool frog_vga_font_write_glyph(
+    size_t codepoint,
+    const uint8_t rows[FROG_VGA_GLYPH_HEIGHT]
+);
 
 #endif /* FROG_VGA_FONT_H */
