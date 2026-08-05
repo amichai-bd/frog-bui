@@ -59,6 +59,7 @@ that address determines which memory-map region receives the request. The
 following diagram shows the three representative paths implemented today.
 
 ```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 80, "rankSpacing": 80, "curve": "basis"}}}%%
 flowchart TD
     A["LOAD / STORE request"]
     B["rv_exe<br/>Calculate effective address"]
