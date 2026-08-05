@@ -54,6 +54,18 @@ Read before editing covered paths:
 9. Keep the display layout explicit: 80x30 byte-per-cell text, 256 8x16 glyphs,
    foreground/background IRGB nibbles, and four named generated memory outputs.
    Checked-in font/text seeds are source; their generated BIN/MIF files are not.
+10. Keep the Issue #25 public split stable: `mmio.h` owns implemented board
+    registers, `vga_text.h`/`vga_font.h` own bounded display primitives,
+    `font_cp437.h` owns the checked-in asset declaration, and `ps2.h`,
+    `keyboard.h`, and `console_input.h` separate raw transport, translation,
+    and character polling.
+11. Put nontrivial platform helpers in freestanding C sources under
+    `src/sw/runtime/`. They use caller-owned state, explicit bounds, no host OS,
+    no allocation, and no hidden blocking; selectors that use them must list
+    every runtime source explicitly.
+12. Until Issue #27 defines PS/2 MMIO valid/FIFO/pop behavior, keep `ps2.h`
+    access raw and make console polling callback-driven. Do not infer readiness
+    from a deferred status bit.
 
 ## Conflict Handling
 
@@ -64,4 +76,7 @@ together in the same PR or record the conflict as a blocker on the issue.
 
 - Build the affected software target and record command and result, or document
   the exact toolchain blocker.
+- Run the `c-smoke` builder plan and source-contract unit test when platform
+  headers, runtime helpers, or selector inputs change. Target-side self-checks
+  are execution evidence only after the CPU/SoC software-image path runs them.
 - Update the relevant `wiki/src/sw/` spec in the same PR as the code change.

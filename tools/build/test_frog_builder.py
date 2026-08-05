@@ -262,12 +262,16 @@ class RegressionRunnerTests(unittest.TestCase):
                 any(str(item).endswith(source) for item in compile_command), source
             )
 
-    def test_c_smoke_calls_mmio_api_exercise(self):
+    def test_c_smoke_calls_platform_api_exercises(self):
         source = (
             frog_builder.REPO_ROOT / "src" / "sw" / "runtime" / "c_smoke.c"
         ).read_text(encoding="utf-8")
         mmio_source = (
             frog_builder.REPO_ROOT / "src" / "sw" / "runtime" / "mmio_api_smoke.c"
+        ).read_text(encoding="utf-8")
+        platform_source = (
+            frog_builder.REPO_ROOT
+            / "src" / "sw" / "runtime" / "platform_api_smoke.c"
         ).read_text(encoding="utf-8")
         manifest = (
             frog_builder.REPO_ROOT
@@ -276,9 +280,22 @@ class RegressionRunnerTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
         self.assertIn("frog_mmio_api_smoke();", source)
+        self.assertIn("frog_platform_api_smoke();", source)
         self.assertIn('"src/sw/runtime/mmio_api_smoke.c"', manifest)
+        for runtime_source in (
+            "vga_text.c", "vga_font.c", "keyboard.c", "console_input.c",
+            "platform_api_smoke.c",
+        ):
+            self.assertIn(f'"src/sw/runtime/{runtime_source}"', manifest)
         self.assertIn("frog_vga_text_color_write", mmio_source)
         self.assertIn("frog_vga_status_read", mmio_source)
+        for check in (
+            "frog_vga_text_write_string", "frog_vga_font_write_row",
+            "frog_keyboard_feed_set2", "FROG_KEY_ARROW_UP",
+            "frog_console_input_poll", "source.index != 5u",
+            "frog_ps2_status_read_raw",
+        ):
+            self.assertIn(check, platform_source)
 
     def test_vga_font_defines_complete_cp437_table_and_matching_drawings(self):
         font_source = (
