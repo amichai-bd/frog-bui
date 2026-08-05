@@ -1,0 +1,42 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "vga-display-smoke",
+  "builder_action": "-vga_smoke",
+  "regression_level": "level0",
+  "test_class": "vga-component-integration-smoke",
+  "testbench": "src/dv/rv_cpu/smoke/tb_vga_smoke.sv",
+  "rtl_modules": [
+    "src/rtl/rv_cpu/rv_pkg.sv",
+    "src/rtl/rv_cpu/rv_ls.sv",
+    "src/rtl/rv_cpu/rv_mmio.sv",
+    "src/rtl/rv_cpu/rv_memory_subsystem.sv",
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv",
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_mem_wrap.sv",
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv",
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_mem_wrap.sv",
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv",
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv",
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv"
+  ],
+  "proves": [
+    "CPU/debug word and partial-byte writes read back from the canonical VGA text and font windows",
+    "An 8x16 glyph lookup produces one foreground and one background pixel with a programmed frame-latched palette",
+    "Horizontal and vertical sync edges match the 800x525 timing contract",
+    "VGA_STATUS exposes synchronized visible/blanking state through MMIO"
+  ],
+  "execution": {
+    "command": "python tools/build/frog_builder.py -vga_smoke",
+    "runner": "self-hosted",
+    "required_tools": ["vlib", "vlog", "vsim"],
+    "required_log_markers": ["VGA TB summary:", "RESULT: PASS"]
+  },
+  "hosted_contract": {
+    "command": "python tools/build/frog_builder.py -vga_smoke -dry_run",
+    "result": "planned",
+    "simulation": "not-run"
+  },
+  "deferred": [
+    "DE10-Lite pins, PLL, and board top integration remain with Issue #31",
+    "Quartus synthesis, timing closure, MIF reload, and physical display signoff remain with Issues #32-#33 and #47"
+  ]
+}

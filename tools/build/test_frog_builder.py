@@ -1,6 +1,7 @@
 """Focused tests for the FROG builder regression runner."""
 
 import os
+import re
 import subprocess
 import unittest
 from unittest import mock
@@ -225,9 +226,48 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(len(mmio), 1)
         self.assertEqual(mmio[0]["builder_action"], "-mmio_smoke")
 
+    def test_vga_smoke_dry_run_is_planned_not_executed(self):
+        report = frog_builder.run_vga_smoke(dry_run=True)
+
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["result"], "planned")
+        self.assertEqual(report["simulator"], "not-run")
+        self.assertIn("simulation did not run", report["reason"])
+
+    def test_vga_smoke_is_registered_for_regression(self):
+        manifest = frog_builder._load_regression_manifest()
+        tests = frog_builder._regression_tests_for_level(manifest, "level0")
+        vga = [test for test in tests if test["label"] == "vga-display-smoke"]
+
+        self.assertEqual(len(vga), 1)
+        self.assertEqual(vga[0]["builder_action"], "-vga_smoke")
+
+    @mock.patch.object(frog_builder.shutil, "which", side_effect=lambda name: name)
+    @mock.patch.object(frog_builder, "_run_command")
+    def test_vga_smoke_compiles_complete_source_list(self, run_command, _which):
+        run_command.return_value = {
+            "ok": True, "returncode": 0, "timeout": False,
+            "output": "VGA TB summary:\nRESULT: PASS\n",
+        }
+        report = frog_builder.run_vga_smoke()
+        self.assertTrue(report["ok"])
+        compile_command = run_command.call_args_list[1].args[0]
+
+        for source in (
+            "rv_vga_text_ram.sv", "rv_vga_font_ram.sv",
+            "rv_vga_sync_gen.sv", "rv_graphics_engine.sv",
+            "rv_vga_subsystem.sv", "tb_vga_smoke.sv",
+        ):
+            self.assertTrue(
+                any(str(item).endswith(source) for item in compile_command), source
+            )
+
     def test_c_smoke_calls_mmio_api_exercise(self):
         source = (
             frog_builder.REPO_ROOT / "src" / "sw" / "runtime" / "c_smoke.c"
+        ).read_text(encoding="utf-8")
+        mmio_source = (
+            frog_builder.REPO_ROOT / "src" / "sw" / "runtime" / "mmio_api_smoke.c"
         ).read_text(encoding="utf-8")
         manifest = (
             frog_builder.REPO_ROOT
@@ -237,6 +277,64 @@ class RegressionRunnerTests(unittest.TestCase):
 
         self.assertIn("frog_mmio_api_smoke();", source)
         self.assertIn('"src/sw/runtime/mmio_api_smoke.c"', manifest)
+        self.assertIn("frog_vga_text_color_write", mmio_source)
+        self.assertIn("frog_vga_status_read", mmio_source)
+
+    def test_vga_font_defines_complete_cp437_table_and_matching_drawings(self):
+        font_source = (
+            frog_builder.REPO_ROOT / "src" / "sw" / "assets" / "frog_font_cp437.c"
+        ).read_text(encoding="utf-8")
+        glyph_matches = list(
+            re.finditer(r"^\s*// 0x([0-9a-fA-F]{2})(?:\s|$)", font_source, re.MULTILINE)
+        )
+
+        self.assertEqual(
+            [int(match.group(1), 16) for match in glyph_matches], list(range(256))
+        )
+        self.assertIn(
+            "frog_font_cp437_words[FROG_VGA_FONT_WORDS]", font_source
+        )
+
+        for glyph_index, match in enumerate(glyph_matches):
+            block_end = (
+                glyph_matches[glyph_index + 1].start()
+                if glyph_index + 1 < len(glyph_matches)
+                else font_source.index("};", match.end())
+            )
+            glyph_block = font_source[match.end():block_end]
+            packed_words = [
+                int(word, 16)
+                for word in re.findall(
+                    r"^\s*0x([0-9a-fA-F]{8})u,?", glyph_block, re.MULTILINE
+                )
+            ]
+            row_comments = re.findall(
+                r"// ([0-9]{2}): ([.#]{8})", glyph_block
+            )
+
+            self.assertEqual(len(packed_words), 4, f"glyph 0x{glyph_index:02X}")
+            self.assertEqual(
+                [int(row) for row, _ in row_comments],
+                list(range(16)),
+                f"glyph 0x{glyph_index:02X}",
+            )
+
+            packed_rows = [
+                (word >> (byte_index * 8)) & 0xFF
+                for word in packed_words
+                for byte_index in range(4)
+            ]
+            drawn_rows = [drawing for _, drawing in row_comments]
+            expected_drawings = [
+                "".join(
+                    "#" if row_byte & (1 << bit_index) else "."
+                    for bit_index in range(7, -1, -1)
+                )
+                for row_byte in packed_rows
+            ]
+            self.assertEqual(
+                drawn_rows, expected_drawings, f"glyph 0x{glyph_index:02X}"
+            )
 
     def test_timeout_diagnostic_uses_configured_timeout(self):
         configured_timeout = 17

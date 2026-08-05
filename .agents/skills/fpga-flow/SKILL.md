@@ -42,6 +42,10 @@ Read before editing covered paths:
 5. Keep CPU-facing RTL ports and package fields aligned with the owning HAS/MAS
    and `wiki/src/rtl/BKM-RTL.md`; do not restate a competing FPGA-side signal
    naming convention.
+6. VGA board integration supplies the declared 25 MHz pixel clock and binds
+   `t_vga_outputs` without recreating scan timing. Select IMEM, DMEM, VGA text,
+   and VGA font MIFs from one generated software-image manifest; keep PLL,
+   pin, reload, and programming work behind their builder-owned targets.
 
 ## Conflict Handling
 

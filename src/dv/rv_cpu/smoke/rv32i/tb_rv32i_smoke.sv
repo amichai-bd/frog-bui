@@ -10,6 +10,7 @@ module tb_rv32i_smoke
     import rv_cpu_tb_pkg::*;
 ();
     logic clk;
+    logic clk_25MHz;
     logic debug_halt_ack;
     t_debug_mem_resp debug_mem_resp;
     logic [RV_INSN_W-1:0] imem_instruction_Q101H;
@@ -22,6 +23,8 @@ module tb_rv32i_smoke
     t_fpga_inputs         fpga_inputs;
     t_fpga_outputs        fpga_outputs;
     t_mmio_regs           mmio_regs;
+    t_vga_outputs         vga_outputs;
+    t_vga_status          vga_status;
 
     rv_cpu_tb_if tb_if(clk);
 
@@ -44,6 +47,7 @@ module tb_rv32i_smoke
 
     rv_memory_subsystem u_rv_memory_subsystem (
         .clk                        (clk),
+        .clk_25MHz                  (clk_25MHz),
         .rst                        (tb_if.rst),
         .imem_word_addr_Q100H       (imem_word_addr_Q100H),
         .imem_rd_en_Q100H           (imem_rd_en_Q100H),
@@ -56,14 +60,18 @@ module tb_rv32i_smoke
         .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
         .debug_mem_resp             (debug_mem_resp),
         .fpga_outputs               (fpga_outputs),
-        .mmio_regs                  (mmio_regs)
+        .mmio_regs                  (mmio_regs),
+        .vga_outputs                (vga_outputs),
+        .vga_status                 (vga_status)
     );
 
     assign fpga_inputs = '0;
     assign tb_if.load_use_hazard_Q102H = u_rv_cpu.u_rv_ctrl.load_use_hazard_Q102H;
 
     initial clk = 1'b0;
+    initial clk_25MHz = 1'b0;
     always #5 clk = ~clk;
+    always #20 clk_25MHz = ~clk_25MHz;
 
     initial begin
         rv_cpu_tb_config tb_config = new();

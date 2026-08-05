@@ -29,8 +29,8 @@ MAS text.
 | DMEM | `FROG_DMEM_BASE_ADDR`, `FROG_DMEM_SIZE_BYTES` | CPU load/store data memory and debug load path. |
 | MMIO | `FROG_MMIO_BASE_ADDR`, `FROG_MMIO_SIZE_BYTES` | Platform control/status aperture owned by `rv_mmio`. |
 | UART debug | `FROG_UART_DEBUG_BASE_ADDR`, `FROG_UART_DEBUG_SIZE_BYTES` | UART/debug control window inside MMIO; stubbed until #22-#23. |
-| VGA text | `FROG_VGA_BASE_ADDR`, `FROG_VGA_SIZE_BYTES` | Decoded by `rv_ls`; storage deferred to #24. |
-| VGA font | `FROG_VGA_FONT_BASE_ADDR`, `FROG_VGA_FONT_SIZE_BYTES` | Decoded by `rv_ls`; storage deferred to #24. |
+| VGA text | `FROG_VGA_TEXT_BASE_ADDR`, `FROG_VGA_TEXT_SIZE_BYTES` | Decoded by `rv_ls`; storage and CPU/debug response are owned by `rv_vga_subsystem`. |
+| VGA font | `FROG_VGA_FONT_BASE_ADDR`, `FROG_VGA_FONT_SIZE_BYTES` | Decoded by `rv_ls`; storage and CPU/debug response are owned by `rv_vga_subsystem`. |
 
 ## Request And Response Contract
 
@@ -186,11 +186,11 @@ the software header, architecture documentation, and DV expectations.
 
 | Module | Interface | Expected Behavior | Flops And State | Assertions | Package Dependencies | DV Hooks | Known Deferrals |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `rv_memory_subsystem` | CPU IMEM request, core DMEM request + ready, debug request, FPGA inputs; emits instruction, load data, debug response, FPGA outputs, MMIO regs. | Top-level fanout for IMEM, DMEM, MMIO, VGA text/font decode, and debug accesses. Core and debug share one `rv_ls` path; debug wins only while the CPU is halted. | Response/debug tracking flops use `DFF_RST_EN`. | One selected region per request, known response when valid, no core/debug collision. | Memory-map constants, `t_core2mem_req`, `t_debug_mem_req`, `t_fpga_inputs`. | Memory scoreboard sees load/store response and debug load visibility. | UART/debug controller #22-#23; VGA storage #24. |
+| `rv_memory_subsystem` | CPU IMEM request, core DMEM request + ready, debug request, FPGA inputs, `clk`, and `clk_25MHz`; emits instruction, load data, debug response, FPGA/MMIO records, `t_vga_outputs`, and `t_vga_status`. | Top-level fanout for IMEM, DMEM, MMIO, and VGA text/font accesses. Core and debug share one `rv_ls` path; debug wins only while the CPU is halted. The VGA subsystem owns text/font responses and scanout. | Response/debug tracking flops use `DFF_RST_EN`; VGA CDC exceptions are owned by `MAS_vga.md`. | One selected region per request, known response when valid, no core/debug collision, known VGA output after reset. | Memory-map constants, `t_core2mem_req`, `t_debug_mem_req`, `t_fpga_inputs`, VGA records. | Memory scoreboard sees load/store response and debug load visibility; builder `-vga_smoke` covers storage, pixels, timing, and status. | Board clock/top wiring #31/#32. |
 | `rv_imem` | Word address, fetch read enable, Q103H `t_mem_word_req`, instruction and Q104H data-word outputs. | Combinational fetch read into Q101H; registered data-side read in Q104H; accepts debug/image-load writes. | Memory-inference `always` exception for the array; data read registered. | Address in range when enabled; instruction known after reset. | `FROG_IMEM_*`, `t_mem_word_req`. | Software-image and instruction-fetch tests. | Image artifacts #19. |
 | `rv_dmem_ram` | Q103H `t_mem_word_req`; Q104H read word. | Owns data-memory storage with byte-lane write enables. | Memory-inference `always` exception; registered read. | Byte enable legal, word index in range. | `FROG_DMEM_*`, `t_mem_word_req`. | Load/store directed tests and debug memory checks. | Issue #15 strengthens coverage. |
-| `rv_ls` | Core/debug `t_core2mem_req`, region read words; emits per-region `t_mem_word_req` and `t_core2mem_resp`. | Decodes one access into exactly one memory-map region, positions byte lanes, and extracts/sign-extends the Q104H read word. | Region/access/response flops use `DFF_RST_EN`. | Exactly one region or error; no core write to IMEM; known read data when valid. | `t_core2mem_req`, `t_mem_region`, `mem_region_from_addr`, `mmio_*` helpers. | Memory/MMIO side effects represented in retire trace. | VGA storage behind decoded windows #24. |
-| `rv_mmio` | `t_mem_word_req`, FPGA inputs; emits Q104H read word, FPGA outputs, `t_mmio_regs`. | Owns the board-register table below. Writable fields mask reserved bits; input and deferred registers ignore writes; unmapped/deferred reads return zero. | Registers use `DFF_RST_VAL` with `MMIO_REGS_RESET_VALUE`; read response uses `DFF_RST_EN`. A low `ready_Q103H` sampled before the edge holds Q104H; a ready-high edge advances it from the current request, including idle/default-zero. | Read-only input writes ignored; known register state; Q104H stable across held edges. | `t_mmio_regs`, `t_fpga_inputs`, `t_fpga_outputs`, `MMIO_*_OFFSET`, `MMIO_*_WR_MASK`. | Builder `-mmio_smoke` runs `tb_mmio_smoke.sv` for all board-register resets/read-writes, masks, supported byte lanes, read-only/unmapped accesses, and response hold. | UART #22, VGA #24, and PS2 #27 fill deferred registers. |
+| `rv_ls` | Core/debug `t_core2mem_req`, region read words; emits per-region `t_mem_word_req` and `t_core2mem_resp`. | Decodes one access into exactly one memory-map region, positions byte lanes, and extracts/sign-extends the Q104H read word. | Region/access/response flops use `DFF_RST_EN`. | Exactly one region or error; no core write to IMEM; known read data when valid. | `t_core2mem_req`, `t_mem_region`, `mem_region_from_addr`, `mmio_*` helpers. | Memory/MMIO/VGA side effects represented in retire trace. | None for VGA decode. |
+| `rv_mmio` | `t_mem_word_req`, FPGA inputs, and pixel-domain `t_vga_status`; emits Q104H read word, FPGA outputs, `t_mmio_regs`. | Owns the board-register table below. Writable fields mask reserved bits. VGA status passes through a two-flop CPU-domain synchronizer; other deferred registers ignore writes and read zero. | Registers use `DFF_RST_VAL`; the read response uses `DFF_RST_EN`; the explicit two-flop VGA status synchronizer is a documented CDC exception. | Read-only input/status writes ignored; known register state; Q104H stable across held edges. | `t_mmio_regs`, FPGA/VGA records, `MMIO_*_OFFSET`, `MMIO_*_WR_MASK`. | Builder `-mmio_smoke` covers register semantics and synchronized VGA status; `-vga_smoke` observes raster-driven status. | PS2 #27 fills remaining deferred registers. |
 | `rv_uart_debug_ctrl` | Typed UART debug request/response, debug-memory request/response, CPU halt ack, halt request, and PC-reset pulse. | Halt latches until resume; reset-PC and memory/image operations require halt acknowledgement. ISSUE_MEMORY presents one stable request cycle and WAIT_MEMORY waits for the corresponding completion/error. | State, active request, response, halt request, and one-cycle PC-reset pulse use `DFF_RST*`; all reset to idle/zero. | No memory or PC reset without halt acknowledgement; exactly one memory issue per request. | `uart_ctrl_pkg::t_uart_ctrl_debug_*`, `t_debug_mem_req`, `t_debug_mem_resp`. | Direct bridge tests and later UART/SoC integration monitor. | Multi-beat host iteration and SoC top wiring: #23. |
 
 ## Board MMIO Register Contract
@@ -206,8 +206,8 @@ untouched lanes and then apply the field mask. Reset is synchronous active-high.
 | `0x38` | `LEDR` | RW | `0` | Bits `[9:0]` drive the red LEDs. |
 | `0x3c` | `SW` | RO | live | Bits `[9:0]` sample switches; writes are ignored. |
 | `0x40` | `KEY` | RO | live | Bits `[1:0]` sample keys without polarity conversion; writes are ignored. |
-| `0x44` | `VGA_TEXT_COLOR` | RW | `0x000000f4` | Bits `[7:0]`; consumed by VGA issue #24. |
-| `0x48` | `VGA_STATUS` | RO | `0` | Deferred to #24; reads zero and writes are ignored. |
+| `0x44` | `VGA_TEXT_COLOR` | RW | `0x000000f4` | Foreground IRGB `[7:4]`, background IRGB `[3:0]`; reserved bits read zero. |
+| `0x48` | `VGA_STATUS` | RO | `0` | Bit 0 visible, bit 1 horizontal blank, bit 2 vertical blank; pixel-domain state is synchronized before read, and writes are ignored. |
 | `0x4c` | `PS2_DATA` | RO | `0` | Deferred to #27; reads zero and writes are ignored. |
 | `0x50` | `PS2_STATUS` | RO | `0` | Deferred to #27; reads zero and writes are ignored. |
 | `0x54` | `PS2_CONTROL` | RW | `0` | Bit `[0]` is enable; further behavior is deferred to #27. |
@@ -220,9 +220,10 @@ unmapped offsets read zero and ignore writes.
 ## VGA Relationship
 
 VGA text/font memories are memory-map regions owned by this subsystem for CPU
-and debug access. Pixel scanout, timing, font lookup, and visible output
-behavior are owned by `wiki/src/rtl/MAS/MAS_vga.md`. Until issue #24, `rv_ls`
-decodes those windows and `rv_memory_subsystem` returns zero read data.
+and halted-debug access. `rv_ls` supplies the same aligned Q103H word requests
+used by other memories, while `rv_vga_subsystem` returns the Q104H words.
+Pixel scanout, timing, font lookup, and visible output behavior are owned by
+`wiki/src/rtl/MAS/MAS_vga.md`.
 
 ## Software Image Loading
 

@@ -9,15 +9,18 @@
     "src/sw/crt0.S",
     "src/sw/runtime/runtime.c",
     "src/sw/runtime/c_smoke.c",
-    "src/sw/runtime/mmio_api_smoke.c"
+    "src/sw/runtime/mmio_api_smoke.c",
+    "src/sw/assets/frog_vga_text_seed.c",
+    "src/sw/assets/frog_font_cp437.c"
   ],
   "linker_script": "src/sw/frog.ld",
   "memory_map": "cfg/memory_map.yaml",
   "memory_regions": {
     "imem": {"section": ".text"},
-    "dmem": {"section": ".data"}
+    "dmem": {"section": ".data"},
+    "vga_text": {"section": ".vga_text"},
+    "vga_font": {"section": ".vga_font"}
   },
-  "reserved_sections": [".vga_text", ".vga_font"],
   "expected_signature": {
     "symbol": "frog_smoke_signature",
     "value": "0x46524f47"
@@ -32,8 +35,12 @@
     "hex": "hex",
     "imem_bin": "imem.bin",
     "dmem_bin": "dmem.bin",
+    "vga_text_bin": "vga_text.bin",
+    "vga_font_bin": "vga_font.bin",
     "imem_mif": "imem.mif",
     "dmem_mif": "dmem.mif",
+    "vga_text_mif": "vga_text.mif",
+    "vga_font_mif": "vga_font.mif",
     "image_manifest": "image.json"
   },
   "output_root": "workdir/build/software_images/c-smoke"

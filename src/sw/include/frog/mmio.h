@@ -40,4 +40,18 @@ static inline uint32_t frog_keys_read(void)
     return frog_mmio_read32(FROG_MMIO_KEY_OFFSET) & FROG_MMIO_KEYS_MASK;
 }
 
+// Color indices use IRGB nibbles: foreground in [7:4], background in [3:0].
+static inline void frog_vga_text_color_write(uint8_t foreground, uint8_t background)
+{
+    frog_mmio_write32(
+        FROG_MMIO_VGA_TEXT_COLOR_OFFSET,
+        (((uint32_t)foreground & 0x0fu) << 4) | ((uint32_t)background & 0x0fu)
+    );
+}
+
+static inline uint32_t frog_vga_status_read(void)
+{
+    return frog_mmio_read32(FROG_MMIO_VGA_STATUS_OFFSET) & FROG_MMIO_VGA_STATUS_MASK;
+}
+
 #endif /* FROG_MMIO_H */

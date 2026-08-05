@@ -1,8 +1,8 @@
-# CPU Level1 Regression
+# Platform Level1 Regression
 
-Level1 is the broader CPU review-confidence suite. It includes all level0 tests
+Level1 is the broader platform review-confidence suite. It includes all level0 tests
 and adds the implemented structured-testbench compile and software-image
-integration contract. Its 660-second suite budget is a planning expectation;
+integration contract. Its 840-second suite budget is a planning expectation;
 only the individual manifest timeouts are enforced.
 
 Run it with:
@@ -15,13 +15,15 @@ The expanded labels are:
 
 | Label | Purpose |
 | --- | --- |
+| `uart-debug-smoke` | Inherited UART packet and debug-bridge simulation. |
 | `mmio-register-smoke` | Inherited directed MMIO component simulation. |
+| `vga-display-smoke` | Inherited VGA storage, glyph, raster, and status simulation. |
 | `cpu-rv32i-smoke` | Inherited real architectural level0 simulation. |
 | `cpu-dv-compile` | Compile the structured CPU testbench with ModelSim. |
 | `cpu-software-image-contract` | Validate the current `c-smoke` software-image/DV integration contract. |
 
-Run level1 nightly, before milestone integration, or before merge when a CPU
-change crosses RTL, DV, and software-image boundaries. It is scheduled,
+Run level1 nightly, before milestone integration, or before merge when a
+platform change crosses RTL, DV, and software-image boundaries. It is scheduled,
 pre-merge-on-request, or manual on a registered self-hosted simulator runner;
 it is not a GitHub-hosted PR requirement.
 

@@ -20,13 +20,16 @@ Module ownership:
 - `rv_dmem_ram.sv` owns the data-memory storage array.
 - `rv_ls.sv` owns region decode, byte-lane positioning, and load extraction.
 - `rv_mmio.sv` owns the MMIO register shell and board-visible I/O mirror.
+- `rv_vga_subsystem/` owns VGA text/font storage, 640x480 timing, and text
+  scanout at 25 MHz.
 - `rv_memory_subsystem.sv` fans fetch, core, and debug traffic across the
   memory-map regions.
 - `rv_cpu.sv` wires the pipeline stages and publishes the memory and retire
   interfaces.
 
-CSR, trap behavior, full RV32I decode coverage, UART/debug controller behavior,
-VGA storage/scanout, and PS2 FIFO behavior arrive in later ordered issues. See
+CSR, trap behavior, full RV32I decode coverage, and PS2 FIFO behavior arrive in
+later ordered issues. UART/debug protocol control and VGA storage/scanout are
+implemented. See
 `wiki/src/rtl/MAS/MAS_cpu_datapath.md`, `wiki/src/rtl/MAS/MAS_cpu_control.md`,
 and `wiki/src/rtl/MAS/MAS_memory_subsystem.md`.
 

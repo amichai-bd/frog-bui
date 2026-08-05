@@ -44,6 +44,9 @@ Read before editing covered paths:
    may lazily use the pinned dependency in `tools/uart_ctrl/requirements.txt`.
 7. Use `load-image` for acknowledged UART debug-memory writes. Do not call it
    MIF reload: Quartus MIF reload remains a later builder-owned FPGA action.
+8. Generated software-image manifest loading recognizes IMEM, DMEM, VGA text,
+   and VGA font outputs in that order and validates each declared region.
+   Preserve explicit `--imem`/`--dmem` as the two-region convenience path.
 
 ## Conflict Handling
 

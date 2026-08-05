@@ -1,6 +1,6 @@
-# CPU Regression Manifest Format
+# Platform Regression Manifest Format
 
-The checked-in CPU regression manifest is `cfg/ci/dv_regressions.json` with
+The checked-in platform regression manifest is `cfg/ci/dv_regressions.json` with
 schema `frog.dv_regressions.v1`. Regression policy belongs in this manifest,
 not in individual tests.
 

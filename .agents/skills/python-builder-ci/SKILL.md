@@ -50,6 +50,10 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     simulator results distinct from hosted dry-run contracts, retain report
     and log paths for triage, and stage JSON/Markdown below
     `workdir/reports/ci-stats/` for CI upload.
+11. Treat `-vga_smoke` as the narrow display simulation action and keep its
+    descriptor, level0 manifest entry, timeout, and summary markers aligned.
+    Software-image generation publishes `imem`, `dmem`, `vga_text`, and
+    `vga_font` memory outputs from one selector build.
 
 ## CI Expectations
 

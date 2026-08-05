@@ -119,8 +119,12 @@ def declared_paths(output_dir: Path, selector: str) -> dict[str, Path]:
         "hex": output_dir / f"{selector}.hex",
         "imem_bin": output_dir / f"{selector}.imem.bin",
         "dmem_bin": output_dir / f"{selector}.dmem.bin",
+        "vga_text_bin": output_dir / f"{selector}.vga_text.bin",
+        "vga_font_bin": output_dir / f"{selector}.vga_font.bin",
         "imem_mif": output_dir / f"{selector}.imem.mif",
         "dmem_mif": output_dir / f"{selector}.dmem.mif",
+        "vga_text_mif": output_dir / f"{selector}.vga_text.mif",
+        "vga_font_mif": output_dir / f"{selector}.vga_font.mif",
         "manifest": output_dir / f"{selector}.image.json",
     }
 
@@ -196,6 +200,8 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         ([toolchain["objcopy"], "-O", "ihex", str(paths["elf"]), str(paths["hex"])], None),
         ([toolchain["objcopy"], "-O", "binary", "--only-section=.text", str(paths["elf"]), str(paths["imem_bin"])], None),
         ([toolchain["objcopy"], "-O", "binary", "--only-section=.data", str(paths["elf"]), str(paths["dmem_bin"])], None),
+        ([toolchain["objcopy"], "-O", "binary", "--only-section=.vga_text", str(paths["elf"]), str(paths["vga_text_bin"])], None),
+        ([toolchain["objcopy"], "-O", "binary", "--only-section=.vga_font", str(paths["elf"]), str(paths["vga_font_bin"])], None),
         ([toolchain["size"], "-A", str(paths["elf"])], paths["size"]),
         ([toolchain["objdump"], "-d", "-S", str(paths["elf"])], paths["disassembly"]),
         ([toolchain["objdump"], "-f", "-h", str(paths["elf"])], None),
@@ -245,6 +251,18 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         binary_to_mif(paths["dmem_bin"].read_bytes(), memory["dmem"]["size"] // 4),
         encoding="utf-8",
     )
+    paths["vga_text_mif"].write_text(
+        binary_to_mif(
+            paths["vga_text_bin"].read_bytes(), memory["vga_text"]["size"] // 4
+        ),
+        encoding="utf-8",
+    )
+    paths["vga_font_mif"].write_text(
+        binary_to_mif(
+            paths["vga_font_bin"].read_bytes(), memory["vga_font"]["size"] // 4
+        ),
+        encoding="utf-8",
+    )
     generated = {name: {"path": path.relative_to(repo_root).as_posix(),
                         "bytes": path.stat().st_size, "sha256": _sha256(path)}
                  for name, path in paths.items() if name != "manifest" and path.exists()}
@@ -285,7 +303,8 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         "memory_outputs": {
             "imem": generated["imem_mif"]["path"],
             "dmem": generated["dmem_mif"]["path"],
-            "extra": [],
+            "vga_text": generated["vga_text_mif"]["path"],
+            "vga_font": generated["vga_font_mif"]["path"],
         },
         "symbol_note": symbol_note,
         "diagnostics": [symbol_note],

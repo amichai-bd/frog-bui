@@ -95,8 +95,10 @@ does not wait for later beats that the target intentionally will not send.
 Exactly one input style is selected:
 
 1. `--image-manifest <path>` consumes a successful
-   `frog.generated_software_image.v1` builder manifest. It reads IMEM/DMEM base
-   and size from `memory_regions` and resolves the MIFs in `memory_outputs`.
+   `frog.generated_software_image.v1` builder manifest. It reads IMEM, DMEM,
+   VGA text, and VGA font base and size from `memory_regions` and resolves the
+   MIFs in `memory_outputs`, in that order. Absent optional outputs are skipped
+   for compatibility with older generated manifests.
    This is the generated output schema; the checked-in selector input uses the
    distinct `frog.software_image.v1` schema documented in
    `wiki/src/sw/platform-stack/software-image-artifacts.md`.
@@ -104,10 +106,11 @@ Exactly one input style is selected:
    defaults to `cfg/memory_map.yaml` and supplies each region base/size.
 
 MIFs must declare width 32 with HEX address/data radix. Explicit address/value
-entries are transmitted in ascending order. Builder-generated trailing zero
-range fills are ignored because UART image loading owns linked `.text` and
-initialized `.data`, not full-memory clearing. A nonzero range fill is rejected
-and must be expanded into explicit words.
+entries are transmitted in ascending order within each region.
+Builder-generated trailing zero range fills are ignored because UART image
+loading sends the explicitly linked contents of `.text`, initialized `.data`,
+`.vga_text`, and `.vga_font`, not full-memory clearing. A nonzero range fill is
+rejected and must be expanded into explicit words.
 
 All sources, schemas, region bounds, duplicate addresses, alignments, and packet
 fields are validated before live transport opens. The live order is:

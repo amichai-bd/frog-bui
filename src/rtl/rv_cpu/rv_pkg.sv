@@ -26,12 +26,34 @@ package rv_pkg;
     parameter int FROG_MMIO_SIZE_BYTES = 32'h0001_0000;
     parameter logic [RV_ADDR_W-1:0] FROG_UART_DEBUG_BASE_ADDR = 32'h2000_0000;
     parameter int FROG_UART_DEBUG_SIZE_BYTES = 32'h0000_0100;
-    parameter logic [RV_ADDR_W-1:0] FROG_VGA_BASE_ADDR = 32'h2000_1000;
-    parameter int FROG_VGA_SIZE_BYTES = 32'h0000_1000;
+    parameter logic [RV_ADDR_W-1:0] FROG_VGA_TEXT_BASE_ADDR = 32'h2000_1000;
+    parameter int FROG_VGA_TEXT_SIZE_BYTES = 32'h0000_1000;
     parameter logic [RV_ADDR_W-1:0] FROG_VGA_FONT_BASE_ADDR = 32'h2000_2000;
     parameter int FROG_VGA_FONT_SIZE_BYTES = 32'h0000_1000;
+    parameter int FROG_VGA_TEXT_SIZE_WORDS = FROG_VGA_TEXT_SIZE_BYTES / 4;
+    parameter int FROG_VGA_FONT_SIZE_WORDS = FROG_VGA_FONT_SIZE_BYTES / 4;
+    parameter int FROG_VGA_BYTE_IDX_W = $clog2(FROG_VGA_TEXT_SIZE_BYTES);
+    parameter int FROG_VGA_WORD_IDX_W = $clog2(FROG_VGA_TEXT_SIZE_WORDS);
     parameter int FROG_VGA_TEXT_COLS = 80;
     parameter int FROG_VGA_TEXT_ROWS = 30;
+    parameter int FROG_VGA_GLYPH_WIDTH = 8;
+    parameter int FROG_VGA_GLYPH_HEIGHT = 16;
+    parameter int FROG_VGA_FONT_GLYPHS = 256;
+    parameter int FROG_VGA_TEXT_VISIBLE_BYTES = FROG_VGA_TEXT_COLS * FROG_VGA_TEXT_ROWS;
+
+    // 640x480 timing at a nominal 25 MHz pixel clock.
+    parameter int FROG_VGA_H_VISIBLE = 640;
+    parameter int FROG_VGA_H_FRONT_PORCH = 16;
+    parameter int FROG_VGA_H_SYNC = 96;
+    parameter int FROG_VGA_H_BACK_PORCH = 48;
+    parameter int FROG_VGA_H_TOTAL = FROG_VGA_H_VISIBLE + FROG_VGA_H_FRONT_PORCH +
+                                     FROG_VGA_H_SYNC + FROG_VGA_H_BACK_PORCH;
+    parameter int FROG_VGA_V_VISIBLE = 480;
+    parameter int FROG_VGA_V_FRONT_PORCH = 10;
+    parameter int FROG_VGA_V_SYNC = 2;
+    parameter int FROG_VGA_V_BACK_PORCH = 33;
+    parameter int FROG_VGA_V_TOTAL = FROG_VGA_V_VISIBLE + FROG_VGA_V_FRONT_PORCH +
+                                     FROG_VGA_V_SYNC + FROG_VGA_V_BACK_PORCH;
 
     // Word-aligned device offsets within the MMIO aperture.
     parameter logic [31:0] MMIO_STATUS_OFFSET = 32'h0000_0000;
@@ -58,6 +80,10 @@ package rv_pkg;
     parameter logic [31:0] MMIO_HEX_WR_MASK = 32'h0000_00ff;
     parameter logic [31:0] MMIO_LEDR_WR_MASK = 32'h0000_03ff;
     parameter logic [31:0] MMIO_VGA_TEXT_COLOR_WR_MASK = 32'h0000_00ff;
+    parameter logic [31:0] MMIO_VGA_STATUS_RD_MASK = 32'h0000_0007;
+    parameter int MMIO_VGA_STATUS_VISIBLE_BIT = 0;
+    parameter int MMIO_VGA_STATUS_HBLANK_BIT = 1;
+    parameter int MMIO_VGA_STATUS_VBLANK_BIT = 2;
     parameter logic [31:0] MMIO_PS2_CONTROL_WR_MASK = 32'h0000_0001;
     parameter logic [31:0] FROG_VGA_TEXT_COLOR_RESET = 32'h0000_00f4;
 
@@ -599,8 +625,8 @@ package rv_pkg;
                                RV_ADDR_W'(FROG_DMEM_SIZE_BYTES))) begin
             return MEM_REGION_DMEM;
         end
-        if (mem_addr_in_region(address, FROG_VGA_BASE_ADDR,
-                               RV_ADDR_W'(FROG_VGA_SIZE_BYTES))) begin
+        if (mem_addr_in_region(address, FROG_VGA_TEXT_BASE_ADDR,
+                               RV_ADDR_W'(FROG_VGA_TEXT_SIZE_BYTES))) begin
             return MEM_REGION_VGA_TEXT;
         end
         if (mem_addr_in_region(address, FROG_VGA_FONT_BASE_ADDR,
@@ -684,6 +710,23 @@ package rv_pkg;
                                       : {16'b0, shifted_data[15:0]};
             default: return shifted_data;
         endcase
+    endfunction
+
+    // Map the MMIO color index (IRGB) to the 4-bit-per-channel board output.
+    function automatic t_vga_color vga_color_from_index(
+        input logic [3:0] color_index
+    );
+        t_vga_color color;
+        logic [3:0] active_level;
+        logic [3:0] inactive_level;
+
+        active_level = color_index[3] ? 4'hf : 4'ha;
+        inactive_level = color_index[3] ? 4'h5 : 4'h0;
+        color.r = color_index[2] ? active_level : inactive_level;
+        color.g = color_index[1] ? active_level : inactive_level;
+        color.b = color_index[0] ? active_level : inactive_level;
+
+        return color;
     endfunction
 
 endpackage

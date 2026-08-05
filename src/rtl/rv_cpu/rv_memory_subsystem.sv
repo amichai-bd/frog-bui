@@ -15,6 +15,7 @@ module rv_memory_subsystem
     import rv_pkg::*;
 (
     input  logic                 clk,
+    input  logic                 clk_25MHz,
     input  logic                 rst,
 
     input  logic [RV_ADDR_W-1:0] imem_word_addr_Q100H,
@@ -29,7 +30,9 @@ module rv_memory_subsystem
     output logic [RV_XLEN-1:0]   dmem_rd_data_Q104H,
     output t_debug_mem_resp      debug_mem_resp,
     output t_fpga_outputs        fpga_outputs,
-    output t_mmio_regs           mmio_regs
+    output t_mmio_regs           mmio_regs,
+    output t_vga_outputs         vga_outputs,
+    output t_vga_status          vga_status
 );
 
     //----------------------------------------------------------
@@ -55,15 +58,6 @@ module rv_memory_subsystem
     logic [RV_XLEN-1:0] mmio_rd_word_Q104H;
     logic [RV_XLEN-1:0] vga_text_rd_word_Q104H;
     logic [RV_XLEN-1:0] vga_font_rd_word_Q104H;
-
-    //----------------------------------------------------------
-    // Deferred subsystem defaults
-    //----------------------------------------------------------
-
-    // The VGA text/font windows decode and accept writes but hold no storage
-    // until issue #24 builds the VGA subsystem
-    assign vga_text_rd_word_Q104H = '0;
-    assign vga_font_rd_word_Q104H = '0;
 
     //----------------------------------------------------------
     // Requester arbitration
@@ -145,9 +139,24 @@ module rv_memory_subsystem
         .ready_Q103H    (ready_Q103H),
         .req_Q103H      (mmio_req_Q103H),
         .fpga_inputs    (fpga_inputs),
+        .vga_status     (vga_status),
         .rd_word_Q104H  (mmio_rd_word_Q104H),
         .fpga_outputs   (fpga_outputs),
         .mmio_regs      (mmio_regs)
+    );
+
+    rv_vga_subsystem u_rv_vga_subsystem (
+        .clk                (clk),
+        .clk_25MHz          (clk_25MHz),
+        .rst                (rst),
+        .ready_Q103H        (ready_Q103H),
+        .text_req_Q103H     (vga_text_req_Q103H),
+        .font_req_Q103H     (vga_font_req_Q103H),
+        .text_color         (mmio_regs.vga_text_color[7:0]),
+        .text_rd_word_Q104H (vga_text_rd_word_Q104H),
+        .font_rd_word_Q104H (vga_font_rd_word_Q104H),
+        .vga_outputs        (vga_outputs),
+        .vga_status         (vga_status)
     );
 
     //----------------------------------------------------------
@@ -193,5 +202,7 @@ module rv_memory_subsystem
     `FROG_ASSERT(mem_resp_known_when_valid, clk, rst,
                  (mem_resp_Q104H.valid && !mem_resp_Q104H.error) |->
                      !$isunknown(mem_resp_Q104H.rd_data))
+
+    `FROG_ASSERT_KNOWN(mem_vga_outputs_known, clk_25MHz, rst, vga_outputs)
 
 endmodule

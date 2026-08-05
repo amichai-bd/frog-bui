@@ -46,12 +46,15 @@ class SoftwareImageTests(unittest.TestCase):
                 "linker_script": "frog.ld",
                 "memory_map": "memory_map.yaml",
                 "memory_regions": {
-                    "imem": {"size": 16}, "dmem": {"size": 16}
+                    "imem": {"size": 16}, "dmem": {"size": 16},
+                    "vga_text": {"size": 16}, "vga_font": {"size": 16}
                 },
             }), encoding="utf-8")
             (root / "memory_map.yaml").write_text(
                 "regions:\n  - name: imem\n    base: 0x0\n    size: 0x10\n"
-                "  - name: dmem\n    base: 0x10000000\n    size: 0x10\n",
+                "  - name: dmem\n    base: 0x10000000\n    size: 0x10\n"
+                "  - name: vga_text\n    base: 0x20001000\n    size: 0x10\n"
+                "  - name: vga_font\n    base: 0x20002000\n    size: 0x10\n",
                 encoding="utf-8",
             )
             output = root / "workdir" / "c-smoke"
@@ -83,6 +86,8 @@ class SoftwareImageTests(unittest.TestCase):
                         "  0 .text 00000004 00000000 00000000 00001000 2**2\n"
                         "  1 .data 00000004 10000000 10000000 00002000 2**2\n"
                         "  2 .bss 00000000 10000004 10000004 00002004 2**2\n"
+                        "  3 .vga_text 00000004 20001000 20001000 00003000 2**2\n"
+                        "  4 .vga_font 00000004 20002000 20002000 00004000 2**2\n"
                     )
                 elif command[:2] == ["objdump", "-t"]:
                     output_text = "symbol table\n"
@@ -99,7 +104,16 @@ class SoftwareImageTests(unittest.TestCase):
             self.assertIn("objdump -t", (output / "c-smoke.symbols").read_text(encoding="utf-8"))
             self.assertTrue((output / "c-smoke.imem.mif").exists())
             self.assertTrue((output / "c-smoke.dmem.mif").exists())
+            self.assertTrue((output / "c-smoke.vga_text.mif").exists())
+            self.assertTrue((output / "c-smoke.vga_font.mif").exists())
             self.assertTrue((output / "c-smoke.image.json").exists())
+            generated_manifest = json.loads(
+                (output / "c-smoke.image.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                set(generated_manifest["memory_outputs"]),
+                {"imem", "dmem", "vga_text", "vga_font"},
+            )
 
     def test_missing_source_removes_stale_success_manifest(self):
         with tempfile.TemporaryDirectory() as temporary:

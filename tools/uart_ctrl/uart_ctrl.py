@@ -184,7 +184,7 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
 
     load_parser = subparsers.add_parser(
         "load-image",
-        help="halt, load explicit IMEM/DMEM words, reset PC, and resume",
+        help="halt, load manifest regions or explicit IMEM/DMEM words, reset PC, and resume",
     )
     load_parser.add_argument(
         "--image-manifest",
@@ -444,7 +444,7 @@ def load_image_words(args: argparse.Namespace) -> tuple[list[tuple[int, int]], l
         outputs = manifest.get("memory_outputs")
         if not isinstance(regions, dict) or not isinstance(outputs, dict):
             raise ImageError(f"manifest {manifest_path} is missing memory_regions/memory_outputs")
-        for name in ("imem", "dmem"):
+        for name in ("imem", "dmem", "vga_text", "vga_font"):
             if name not in outputs:
                 continue
             region = _validate_region(regions.get(name), name, f"manifest {manifest_path}")

@@ -333,6 +333,8 @@ TARGETS = [
            "Run directed RV32I arith/branch/jump/load-store smoke via ModelSim."),
     Target("mmio_smoke", "dv-smoke", "self-hosted", "implemented",
            "Run the directed MMIO register component smoke via ModelSim."),
+    Target("vga_smoke", "dv-smoke", "self-hosted", "implemented",
+           "Run VGA text/font memory, pixel, and timing smoke via ModelSim."),
     Target("uart_debug_smoke", "dv-smoke", "self-hosted", "implemented",
            "Run directed UART/debug packet monitor/checker coverage via ModelSim."),
     Target("dv_compile", "dv-compile", "self-hosted", "implemented",
@@ -367,6 +369,7 @@ CONFIG_REQUIREMENTS = {
         '"label": "cpu-rv32i-smoke"',
         '"label": "mmio-register-smoke"',
         '"label": "uart-debug-smoke"',
+        '"label": "vga-display-smoke"',
         '"label": "cpu-dv-compile"',
         '"required_log_markers"',
         '"output_root": "workdir/regression"',
@@ -421,8 +424,10 @@ RTL_STATIC_REQUIREMENTS = {
         "FROG_IMEM_BASE_ADDR",
         "FROG_DMEM_BASE_ADDR",
         "FROG_MMIO_BASE_ADDR",
-        "FROG_VGA_BASE_ADDR",
+        "FROG_VGA_TEXT_BASE_ADDR",
         "FROG_VGA_FONT_BASE_ADDR",
+        "FROG_VGA_H_TOTAL",
+        "vga_color_from_index",
         "typedef enum logic",
         "t_alu_op",
         "t_alu_sel",
@@ -586,6 +591,8 @@ RTL_STATIC_REQUIREMENTS = {
         "t_mmio_regs",
         "t_fpga_inputs",
         "t_fpga_outputs",
+        "t_vga_status",
+        "MMIO_VGA_STATUS_OFFSET",
         "MMIO_REGS_RESET_VALUE",
         "mmio_merge_word",
         "DFF_RST_VAL",
@@ -611,10 +618,52 @@ RTL_STATIC_REQUIREMENTS = {
         "rv_imem",
         "rv_dmem_ram",
         "rv_mmio",
+        "rv_vga_subsystem",
         "t_debug_mem_req",
         "t_debug_mem_resp",
         "DEBUG_MEM_STATUS_DONE",
         "mem_no_core_debug_collision",
+    ],
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv": [
+        "module rv_vga_text_ram",
+        "FROG_VGA_TEXT_SIZE_BYTES",
+        "cpu_lane_wr_en_Q103H",
+        "pixel_char_code",
+    ],
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_mem_wrap.sv": [
+        "module rv_vga_text_mem_wrap",
+        "rv_vga_text_ram",
+        "t_mem_word_req",
+    ],
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv": [
+        "module rv_vga_font_ram",
+        "FROG_VGA_FONT_SIZE_BYTES",
+        "cpu_lane_wr_en_Q103H",
+        "pixel_font_row",
+    ],
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_mem_wrap.sv": [
+        "module rv_vga_font_mem_wrap",
+        "rv_vga_font_ram",
+        "t_mem_word_req",
+    ],
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv": [
+        "module rv_vga_sync_gen",
+        "FROG_VGA_H_TOTAL",
+        "FROG_VGA_V_TOTAL",
+        "sync_status",
+    ],
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv": [
+        "module rv_graphics_engine",
+        "text_byte_addr",
+        "font_byte_addr",
+        "vga_color_from_index",
+    ],
+    "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv": [
+        "module rv_vga_subsystem",
+        "rv_vga_text_mem_wrap",
+        "rv_vga_font_mem_wrap",
+        "rv_vga_sync_gen",
+        "rv_graphics_engine",
     ],
     "src/rtl/uart_ctrl/uart_ctrl_pkg.sv": [
         "package uart_ctrl_pkg;",
@@ -702,6 +751,10 @@ SOFTWARE_IMAGE_SELECTORS = {
             "src/sw/runtime/mmio_api_smoke.c",
             "src/sw/runtime/runtime.c",
             "src/sw/include/frog/mmio.h",
+            "src/sw/include/frog/vga_text.h",
+            "src/sw/include/frog/vga_font.h",
+            "src/sw/assets/frog_vga_text_seed.c",
+            "src/sw/assets/frog_font_cp437.c",
             "src/sw/frog.ld",
             "src/dv/rv_cpu/tests/c-smoke.software-test.json",
             "cfg/memory_map.yaml",
@@ -714,6 +767,8 @@ SOFTWARE_IMAGE_SELECTORS = {
             '".vga_font"',
             '"expected_signature"',
             '"src/sw/runtime/mmio_api_smoke.c"',
+            '"vga_text_mif"',
+            '"vga_font_mif"',
         ],
     },
 }
@@ -726,6 +781,7 @@ SOFTWARE_IMAGE_SIM_SELECTORS = {
             '"selector": "c-smoke"',
             '"regression_level": "level0"',
             '"software-image-smoke"',
+            "IMEM, DMEM, VGA text, and VGA font MIF outputs",
             "committed-instruction stream",
         ],
     },
@@ -839,9 +895,11 @@ def _run_optional_rtl_simulator_compile() -> dict:
     rtl_root = src_dir / "rtl"
     common_dir = rtl_root / "common"
     cpu_dir = rtl_root / "rv_cpu"
+    vga_dir = cpu_dir / "rv_vga_subsystem"
     uart_dir = rtl_root / "uart_ctrl"
     common_dir.mkdir(parents=True, exist_ok=True)
     cpu_dir.mkdir(parents=True, exist_ok=True)
+    vga_dir.mkdir(parents=True, exist_ok=True)
     uart_dir.mkdir(parents=True, exist_ok=True)
     pkg_path = cpu_dir / "rv_pkg.sv"
     macros_path = common_dir / "macros.svh"
@@ -865,6 +923,20 @@ def _run_optional_rtl_simulator_compile() -> dict:
     ]
     for source in cpu_sources:
         shutil.copy2(REPO_ROOT / "src" / "rtl" / "rv_cpu" / source, cpu_dir / source)
+    vga_sources = [
+        "rv_vga_text_ram.sv",
+        "rv_vga_text_mem_wrap.sv",
+        "rv_vga_font_ram.sv",
+        "rv_vga_font_mem_wrap.sv",
+        "rv_vga_sync_gen.sv",
+        "rv_graphics_engine.sv",
+        "rv_vga_subsystem.sv",
+    ]
+    for source in vga_sources:
+        shutil.copy2(
+            REPO_ROOT / "src" / "rtl" / "rv_cpu" / "rv_vga_subsystem" / source,
+            vga_dir / source,
+        )
     uart_sources = [
         "uart_ctrl_rx.sv",
         "uart_ctrl_tx.sv",
@@ -889,6 +961,7 @@ def _run_optional_rtl_simulator_compile() -> dict:
     input logic rst
 );
     logic debug_halt_req;
+    logic clk_25MHz;
     logic debug_pc_rst;
     logic debug_halt_ack;
     logic [RV_INSN_W-1:0] imem_instruction_Q101H;
@@ -903,10 +976,13 @@ def _run_optional_rtl_simulator_compile() -> dict:
     t_fpga_inputs fpga_inputs;
     t_fpga_outputs fpga_outputs;
     t_mmio_regs mmio_regs;
+    t_vga_outputs vga_outputs;
+    t_vga_status vga_status;
     t_retire retire_Q104H;
     logic retire_valid_Q104H;
 
     assign debug_halt_req = 1'b0;
+    assign clk_25MHz = clk;
     assign debug_pc_rst = 1'b0;
     assign debug_mem_req = '0;
     assign fpga_inputs = '0;
@@ -930,6 +1006,7 @@ def _run_optional_rtl_simulator_compile() -> dict:
 
     rv_memory_subsystem u_rv_memory_subsystem (
         .clk                          (clk),
+        .clk_25MHz                    (clk_25MHz),
         .rst                          (rst),
         .imem_word_addr_Q100H         (imem_word_addr_Q100H),
         .imem_rd_en_Q100H             (imem_rd_en_Q100H),
@@ -942,7 +1019,9 @@ def _run_optional_rtl_simulator_compile() -> dict:
         .dmem_rd_data_Q104H           (dmem_rd_data_Q104H),
         .debug_mem_resp               (debug_mem_resp),
         .fpga_outputs                 (fpga_outputs),
-        .mmio_regs                    (mmio_regs)
+        .mmio_regs                    (mmio_regs),
+        .vga_outputs                  (vga_outputs),
+        .vga_status                   (vga_status)
     );
 
 endmodule
@@ -957,6 +1036,7 @@ endmodule
     vlog_sources = (
         [str(pkg_path), str(uart_pkg_path)]
         + [str(cpu_dir / source) for source in cpu_sources_without_bridge]
+        + [str(vga_dir / source) for source in vga_sources]
         + [str(uart_dir / source) for source in uart_sources]
         + [str(cpu_dir / "rv_uart_debug_ctrl.sv"), str(smoke_path)]
     )
@@ -1304,11 +1384,21 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
         "rv_memory_subsystem.sv",
     ]
     rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
-    vlog_files = [str(rtl_cpu / name) for name in cpu_sources] + [
+    vga_sources = [
+        "rv_vga_text_ram.sv", "rv_vga_text_mem_wrap.sv",
+        "rv_vga_font_ram.sv", "rv_vga_font_mem_wrap.sv",
+        "rv_vga_sync_gen.sv", "rv_graphics_engine.sv", "rv_vga_subsystem.sv",
+    ]
+    vga_root = rtl_cpu / "rv_vga_subsystem"
+    vlog_files = (
+        [str(rtl_cpu / name) for name in cpu_sources]
+        + [str(vga_root / name) for name in vga_sources]
+        + [
         str(tb_if_path),
         str(tb_pkg_path),
         str(tb_path),
-    ]
+        ]
+    )
 
     commands = [
         [vlib, str(work_lib)],
@@ -1366,6 +1456,12 @@ def run_mmio_smoke(dry_run: bool = False) -> dict:
     tb_path = smoke_root / "tb_mmio_smoke.sv"
     descriptor = smoke_root / "mmio-register-smoke.dv.json"
     rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
+    vga_root = rtl_cpu / "rv_vga_subsystem"
+    vga_sources = [
+        "rv_vga_text_ram.sv", "rv_vga_text_mem_wrap.sv",
+        "rv_vga_font_ram.sv", "rv_vga_font_mem_wrap.sv",
+        "rv_vga_sync_gen.sv", "rv_graphics_engine.sv", "rv_vga_subsystem.sv",
+    ]
     pkg_path = rtl_cpu / "rv_pkg.sv"
     mmio_path = rtl_cpu / "rv_mmio.sv"
 
@@ -1493,6 +1589,162 @@ def run_mmio_smoke(dry_run: bool = False) -> dict:
     )
     report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
     _attach_sim_log(report, "mmio_smoke")
+    return report
+
+
+def run_vga_smoke(dry_run: bool = False) -> dict:
+    """Run the committed VGA memory, pixel, and timing smoke."""
+    smoke_root = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke"
+    tb_path = smoke_root / "tb_vga_smoke.sv"
+    descriptor = smoke_root / "vga-display-smoke.dv.json"
+    rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
+    vga_root = rtl_cpu / "rv_vga_subsystem"
+    vga_sources = [
+        "rv_vga_text_ram.sv",
+        "rv_vga_text_mem_wrap.sv",
+        "rv_vga_font_ram.sv",
+        "rv_vga_font_mem_wrap.sv",
+        "rv_vga_sync_gen.sv",
+        "rv_graphics_engine.sv",
+        "rv_vga_subsystem.sv",
+    ]
+
+    checks = [
+        _check_file_markers(
+            _repo_relative(tb_path),
+            [
+                "module tb_vga_smoke",
+                "FROG_VGA_TEXT_BASE_ADDR",
+                "FROG_VGA_FONT_BASE_ADDR",
+                "MMIO_VGA_STATUS_OFFSET",
+                "VGA TB summary:",
+                "RESULT: PASS",
+            ],
+        ),
+        _check_file_markers(
+            _repo_relative(descriptor),
+            [
+                '"selector": "vga-display-smoke"',
+                '"builder_action": "-vga_smoke"',
+                '"testbench": "src/dv/rv_cpu/smoke/tb_vga_smoke.sv"',
+                '"result": "planned"',
+                '"simulation": "not-run"',
+            ],
+        ),
+        _check_file_markers(
+            _repo_relative(vga_root / "rv_vga_subsystem.sv"),
+            ["module rv_vga_subsystem", "rv_vga_sync_gen", "rv_graphics_engine"],
+        ),
+        _check_file_markers(
+            _repo_relative(rtl_cpu / "rv_memory_subsystem.sv"),
+            ["rv_vga_subsystem", "vga_text_req_Q103H", "vga_font_req_Q103H"],
+        ),
+    ]
+    static_ok = all(check["ok"] for check in checks)
+    report: dict = {
+        "target": "vga_smoke",
+        "selector": "vga-display-smoke",
+        "dry_run": dry_run,
+        "checks": checks,
+        "ok": static_ok,
+        "simulator": "not-run",
+        "result": "not-run",
+        "reason": "",
+        "workdir": "",
+        "commands": [],
+    }
+
+    if dry_run or not static_ok:
+        report["result"] = "planned" if dry_run and static_ok else "FAIL"
+        report["reason"] = (
+            "dry-run validated VGA sources and command contract; simulation did not run"
+            if dry_run
+            else "static VGA smoke sources failed marker checks"
+        )
+        report["ok"] = static_ok and dry_run
+        return report
+
+    vlib = shutil.which("vlib")
+    vlog = shutil.which("vlog")
+    vsim = shutil.which("vsim")
+    if not vlib or not vlog or not vsim:
+        report["ok"] = False
+        report["result"] = "FAIL"
+        report["reason"] = (
+            "ModelSim/Questa tools vlib/vlog/vsim not found on PATH; "
+            "run -vga_smoke on a local or self-hosted simulator runner"
+        )
+        return report
+
+    work_root = REPO_ROOT / "workdir" / "vga-smoke"
+    work_root.mkdir(parents=True, exist_ok=True)
+    work_lib = work_root / "work"
+    if work_lib.exists():
+        shutil.rmtree(work_lib)
+
+    cpu_sources = [
+        "rv_imem.sv",
+        "rv_dmem_ram.sv",
+        "rv_mmio.sv",
+        "rv_ls.sv",
+    ]
+    vlog_files = (
+        [str(rtl_cpu / "rv_pkg.sv")]
+        + [str(rtl_cpu / name) for name in cpu_sources]
+        + [str(vga_root / name) for name in vga_sources]
+        + [str(rtl_cpu / "rv_memory_subsystem.sv"), str(tb_path)]
+    )
+    commands = [
+        [vlib, str(work_lib)],
+        [
+            vlog,
+            "-sv",
+            "-work",
+            str(work_lib),
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl'}",
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl' / 'common'}",
+            *vlog_files,
+        ],
+        [
+            vsim,
+            "-c",
+            "-quiet",
+            "-work",
+            str(work_lib),
+            "tb_vga_smoke",
+            "-do",
+            "run -all; quit -f",
+        ],
+    ]
+
+    sim_ok = True
+    sim_output = ""
+    for index, command in enumerate(commands):
+        timeout = 180 if index == 2 else 60
+        result = _run_command(command, REPO_ROOT, timeout=timeout)
+        report["commands"].append(result)
+        sim_output += result.get("output", "")
+        if not result["ok"]:
+            sim_ok = False
+            break
+
+    report["workdir"] = _repo_relative(work_root)
+    report["simulator"] = "modelsim"
+    passed = (
+        sim_ok
+        and "VGA TB summary:" in sim_output
+        and "RESULT: PASS" in sim_output
+        and "RESULT: FAIL" not in sim_output
+    )
+    report["ok"] = passed
+    report["result"] = "PASS" if passed else "FAIL"
+    report["reason"] = (
+        "directed tb_vga_smoke completed"
+        if passed
+        else "VGA simulation failed or required PASS markers were missing"
+    )
+    report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
+    _attach_sim_log(report, "vga_smoke")
     return report
 
 
@@ -1625,6 +1877,7 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
 REGRESSION_ACTIONS = {
     "-dv_compile",
     "-mmio_smoke",
+    "-vga_smoke",
     "-uart_debug_smoke",
     "-rv32i_smoke",
     "-software_image_sim",
@@ -1817,7 +2070,7 @@ def run_regression(level: str, label: Optional[str] = None,
     }
     if not dry_run:
         summary_lines = [
-            f"FROG CPU regression ({level})",
+            f"FROG platform regression ({level})",
             f"result: {report['result']}",
             f"tests: {sum(1 for test in results if test.get('ok'))}/{len(results)}",
             "",
@@ -1903,6 +2156,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
                 '"selector": "rv32i-smoke"',
                 '"builder_action": "-rv32i_smoke"',
                 '"builder_action": "-uart_debug_smoke"',
+                '"builder_action": "-vga_smoke"',
             ],
         ),
     ]
@@ -1945,6 +2199,16 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         "rv_dmem_ram.sv", "rv_mmio.sv", "rv_ls.sv", "rv_memory_subsystem.sv",
     ]
     rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
+    vga_root = rtl_cpu / "rv_vga_subsystem"
+    vga_sources = [
+        "rv_vga_text_ram.sv",
+        "rv_vga_text_mem_wrap.sv",
+        "rv_vga_font_ram.sv",
+        "rv_vga_font_mem_wrap.sv",
+        "rv_vga_sync_gen.sv",
+        "rv_graphics_engine.sv",
+        "rv_vga_subsystem.sv",
+    ]
     uart_rtl = REPO_ROOT / "src" / "rtl" / "uart_ctrl"
     uart_sources = [
         "uart_ctrl_pkg.sv", "uart_ctrl_rx.sv", "uart_ctrl_tx.sv",
@@ -1954,6 +2218,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
     vlog_files = (
         [str(rtl_cpu / "rv_pkg.sv"), str(uart_rtl / "uart_ctrl_pkg.sv")]
         + [str(rtl_cpu / name) for name in cpu_sources if name != "rv_pkg.sv"]
+        + [str(vga_root / name) for name in vga_sources]
         + [str(uart_rtl / name) for name in uart_sources if name != "uart_ctrl_pkg.sv"]
         + [str(rtl_cpu / "rv_uart_debug_ctrl.sv"), str(tb_if_path),
            str(tb_pkg_path), str(smoke_tb), str(uart_monitor), str(uart_checker),
@@ -2116,6 +2381,10 @@ def _render_mmio_smoke_text(report: dict) -> str:
     return _render_sim_smoke_text("FROG MMIO directed smoke", report)
 
 
+def _render_vga_smoke_text(report: dict) -> str:
+    return _render_sim_smoke_text("FROG VGA directed smoke", report)
+
+
 def _render_uart_debug_smoke_text(report: dict) -> str:
     return _render_sim_smoke_text("FROG UART/debug directed smoke", report)
 
@@ -2123,7 +2392,7 @@ def _render_uart_debug_smoke_text(report: dict) -> str:
 def _render_regression_text(report: dict) -> str:
     level = report["level"]
     lines = [
-        _paint(f"FROG CPU regression ({level})", _ANSI_BOLD),
+        _paint(f"FROG platform regression ({level})", _ANSI_BOLD),
         _paint("-" * 48, _ANSI_DIM),
     ]
     if report.get("error"):
@@ -2383,8 +2652,9 @@ def _usage() -> str:
         "  -dv_compile      validate structured CPU TB; add -simulator to compile\n"
         "  -rv32i_smoke     run directed RV32I arith/branch/jump/load-store smoke\n"
         "  -mmio_smoke      run directed MMIO register smoke with ModelSim/Questa\n"
+        "  -vga_smoke       run VGA text/font memory, pixel, and timing smoke\n"
         "  -uart_debug_smoke run directed UART/debug packet smoke with ModelSim/Questa\n"
-        "  -regression      run manifest-selected CPU tests with -level level0|level1\n"
+        "  -regression      run manifest-selected platform tests with -level level0|level1\n"
         "  -software_image  validate/build a software image selector\n"
         "  -software_image_sim run the first DV/SW smoke selector\n"
         "  -stats_collection collect builder JSON reports into CI statistics\n"
@@ -2459,6 +2729,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             _safe_print(_render_mmio_smoke_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-vga_smoke", "--vga-smoke"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        report = run_vga_smoke(dry_run=dry_run)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            _safe_print(_render_vga_smoke_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-uart_debug_smoke", "--uart-debug-smoke"):

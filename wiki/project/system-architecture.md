@@ -46,8 +46,8 @@ other documents here.
 | DMEM | `0x1000_0000` | `0x0001_0000` | CPU load/store data memory and debug load. |
 | MMIO aperture | `0x2000_0000` | `0x0001_0000` | Platform control/status registers (`rv_mmio`). |
 | UART debug window | `0x2000_0000` | `0x0000_0100` | Sub-window of MMIO; stubbed until UART/debug issues #22-#23. |
-| VGA text | `0x2000_1000` | `0x0000_1000` | Decoded by `rv_ls`; storage/scanout deferred to #24. |
-| VGA font | `0x2000_2000` | `0x0000_1000` | Decoded by `rv_ls`; storage/scanout deferred to #24. |
+| VGA text | `0x2000_1000` | `0x0000_1000` | 80x30 byte-per-cell character storage; CPU/debug writable and VGA readable. |
+| VGA font | `0x2000_2000` | `0x0000_1000` | 256 glyphs x 16 rows x one byte; CPU/debug writable and VGA readable. |
 
 Routing rules:
 
@@ -55,6 +55,9 @@ Routing rules:
   through `rv_ls` inside `rv_memory_subsystem`.
 - VGA text/font windows sit inside the MMIO aperture numerically and must be
   matched before the remaining aperture becomes MMIO register space.
+- VGA scanout uses an independent 25 MHz clock, 640x480 visible timing, 8x16
+  glyphs, and one global foreground/background IRGB color pair. The complete
+  display contract is `wiki/src/rtl/MAS/MAS_vga.md`.
 - Software observes the map through `src/sw/include/frog/memory_map.h`.
 - The board-register table is owned by `cfg/memory_map.yaml` and detailed in
   `wiki/src/rtl/MAS/MAS_memory_subsystem.md`; software uses

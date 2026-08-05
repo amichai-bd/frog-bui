@@ -11,9 +11,11 @@ the platform MMIO aperture. Region and register values originate in
 `frog_mmio_read32` and `frog_mmio_write32` perform volatile, naturally aligned
 32-bit accesses at `FROG_MMIO_BASE + offset`. Device helpers mask values to the
 implemented hardware fields: `frog_ledr_write`, `frog_hex_write`,
-`frog_switches_read`, and `frog_keys_read`. An out-of-range seven-segment index
-is ignored. Callers must not use the generic writer to infer that read-only or
-deferred registers accept writes.
+`frog_switches_read`, `frog_keys_read`, `frog_vga_text_color_write`, and
+`frog_vga_status_read`. An out-of-range seven-segment index is ignored. VGA
+color arguments are masked to IRGB nibbles, and status returns only the three
+documented raster bits. Callers must not use the generic writer to infer that
+read-only or deferred registers accept writes.
 
 The authoritative access, reset, field, and deferred-behavior table is
 `wiki/src/rtl/MAS/MAS_memory_subsystem.md` “Board MMIO Register Contract.”
@@ -21,8 +23,10 @@ The authoritative access, reset, field, and deferred-behavior table is
 ## Validation
 
 `src/sw/runtime/c_smoke.c` calls `frog_mmio_api_smoke`, so the freestanding
-RV32I image executes representative LED, HEX, switch, and key public helpers
+RV32I image executes representative LED, HEX, switch, key, VGA color, and VGA
+status public helpers
 rather than merely linking an unused function. Build it with
 `python tools/build/frog_builder.py -software_image -selector c-smoke`.
 RTL behavior is checked by
-`python tools/build/frog_builder.py -mmio_smoke` on a ModelSim/Questa host.
+`python tools/build/frog_builder.py -mmio_smoke` and
+`python tools/build/frog_builder.py -vga_smoke` on a ModelSim/Questa host.

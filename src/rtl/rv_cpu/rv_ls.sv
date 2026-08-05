@@ -72,7 +72,7 @@ module rv_ls
             MEM_REGION_IMEM:     region_base_Q103H = FROG_IMEM_BASE_ADDR;
             MEM_REGION_DMEM:     region_base_Q103H = FROG_DMEM_BASE_ADDR;
             MEM_REGION_MMIO:     region_base_Q103H = FROG_MMIO_BASE_ADDR;
-            MEM_REGION_VGA_TEXT: region_base_Q103H = FROG_VGA_BASE_ADDR;
+            MEM_REGION_VGA_TEXT: region_base_Q103H = FROG_VGA_TEXT_BASE_ADDR;
             MEM_REGION_VGA_FONT: region_base_Q103H = FROG_VGA_FONT_BASE_ADDR;
             default:             region_base_Q103H = '0;  // MEM_REGION_NONE
         endcase

@@ -101,6 +101,10 @@ Read before editing covered paths:
     CRC, packet, MMIO, and debug records. Keep packet fields and command/error
     behavior aligned with `wiki/src/rtl/MAS/MAS_uart.md`; CPU memory/reset
     translation belongs in `rv_uart_debug_ctrl`, not the serial parser.
+21. VGA RTL keeps CPU/debug access on `clk` and scanout on `clk_25MHz`. Use the
+    dual-clock RAM and synchronizer exceptions documented in `MAS_vga.md`,
+    align synchronous text/font reads with raster timing, apply global color
+    only at a frame boundary, and synchronize level status into MMIO.
 
 ## Conflict Handling
 
@@ -115,5 +119,7 @@ blocker on the issue.
   is available.
 - Run the narrowest builder-owned simulation or regression that exercises the
   changed behavior, as named by the owning verification spec.
+- Run `python tools/build/frog_builder.py -vga_smoke` for VGA text/font,
+  graphics, timing, or status changes.
 - Update the HAS/MAS spec in the same PR as the RTL change.
 - Do not commit simulator logs, waveform databases, or other generated output.
