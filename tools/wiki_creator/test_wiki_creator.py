@@ -25,8 +25,10 @@ class WikiCreatorTests(unittest.TestCase):
             report = wc.build_site(Path(temp), dry_run=True)
         self.assertTrue(report["ok"], report["errors"])
         self.assertEqual(report["excluded_inputs"], ["README.md", ".agents/skills/**/SKILL.md"])
-        self.assertTrue(any("Project Intro" in item for item in report["warnings"]))
-        self.assertTrue(any("Source Intro" in item for item in report["warnings"]))
+        for section in ("project", "src", "devops", "issues"):
+            self.assertFalse(any(
+                f"wiki/{section}/README.md" in item for item in report["warnings"]
+            ))
 
     def test_full_generation_navigation_and_rendering(self) -> None:
         output = wc.REPO_ROOT / "workdir" / "wiki_test_site"
@@ -36,7 +38,10 @@ class WikiCreatorTests(unittest.TestCase):
             landing = (output / "index.html").read_text(encoding="utf-8")
             agents = (output / "agents.html").read_text(encoding="utf-8")
             tools = (output / "wiki-tools-bkm-tools.html").read_text(encoding="utf-8")
-            source_intro = (output / "source-intro.html").read_text(encoding="utf-8")
+            project_intro = (output / "wiki-project-readme.html").read_text(encoding="utf-8")
+            source_intro = (output / "wiki-src-readme.html").read_text(encoding="utf-8")
+            devops_intro = (output / "wiki-devops-readme.html").read_text(encoding="utf-8")
+            issues_intro = (output / "wiki-issues-readme.html").read_text(encoding="utf-8")
             redirect = (output / "wiki-readme.html").read_text(encoding="utf-8")
             expected = ["F.R.O.G Overview", "Project", "Source", "Tools", "Agents", "GitHub"]
             positions = [landing.index(f">{label}<") for label in expected]
@@ -48,6 +53,8 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertNotIn(">README.md<", landing)
             self.assertNotIn(">AGENTS.md<", landing)
             self.assertIn('href="wiki-tools-bkm-tools.html">Tools</a>', landing)
+            self.assertIn('href="wiki-project-readme.html">Project</a>', landing)
+            self.assertIn('href="wiki-src-readme.html">Source</a>', landing)
             self.assertIn("<strong>", agents)
             self.assertIn("DevOps", agents)
             self.assertIn("Git Issues", agents)
@@ -58,8 +65,13 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertNotIn("Project</summary>", agents)
             self.assertNotIn("class=\"source\"", agents)
             self.assertNotIn('>Tool Best Known Methodology</a></li>', tools)
-            article = source_intro.split('<article class="article">', 1)[1].split("</article>", 1)[0]
-            self.assertEqual(article, "<h1>Source Intro</h1>")
+            for rendered, heading in (
+                (project_intro, "Project"), (source_intro, "Source"),
+                (devops_intro, "DevOps"), (issues_intro, "Git Issues"),
+            ):
+                article = rendered.split('<article class="article">', 1)[1].split("</article>", 1)[0]
+                self.assertIn(f">{heading}</h1>", article)
+                self.assertNotIn(">README.md<", rendered)
             self.assertEqual(len(report["pages"]), 66)
             self.assertNotIn("wiki-readme.html", {page["output"] for page in report["pages"]})
             self.assertEqual(report["compatibility_routes"], [{"output": "wiki-readme.html", "target": "index.html"}])
