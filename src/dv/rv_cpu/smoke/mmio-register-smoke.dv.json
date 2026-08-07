@@ -28,7 +28,7 @@
     "result": "planned",
     "simulation": "not-run"
   },
-  "deferred": [
-    "PS2 data/status/control completion remains with issue #27"
+  "related_coverage": [
+    "PS2 data/status/control behavior is covered by the issue #27 ps2-keyboard-smoke target"
   ]
 }

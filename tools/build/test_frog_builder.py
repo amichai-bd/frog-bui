@@ -230,6 +230,65 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(len(mmio), 1)
         self.assertEqual(mmio[0]["builder_action"], "-mmio_smoke")
 
+    def test_ps2_smoke_dry_run_is_planned_not_executed(self):
+        report = frog_builder.run_ps2_smoke(dry_run=True)
+
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["result"], "planned")
+        self.assertEqual(report["simulator"], "not-run")
+        self.assertIn("simulation did not run", report["reason"])
+
+    def test_ps2_smoke_is_registered_for_regression(self):
+        manifest = frog_builder._load_regression_manifest()
+        tests = frog_builder._regression_tests_for_level(manifest, "level0")
+        ps2 = [test for test in tests if test["label"] == "ps2-keyboard-smoke"]
+
+        self.assertEqual(len(ps2), 1)
+        self.assertEqual(ps2[0]["builder_action"], "-ps2_smoke")
+        self.assertEqual(ps2[0]["selector"], "ps2-keyboard-smoke")
+
+    @mock.patch.object(frog_builder.shutil, "which", side_effect=lambda name: name)
+    @mock.patch.object(frog_builder, "_run_command")
+    def test_ps2_smoke_compiles_complete_source_list(self, run_command, _which):
+        run_command.return_value = {
+            "ok": True, "returncode": 0, "timeout": False,
+            "output": "PS2 TB summary: frame_checks=1\nRESULT: PASS\n",
+        }
+        report = frog_builder.run_ps2_smoke()
+        self.assertTrue(report["ok"])
+        compile_command = run_command.call_args_list[1].args[0]
+
+        for source in (
+            "rv_pkg.sv", "ps2_keyboard_rx.sv", "ps2_keyboard.sv",
+            "rv_mmio.sv", "tb_ps2_keyboard_smoke.sv",
+        ):
+            self.assertTrue(
+                any(str(item).endswith(source) for item in compile_command), source
+            )
+
+    def test_ps2_software_adapter_uses_committed_masks_and_console_callback(self):
+        ps2_header = (
+            frog_builder.REPO_ROOT / "src" / "sw" / "include" / "frog" / "ps2.h"
+        ).read_text(encoding="utf-8")
+        console_header = (
+            frog_builder.REPO_ROOT
+            / "src" / "sw" / "include" / "frog" / "console_input.h"
+        ).read_text(encoding="utf-8")
+        console_source = (
+            frog_builder.REPO_ROOT / "src" / "sw" / "runtime" / "console_input.c"
+        ).read_text(encoding="utf-8")
+
+        for marker in (
+            "frog_ps2_entry_t", "frog_ps2_try_read",
+            "FROG_MMIO_PS2_STATUS_VALID_MASK",
+            "FROG_MMIO_PS2_DATA_PARITY_MASK",
+            "FROG_MMIO_PS2_CONTROL_CLEAR_FIFO_MASK",
+            "frog_ps2_scancode_source",
+        ):
+            self.assertIn(marker, ps2_header)
+        self.assertIn("frog_console_input_poll_ps2", console_header)
+        self.assertIn("frog_ps2_scancode_source", console_source)
+
     def test_vga_smoke_dry_run_is_planned_not_executed(self):
         report = frog_builder.run_vga_smoke(dry_run=True)
 

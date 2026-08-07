@@ -15,7 +15,7 @@ nonblocking source callback rather than undocumented hardware readiness.
 | `frog/vga_text.h` | 80x30 text layout and bounded cell read/write, fill, clear, and string operations. |
 | `frog/vga_font.h` | 256-glyph x 16-row font layout and bounded row/glyph operations. |
 | `frog/font_cp437.h` | Declaration of the complete packed CP437 source asset in `.vga_font`. |
-| `frog/ps2.h` | Raw PS2 data/status/control MMIO words and the existing enable bit only. |
+| `frog/ps2.h` | Raw PS2 data/status/control words, typed FIFO entries, enable/clear controls, FIFO count, nonblocking pop, and a clean-scancode callback adapter. |
 | `frog/keyboard.h` | Caller-owned PS/2 Set-2 prefix/modifier state and typed key events. |
 | `frog/console_input.h` | Caller-owned keyboard state plus callback-driven nonblocking character polling. |
 
@@ -59,18 +59,24 @@ so a caller can distinguish an unknown key from an incomplete prefix.
 Typematic filtering, alternate layouts, Unicode, compose/dead keys, and full
 keyboard identity coverage are not part of this API.
 
-## Console Polling And PS2 Deferral
+## Console Polling And PS2 Transport
 
 `frog_console_input_feed_scancode` returns a character only for a pressed event
 with nonzero ASCII. `frog_console_input_poll` repeatedly calls a source callback
 until the callback reports no byte or the output capacity is full. It consumes
 no additional source byte after reaching capacity and never blocks internally.
 
-Issue #27 owns the implemented `PS2_DATA`/`PS2_STATUS` valid, FIFO/pop, error,
-and ready semantics. Therefore `frog/ps2.h` exposes raw words, and this issue
-does not bind the console callback directly to MMIO or invent a status mask.
-Issue #27 may add a transport adapter without changing the translator or
-console consumer contracts above.
+`frog_ps2_try_read` first checks `PS2_STATUS.valid`, then reads `PS2_DATA`; that
+accepted data read pops one FIFO entry. The typed result retains the scan code
+and its parity/frame flags. `frog_ps2_scancode_source` has the existing console
+callback signature. It consumes a malformed entry but returns no scan code, so
+the Set-2 translator never sees corrupted data. A caller may poll again to
+continue with the next entry.
+
+`frog_console_input_poll_ps2` binds that source to the existing bounded console
+poller. It remains nonblocking, allocation-free, interrupt-free, and
+caller-owned. Software should poll often enough not to overflow the eight-entry
+FIFO and may inspect/clear sticky overflow/parity/frame status separately.
 
 ## Software-Image Self-Check
 

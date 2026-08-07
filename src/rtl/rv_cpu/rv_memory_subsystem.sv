@@ -58,6 +58,12 @@ module rv_memory_subsystem
     logic [RV_XLEN-1:0] mmio_rd_word_Q104H;
     logic [RV_XLEN-1:0] vga_text_rd_word_Q104H;
     logic [RV_XLEN-1:0] vga_font_rd_word_Q104H;
+    t_mmio_ps2_status   ps2_status;
+    t_mmio_ps2_pulses   ps2_pulses;
+    logic               ps2_pop;
+    t_ps2_fifo_entry    ps2_debug_rx_entry;
+    logic               ps2_debug_rx_valid;
+    logic [3:0]         ps2_debug_rx_bit_count;
 
     //----------------------------------------------------------
     // Requester arbitration
@@ -140,9 +146,26 @@ module rv_memory_subsystem
         .req_Q103H      (mmio_req_Q103H),
         .fpga_inputs    (fpga_inputs),
         .vga_status     (vga_status),
+        .ps2_status     (ps2_status),
         .rd_word_Q104H  (mmio_rd_word_Q104H),
         .fpga_outputs   (fpga_outputs),
-        .mmio_regs      (mmio_regs)
+        .mmio_regs      (mmio_regs),
+        .ps2_pulses     (ps2_pulses),
+        .ps2_pop        (ps2_pop)
+    );
+
+    ps2_keyboard u_ps2_keyboard (
+        .clk                 (clk),
+        .rst                 (rst),
+        .enable              (mmio_regs.ps2_enable),
+        .ps2_clk             (fpga_inputs.ps2_clk),
+        .ps2_data            (fpga_inputs.ps2_data),
+        .pop_entry           (ps2_pop),
+        .control_pulses      (ps2_pulses),
+        .status              (ps2_status),
+        .debug_rx_entry      (ps2_debug_rx_entry),
+        .debug_rx_valid      (ps2_debug_rx_valid),
+        .debug_rx_bit_count  (ps2_debug_rx_bit_count)
     );
 
     rv_vga_subsystem u_rv_vga_subsystem (
@@ -188,6 +211,7 @@ module rv_memory_subsystem
 
     `FROG_ASSERT_KNOWN(mem_req_valid_known, clk, rst, mem_req_valid_Q103H)
     `FROG_ASSERT_KNOWN(mem_debug_status_known, clk, rst, debug_mem_resp.status)
+    `FROG_ASSERT_KNOWN(mem_ps2_status_known, clk, rst, ps2_status)
 
     // The halt protocol must keep the two requesters from colliding, because a
     // debug access wins and the core access would be dropped silently.

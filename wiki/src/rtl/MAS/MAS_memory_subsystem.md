@@ -186,11 +186,11 @@ the software header, architecture documentation, and DV expectations.
 
 | Module | Interface | Expected Behavior | Flops And State | Assertions | Package Dependencies | DV Hooks | Known Deferrals |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `rv_memory_subsystem` | CPU IMEM request, core DMEM request + ready, debug request, FPGA inputs, `clk`, and `clk_25MHz`; emits instruction, load data, debug response, FPGA/MMIO records, `t_vga_outputs`, and `t_vga_status`. | Top-level fanout for IMEM, DMEM, MMIO, and VGA text/font accesses. Core and debug share one `rv_ls` path; debug wins only while the CPU is halted. The VGA subsystem owns text/font responses and scanout. | Response/debug tracking flops use `DFF_RST_EN`; VGA CDC exceptions are owned by `MAS_vga.md`. | One selected region per request, known response when valid, no core/debug collision, known VGA output after reset. | Memory-map constants, `t_core2mem_req`, `t_debug_mem_req`, `t_fpga_inputs`, VGA records. | Memory scoreboard sees load/store response and debug load visibility; builder `-vga_smoke` covers storage, pixels, timing, and status. | Board clock/top wiring #31/#32. |
+| `rv_memory_subsystem` | CPU IMEM request, core DMEM request + ready, debug request, FPGA inputs, `clk`, and `clk_25MHz`; emits instruction, load data, debug response, FPGA/MMIO records, `t_vga_outputs`, and `t_vga_status`. | Top-level fanout for IMEM, DMEM, MMIO, VGA text/font, and PS2 input. Core and debug share one `rv_ls` path; debug wins only while the CPU is halted. VGA owns display responses/scanout; `ps2_keyboard` owns serialized input and FIFO state. | Response/debug tracking flops use `DFF_RST_EN`; VGA and PS2 CDC exceptions are owned by their subsystem MAS files. | One selected region per request, known response when valid, no core/debug collision, known VGA/PS2 outputs after reset. | Memory-map constants, `t_core2mem_req`, `t_debug_mem_req`, `t_fpga_inputs`, VGA and PS2 records. | Memory scoreboard sees load/store response; builder `-vga_smoke` and `-ps2_smoke` cover their component boundaries. | Board clock/top wiring #31/#32 and CPU/software execution #28. |
 | `rv_imem` | Word address, fetch read enable, Q103H `t_mem_word_req`, instruction and Q104H data-word outputs. | Combinational fetch read into Q101H; registered data-side read in Q104H; accepts debug/image-load writes. | Memory-inference `always` exception for the array; data read registered. | Address in range when enabled; instruction known after reset. | `FROG_IMEM_*`, `t_mem_word_req`. | Software-image and instruction-fetch tests. | Image artifacts #19. |
 | `rv_dmem_ram` | Q103H `t_mem_word_req`; Q104H read word. | Owns data-memory storage with byte-lane write enables. | Memory-inference `always` exception; registered read. | Byte enable legal, word index in range. | `FROG_DMEM_*`, `t_mem_word_req`. | Load/store directed tests and debug memory checks. | Issue #15 strengthens coverage. |
 | `rv_ls` | Core/debug `t_core2mem_req`, region read words; emits per-region `t_mem_word_req` and `t_core2mem_resp`. | Decodes one access into exactly one memory-map region, positions byte lanes, and extracts/sign-extends the Q104H read word. | Region/access/response flops use `DFF_RST_EN`. | Exactly one region or error; no core write to IMEM; known read data when valid. | `t_core2mem_req`, `t_mem_region`, `mem_region_from_addr`, `mmio_*` helpers. | Memory/MMIO/VGA side effects represented in retire trace. | None for VGA decode. |
-| `rv_mmio` | `t_mem_word_req`, FPGA inputs, and pixel-domain `t_vga_status`; emits Q104H read word, FPGA outputs, `t_mmio_regs`. | Owns the board-register table below. Writable fields mask reserved bits. VGA status passes through a two-flop CPU-domain synchronizer; other deferred registers ignore writes and read zero. | Registers use `DFF_RST_VAL`; the read response uses `DFF_RST_EN`; the explicit two-flop VGA status synchronizer is a documented CDC exception. | Read-only input/status writes ignored; known register state; Q104H stable across held edges. | `t_mmio_regs`, FPGA/VGA records, `MMIO_*_OFFSET`, `MMIO_*_WR_MASK`. | Builder `-mmio_smoke` covers register semantics and synchronized VGA status; `-vga_smoke` observes raster-driven status. | PS2 #27 fills remaining deferred registers. |
+| `rv_mmio` | `t_mem_word_req`, FPGA inputs, pixel-domain `t_vga_status`, and `t_mmio_ps2_status`; emits Q104H read word, FPGA outputs, `t_mmio_regs`, typed PS2 clear pulses, and pop. | Owns the board-register table below. Writable fields mask reserved bits. VGA status passes through a two-flop CPU-domain synchronizer. PS2 pop/clear side effects assert only for accepted Q103H accesses. | Registers use `DFF_RST_VAL`; the read response uses `DFF_RST_EN`; the explicit two-flop VGA status synchronizer is a documented CDC exception. | Read-only input/status writes ignored; known register/PS2 state; Q104H stable across held edges; held PS2 requests have no side effects. | `t_mmio_regs`, FPGA/VGA/PS2 records, `MMIO_*_OFFSET`, `MMIO_*_WR_MASK`. | `-mmio_smoke` covers common register semantics; `-ps2_smoke` covers connected data/status/control side effects. | None for the implemented board-register table. |
 | `rv_uart_debug_ctrl` | Typed UART debug request/response, debug-memory request/response, CPU halt ack, halt request, and PC-reset pulse. | Halt latches until resume; reset-PC and memory/image operations require halt acknowledgement. ISSUE_MEMORY presents one stable request cycle and WAIT_MEMORY waits for the corresponding completion/error. | State, active request, response, halt request, and one-cycle PC-reset pulse use `DFF_RST*`; all reset to idle/zero. | No memory or PC reset without halt acknowledgement; exactly one memory issue per request. | `uart_ctrl_pkg::t_uart_ctrl_debug_*`, `t_debug_mem_req`, `t_debug_mem_resp`. | Direct bridge tests and later UART/SoC integration monitor. | Multi-beat host iteration and SoC top wiring: #23. |
 
 ## Board MMIO Register Contract
@@ -208,14 +208,28 @@ untouched lanes and then apply the field mask. Reset is synchronous active-high.
 | `0x40` | `KEY` | RO | live | Bits `[1:0]` sample keys without polarity conversion; writes are ignored. |
 | `0x44` | `VGA_TEXT_COLOR` | RW | `0x000000f4` | Foreground IRGB `[7:4]`, background IRGB `[3:0]`; reserved bits read zero. |
 | `0x48` | `VGA_STATUS` | RO | `0` | Bit 0 visible, bit 1 horizontal blank, bit 2 vertical blank; pixel-domain state is synchronized before read, and writes are ignored. |
-| `0x4c` | `PS2_DATA` | RO | `0` | Deferred to #27; reads zero and writes are ignored. |
-| `0x50` | `PS2_STATUS` | RO | `0` | Deferred to #27; reads zero and writes are ignored. |
-| `0x54` | `PS2_CONTROL` | RW | `0` | Bit `[0]` is enable; further behavior is deferred to #27. |
+| `0x4c` | `PS2_DATA` | RO, pop-on-read | `0` | Bits `[7:0]` scan code, bit 8 parity error, bit 9 frame error. An accepted valid read returns/pops the oldest entry; an empty read returns zero. Writes are ignored. |
+| `0x50` | `PS2_STATUS` | RO | `0x00000002` | Bit 0 valid, bit 1 empty, bit 2 full, bits `[6:3]` FIFO count, bit 7 overflow seen, bit 8 parity error seen, bit 9 frame error seen, bit 10 aggregate error. Writes are ignored. |
+| `0x54` | `PS2_CONTROL` | RW/W1P | `0` | Bit 0 persistent enable; bit 1 write-one clear FIFO; bit 2 write-one clear sticky errors. Pulse bits read zero and act only on an accepted request. |
 
 Offsets `0x00`-`0x14` remain reserved for the CPU-visible UART/debug register
 binding in issue #23; issue #22 implements the packet/control subsystem and
 standalone control-register block without changing `rv_mmio`. Other
 unmapped offsets read zero and ignore writes.
+
+## PS2 Relationship
+
+`rv_memory_subsystem` connects `t_fpga_inputs.ps2_clk`/`ps2_data` to
+`ps2_keyboard`. The wrapper returns typed FIFO status to `rv_mmio`; `rv_mmio`
+returns accepted-read pop and write-one clear pulses. This keeps asynchronous
+sampling and FIFO state outside the address decoder while preserving the same
+Q103H/Q104H MMIO response timing used by the other registers.
+
+The eight-entry FIFO retains complete frames, including per-entry parity/stop
+flags. A full FIFO drops the newest event and sets sticky overflow. Disabling
+receive abandons only a partial serial frame; queued data and sticky flags
+remain software-visible. Detailed receiver and FIFO state are owned by
+`wiki/src/rtl/MAS/MAS_ps2.md`.
 
 ## VGA Relationship
 

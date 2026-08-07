@@ -60,6 +60,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-rtl_compile` | hosted/self-hosted local | Run the bootstrap RTL package/macro static check; with `-simulator`, compile a generated smoke module if `vlib`/`vlog` are on `PATH`. |
 | `-dv_compile` | hosted/self-hosted local | Validate the structured CPU TB source contract; with `-simulator`, compile the environment and smoke top using `vlib`/`vlog`. |
 | `-mmio_smoke` | self-hosted local | Compile and execute `tb_mmio_smoke` with `vlib`/`vlog`/`vsim`; `-dry_run` validates the checked-in command contract without claiming simulation passed. |
+| `-ps2_smoke` | self-hosted local | Compile and execute serialized PS2 receive, FIFO/MMIO, pop, error, and overflow coverage; `-dry_run` validates the contract without claiming simulation passed. |
 | `-uart_debug_smoke` | self-hosted local | Compile and execute UART packet monitor/checker and CPU debug-bridge coverage; `-dry_run` validates the contract without claiming simulation passed. |
 | `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM/VGA-text/VGA-font MIF, and manifest artifacts for a software selector. |
 | `-vga_smoke` | self-hosted simulator | Run the directed VGA text/font memory, glyph-pixel, raster-timing, and status simulation. |
@@ -91,6 +92,7 @@ families:
 | `rtl_compile` | RTL compile/static | implemented bootstrap static check with optional local simulator compile flag | hosted/self-hosted local |
 | `dv_compile` | DV compile | planned | self-hosted later |
 | `mmio_smoke` | DV smoke | implemented directed component simulation | self-hosted |
+| `ps2_smoke` | DV smoke | implemented serial/FIFO/MMIO component simulation | self-hosted |
 | `uart_debug_smoke` | DV smoke | implemented packet/bridge simulation | self-hosted |
 | `vga_smoke` | DV smoke | implemented text/font/pixel/timing/status simulation | self-hosted |
 | `software_image` | software image | implemented deterministic RV32I artifact build; dry-run needs no toolchain | hosted |
@@ -143,7 +145,8 @@ without simulator tools pass or fail based on the static source contract.
 The decode-control type marker is the single name `t_dec_ctrl`.
 
 Human-facing text output for `-rtl_compile`, `-dv_compile -simulator`,
-simulator smoke actions (`-rv32i_smoke`, `-mmio_smoke`, `-uart_debug_smoke`),
+simulator smoke actions (`-rv32i_smoke`, `-mmio_smoke`, `-ps2_smoke`,
+`-uart_debug_smoke`),
 and `-regression` colors `PASS` green and `FAIL` red when stdout is a TTY and
 `NO_COLOR` is unset. Use `FORCE_COLOR=1` to force ANSI colors in redirected
 contexts. Terminal output summarizes static checks, tool-level PASS/FAIL, and
@@ -244,10 +247,12 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -dv_compile -simulator` | Compiles the structured CPU TB when local `vlib`/`vlog` are available. |
 | `python tools/build/frog_builder.py -mmio_smoke -dry_run` | Validates the MMIO smoke source, selector, and builder command without running a simulator. |
 | `python tools/build/frog_builder.py -mmio_smoke` | Compiles and runs `tb_mmio_smoke` with ModelSim/Questa and requires its summary and `RESULT: PASS` markers. |
+| `python tools/build/frog_builder.py -ps2_smoke -dry_run` | Validates PS2 RTL, descriptor, testbench, and command wiring without running a simulator. |
+| `python tools/build/frog_builder.py -ps2_smoke` | Compiles and runs `tb_ps2_keyboard_smoke` with ModelSim/Questa and requires its summary and `RESULT: PASS` markers. |
 | `python tools/build/frog_builder.py -uart_debug_smoke -dry_run` | Validates UART/debug RTL, descriptor, monitor, checker, and command wiring without running a simulator. |
 | `python tools/build/frog_builder.py -uart_debug_smoke` | Compiles and runs `tb_uart_debug_smoke` with ModelSim/Questa and requires its summary and `RESULT: PASS` markers. |
 | `python tools/build/frog_builder.py -regression -level level0 -dry_run` | Validates and expands the fast platform manifest without running tests or writing logs. |
-| `python tools/build/frog_builder.py -regression -level level0` | Runs the UART, MMIO, VGA, and RV32I level0 simulations and records their logs on a simulator host. |
+| `python tools/build/frog_builder.py -regression -level level0` | Runs the UART, MMIO, PS2, VGA, and RV32I level0 simulations and records their logs on a simulator host. |
 | `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | Reports the level0-inclusive broader suite and exact commands as JSON. |
 | `python tools/build/frog_builder.py -regression -level level1 -label cpu-dv-compile -dry_run` | Selects one exact stable label after level expansion. |
 | `python -m unittest tools.build.test_frog_builder -v` | Proves timeout diagnostics use the configured timeout value. |

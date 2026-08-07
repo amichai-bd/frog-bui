@@ -1,4 +1,5 @@
 #include <frog/console_input.h>
+#include <frog/ps2.h>
 
 void frog_console_input_init(frog_console_input_t *input)
 {
@@ -55,4 +56,19 @@ size_t frog_console_input_poll(
         }
     }
     return count;
+}
+
+size_t frog_console_input_poll_ps2(
+    frog_console_input_t *input,
+    char *buffer,
+    size_t capacity
+)
+{
+    return frog_console_input_poll(
+        input,
+        frog_ps2_scancode_source,
+        NULL,
+        buffer,
+        capacity
+    );
 }

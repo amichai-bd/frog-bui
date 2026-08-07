@@ -9,9 +9,12 @@ module tb_mmio_smoke;
     t_mem_word_req req_Q103H = '0;
     t_fpga_inputs fpga_inputs = '0;
     t_vga_status vga_status = '0;
+    t_mmio_ps2_status ps2_status = '0;
     logic [RV_XLEN-1:0] rd_word_Q104H;
     t_fpga_outputs fpga_outputs;
     t_mmio_regs mmio_regs;
+    t_mmio_ps2_pulses ps2_pulses;
+    logic ps2_pop;
     t_mmio_regs saved_mmio_regs;
     int unsigned cycle_count = 0;
 
@@ -69,6 +72,8 @@ module tb_mmio_smoke;
             $fatal(1, "LEDR output reset mismatch actual=%03x", fpga_outputs.ledr);
         if (mmio_regs.vga_text_color !== FROG_VGA_TEXT_COLOR_RESET)
             $fatal(1, "VGA color reset mismatch actual=%08x", mmio_regs.vga_text_color);
+        if (mmio_regs.ps2_enable !== 1'b0)
+            $fatal(1, "PS2 enable reset mismatch actual=%0b", mmio_regs.ps2_enable);
         for (int unsigned display = 0; display < 6; display++) begin
             if (mmio_regs.hex[display] !== 32'h0000_0000)
                 $fatal(1, "HEX%0d reset mismatch actual=%08x",
@@ -198,6 +203,8 @@ module tb_mmio_smoke;
         req_Q103H = '0;
         fpga_inputs = '0;
         vga_status = '0;
+        ps2_status = '0;
+        ps2_status.fifo_empty = 1'b1;
         ready_Q103H = 1'b1;
         rst = 1'b1;
 

@@ -23,11 +23,14 @@ typedef struct {
 
 static guarded_text_memory_t text_memory;
 static guarded_font_memory_t font_memory;
+static uint32_t mmio_words[FROG_MMIO_SIZE / sizeof(uint32_t)];
 
 #undef FROG_VGA_TEXT_BASE
 #define FROG_VGA_TEXT_BASE ((uintptr_t)text_memory.bytes)
 #undef FROG_VGA_FONT_BASE
 #define FROG_VGA_FONT_BASE ((uintptr_t)font_memory.bytes)
+#undef FROG_MMIO_BASE
+#define FROG_MMIO_BASE ((uintptr_t)mmio_words)
 
 #include "../../src/sw/runtime/vga_text.c"
 #include "../../src/sw/runtime/vga_font.c"
@@ -278,12 +281,55 @@ static bool test_console_behavior(void)
     return true;
 }
 
+static bool test_ps2_adapter_behavior(void)
+{
+    frog_console_input_t console;
+    frog_ps2_entry_t entry;
+    char output = 0;
+
+    memset(mmio_words, 0, sizeof(mmio_words));
+    mmio_words[FROG_MMIO_PS2_STATUS_OFFSET / sizeof(uint32_t)] =
+        FROG_MMIO_PS2_STATUS_VALID_MASK |
+        (1u << FROG_MMIO_PS2_STATUS_COUNT_SHIFT);
+    mmio_words[FROG_MMIO_PS2_DATA_OFFSET / sizeof(uint32_t)] = 0x1cu;
+
+    CHECK(frog_ps2_fifo_count(frog_ps2_status_read_raw()) == 1u);
+    CHECK(!frog_ps2_try_read(NULL));
+    CHECK(frog_ps2_try_read(&entry));
+    CHECK(entry.scan_code == 0x1cu);
+    CHECK(!entry.parity_error && !entry.frame_error);
+
+    frog_console_input_init(&console);
+    CHECK(frog_console_input_poll_ps2(&console, &output, 1u) == 1u);
+    CHECK(output == 'a');
+
+    mmio_words[FROG_MMIO_PS2_DATA_OFFSET / sizeof(uint32_t)] =
+        0x32u | FROG_MMIO_PS2_DATA_PARITY_MASK;
+    CHECK(!frog_ps2_scancode_source(NULL, (uint8_t *)&output));
+
+    frog_ps2_set_enabled(true);
+    CHECK(mmio_words[FROG_MMIO_PS2_CONTROL_OFFSET / sizeof(uint32_t)] ==
+          FROG_MMIO_PS2_CONTROL_ENABLE_MASK);
+    frog_ps2_clear_fifo();
+    CHECK(mmio_words[FROG_MMIO_PS2_CONTROL_OFFSET / sizeof(uint32_t)] ==
+          (FROG_MMIO_PS2_CONTROL_ENABLE_MASK |
+           FROG_MMIO_PS2_CONTROL_CLEAR_FIFO_MASK));
+    mmio_words[FROG_MMIO_PS2_CONTROL_OFFSET / sizeof(uint32_t)] =
+        FROG_MMIO_PS2_CONTROL_ENABLE_MASK;
+    frog_ps2_clear_errors();
+    CHECK(mmio_words[FROG_MMIO_PS2_CONTROL_OFFSET / sizeof(uint32_t)] ==
+          (FROG_MMIO_PS2_CONTROL_ENABLE_MASK |
+           FROG_MMIO_PS2_CONTROL_CLEAR_ERRORS_MASK));
+    return true;
+}
+
 int main(void)
 {
     if (!test_vga_text_boundaries() ||
         !test_vga_font_boundaries() ||
         !test_keyboard_behavior() ||
-        !test_console_behavior()) {
+        !test_console_behavior() ||
+        !test_ps2_adapter_behavior()) {
         return 1;
     }
     return 0;

@@ -91,6 +91,10 @@ Rules that follow from this matrix:
 
 Hosted CI validates `cfg/ci/dv_regressions.json` through bootstrap config QA
 and dry-runs both expanded levels on every PR.
+Level0 includes the builder-owned PS2 component smoke alongside UART, MMIO,
+VGA, and CPU simulation. Hosted jobs validate its exact command/markers as a
+planned contract; only a self-hosted/local ModelSim or Questa run may report it
+as executed pass/fail evidence.
 The manifest maps the level0 suite to the `required-code` self-hosted rung and
 level1 to nightly, pre-merge-on-request, or manual self-hosted execution. CI and
 agents invoke both through

@@ -32,4 +32,11 @@ size_t frog_console_input_poll(
     size_t capacity
 );
 
+// Poll the implemented PS/2 MMIO FIFO through its nonblocking source adapter.
+size_t frog_console_input_poll_ps2(
+    frog_console_input_t *input,
+    char *buffer,
+    size_t capacity
+);
+
 #endif /* FROG_CONSOLE_INPUT_H */

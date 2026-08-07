@@ -54,9 +54,9 @@ loop initialized; it is not physical-board pass evidence.
 The standard builder also produces `mmio-basic`, `vga-pixel-smoke`, and
 `console-demo`. All selectors publish IMEM, DMEM, VGA text, and VGA font MIFs
 from one generated manifest. UART/debug is only the host load/control path;
-none of these programs implements a CPU UART terminal. Connected keyboard
-transport remains Issue #27, so `console-demo` uses deterministic callback-fed
-scancodes rather than raw PS/2 status or pop behavior.
+none of these programs implements a CPU UART terminal. Issue #27 implements
+connected keyboard transport; `console-demo` keeps its deterministic
+callback-fed scancodes so its software-image contract remains host-testable.
 
 Issue #26 stops at hosted image builds. Issues #31-#35 still own the board top,
 pins/clocks, Quartus build, MIF reload, safe programming, and physical

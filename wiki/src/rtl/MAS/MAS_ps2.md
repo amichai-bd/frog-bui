@@ -2,29 +2,119 @@
 
 ## TLDR
 
-This page is about Module Architecture Specification: PS2. This page define the combined module architecture contract for the PS2 keyboard receive and FIFO/status subsystem.
+The PS/2 input block synchronizes keyboard pins, decodes standard 11-bit Set-2
+frames, preserves complete events in an eight-entry FIFO, and exposes entry and
+sticky error state through the memory subsystem's MMIO bridge.
 
-Use this page before implementing or reviewing the related RTL module or subsystem. The main thing to notice is the contract shape: purpose, interface, expected behavior, state, assertions, package dependencies, DV hooks, and known deferrals.
+## Purpose And Scope
 
+`ps2_keyboard_rx` owns asynchronous pin synchronization and serial frame
+decoding. `ps2_keyboard` owns FIFO ordering, pop/clear behavior, and sticky
+diagnostics. `rv_mmio` owns software-visible register access; the PS/2 modules
+do not decode CPU addresses.
 
-Purpose: define the combined module architecture contract for the PS2 keyboard
-receive and FIFO/status subsystem.
+Receive-only Set-2 input is implemented. Host-to-keyboard commands, transmit,
+interrupts, typematic filtering, keyboard layout translation, debounce, and a
+partial-frame timeout are outside this subsystem.
 
-## Purpose
+## Protocol And Timing
 
-The PS2 subsystem owns PS2 serial receive, scan-code event publication, FIFO
-status, and sticky error reporting. MMIO register exposure is owned by the
-memory subsystem through `rv_mmio`.
+Both external pins are passed through two `clk`-domain synchronizer flops.
+`ps2_keyboard_rx` retains one additional synchronized clock sample and consumes
+one data bit on each detected high-to-low transition. A frame is:
+
+| Bit | Meaning |
+| --- | --- |
+| 0 | Start, required low. An unexpected high records a frame-error pulse and the receiver remains at the start state. |
+| 1-8 | Scan-code byte, least-significant bit first. |
+| 9 | Odd parity. The reduction XOR of the data byte and parity bit must be one. |
+| 10 | Stop, required high. |
+
+After bit 10, `scan_code_valid` pulses for one `clk` cycle. `scan_code`,
+`parity_error`, and `frame_error` describe that complete frame during the same
+pulse. A malformed complete frame remains an event so software and DV can
+associate its flags with its byte. Disabling reception clears only the partial
+receiver state; queued entries and sticky history remain until explicitly
+cleared or reset.
 
 ## Module Contracts
 
-| Module | Interface | Expected Behavior | Flops And State | Assertions | Package Dependencies | DV Hooks | Known Deferrals |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `ps2_keyboard` | `clk`, `rst`, PS2 pins, enable, clear/pop controls, FIFO/status outputs, and debug scan-code outputs. | Wraps receive events with FIFO storage, sticky error bits, pop behavior, and status publication. | FIFO/state flops use macros or a documented memory-array exception; sticky errors use `DFF_RST_EN`. | FIFO count range, no pop when empty unless defined, known status outputs. | `t_mmio_ps2_status` and `t_mmio_ps2_pulses` once integrated through MMIO. | Keyboard component tests and MMIO status tests. | Issue #27. |
-| `ps2_keyboard_rx` | `clk`, `rst`, PS2 pins to scan-code valid/data, parity error, frame error, and bit-count debug. | Samples PS2 clock/data, assembles scan-code frames, validates parity and stop bit. | Input synchronizers may use documented direct `always_ff`; bit counter/state use macros. | Bit count range, valid pulse known, parity/frame errors known. | No required package dependency unless later PS2 package is introduced. | Protocol monitor and malformed-frame tests. | Issue #27. |
+### `ps2_keyboard_rx`
 
-## Reset And Error Policy
+| Area | Contract |
+| --- | --- |
+| Interface | Inputs are `clk`, synchronous active-high `rst`, `enable`, `ps2_clk`, and `ps2_data`. Outputs are scan code, one-cycle valid, per-frame parity/frame flags, and debug bit count. |
+| Expected behavior | Decode the falling-edge frame above. No valid pulse is produced for an invalid start bit. A complete frame always produces one valid pulse, including when its parity or stop check fails. |
+| Ordering | Only one frame is assembled at a time; PS/2 clock edges are expected to be slow enough for the synchronizer and falling-edge detector to observe each phase. |
 
-Reset clears receive state, FIFO state, and sticky error flags. `clear_fifo`
-and `clear_errors` are explicit controls from MMIO; they must not hide protocol
-errors from DV before the status path can observe them.
+### `ps2_keyboard`
+
+| Area | Contract |
+| --- | --- |
+| Interface | Inputs are the PS/2 pins, persistent enable, pop request, and typed clear pulses. Output `t_mmio_ps2_status` carries the oldest entry, valid/empty/full/count, and sticky errors. Debug outputs mirror the receiver event and bit count. |
+| FIFO | Eight `t_ps2_fifo_entry` elements preserve arrival order. An entry contains frame error, parity error, and the eight-bit scan code. |
+| Pop | `pop_entry` removes the oldest entry only when non-empty. Pop while empty is inert. A simultaneous full-FIFO pop and receive accepts the new entry and keeps the count full. |
+| Overflow | A receive event while full and without a simultaneous pop drops the newest event and sets `overflow_seen`. Existing queued entries are unchanged. |
+| Clear | `clear_fifo` dominates simultaneous pop/receive and resets contents, pointers, and count. `clear_errors` clears sticky flags, but a new error on that same edge is retained. |
+
+## Flops And State
+
+| Module | State | Reset / implementation |
+| --- | --- | --- |
+| `ps2_keyboard_rx` | Two pin synchronizer stages plus retained synchronized clock | Direct `always_ff` CDC exception; reset to idle-high. |
+| `ps2_keyboard_rx` | Bit count, shifted data, parity sample, scan-code output, valid and error pulses | `DFF_RST`; reset to zero. Disabling clears partial count/data/parity state. |
+| `ps2_keyboard` | Eight-entry FIFO memory | `DFF_MEM_RST`; reset/clear to zero. |
+| `ps2_keyboard` | Read/write pointers and four-bit count | `DFF_RST`; reset/clear to zero. |
+| `ps2_keyboard` | Overflow/parity/frame sticky flags | `DFF_RST`; set by observed events and cleared by reset or `clear_errors`. |
+
+## MMIO Relationship
+
+The register encoding is owned jointly with
+`wiki/src/rtl/MAS/MAS_memory_subsystem.md`:
+
+- `PS2_DATA[7:0]` scan code, bit 8 parity error, bit 9 frame error. An accepted
+  read returns and pops the oldest valid entry; an empty read returns zero.
+- `PS2_STATUS` bit 0 valid, bit 1 empty, bit 2 full, bits `[6:3]` count, bit 7
+  overflow seen, bit 8 parity error seen, bit 9 frame error seen, and bit 10
+  aggregate error seen.
+- `PS2_CONTROL` bit 0 persistent enable, bit 1 write-one clear-FIFO pulse, and
+  bit 2 write-one clear-errors pulse. Pulse side effects occur only when the
+  Q103H request advances.
+
+## Assertions
+
+- Receiver bit count never exceeds 10 and receiver outputs are known.
+- A valid complete-frame pulse observes the receiver returned to bit count zero.
+- FIFO count never exceeds eight; empty/full flags agree with the count.
+- Published typed status and MMIO side-effect controls are known after reset.
+- `rv_mmio` retains its existing Q104H read-response stability assertion and
+  read-only register invariant for PS2 data/status writes.
+
+ModelSim ASE compiles but does not evaluate these properties. The directed
+testbench procedurally mirrors the important protocol and FIFO invariants.
+
+## Package Dependencies
+
+`rv_pkg` owns `PS2_FIFO_DEPTH`, PS2 MMIO masks/bit positions,
+`t_ps2_fifo_entry`, `t_mmio_ps2_status`, and `t_mmio_ps2_pulses`. The modules
+consume those definitions instead of declaring local software-visible values.
+
+## DV Hooks
+
+`src/dv/ps2_keyboard/tb/tb_ps2_keyboard_smoke.sv` drives serialized frames and
+checks good-frame decode, FIFO order, accepted-read pop, held requests,
+parity/stop errors, clear pulses, read-only writes, disable behavior, and
+overflow. Run it with:
+
+```text
+python tools/build/frog_builder.py -ps2_smoke
+```
+
+`-dry_run` validates the source and command contract without claiming
+simulation. The stable level0 label is `ps2-keyboard-smoke`.
+
+## Known Deferrals
+
+- Issue #28 owns CPU/SoC software execution through the connected pin/MMIO path.
+- Later FPGA issues own DE10-Lite pin/clock integration and physical keyboards.
+- No transmit, command, interrupt, timeout, or hot-plug recovery policy exists.

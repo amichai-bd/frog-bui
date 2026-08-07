@@ -47,11 +47,11 @@ aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rv_memory_subsystem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#24 | implemented | IMEM, core memory + ready, debug memory, FPGA and VGA typed records, 25 MHz scanout clock. | #31/#32 | IMEM, DMEM, MMIO, VGA storage/scanout, and debug-memory integration; board clock/top wiring remains deferred. |
+| `rv_memory_subsystem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#24/#27 | implemented | IMEM, core memory + ready, debug memory, FPGA, VGA, and PS2 typed records, 25 MHz scanout clock. | #31/#32 | IMEM, DMEM, MMIO, VGA storage/scanout, PS2 receive/FIFO, and debug-memory integration; board clock/top wiring remains deferred. |
 | `rv_imem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | Combinational fetch word plus Q103H word request/Q104H data response. | #19 | Instruction memory and debug/image-load access. |
 | `rv_dmem_ram` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | Word-address RAM with byte enables. | #15 | Data-memory storage array. |
 | `rv_ls` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#24 | implemented | `t_core2mem_req` fanout to IMEM/DMEM/MMIO/VGA regions with lane positioning. | None | Load/store region decode; folded former `rv_dmem_wrap` shaping. |
-| `rv_mmio` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#21/#24 | board-vga-registers-implemented | Core word request, FPGA inputs/outputs, masked board MMIO registers, synchronized VGA status. | #27 | HEX/LEDR/SW/KEY/VGA color and VGA status implemented; PS2 fields remain stubbed. |
+| `rv_mmio` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#21/#24/#27 | implemented | Core word request, FPGA inputs/outputs, masked board MMIO registers, synchronized VGA status, typed PS2 status and side-effect controls. | None | HEX/LEDR/SW/KEY/VGA and PS2 data/status/control semantics implemented. |
 | `rv_uart_debug_ctrl` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #22 | implemented | Typed UART debug request/response, debug-memory request/response, and CPU halt/reset handshake. | FPGA integration issue | Enforces halt-before-memory/reset; UART top sequences burst-read beats. |
 
 ## VGA Subsystem
@@ -82,8 +82,8 @@ aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `ps2_keyboard` | `wiki/src/rtl/MAS/MAS_ps2.md` | #11 | planned | PS2 pins, enable/clear/pop controls, FIFO/status outputs. | #27 | FIFO/status wrapper for keyboard scan-code events. |
-| `ps2_keyboard_rx` | `wiki/src/rtl/MAS/MAS_ps2.md` | #11 | planned | PS2 pins to scan-code valid/error/debug outputs. | #27 | PS2 serial receive and parity/frame checking. |
+| `ps2_keyboard` | `wiki/src/rtl/MAS/MAS_ps2.md` | #27 | implemented | PS2 pins, enable/typed clear/pop controls, eight-entry FIFO/status outputs, and receiver debug event. | #28/FPGA integration | FIFO ordering, per-entry flags, sticky errors, clear, and overflow behavior implemented. |
+| `ps2_keyboard_rx` | `wiki/src/rtl/MAS/MAS_ps2.md` | #27 | implemented | Synchronized PS2 pins to scan-code valid/data, parity/frame error, and bit-count debug outputs. | FPGA integration | Receive-only 11-bit frame decode implemented; transmit/commands/timeouts deferred. |
 
 ## FPGA Wrapper Group
 

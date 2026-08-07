@@ -19,11 +19,13 @@ to IRGB nibbles, and status returns only the three documented raster bits.
 Callers must not use the generic writer to infer that read-only or deferred
 registers accept writes.
 
-`frog/ps2.h` exposes raw reads of `PS2_DATA`, `PS2_STATUS`, and `PS2_CONTROL`
-plus the already allocated control-enable bit. It deliberately defines no
-valid/FIFO/pop/error interpretation: current RTL returns the deferred data and
-status registers as zero, and Issue #27 owns their implemented semantics and a
-safe console transport adapter.
+`frog/ps2.h` exposes the implemented PS2 FIFO contract. `PS2_DATA[7:0]` is the
+oldest scan code, bit 8 is its parity flag, and bit 9 is its frame/stop flag; an
+accepted valid read pops that entry. `PS2_STATUS` exposes valid, empty, full,
+four-bit count, and sticky overflow/parity/frame/aggregate error bits.
+`PS2_CONTROL` bit 0 enables receive, while bits 1 and 2 are write-one pulses
+that clear FIFO state and sticky errors. The helper preserves enable when it
+emits a clear pulse. Reserved bits read zero.
 
 The authoritative access, reset, field, and deferred-behavior table is
 `wiki/src/rtl/MAS/MAS_memory_subsystem.md` “Board MMIO Register Contract.”
@@ -38,3 +40,5 @@ keyboard, and console calls rather than merely linking unused functions. Build i
 RTL behavior is checked by
 `python tools/build/frog_builder.py -mmio_smoke` and
 `python tools/build/frog_builder.py -vga_smoke` on a ModelSim/Questa host.
+Connected PS2 register behavior is checked by
+`python tools/build/frog_builder.py -ps2_smoke`.

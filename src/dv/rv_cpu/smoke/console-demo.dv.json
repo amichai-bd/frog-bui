@@ -11,8 +11,8 @@
   ],
   "does_not_prove": [
     "RTL CPU execution",
-    "Implemented PS2 ready, FIFO, pop, valid, or error behavior",
+    "CPU execution of the implemented PS2 ready, FIFO, pop, valid, or error behavior",
     "Physical keyboard or VGA output"
   ],
-  "future_compare_point": "Issue #27 supplies a connected source and Issue #28 observes signature and VGA text effects"
+  "future_compare_point": "Issue #27 supplies the connected source and Issue #28 observes CPU-driven signature and VGA text effects"
 }

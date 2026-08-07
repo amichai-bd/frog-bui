@@ -63,14 +63,16 @@ Read before editing covered paths:
     `src/sw/runtime/`. They use caller-owned state, explicit bounds, no host OS,
     no allocation, and no hidden blocking; selectors that use them must list
     every runtime source explicitly.
-12. Until Issue #27 defines PS/2 MMIO valid/FIFO/pop behavior, keep `ps2.h`
-    access raw and make console polling callback-driven. Do not infer readiness
-    from a deferred status bit.
+12. PS2 software uses the Issue #27 valid/count/error masks and pop-on-read data
+    contract. Keep raw entry flags observable, feed only clean scan codes into
+    the existing callback-driven translator, preserve nonblocking polling, and
+    use write-one clear helpers that retain the persistent enable bit.
 13. Keep the Issue #26 selector set stable: `c-smoke`, `mmio-basic`,
     `vga-pixel-smoke`, `console-demo`, and `fpga-demo`. Every manifest lists
     exact sources and emits IMEM, DMEM, VGA text, and VGA font artifacts from
-    one build. `console-demo` remains callback-fed until Issue #27, UART remains
-    host debug/load-facing, and `fpga-demo` is not physical-board evidence.
+    one build. `console-demo` remains deterministically callback-fed even though
+    Issue #27 supplies a connected PS2 adapter; UART remains host
+    debug/load-facing, and `fpga-demo` is not physical-board evidence.
 
 ## Conflict Handling
 

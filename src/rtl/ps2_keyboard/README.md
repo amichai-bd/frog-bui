@@ -1,5 +1,11 @@
 # ps2_keyboard
 
-Placeholder ownership: PS2 and keyboard/input RTL implementation.
+Implemented receive-only PS2 keyboard subsystem:
 
-Filled by later workshop issues. See `wiki/project/root-layout.md`.
+- `ps2_keyboard_rx.sv` synchronizes the external pins and decodes 11-bit
+  start/data/odd-parity/stop frames.
+- `ps2_keyboard.sv` preserves complete events and per-entry error flags in an
+  eight-entry FIFO with pop, clear, and sticky overflow/error status.
+
+The full contract is `wiki/src/rtl/MAS/MAS_ps2.md`. MMIO exposure is owned by
+`rv_mmio` and `wiki/src/rtl/MAS/MAS_memory_subsystem.md`.

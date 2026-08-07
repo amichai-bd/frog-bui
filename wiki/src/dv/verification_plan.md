@@ -164,9 +164,9 @@ library sources. `platform_api_smoke.c` carries target-side checks for:
 `tools.build.test_frog_builder` checks that the selector includes every runtime
 source and that the target program calls both MMIO and platform self-checks.
 `-software_image -dry_run` and `-software_image_sim -dry_run` validate the
-checked-in plan only. They do not claim the target checks executed. Issue #28
-owns CPU/SoC execution and signature observation; Issue #27 owns a connected
-PS/2 MMIO source and its valid/FIFO/pop/error behavior.
+checked-in plan only. They do not claim the target checks executed. Issue #27
+implements the connected PS/2 MMIO source and its valid/FIFO/pop/error
+behavior; Issue #28 owns CPU/SoC execution and signature observation.
 
 ## Issue #26 Software Demo Contracts
 
@@ -178,14 +178,33 @@ board-visible and deliberately has no software-image simulation selector.
 | --- | --- | --- |
 | `mmio-basic` | Host execution checks LEDR, all six HEX mirrors, VGA color, and the `0x4d4d494f` signature; hosted CI cross-compiles the image. | Issue #28 observes the signature and MMIO effects through the CPU/SoC. |
 | `vga-pixel-smoke` | Host execution checks the banner, custom glyph rows, placed codepoint, VGA color, and the `0x56474150` signature; hosted CI cross-compiles the image. | Issue #28 observes VGA memory and signature effects; physical scanout remains later FPGA work. |
-| `console-demo` | Host execution feeds deterministic Set-2 bytes through the callback API, checks `FROG CONSOLE` in text memory, and checks the `0x434f4e53` signature. | Issue #27 supplies a connected PS/2 source; Issue #28 observes CPU/SoC effects. |
+| `console-demo` | Host execution feeds deterministic Set-2 bytes through the callback API, checks `FROG CONSOLE` in text memory, and checks the `0x434f4e53` signature. | Issue #27 supplies the connected PS/2 source; Issue #28 observes CPU/SoC effects. |
 | `fpga-demo` | Builder dry-run and hosted cross-compile prove source/artifact wiring and the initialized `0x46504741` signature symbol. | Issues #31-#35 own board integration, reload, programming, and physical behavior. |
 
 The three new level1 entries run the same builder-owned bootstrap contract as
 the existing `c-smoke` entry; they do not run an RTL simulator. Hosted real
 software-image builds prove RISC-V compilation/linking and all four MIF outputs,
 not program execution. UART remains only the host debug/load path, and no demo
-claims CPU UART console or deferred PS/2 FIFO/ready behavior.
+claims CPU execution of UART console or PS/2 FIFO/ready behavior.
+
+## Issue #27 PS2 Component And MMIO Coverage
+
+`src/dv/ps2_keyboard/tb/tb_ps2_keyboard_smoke.sv` drives serialized PS/2
+clock/data frames into the synchronized receiver and observes the resulting
+FIFO through `rv_mmio`. Builder `-ps2_smoke` checks:
+
+| Case | Accepted behavior |
+| --- | --- |
+| Good frame | Start, eight LSB-first data bits, odd parity, and stop publish one ordered entry. |
+| Accepted read | `PS2_DATA` returns the oldest entry and pops once only when `ready_Q103H` advances; held reads do not pop. |
+| Error frames | Bad parity and bad stop are retained per entry and set the matching sticky plus aggregate status bits. |
+| FIFO policy | Eight entries preserve order; the ninth is dropped, existing data stays intact, and sticky overflow asserts. |
+| Control/read-only | Clear-FIFO and clear-errors are accepted write-one pulses; disabling blocks new frames; data/status and unsupported control-byte writes are ignored, and reserved bits stay zero. |
+
+The descriptor is `src/dv/ps2_keyboard/ps2-keyboard-smoke.dv.json`, and the
+stable level0 label is `ps2-keyboard-smoke`. Hosted `-dry_run` reports planned,
+not passed. ModelSim ASE executes the procedural checks but does not evaluate
+the shared SVA macros. CPU/SoC execution of the software adapter remains #28.
 
 ## Issue #22 UART/debug component coverage
 
@@ -281,8 +300,8 @@ failing test, and artifact or log path needed for debug.
 
 Issue #18 implements the checked-in `frog.dv_regressions.v1` manifest and the
 builder command `-regression -level level0|level1`. Level0 selects the real
-`uart-debug-smoke`, `mmio-register-smoke`, `vga-display-smoke`, and
-`cpu-rv32i-smoke` simulations. Level1 includes level0 and adds the
+`uart-debug-smoke`, `mmio-register-smoke`, `ps2-keyboard-smoke`,
+`vga-display-smoke`, and `cpu-rv32i-smoke` simulations. Level1 includes level0 and adds the
 structured CPU TB simulator compile plus the current `c-smoke` software-image
 integration contract. Stable labels, runtime budgets, runner classes, per-test
 timeouts, and required output markers are owned by the manifest; tests do not

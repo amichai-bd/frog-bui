@@ -22,6 +22,8 @@ issue #6 bootstrap slice implements hosted-safe targets only:
   (writes `workdir/builder-logs/dv_compile_*.log`).
 - `-mmio_smoke` - compile and run the directed `rv_mmio` component test with
   ModelSim/Questa; use `-dry_run` for hosted-safe command-contract validation.
+- `-ps2_smoke` - compile and run serialized PS2 receive, FIFO/MMIO, pop, error,
+  and overflow coverage; use `-dry_run` for hosted-safe validation.
 - `-uart_debug_smoke` - compile and run UART/debug packet monitor/checker and
   CPU debug-bridge coverage; use `-dry_run` for hosted-safe validation.
 - `-software_image -selector <name>` - build `c-smoke`, `mmio-basic`,

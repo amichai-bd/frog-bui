@@ -333,6 +333,8 @@ TARGETS = [
            "Run directed RV32I arith/branch/jump/load-store smoke via ModelSim."),
     Target("mmio_smoke", "dv-smoke", "self-hosted", "implemented",
            "Run the directed MMIO register component smoke via ModelSim."),
+    Target("ps2_smoke", "dv-smoke", "self-hosted", "implemented",
+           "Run PS/2 frame, FIFO, MMIO, and error coverage via ModelSim."),
     Target("vga_smoke", "dv-smoke", "self-hosted", "implemented",
            "Run VGA text/font memory, pixel, and timing smoke via ModelSim."),
     Target("uart_debug_smoke", "dv-smoke", "self-hosted", "implemented",
@@ -368,6 +370,7 @@ CONFIG_REQUIREMENTS = {
         '"level1"',
         '"label": "cpu-rv32i-smoke"',
         '"label": "mmio-register-smoke"',
+        '"label": "ps2-keyboard-smoke"',
         '"label": "uart-debug-smoke"',
         '"label": "vga-display-smoke"',
         '"label": "cpu-dv-compile"',
@@ -460,6 +463,9 @@ RTL_STATIC_REQUIREMENTS = {
         "t_retire",
         "t_mem_region",
         "t_mem_word_req",
+        "t_ps2_fifo_entry",
+        "t_mmio_ps2_status",
+        "MMIO_PS2_STATUS_RD_MASK",
         "MEM_BYTE_EN_WORD",
         "RV_FUNCT3_MEM_HALF_U",
         "mem_addr_in_region",
@@ -596,9 +602,29 @@ RTL_STATIC_REQUIREMENTS = {
         "t_fpga_outputs",
         "t_vga_status",
         "MMIO_VGA_STATUS_OFFSET",
+        "MMIO_PS2_DATA_OFFSET",
+        "t_mmio_ps2_pulses",
+        "ps2_pop",
         "MMIO_REGS_RESET_VALUE",
         "mmio_merge_word",
         "DFF_RST_VAL",
+    ],
+    "src/rtl/ps2_keyboard/ps2_keyboard_rx.sv": [
+        "module ps2_keyboard_rx",
+        "ps2_clk_sync_P1",
+        "ps2_clk_falling",
+        "scan_code_valid",
+        "parity_error",
+        "frame_error",
+        "DFF_RST",
+    ],
+    "src/rtl/ps2_keyboard/ps2_keyboard.sv": [
+        "module ps2_keyboard",
+        "ps2_keyboard_rx",
+        "t_ps2_fifo_entry",
+        "PS2_FIFO_DEPTH",
+        "overflow_seen",
+        "DFF_MEM_RST",
     ],
     "src/rtl/rv_cpu/rv_ls.sv": [
         "module rv_ls",
@@ -622,6 +648,7 @@ RTL_STATIC_REQUIREMENTS = {
         "rv_dmem_ram",
         "rv_mmio",
         "rv_vga_subsystem",
+        "ps2_keyboard",
         "t_debug_mem_req",
         "t_debug_mem_resp",
         "DEBUG_MEM_STATUS_DONE",
@@ -948,10 +975,12 @@ def _run_optional_rtl_simulator_compile() -> dict:
     common_dir = rtl_root / "common"
     cpu_dir = rtl_root / "rv_cpu"
     vga_dir = cpu_dir / "rv_vga_subsystem"
+    ps2_dir = rtl_root / "ps2_keyboard"
     uart_dir = rtl_root / "uart_ctrl"
     common_dir.mkdir(parents=True, exist_ok=True)
     cpu_dir.mkdir(parents=True, exist_ok=True)
     vga_dir.mkdir(parents=True, exist_ok=True)
+    ps2_dir.mkdir(parents=True, exist_ok=True)
     uart_dir.mkdir(parents=True, exist_ok=True)
     pkg_path = cpu_dir / "rv_pkg.sv"
     macros_path = common_dir / "macros.svh"
@@ -988,6 +1017,12 @@ def _run_optional_rtl_simulator_compile() -> dict:
         shutil.copy2(
             REPO_ROOT / "src" / "rtl" / "rv_cpu" / "rv_vga_subsystem" / source,
             vga_dir / source,
+        )
+    ps2_sources = ["ps2_keyboard_rx.sv", "ps2_keyboard.sv"]
+    for source in ps2_sources:
+        shutil.copy2(
+            REPO_ROOT / "src" / "rtl" / "ps2_keyboard" / source,
+            ps2_dir / source,
         )
     uart_sources = [
         "uart_ctrl_rx.sv",
@@ -1089,6 +1124,7 @@ endmodule
         [str(pkg_path), str(uart_pkg_path)]
         + [str(cpu_dir / source) for source in cpu_sources_without_bridge]
         + [str(vga_dir / source) for source in vga_sources]
+        + [str(ps2_dir / source) for source in ps2_sources]
         + [str(uart_dir / source) for source in uart_sources]
         + [str(cpu_dir / "rv_uart_debug_ctrl.sv"), str(smoke_path)]
     )
@@ -1453,6 +1489,10 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
     vga_root = rtl_cpu / "rv_vga_subsystem"
     vlog_files = (
         [str(rtl_cpu / name) for name in cpu_sources]
+        + [
+            str(REPO_ROOT / "src" / "rtl" / "ps2_keyboard" / name)
+            for name in ("ps2_keyboard_rx.sv", "ps2_keyboard.sv")
+        ]
         + [str(vga_root / name) for name in vga_sources]
         + [
         str(tb_if_path),
@@ -1653,6 +1693,179 @@ def run_mmio_smoke(dry_run: bool = False) -> dict:
     return report
 
 
+def run_ps2_smoke(dry_run: bool = False) -> dict:
+    """Run the committed PS/2 serial, FIFO, MMIO, and error smoke."""
+    dv_root = REPO_ROOT / "src" / "dv" / "ps2_keyboard"
+    tb_path = dv_root / "tb" / "tb_ps2_keyboard_smoke.sv"
+    descriptor = dv_root / "ps2-keyboard-smoke.dv.json"
+    rtl_root = REPO_ROOT / "src" / "rtl"
+    rtl_cpu = rtl_root / "rv_cpu"
+    ps2_root = rtl_root / "ps2_keyboard"
+    paths = {
+        "pkg": rtl_cpu / "rv_pkg.sv",
+        "rx": ps2_root / "ps2_keyboard_rx.sv",
+        "fifo": ps2_root / "ps2_keyboard.sv",
+        "mmio": rtl_cpu / "rv_mmio.sv",
+        "tb": tb_path,
+        "descriptor": descriptor,
+    }
+
+    checks = [
+        _check_file_markers(
+            _repo_relative(paths["rx"]),
+            [
+                "module ps2_keyboard_rx",
+                "ps2_clk_falling",
+                "scan_code_valid",
+                "parity_error",
+                "frame_error",
+            ],
+        ),
+        _check_file_markers(
+            _repo_relative(paths["fifo"]),
+            [
+                "module ps2_keyboard",
+                "PS2_FIFO_DEPTH",
+                "t_ps2_fifo_entry",
+                "overflow_seen",
+                "control_pulses.clear_fifo",
+            ],
+        ),
+        _check_file_markers(
+            _repo_relative(paths["mmio"]),
+            [
+                "MMIO_PS2_DATA_OFFSET",
+                "MMIO_PS2_STATUS_OFFSET",
+                "MMIO_PS2_CONTROL_OFFSET",
+                "ps2_pop",
+                "ps2_pulses.clear_errors",
+            ],
+        ),
+        _check_file_markers(
+            _repo_relative(paths["tb"]),
+            [
+                "module tb_ps2_keyboard_smoke",
+                "drive_ps2_frame",
+                "check_error_entries",
+                "check_overflow_and_disable",
+                "PS2 TB summary:",
+                "RESULT: PASS",
+            ],
+        ),
+        _check_file_markers(
+            _repo_relative(paths["descriptor"]),
+            [
+                '"selector": "ps2-keyboard-smoke"',
+                '"builder_action": "-ps2_smoke"',
+                '"testbench": "src/dv/ps2_keyboard/tb/tb_ps2_keyboard_smoke.sv"',
+                '"result": "planned"',
+                '"simulation": "not-run"',
+            ],
+        ),
+    ]
+    static_ok = all(check["ok"] for check in checks)
+    report: dict = {
+        "target": "ps2_smoke",
+        "selector": "ps2-keyboard-smoke",
+        "dry_run": dry_run,
+        "checks": checks,
+        "ok": static_ok,
+        "simulator": "not-run",
+        "result": "not-run",
+        "reason": "",
+        "workdir": "",
+        "commands": [],
+    }
+
+    if dry_run or not static_ok:
+        report["result"] = "planned" if dry_run and static_ok else "FAIL"
+        report["reason"] = (
+            "dry-run validated PS/2 sources and command contract; simulation did not run"
+            if dry_run
+            else "static PS/2 smoke sources failed marker checks"
+        )
+        report["ok"] = static_ok and dry_run
+        return report
+
+    vlib = shutil.which("vlib")
+    vlog = shutil.which("vlog")
+    vsim = shutil.which("vsim")
+    if not vlib or not vlog or not vsim:
+        report["ok"] = False
+        report["result"] = "FAIL"
+        report["reason"] = (
+            "ModelSim/Questa tools vlib/vlog/vsim not found on PATH; "
+            "run -ps2_smoke on a local or self-hosted simulator runner"
+        )
+        return report
+
+    work_root = REPO_ROOT / "workdir" / "ps2-smoke"
+    work_root.mkdir(parents=True, exist_ok=True)
+    work_lib = work_root / "work"
+    if work_lib.exists():
+        shutil.rmtree(work_lib)
+
+    vlog_files = [
+        str(paths["pkg"]),
+        str(paths["rx"]),
+        str(paths["fifo"]),
+        str(paths["mmio"]),
+        str(paths["tb"]),
+    ]
+    commands = [
+        [vlib, str(work_lib)],
+        [
+            vlog,
+            "-sv",
+            "-work",
+            str(work_lib),
+            f"+incdir+{rtl_root}",
+            f"+incdir+{rtl_root / 'common'}",
+            *vlog_files,
+        ],
+        [
+            vsim,
+            "-c",
+            "-quiet",
+            "-work",
+            str(work_lib),
+            "tb_ps2_keyboard_smoke",
+            "-do",
+            "run -all; quit -f",
+        ],
+    ]
+
+    sim_ok = True
+    sim_output = ""
+    for index, command in enumerate(commands):
+        timeout = 180 if index == 2 else 60
+        result = _run_command(command, REPO_ROOT, timeout=timeout)
+        report["commands"].append(result)
+        sim_output += result.get("output", "")
+        if not result["ok"]:
+            sim_ok = False
+            break
+
+    report["workdir"] = _repo_relative(work_root)
+    report["simulator"] = "modelsim"
+    passed = (
+        sim_ok
+        and "PS2 TB summary:" in sim_output
+        and "RESULT: PASS" in sim_output
+        and "RESULT: FAIL" not in sim_output
+    )
+    report["ok"] = passed
+    report["result"] = "PASS" if passed else "FAIL"
+    report["reason"] = (
+        "directed tb_ps2_keyboard_smoke completed"
+        if passed
+        else "PS/2 simulation failed or required PASS markers were missing"
+    )
+    report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
+    _attach_sim_log(report, "ps2_smoke")
+    return report
+
+
 def run_vga_smoke(dry_run: bool = False) -> dict:
     """Run the committed VGA memory, pixel, and timing smoke."""
     smoke_root = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke"
@@ -1752,6 +1965,10 @@ def run_vga_smoke(dry_run: bool = False) -> dict:
     vlog_files = (
         [str(rtl_cpu / "rv_pkg.sv")]
         + [str(rtl_cpu / name) for name in cpu_sources]
+        + [
+            str(REPO_ROOT / "src" / "rtl" / "ps2_keyboard" / name)
+            for name in ("ps2_keyboard_rx.sv", "ps2_keyboard.sv")
+        ]
         + [str(vga_root / name) for name in vga_sources]
         + [str(rtl_cpu / "rv_memory_subsystem.sv"), str(tb_path)]
     )
@@ -1938,6 +2155,7 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
 REGRESSION_ACTIONS = {
     "-dv_compile",
     "-mmio_smoke",
+    "-ps2_smoke",
     "-vga_smoke",
     "-uart_debug_smoke",
     "-rv32i_smoke",
@@ -2171,6 +2389,9 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
     uart_monitor = uart_tb_root / "uart_ctrl_monitor.sv"
     uart_checker = uart_tb_root / "uart_ctrl_checker.sv"
     uart_smoke_tb = uart_tb_root / "tb_uart_debug_smoke.sv"
+    ps2_dv_root = REPO_ROOT / "src" / "dv" / "ps2_keyboard"
+    ps2_smoke_tb = ps2_dv_root / "tb" / "tb_ps2_keyboard_smoke.sv"
+    ps2_descriptor = ps2_dv_root / "ps2-keyboard-smoke.dv.json"
     checks = [
         _check_file_markers(
             _repo_relative(tb_if_path),
@@ -2208,6 +2429,14 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
             ["module tb_uart_debug_smoke", "u_rv_uart_debug_ctrl", "RESULT: PASS"],
         ),
         _check_file_markers(
+            _repo_relative(ps2_smoke_tb),
+            ["module tb_ps2_keyboard_smoke", "drive_ps2_frame", "RESULT: PASS"],
+        ),
+        _check_file_markers(
+            _repo_relative(ps2_descriptor),
+            ['"selector": "ps2-keyboard-smoke"', '"builder_action": "-ps2_smoke"'],
+        ),
+        _check_file_markers(
             _repo_relative(regression_config),
             [
                 '"schema": "frog.dv_regressions.v1"',
@@ -2217,6 +2446,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
                 '"selector": "rv32i-smoke"',
                 '"builder_action": "-rv32i_smoke"',
                 '"builder_action": "-uart_debug_smoke"',
+                '"builder_action": "-ps2_smoke"',
                 '"builder_action": "-vga_smoke"',
             ],
         ),
@@ -2279,11 +2509,15 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
     vlog_files = (
         [str(rtl_cpu / "rv_pkg.sv"), str(uart_rtl / "uart_ctrl_pkg.sv")]
         + [str(rtl_cpu / name) for name in cpu_sources if name != "rv_pkg.sv"]
+        + [
+            str(REPO_ROOT / "src" / "rtl" / "ps2_keyboard" / name)
+            for name in ("ps2_keyboard_rx.sv", "ps2_keyboard.sv")
+        ]
         + [str(vga_root / name) for name in vga_sources]
         + [str(uart_rtl / name) for name in uart_sources if name != "uart_ctrl_pkg.sv"]
         + [str(rtl_cpu / "rv_uart_debug_ctrl.sv"), str(tb_if_path),
            str(tb_pkg_path), str(smoke_tb), str(uart_monitor), str(uart_checker),
-           str(uart_smoke_tb)]
+           str(uart_smoke_tb), str(ps2_smoke_tb)]
     )
     work_root = REPO_ROOT / "workdir" / "dv-compile"
     work_root.mkdir(parents=True, exist_ok=True)
@@ -2440,6 +2674,10 @@ def _render_rv32i_smoke_text(report: dict) -> str:
 
 def _render_mmio_smoke_text(report: dict) -> str:
     return _render_sim_smoke_text("FROG MMIO directed smoke", report)
+
+
+def _render_ps2_smoke_text(report: dict) -> str:
+    return _render_sim_smoke_text("FROG PS/2 directed smoke", report)
 
 
 def _render_vga_smoke_text(report: dict) -> str:
@@ -2713,6 +2951,7 @@ def _usage() -> str:
         "  -dv_compile      validate structured CPU TB; add -simulator to compile\n"
         "  -rv32i_smoke     run directed RV32I arith/branch/jump/load-store smoke\n"
         "  -mmio_smoke      run directed MMIO register smoke with ModelSim/Questa\n"
+        "  -ps2_smoke       run PS/2 frame, FIFO, MMIO, and error smoke\n"
         "  -vga_smoke       run VGA text/font memory, pixel, and timing smoke\n"
         "  -uart_debug_smoke run directed UART/debug packet smoke with ModelSim/Questa\n"
         "  -regression      run manifest-selected platform tests with -level level0|level1\n"
@@ -2790,6 +3029,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             _safe_print(_render_mmio_smoke_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-ps2_smoke", "--ps2-smoke"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        report = run_ps2_smoke(dry_run=dry_run)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            _safe_print(_render_ps2_smoke_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-vga_smoke", "--vga-smoke"):

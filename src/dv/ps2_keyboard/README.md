@@ -1,5 +1,14 @@
 # ps2_keyboard
 
-Placeholder ownership: PS2 and keyboard/input verification.
+`tb/tb_ps2_keyboard_smoke.sv` drives good and malformed serialized frames and
+checks FIFO order, accepted-read pop, held requests, MMIO status/control,
+disable, clear, and overflow behavior.
 
-Filled by later workshop issues. See `wiki/project/root-layout.md`.
+Run through the builder:
+
+```text
+python tools/build/frog_builder.py -ps2_smoke
+```
+
+Use `-dry_run` for hosted-safe source/command validation. The checked-in
+descriptor is `ps2-keyboard-smoke.dv.json`, registered in level0.
