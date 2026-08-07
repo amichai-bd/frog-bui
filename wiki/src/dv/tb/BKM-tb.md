@@ -61,6 +61,54 @@ The first concrete environment is implemented by
 classes; it does not import UVM. The issue #15 directed program now runs through
 `rv_cpu_env`, so the test top only wires the DUT and starts the environment.
 
+## Testbench architecture at a glance
+
+```mermaid
+flowchart LR
+    TEST["Test / Smoke<br/>tb_rv32i_smoke"]
+    DUT["DUT<br/>rv_cpu"]
+    RESULT["Issue #16 smoke expectations<br/>basic PASS / FAIL"]
+
+    subgraph ENV["rv_cpu_env — owns, connects, starts, stops, and reports"]
+        direction LR
+        ENV_CONTROL["Environment control"]
+
+        subgraph AGENT["rv_cpu_agent — stimulus and observation boundary"]
+            direction LR
+            DRIVER["rv_cpu_driver"]
+            BFM["rv_cpu_bfm"]
+            TB_IF["rv_cpu_tb_if"]
+            MONITOR["rv_cpu_monitor<br/>passive: never drives the DUT"]
+        end
+
+        TRACKER["rv_cpu_retirement_tracker<br/>filters completed, non-speculative commits"]
+        SCOREBOARD["rv_cpu_scoreboard"]
+        MODEL["rv_cpu_reference_model_hook<br/>Issue #16 integration boundary<br/>Issue #17 full architectural comparison"]
+    end
+
+    TEST -->|test request| ENV_CONTROL
+    ENV_CONTROL -->|test request| DRIVER
+    DRIVER -->|BFM operations| BFM
+    BFM -->|signal-level stimulus| TB_IF
+    TB_IF --> DUT
+    DUT -->|observed activity| TB_IF
+    TB_IF -->|observed activity| MONITOR
+    MONITOR -->|observations| TRACKER
+    TRACKER -->|committed events| SCOREBOARD
+    TRACKER -.->|same committed-instruction stream| MODEL
+    MODEL -->|future architectural prediction| SCOREBOARD
+    SCOREBOARD --> RESULT
+```
+
+- **[Environment](env.md)** — Creates, connects, starts, stops, and reports the complete testbench.
+- **[Agent](agent.md)** — Groups the CPU stimulus and observation components behind one testbench boundary.
+- **[Driver](driver.md)** — Converts a test request into high-level operations performed by the BFM.
+- **[BFM](bfm.md)** — Drives reset, program loading, and DUT-facing signals at clock-cycle level.
+- **[Monitor](monitor.md)** — Observes DUT activity without driving or changing any DUT signal.
+- **[Retirement Tracker](retirement-tracker.md)** — Publishes only completed, non-speculative committed instructions.
+- **[Scoreboard](scoreboard.md)** — Checks committed events against the smoke-test expectations and reports PASS or FAIL.
+- **[Reference-model Hook](reference-model.md)** — Receives committed events and provides the integration point for the full architectural comparison added in Issue #17.
+
 | Component | Implemented boundary | Leaf spec |
 | --- | --- | --- |
 | `rv_cpu_env` | Composes the agent, tracker, model hook, scoreboard, and end-of-test policy. | `env.md` |
