@@ -73,6 +73,9 @@ memory.
 
 ## Deferrals
 
-Issue #25 supplies the reusable bounded display library. The application demo,
-cursor/scroll/formatting policy, and polished presentation remain #26. Board
-clock/pin integration and physical display validation remain later FPGA work.
+Issue #25 supplies the reusable bounded display library. Issue #26 adds
+`vga-pixel-smoke`, `console-demo`, and `fpga-demo` as concrete display users;
+their hosted evidence covers host-memory behavior and RISC-V image generation,
+not RTL CPU or physical scanout. Cursor/scroll/formatting policy and polished
+presentation remain later application work. Board clock/pin integration and
+physical display validation remain later FPGA work.

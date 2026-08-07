@@ -318,7 +318,174 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertTrue(report["ok"], report)
         self.assertEqual(manifest_inputs - checked_paths, set())
 
-    def test_platform_library_behaviors_execute_on_host(self):
+    def test_software_demo_selectors_and_manifests(self):
+        demos = {
+            "mmio-basic": {
+                "source": "mmio_basic.c",
+                "signature": "0x4d4d494f",
+                "markers": ("frog_ledr_write", "frog_hex_write", "0xf4u"),
+                "simulation_first": True,
+            },
+            "vga-pixel-smoke": {
+                "source": "vga_pixel_smoke.c",
+                "signature": "0x56474150",
+                "markers": (
+                    "frog_vga_text_write_string",
+                    "frog_vga_font_write_glyph",
+                    "FROG_VGA_DEMO_CODEPOINT",
+                ),
+                "simulation_first": True,
+            },
+            "console-demo": {
+                "source": "console_demo.c",
+                "signature": "0x434f4e53",
+                "markers": (
+                    "frog_console_input_poll",
+                    "frog_console_demo_read",
+                    "FROG CONSOLE",
+                ),
+                "simulation_first": True,
+            },
+            "fpga-demo": {
+                "source": "fpga_demo.c",
+                "signature": "0x46504741",
+                "markers": (
+                    "frog_switches_read",
+                    "frog_keys_read",
+                    "for (;;)",
+                ),
+                "simulation_first": False,
+            },
+        }
+        signatures = set()
+
+        for selector, expected in demos.items():
+            manifest_path = (
+                frog_builder.REPO_ROOT
+                / "src" / "sw" / "assets" / "software_images"
+                / f"{selector}.manifest.json"
+            )
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            software_test = json.loads((
+                frog_builder.REPO_ROOT
+                / "src" / "dv" / "rv_cpu" / "tests"
+                / f"{selector}.software-test.json"
+            ).read_text(encoding="utf-8"))
+            source_path = (
+                frog_builder.REPO_ROOT
+                / "src" / "sw" / "runtime" / expected["source"]
+            )
+            source = source_path.read_text(encoding="utf-8")
+            report = frog_builder.run_software_image(selector, dry_run=True)
+            checked_paths = {check["path"] for check in report["checks"]}
+            manifest_inputs = {
+                *manifest["sources"],
+                manifest["linker_script"],
+                manifest["memory_map"],
+            }
+
+            self.assertTrue(report["ok"], report)
+            self.assertEqual(manifest["selector"], selector)
+            self.assertEqual(manifest_inputs - checked_paths, set())
+            self.assertEqual(
+                set(manifest["memory_regions"]),
+                {"imem", "dmem", "vga_text", "vga_font"},
+            )
+            for artifact in (
+                "imem_mif", "dmem_mif", "vga_text_mif", "vga_font_mif",
+            ):
+                self.assertIn(artifact, manifest["artifact_suffixes"])
+            self.assertEqual(
+                manifest["expected_signature"]["symbol"],
+                "frog_demo_signature",
+            )
+            self.assertEqual(
+                manifest["expected_signature"]["value"],
+                expected["signature"],
+            )
+            signature_key = (
+                "initialized_signature"
+                if selector == "fpga-demo" else "pass_signature"
+            )
+            self.assertEqual(software_test["selector"], selector)
+            self.assertEqual(
+                software_test[signature_key], manifest["expected_signature"]
+            )
+            self.assertEqual(
+                software_test["software_manifest"],
+                f"src/sw/assets/software_images/{selector}.manifest.json",
+            )
+            signatures.add(expected["signature"])
+            self.assertIn(
+                f"src/sw/runtime/{expected['source']}", manifest["sources"]
+            )
+            for marker in expected["markers"]:
+                self.assertIn(marker, source)
+
+            if selector == "console-demo":
+                self.assertNotIn("frog_ps2_", source)
+            if expected["simulation_first"]:
+                sim_report = frog_builder.run_software_image_sim(
+                    selector, dry_run=True
+                )
+                self.assertTrue(sim_report["ok"], sim_report)
+            else:
+                self.assertNotIn(
+                    selector, frog_builder.SOFTWARE_IMAGE_SIM_SELECTORS
+                )
+
+        self.assertEqual(len(signatures), len(demos))
+
+    def test_issue26_level1_regression_contracts(self):
+        expected = {
+            "mmio-basic-software-contract": {
+                "selector": "mmio-basic",
+                "builder_action": "-software_image_sim",
+                "args": ["-selector", "mmio-basic"],
+                "runner": "self-hosted",
+                "timeout_seconds": 120,
+                "required_log_markers": [
+                    "FROG software image simulation", "RESULT: PASS",
+                ],
+            },
+            "vga-pixel-software-contract": {
+                "selector": "vga-pixel-smoke",
+                "builder_action": "-software_image_sim",
+                "args": ["-selector", "vga-pixel-smoke"],
+                "runner": "self-hosted",
+                "timeout_seconds": 120,
+                "required_log_markers": [
+                    "FROG software image simulation", "RESULT: PASS",
+                ],
+            },
+            "console-demo-software-contract": {
+                "selector": "console-demo",
+                "builder_action": "-software_image_sim",
+                "args": ["-selector", "console-demo"],
+                "runner": "self-hosted",
+                "timeout_seconds": 120,
+                "required_log_markers": [
+                    "FROG software image simulation", "RESULT: PASS",
+                ],
+            },
+        }
+        manifest = json.loads((
+            frog_builder.REPO_ROOT / "cfg" / "ci" / "dv_regressions.json"
+        ).read_text(encoding="utf-8"))
+        level1 = manifest["levels"]["level1"]
+        entries = {test["label"]: test for test in level1["tests"]}
+
+        self.assertEqual(level1["includes"], ["level0"])
+        self.assertEqual(len(entries), len(level1["tests"]),
+                         "regression labels must be unique")
+        for label, expected_fields in expected.items():
+            self.assertIn(label, entries)
+            actual_fields = {
+                field: entries[label][field] for field in expected_fields
+            }
+            self.assertEqual(actual_fields, expected_fields)
+
+    def _assert_host_c_test(self, source_name):
         compiler = next(
             (path for name in ("cc", "gcc", "clang")
              if (path := shutil.which(name)) is not None),
@@ -331,8 +498,7 @@ class RegressionRunnerTests(unittest.TestCase):
         workdir.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=workdir) as temp:
             executable = Path(temp) / (
-                "platform_library_host_test.exe"
-                if os.name == "nt" else "platform_library_host_test"
+                Path(source_name).stem + (".exe" if os.name == "nt" else "")
             )
             compile_result = subprocess.run(
                 [
@@ -344,7 +510,7 @@ class RegressionRunnerTests(unittest.TestCase):
                     f"-I{frog_builder.REPO_ROOT / 'src' / 'sw' / 'include'}",
                     str(
                         frog_builder.REPO_ROOT
-                        / "tools" / "build" / "platform_library_host_test.c"
+                        / "tools" / "build" / source_name
                     ),
                     "-o",
                     str(executable),
@@ -371,6 +537,12 @@ class RegressionRunnerTests(unittest.TestCase):
                 0,
                 run_result.stdout + run_result.stderr,
             )
+
+    def test_platform_library_behaviors_execute_on_host(self):
+        self._assert_host_c_test("platform_library_host_test.c")
+
+    def test_software_demo_behaviors_execute_on_host(self):
+        self._assert_host_c_test("software_demo_host_test.c")
 
     def test_vga_font_defines_complete_cp437_table_and_matching_drawings(self):
         font_source = (

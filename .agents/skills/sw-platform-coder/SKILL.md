@@ -66,6 +66,11 @@ Read before editing covered paths:
 12. Until Issue #27 defines PS/2 MMIO valid/FIFO/pop behavior, keep `ps2.h`
     access raw and make console polling callback-driven. Do not infer readiness
     from a deferred status bit.
+13. Keep the Issue #26 selector set stable: `c-smoke`, `mmio-basic`,
+    `vga-pixel-smoke`, `console-demo`, and `fpga-demo`. Every manifest lists
+    exact sources and emits IMEM, DMEM, VGA text, and VGA font artifacts from
+    one build. `console-demo` remains callback-fed until Issue #27, UART remains
+    host debug/load-facing, and `fpga-demo` is not physical-board evidence.
 
 ## Conflict Handling
 
@@ -79,4 +84,7 @@ together in the same PR or record the conflict as a blocker on the issue.
 - Run the `c-smoke` builder plan and source-contract unit test when platform
   headers, runtime helpers, or selector inputs change. Target-side self-checks
   are execution evidence only after the CPU/SoC software-image path runs them.
+- Run dry-run validation for every affected selector. Hosted CI owns real
+  RISC-V builds for all Issue #26 selectors; the host C harness executes the
+  three finite demos without claiming CPU/SoC or FPGA execution.
 - Update the relevant `wiki/src/sw/` spec in the same PR as the code change.
