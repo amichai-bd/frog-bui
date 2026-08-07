@@ -54,6 +54,10 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     descriptor, level0 manifest entry, timeout, and summary markers aligned.
     Software-image generation publishes `imem`, `dmem`, `vga_text`, and
     `vga_font` memory outputs from one selector build.
+12. Keep the registered Issue #26 software selectors visible to `-software_image`;
+    validate every manifest input during dry-run and really build `c-smoke`,
+    `mmio-basic`, `vga-pixel-smoke`, `console-demo`, and `fpga-demo` in hosted
+    CI. DV/SW contract reports must not be described as CPU or FPGA execution.
 
 ## CI Expectations
 
@@ -62,6 +66,8 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
 - Failing checks must point to the broken command or policy.
 - The hosted bootstrap command is
   `python tools/build/frog_builder.py -bootstrap -tag ci`.
+- Hosted software-image validation compiles all registered Issue #26 selectors
+  with the bare-metal RISC-V toolchain; generated images remain uncommitted.
 - Builder-owned generated output belongs under ignored `workdir/` locations or
   CI artifacts, not source control.
 - Hosted CI validates regression manifests through bootstrap config QA and

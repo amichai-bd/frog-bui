@@ -342,7 +342,7 @@ TARGETS = [
     Target("software_image", "software-image", "hosted", "implemented",
            "Build deterministic freestanding RISC-V software-image artifacts."),
     Target("software_image_sim", "software-image-sim", "hosted", "implemented",
-           "Run the bootstrap DV/SW smoke selector wiring check."),
+           "Run a bootstrap DV/SW software selector wiring check."),
     Target("regression", "regression", "self-hosted", "implemented",
            "Run manifest-selected level0 or level1 CPU tests and collect logs."),
     Target("isa_coverage_report", "report", "hosted-later", "planned",
@@ -371,6 +371,9 @@ CONFIG_REQUIREMENTS = {
         '"label": "uart-debug-smoke"',
         '"label": "vga-display-smoke"',
         '"label": "cpu-dv-compile"',
+        '"label": "mmio-basic-software-contract"',
+        '"label": "vga-pixel-software-contract"',
+        '"label": "console-demo-software-contract"',
         '"required_log_markers"',
         '"output_root": "workdir/regression"',
     ],
@@ -742,6 +745,25 @@ RTL_STATIC_REQUIREMENTS = {
     ],
 }
 
+def _demo_software_image_selector(selector: str, program_source: str) -> dict:
+    return {
+        "manifest": f"src/sw/assets/software_images/{selector}.manifest.json",
+        "required_files": [
+            program_source,
+            f"src/dv/rv_cpu/tests/{selector}.software-test.json",
+        ],
+        "manifest_markers": [
+            '"schema": "frog.software_image.v1"',
+            f'"selector": "{selector}"',
+            '"entry": "_start"',
+            '"expected_signature"',
+            f'"{program_source}"',
+            '"vga_text_mif"',
+            '"vga_font_mif"',
+        ],
+    }
+
+
 SOFTWARE_IMAGE_SELECTORS = {
     "c-smoke": {
         "manifest": "src/sw/assets/software_images/c-smoke.manifest.json",
@@ -771,7 +793,34 @@ SOFTWARE_IMAGE_SELECTORS = {
             '"vga_font_mif"',
         ],
     },
+    "mmio-basic": _demo_software_image_selector(
+        "mmio-basic", "src/sw/runtime/mmio_basic.c"
+    ),
+    "vga-pixel-smoke": _demo_software_image_selector(
+        "vga-pixel-smoke", "src/sw/runtime/vga_pixel_smoke.c"
+    ),
+    "console-demo": _demo_software_image_selector(
+        "console-demo", "src/sw/runtime/console_demo.c"
+    ),
+    "fpga-demo": _demo_software_image_selector(
+        "fpga-demo", "src/sw/runtime/fpga_demo.c"
+    ),
 }
+
+
+def _demo_software_image_sim_selector(selector: str) -> dict:
+    return {
+        "descriptor": f"src/dv/rv_cpu/smoke/{selector}.dv.json",
+        "descriptor_markers": [
+            '"schema": "frog.dv_smoke.v0"',
+            f'"selector": "{selector}"',
+            '"regression_level": "level1"',
+            '"software-image-demo-contract"',
+            "all four memory MIF outputs",
+            "Issue #28",
+        ],
+    }
+
 
 SOFTWARE_IMAGE_SIM_SELECTORS = {
     "c-smoke": {
@@ -785,6 +834,9 @@ SOFTWARE_IMAGE_SIM_SELECTORS = {
             "committed-instruction stream",
         ],
     },
+    "mmio-basic": _demo_software_image_sim_selector("mmio-basic"),
+    "vga-pixel-smoke": _demo_software_image_sim_selector("vga-pixel-smoke"),
+    "console-demo": _demo_software_image_sim_selector("console-demo"),
 }
 
 
@@ -1165,11 +1217,20 @@ def run_software_image(selector: str, dry_run: bool = False) -> dict:
             "supported_selectors": sorted(SOFTWARE_IMAGE_SELECTORS),
         }
 
-    checks = [_check_file_markers(path, []) for path in selected["required_files"]]
+    manifest = json.loads((REPO_ROOT / selected["manifest"]).read_text(encoding="utf-8"))
+    manifest_inputs = [
+        *manifest["sources"],
+        manifest["linker_script"],
+        manifest["memory_map"],
+    ]
+    required_files = list(dict.fromkeys([
+        *selected["required_files"],
+        *manifest_inputs,
+    ]))
+    checks = [_check_file_markers(path, []) for path in required_files]
     checks.append(_check_file_markers(selected["manifest"], selected["manifest_markers"]))
     ok = all(check["ok"] for check in checks)
 
-    manifest = json.loads((REPO_ROOT / selected["manifest"]).read_text(encoding="utf-8"))
     configured_output = Path(manifest["output_root"])
     output_dir = (REPO_ROOT / configured_output).resolve()
     generated_root = (REPO_ROOT / "workdir" / "build" / "software_images").resolve()
@@ -2656,7 +2717,7 @@ def _usage() -> str:
         "  -uart_debug_smoke run directed UART/debug packet smoke with ModelSim/Questa\n"
         "  -regression      run manifest-selected platform tests with -level level0|level1\n"
         "  -software_image  validate/build a software image selector\n"
-        "  -software_image_sim run the first DV/SW smoke selector\n"
+        "  -software_image_sim run a DV/SW software selector contract\n"
         "  -stats_collection collect builder JSON reports into CI statistics\n"
         "  -wiki_generation generate the static wiki site\n"
         "  -list_targets    list implemented and planned builder targets\n"

@@ -60,7 +60,7 @@ Gating levels:
 | --- | --- | --- | --- | --- |
 | Host check | Tools | `runner:hosted` | required-pr | `python tools/build/frog_builder.py -bootstrap -tag ci`; standard-library only. |
 | Config QA | Tools | `runner:hosted` | required-pr | Validates checked-in `cfg/` inputs; no vendor tools. |
-| Software image | SW | `runner:hosted` | required-code | Installs the open bare-metal RISC-V GCC/binutils packages, runs focused builder tests, and builds `c-smoke`; generated images are not uploaded or committed. |
+| Software image | SW | `runner:hosted` | required-code | Installs the open bare-metal RISC-V GCC/binutils packages, runs focused builder/host behavior tests, and builds `c-smoke` plus the registered Issue #26 demos; generated images are not uploaded or committed. |
 | Wiki generation and validation | Docs/spec | `runner:hosted` | required-pr | Installs the pinned lightweight Markdown dependency, runs generator unit tests, validates links/assets/navigation, and builds the Pages artifact. |
 | RTL compile | RTL | `runner:self-hosted` | required-code, hardware-licensed-only | Package/module compile or lint via licensed simulator; scheduled/manual until a runner is registered. |
 | DV compile | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Testbench elaboration via licensed simulator. |
@@ -164,6 +164,10 @@ assign different runner or log contracts.
   real simulator run may describe those tests as executed passes or failures.
 - Hosted checks must fail with deterministic command output and actionable
   remediation.
+- Hosted software-image validation really builds `c-smoke`, `mmio-basic`,
+  `vga-pixel-smoke`, `console-demo`, and `fpga-demo`. The first four may also
+  have DV/SW contract descriptors, but those descriptors do not claim RTL CPU
+  execution; `fpga-demo` does not claim board execution.
 - Required-later tools may be reported as optional in hosted bootstrap checks.
 - Licensed simulator, FPGA, programming, and board checks belong on
   `runner:self-hosted` once their builder targets exist.

@@ -40,22 +40,36 @@ jobs:
       - name: Validate software-image builder
         run: |
           python3 -m unittest tools.build.test_software_image -v
-          python3 tools/build/frog_builder.py -software_image -selector c-smoke -dry_run -json
+          for selector in c-smoke mmio-basic vga-pixel-smoke console-demo fpga-demo; do
+            python3 tools/build/frog_builder.py -software_image -selector "$selector" -dry_run -json
+          done
       - name: Validate UART control CLI
         run: |
           python3 -m unittest tools.uart_ctrl.test_uart_ctrl -v
           python3 tools/uart_ctrl/uart_ctrl.py --json --dry-run ping
           python3 tools/uart_ctrl/uart_ctrl.py --json --dry-run read 0x10000000
-      - name: Build C smoke software image
+      - name: Build software images
         run: |
           python3 tools/build/frog_builder.py -software_image -selector c-smoke -json > workdir/reports/ci-input/software-image.json
           cat workdir/reports/ci-input/software-image.json
-          python3 tools/uart_ctrl/uart_ctrl.py --json --dry-run load-image --image-manifest workdir/build/software_images/c-smoke/c-smoke.image.json
+          for selector in c-smoke mmio-basic vga-pixel-smoke console-demo fpga-demo; do
+            if [ "$selector" != c-smoke ]; then
+              python3 tools/build/frog_builder.py -software_image -selector "$selector" -json > "workdir/reports/ci-input/software-image-$selector.json"
+              cat "workdir/reports/ci-input/software-image-$selector.json"
+            fi
+            python3 tools/uart_ctrl/uart_ctrl.py --json --dry-run load-image --image-manifest "workdir/build/software_images/$selector/$selector.image.json"
+          done
       - name: Verify C smoke MMIO API execution path
         run: |
           grep -F '<main>:' workdir/build/software_images/c-smoke/c-smoke.disassembly
           grep -F '<frog_mmio_api_smoke>:' workdir/build/software_images/c-smoke/c-smoke.disassembly
           grep -E '(jal|call).*frog_mmio_api_smoke' workdir/build/software_images/c-smoke/c-smoke.disassembly
+      - name: Verify software demo entrypoints
+        run: |
+          for selector in mmio-basic vga-pixel-smoke console-demo fpga-demo; do
+            grep -F '<main>:' "workdir/build/software_images/$selector/$selector.disassembly"
+            grep -F 'frog_demo_signature' "workdir/build/software_images/$selector/$selector.symbols"
+          done
       - name: Install wiki generator dependency
         run: python3 -m pip install -r tools/wiki_creator/requirements.txt
       - name: Wiki generator unit tests

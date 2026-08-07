@@ -147,6 +147,46 @@ memory, pixel, and timing check counts. Level0 runs the same real simulation;
 hosted `-dry_run` remains planned, not passed. Frame image comparison and
 physical monitor validation remain follow-up coverage.
 
+## Issue #25 Platform-Library Software Coverage
+
+The existing `c-smoke` software-image selector now explicitly compiles the
+MMIO, bounded VGA text/font, PS/2 Set-2 keyboard, and callback-driven console
+library sources. `platform_api_smoke.c` carries target-side checks for:
+
+| Case | Accepted Behavior |
+| --- | --- |
+| Text/font bounds | Valid text/font accesses read back; invalid row, column, glyph, or glyph-row accesses are rejected. |
+| Set-2 make/break | Plain make emits ASCII; prefix bytes emit no event; break emits no character. |
+| Modifiers | Shifted symbols, Shift letter case, Caps Lock, and Shift-plus-Caps behavior are deterministic. |
+| Extended/unknown | Arrow input publishes the typed extended key with no ASCII; unsupported complete codes publish `FROG_KEY_UNKNOWN`. |
+| Console capacity | Releases/modifiers are filtered, output characters preserve order, and polling consumes no byte beyond caller capacity. |
+
+`tools.build.test_frog_builder` checks that the selector includes every runtime
+source and that the target program calls both MMIO and platform self-checks.
+`-software_image -dry_run` and `-software_image_sim -dry_run` validate the
+checked-in plan only. They do not claim the target checks executed. Issue #28
+owns CPU/SoC execution and signature observation; Issue #27 owns a connected
+PS/2 MMIO source and its valid/FIFO/pop/error behavior.
+
+## Issue #26 Software Demo Contracts
+
+Issue #26 adds four named manifests. `mmio-basic`, `vga-pixel-smoke`, and
+`console-demo` have level1 software-image contract descriptors; `fpga-demo` is
+board-visible and deliberately has no software-image simulation selector.
+
+| Selector | Portable evidence | Deferred observation |
+| --- | --- | --- |
+| `mmio-basic` | Host execution checks LEDR, all six HEX mirrors, VGA color, and the `0x4d4d494f` signature; hosted CI cross-compiles the image. | Issue #28 observes the signature and MMIO effects through the CPU/SoC. |
+| `vga-pixel-smoke` | Host execution checks the banner, custom glyph rows, placed codepoint, VGA color, and the `0x56474150` signature; hosted CI cross-compiles the image. | Issue #28 observes VGA memory and signature effects; physical scanout remains later FPGA work. |
+| `console-demo` | Host execution feeds deterministic Set-2 bytes through the callback API, checks `FROG CONSOLE` in text memory, and checks the `0x434f4e53` signature. | Issue #27 supplies a connected PS/2 source; Issue #28 observes CPU/SoC effects. |
+| `fpga-demo` | Builder dry-run and hosted cross-compile prove source/artifact wiring and the initialized `0x46504741` signature symbol. | Issues #31-#35 own board integration, reload, programming, and physical behavior. |
+
+The three new level1 entries run the same builder-owned bootstrap contract as
+the existing `c-smoke` entry; they do not run an RTL simulator. Hosted real
+software-image builds prove RISC-V compilation/linking and all four MIF outputs,
+not program execution. UART remains only the host debug/load path, and no demo
+claims CPU UART console or deferred PS/2 FIFO/ready behavior.
+
 ## Issue #22 UART/debug component coverage
 
 `src/dv/uart_ctrl/tb/tb_uart_debug_smoke.sv` feeds packet bytes into the

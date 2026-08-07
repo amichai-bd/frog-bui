@@ -1,0 +1,14 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "fpga-demo",
+  "software_manifest": "src/sw/assets/software_images/fpga-demo.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/fpga-demo/fpga-demo.image.json",
+  "imem_mif": "workdir/build/software_images/fpga-demo/fpga-demo.imem.mif",
+  "dmem_mif": "workdir/build/software_images/fpga-demo/fpga-demo.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/fpga-demo/fpga-demo.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/fpga-demo/fpga-demo.vga_font.mif",
+  "initialized_signature": {
+    "symbol": "frog_demo_signature",
+    "value": "0x46504741"
+  }
+}

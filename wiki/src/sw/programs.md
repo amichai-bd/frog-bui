@@ -2,19 +2,49 @@
 
 ## TLDR
 
-This page is about Workshop Software Programs. This page define software programs owned by the workshop.
-
-Use this page when specifying software that proves or uses the RTL. The main thing to notice is that target programs, runtime behavior, and generated images must be explicit enough for builder, DV, and FPGA flows to share.
-
-
-Purpose: define software programs owned by the workshop.
+FROG software images are small freestanding programs with explicit selectors,
+observable effects, signatures, and validation boundaries. The builder produces
+all four CPU/display memory images from one manifest for each selector.
 
 ## Programs
 
-| Program | Contract |
-| --- | --- |
-| `c-smoke` | Minimal freestanding C program writes `frog_smoke_signature = 0x46524f47`; used to validate builder, DV, and SW wiring. |
-| `rv32i-smoke` | Directed assembly smoke under `src/dv/rv_cpu/smoke/rv32i/` covering arith, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
+| Selector | Class | Contract |
+| --- | --- | --- |
+| `c-smoke` | Simulation-first platform self-check | Exercises the reusable MMIO, VGA, keyboard, and callback-console APIs. `frog_smoke_signature` is `0x46524f47` on zero errors or `0xbad00000 | error_count`. |
+| `mmio-basic` | Simulation-first demo | Writes LEDR `0x155`, HEX0-HEX5 patterns for digits 0-5, and VGA color `0xf4`, then checks the writable mirrors. `frog_demo_signature` is `0x4d4d494f` (`MMIO`) on success. |
+| `vga-pixel-smoke` | Simulation-first demo | Clears the 80x30 text grid, writes `FROG VGA PIXEL SMOKE`, installs a 16-row custom glyph at codepoint `0x01`, places it on row 2, and selects color `0xf1`. `frog_demo_signature` is `0x56474150` (`VGAP`) on success. |
+| `console-demo` | Simulation-first demo | Feeds deterministic Set-2 bytes through the callback console API and renders `FROG CONSOLE` in VGA text with color `0xe0`. It does not read PS/2 MMIO. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
+| `fpga-demo` | Board-visible demo image | Initializes a VGA banner, writes `0x46504741` (`FPGA`) to `frog_demo_signature`, then continuously mirrors switches to LEDs, displays switch/key nibbles on HEX, and updates the VGA `SW`/`KEY` fields. Physical execution waits for the later board project and image reload/programming flows. |
+| `rv32i-smoke` | Directed assembly smoke | Covers arithmetic, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
 
-Later programs should define their pass/fail convention explicitly: halt,
-signature, MMIO, console output, or another checked mechanism.
+The three deterministic demos write `0xbad00000 | error_count` when a local
+readback check fails. `fpga-demo` is intentionally a non-returning live loop;
+its signature means initialization completed, not that physical hardware was
+validated.
+
+## Build And Artifact Contract
+
+Build any named C selector with:
+
+```text
+python tools/build/frog_builder.py -software_image -selector <selector>
+```
+
+Each checked-in manifest lists every source and produces ELF/debug sidecars,
+BIN/HEX, IMEM/DMEM MIFs, VGA text/font MIFs, and one generated image manifest
+below `workdir/build/software_images/<selector>/`. Consumers must load IMEM,
+DMEM, VGA text, and VGA font from that same generated manifest.
+
+UART remains the host debug/load transport. These programs do not implement a
+CPU UART terminal or depend on new UART register semantics. `console-demo` uses
+an in-program nonblocking callback source; Issue #27 owns a connected PS/2
+source and Issue #28 owns CPU/SoC signature and side-effect observation.
+
+## Validation Boundary
+
+Hosted tests compile and execute `mmio-basic`, `vga-pixel-smoke`, and
+`console-demo` against guarded host memory, and hosted CI really cross-compiles
+all four selectors with the bare-metal RISC-V toolchain. Builder
+`-software_image_sim -dry_run` validates the three simulation-first descriptor
+contracts only; it does not claim RTL CPU execution or physical display/input
+behavior.

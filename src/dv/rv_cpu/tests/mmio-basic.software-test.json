@@ -1,0 +1,14 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "mmio-basic",
+  "software_manifest": "src/sw/assets/software_images/mmio-basic.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/mmio-basic/mmio-basic.image.json",
+  "imem_mif": "workdir/build/software_images/mmio-basic/mmio-basic.imem.mif",
+  "dmem_mif": "workdir/build/software_images/mmio-basic/mmio-basic.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/mmio-basic/mmio-basic.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/mmio-basic/mmio-basic.vga_font.mif",
+  "pass_signature": {
+    "symbol": "frog_demo_signature",
+    "value": "0x4d4d494f"
+  }
+}

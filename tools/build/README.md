@@ -24,9 +24,11 @@ issue #6 bootstrap slice implements hosted-safe targets only:
   ModelSim/Questa; use `-dry_run` for hosted-safe command-contract validation.
 - `-uart_debug_smoke` - compile and run UART/debug packet monitor/checker and
   CPU debug-bridge coverage; use `-dry_run` for hosted-safe validation.
-- `-software_image -selector c-smoke` - build the first RV32I software image;
-  add `-dry_run` to validate the plan without a RISC-V toolchain.
-- `-software_image_sim -selector c-smoke` - validate the first DV/SW smoke selector.
+- `-software_image -selector <name>` - build `c-smoke`, `mmio-basic`,
+  `vga-pixel-smoke`, `console-demo`, or `fpga-demo`; add `-dry_run` to
+  validate every manifest input and the artifact plan without a RISC-V toolchain.
+- `-software_image_sim -selector <name>` - validate the DV/SW contract for
+  `c-smoke` or one of the three simulation-first Issue #26 demos.
 - `-regression -level level0|level1` - run checked-in CPU regression labels and collect logs.
 - `-stats_collection` - normalize configured builder JSON into CI statistics.
 

@@ -2,7 +2,7 @@
 
 Level1 is the broader platform review-confidence suite. It includes all level0 tests
 and adds the implemented structured-testbench compile and software-image
-integration contract. Its 840-second suite budget is a planning expectation;
+integration contracts. Its 1200-second suite budget is a planning expectation;
 only the individual manifest timeouts are enforced.
 
 Run it with:
@@ -21,6 +21,9 @@ The expanded labels are:
 | `cpu-rv32i-smoke` | Inherited real architectural level0 simulation. |
 | `cpu-dv-compile` | Compile the structured CPU testbench with ModelSim. |
 | `cpu-software-image-contract` | Validate the current `c-smoke` software-image/DV integration contract. |
+| `mmio-basic-software-contract` | Validate the deterministic MMIO demo image/descriptor contract. |
+| `vga-pixel-software-contract` | Validate the VGA text/custom-glyph demo image/descriptor contract. |
+| `console-demo-software-contract` | Validate the callback-fed console/VGA demo image/descriptor contract without connected PS/2 semantics. |
 
 Run level1 nightly, before milestone integration, or before merge when a
 platform change crosses RTL, DV, and software-image boundaries. It is scheduled,
@@ -31,6 +34,6 @@ The runner values are CI-scheduling metadata. The builder reports them but does
 not verify runner identity; simulator-backed actions require ModelSim or Questa
 on `PATH` in the selected self-hosted or local environment.
 
-The software-image entry remains the currently implemented builder contract
-check; it does not claim a second RTL simulation. Future issues may add tests
-by extending the manifest without changing existing label meanings.
+The software-image entries are builder contract checks; they do not claim RTL
+CPU simulation. `fpga-demo` remains outside the regression because its live
+loop is board-visible and physical execution depends on later FPGA issues.

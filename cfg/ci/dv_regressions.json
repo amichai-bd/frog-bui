@@ -51,7 +51,7 @@
     },
     "level1": {
       "purpose": "Broader platform review confidence including level0 and implemented integration contracts.",
-      "runtime_budget_seconds": 840,
+      "runtime_budget_seconds": 1200,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "nightly, pre-merge on request, or manual on a self-hosted simulator runner",
       "includes": ["level0"],
@@ -72,6 +72,36 @@
           "selector": "c-smoke",
           "builder_action": "-software_image_sim",
           "args": ["-selector", "c-smoke"],
+          "runner": "self-hosted",
+          "timeout_seconds": 120,
+          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"]
+        },
+        {
+          "label": "mmio-basic-software-contract",
+          "_comment": "Validates the mmio-basic software-image demo contract; CPU/SoC execution remains Issue #28.",
+          "selector": "mmio-basic",
+          "builder_action": "-software_image_sim",
+          "args": ["-selector", "mmio-basic"],
+          "runner": "self-hosted",
+          "timeout_seconds": 120,
+          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"]
+        },
+        {
+          "label": "vga-pixel-software-contract",
+          "_comment": "Validates the vga-pixel-smoke software-image demo contract; CPU/SoC execution remains Issue #28.",
+          "selector": "vga-pixel-smoke",
+          "builder_action": "-software_image_sim",
+          "args": ["-selector", "vga-pixel-smoke"],
+          "runner": "self-hosted",
+          "timeout_seconds": 120,
+          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"]
+        },
+        {
+          "label": "console-demo-software-contract",
+          "_comment": "Validates the callback-fed console demo contract without claiming connected PS2 or CPU execution.",
+          "selector": "console-demo",
+          "builder_action": "-software_image_sim",
+          "args": ["-selector", "console-demo"],
           "runner": "self-hosted",
           "timeout_seconds": 120,
           "required_log_markers": ["FROG software image simulation", "RESULT: PASS"]

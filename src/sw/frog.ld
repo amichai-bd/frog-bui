@@ -17,6 +17,7 @@ SECTIONS
         KEEP(*(.text.start))
         *(.text*)
         *(.rodata*)
+        *(.srodata*)
     } > IMEM
 
     .data : ALIGN(4) {
