@@ -1,0 +1,36 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "ps2-keyboard-smoke",
+  "builder_action": "-ps2_smoke",
+  "regression_level": "level0",
+  "test_class": "ps2-component-mmio-smoke",
+  "testbench": "src/dv/ps2_keyboard/tb/tb_ps2_keyboard_smoke.sv",
+  "rtl_modules": [
+    "src/rtl/rv_cpu/rv_pkg.sv",
+    "src/rtl/ps2_keyboard/ps2_keyboard_rx.sv",
+    "src/rtl/ps2_keyboard/ps2_keyboard.sv",
+    "src/rtl/rv_cpu/rv_mmio.sv"
+  ],
+  "proves": [
+    "Synchronized falling-edge decode accepts an 11-bit Set-2 frame with odd parity",
+    "Eight FIFO entries preserve order, PS2_DATA pops exactly once on an accepted read, and simultaneous pop/receive keeps the correct count and tail",
+    "Per-entry parity/frame flags and aggregate sticky status remain software visible",
+    "Independent control clears, held enable writes, completion-boundary disable, partial writes, read-only registers, and reserved bits follow the MMIO contract",
+    "A ninth entry is dropped when full, all eight retained entries remain ordered, and sticky overflow asserts"
+  ],
+  "execution": {
+    "command": "python tools/build/frog_builder.py -ps2_smoke",
+    "runner": "self-hosted",
+    "required_tools": ["vlib", "vlog", "vsim"],
+    "required_log_markers": ["PS2 TB summary:", "RESULT: PASS"]
+  },
+  "hosted_contract": {
+    "command": "python tools/build/frog_builder.py -ps2_smoke -dry_run",
+    "result": "planned",
+    "simulation": "not-run"
+  },
+  "deferred": [
+    "CPU/SoC software execution and signature observation remain Issue #28",
+    "DE10-Lite pin, clock, and physical keyboard validation remain later FPGA work"
+  ]
+}

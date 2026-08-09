@@ -11,11 +11,11 @@ Ownership: public software headers for the freestanding platform.
   fill, clear, and string helpers.
 - `vga_font.h` defines the 256-glyph, 8x16 row layout and bounded row/glyph
   helpers; `font_cp437.h` exposes the packed source asset.
-- `ps2.h` provides raw MMIO access without pre-empting Issue #27's PS/2 status
-  and FIFO semantics.
+- `ps2.h` provides raw and typed PS2 FIFO/MMIO access, enable/clear controls,
+  per-entry error flags, and the nonblocking clean-scancode callback adapter.
 - `keyboard.h` translates a deterministic US-ASCII subset of PS/2 Set-2 input.
 - `console_input.h` turns caller-provided nonblocking scancodes into characters.
 
-Connected PS/2 transport and richer console/display APIs arrive in later
-workshop issues. See
+CPU/SoC execution of connected PS2 transport and richer console/display APIs
+arrive in later workshop issues. See
 `wiki/src/sw/BKM-sw.md` and `wiki/project/system-architecture.md`.

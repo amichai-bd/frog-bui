@@ -58,6 +58,9 @@ Routing rules:
 - VGA scanout uses an independent 25 MHz clock, 640x480 visible timing, 8x16
   glyphs, and one global foreground/background IRGB color pair. The complete
   display contract is `wiki/src/rtl/MAS/MAS_vga.md`.
+- PS2 input synchronizes the external pins, decodes receive-only 11-bit frames,
+  and queues eight scan-code/error entries for pop-on-read MMIO access. The
+  complete input contract is `wiki/src/rtl/MAS/MAS_ps2.md`.
 - Software observes the map through `src/sw/include/frog/memory_map.h`.
 - The board-register table is owned by `cfg/memory_map.yaml` and detailed in
   `wiki/src/rtl/MAS/MAS_memory_subsystem.md`; software uses

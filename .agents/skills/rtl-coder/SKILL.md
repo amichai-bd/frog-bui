@@ -105,6 +105,12 @@ Read before editing covered paths:
     dual-clock RAM and synchronizer exceptions documented in `MAS_vga.md`,
     align synchronous text/font reads with raster timing, apply global color
     only at a frame boundary, and synchronize level status into MMIO.
+22. PS2 input uses two-flop pin synchronizers and falling-edge frame sampling.
+    Keep `t_ps2_fifo_entry`, typed MMIO status/pulses, the eight-entry FIFO,
+    pop-on-accepted-read behavior, and software-visible masks aligned with
+    `MAS_ps2.md`. Held MMIO requests have no control side effects, simultaneous
+    pop/receive keeps the FIFO count stable, and a completed event survives a
+    same-boundary disable.
 
 ## Conflict Handling
 
@@ -121,5 +127,7 @@ blocker on the issue.
   changed behavior, as named by the owning verification spec.
 - Run `python tools/build/frog_builder.py -vga_smoke` for VGA text/font,
   graphics, timing, or status changes.
+- Run `python tools/build/frog_builder.py -ps2_smoke` for PS2 receiver, FIFO,
+  MMIO data/status/control, or input-error changes.
 - Update the HAS/MAS spec in the same PR as the RTL change.
 - Do not commit simulator logs, waveform databases, or other generated output.

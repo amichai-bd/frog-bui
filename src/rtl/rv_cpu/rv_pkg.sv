@@ -84,7 +84,23 @@ package rv_pkg;
     parameter int MMIO_VGA_STATUS_VISIBLE_BIT = 0;
     parameter int MMIO_VGA_STATUS_HBLANK_BIT = 1;
     parameter int MMIO_VGA_STATUS_VBLANK_BIT = 2;
-    parameter logic [31:0] MMIO_PS2_CONTROL_WR_MASK = 32'h0000_0001;
+    parameter int          PS2_FIFO_DEPTH = 8;
+    parameter logic [31:0] MMIO_PS2_DATA_RD_MASK = 32'h0000_03ff;
+    parameter int          MMIO_PS2_DATA_PARITY_ERROR_BIT = 8;
+    parameter int          MMIO_PS2_DATA_FRAME_ERROR_BIT = 9;
+    parameter logic [31:0] MMIO_PS2_STATUS_RD_MASK = 32'h0000_07ff;
+    parameter int          MMIO_PS2_STATUS_VALID_BIT = 0;
+    parameter int          MMIO_PS2_STATUS_EMPTY_BIT = 1;
+    parameter int          MMIO_PS2_STATUS_FULL_BIT = 2;
+    parameter int          MMIO_PS2_STATUS_COUNT_LSB = 3;
+    parameter int          MMIO_PS2_STATUS_OVERFLOW_BIT = 7;
+    parameter int          MMIO_PS2_STATUS_PARITY_ERROR_BIT = 8;
+    parameter int          MMIO_PS2_STATUS_FRAME_ERROR_BIT = 9;
+    parameter int          MMIO_PS2_STATUS_ERROR_BIT = 10;
+    parameter logic [31:0] MMIO_PS2_CONTROL_WR_MASK = 32'h0000_0007;
+    parameter int          MMIO_PS2_CONTROL_ENABLE_BIT = 0;
+    parameter int          MMIO_PS2_CONTROL_CLEAR_FIFO_BIT = 1;
+    parameter int          MMIO_PS2_CONTROL_CLEAR_ERRORS_BIT = 2;
     parameter logic [31:0] FROG_VGA_TEXT_COLOR_RESET = 32'h0000_00f4;
 
     parameter logic [11:0] CSR_MISA = 12'h301;
@@ -515,12 +531,18 @@ package rv_pkg;
     } t_mmio_regs;
 
     typedef struct packed {
+        logic       frame_error;
+        logic       parity_error;
+        logic [7:0] scan_code;
+    } t_ps2_fifo_entry;
+
+    typedef struct packed {
         logic clear_fifo;
         logic clear_errors;
     } t_mmio_ps2_pulses;
 
     typedef struct packed {
-        logic [9:0] rd_entry;
+        t_ps2_fifo_entry rd_entry;
         logic       rd_valid;
         logic       fifo_empty;
         logic       fifo_full;

@@ -145,7 +145,7 @@ Issue #14 connects the memory-facing side of the pipeline:
 | Combinational IMEM read | Remains the architectural fetch timing decision so Q100H/Q101H stay shared and a taken branch still flushes exactly one wrong-path instruction. |
 | Address map | `cfg/memory_map.yaml` stays the seed; `wiki/project/system-architecture.md` names the contract; `rv_pkg.sv` / `memory_map.h` consume it. |
 | Implemented devices | UART/debug control (#22-#23) and VGA storage/scanout (#24) occupy their decoded windows. |
-| Deferred device | PS2 FIFO behavior (#27) stays stubbed behind its MMIO registers. |
+| PS2 input | Issue #27 connects synchronized serial receive, an eight-entry event FIFO, sticky diagnostics, and pop-on-read MMIO behavior. |
 
 ## Issue #24 VGA Text Display
 
@@ -160,6 +160,19 @@ later board top or application demos:
 | Color/status | `VGA_TEXT_COLOR[7:4]` is foreground IRGB, `[3:0]` is background IRGB; status bits report visible, horizontal blank, and vertical blank after synchronization to `clk`. |
 | CDC | Text/font memories are inferred dual-clock storage. Color is synchronized into the pixel domain and applied at a frame boundary; status bits are synchronized into the CPU domain. |
 | Handoff | Board PLL/top wiring remains #31/#32, display libraries/demo remain #25/#26, and hardware acceptance remains #47. |
+
+## Issue #27 PS2 Input
+
+Issue #27 implements the receive-only keyboard path without changing CPU
+pipeline timing or the address map:
+
+| Change | Contract |
+| --- | --- |
+| Serial receive | Two-flop synchronized PS/2 clock/data are sampled on falling clock edges as start, eight LSB-first data bits, odd parity, and stop. |
+| Event buffering | Eight typed FIFO entries retain scan code plus parity/frame flags; newest input is dropped on full and sets sticky overflow. |
+| MMIO | `PS2_DATA` pops on an accepted read; `PS2_STATUS` exposes valid/count/full and sticky errors; `PS2_CONTROL` owns enable and write-one clear pulses. |
+| Software | A nonblocking adapter feeds only clean scan codes into the existing Set-2 translator/console callback. |
+| Handoff | CPU/SoC execution remains #28; pins, clocks, programming, and physical validation remain later FPGA work. |
 
 ## Issue #15 RV32I Baseline Smoke Coverage
 

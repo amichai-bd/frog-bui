@@ -2,7 +2,7 @@
 
 Level1 is the broader platform review-confidence suite. It includes all level0 tests
 and adds the implemented structured-testbench compile and software-image
-integration contracts. Its 1200-second suite budget is a planning expectation;
+integration contracts. Its 1320-second suite budget is a planning expectation;
 only the individual manifest timeouts are enforced.
 
 Run it with:
@@ -17,6 +17,7 @@ The expanded labels are:
 | --- | --- |
 | `uart-debug-smoke` | Inherited UART packet and debug-bridge simulation. |
 | `mmio-register-smoke` | Inherited directed MMIO component simulation. |
+| `ps2-keyboard-smoke` | Inherited serialized PS2 receiver, FIFO, MMIO, and error simulation. |
 | `vga-display-smoke` | Inherited VGA storage, glyph, raster, and status simulation. |
 | `cpu-rv32i-smoke` | Inherited real architectural level0 simulation. |
 | `cpu-dv-compile` | Compile the structured CPU testbench with ModelSim. |

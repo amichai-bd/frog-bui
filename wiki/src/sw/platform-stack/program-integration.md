@@ -13,7 +13,7 @@ descriptors. Generated CPU and display memories always come from one build.
 | `c-smoke` | Platform-library sources plus target-side self-checks. | Simulation-first integration contract; Issue #28 executes it. |
 | `mmio-basic` | Board MMIO write/readback program and four memory outputs. | Simulation-first level1 contract; later SoC execution observes signature and MMIO effects. |
 | `vga-pixel-smoke` | VGA text/font runtime plus custom-glyph program and four memory outputs. | Simulation-first level1 contract; later SoC execution observes signature and VGA effects. |
-| `console-demo` | Keyboard/console/VGA runtime plus deterministic callback source. | Simulation-first level1 contract; connected PS/2 input remains Issue #27. |
+| `console-demo` | Keyboard/console/VGA runtime plus deterministic callback source. | Simulation-first level1 contract; the implemented PS2 callback is available to later CPU/board consumers without making this demo nondeterministic. |
 | `fpga-demo` | Live board-visible MMIO/VGA loop and four memory outputs. | Build-only until DE10-Lite integration, reload, programming, and hardware validation exist. |
 
 `python tools/build/frog_builder.py -software_image -selector <selector>` builds
@@ -31,9 +31,10 @@ generated manifest records the four MIF paths and input hashes, but signature
 observation is a later CPU/SoC test responsibility.
 
 UART/debug loads a complete generated image manifest and is not a CPU console.
-The demos do not reinterpret UART or deferred PS/2 registers. `console-demo`
-uses only the Issue #25 callback interface so Issue #27 can supply a safe
-transport adapter without changing its consumer.
+The demos do not reinterpret UART or PS2 registers. `console-demo` intentionally
+keeps its deterministic Issue #25 callback stream. Issue #27 supplies
+`frog_ps2_scancode_source` and `frog_console_input_poll_ps2` for connected
+consumers without changing this selector or claiming CPU/board execution.
 
 ## Validation
 

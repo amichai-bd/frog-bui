@@ -77,6 +77,12 @@ Read before editing covered paths:
     text/font reads and writes, at least one set and clear glyph pixel, sync
     timing/polarity, blanked RGB, and CPU-domain status after CDC settling.
     Register it under the stable `vga-display-smoke` level0 label.
+16. PS2 verification drives serialized start/data/parity/stop frames across the
+    synchronized pin boundary and observes the FIFO through MMIO. Check good
+    ordering/pop, simultaneous full-FIFO pop/receive, held requests, malformed
+    entries, independent clears, disable boundaries, and complete overflow
+    draining through builder `-ps2_smoke` and stable level0 label
+    `ps2-keyboard-smoke`.
 
 ## Conflict Handling
 

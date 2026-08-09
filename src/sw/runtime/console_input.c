@@ -1,4 +1,5 @@
 #include <frog/console_input.h>
+#include <frog/ps2.h>
 
 void frog_console_input_init(frog_console_input_t *input)
 {
@@ -49,6 +50,37 @@ size_t frog_console_input_poll(
         if (frog_console_input_feed_scancode(
                 input,
                 scancode_byte,
+                &buffer[count]
+            )) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+size_t frog_console_input_poll_ps2(
+    frog_console_input_t *input,
+    char *buffer,
+    size_t capacity
+)
+{
+    size_t count = 0u;
+    frog_ps2_entry_t entry;
+
+    if (input == NULL || buffer == NULL) {
+        return 0u;
+    }
+
+    while (count < capacity && frog_ps2_try_read(&entry)) {
+        if (entry.parity_error || entry.frame_error) {
+            // A dropped byte can be an F0/E0 prefix or modifier transition.
+            // Reset translator state before consuming later clean bytes.
+            frog_keyboard_init(&input->keyboard);
+            break;
+        }
+        if (frog_console_input_feed_scancode(
+                input,
+                entry.scan_code,
                 &buffer[count]
             )) {
             ++count;

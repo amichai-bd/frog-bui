@@ -76,19 +76,51 @@ registers:
       keys: ro
       vga_text_color: rw
       vga_status: ro
-      ps2_data: ro_deferred
-      ps2_status: ro_deferred
-      ps2_control: rw_deferred
+      ps2_data: ro_pop_on_read
+      ps2_status: ro
+      ps2_control: rw_w1p
+    read_masks:
+      ps2_data: 0x000003ff
+      ps2_status: 0x000007ff
+      ps2_control: 0x00000001
     write_masks:
       hex0_hex5: 0x000000ff
       ledr: 0x000003ff
       vga_text_color: 0x000000ff
-      ps2_control: 0x00000001
+      ps2_control: 0x00000007
     reset_values:
       hex0_hex5: 0x00000000
       ledr: 0x00000000
       vga_text_color: 0x000000f4
       ps2_control: 0x00000000
+    ps2:
+      fifo_depth: 8
+      data_fields:
+        scan_code: "7:0"
+        parity_error: 8
+        frame_error: 9
+      status_fields:
+        valid: 0
+        empty: 1
+        full: 2
+        fifo_count: "6:3"
+        overflow_seen: 7
+        parity_error_seen: 8
+        frame_error_seen: 9
+        error_seen: 10
+      control_fields:
+        enable:
+          bit: 0
+          access: rw
+          readback: persistent
+        clear_fifo:
+          bit: 1
+          access: w1p
+          readback: zero
+        clear_errors:
+          bit: 2
+          access: w1p
+          readback: zero
   vga:
     text_base_region: vga_text
     font_base_region: vga_font

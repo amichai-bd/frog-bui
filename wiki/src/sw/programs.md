@@ -13,7 +13,7 @@ all four CPU/display memory images from one manifest for each selector.
 | `c-smoke` | Simulation-first platform self-check | Exercises the reusable MMIO, VGA, keyboard, and callback-console APIs. `frog_smoke_signature` is `0x46524f47` on zero errors or `0xbad00000 | error_count`. |
 | `mmio-basic` | Simulation-first demo | Writes LEDR `0x155`, HEX0-HEX5 patterns for digits 0-5, and VGA color `0xf4`, then checks the writable mirrors. `frog_demo_signature` is `0x4d4d494f` (`MMIO`) on success. |
 | `vga-pixel-smoke` | Simulation-first demo | Clears the 80x30 text grid, writes `FROG VGA PIXEL SMOKE`, installs a 16-row custom glyph at codepoint `0x01`, places it on row 2, and selects color `0xf1`. `frog_demo_signature` is `0x56474150` (`VGAP`) on success. |
-| `console-demo` | Simulation-first demo | Feeds deterministic Set-2 bytes through the callback console API and renders `FROG CONSOLE` in VGA text with color `0xe0`. It does not read PS/2 MMIO. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
+| `console-demo` | Simulation-first demo | Feeds deterministic Set-2 bytes through the callback console API and renders `FROG CONSOLE` in VGA text with color `0xe0`. It deliberately does not read PS2 MMIO; Issue #27's connected callback is a separate transport choice. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
 | `fpga-demo` | Board-visible demo image | Initializes a VGA banner, writes `0x46504741` (`FPGA`) to `frog_demo_signature`, then continuously mirrors switches to LEDs, displays switch/key nibbles on HEX, and updates the VGA `SW`/`KEY` fields. Physical execution waits for the later board project and image reload/programming flows. |
 | `rv32i-smoke` | Directed assembly smoke | Covers arithmetic, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
 
@@ -37,8 +37,9 @@ DMEM, VGA text, and VGA font from that same generated manifest.
 
 UART remains the host debug/load transport. These programs do not implement a
 CPU UART terminal or depend on new UART register semantics. `console-demo` uses
-an in-program nonblocking callback source; Issue #27 owns a connected PS/2
-source and Issue #28 owns CPU/SoC signature and side-effect observation.
+an in-program nonblocking callback source. The implemented PS2 MMIO adapter can
+feed the same console API without changing the demo; Issue #28 owns CPU/SoC
+signature and side-effect observation.
 
 ## Validation Boundary
 
