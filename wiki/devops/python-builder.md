@@ -60,7 +60,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-rtl_compile` | hosted/self-hosted local | Run the bootstrap RTL package/macro static check; with `-simulator`, compile a generated smoke module if `vlib`/`vlog` are on `PATH`. |
 | `-dv_compile` | hosted/self-hosted local | Validate the structured CPU, UART, and PS2 TB source contracts; with `-simulator`, compile their sources using `vlib`/`vlog`. |
 | `-mmio_smoke` | self-hosted local | Compile and execute `tb_mmio_smoke` with `vlib`/`vlog`/`vsim`; `-dry_run` validates the checked-in command contract without claiming simulation passed. |
-| `-ps2_smoke` | self-hosted local | Compile and execute serialized PS2 receive, FIFO/MMIO, pop, error, and overflow coverage with a 120-second simulation timeout; `-dry_run` validates the contract without claiming simulation passed. Help is side-effect free and unknown flags are usage errors. |
+| `-ps2_smoke` | self-hosted local | Compile and execute asynchronous serialized PS2 receive, FIFO/MMIO counts/pop/clear priorities, error, disable, partial-write, and overflow coverage with a 120-second simulation timeout; `-dry_run` validates the contract without claiming simulation passed. Help is side-effect free and unknown flags are usage errors. |
 | `-uart_debug_smoke` | self-hosted local | Compile and execute UART packet monitor/checker and CPU debug-bridge coverage; `-dry_run` validates the contract without claiming simulation passed. |
 | `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM/VGA-text/VGA-font MIF, and manifest artifacts for a software selector. |
 | `-vga_smoke` | self-hosted simulator | Run the directed VGA text/font memory, glyph-pixel, raster-timing, and status simulation. |
@@ -158,6 +158,10 @@ runs, the builder writes a full transcript under
 disk) and prints only that latest log path. Failures print a short extracted
 error or marker summary; `-json` remains uncolored and includes `log_latest` /
 `log_path` / `error_lines` when present.
+
+Focused unit tests that mock simulator commands also mock transcript attachment;
+synthetic command results must never replace reviewer-facing `*_latest.log`
+evidence from an executable simulator run.
 
 ## Host Dependency Check
 

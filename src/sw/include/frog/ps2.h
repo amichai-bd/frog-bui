@@ -30,14 +30,14 @@ static inline uint32_t frog_ps2_status_read_raw(void)
 static inline uint32_t frog_ps2_control_read_raw(void)
 {
     return frog_mmio_read32(FROG_MMIO_PS2_CONTROL_OFFSET) &
-           FROG_MMIO_PS2_CONTROL_MASK;
+           FROG_MMIO_PS2_CONTROL_RD_MASK;
 }
 
 static inline void frog_ps2_control_write_raw(uint32_t value)
 {
     frog_mmio_write32(
         FROG_MMIO_PS2_CONTROL_OFFSET,
-        value & FROG_MMIO_PS2_CONTROL_MASK
+        value & FROG_MMIO_PS2_CONTROL_WR_MASK
     );
 }
 
@@ -85,26 +85,6 @@ static inline bool frog_ps2_try_read(frog_ps2_entry_t *entry)
         (data & FROG_MMIO_PS2_DATA_PARITY_MASK) != 0u;
     entry->frame_error =
         (data & FROG_MMIO_PS2_DATA_FRAME_MASK) != 0u;
-    return true;
-}
-
-// Low-level callback-compatible source. A corrupt entry is consumed and
-// reported as no scan code, but this adapter cannot reset a stateful Set-2
-// translator. Console users should call frog_console_input_poll_ps2 instead.
-static inline bool frog_ps2_scancode_source(
-    void *context,
-    uint8_t *scan_code
-)
-{
-    frog_ps2_entry_t entry;
-
-    (void)context;
-    if (scan_code == NULL || !frog_ps2_try_read(&entry) ||
-        entry.parity_error || entry.frame_error) {
-        return false;
-    }
-
-    *scan_code = entry.scan_code;
     return true;
 }
 

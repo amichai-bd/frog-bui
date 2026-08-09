@@ -32,9 +32,10 @@ observation is a later CPU/SoC test responsibility.
 
 UART/debug loads a complete generated image manifest and is not a CPU console.
 The demos do not reinterpret UART or PS2 registers. `console-demo` intentionally
-keeps its deterministic Issue #25 callback stream. Issue #27 supplies
-`frog_ps2_scancode_source` and `frog_console_input_poll_ps2` for connected
-consumers without changing this selector or claiming CPU/board execution.
+keeps its deterministic Issue #25 callback stream. Issue #27 supplies the
+state-aware `frog_ps2_scancode_source` (with `frog_console_input_t` context) and
+`frog_console_input_poll_ps2` for connected consumers without changing this
+selector or claiming CPU/board execution.
 
 ## Validation
 

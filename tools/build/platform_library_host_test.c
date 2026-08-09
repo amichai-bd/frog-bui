@@ -285,6 +285,7 @@ static bool test_ps2_adapter_behavior(void)
 {
     frog_console_input_t console;
     frog_ps2_entry_t entry;
+    uint8_t scancode = 0u;
     char output = 0;
 
     memset(mmio_words, 0, sizeof(mmio_words));
@@ -326,6 +327,20 @@ static bool test_ps2_adapter_behavior(void)
     CHECK(!console.keyboard.left_shift && !console.keyboard.break_pending);
     mmio_words[FROG_MMIO_PS2_DATA_OFFSET / sizeof(uint32_t)] = 0x1cu;
     CHECK(frog_console_input_poll_ps2(&console, &output, 1u) == 1u);
+    CHECK(output == 'a');
+
+    CHECK(!frog_console_input_feed_scancode(&console, 0xf0u, &output));
+    CHECK(console.keyboard.break_pending);
+    mmio_words[FROG_MMIO_PS2_DATA_OFFSET / sizeof(uint32_t)] =
+        0x32u | FROG_MMIO_PS2_DATA_PARITY_MASK;
+    CHECK(!frog_ps2_scancode_source(&console, &scancode));
+    CHECK(!console.keyboard.break_pending);
+    CHECK(!console.keyboard.extended_pending);
+    CHECK(!frog_ps2_scancode_source(NULL, &scancode));
+    mmio_words[FROG_MMIO_PS2_DATA_OFFSET / sizeof(uint32_t)] = 0x1cu;
+    CHECK(frog_console_input_poll(
+        &console, frog_ps2_scancode_source, &console, &output, 1u
+    ) == 1u);
     CHECK(output == 'a');
 
     frog_ps2_set_enabled(true);

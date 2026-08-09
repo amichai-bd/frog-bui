@@ -195,11 +195,11 @@ FIFO through `rv_mmio`. Builder `-ps2_smoke` checks:
 
 | Case | Accepted behavior |
 | --- | --- |
-| Good frame | Start, eight LSB-first data bits, odd parity, and stop publish one ordered entry. |
-| Accepted read | `PS2_DATA` returns the oldest entry and pops once only when `ready_Q103H` advances; held reads do not pop. A simultaneous full-FIFO pop/receive keeps eight ordered entries and places the new event at the tail. |
+| Pin timing and framing | Non-harmonic pin timing walks relative to the system clock, a good start/eight-data/parity/stop frame publishes one entry, and an invalid high start publishes no entry while recording frame-error history. |
+| Accepted read | Empty accepted and held reads return zero without side effects. Occupied `PS2_DATA` returns the oldest entry and pops once only when `ready_Q103H` advances; held reads do not pop. A simultaneous full-FIFO pop/receive keeps eight ordered entries and places the new event at the tail. |
 | Error frames | Bad parity and bad stop are retained per entry and set the matching sticky plus aggregate status bits. |
-| FIFO policy | Eight entries preserve order through complete drain; the ninth is absent, existing data stays intact, and sticky overflow asserts. |
-| Control/read-only | Clear-FIFO and clear-errors preserve the state owned by the other control; held enable/clear writes have no effect before acceptance; a frame completing with disable is retained while a partial frame is abandoned. Data/status and unsupported control-byte writes are ignored, and reserved bits stay zero. |
+| FIFO policy | Every encoded count from zero through eight and back to zero is checked. Eight entries preserve order through complete drain; the ninth is absent, existing data stays intact, and sticky overflow asserts. |
+| Control/read-only | Independent clears preserve the state owned by the other control; clear-FIFO dominates a same-edge receive and a same-edge new error survives clear-errors. Held writes have no effect before acceptance. Low-byte and halfword writes update enable/W1P fields, upper-byte writes are ignored, disabling preserves queued/sticky state, a completion-boundary event is retained, and a partial frame is abandoned. Data/status writes and reserved bits remain inert/zero. |
 
 The descriptor is `src/dv/ps2_keyboard/ps2-keyboard-smoke.dv.json`, and the
 stable level0 label is `ps2-keyboard-smoke`. Hosted `-dry_run` reports planned,

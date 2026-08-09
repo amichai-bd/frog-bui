@@ -101,10 +101,12 @@ consume those definitions instead of declaring local software-visible values.
 
 ## DV Hooks
 
-`src/dv/ps2_keyboard/tb/tb_ps2_keyboard_smoke.sv` drives serialized frames and
-checks good-frame decode, complete FIFO order, accepted-read pop, held requests,
-simultaneous full-FIFO pop/receive, parity/stop errors, independent clear
-pulses, read-only writes, disable boundaries, and overflow. Run it with:
+`src/dv/ps2_keyboard/tb/tb_ps2_keyboard_smoke.sv` drives serialized frames with
+non-harmonic pin timing and checks good/invalid-start decode, empty and occupied
+accepted/held reads, every FIFO count, complete order, simultaneous full-FIFO
+pop/receive, parity/stop errors, independent and same-edge clear priorities,
+low-lane partial writes, read-only writes, queued-state preservation while
+disabled, completion/partial-frame disable boundaries, and overflow. Run it with:
 
 ```text
 python tools/build/frog_builder.py -ps2_smoke

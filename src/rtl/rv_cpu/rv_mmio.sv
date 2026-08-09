@@ -86,7 +86,8 @@ module rv_mmio
             MMIO_VGA_STATUS_OFFSET:     rd_word_Q103H = vga_status_word;
             MMIO_PS2_DATA_OFFSET:       rd_word_Q103H = ps2_data_word;
             MMIO_PS2_STATUS_OFFSET:     rd_word_Q103H = ps2_status_word;
-            MMIO_PS2_CONTROL_OFFSET:    rd_word_Q103H = {31'b0, mmio_regs.ps2_enable};
+            MMIO_PS2_CONTROL_OFFSET:    rd_word_Q103H =
+                {31'b0, mmio_regs.ps2_enable} & MMIO_PS2_CONTROL_RD_MASK;
             default:                    rd_word_Q103H = '0;
         endcase
     end
