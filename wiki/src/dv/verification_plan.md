@@ -206,6 +206,26 @@ stable level0 label is `ps2-keyboard-smoke`. Hosted `-dry_run` reports planned,
 not passed. ModelSim ASE executes the procedural checks but does not evaluate
 the shared SVA macros. CPU/SoC execution of the software adapter remains #28.
 
+## Issue #28 SoC Software Integration
+
+`src/dv/rv_cpu/tests/tb_soc_software_mmio_basic.sv` executes the real
+`mmio-basic` image through the CPU and complete memory subsystem. It loads all
+four generated memory regions, compares every committed instruction through
+the Issue #17 reference path, stops on the declared DMEM signature write, and
+checks LEDR, HEX0-HEX5, and VGA color state. The detailed test contract is
+`wiki/src/dv/tests/soc-integration.md`.
+
+The integration test found and covers a load-use corner case in which an older
+forwarded source could leave the forwarding window while the consumer was held
+for a load. `rv_exe` preserves resolved Q102H operands across that stall, while
+the completing Q104H load retains forwarding priority. Compiled software needs
+no NOP padding.
+
+The stable level1 label is `mmio-basic-soc-software`. Normal execution builds
+the image and runs ModelSim/Questa on one self-hosted runner. `-prebuilt` is a
+split-host diagnostic that verifies generated-manifest, source, and artifact
+hashes before simulation; `-dry_run` remains planned evidence only.
+
 ## Issue #22 UART/debug component coverage
 
 `src/dv/uart_ctrl/tb/tb_uart_debug_smoke.sv` feeds packet bytes into the

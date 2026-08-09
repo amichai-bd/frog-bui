@@ -4,6 +4,7 @@
   "software_image": "src/sw/assets/software_images/console-demo.manifest.json",
   "regression_level": "level1",
   "test_class": "software-image-demo-contract",
+  "execution": "contract-only",
   "proves": [
     "The builder resolves the console-demo manifest and all declared inputs",
     "The program translates deterministic callback-fed Set-2 bytes into FROG CONSOLE text",

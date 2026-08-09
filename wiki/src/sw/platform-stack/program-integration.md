@@ -10,8 +10,8 @@ descriptors. Generated CPU and display memories always come from one build.
 
 | Selector | Builder integration | DV/board classification |
 | --- | --- | --- |
-| `c-smoke` | Platform-library sources plus target-side self-checks. | Simulation-first integration contract; Issue #28 executes it. |
-| `mmio-basic` | Board MMIO write/readback program and four memory outputs. | Simulation-first level1 contract; later SoC execution observes signature and MMIO effects. |
+| `c-smoke` | Platform-library sources plus target-side self-checks. | Simulation-first integration contract; executable SoC coverage may extend to it later. |
+| `mmio-basic` | Board MMIO write/readback program and four memory outputs. | Executable level1 SoC test observes the signature and MMIO effects. |
 | `vga-pixel-smoke` | VGA text/font runtime plus custom-glyph program and four memory outputs. | Simulation-first level1 contract; later SoC execution observes signature and VGA effects. |
 | `console-demo` | Keyboard/console/VGA runtime plus deterministic callback source. | Simulation-first level1 contract; the implemented PS2 callback is available to later CPU/board consumers without making this demo nondeterministic. |
 | `fpga-demo` | Live board-visible MMIO/VGA loop and four memory outputs. | Build-only until DE10-Lite integration, reload, programming, and hardware validation exist. |
@@ -20,15 +20,17 @@ descriptors. Generated CPU and display memories always come from one build.
 the declared artifact set. `-dry_run` validates every manifest source, linker
 script, memory map, DV software-test descriptor, and output plan without a
 toolchain. `-software_image_sim -selector <selector> -dry_run` is registered for
-`c-smoke`, `mmio-basic`, `vga-pixel-smoke`, and `console-demo`; it validates
-DV/SW wiring and never reports CPU execution.
+`c-smoke`, `mmio-basic`, `vga-pixel-smoke`, and `console-demo`. Dry-run validates
+DV/SW wiring and reports planned. Non-dry `mmio-basic` builds and executes the
+image; the other registered selectors remain explicit contract-only checks.
 
 ## Signatures And Observable Effects
 
 The exact signature values and board/display effects are owned by
 `wiki/src/sw/programs.md` and mirrored by each software-test descriptor. A
-generated manifest records the four MIF paths and input hashes, but signature
-observation is a later CPU/SoC test responsibility.
+generated manifest records the four MIF paths and input hashes. The
+`mmio-basic` SoC test observes its declared signature and effects; selectors
+without an executable test retain that later-test responsibility.
 
 UART/debug loads a complete generated image manifest and is not a CPU console.
 The demos do not reinterpret UART or PS2 registers. `console-demo` intentionally
@@ -42,5 +44,5 @@ selector or claiming CPU/board execution.
 `tools.build.test_frog_builder` validates selector, manifest, descriptor,
 signature, source, and artifact wiring. Its host C harness executes the three
 finite demos against redirected MMIO/text/font memory. Hosted CI installs the
-bare-metal RISC-V toolchain and really builds every selector; RTL CPU/SoC and
-physical-board execution remain Issues #28 and #31-#35.
+bare-metal RISC-V toolchain and really builds every selector. A self-hosted
+simulator executes `mmio-basic`; physical-board execution remains #31-#35.

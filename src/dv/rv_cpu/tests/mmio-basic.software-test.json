@@ -9,6 +9,16 @@
   "vga_font_mif": "workdir/build/software_images/mmio-basic/mmio-basic.vga_font.mif",
   "pass_signature": {
     "symbol": "frog_demo_signature",
+    "address": "0x10000000",
     "value": "0x4d4d494f"
+  },
+  "observable_side_effects": {
+    "ledr": "0x00000155",
+    "hex0_to_hex5": ["0x3f", "0x06", "0x5b", "0x4f", "0x66", "0x6d"],
+    "vga_text_color": "0x000000f4"
+  },
+  "image_load_policy": {
+    "regions": ["imem", "dmem", "vga_text", "vga_font"],
+    "sentinels": "derived from generated binary bytes after memory poisoning"
   }
 }

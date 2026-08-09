@@ -1,7 +1,9 @@
 package rv_cpu_tb_pkg;
     import rv_pkg::*;
 
-    localparam int RV_CPU_TB_IMEM_WORDS = 96;
+    // Large enough for the executable level1 software image while keeping the
+    // debug-loader phase bounded. The builder rejects larger images.
+    localparam int RV_CPU_TB_IMEM_WORDS = 256;
     localparam int RV_CPU_TB_EXPECTED_RETIRES = 36;
     localparam int RV_CPU_TB_TIMEOUT_CYCLES = 4000;
     localparam logic [RV_INSN_W-1:0] RV_CPU_TB_NOP = 32'h0000_0013;
@@ -200,6 +202,9 @@ package rv_cpu_tb_pkg;
         logic [RV_INSN_W-1:0] program_words [RV_CPU_TB_IMEM_WORDS];
         logic [RV_XLEN-1:0] registers [32];
         logic [7:0] data_memory [FROG_DMEM_SIZE_BYTES];
+        logic [RV_XLEN-1:0] mmio_hex [6];
+        logic [RV_XLEN-1:0] mmio_ledr;
+        logic [RV_XLEN-1:0] mmio_vga_text_color;
         logic [RV_ADDR_W-1:0] model_pc;
         int unsigned observed_commits;
 
@@ -214,12 +219,74 @@ package rv_cpu_tb_pkg;
                 registers[i] = '0;
             for (int i = 0; i < FROG_DMEM_SIZE_BYTES; i++)
                 data_memory[i] = '0;
+            for (int i = 0; i < 6; i++)
+                mmio_hex[i] = '0;
+            mmio_ledr = '0;
+            mmio_vga_text_color = FROG_VGA_TEXT_COLOR_RESET;
             for (int i = 0; i < RV_CPU_TB_IMEM_WORDS; i++)
                 program_words[i] = RV_CPU_TB_NOP;
         endfunction
 
         function void load_program(string path);
             $readmemh(path, program_words);
+        endfunction
+
+        function bit model_mmio_word_supported(logic [RV_ADDR_W-1:0] address);
+            logic [31:0] offset;
+            offset = address - FROG_MMIO_BASE_ADDR;
+            if (address[1:0] != 2'b00)
+                return 1'b0;
+            if (offset inside {
+                MMIO_HEX0_OFFSET, MMIO_HEX1_OFFSET, MMIO_HEX2_OFFSET,
+                MMIO_HEX3_OFFSET, MMIO_HEX4_OFFSET, MMIO_HEX5_OFFSET,
+                MMIO_LEDR_OFFSET, MMIO_VGA_TEXT_COLOR_OFFSET
+            })
+                return 1'b1;
+            return 1'b0;
+        endfunction
+
+        function logic [RV_XLEN-1:0] model_mmio_read_word(
+            logic [RV_ADDR_W-1:0] address
+        );
+            logic [31:0] offset;
+            offset = address - FROG_MMIO_BASE_ADDR;
+            case (offset)
+                MMIO_HEX0_OFFSET: return mmio_hex[0];
+                MMIO_HEX1_OFFSET: return mmio_hex[1];
+                MMIO_HEX2_OFFSET: return mmio_hex[2];
+                MMIO_HEX3_OFFSET: return mmio_hex[3];
+                MMIO_HEX4_OFFSET: return mmio_hex[4];
+                MMIO_HEX5_OFFSET: return mmio_hex[5];
+                MMIO_LEDR_OFFSET: return mmio_ledr;
+                MMIO_VGA_TEXT_COLOR_OFFSET: return mmio_vga_text_color;
+                default: return '0;
+            endcase
+        endfunction
+
+        function void model_mmio_write_word(
+            logic [RV_ADDR_W-1:0] address,
+            logic [RV_XLEN-1:0] value
+        );
+            logic [31:0] offset;
+            offset = address - FROG_MMIO_BASE_ADDR;
+            case (offset)
+                MMIO_HEX0_OFFSET: mmio_hex[0] = value & MMIO_HEX_WR_MASK;
+                MMIO_HEX1_OFFSET: mmio_hex[1] = value & MMIO_HEX_WR_MASK;
+                MMIO_HEX2_OFFSET: mmio_hex[2] = value & MMIO_HEX_WR_MASK;
+                MMIO_HEX3_OFFSET: mmio_hex[3] = value & MMIO_HEX_WR_MASK;
+                MMIO_HEX4_OFFSET: mmio_hex[4] = value & MMIO_HEX_WR_MASK;
+                MMIO_HEX5_OFFSET: mmio_hex[5] = value & MMIO_HEX_WR_MASK;
+                MMIO_LEDR_OFFSET: mmio_ledr = value & MMIO_LEDR_WR_MASK;
+                MMIO_VGA_TEXT_COLOR_OFFSET:
+                    mmio_vga_text_color = value & MMIO_VGA_TEXT_COLOR_WR_MASK;
+                default: begin end
+            endcase
+        endfunction
+
+        function logic [7:0] model_imem_byte(logic [RV_ADDR_W-1:0] address);
+            logic [RV_INSN_W-1:0] word;
+            word = program_words[(address - FROG_IMEM_BASE_ADDR) >> 2];
+            return word >> (8 * address[1:0]);
         endfunction
 
         function automatic logic [31:0] sext12(logic [11:0] value);
@@ -266,6 +333,7 @@ package rv_cpu_tb_pkg;
             bit supported;
             bit branch_taken;
             bit store_pending;
+            bit store_is_mmio;
             logic [1:0] store_size;
 
             expected = '{default: '0};
@@ -286,6 +354,7 @@ package rv_cpu_tb_pkg;
             supported = 1'b1;
             branch_taken = 1'b0;
             store_pending = 1'b0;
+            store_is_mmio = 1'b0;
             store_size = '0;
 
             expected.category = category_for(decoded_instruction);
@@ -342,7 +411,15 @@ package rv_cpu_tb_pkg;
                     expected.mem_write = 1'b1;
                     expected.mem_addr = address;
                     expected.mem_wdata = rs2_data;
-                    memory_offset = address - FROG_DMEM_BASE_ADDR;
+                    if (address >= FROG_DMEM_BASE_ADDR &&
+                        address < FROG_DMEM_BASE_ADDR + FROG_DMEM_SIZE_BYTES) begin
+                        memory_offset = address - FROG_DMEM_BASE_ADDR;
+                    end else if (decoded_instruction == RV32I_INSTR_SW &&
+                                 model_mmio_word_supported(address)) begin
+                        store_is_mmio = 1'b1;
+                    end else begin
+                        supported = 1'b0;
+                    end
                     case (decoded_instruction)
                         RV32I_INSTR_SB: begin
                             expected.mem_byte_en = MEM_BYTE_EN_BYTE;
@@ -364,38 +441,78 @@ package rv_cpu_tb_pkg;
                 RV32I_INSTR_LB, RV32I_INSTR_LH, RV32I_INSTR_LW,
                 RV32I_INSTR_LBU, RV32I_INSTR_LHU: begin
                     address = rs1_data + sext12(instruction[31:20]);
-                    memory_offset = address - FROG_DMEM_BASE_ADDR;
                     expected.mem_valid = 1'b1;
                     expected.mem_addr = address;
-                    case (decoded_instruction)
-                        RV32I_INSTR_LB: begin
-                            result = {{24{data_memory[memory_offset][7]}},
-                                      data_memory[memory_offset]};
-                            expected.mem_byte_en = MEM_BYTE_EN_BYTE;
-                        end
-                        RV32I_INSTR_LH: begin
-                            result = {{16{data_memory[memory_offset + 1][7]}},
-                                      data_memory[memory_offset + 1],
-                                      data_memory[memory_offset]};
-                            expected.mem_byte_en = MEM_BYTE_EN_HALF;
-                        end
-                        RV32I_INSTR_LW: begin
-                            result = {data_memory[memory_offset + 3],
-                                      data_memory[memory_offset + 2],
-                                      data_memory[memory_offset + 1],
-                                      data_memory[memory_offset]};
-                            expected.mem_byte_en = MEM_BYTE_EN_WORD;
-                        end
-                        RV32I_INSTR_LBU: begin
-                            result = {24'b0, data_memory[memory_offset]};
-                            expected.mem_byte_en = MEM_BYTE_EN_BYTE;
-                        end
-                        RV32I_INSTR_LHU: begin
-                            result = {16'b0, data_memory[memory_offset + 1],
-                                     data_memory[memory_offset]};
-                            expected.mem_byte_en = MEM_BYTE_EN_HALF;
-                        end
-                    endcase
+                    if (address >= FROG_DMEM_BASE_ADDR &&
+                        address < FROG_DMEM_BASE_ADDR + FROG_DMEM_SIZE_BYTES) begin
+                        memory_offset = address - FROG_DMEM_BASE_ADDR;
+                        case (decoded_instruction)
+                            RV32I_INSTR_LB: begin
+                                result = {{24{data_memory[memory_offset][7]}},
+                                          data_memory[memory_offset]};
+                                expected.mem_byte_en = MEM_BYTE_EN_BYTE;
+                            end
+                            RV32I_INSTR_LH: begin
+                                result = {{16{data_memory[memory_offset + 1][7]}},
+                                          data_memory[memory_offset + 1],
+                                          data_memory[memory_offset]};
+                                expected.mem_byte_en = MEM_BYTE_EN_HALF;
+                            end
+                            RV32I_INSTR_LW: begin
+                                result = {data_memory[memory_offset + 3],
+                                          data_memory[memory_offset + 2],
+                                          data_memory[memory_offset + 1],
+                                          data_memory[memory_offset]};
+                                expected.mem_byte_en = MEM_BYTE_EN_WORD;
+                            end
+                            RV32I_INSTR_LBU: begin
+                                result = {24'b0, data_memory[memory_offset]};
+                                expected.mem_byte_en = MEM_BYTE_EN_BYTE;
+                            end
+                            RV32I_INSTR_LHU: begin
+                                result = {16'b0, data_memory[memory_offset + 1],
+                                         data_memory[memory_offset]};
+                                expected.mem_byte_en = MEM_BYTE_EN_HALF;
+                            end
+                        endcase
+                    end else if (address >= FROG_IMEM_BASE_ADDR &&
+                                 address < FROG_IMEM_BASE_ADDR + FROG_IMEM_SIZE_BYTES) begin
+                        case (decoded_instruction)
+                            RV32I_INSTR_LB: begin
+                                result = {{24{model_imem_byte(address)[7]}},
+                                          model_imem_byte(address)};
+                                expected.mem_byte_en = MEM_BYTE_EN_BYTE;
+                            end
+                            RV32I_INSTR_LH: begin
+                                result = {{16{model_imem_byte(address + 1)[7]}},
+                                          model_imem_byte(address + 1),
+                                          model_imem_byte(address)};
+                                expected.mem_byte_en = MEM_BYTE_EN_HALF;
+                            end
+                            RV32I_INSTR_LW: begin
+                                result = {model_imem_byte(address + 3),
+                                          model_imem_byte(address + 2),
+                                          model_imem_byte(address + 1),
+                                          model_imem_byte(address)};
+                                expected.mem_byte_en = MEM_BYTE_EN_WORD;
+                            end
+                            RV32I_INSTR_LBU: begin
+                                result = {24'b0, model_imem_byte(address)};
+                                expected.mem_byte_en = MEM_BYTE_EN_BYTE;
+                            end
+                            RV32I_INSTR_LHU: begin
+                                result = {16'b0, model_imem_byte(address + 1),
+                                         model_imem_byte(address)};
+                                expected.mem_byte_en = MEM_BYTE_EN_HALF;
+                            end
+                        endcase
+                    end else if (decoded_instruction == RV32I_INSTR_LW &&
+                                 model_mmio_word_supported(address)) begin
+                        result = model_mmio_read_word(address);
+                        expected.mem_byte_en = MEM_BYTE_EN_WORD;
+                    end else begin
+                        supported = 1'b0;
+                    end
                     expected.mem_rdata = result;
                 end
                 default: supported = 1'b0;
@@ -424,12 +541,16 @@ package rv_cpu_tb_pkg;
             end
 
             if (store_pending) begin
-                data_memory[memory_offset] = rs2_data[7:0];
-                if (store_size >= 2'd2)
-                    data_memory[memory_offset + 1] = rs2_data[15:8];
-                if (store_size == 2'd3) begin
-                    data_memory[memory_offset + 2] = rs2_data[23:16];
-                    data_memory[memory_offset + 3] = rs2_data[31:24];
+                if (store_is_mmio) begin
+                    model_mmio_write_word(address, rs2_data);
+                end else begin
+                    data_memory[memory_offset] = rs2_data[7:0];
+                    if (store_size >= 2'd2)
+                        data_memory[memory_offset + 1] = rs2_data[15:8];
+                    if (store_size == 2'd3) begin
+                        data_memory[memory_offset + 2] = rs2_data[23:16];
+                        data_memory[memory_offset + 3] = rs2_data[31:24];
+                    end
                 end
             end
 

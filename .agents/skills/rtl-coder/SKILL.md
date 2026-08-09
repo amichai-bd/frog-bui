@@ -111,6 +111,10 @@ Read before editing covered paths:
     `MAS_ps2.md`. Held MMIO requests have no control side effects, simultaneous
     pop/receive keeps the FIFO count stable, and a completed event survives a
     same-boundary disable.
+23. A load-use replay may outlive an unrelated Q104H producer. Preserve the
+    consumer's resolved operand fallbacks in `rv_exe`, keep live Q103H/Q104H
+    forwarding higher priority, and consume the control-owned
+    `load_use_stall_Q102H` term instead of re-deriving the hazard in datapath.
 
 ## Conflict Handling
 

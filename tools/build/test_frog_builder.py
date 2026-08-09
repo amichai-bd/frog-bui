@@ -572,16 +572,16 @@ class RegressionRunnerTests(unittest.TestCase):
 
         self.assertEqual(len(signatures), len(demos))
 
-    def test_issue26_level1_regression_contracts(self):
+    def test_issue28_level1_software_regression_contracts(self):
         expected = {
-            "mmio-basic-software-contract": {
+            "mmio-basic-soc-software": {
                 "selector": "mmio-basic",
                 "builder_action": "-software_image_sim",
                 "args": ["-selector", "mmio-basic"],
                 "runner": "self-hosted",
-                "timeout_seconds": 120,
+                "timeout_seconds": 240,
                 "required_log_markers": [
-                    "FROG software image simulation", "RESULT: PASS",
+                    "SoC software TB summary:", "RESULT: PASS",
                 ],
             },
             "vga-pixel-software-contract": {
@@ -620,6 +620,153 @@ class RegressionRunnerTests(unittest.TestCase):
                 field: entries[label][field] for field in expected_fields
             }
             self.assertEqual(actual_fields, expected_fields)
+
+    def test_binary_readmemh_preserves_target_little_endian_words(self):
+        self.assertEqual(
+            frog_builder._binary_readmemh(bytes.fromhex("1300000093a000"), 4),
+            "00000013\n0000a093\n",
+        )
+        self.assertEqual(
+            frog_builder._binary_readmemh(bytes.fromhex("007ea5"), 1),
+            "00\n7e\na5\n",
+        )
+
+    def test_mmio_software_sim_dry_run_is_planned_not_simulated(self):
+        report = frog_builder.run_software_image_sim("mmio-basic", dry_run=True)
+
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["mode"], "soc-simulation")
+        self.assertEqual(report["simulator"], "not-run")
+        self.assertEqual(report["result"], "planned")
+        self.assertEqual(report["commands"], [])
+        self.assertEqual(report["written"], [])
+
+    def test_prebuilt_image_rejects_stale_source_hash(self):
+        output_root = frog_builder.REPO_ROOT / "workdir"
+        output_root.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=output_root) as temp:
+            temp_root = Path(temp)
+            source = temp_root / "source.c"
+            binary = temp_root / "memory.bin"
+            generated_path = temp_root / "image.json"
+            selector_path = temp_root / "selector.json"
+            source.write_text("current\n", encoding="utf-8")
+            binary.write_bytes(bytes.fromhex("13000000"))
+            source_record = {
+                "path": "source.c",
+                "sha256": frog_builder._sha256_path(source),
+            }
+            artifact_record = {
+                "path": "memory.bin",
+                "sha256": frog_builder._sha256_path(binary),
+            }
+            selector_path.write_text(json.dumps({
+                "sources": ["source.c"],
+                "linker_script": "frog.ld",
+                "memory_map": "memory.yaml",
+            }), encoding="utf-8")
+            generated_path.write_text(json.dumps({
+                "schema": "frog.generated_software_image.v1",
+                "status": "success",
+                "selector": "mmio-basic",
+                "sources": [source_record],
+                "linker_script": "frog.ld",
+                "memory_map": "memory.yaml",
+                "artifacts": {
+                    name: artifact_record
+                    for name in (
+                        "imem_bin", "dmem_bin", "vga_text_bin", "vga_font_bin"
+                    )
+                },
+            }), encoding="utf-8")
+            planned = {
+                "ok": True,
+                "checks": [],
+                "artifacts": {
+                    "image_manifest": "image.json",
+                    "imem_bin": "memory.bin",
+                    "dmem_bin": "memory.bin",
+                    "vga_text_bin": "memory.bin",
+                    "vga_font_bin": "memory.bin",
+                },
+                "written": [],
+                "commands": [],
+                "compiler": "not-run",
+                "reason": "planned",
+            }
+            with mock.patch.object(frog_builder, "REPO_ROOT", temp_root), \
+                 mock.patch.dict(
+                     frog_builder.SOFTWARE_IMAGE_SELECTORS,
+                     {"mmio-basic": {"manifest": "selector.json"}},
+                     clear=True,
+                 ), \
+                 mock.patch.object(
+                     frog_builder, "run_software_image", return_value=planned
+                 ):
+                valid = frog_builder._verified_prebuilt_software_image(
+                    "mmio-basic"
+                )
+                source.write_text("stale\n", encoding="utf-8")
+                stale = frog_builder._verified_prebuilt_software_image(
+                    "mmio-basic"
+                )
+
+        self.assertTrue(valid["ok"], valid)
+        self.assertFalse(stale["ok"], stale)
+        self.assertIn("source hash mismatch", stale["reason"])
+
+    @mock.patch.object(frog_builder, "_attach_sim_log")
+    @mock.patch.object(frog_builder.shutil, "which", side_effect=lambda name: name)
+    @mock.patch.object(frog_builder, "_run_command")
+    def test_mmio_software_sim_runs_generated_image(
+        self, run_command, _which, _attach_sim_log
+    ):
+        run_command.side_effect = [
+            {"command": ["vlib"], "returncode": 0, "output": "", "ok": True},
+            {"command": ["vlog"], "returncode": 0, "output": "", "ok": True},
+            {
+                "command": ["vsim"],
+                "returncode": 0,
+                "output": (
+                    "SoC software TB summary: selector=mmio-basic "
+                    "retires=87 reference_checks=87 image_load_checks=3 "
+                    "platform_checks=10 errors=0\nRESULT: PASS\n"
+                ),
+                "ok": True,
+            },
+        ]
+        output_root = frog_builder.REPO_ROOT / "workdir"
+        output_root.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=output_root) as temp:
+            temp_root = Path(temp)
+            artifacts = {}
+            for region, data in {
+                "imem": bytes.fromhex("13000000"),
+                "dmem": bytes.fromhex("00000000"),
+                "vga_text": bytes.fromhex("00"),
+                "vga_font": bytes.fromhex("007e"),
+            }.items():
+                path = temp_root / f"{region}.bin"
+                path.write_bytes(data)
+                artifacts[f"{region}_bin"] = path.relative_to(
+                    frog_builder.REPO_ROOT
+                ).as_posix()
+            image_report = {
+                "ok": True,
+                "artifacts": artifacts,
+                "compiler": "mock",
+                "reason": "mock image",
+            }
+            with mock.patch.object(
+                frog_builder, "run_software_image", return_value=image_report
+            ):
+                report = frog_builder.run_software_image_sim("mmio-basic")
+
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["simulator"], "modelsim")
+        self.assertEqual(report["result"], "PASS")
+        self.assertEqual(len(report["commands"]), 3)
+        _attach_sim_log.assert_called_once()
 
     def _assert_host_c_test(self, source_name):
         compiler = next(

@@ -132,6 +132,11 @@ Two structural rules follow from that split:
 | Control decides, datapath computes | `rv_cpu` holds no control flops and derives no valid/stall/flush/redirect term; it routes `t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, and `t_wb_ctrl` to the owning stage. |
 | Read-after-write is covered by distance | `rv_exe` forwards from `_Q103H` and `_Q104H`; `rv_regfile` bypasses the `_Q104H` write into the same-cycle `_Q101H` read. Together they cover every distance the pipeline can create, so no software NOP padding is required. |
 
+A load-use replay preserves the consumer's already resolved operand fallbacks
+inside `rv_exe`. Live Q103H/Q104H forwarding remains higher priority, so the
+completing load updates its dependent source while an older source cannot age
+out of the forwarding window during the stall.
+
 Memory subsystem, CSR, trap, and full RV32I coverage remain with issues #14-#15.
 
 ## Issue #14 Memory Subsystem Shell

@@ -377,6 +377,7 @@ package rv_pkg;
 
     typedef struct packed {
         logic                    ready_Q102H;
+        logic                    load_use_stall_Q102H;
         logic [RV_REG_IDX_W-1:0] rs1_Q102H;
         logic [RV_REG_IDX_W-1:0] rs2_Q102H;
         logic [RV_REG_IDX_W-1:0] rd_Q103H;

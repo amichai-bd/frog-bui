@@ -62,6 +62,11 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     `ps2-keyboard-smoke` level0 entry, 120-second timeout, and PS2 summary/PASS
     markers aligned. Help must not execute simulation, unknown flags are usage
     errors, and hosted dry-run is planned contract evidence only.
+14. Keep `-software_image_sim -selector mmio-basic` executable on a self-hosted
+    compiler/simulator runner and registered as `mmio-basic-soc-software` in
+    level1. The normal path rebuilds; `-prebuilt` must verify generated-manifest,
+    current-source, and artifact hashes. Contract-only and dry-run results must
+    remain distinguishable from simulator passes.
 
 ## CI Expectations
 

@@ -74,6 +74,10 @@ Read before editing covered paths:
     one build. `console-demo` remains deterministically callback-fed even though
     Issue #27 supplies a connected PS2 adapter; UART remains host
     debug/load-facing, and `fpga-demo` is not physical-board evidence.
+14. Executable software-image evidence must use the generated image from the
+    selector manifest, a declared signature address/value, and explicit public
+    side effects. Keep `-prebuilt` diagnostic use hash-verified; a dry-run or
+    contract-only descriptor is never target execution evidence.
 
 ## Conflict Handling
 

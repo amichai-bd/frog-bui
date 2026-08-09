@@ -1,8 +1,8 @@
 # Platform Level1 Regression
 
 Level1 is the broader platform review-confidence suite. It includes all level0 tests
-and adds the implemented structured-testbench compile and software-image
-integration contracts. Its 1320-second suite budget is a planning expectation;
+and adds the implemented structured-testbench compile, software-image
+contracts, and executable SoC software integration. Its 1320-second suite budget is a planning expectation;
 only the individual manifest timeouts are enforced.
 
 Run it with:
@@ -22,7 +22,7 @@ The expanded labels are:
 | `cpu-rv32i-smoke` | Inherited real architectural level0 simulation. |
 | `cpu-dv-compile` | Compile the structured CPU testbench with ModelSim. |
 | `cpu-software-image-contract` | Validate the current `c-smoke` software-image/DV integration contract. |
-| `mmio-basic-software-contract` | Validate the deterministic MMIO demo image/descriptor contract. |
+| `mmio-basic-soc-software` | Build and execute `mmio-basic` through CPU/memory/MMIO RTL with retire-reference and side-effect checks. |
 | `vga-pixel-software-contract` | Validate the VGA text/custom-glyph demo image/descriptor contract. |
 | `console-demo-software-contract` | Validate the callback-fed console/VGA demo image/descriptor contract without connected PS/2 semantics. |
 
@@ -35,6 +35,8 @@ The runner values are CI-scheduling metadata. The builder reports them but does
 not verify runner identity; simulator-backed actions require ModelSim or Questa
 on `PATH` in the selected self-hosted or local environment.
 
-The software-image entries are builder contract checks; they do not claim RTL
-CPU simulation. `fpga-demo` remains outside the regression because its live
+The `c-smoke`, VGA-pixel, and console software-image entries remain contract
+checks and do not claim RTL CPU simulation. `mmio-basic-soc-software` is the
+executable exception and requires its SoC summary plus PASS markers.
+`fpga-demo` remains outside the regression because its live
 loop is board-visible and physical execution depends on later FPGA issues.

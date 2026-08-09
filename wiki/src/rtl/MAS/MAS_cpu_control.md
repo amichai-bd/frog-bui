@@ -93,6 +93,9 @@ Control supplies the comparison inputs through `t_exe_ctrl`
 (`rs1_Q102H`, `rs2_Q102H`, `rd_Q103H`, `rd_Q104H`, `reg_write_en_Q103H`,
 `reg_write_en_Q104H`). `reg_write_en_Q103H` excludes loads because a Q103H load
 has no result to forward; the load-use stall covers that case instead.
+`load_use_stall_Q102H` is also carried in `t_exe_ctrl` so `rv_exe` can preserve
+an older resolved operand while the dependent source waits for Q104H. Control
+continues to own the hazard decision; the datapath does not re-derive it.
 
 ## Commit Qualification Contract
 

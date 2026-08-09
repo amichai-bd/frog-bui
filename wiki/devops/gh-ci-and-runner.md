@@ -95,6 +95,10 @@ Level0 includes the builder-owned PS2 component smoke alongside UART, MMIO,
 VGA, and CPU simulation. Hosted jobs validate its exact command/markers as a
 planned contract; only a self-hosted/local ModelSim or Questa run may report it
 as executed pass/fail evidence.
+Level1 includes the executable `mmio-basic-soc-software` label. Its normal
+self-hosted action requires the bare-metal RISC-V compiler and ModelSim/Questa
+on the same runner. A hash-verifying `-prebuilt` mode is available only for
+local split-host diagnosis and is not the production regression command.
 The manifest maps the level0 suite to the `required-code` self-hosted rung and
 level1 to nightly, pre-merge-on-request, or manual self-hosted execution. CI and
 agents invoke both through
@@ -169,9 +173,9 @@ assign different runner or log contracts.
 - Hosted checks must fail with deterministic command output and actionable
   remediation.
 - Hosted software-image validation really builds `c-smoke`, `mmio-basic`,
-  `vga-pixel-smoke`, `console-demo`, and `fpga-demo`. The first four may also
-  have DV/SW contract descriptors, but those descriptors do not claim RTL CPU
-  execution; `fpga-demo` does not claim board execution.
+  `vga-pixel-smoke`, `console-demo`, and `fpga-demo`. Hosted validation alone
+  does not claim CPU execution. The self-hosted level1 `mmio-basic` action is
+  the executable SoC evidence; `fpga-demo` does not claim board execution.
 - Required-later tools may be reported as optional in hosted bootstrap checks.
 - Licensed simulator, FPGA, programming, and board checks belong on
   `runner:self-hosted` once their builder targets exist.

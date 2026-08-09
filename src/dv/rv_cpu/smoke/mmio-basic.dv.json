@@ -3,16 +3,24 @@
   "selector": "mmio-basic",
   "software_image": "src/sw/assets/software_images/mmio-basic.manifest.json",
   "regression_level": "level1",
-  "test_class": "software-image-demo-contract",
+  "test_class": "soc-software-integration",
+  "execution": "rtl-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_mmio_basic.sv",
+  "reference_policy": "retire-reference-model",
   "proves": [
-    "The builder resolves the mmio-basic manifest and all declared inputs",
-    "The program contains deterministic LEDR, HEX0-HEX5, and VGA color write/readback checks",
-    "The image declares one named pass signature and all four memory MIF outputs"
+    "The builder produces and loads all four generated software memory images",
+    "The RV32I retire stream agrees with the committed reference model through signature completion",
+    "The program writes the expected DMEM signature, LEDR, HEX0-HEX5, and VGA text color effects"
   ],
   "does_not_prove": [
-    "RTL CPU execution",
     "Physical board output",
-    "Live switch, key, or UART behavior"
+    "Live switch, key, UART, or PS2 traffic",
+    "Level2 FPGA or hardware behavior"
   ],
-  "future_compare_point": "Issue #28 SoC execution observes frog_demo_signature and board MMIO effects"
+  "command": "python tools/build/frog_builder.py -software_image_sim -selector mmio-basic",
+  "runner": "self-hosted",
+  "required_log_markers": [
+    "SoC software TB summary:",
+    "RESULT: PASS"
+  ]
 }
