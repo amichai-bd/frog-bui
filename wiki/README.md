@@ -19,6 +19,7 @@ a new leaf file.
 | Path | Why Read It |
 | --- | --- |
 | `project/PRD.md` | Product goals, non-goals, and acceptance lens. |
+| `project/dictionary.md` | Plain-language definitions of project terms and acronyms. |
 | `project/system-architecture.md` | System structure and cross-discipline contracts. |
 | `project/root-layout.md` | Canonical repository and wiki paths. |
 | `issues/50-issue-outline.md` | Ordered rebuild plan. |
