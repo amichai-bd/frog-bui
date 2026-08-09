@@ -15,9 +15,9 @@ nonblocking source callback rather than undocumented hardware readiness.
 | `frog/vga_text.h` | 80x30 text layout and bounded cell read/write, fill, clear, and string operations. |
 | `frog/vga_font.h` | 256-glyph x 16-row font layout and bounded row/glyph operations. |
 | `frog/font_cp437.h` | Declaration of the complete packed CP437 source asset in `.vga_font`. |
-| `frog/ps2.h` | Raw PS2 data/status/control words, typed FIFO entries, enable/clear controls, FIFO count, nonblocking pop, and a clean-scancode callback adapter. |
+| `frog/ps2.h` | Raw PS2 data/status/control words, typed FIFO entries, distinct control read/write masks, enable/clear controls, FIFO count, and nonblocking pop. |
 | `frog/keyboard.h` | Caller-owned PS/2 Set-2 prefix/modifier state and typed key events. |
-| `frog/console_input.h` | Caller-owned keyboard state plus callback-driven nonblocking character polling. |
+| `frog/console_input.h` | Caller-owned keyboard state, callback-driven nonblocking character polling, and the state-aware PS2 callback adapter. |
 
 Public declarations stay in `src/sw/include/frog/`. Nontrivial implementations
 stay in `src/sw/runtime/`; they do not allocate memory, call host services, keep
@@ -69,17 +69,17 @@ no additional source byte after reaching capacity and never blocks internally.
 `frog_ps2_try_read` first checks `PS2_STATUS.valid`, then reads `PS2_DATA`; that
 accepted data read pops one FIFO entry. The typed result retains the scan code
 and its parity/frame flags. `frog_ps2_scancode_source` has the existing console
-callback signature. It consumes a malformed entry but returns no scan code, so
-the Set-2 translator never sees corrupted data. A caller may poll again to
-continue with the next entry.
+callback signature and requires its context to point to the caller's
+`frog_console_input_t`. It consumes a malformed entry, resets that caller-owned
+Set-2 state, and returns no scan code. Therefore a dropped `F0`/`E0` prefix or
+modifier transition cannot change how a later clean entry is interpreted.
 
-`frog_console_input_poll_ps2` applies the same bounded polling contract while
-retaining access to the typed entry flags. A malformed entry is consumed, the
-caller-owned translator state is reset, and polling stops for that call. This
-prevents a dropped `F0`/`E0` byte or modifier transition from changing how later
-clean bytes are interpreted. The path remains nonblocking, allocation-free,
-and interrupt-free. Software should poll often enough not to overflow the
-eight-entry FIFO and may inspect/clear sticky diagnostics separately.
+`frog_console_input_poll_ps2` routes through that state-aware callback and the
+same bounded generic polling loop. Polling stops for the current call after a
+malformed entry and the caller may poll again for the next entry. The path
+remains nonblocking, allocation-free, and interrupt-free. Software should poll
+often enough not to overflow the eight-entry FIFO and may inspect/clear sticky
+diagnostics separately.
 
 ## Software-Image Self-Check
 

@@ -25,7 +25,9 @@ accepted valid read pops that entry. `PS2_STATUS` exposes valid, empty, full,
 four-bit count, and sticky overflow/parity/frame/aggregate error bits.
 `PS2_CONTROL` bit 0 enables receive, while bits 1 and 2 are write-one pulses
 that clear FIFO state and sticky errors. The helper preserves enable when it
-emits a clear pulse. Reserved bits read zero.
+emits a clear pulse. Software uses `FROG_MMIO_PS2_CONTROL_RD_MASK` (`0x1`) for
+readback and `FROG_MMIO_PS2_CONTROL_WR_MASK` (`0x7`) for writes, matching the
+distinct masks in `cfg/memory_map.yaml` and `rv_pkg`. Reserved bits read zero.
 
 The authoritative access, reset, field, and deferred-behavior table is
 `wiki/src/rtl/MAS/MAS_memory_subsystem.md` “Board MMIO Register Contract.”

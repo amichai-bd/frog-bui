@@ -32,8 +32,14 @@ size_t frog_console_input_poll(
     size_t capacity
 );
 
-// Poll the implemented PS/2 MMIO FIFO and reset translation state after a
-// malformed entry so later clean bytes cannot inherit a stale prefix/modifier.
+// Callback-compatible PS/2 source. Context must point to the console input
+// whose Set-2 state is reset when a malformed FIFO entry is consumed.
+bool frog_ps2_scancode_source(
+    void *context,
+    uint8_t *scancode_byte
+);
+
+// Poll through the state-aware PS/2 callback above.
 size_t frog_console_input_poll_ps2(
     frog_console_input_t *input,
     char *buffer,

@@ -126,15 +126,15 @@ module tb_ps2_keyboard_smoke;
     endtask
 
     task automatic drive_ps2_bit(input logic bit_value);
-        @(negedge clk);
+        // Deliberately avoid clk-aligned pin transitions. The 97 ns bit period
+        // walks through the 10 ns system-clock phase while keeping each PS/2
+        // phase long enough for the two-stage synchronizers.
         fpga_inputs.ps2_data = bit_value;
-        repeat (3) @(posedge clk);
-        @(negedge clk);
+        #17;
         fpga_inputs.ps2_clk = 1'b0;
-        repeat (3) @(posedge clk);
-        @(negedge clk);
+        #43;
         fpga_inputs.ps2_clk = 1'b1;
-        repeat (3) @(posedge clk);
+        #37;
     endtask
 
     task automatic drive_ps2_frame_until_stop(
@@ -213,6 +213,57 @@ module tb_ps2_keyboard_smoke;
                     "good scan code");
         expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
                     "pop empties FIFO");
+    endtask
+
+    task automatic check_empty_reads_and_invalid_start;
+        logic [31:0] held_data;
+
+        expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_0000,
+                    "accepted empty data read");
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
+                    "accepted empty read is inert");
+
+        @(negedge clk);
+        ready_Q103H = 1'b0;
+        req_Q103H = '{
+            rd_en:      1'b1,
+            wr_en:      1'b0,
+            word_idx:   MMIO_PS2_DATA_OFFSET >> 2,
+            lane_wr_en: MEM_BYTE_EN_NONE,
+            wr_word:    '0
+        };
+        repeat (2) begin
+            @(posedge clk);
+            #1;
+            if (ps2_pop !== 1'b0 || ps2_status.fifo_count !== 4'd0) begin
+                $fatal(1, "held empty read pop=%0b count=%0d",
+                       ps2_pop, ps2_status.fifo_count);
+            end
+        end
+        @(negedge clk);
+        ready_Q103H = 1'b1;
+        @(posedge clk);
+        #1;
+        held_data = rd_word_Q104H;
+        if (held_data !== 32'h0000_0000 ||
+            ps2_status.fifo_count !== 4'd0) begin
+            $fatal(1, "accepted held-empty read data=%08x count=%0d",
+                   held_data, ps2_status.fifo_count);
+        end
+        drive_idle();
+        mmio_checks += 3;
+
+        drive_ps2_bit(1'b1);
+        repeat (4) @(posedge clk);
+        if (debug_rx_valid !== 1'b0) begin
+            $fatal(1, "invalid start produced a receive event");
+        end
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0602,
+                    "invalid start records frame history only");
+        mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0005);
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
+                    "invalid-start history clears");
+        negative_checks += 2;
     endtask
 
     task automatic check_order_and_accepted_pop;
@@ -311,6 +362,27 @@ module tb_ps2_keyboard_smoke;
         expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0009,
                     "upper-byte write does not clear FIFO");
 
+        mmio_write_lanes(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0000, 4'b0001);
+        expect_read(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0000,
+                    "low-byte disable accepted");
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0009,
+                    "low-byte disable preserves queued entry");
+        mmio_write_lanes(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0001, 4'b0011);
+        expect_read(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0001,
+                    "low-halfword enable accepted");
+        mmio_write_lanes(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0003, 4'b0001);
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
+                    "low-byte clear FIFO pulse accepted");
+
+        drive_ps2_frame(8'h75, 1'b1, 1'b0);
+        mmio_write_lanes(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0005, 4'b0011);
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0009,
+                    "low-halfword clear-errors pulse accepted");
+        expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_0175,
+                    "error clear preserves entry flags");
+
+        drive_ps2_frame(8'h29, 1'b0, 1'b0);
+
         @(negedge clk);
         ready_Q103H = 1'b0;
         req_Q103H = '{
@@ -338,19 +410,35 @@ module tb_ps2_keyboard_smoke;
                    ps2_status.fifo_count);
         end
         drive_idle();
-        negative_checks += 3;
+        negative_checks += 7;
     endtask
 
     task automatic check_overflow_and_disable;
         clear_fifo_and_errors();
-        for (int entry = 0; entry < PS2_FIFO_DEPTH + 1; entry++) begin
+        for (int entry = 0; entry < PS2_FIFO_DEPTH; entry++) begin
             drive_ps2_frame(8'h10 + entry[7:0], 1'b0, 1'b0);
+            expect_read(
+                MMIO_PS2_STATUS_OFFSET,
+                32'h0000_0001 | ((entry + 1) << 3) |
+                    ((entry + 1 == PS2_FIFO_DEPTH) ? 32'h0000_0004 : 32'h0),
+                "FIFO fill count"
+            );
         end
+        drive_ps2_frame(8'h18, 1'b0, 1'b0);
         expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_04c5,
                     "full FIFO overflow");
         for (int entry = 0; entry < PS2_FIFO_DEPTH; entry++) begin
             expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_0010 + entry,
                         "overflow preserves retained order");
+            expect_read(
+                MMIO_PS2_STATUS_OFFSET,
+                32'h0000_0480 |
+                    ((PS2_FIFO_DEPTH - entry - 1) == 0 ?
+                        32'h0000_0002 :
+                        (32'h0000_0001 |
+                         ((PS2_FIFO_DEPTH - entry - 1) << 3))),
+                "FIFO drain count"
+            );
         end
         expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0482,
                     "overflow drops ninth entry");
@@ -366,6 +454,73 @@ module tb_ps2_keyboard_smoke;
         expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
                     "disabled frame ignored");
         negative_checks++;
+    endtask
+
+    task automatic check_disable_preserves_fifo_and_history;
+        clear_fifo_and_errors();
+        drive_ps2_frame(8'h75, 1'b1, 1'b0);
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0509,
+                    "disable-preservation setup");
+        mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0000);
+        expect_read(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0000,
+                    "disable-preservation control");
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0509,
+                    "disable preserves FIFO and sticky history");
+        expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_0175,
+                    "disabled receiver retains queued entry");
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0502,
+                    "disabled pop retains sticky history");
+        mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0005);
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
+                    "disable-preservation cleanup");
+        negative_checks++;
+    endtask
+
+    task automatic check_simultaneous_clear_priorities;
+        clear_fifo_and_errors();
+        fork
+            drive_ps2_frame(8'h31, 1'b0, 1'b0);
+            begin
+                @(posedge debug_rx_valid);
+                @(negedge clk);
+                req_Q103H = '{
+                    rd_en:      1'b0,
+                    wr_en:      1'b1,
+                    word_idx:   MMIO_PS2_CONTROL_OFFSET >> 2,
+                    lane_wr_en: MEM_BYTE_EN_WORD,
+                    wr_word:    32'h0000_0003
+                };
+                @(posedge clk);
+                #1;
+                drive_idle();
+            end
+        join
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
+                    "clear FIFO dominates same-edge receive");
+
+        fork
+            drive_ps2_frame(8'h75, 1'b1, 1'b0);
+            begin
+                @(posedge debug_rx_valid);
+                @(negedge clk);
+                req_Q103H = '{
+                    rd_en:      1'b0,
+                    wr_en:      1'b1,
+                    word_idx:   MMIO_PS2_CONTROL_OFFSET >> 2,
+                    lane_wr_en: MEM_BYTE_EN_WORD,
+                    wr_word:    32'h0000_0005
+                };
+                @(posedge clk);
+                #1;
+                drive_idle();
+            end
+        join
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0509,
+                    "same-edge new error survives clear-errors");
+        expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_0175,
+                    "same-edge error entry retained");
+        clear_fifo_and_errors();
+        negative_checks += 2;
     endtask
 
     task automatic check_full_pop_and_receive;
@@ -491,13 +646,16 @@ module tb_ps2_keyboard_smoke;
                     "control reserved-bit mask");
         clear_fifo_and_errors();
 
+        check_empty_reads_and_invalid_start();
         check_good_frame_and_pop();
         check_order_and_accepted_pop();
         check_error_entries();
         check_independent_clears();
         check_read_only_and_clear_hold();
         check_overflow_and_disable();
+        check_disable_preserves_fifo_and_history();
         check_full_pop_and_receive();
+        check_simultaneous_clear_priorities();
         check_held_control_and_disable_boundary();
 
         $display("PS2 TB summary: frame_checks=%0d mmio_checks=%0d negative_checks=%0d",

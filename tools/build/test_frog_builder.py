@@ -268,15 +268,19 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(ps2[0]["builder_action"], "-ps2_smoke")
         self.assertEqual(ps2[0]["selector"], "ps2-keyboard-smoke")
 
+    @mock.patch.object(frog_builder, "_attach_sim_log")
     @mock.patch.object(frog_builder.shutil, "which", side_effect=lambda name: name)
     @mock.patch.object(frog_builder, "_run_command")
-    def test_ps2_smoke_compiles_complete_source_list(self, run_command, _which):
+    def test_ps2_smoke_compiles_complete_source_list(
+        self, run_command, _which, attach_sim_log
+    ):
         run_command.return_value = {
             "ok": True, "returncode": 0, "timeout": False,
             "output": "PS2 TB summary: frame_checks=1\nRESULT: PASS\n",
         }
         report = frog_builder.run_ps2_smoke()
         self.assertTrue(report["ok"])
+        attach_sim_log.assert_called_once()
         compile_command = run_command.call_args_list[1].args[0]
         self.assertEqual(run_command.call_args_list[2].kwargs["timeout"], 120)
 
@@ -305,12 +309,62 @@ class RegressionRunnerTests(unittest.TestCase):
             "FROG_MMIO_PS2_STATUS_VALID_MASK",
             "FROG_MMIO_PS2_DATA_PARITY_MASK",
             "FROG_MMIO_PS2_CONTROL_CLEAR_FIFO_MASK",
-            "frog_ps2_scancode_source",
+            "FROG_MMIO_PS2_CONTROL_RD_MASK",
+            "FROG_MMIO_PS2_CONTROL_WR_MASK",
         ):
             self.assertIn(marker, ps2_header)
         self.assertIn("frog_console_input_poll_ps2", console_header)
+        self.assertIn("frog_ps2_scancode_source", console_header)
         self.assertIn("frog_ps2_try_read", console_source)
         self.assertIn("frog_keyboard_init", console_source)
+
+    def test_ps2_control_masks_align_across_config_rtl_and_software(self):
+        yaml_text = (frog_builder.REPO_ROOT / "cfg" / "memory_map.yaml").read_text(
+            encoding="utf-8"
+        )
+        rtl_text = (
+            frog_builder.REPO_ROOT / "src" / "rtl" / "rv_cpu" / "rv_pkg.sv"
+        ).read_text(encoding="utf-8")
+        sw_text = (
+            frog_builder.REPO_ROOT
+            / "src" / "sw" / "include" / "frog" / "memory_map.h"
+        ).read_text(encoding="utf-8")
+
+        yaml_read = re.search(
+            r"read_masks:\s+.*?ps2_control:\s*(0x[0-9a-fA-F]+)",
+            yaml_text,
+            re.DOTALL,
+        )
+        yaml_write = re.search(
+            r"write_masks:\s+.*?ps2_control:\s*(0x[0-9a-fA-F]+)",
+            yaml_text,
+            re.DOTALL,
+        )
+        rtl_read = re.search(
+            r"MMIO_PS2_CONTROL_RD_MASK\s*=\s*32'h([0-9a-fA-F_]+)", rtl_text
+        )
+        rtl_write = re.search(
+            r"MMIO_PS2_CONTROL_WR_MASK\s*=\s*32'h([0-9a-fA-F_]+)", rtl_text
+        )
+        sw_read = re.search(
+            r"FROG_MMIO_PS2_CONTROL_RD_MASK\s+(0x[0-9a-fA-F]+)u", sw_text
+        )
+        sw_write = re.search(
+            r"FROG_MMIO_PS2_CONTROL_WR_MASK\s+(0x[0-9a-fA-F]+)u", sw_text
+        )
+
+        for match in (yaml_read, yaml_write, rtl_read, rtl_write, sw_read, sw_write):
+            self.assertIsNotNone(match)
+        self.assertEqual(
+            {int(yaml_read.group(1), 16), int(rtl_read.group(1).replace("_", ""), 16),
+             int(sw_read.group(1), 16)},
+            {0x1},
+        )
+        self.assertEqual(
+            {int(yaml_write.group(1), 16), int(rtl_write.group(1).replace("_", ""), 16),
+             int(sw_write.group(1), 16)},
+            {0x7},
+        )
 
     def test_vga_smoke_dry_run_is_planned_not_executed(self):
         report = frog_builder.run_vga_smoke(dry_run=True)

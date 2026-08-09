@@ -97,6 +97,7 @@ package rv_pkg;
     parameter int          MMIO_PS2_STATUS_PARITY_ERROR_BIT = 8;
     parameter int          MMIO_PS2_STATUS_FRAME_ERROR_BIT = 9;
     parameter int          MMIO_PS2_STATUS_ERROR_BIT = 10;
+    parameter logic [31:0] MMIO_PS2_CONTROL_RD_MASK = 32'h0000_0001;
     parameter logic [31:0] MMIO_PS2_CONTROL_WR_MASK = 32'h0000_0007;
     parameter int          MMIO_PS2_CONTROL_ENABLE_BIT = 0;
     parameter int          MMIO_PS2_CONTROL_CLEAR_FIFO_BIT = 1;

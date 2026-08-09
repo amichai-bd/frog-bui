@@ -58,33 +58,39 @@ size_t frog_console_input_poll(
     return count;
 }
 
+bool frog_ps2_scancode_source(
+    void *context,
+    uint8_t *scancode_byte
+)
+{
+    frog_console_input_t *input = (frog_console_input_t *)context;
+    frog_ps2_entry_t entry;
+
+    if (input == NULL || scancode_byte == NULL ||
+        !frog_ps2_try_read(&entry)) {
+        return false;
+    }
+    if (entry.parity_error || entry.frame_error) {
+        // The dropped byte may have been an F0/E0 prefix or modifier edge.
+        frog_keyboard_init(&input->keyboard);
+        return false;
+    }
+
+    *scancode_byte = entry.scan_code;
+    return true;
+}
+
 size_t frog_console_input_poll_ps2(
     frog_console_input_t *input,
     char *buffer,
     size_t capacity
 )
 {
-    size_t count = 0u;
-    frog_ps2_entry_t entry;
-
-    if (input == NULL || buffer == NULL) {
-        return 0u;
-    }
-
-    while (count < capacity && frog_ps2_try_read(&entry)) {
-        if (entry.parity_error || entry.frame_error) {
-            // A dropped byte can be an F0/E0 prefix or modifier transition.
-            // Reset translator state before consuming later clean bytes.
-            frog_keyboard_init(&input->keyboard);
-            break;
-        }
-        if (frog_console_input_feed_scancode(
-                input,
-                entry.scan_code,
-                &buffer[count]
-            )) {
-            ++count;
-        }
-    }
-    return count;
+    return frog_console_input_poll(
+        input,
+        frog_ps2_scancode_source,
+        input,
+        buffer,
+        capacity
+    );
 }
