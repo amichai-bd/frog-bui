@@ -1,5 +1,6 @@
 """Focused tests for the FROG builder regression runner."""
 
+import io
 import json
 import os
 import re
@@ -238,6 +239,26 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(report["simulator"], "not-run")
         self.assertIn("simulation did not run", report["reason"])
 
+    @mock.patch.object(frog_builder, "run_ps2_smoke")
+    def test_ps2_smoke_help_does_not_run_simulation(self, run_ps2_smoke):
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as output:
+            result = frog_builder.main(["-ps2_smoke", "-h"])
+
+        self.assertEqual(result, 0)
+        self.assertIn("usage: frog-build", output.getvalue())
+        run_ps2_smoke.assert_not_called()
+
+    @mock.patch.object(frog_builder, "run_ps2_smoke")
+    def test_ps2_smoke_rejects_unknown_flags(self, run_ps2_smoke):
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as output:
+            result = frog_builder.main(
+                ["-ps2_smoke", "-dry_run", "--definitely-invalid"]
+            )
+
+        self.assertEqual(result, 2)
+        self.assertIn("unrecognized arguments", output.getvalue())
+        run_ps2_smoke.assert_not_called()
+
     def test_ps2_smoke_is_registered_for_regression(self):
         manifest = frog_builder._load_regression_manifest()
         tests = frog_builder._regression_tests_for_level(manifest, "level0")
@@ -257,6 +278,7 @@ class RegressionRunnerTests(unittest.TestCase):
         report = frog_builder.run_ps2_smoke()
         self.assertTrue(report["ok"])
         compile_command = run_command.call_args_list[1].args[0]
+        self.assertEqual(run_command.call_args_list[2].kwargs["timeout"], 120)
 
         for source in (
             "rv_pkg.sv", "ps2_keyboard_rx.sv", "ps2_keyboard.sv",
@@ -266,7 +288,7 @@ class RegressionRunnerTests(unittest.TestCase):
                 any(str(item).endswith(source) for item in compile_command), source
             )
 
-    def test_ps2_software_adapter_uses_committed_masks_and_console_callback(self):
+    def test_ps2_software_adapter_uses_committed_masks_and_typed_polling(self):
         ps2_header = (
             frog_builder.REPO_ROOT / "src" / "sw" / "include" / "frog" / "ps2.h"
         ).read_text(encoding="utf-8")
@@ -287,7 +309,8 @@ class RegressionRunnerTests(unittest.TestCase):
         ):
             self.assertIn(marker, ps2_header)
         self.assertIn("frog_console_input_poll_ps2", console_header)
-        self.assertIn("frog_ps2_scancode_source", console_source)
+        self.assertIn("frog_ps2_try_read", console_source)
+        self.assertIn("frog_keyboard_init", console_source)
 
     def test_vga_smoke_dry_run_is_planned_not_executed(self):
         report = frog_builder.run_vga_smoke(dry_run=True)

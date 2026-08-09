@@ -196,10 +196,10 @@ FIFO through `rv_mmio`. Builder `-ps2_smoke` checks:
 | Case | Accepted behavior |
 | --- | --- |
 | Good frame | Start, eight LSB-first data bits, odd parity, and stop publish one ordered entry. |
-| Accepted read | `PS2_DATA` returns the oldest entry and pops once only when `ready_Q103H` advances; held reads do not pop. |
+| Accepted read | `PS2_DATA` returns the oldest entry and pops once only when `ready_Q103H` advances; held reads do not pop. A simultaneous full-FIFO pop/receive keeps eight ordered entries and places the new event at the tail. |
 | Error frames | Bad parity and bad stop are retained per entry and set the matching sticky plus aggregate status bits. |
-| FIFO policy | Eight entries preserve order; the ninth is dropped, existing data stays intact, and sticky overflow asserts. |
-| Control/read-only | Clear-FIFO and clear-errors are accepted write-one pulses; disabling blocks new frames; data/status and unsupported control-byte writes are ignored, and reserved bits stay zero. |
+| FIFO policy | Eight entries preserve order through complete drain; the ninth is absent, existing data stays intact, and sticky overflow asserts. |
+| Control/read-only | Clear-FIFO and clear-errors preserve the state owned by the other control; held enable/clear writes have no effect before acceptance; a frame completing with disable is retained while a partial frame is abandoned. Data/status and unsupported control-byte writes are ignored, and reserved bits stay zero. |
 
 The descriptor is `src/dv/ps2_keyboard/ps2-keyboard-smoke.dv.json`, and the
 stable level0 label is `ps2-keyboard-smoke`. Hosted `-dry_run` reports planned,

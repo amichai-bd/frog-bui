@@ -64,11 +64,27 @@ size_t frog_console_input_poll_ps2(
     size_t capacity
 )
 {
-    return frog_console_input_poll(
-        input,
-        frog_ps2_scancode_source,
-        NULL,
-        buffer,
-        capacity
-    );
+    size_t count = 0u;
+    frog_ps2_entry_t entry;
+
+    if (input == NULL || buffer == NULL) {
+        return 0u;
+    }
+
+    while (count < capacity && frog_ps2_try_read(&entry)) {
+        if (entry.parity_error || entry.frame_error) {
+            // A dropped byte can be an F0/E0 prefix or modifier transition.
+            // Reset translator state before consuming later clean bytes.
+            frog_keyboard_init(&input->keyboard);
+            break;
+        }
+        if (frog_console_input_feed_scancode(
+                input,
+                entry.scan_code,
+                &buffer[count]
+            )) {
+            ++count;
+        }
+    }
+    return count;
 }

@@ -299,13 +299,34 @@ static bool test_ps2_adapter_behavior(void)
     CHECK(entry.scan_code == 0x1cu);
     CHECK(!entry.parity_error && !entry.frame_error);
 
+    /* This flat host MMIO fixture has no pop side effects, so each independent
+     * transport case explicitly supplies a fresh entry. RTL DV owns pop/W1P. */
+    mmio_words[FROG_MMIO_PS2_STATUS_OFFSET / sizeof(uint32_t)] =
+        FROG_MMIO_PS2_STATUS_VALID_MASK |
+        (1u << FROG_MMIO_PS2_STATUS_COUNT_SHIFT);
+    mmio_words[FROG_MMIO_PS2_DATA_OFFSET / sizeof(uint32_t)] = 0x1cu;
     frog_console_input_init(&console);
     CHECK(frog_console_input_poll_ps2(&console, &output, 1u) == 1u);
     CHECK(output == 'a');
 
+    CHECK(!frog_console_input_feed_scancode(&console, 0xf0u, &output));
+    CHECK(console.keyboard.break_pending);
     mmio_words[FROG_MMIO_PS2_DATA_OFFSET / sizeof(uint32_t)] =
         0x32u | FROG_MMIO_PS2_DATA_PARITY_MASK;
-    CHECK(!frog_ps2_scancode_source(NULL, (uint8_t *)&output));
+    CHECK(frog_console_input_poll_ps2(&console, &output, 1u) == 0u);
+    CHECK(!console.keyboard.break_pending);
+    CHECK(!console.keyboard.extended_pending);
+
+    CHECK(!frog_console_input_feed_scancode(&console, 0x12u, &output));
+    CHECK(console.keyboard.left_shift);
+    CHECK(!frog_console_input_feed_scancode(&console, 0xf0u, &output));
+    mmio_words[FROG_MMIO_PS2_DATA_OFFSET / sizeof(uint32_t)] =
+        0x12u | FROG_MMIO_PS2_DATA_FRAME_MASK;
+    CHECK(frog_console_input_poll_ps2(&console, &output, 1u) == 0u);
+    CHECK(!console.keyboard.left_shift && !console.keyboard.break_pending);
+    mmio_words[FROG_MMIO_PS2_DATA_OFFSET / sizeof(uint32_t)] = 0x1cu;
+    CHECK(frog_console_input_poll_ps2(&console, &output, 1u) == 1u);
+    CHECK(output == 'a');
 
     frog_ps2_set_enabled(true);
     CHECK(mmio_words[FROG_MMIO_PS2_CONTROL_OFFSET / sizeof(uint32_t)] ==

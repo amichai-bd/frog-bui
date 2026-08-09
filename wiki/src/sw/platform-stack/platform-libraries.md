@@ -73,10 +73,13 @@ callback signature. It consumes a malformed entry but returns no scan code, so
 the Set-2 translator never sees corrupted data. A caller may poll again to
 continue with the next entry.
 
-`frog_console_input_poll_ps2` binds that source to the existing bounded console
-poller. It remains nonblocking, allocation-free, interrupt-free, and
-caller-owned. Software should poll often enough not to overflow the eight-entry
-FIFO and may inspect/clear sticky overflow/parity/frame status separately.
+`frog_console_input_poll_ps2` applies the same bounded polling contract while
+retaining access to the typed entry flags. A malformed entry is consumed, the
+caller-owned translator state is reset, and polling stops for that call. This
+prevents a dropped `F0`/`E0` byte or modifier transition from changing how later
+clean bytes are interpreted. The path remains nonblocking, allocation-free,
+and interrupt-free. Software should poll often enough not to overflow the
+eight-entry FIFO and may inspect/clear sticky diagnostics separately.
 
 ## Software-Image Self-Check
 

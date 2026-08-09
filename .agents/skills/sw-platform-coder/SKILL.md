@@ -65,8 +65,9 @@ Read before editing covered paths:
     every runtime source explicitly.
 12. PS2 software uses the Issue #27 valid/count/error masks and pop-on-read data
     contract. Keep raw entry flags observable, feed only clean scan codes into
-    the existing callback-driven translator, preserve nonblocking polling, and
-    use write-one clear helpers that retain the persistent enable bit.
+    the existing callback-driven translator, reset caller-owned translation
+    state after malformed entries, preserve nonblocking polling, and use
+    write-one clear helpers that retain the persistent enable bit.
 13. Keep the Issue #26 selector set stable: `c-smoke`, `mmio-basic`,
     `vga-pixel-smoke`, `console-demo`, and `fpga-demo`. Every manifest lists
     exact sources and emits IMEM, DMEM, VGA text, and VGA font artifacts from

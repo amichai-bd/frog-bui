@@ -13,10 +13,10 @@
   ],
   "proves": [
     "Synchronized falling-edge decode accepts an 11-bit Set-2 frame with odd parity",
-    "Eight FIFO entries preserve order and PS2_DATA pops exactly once on an accepted read",
+    "Eight FIFO entries preserve order, PS2_DATA pops exactly once on an accepted read, and simultaneous pop/receive keeps the correct count and tail",
     "Per-entry parity/frame flags and aggregate sticky status remain software visible",
-    "Control clear pulses, disable behavior, partial writes, read-only registers, and reserved bits follow the MMIO contract",
-    "A ninth entry is dropped when full and sets sticky overflow without corrupting queued data"
+    "Independent control clears, held enable writes, completion-boundary disable, partial writes, read-only registers, and reserved bits follow the MMIO contract",
+    "A ninth entry is dropped when full, all eight retained entries remain ordered, and sticky overflow asserts"
   ],
   "execution": {
     "command": "python tools/build/frog_builder.py -ps2_smoke",

@@ -403,6 +403,9 @@ CONFIG_REQUIREMENTS = {
         "address_width:",
         "regions:",
         "registers:",
+        "ps2_control: rw_w1p",
+        "ps2_control: 0x00000001",
+        "access: w1p",
         "consumer_rule:",
     ],
 }
@@ -1838,7 +1841,7 @@ def run_ps2_smoke(dry_run: bool = False) -> dict:
     sim_ok = True
     sim_output = ""
     for index, command in enumerate(commands):
-        timeout = 180 if index == 2 else 60
+        timeout = 120 if index == 2 else 60
         result = _run_command(command, REPO_ROOT, timeout=timeout)
         report["commands"].append(result)
         sim_output += result.get("output", "")
@@ -2379,7 +2382,7 @@ def run_regression(level: str, label: Optional[str] = None,
 
 
 def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
-    """Validate CPU and UART TB structures; optionally compile with ModelSim."""
+    """Validate CPU, UART, and PS2 TB structures; optionally compile them."""
     tb_root = REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb"
     smoke_tb = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke" / "rv32i" / "tb_rv32i_smoke.sv"
     tb_if_path = tb_root / "rv_cpu_tb_if.sv"
@@ -2545,7 +2548,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         report["ok"] = True
         report["simulator"] = "modelsim"
         report["result"] = "pass"
-        report["reason"] = "structured CPU and UART TBs compiled with ModelSim"
+        report["reason"] = "structured CPU, UART, and PS2 TBs compiled with ModelSim"
     report["workdir"] = _repo_relative(work_root)
     _attach_sim_log(report, "dv_compile")
     return report
@@ -2948,7 +2951,7 @@ def _usage() -> str:
         "  -host_check      run host dependency report\n"
         "  -config_qa       validate builder-owned config seeds\n"
         "  -rtl_compile     run bootstrap RTL package/macro static checks\n"
-        "  -dv_compile      validate structured CPU TB; add -simulator to compile\n"
+        "  -dv_compile      validate CPU/UART/PS2 TBs; add -simulator to compile\n"
         "  -rv32i_smoke     run directed RV32I arith/branch/jump/load-store smoke\n"
         "  -mmio_smoke      run directed MMIO register smoke with ModelSim/Questa\n"
         "  -ps2_smoke       run PS/2 frame, FIFO, MMIO, and error smoke\n"
@@ -3032,6 +3035,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0 if report["ok"] else 1
 
     if action in ("-ps2_smoke", "--ps2-smoke"):
+        if any(flag in rest for flag in ("-h", "--help")):
+            sys.stdout.write(_usage())
+            return 0
+        allowed_flags = {"-json", "--json", "-dry_run", "--dry-run"}
+        unknown_flags = [flag for flag in rest if flag not in allowed_flags]
+        if unknown_flags:
+            sys.stderr.write(
+                f"frog-build: unrecognized arguments for {action}: "
+                f"{' '.join(unknown_flags)}\n"
+            )
+            return 2
         as_json = "-json" in rest or "--json" in rest
         dry_run = "-dry_run" in rest or "--dry-run" in rest
         report = run_ps2_smoke(dry_run=dry_run)

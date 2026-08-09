@@ -125,8 +125,12 @@ module rv_mmio
                 MMIO_HEX5_OFFSET:           next_mmio_regs.hex[5] = merged_word_Q103H & MMIO_HEX_WR_MASK;
                 MMIO_LEDR_OFFSET:           next_mmio_regs.ledr = merged_word_Q103H & MMIO_LEDR_WR_MASK;
                 MMIO_VGA_TEXT_COLOR_OFFSET: next_mmio_regs.vga_text_color = merged_word_Q103H & MMIO_VGA_TEXT_COLOR_WR_MASK;
-                MMIO_PS2_CONTROL_OFFSET:    next_mmio_regs.ps2_enable =
-                    merged_word_Q103H[MMIO_PS2_CONTROL_ENABLE_BIT];
+                MMIO_PS2_CONTROL_OFFSET: begin
+                    if (ps2_control_write_accepted) begin
+                        next_mmio_regs.ps2_enable =
+                            merged_word_Q103H[MMIO_PS2_CONTROL_ENABLE_BIT];
+                    end
+                end
                 default:                    next_mmio_regs = mmio_regs;
             endcase
         end

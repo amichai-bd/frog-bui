@@ -79,8 +79,10 @@ Read before editing covered paths:
     Register it under the stable `vga-display-smoke` level0 label.
 16. PS2 verification drives serialized start/data/parity/stop frames across the
     synchronized pin boundary and observes the FIFO through MMIO. Check good
-    ordering/pop, held requests, malformed entries, clear/disable, and overflow
-    through builder `-ps2_smoke` and stable level0 label `ps2-keyboard-smoke`.
+    ordering/pop, simultaneous full-FIFO pop/receive, held requests, malformed
+    entries, independent clears, disable boundaries, and complete overflow
+    draining through builder `-ps2_smoke` and stable level0 label
+    `ps2-keyboard-smoke`.
 
 ## Conflict Handling
 

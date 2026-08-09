@@ -210,7 +210,7 @@ untouched lanes and then apply the field mask. Reset is synchronous active-high.
 | `0x48` | `VGA_STATUS` | RO | `0` | Bit 0 visible, bit 1 horizontal blank, bit 2 vertical blank; pixel-domain state is synchronized before read, and writes are ignored. |
 | `0x4c` | `PS2_DATA` | RO, pop-on-read | `0` | Bits `[7:0]` scan code, bit 8 parity error, bit 9 frame error. An accepted valid read returns/pops the oldest entry; an empty read returns zero. Writes are ignored. |
 | `0x50` | `PS2_STATUS` | RO | `0x00000002` | Bit 0 valid, bit 1 empty, bit 2 full, bits `[6:3]` FIFO count, bit 7 overflow seen, bit 8 parity error seen, bit 9 frame error seen, bit 10 aggregate error. Writes are ignored. |
-| `0x54` | `PS2_CONTROL` | RW/W1P | `0` | Bit 0 persistent enable; bit 1 write-one clear FIFO; bit 2 write-one clear sticky errors. Pulse bits read zero and act only on an accepted request. |
+| `0x54` | `PS2_CONTROL` | RW/W1P | `0` | Bit 0 persistent enable; bit 1 write-one clear FIFO; bit 2 write-one clear sticky errors. All fields act only on an accepted request; pulse bits read zero. |
 
 Offsets `0x00`-`0x14` remain reserved for the CPU-visible UART/debug register
 binding in issue #23; issue #22 implements the packet/control subsystem and
@@ -221,9 +221,11 @@ unmapped offsets read zero and ignore writes.
 
 `rv_memory_subsystem` connects `t_fpga_inputs.ps2_clk`/`ps2_data` to
 `ps2_keyboard`. The wrapper returns typed FIFO status to `rv_mmio`; `rv_mmio`
-returns accepted-read pop and write-one clear pulses. This keeps asynchronous
-sampling and FIFO state outside the address decoder while preserving the same
-Q103H/Q104H MMIO response timing used by the other registers.
+returns accepted-read pop and accepted-write enable/clear controls. This keeps
+asynchronous sampling and FIFO state outside the address decoder while
+preserving the same Q103H/Q104H MMIO response timing used by the other
+registers. `cfg/memory_map.yaml` records bit 0 as persistent RW, bits 1-2 as
+W1P/read-zero, read mask `0x1`, and write mask `0x7`.
 
 The eight-entry FIFO retains complete frames, including per-entry parity/stop
 flags. A full FIFO drops the newest event and sets sticky overflow. Disabling

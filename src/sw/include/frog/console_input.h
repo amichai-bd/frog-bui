@@ -32,7 +32,8 @@ size_t frog_console_input_poll(
     size_t capacity
 );
 
-// Poll the implemented PS/2 MMIO FIFO through its nonblocking source adapter.
+// Poll the implemented PS/2 MMIO FIFO and reset translation state after a
+// malformed entry so later clean bytes cannot inherit a stale prefix/modifier.
 size_t frog_console_input_poll_ps2(
     frog_console_input_t *input,
     char *buffer,

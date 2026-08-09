@@ -108,7 +108,9 @@ Read before editing covered paths:
 22. PS2 input uses two-flop pin synchronizers and falling-edge frame sampling.
     Keep `t_ps2_fifo_entry`, typed MMIO status/pulses, the eight-entry FIFO,
     pop-on-accepted-read behavior, and software-visible masks aligned with
-    `MAS_ps2.md`; held MMIO requests must not repeat pop or clear side effects.
+    `MAS_ps2.md`. Held MMIO requests have no control side effects, simultaneous
+    pop/receive keeps the FIFO count stable, and a completed event survives a
+    same-boundary disable.
 
 ## Conflict Handling
 

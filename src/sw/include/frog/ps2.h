@@ -88,9 +88,9 @@ static inline bool frog_ps2_try_read(frog_ps2_entry_t *entry)
     return true;
 }
 
-// Callback-compatible source for frog_console_input_poll. A corrupt entry is
-// consumed and reported as no character so callers can retry without feeding
-// malformed data into the Set-2 translator.
+// Low-level callback-compatible source. A corrupt entry is consumed and
+// reported as no scan code, but this adapter cannot reset a stateful Set-2
+// translator. Console users should call frog_console_input_poll_ps2 instead.
 static inline bool frog_ps2_scancode_source(
     void *context,
     uint8_t *scan_code

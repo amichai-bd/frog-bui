@@ -78,8 +78,8 @@ The register encoding is owned jointly with
   overflow seen, bit 8 parity error seen, bit 9 frame error seen, and bit 10
   aggregate error seen.
 - `PS2_CONTROL` bit 0 persistent enable, bit 1 write-one clear-FIFO pulse, and
-  bit 2 write-one clear-errors pulse. Pulse side effects occur only when the
-  Q103H request advances.
+  bit 2 write-one clear-errors pulse. Persistent and pulse side effects occur
+  only when the Q103H request advances.
 
 ## Assertions
 
@@ -102,9 +102,9 @@ consume those definitions instead of declaring local software-visible values.
 ## DV Hooks
 
 `src/dv/ps2_keyboard/tb/tb_ps2_keyboard_smoke.sv` drives serialized frames and
-checks good-frame decode, FIFO order, accepted-read pop, held requests,
-parity/stop errors, clear pulses, read-only writes, disable behavior, and
-overflow. Run it with:
+checks good-frame decode, complete FIFO order, accepted-read pop, held requests,
+simultaneous full-FIFO pop/receive, parity/stop errors, independent clear
+pulses, read-only writes, disable boundaries, and overflow. Run it with:
 
 ```text
 python tools/build/frog_builder.py -ps2_smoke

@@ -78,7 +78,11 @@ registers:
       vga_status: ro
       ps2_data: ro_pop_on_read
       ps2_status: ro
-      ps2_control: rw
+      ps2_control: rw_w1p
+    read_masks:
+      ps2_data: 0x000003ff
+      ps2_status: 0x000007ff
+      ps2_control: 0x00000001
     write_masks:
       hex0_hex5: 0x000000ff
       ledr: 0x000003ff
@@ -105,9 +109,18 @@ registers:
         frame_error_seen: 9
         error_seen: 10
       control_fields:
-        enable: 0
-        clear_fifo: 1
-        clear_errors: 2
+        enable:
+          bit: 0
+          access: rw
+          readback: persistent
+        clear_fifo:
+          bit: 1
+          access: w1p
+          readback: zero
+        clear_errors:
+          bit: 2
+          access: w1p
+          readback: zero
   vga:
     text_base_region: vga_text
     font_base_region: vga_font

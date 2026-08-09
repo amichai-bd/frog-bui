@@ -60,7 +60,8 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     CI. DV/SW contract reports must not be described as CPU or FPGA execution.
 13. Keep `-ps2_smoke`, its serialized-frame descriptor/testbench, the stable
     `ps2-keyboard-smoke` level0 entry, 120-second timeout, and PS2 summary/PASS
-    markers aligned. Hosted dry-run is planned contract evidence only.
+    markers aligned. Help must not execute simulation, unknown flags are usage
+    errors, and hosted dry-run is planned contract evidence only.
 
 ## CI Expectations
 

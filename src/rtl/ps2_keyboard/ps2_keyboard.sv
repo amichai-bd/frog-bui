@@ -56,7 +56,9 @@ module ps2_keyboard
     logic       overflow_event;
 
     assign pop_accepted = pop_entry && (fifo_count != 4'd0);
-    assign push_requested = rx_scan_code_valid && enable;
+    // The receiver already qualifies frame assembly with enable. Preserve a
+    // completed event even when software disables reception on that boundary.
+    assign push_requested = rx_scan_code_valid;
     assign push_accepted = push_requested &&
                            ((fifo_count < PS2_FIFO_DEPTH) || pop_accepted);
 
@@ -112,9 +114,8 @@ module ps2_keyboard
                 };
                 next_write_ptr = (write_ptr == PS2_FIFO_DEPTH - 1) ?
                                  '0 : write_ptr + 1'b1;
-                if (!pop_accepted) begin
-                    next_fifo_count = fifo_count + 1'b1;
-                end
+                next_fifo_count = pop_accepted ?
+                                  fifo_count : fifo_count + 1'b1;
             end else if (push_requested) begin
                 overflow_event = 1'b1;
             end
