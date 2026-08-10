@@ -71,20 +71,27 @@ and observe the DUT.
 ```mermaid
 flowchart TD
     TEST["Test<br/>(e.g. Smoke Test)"]
-    DRIVER["Driver"]
-    BFM["BFM"]
-    DUT["DUT<br/>(e.g. rv_cpu)"]
-    MONITOR["Monitor<br/>(passive)"]
-    TRACKER["Retirement Tracker<br/>Keeps only committed instructions"]
-    SCOREBOARD["Scoreboard<br/>Compares actual and expected behavior"]
-    RESULT["PASS / FAIL<br/>reported by the Environment"]
-    MODEL["Reference Model<br/>Predicts expected architectural behavior"]
 
-    subgraph OWNERSHIP["Ownership"]
-        direction TD
-        ENV["Testbench Environment<br/>owns and coordinates the testbench"]
-        AGENT["Agent<br/>groups Driver, BFM, and Monitor"]
-        ENV --> AGENT
+    subgraph RUNTIME[" "]
+        direction LR
+
+        subgraph ENV["Testbench Environment"]
+            direction TD
+
+            subgraph AGENT["Agent"]
+                direction TD
+                DRIVER["Driver"]
+                BFM["BFM"]
+                MONITOR["Monitor<br/>(passive)"]
+            end
+
+            TRACKER["Retirement Tracker<br/>Keeps only committed instructions"]
+            MODEL["Reference Model<br/>Predicts expected architectural behavior"]
+            SCOREBOARD["Scoreboard<br/>Compares actual and expected behavior"]
+            RESULT["PASS / FAIL<br/>reported by the Environment"]
+        end
+
+        DUT["DUT<br/>(e.g. rv_cpu)"]
     end
 
     TEST --> DRIVER
@@ -97,7 +104,7 @@ flowchart TD
     MODEL -->|expected behavior| SCOREBOARD
     SCOREBOARD --> RESULT
 
-    OWNERSHIP ~~~ TEST
+    style RUNTIME fill:none,stroke:none
 ```
 
 A committed instruction is an instruction that actually completed and became
