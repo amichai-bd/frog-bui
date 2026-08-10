@@ -69,23 +69,26 @@ complete testbench, while the agent groups the components that directly drive
 and observe the DUT.
 
 ```mermaid
-flowchart TD
-    TEST["Test<br/>(e.g. Smoke Test)"]
+block-beta
+    columns 1
 
-    subgraph ENV["Testbench Environment"]
-        direction TD
+    block:ENV
+        columns 2
+        ENV_LABEL["Testbench Environment"]:2
+        TEST["Test<br/>(e.g. Smoke Test)"]:2
 
-        subgraph AGENT["Agent"]
-            direction TD
+        block:AGENT
+            columns 1
+            AGENT_LABEL["Agent"]
             DRIVER["Driver"]
             BFM["BFM"]
             MONITOR["Monitor<br/>(passive)"]
         end
 
         DUT["DUT<br/>(e.g. rv_cpu)"]
-        TRACKER["Retirement Tracker<br/>Keeps only committed instructions"]
+        TRACKER["Retirement Tracker<br/>Keeps only committed instructions"]:2
+        SCOREBOARD["Scoreboard<br/>Compares actual and expected behavior"]:2
         MODEL["Reference Model<br/>Predicts expected architectural behavior"]
-        SCOREBOARD["Scoreboard<br/>Compares actual and expected behavior"]
         RESULT["PASS / FAIL<br/>reported by the Environment"]
     end
 
@@ -94,10 +97,13 @@ flowchart TD
     BFM --> DUT
     DUT --> MONITOR
     MONITOR --> TRACKER
-    TRACKER -->|committed instructions| SCOREBOARD
+    TRACKER -- "committed instructions" --> SCOREBOARD
     SCOREBOARD --> MODEL
-    MODEL -->|expected behavior| SCOREBOARD
+    MODEL -- "expected behavior" --> SCOREBOARD
     SCOREBOARD --> RESULT
+
+    style ENV_LABEL fill:none,stroke:none
+    style AGENT_LABEL fill:none,stroke:none
 ```
 
 A committed instruction is an instruction that actually completed and became
