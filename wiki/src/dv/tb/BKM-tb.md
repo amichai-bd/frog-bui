@@ -72,11 +72,11 @@ and observe the DUT.
 flowchart TD
     TEST["Test<br/>(e.g. Smoke Test)"]
 
-    subgraph RUNTIME[" "]
-        direction LR
+    subgraph ENV["Testbench Environment"]
+        direction TD
 
-        subgraph ENV["Testbench Environment"]
-            direction TD
+        subgraph INTERACTION[" "]
+            direction LR
 
             subgraph AGENT["Agent"]
                 direction TD
@@ -85,13 +85,13 @@ flowchart TD
                 MONITOR["Monitor<br/>(passive)"]
             end
 
-            TRACKER["Retirement Tracker<br/>Keeps only committed instructions"]
-            MODEL["Reference Model<br/>Predicts expected architectural behavior"]
-            SCOREBOARD["Scoreboard<br/>Compares actual and expected behavior"]
-            RESULT["PASS / FAIL<br/>reported by the Environment"]
+            DUT["DUT<br/>(e.g. rv_cpu)"]
         end
 
-        DUT["DUT<br/>(e.g. rv_cpu)"]
+        TRACKER["Retirement Tracker<br/>Keeps only committed instructions"]
+        MODEL["Reference Model<br/>Predicts expected architectural behavior"]
+        SCOREBOARD["Scoreboard<br/>Compares actual and expected behavior"]
+        RESULT["PASS / FAIL<br/>reported by the Environment"]
     end
 
     TEST --> DRIVER
@@ -104,7 +104,7 @@ flowchart TD
     MODEL -->|expected behavior| SCOREBOARD
     SCOREBOARD --> RESULT
 
-    style RUNTIME fill:none,stroke:none
+    style INTERACTION fill:none,stroke:none
 ```
 
 A committed instruction is an instruction that actually completed and became
