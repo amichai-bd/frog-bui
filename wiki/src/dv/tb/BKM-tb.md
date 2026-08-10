@@ -75,29 +75,41 @@ flowchart TD
     subgraph ENV["Testbench Environment"]
         direction TD
 
-        subgraph AGENT["Agent"]
-            direction TD
-            DRIVER["Driver"]
-            BFM["BFM"]
-            MONITOR["Monitor<br/>(passive)"]
+        subgraph INTERACTION[" "]
+            direction LR
+
+            subgraph AGENT["Agent"]
+                direction TD
+                DRIVER["Driver"]
+                BFM["BFM"]
+                MONITOR["Monitor<br/>(passive)"]
+
+                DRIVER --> BFM
+            end
+
+            DUT["DUT<br/>(e.g. rv_cpu)"]
         end
 
-        DUT["DUT<br/>(e.g. rv_cpu)"]
         TRACKER["Retirement Tracker<br/>Keeps only committed instructions"]
-        MODEL["Reference Model<br/>Predicts expected architectural behavior"]
         SCOREBOARD["Scoreboard<br/>Compares actual and expected behavior"]
+        MODEL["Reference Model<br/>Predicts expected architectural behavior"]
         RESULT["PASS / FAIL<br/>reported by the Environment"]
     end
 
     TEST --> DRIVER
-    DRIVER --> BFM
+
     BFM --> DUT
     DUT --> MONITOR
     MONITOR --> TRACKER
+
     TRACKER -->|committed instructions| SCOREBOARD
+
     SCOREBOARD --> MODEL
     MODEL -->|expected behavior| SCOREBOARD
+
     SCOREBOARD --> RESULT
+
+    style INTERACTION fill:none,stroke:none
 ```
 
 A committed instruction is an instruction that actually completed and became
