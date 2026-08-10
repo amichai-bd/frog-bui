@@ -61,6 +61,60 @@ The first concrete environment is implemented by
 classes; it does not import UVM. The issue #15 directed program now runs through
 `rv_cpu_env`, so the test top only wires the DUT and starts the environment.
 
+## Testbench Architecture
+
+The testbench has two main responsibilities: it drives stimulus into the DUT
+and checks the behavior produced by the DUT. The environment coordinates the
+complete testbench, while the agent groups the components that directly drive
+and observe the DUT.
+
+```mermaid
+flowchart TD
+    TEST["Test<br/>(e.g. Smoke Test)"]
+
+    subgraph ENV["Testbench Environment"]
+        direction TD
+
+        subgraph AGENT["Agent"]
+            direction TD
+            DRIVER["Driver"]
+            BFM["BFM"]
+            DUT["DUT<br/>(e.g. rv_cpu)"]
+            MONITOR["Monitor"]
+
+            DRIVER --> BFM
+            BFM --> DUT
+            DUT --> MONITOR
+        end
+
+        TRACKER["Retirement Tracker<br/>Keeps only committed instructions"]
+        SCOREBOARD["Scoreboard<br/>Compares actual and expected behavior"]
+        MODEL["Reference Model<br/>Predicts expected architectural behavior"]
+        RESULT["PASS / FAIL<br/>reported by the Environment"]
+    end
+
+    TEST --> DRIVER
+    MONITOR --> TRACKER
+    TRACKER -->|committed instructions| SCOREBOARD
+    SCOREBOARD --> MODEL
+    MODEL -->|expected behavior| SCOREBOARD
+    SCOREBOARD --> RESULT
+```
+
+A committed instruction is an instruction that actually completed and became
+part of the CPU's architectural execution. Flushed, discarded, or unfinished
+instructions are not committed and are not forwarded for comparison.
+
+- **[Environment](env.md)** — Creates and runs the complete testbench.
+- **[Agent](agent.md)** — Groups the components that drive and observe the DUT.
+- **[Driver](driver.md)** — Decides which test actions should be performed.
+- **[BFM](bfm.md)** — Converts those actions into signal-level activity on the DUT.
+- **DUT** — Is the design being tested, for example `rv_cpu`.
+- **[Monitor](monitor.md)** — Observes DUT activity without driving any DUT signals.
+- **[Retirement Tracker](retirement-tracker.md)** — Keeps only committed instructions.
+- **[Reference Model](reference-model.md)** — Predicts the architectural behavior expected from the DUT.
+- **[Scoreboard](scoreboard.md)** — Compares the committed DUT behavior with the model prediction and contributes to PASS or FAIL.
+
 | Component | Implemented boundary | Leaf spec |
 | --- | --- | --- |
 | `rv_cpu_env` | Composes the agent, tracker, model hook, scoreboard, and end-of-test policy. | `env.md` |
