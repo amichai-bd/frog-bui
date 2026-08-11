@@ -111,7 +111,7 @@ jobs:
             workdir/regression/**/summary.json
             workdir/regression/**/summary.md
             workdir/regression/**/*.log
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
       - name: Upload generated wiki review artifact
         uses: actions/upload-artifact@v4

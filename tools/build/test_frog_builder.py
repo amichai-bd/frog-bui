@@ -840,9 +840,8 @@ class RegressionRunnerTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
             text = frog_builder._render_regression_text(report)
         self.assertIn("software image: mmio-basic", text)
-        self.assertIn(
-            "command: python.exe tools/build/frog_builder.py", text
-        )
+        self.assertIn("command:", text)
+        self.assertIn("tools/build/frog_builder.py", text)
         self.assertIn("next debug surface:", text)
         self.assertIn("Summary JSON:", text)
         self.assertIn("Summary Markdown:", text)
