@@ -1,20 +1,163 @@
 # Tool Specification: frog-build
 
-## Contract
+## Quick Start
 
-`cfg/bin/frog-build` and `cfg/bin/frog-build.cmd` remain thin wrappers around
-`tools/build/frog_builder.py`. The Python entrypoint accepts either a direct
-builder action or a friendly form beginning with `-ip`.
+Run `frog-build` commands from the repository root. Choose the entrypoint for
+your shell; the arguments after the entrypoint are the same on every platform.
 
-Normal friendly mode executes the resolved builder action in the same process.
-`-dry_run`/`--dry-run` only prints the command and does not execute the selected
-action, create output, probe a simulator, call a vendor tool, or touch hardware.
-`-json` makes dry-run resolution machine-readable and is forwarded to a normally
-executed action.
+### Windows / PowerShell
 
-Supported IP spellings are `frog_cpu` and the configuration-owned `rv_cpu`.
+```powershell
+# CPU architectural smoke test
+cfg\bin\frog-build.cmd -ip frog_cpu -test cpu-rv32i-smoke
 
-## Friendly Mapping
+# Fast component/architecture regression
+cfg\bin\frog-build.cmd -ip frog_cpu -regress level0
+
+# Broader platform integration regression
+cfg\bin\frog-build.cmd -ip frog_cpu -regress level1
+
+# Compile/lint the RTL
+cfg\bin\frog-build.cmd -ip frog_cpu -lint rtl
+
+# Preview the future FPGA synthesis command without running it
+cfg\bin\frog-build.cmd -ip frog_cpu -fpga synth -test c-smoke -dry_run
+
+# Collect project and CI statistics
+cfg\bin\frog-build.cmd -ip frog_cpu -stats
+```
+
+### Linux / WSL
+
+```sh
+# CPU architectural smoke test
+cfg/bin/frog-build -ip frog_cpu -test cpu-rv32i-smoke
+
+# Fast component/architecture regression
+cfg/bin/frog-build -ip frog_cpu -regress level0
+
+# Broader platform integration regression
+cfg/bin/frog-build -ip frog_cpu -regress level1
+
+# Compile/lint the RTL
+cfg/bin/frog-build -ip frog_cpu -lint rtl
+
+# Preview the future FPGA synthesis command without running it
+cfg/bin/frog-build -ip frog_cpu -fpga synth -test c-smoke -dry_run
+
+# Collect project and CI statistics
+cfg/bin/frog-build -ip frog_cpu -stats
+```
+
+Simulation and regression commands require the tools owned by their selected
+builder actions. In particular, real RTL simulations require ModelSim or
+Questa on `PATH`. Use `-dry_run` when you only want to inspect command
+resolution.
+
+## How a `frog-build` Command Is Structured
+
+Friendly commands identify an IP and then select one primary operation. For
+example:
+
+```text
+frog-build -ip frog_cpu -fpga synth -test c-smoke -dry_run
+```
+
+This means: use the `frog_cpu` configuration, select the FPGA synthesis flow,
+use the `c-smoke` software image, and print the resolved Python builder command
+without executing it.
+
+| Option | Meaning |
+| --- | --- |
+| `-ip frog_cpu` | Select the FROG CPU/platform configuration. `rv_cpu` is also accepted. |
+| `-test <name>` | Select one registered simulation test or, with `-fpga`, one registered software image. |
+| `-regress level0\|level1` | Select a complete regression level. |
+| `-label <label>` | Run one stable test label from the selected regression level. It requires `-regress`. |
+| `-lint [rtl\|dv]` | Compile/check RTL by default, or select the DV compile check. |
+| `-fpga synth\|full\|reload\|program` | Select a builder-owned FPGA operation. It requires `-test <image>`. |
+| `-stats` | Collect builder-owned project and CI statistics. |
+| `-dry_run` | Resolve and print the command without executing the selected action or touching tools/hardware. |
+| `-json` | Request machine-readable JSON where supported; JSON dry-run includes the resolved arguments and command. |
+
+Choose exactly one primary operation: `-test`, `-regress`, `-lint`, `-fpga`,
+or `-stats`.
+
+## Choosing A Simulation Or Test
+
+| Test | What It Is For | Exact Builder Mapping |
+| --- | --- | --- |
+| `uart-debug-smoke` | UART packet, burst, error, monitor/checker, and CPU debug-bridge behavior. | `-uart_debug_smoke` |
+| `mmio-register-smoke` | Focused board-register/MMIO reads, writes, masks, and side effects. | `-mmio_smoke` |
+| `ps2-keyboard-smoke` | Serialized PS/2 receive, FIFO/MMIO, pop, error, and overflow behavior. | `-ps2_smoke` |
+| `vga-display-smoke` | VGA text/font memory, glyph pixels, raster timing, and synchronized status. | `-vga_smoke` |
+| `cpu-rv32i-smoke` | Real RV32I architectural CPU simulation with retire/reference checking. | `-rv32i_smoke` |
+| `cpu-dv-compile` | Compile the structured CPU DV testbench with the simulator toolchain. | `-dv_compile -simulator` |
+| `c-smoke` | Validate the basic C software-image and DV integration contract. | `-software_image_sim -selector c-smoke` |
+| `mmio-basic` | Build and execute the MMIO software image through CPU, memory, MMIO, and VGA RTL checks. | `-software_image_sim -selector mmio-basic` |
+| `vga-pixel-smoke` | Validate the VGA text/custom-glyph software-image contract. | `-software_image_sim -selector vga-pixel-smoke` |
+| `console-demo` | Validate the callback-fed console/VGA demo image contract. | `-software_image_sim -selector console-demo` |
+
+For example, on Linux or WSL:
+
+```sh
+cfg/bin/frog-build -ip frog_cpu -test mmio-register-smoke
+```
+
+## Choosing A Regression Level
+
+- `level0` is the fast architectural/component gate. It runs the registered
+  UART debug, MMIO register, PS/2 keyboard, VGA display, and RV32I CPU smoke
+  simulations.
+- `level1` includes all of level0 and adds the structured CPU testbench compile,
+  software-image contracts, and executable `mmio-basic` SoC software
+  integration test.
+
+Both levels contain simulator-backed work and therefore require a local or
+self-hosted ModelSim/Questa environment for real execution. Use `-label` with a
+level to select one stable label from that level:
+
+```sh
+cfg/bin/frog-build -ip frog_cpu -regress level1 -label mmio-basic-soc-software
+```
+
+The authoritative membership and policy are in
+[`level0.md`](../../src/dv/regression/level0.md),
+[`level1.md`](../../src/dv/regression/level1.md), and
+`cfg/ci/dv_regressions.json`.
+
+## Understanding FPGA Commands
+
+| FPGA Selection | Intended Builder-Owned Operation | Exact Builder Mapping |
+| --- | --- | --- |
+| `synth` | Run FPGA analysis and synthesis for the selected software image. | `-quartus_synth -selector <image>` |
+| `full` | Run the complete FPGA compile flow for the selected image. | `-quartus_full_compile -selector <image>` |
+| `reload` | Refresh initialized memory content from the selected image through the MIF reload flow. | `-mif_reload -selector <image>` |
+| `program` | Safely program the FPGA using the builder-owned artifact and safety checks. | `-safe_program -selector <image>` |
+
+The friendly FPGA forms currently support command resolution and dry-run. The
+actual FPGA actions remain owned by later builder FPGA issues and are not yet
+implemented. Until then, normal execution returns the builder's clear
+`action ... is not implemented` usage error. A successful dry-run proves only
+that the command mapped correctly; it does not claim Quartus, programming, or
+board execution.
+
+## Architecture Boundary
+
+`frog-build` is a human-friendly frontend. `cfg/bin/frog-build` and
+`cfg/bin/frog-build.cmd` are thin wrappers around
+`tools/build/frog_builder.py`, and friendly forms map to existing direct Python
+builder actions.
+
+It is not a separate build backend. The frontend must not independently call
+Quartus, simulators, GCC, programming tools, or hardware. Those operations stay
+owned by their Python builder actions and repo-local wrappers.
+
+## Complete Command Reference
+
+The tables below preserve the exact compatibility mapping. Replace the leading
+`frog-build` with `cfg\bin\frog-build.cmd` on Windows/PowerShell or
+`cfg/bin/frog-build` on Linux/WSL when running commands from the repository
+root.
 
 ### Simulation And Test Selectors
 
@@ -45,12 +188,13 @@ Supported IP spellings are `frog_cpu` and the configuration-owned `rv_cpu`.
 | `frog-build -ip frog_cpu -fpga program -test fpga-demo` | `-safe_program -selector fpga-demo` |
 | `frog-build -ip frog_cpu -stats` | `-stats_collection` |
 
-FPGA resolution is frontend evidence only. Until the later builder-owned FPGA
-issues implement those direct actions, normal execution returns the builder's
-clear `action ... is not implemented` usage error. Dry-run prints the future
-builder command without claiming Quartus, programming, or board execution.
+## Dry-Run, JSON, Output, And Errors
 
-## Output And Errors
+Normal friendly mode executes the resolved builder action in the same process.
+`-dry_run`/`--dry-run` only prints the command and does not execute the selected
+action, create output, probe a simulator, call a vendor tool, or touch hardware.
+`-json` makes dry-run resolution machine-readable and is forwarded to a normally
+executed action.
 
 - Text dry-run prints one command beginning with
   `python tools/build/frog_builder.py`.
@@ -61,6 +205,10 @@ builder command without claiming Quartus, programming, or board execution.
   exit code `2` with an actionable error.
 - A resolved action returns its existing builder exit code and output unchanged.
 
+Supported IP spellings are `frog_cpu` and the configuration-owned `rv_cpu`.
+Generated simulator, FPGA, and statistics outputs retain their owning builder
+policies under ignored `workdir/`; command resolution itself creates none.
+
 ## Validation
 
 ```text
@@ -69,6 +217,3 @@ python tools/build/frog_builder.py --help
 python tools/build/frog_builder.py -ip frog_cpu -test mmio-basic -dry_run
 python tools/build/frog_builder.py -ip frog_cpu -fpga program -test fpga-demo -dry_run -json
 ```
-
-Generated simulator, FPGA, and statistics outputs retain their owning builder
-policies under ignored `workdir/`; command resolution itself creates none.
