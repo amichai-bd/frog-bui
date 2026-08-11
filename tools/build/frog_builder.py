@@ -2568,16 +2568,43 @@ def _regression_failure_reason(test: dict) -> str:
     for line in test.get("failure_summary", []):
         normalized = line.strip().lstrip("#").strip()
         if normalized.lower().startswith(("reason:", "error:", "** error")):
-            return (
+            reason = (
                 normalized.split(":", 1)[1].strip()
                 if ":" in normalized
                 else normalized
             )
+            # Keep wrapped/tool-emitted whitespace from producing awkward
+            # Markdown such as "on PATH ;issue #15".
+            reason = re.sub(r"\s+", " ", reason)
+            return re.sub(r"\s*;\s*", "; ", reason)
     if test.get("returncode") not in (0, None):
         return f"command exited with code {test['returncode']}"
     if test.get("missing_log_markers"):
         return "required log markers were missing"
     return "test action reported failure"
+
+
+def _regression_next_debug_surface(test: dict, reason: str) -> str:
+    """Prefer environment recovery over functional triage when identifiable."""
+    normalized = reason.lower()
+    simulator_terms = ("modelsim", "questa", "vlib", "vlog", "vsim")
+    if "path" in normalized and any(
+        term in normalized for term in simulator_terms
+    ):
+        return (
+            "Verify the ModelSim/Questa installation and that vlib, vlog, and "
+            "vsim resolve on PATH, then rerun the failing test."
+        )
+    if "path" in normalized and (
+        "risc-v" in normalized
+        or "toolchain" in normalized
+        or "elf-gcc" in normalized
+    ):
+        return (
+            "Verify the RISC-V GCC toolchain installation and that the required "
+            "*-elf tools resolve on PATH, then rerun the failing test."
+        )
+    return test["next_debug_surface"]
 
 
 def _render_regression_summary_markdown(report: dict) -> str:
@@ -2770,6 +2797,7 @@ def run_regression(level: str, label: Optional[str] = None,
                 artifacts.append(
                     f"workdir/build/software_images/{item['software_image']}/"
                 )
+            reason = _regression_failure_reason(item)
             item["diagnostic"] = {
                 "test": item["label"],
                 "selector": item["selector"],
@@ -2779,8 +2807,10 @@ def run_regression(level: str, label: Optional[str] = None,
                 "command": item["command"],
                 "command_text": _format_command_for_log(item["command"]),
                 "log": item["log"],
-                "reason": _regression_failure_reason(item),
-                "next_debug_surface": item["next_debug_surface"],
+                "reason": reason,
+                "next_debug_surface": _regression_next_debug_surface(
+                    item, reason
+                ),
                 "artifacts": artifacts,
                 "failure_summary": item["failure_summary"],
             }

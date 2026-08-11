@@ -846,6 +846,28 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("Summary JSON:", text)
         self.assertIn("Summary Markdown:", text)
 
+    def test_regression_environment_failure_overrides_functional_triage(self):
+        test = {
+            "next_debug_surface": "Inspect RV32I retire/reference mismatches."
+        }
+        reason = (
+            "ModelSim tools vlib/vlog/vsim not found on PATH ;  issue #15 "
+            "requires a local install"
+        )
+
+        normalized_reason = frog_builder._regression_failure_reason({
+            "failure_summary": [f"Reason: {reason}"],
+            "returncode": 1,
+        })
+        guidance = frog_builder._regression_next_debug_surface(
+            test, normalized_reason
+        )
+
+        self.assertIn("on PATH; issue #15", normalized_reason)
+        self.assertIn("ModelSim/Questa installation", guidance)
+        self.assertIn("vlib, vlog, and vsim resolve on PATH", guidance)
+        self.assertNotIn("retire/reference", guidance)
+
     def test_level1_pass_summary_keeps_log_pointer(self):
         work_root = frog_builder.REPO_ROOT / "workdir"
         work_root.mkdir(exist_ok=True)
