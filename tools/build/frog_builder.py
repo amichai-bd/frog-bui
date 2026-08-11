@@ -131,6 +131,12 @@ def _strip_ansi(text: str) -> str:
     return _ANSI_RE.sub("", text or "")
 
 
+def _normalize_diagnostic_text(text: str) -> str:
+    """Keep emitted diagnostic prose stable across wrapped input sources."""
+    normalized = re.sub(r"\s+", " ", text.strip())
+    return re.sub(r"\s*;\s*", "; ", normalized)
+
+
 def _file_uri(path: Path) -> str:
     resolved = path.resolve()
     as_posix = resolved.as_posix()
@@ -2573,10 +2579,7 @@ def _regression_failure_reason(test: dict) -> str:
                 if ":" in normalized
                 else normalized
             )
-            # Keep wrapped/tool-emitted whitespace from producing awkward
-            # Markdown such as "on PATH ;issue #15".
-            reason = re.sub(r"\s+", " ", reason)
-            return re.sub(r"\s*;\s*", "; ", reason)
+            return _normalize_diagnostic_text(reason)
     if test.get("returncode") not in (0, None):
         return f"command exited with code {test['returncode']}"
     if test.get("missing_log_markers"):
@@ -3175,7 +3178,9 @@ def _render_sim_smoke_text(title: str, report: dict) -> str:
     if report.get("commands"):
         _append_tool_results(lines, report["commands"])
     if report.get("reason"):
-        lines.append("reason: " + report["reason"])
+        lines.append(
+            "reason: " + _normalize_diagnostic_text(report["reason"])
+        )
     _append_tb_summary(lines, report)
     _append_error_summary(lines, report)
     _append_log_links(lines, report)

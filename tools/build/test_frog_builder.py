@@ -868,6 +868,15 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("vlib, vlog, and vsim resolve on PATH", guidance)
         self.assertNotIn("retire/reference", guidance)
 
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
+            source_log = frog_builder._render_rv32i_smoke_text({
+                "ok": False,
+                "result": "FAIL",
+                "reason": reason,
+            })
+        self.assertIn("on PATH; issue #15", source_log)
+        self.assertNotIn("PATH;issue", source_log)
+
     def test_level1_pass_summary_keeps_log_pointer(self):
         work_root = frog_builder.REPO_ROOT / "workdir"
         work_root.mkdir(exist_ok=True)
