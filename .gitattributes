@@ -1,0 +1,2 @@
+cfg/bin/frog-build text eol=lf
+cfg/bin/frog-uart-ctrl text eol=lf

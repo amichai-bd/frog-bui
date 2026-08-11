@@ -149,6 +149,23 @@ class FriendlyBuilderCliTests(unittest.TestCase):
 
 
 class BuilderUxTests(unittest.TestCase):
+    def test_posix_wrappers_checkout_with_lf_endings(self):
+        wrappers = (
+            "cfg/bin/frog-build",
+            "cfg/bin/frog-uart-ctrl",
+        )
+        result = subprocess.run(
+            ["git", "check-attr", "eol", "--", *wrappers],
+            cwd=frog_builder.REPO_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(
+            result.stdout.splitlines(),
+            [f"{wrapper}: eol: lf" for wrapper in wrappers],
+        )
+
     def test_format_command_label_strips_windows_paths_on_posix(self):
         label = frog_builder._format_command_label(
             [r"C:\intelFPGA\20.1\modelsim_ase\win32aloem\vlib.EXE", "work"]
