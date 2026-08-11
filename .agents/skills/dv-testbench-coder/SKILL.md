@@ -83,6 +83,11 @@ Read before editing covered paths:
     entries, independent clears, disable boundaries, and complete overflow
     draining through builder `-ps2_smoke` and stable level0 label
     `ps2-keyboard-smoke`.
+17. SoC software tests load all four binaries from one generated manifest,
+    poison memories before loading, compare every supported retire through the
+    independent model, and terminate on a declared signature write before
+    checking public side effects. Dry-run and contract-only selectors must not
+    report executed simulation.
 
 ## Conflict Handling
 

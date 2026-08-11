@@ -389,6 +389,7 @@ module rv_ctrl
     //----------------------------------------------------------
 
     assign exe_ctrl_Q102H.ready_Q102H = !pipe_hold;
+    assign exe_ctrl_Q102H.load_use_stall_Q102H = load_use_hazard_Q102H;
 
     // Source/destination indexes the forwarding unit in rv_exe compares
     assign exe_ctrl_Q102H.rs1_Q102H = dec_ctrl_Q102H.rs1;

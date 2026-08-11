@@ -55,6 +55,12 @@ module rv_exe
     logic               fwd_rs2_from_Q104H;
     logic [RV_XLEN-1:0] fwd_rs1_data_Q102H;
     logic [RV_XLEN-1:0] fwd_rs2_data_Q102H;
+    logic [RV_XLEN-1:0] held_rs1_data_Q102H;
+    logic [RV_XLEN-1:0] held_rs2_data_Q102H;
+    logic               held_operand_valid_Q102H;
+    logic               next_held_operand_valid_Q102H;
+    logic [RV_XLEN-1:0] base_rs1_data_Q102H;
+    logic [RV_XLEN-1:0] base_rs2_data_Q102H;
 
     //----------------------------------------------------------
     // Forwarding unit
@@ -69,13 +75,31 @@ module rv_exe
     assign fwd_rs2_from_Q104H = ctrl.reg_write_en_Q104H && (ctrl.rd_Q104H == ctrl.rs2_Q102H) && (ctrl.rs2_Q102H != RV_REG_ZERO);
 
     // Mux for the forwarding unit in-case of DATA HAZARD (Q103H is the newer producer, so it wins)
+    assign base_rs1_data_Q102H = held_operand_valid_Q102H
+                               ? held_rs1_data_Q102H : rs1_data_Q102H;
+    assign base_rs2_data_Q102H = held_operand_valid_Q102H
+                               ? held_rs2_data_Q102H : rs2_data_Q102H;
+
     assign fwd_rs1_data_Q102H = fwd_rs1_from_Q103H ? wb_data_Q103H :
                                 fwd_rs1_from_Q104H ? wb_data_Q104H :
-                                                     rs1_data_Q102H;
+                                                     base_rs1_data_Q102H;
 
     assign fwd_rs2_data_Q102H = fwd_rs2_from_Q103H ? wb_data_Q103H :
                                 fwd_rs2_from_Q104H ? wb_data_Q104H :
-                                                     rs2_data_Q102H;
+                                                     base_rs2_data_Q102H;
+
+    // A load-use stall holds the Q102H consumer while older producers may
+    // retire and disappear from the forwarding window. Preserve the currently
+    // resolved operands as its fallback; the completing Q104H load still has
+    // priority on the following cycle for the dependent source.
+    assign next_held_operand_valid_Q102H = ctrl.load_use_stall_Q102H ? 1'b1 :
+                                           ctrl.ready_Q102H ? 1'b0 :
+                                                              held_operand_valid_Q102H;
+    `DFF_RST_EN(held_rs1_data_Q102H, fwd_rs1_data_Q102H, clk,
+                ctrl.load_use_stall_Q102H, rst, '0)
+    `DFF_RST_EN(held_rs2_data_Q102H, fwd_rs2_data_Q102H, clk,
+                ctrl.load_use_stall_Q102H, rst, '0)
+    `DFF_RST(held_operand_valid_Q102H, next_held_operand_valid_Q102H, clk, rst)
 
     //----------------------------------------------------------
     // ALU logic
@@ -156,6 +180,8 @@ module rv_exe
     `FROG_ASSERT_KNOWN(exe_alu_out_known, clk, rst, alu_out_Q102H)
     `FROG_ASSERT_KNOWN(exe_fwd_rs1_data_known, clk, rst, fwd_rs1_data_Q102H)
     `FROG_ASSERT_KNOWN(exe_fwd_rs2_data_known, clk, rst, fwd_rs2_data_Q102H)
+    `FROG_ASSERT_KNOWN(exe_held_operand_valid_known, clk, rst,
+                       held_operand_valid_Q102H)
     `FROG_ASSERT_STABLE_WHEN(exe_alu_out_stable_when_held, clk, rst,
                              !ctrl.ready_Q102H, alu_out_Q103H)
     // The adder is shared, so the target is only an address for branch/jump

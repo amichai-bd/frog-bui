@@ -9,6 +9,7 @@ exist, and report the target taxonomy that later issues will fill in.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import platform
@@ -343,8 +344,8 @@ TARGETS = [
            "Validate the structured CPU TB; optionally compile it with ModelSim."),
     Target("software_image", "software-image", "hosted", "implemented",
            "Build deterministic freestanding RISC-V software-image artifacts."),
-    Target("software_image_sim", "software-image-sim", "hosted", "implemented",
-           "Run a bootstrap DV/SW software selector wiring check."),
+    Target("software_image_sim", "software-image-sim", "self-hosted", "implemented",
+           "Run a software image through an executable SoC integration test."),
     Target("regression", "regression", "self-hosted", "implemented",
            "Run manifest-selected level0 or level1 CPU tests and collect logs."),
     Target("isa_coverage_report", "report", "hosted-later", "planned",
@@ -374,7 +375,7 @@ CONFIG_REQUIREMENTS = {
         '"label": "uart-debug-smoke"',
         '"label": "vga-display-smoke"',
         '"label": "cpu-dv-compile"',
-        '"label": "mmio-basic-software-contract"',
+        '"label": "mmio-basic-soc-software"',
         '"label": "vga-pixel-software-contract"',
         '"label": "console-demo-software-contract"',
         '"required_log_markers"',
@@ -840,6 +841,7 @@ SOFTWARE_IMAGE_SELECTORS = {
 
 def _demo_software_image_sim_selector(selector: str) -> dict:
     return {
+        "execution": "contract-only",
         "descriptor": f"src/dv/rv_cpu/smoke/{selector}.dv.json",
         "descriptor_markers": [
             '"schema": "frog.dv_smoke.v0"',
@@ -847,13 +849,14 @@ def _demo_software_image_sim_selector(selector: str) -> dict:
             '"regression_level": "level1"',
             '"software-image-demo-contract"',
             "all four memory MIF outputs",
-            "Issue #28",
+            '"execution": "contract-only"',
         ],
     }
 
 
 SOFTWARE_IMAGE_SIM_SELECTORS = {
     "c-smoke": {
+        "execution": "contract-only",
         "descriptor": "src/dv/rv_cpu/smoke/c-smoke.dv.json",
         "descriptor_markers": [
             '"schema": "frog.dv_smoke.v0"',
@@ -864,7 +867,21 @@ SOFTWARE_IMAGE_SIM_SELECTORS = {
             "committed-instruction stream",
         ],
     },
-    "mmio-basic": _demo_software_image_sim_selector("mmio-basic"),
+    "mmio-basic": {
+        "execution": "soc-simulation",
+        "descriptor": "src/dv/rv_cpu/smoke/mmio-basic.dv.json",
+        "test_descriptor": "src/dv/rv_cpu/tests/mmio-basic.software-test.json",
+        "tb_package": "src/dv/rv_cpu/tb/soc_software_tb_pkg.sv",
+        "testbench": "src/dv/rv_cpu/tests/tb_soc_software_mmio_basic.sv",
+        "descriptor_markers": [
+            '"schema": "frog.dv_smoke.v0"',
+            '"selector": "mmio-basic"',
+            '"regression_level": "level1"',
+            '"soc-software-integration"',
+            "tb_soc_software_mmio_basic",
+            '"retire-reference-model"',
+        ],
+    },
     "vga-pixel-smoke": _demo_software_image_sim_selector("vga-pixel-smoke"),
     "console-demo": _demo_software_image_sim_selector("console-demo"),
 }
@@ -1322,7 +1339,140 @@ def run_software_image(selector: str, dry_run: bool = False) -> dict:
     }
 
 
-def run_software_image_sim(selector: str, dry_run: bool = False) -> dict:
+def _sha256_path(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _verified_prebuilt_software_image(selector: str) -> dict:
+    """Validate a generated image without silently accepting stale binaries."""
+    planned = dict(run_software_image(selector, dry_run=True))
+    if not planned["ok"]:
+        planned["reason"] = "prebuilt input contract validation failed"
+        return planned
+
+    manifest_path = REPO_ROOT / planned["artifacts"]["image_manifest"]
+    errors: List[str] = []
+    try:
+        generated = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        planned.update(
+            ok=False,
+            compiler="prebuilt",
+            reason=f"generated image manifest is unavailable or invalid: {exc}",
+        )
+        return planned
+
+    if generated.get("schema") != "frog.generated_software_image.v1":
+        errors.append("generated manifest schema is not frog.generated_software_image.v1")
+    if generated.get("status") != "success":
+        errors.append("generated manifest status is not success")
+    if generated.get("selector") != selector:
+        errors.append("generated manifest selector does not match the request")
+
+    source_manifest = json.loads(
+        (REPO_ROOT / SOFTWARE_IMAGE_SELECTORS[selector]["manifest"]).read_text(
+            encoding="utf-8"
+        )
+    )
+    generated_sources = {
+        record.get("path") for record in generated.get("sources", [])
+    }
+    if generated_sources != set(source_manifest["sources"]):
+        errors.append("generated source set does not match the selector manifest")
+    if generated.get("linker_script") != source_manifest["linker_script"]:
+        errors.append("generated linker script does not match the selector manifest")
+    if generated.get("memory_map") != source_manifest["memory_map"]:
+        errors.append("generated memory map does not match the selector manifest")
+
+    def validate_record(record: dict, kind: str) -> None:
+        path_text = record.get("path")
+        if not path_text:
+            errors.append(f"{kind} record has no path")
+            return
+        path = (REPO_ROOT / path_text).resolve()
+        try:
+            path.relative_to(REPO_ROOT.resolve())
+        except ValueError:
+            errors.append(f"{kind} escapes the repository: {path_text}")
+            return
+        if not path.is_file():
+            errors.append(f"{kind} is missing: {path_text}")
+            return
+        expected_hash = record.get("sha256")
+        if not expected_hash or _sha256_path(path) != expected_hash:
+            errors.append(f"{kind} hash mismatch: {path_text}")
+
+    for source in generated.get("sources", []):
+        validate_record(source, "source")
+    for name, artifact in generated.get("artifacts", {}).items():
+        validate_record(artifact, f"artifact {name}")
+
+    required_artifacts = {
+        "imem_bin", "dmem_bin", "vga_text_bin", "vga_font_bin",
+        "image_manifest",
+    }
+    missing = sorted(required_artifacts - set(planned["artifacts"]))
+    if missing:
+        errors.append("planned artifacts missing: " + ", ".join(missing))
+    missing = sorted(
+        (required_artifacts - {"image_manifest"})
+        - set(generated.get("artifacts", {}))
+    )
+    if missing:
+        errors.append("generated artifacts missing: " + ", ".join(missing))
+    for name in sorted(required_artifacts - {"image_manifest"}):
+        generated_record = generated.get("artifacts", {}).get(name, {})
+        generated_path = generated_record.get("path")
+        planned_path = planned["artifacts"].get(name)
+        if generated_path and planned_path and generated_path != planned_path:
+            errors.append(
+                f"artifact {name} path does not match planned output: "
+                f"{generated_path} != {planned_path}"
+            )
+
+    planned.update(
+        mode="prebuilt",
+        dry_run=False,
+        ok=not errors,
+        compiler="prebuilt",
+        reason=(
+            "prebuilt image manifest, source hashes, and artifact hashes verified"
+            if not errors else "; ".join(errors)
+        ),
+        written=[],
+        commands=[],
+    )
+    return planned
+
+
+def _binary_readmemh(data: bytes, word_bytes: int) -> str:
+    """Encode little-endian target bytes for SystemVerilog $readmemh."""
+    if word_bytes <= 0:
+        raise ValueError("word_bytes must be positive")
+    width = word_bytes * 2
+    lines = []
+    for offset in range(0, len(data), word_bytes):
+        chunk = data[offset:offset + word_bytes].ljust(word_bytes, b"\0")
+        lines.append(f"{int.from_bytes(chunk, byteorder='little'):0{width}x}")
+    return "\n".join(lines) + ("\n" if lines else "")
+
+
+def _image_sentinel(data: bytes) -> tuple[int, int]:
+    for index, value in enumerate(data):
+        if value != 0xA5:
+            return index, value
+    return (0, data[0]) if data else (0, 0)
+
+
+def run_software_image_sim(
+    selector: str,
+    dry_run: bool = False,
+    prebuilt: bool = False,
+) -> dict:
     selected = SOFTWARE_IMAGE_SIM_SELECTORS.get(selector)
     if selected is None:
         return {
@@ -1333,42 +1483,182 @@ def run_software_image_sim(selector: str, dry_run: bool = False) -> dict:
             "supported_selectors": sorted(SOFTWARE_IMAGE_SIM_SELECTORS),
         }
 
+    execution = selected.get("execution", "contract-only")
     image_report = run_software_image(selector, dry_run=True)
     checks = [
         _check_file_markers(selected["descriptor"], selected["descriptor_markers"]),
     ]
+    for key, markers in (
+        ("test_descriptor", ['"schema": "frog.dv_software_test.v1"']),
+        ("tb_package", ["package soc_software_tb_pkg", "soc_software_scoreboard"]),
+        ("testbench", ["module tb_soc_software_mmio_basic", "SoC software TB summary:"]),
+    ):
+        if key in selected:
+            checks.append(_check_file_markers(selected[key], markers))
     ok = image_report["ok"] and all(check["ok"] for check in checks)
-    output_dir = REPO_ROOT / "workdir" / "testlogs" / "software_image_sim" / selector
-    report_path = output_dir / f"{selector}.report.json"
-    written = []
-
-    if ok and not dry_run:
-        output_dir.mkdir(parents=True, exist_ok=True)
-        payload = {
-            "schema": "frog.software_image_sim_report.v0",
-            "selector": selector,
-            "status": "stubbed-pass",
-            "software_image": image_report,
-            "dv_descriptor": selected["descriptor"],
-            "simulator": "not-run",
-            "reason": "bootstrap smoke validates DV/SW/builder wiring before RTL simulation backend exists",
-        }
-        report_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-        written.append(_repo_relative(report_path))
-
-    return {
+    report = {
         "target": "software_image_sim",
         "selector": selector,
-        "mode": "bootstrap",
+        "mode": execution,
         "dry_run": dry_run,
         "ok": ok,
         "software_image": image_report,
         "checks": checks,
-        "written": written,
+        "written": [],
+        "commands": [],
         "simulator": "not-run",
-        "result": "stubbed-pass" if ok else "FAIL",
-        "reason": "bootstrap smoke validates DV/SW/builder wiring before RTL simulation backend exists",
+        "result": "planned" if dry_run and ok else ("PASS" if ok else "FAIL"),
+        "reason": (
+            "dry-run validated the software-image simulation plan"
+            if dry_run and ok else
+            "software-image simulation source-contract validation failed"
+            if not ok else
+            "software-image simulation source contract validated"
+        ),
     }
+    if dry_run or not ok:
+        return report
+    if execution == "contract-only":
+        report["result"] = "contract-pass"
+        report["reason"] = (
+            "selector is contract-only; descriptor and software-image inputs validated"
+        )
+        return report
+
+    image_report = (
+        _verified_prebuilt_software_image(selector)
+        if prebuilt else run_software_image(selector, dry_run=False)
+    )
+    report["software_image"] = image_report
+    if not image_report["ok"]:
+        report.update(ok=False, result="FAIL", reason=image_report["reason"])
+        return report
+
+    vlib = shutil.which("vlib")
+    vlog = shutil.which("vlog")
+    vsim = shutil.which("vsim")
+    if not vlib or not vlog or not vsim:
+        report.update(
+            ok=False,
+            result="FAIL",
+            reason="ModelSim tools vlib/vlog/vsim are required for SoC software simulation",
+        )
+        return report
+
+    run_root = REPO_ROOT / "workdir" / "soc-software" / selector
+    run_root.mkdir(parents=True, exist_ok=True)
+    work_lib = run_root / "work"
+    if work_lib.exists():
+        shutil.rmtree(work_lib)
+
+    binary_data: dict[str, bytes] = {}
+    for region in ("imem", "dmem", "vga_text", "vga_font"):
+        binary_path = REPO_ROOT / image_report["artifacts"][f"{region}_bin"]
+        binary_data[region] = binary_path.read_bytes()
+        word_bytes = 4 if region in ("imem", "dmem") else 1
+        output_path = run_root / f"{region}.hex"
+        output_path.write_text(
+            _binary_readmemh(binary_data[region], word_bytes), encoding="ascii"
+        )
+        report["written"].append(_repo_relative(output_path))
+
+    if len(binary_data["imem"]) > 256 * 4:
+        report.update(
+            ok=False,
+            result="FAIL",
+            reason="software image exceeds the 256-word SoC testbench loader capacity",
+        )
+        return report
+
+    text_address, text_value = _image_sentinel(binary_data["vga_text"])
+    font_address, font_value = _image_sentinel(binary_data["vga_font"])
+    dmem_word = int.from_bytes(
+        binary_data["dmem"][:4].ljust(4, b"\0"), byteorder="little"
+    )
+    imem_word = int.from_bytes(
+        binary_data["imem"][:4].ljust(4, b"\0"), byteorder="little"
+    )
+
+    rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
+    vga_root = rtl_cpu / "rv_vga_subsystem"
+    cpu_sources = [
+        "rv_pkg.sv", "rv_regfile.sv", "rv_ctrl.sv", "rv_if.sv", "rv_dec.sv",
+        "rv_exe.sv", "rv_ma.sv", "rv_wb.sv", "rv_cpu.sv", "rv_imem.sv",
+        "rv_dmem_ram.sv", "rv_mmio.sv", "rv_ls.sv", "rv_memory_subsystem.sv",
+    ]
+    vga_sources = [
+        "rv_vga_text_ram.sv", "rv_vga_text_mem_wrap.sv", "rv_vga_font_ram.sv",
+        "rv_vga_font_mem_wrap.sv", "rv_vga_sync_gen.sv",
+        "rv_graphics_engine.sv", "rv_vga_subsystem.sv",
+    ]
+    sources = (
+        [str(rtl_cpu / name) for name in cpu_sources]
+        + [
+            str(REPO_ROOT / "src" / "rtl" / "ps2_keyboard" / name)
+            for name in ("ps2_keyboard_rx.sv", "ps2_keyboard.sv")
+        ]
+        + [str(vga_root / name) for name in vga_sources]
+        + [
+            str(REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb" / "rv_cpu_tb_if.sv"),
+            str(REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb" / "rv_cpu_tb_pkg.sv"),
+            str(REPO_ROOT / selected["tb_package"]),
+            str(REPO_ROOT / selected["testbench"]),
+        ]
+    )
+    commands = [
+        [vlib, str(work_lib)],
+        [
+            vlog, "-sv", "-work", str(work_lib),
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl'}",
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl' / 'common'}",
+            *sources,
+        ],
+        [
+            vsim, "-c", "-quiet", "-work", str(work_lib),
+            "tb_soc_software_mmio_basic",
+            f"+TEXT_SENTINEL_ADDRESS={text_address}",
+            f"+TEXT_SENTINEL_VALUE={text_value:02x}",
+            f"+FONT_SENTINEL_ADDRESS={font_address}",
+            f"+FONT_SENTINEL_VALUE={font_value:02x}",
+            f"+IMEM_INITIAL_WORD={imem_word:08x}",
+            f"+DMEM_INITIAL_WORD={dmem_word:08x}",
+            "-do", "run -all; quit -f",
+        ],
+    ]
+    sim_output = ""
+    for index, command in enumerate(commands):
+        command_report = _run_command(
+            command, run_root, timeout=180 if index == 2 else 60
+        )
+        report["commands"].append(command_report)
+        if index == 2:
+            sim_output = command_report["output"]
+        if not command_report["ok"]:
+            report.update(
+                ok=False,
+                result="FAIL",
+                reason="SoC software ModelSim command failed",
+            )
+            break
+    else:
+        passed = (
+            "SoC software TB summary:" in sim_output
+            and "RESULT: PASS" in sim_output
+            and "RESULT: FAIL" not in sim_output
+        )
+        report.update(
+            ok=passed,
+            result="PASS" if passed else "FAIL",
+            reason=(
+                "generated software image executed through CPU, memory, and MMIO RTL"
+                if passed else "SoC software simulation did not produce required PASS markers"
+            ),
+        )
+    report["simulator"] = "modelsim"
+    report["workdir"] = _repo_relative(run_root)
+    report["sim_tail"] = "\n".join(sim_output.splitlines()[-80:])
+    _attach_sim_log(report, f"software_image_sim_{selector}")
+    return report
 
 
 def run_rv32i_smoke(dry_run: bool = False) -> dict:
@@ -2382,11 +2672,13 @@ def run_regression(level: str, label: Optional[str] = None,
 
 
 def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
-    """Validate CPU, UART, and PS2 TB structures; optionally compile them."""
+    """Validate CPU, UART, PS2, and SoC TB structures; optionally compile them."""
     tb_root = REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb"
     smoke_tb = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke" / "rv32i" / "tb_rv32i_smoke.sv"
     tb_if_path = tb_root / "rv_cpu_tb_if.sv"
     tb_pkg_path = tb_root / "rv_cpu_tb_pkg.sv"
+    soc_tb_pkg_path = tb_root / "soc_software_tb_pkg.sv"
+    soc_tb_path = REPO_ROOT / "src" / "dv" / "rv_cpu" / "tests" / "tb_soc_software_mmio_basic.sv"
     regression_config = REPO_ROOT / "cfg" / "ci" / "dv_regressions.json"
     uart_tb_root = REPO_ROOT / "src" / "dv" / "uart_ctrl" / "tb"
     uart_monitor = uart_tb_root / "uart_ctrl_monitor.sv"
@@ -2420,6 +2712,14 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
             ["module tb_rv32i_smoke", "rv_cpu_tb_config", "rv_cpu_env", "env.run()"],
         ),
         _check_file_markers(
+            _repo_relative(soc_tb_pkg_path),
+            ["package soc_software_tb_pkg", "soc_software_scoreboard", "signature_seen"],
+        ),
+        _check_file_markers(
+            _repo_relative(soc_tb_path),
+            ["module tb_soc_software_mmio_basic", "SoC software TB summary:", "RESULT: PASS"],
+        ),
+        _check_file_markers(
             _repo_relative(uart_monitor),
             ["module uart_ctrl_monitor", "t_uart_ctrl_cmd", "observed_count"],
         ),
@@ -2451,6 +2751,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
                 '"builder_action": "-uart_debug_smoke"',
                 '"builder_action": "-ps2_smoke"',
                 '"builder_action": "-vga_smoke"',
+                '"label": "mmio-basic-soc-software"',
             ],
         ),
     ]
@@ -2519,7 +2820,8 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         + [str(vga_root / name) for name in vga_sources]
         + [str(uart_rtl / name) for name in uart_sources if name != "uart_ctrl_pkg.sv"]
         + [str(rtl_cpu / "rv_uart_debug_ctrl.sv"), str(tb_if_path),
-           str(tb_pkg_path), str(smoke_tb), str(uart_monitor), str(uart_checker),
+           str(tb_pkg_path), str(soc_tb_pkg_path), str(smoke_tb), str(soc_tb_path),
+           str(uart_monitor), str(uart_checker),
            str(uart_smoke_tb), str(ps2_smoke_tb)]
     )
     work_root = REPO_ROOT / "workdir" / "dv-compile"
@@ -2548,7 +2850,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         report["ok"] = True
         report["simulator"] = "modelsim"
         report["result"] = "pass"
-        report["reason"] = "structured CPU, UART, and PS2 TBs compiled with ModelSim"
+        report["reason"] = "structured CPU, UART, PS2, and SoC TBs compiled with ModelSim"
     report["workdir"] = _repo_relative(work_root)
     _attach_sim_log(report, "dv_compile")
     return report
@@ -2850,14 +3152,22 @@ def _render_software_image_sim_text(report: dict) -> str:
     lines.append("software_image: " + _status_ok(report["software_image"]["ok"]))
     _render_check_list(lines, report["checks"])
     lines.append("simulator: " + report["simulator"])
+    if report.get("commands"):
+        _append_tool_results(lines, report["commands"])
     lines.append("reason: " + report["reason"])
+    _append_tb_summary(lines, report)
+    _append_error_summary(lines, report)
     if report["dry_run"]:
         lines.append("dry-run: no files written")
     elif report["written"]:
         lines.append("written:")
         for path in report["written"]:
             lines.append(f"  - {path}")
-    lines.append(_result_line(report["ok"]))
+    _append_log_links(lines, report)
+    if report.get("result") == "planned":
+        lines.append("RESULT: planned")
+    else:
+        lines.append(_result_line(report["ok"]))
     return "\n".join(lines)
 
 
@@ -2959,7 +3269,8 @@ def _usage() -> str:
         "  -uart_debug_smoke run directed UART/debug packet smoke with ModelSim/Questa\n"
         "  -regression      run manifest-selected platform tests with -level level0|level1\n"
         "  -software_image  validate/build a software image selector\n"
-        "  -software_image_sim run a DV/SW software selector contract\n"
+        "  -software_image_sim build and run a software selector through SoC RTL\n"
+        "                      (-prebuilt verifies an existing generated image)\n"
         "  -stats_collection collect builder JSON reports into CI statistics\n"
         "  -wiki_generation generate the static wiki site\n"
         "  -list_targets    list implemented and planned builder targets\n"
@@ -3117,8 +3428,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     if action in ("-software_image_sim", "--software-image-sim"):
         as_json = "-json" in rest or "--json" in rest
         dry_run = "-dry_run" in rest or "--dry-run" in rest
+        prebuilt = "-prebuilt" in rest or "--prebuilt" in rest
         selector = _value_after_flag(rest, "-selector", "--selector") or "c-smoke"
-        report = run_software_image_sim(selector=selector, dry_run=dry_run)
+        report = run_software_image_sim(
+            selector=selector, dry_run=dry_run, prebuilt=prebuilt
+        )
         if as_json:
             print(json.dumps(report, indent=2))
         else:

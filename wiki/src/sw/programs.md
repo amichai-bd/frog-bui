@@ -39,13 +39,15 @@ UART remains the host debug/load transport. These programs do not implement a
 CPU UART terminal or depend on new UART register semantics. `console-demo` uses
 an in-program nonblocking callback source. The implemented PS2 MMIO adapter can
 feed the same console API without changing the demo; Issue #28 owns CPU/SoC
-signature and side-effect observation.
+signature and side-effect observation. The `mmio-basic` selector now has that
+executable path; the other demo selectors retain their stated boundaries.
 
 ## Validation Boundary
 
 Hosted tests compile and execute `mmio-basic`, `vga-pixel-smoke`, and
 `console-demo` against guarded host memory, and hosted CI really cross-compiles
 all four selectors with the bare-metal RISC-V toolchain. Builder
-`-software_image_sim -dry_run` validates the three simulation-first descriptor
-contracts only; it does not claim RTL CPU execution or physical display/input
-behavior.
+`-software_image_sim -selector mmio-basic` builds and executes the generated
+image through CPU/memory/MMIO RTL and observes its signature and side effects.
+`-dry_run` validates only the plan. The VGA-pixel and console selectors remain
+contract-only and do not claim RTL or physical display/input behavior.

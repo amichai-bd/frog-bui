@@ -87,14 +87,14 @@
           "required_log_markers": ["FROG software image simulation", "RESULT: PASS"]
         },
         {
-          "label": "mmio-basic-software-contract",
-          "_comment": "Validates the mmio-basic software-image demo contract; CPU/SoC execution remains Issue #28.",
+          "label": "mmio-basic-soc-software",
+          "_comment": "Builds mmio-basic and executes it through CPU, memory, MMIO, and VGA RTL with retire-reference checking.",
           "selector": "mmio-basic",
           "builder_action": "-software_image_sim",
           "args": ["-selector", "mmio-basic"],
           "runner": "self-hosted",
-          "timeout_seconds": 120,
-          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"]
+          "timeout_seconds": 240,
+          "required_log_markers": ["SoC software TB summary:", "RESULT: PASS"]
         },
         {
           "label": "vga-pixel-software-contract",

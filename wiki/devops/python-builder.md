@@ -58,13 +58,13 @@ python tools/build/frog_builder.py <action> [flags]
 | `-host_check` | hosted | Run the existing host dependency report. |
 | `-config_qa` | hosted | Validate builder-owned config seeds. |
 | `-rtl_compile` | hosted/self-hosted local | Run the bootstrap RTL package/macro static check; with `-simulator`, compile a generated smoke module if `vlib`/`vlog` are on `PATH`. |
-| `-dv_compile` | hosted/self-hosted local | Validate the structured CPU, UART, and PS2 TB source contracts; with `-simulator`, compile their sources using `vlib`/`vlog`. |
+| `-dv_compile` | hosted/self-hosted local | Validate the structured CPU, UART, PS2, and SoC TB source contracts; with `-simulator`, compile their sources using `vlib`/`vlog`. |
 | `-mmio_smoke` | self-hosted local | Compile and execute `tb_mmio_smoke` with `vlib`/`vlog`/`vsim`; `-dry_run` validates the checked-in command contract without claiming simulation passed. |
 | `-ps2_smoke` | self-hosted local | Compile and execute asynchronous serialized PS2 receive, FIFO/MMIO counts/pop/clear priorities, error, disable, partial-write, and overflow coverage with a 120-second simulation timeout; `-dry_run` validates the contract without claiming simulation passed. Help is side-effect free and unknown flags are usage errors. |
 | `-uart_debug_smoke` | self-hosted local | Compile and execute UART packet monitor/checker and CPU debug-bridge coverage; `-dry_run` validates the contract without claiming simulation passed. |
 | `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM/VGA-text/VGA-font MIF, and manifest artifacts for a software selector. |
 | `-vga_smoke` | self-hosted simulator | Run the directed VGA text/font memory, glyph-pixel, raster-timing, and status simulation. |
-| `-software_image_sim` | hosted | Run a DV/SW smoke selector through the builder-owned simulation entrypoint. |
+| `-software_image_sim` | self-hosted simulator | For `mmio-basic`, build and run the image through SoC RTL; other registered selectors are explicit contract-only checks. `-prebuilt` verifies hashes before split-host simulation. |
 | `-regression -level level0|level1` | self-hosted | Expand the checked-in platform manifest, run selected labels with per-test timeouts, and collect logs. |
 | `-stats_collection` | hosted | Normalize configured builder JSON into reviewer-facing JSON and Markdown CI statistics. |
 | `-wiki_generation` | hosted | Validate or generate the static wiki site from approved checked-in Markdown; requires Python 3.9+ and the pinned dependency in `tools/wiki_creator/requirements.txt`. |
@@ -90,13 +90,13 @@ families:
 | `host_check` | config QA | implemented | hosted |
 | `config_qa` | config QA | implemented | hosted |
 | `rtl_compile` | RTL compile/static | implemented bootstrap static check with optional local simulator compile flag | hosted/self-hosted local |
-| `dv_compile` | DV compile | planned | self-hosted later |
+| `dv_compile` | DV compile | implemented structured CPU/UART/PS2/SoC source and simulator compile | self-hosted |
 | `mmio_smoke` | DV smoke | implemented directed component simulation | self-hosted |
 | `ps2_smoke` | DV smoke | implemented serial/FIFO/MMIO component simulation | self-hosted |
 | `uart_debug_smoke` | DV smoke | implemented packet/bridge simulation | self-hosted |
 | `vga_smoke` | DV smoke | implemented text/font/pixel/timing/status simulation | self-hosted |
 | `software_image` | software image | implemented deterministic RV32I artifact build; dry-run needs no toolchain | hosted |
-| `software_image_sim` | software-image simulation test | implemented bootstrap wiring check | hosted |
+| `software_image_sim` | software-image simulation test | implemented executable `mmio-basic` SoC test plus explicit contract-only selectors | self-hosted |
 | `regression` | regression suite | implemented for platform level0/level1 | self-hosted |
 | `isa_coverage_report` | ISA/coverage report | planned | hosted later |
 | `quartus_synth` | Quartus synthesis | planned | self-hosted later |
@@ -263,8 +263,9 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -software_image -selector <name>` | Builds `c-smoke`, `mmio-basic`, `vga-pixel-smoke`, `console-demo`, or `fpga-demo` below `workdir/build/software_images/<name>/`; fails actionably if a complete bare-metal RISC-V GCC toolchain is absent. |
 | `python tools/build/frog_builder.py -software_image -selector <name> -dry_run` | Validates every manifest source, linker script, memory map, selector descriptor, and artifact plan without requiring the toolchain or writing output. |
 | `python -m unittest tools.build.test_software_image -v` | Checks little-endian MIF conversion, missing-toolchain diagnostics, and the `nm` to `objdump -t` fallback. |
-| `python tools/build/frog_builder.py -software_image_sim -selector <name>` | Validates the DV/SW descriptor for `c-smoke`, `mmio-basic`, `vga-pixel-smoke`, or `console-demo` and writes a generated stub report under `workdir/`; it does not execute RTL. |
-| `python tools/build/frog_builder.py -software_image_sim -selector <name> -json` | Valid JSON with selector checks, image dependency checks, and stubbed-pass contract status. |
+| `python tools/build/frog_builder.py -software_image_sim -selector mmio-basic` | Builds the image, converts all four memory binaries, runs the SoC testbench, and requires retire-reference, signature, side-effect, summary, and PASS checks. |
+| `python tools/build/frog_builder.py -software_image_sim -selector mmio-basic -prebuilt` | Verifies the generated manifest plus current source/artifact SHA-256 values before split-host simulation; stale or escaping paths fail. |
+| `python tools/build/frog_builder.py -software_image_sim -selector <name> -dry_run -json` | Valid JSON with planned selector, source, testbench, and image dependency checks and no simulation claim. |
 | `python -m unittest tools.stats.test_ci_stats -v` | Pass/fail/planned counting, missing-required-input, output, and dry-run contracts pass. |
 | `python tools/build/frog_builder.py -stats_collection -dry_run` | Configured report contract validates without reading inputs or writing output. |
 | `python tools/build/frog_builder.py -stats_collection` | Writes JSON and Markdown statistics from the configured builder reports; missing required inputs fail actionably. |
