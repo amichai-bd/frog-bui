@@ -41,6 +41,16 @@ _SIM_ERROR_RE = re.compile(
     r"(?i)(\*\*\s*error|\berror:|\bfatal:|\bfailed\b|undefined variable|"
     r"syntax error|near\s+\".+\":)"
 )
+_MODELSIM_PATH_REASON = (
+    "ModelSim tools vlib/vlog/vsim not found on PATH; issue #15 directed "
+    "smoke requires a local ASE/Questa install"
+)
+_MODELSIM_PATH_REASON_RE = re.compile(
+    r"ModelSim\s+tools\s+vlib/vlog/vsim\s+not\s+found\s+on\s*PATH\s*;\s*"
+    r"issue\s+#15\s+directed\s+smoke\s+requires\s+a\s+local\s+"
+    r"ASE/Questa\s+install",
+    re.IGNORECASE,
+)
 
 FRIENDLY_TEST_ACTIONS = {
     "uart-debug-smoke": ["-uart_debug_smoke"],
@@ -134,7 +144,16 @@ def _strip_ansi(text: str) -> str:
 def _normalize_diagnostic_text(text: str) -> str:
     """Keep emitted diagnostic prose stable across wrapped input sources."""
     normalized = re.sub(r"\s+", " ", text.strip())
-    return re.sub(r"\s*;\s*", "; ", normalized)
+    normalized = re.sub(r"\s*;\s*", "; ", normalized)
+    return _MODELSIM_PATH_REASON_RE.sub(_MODELSIM_PATH_REASON, normalized)
+
+
+def _normalize_diagnostic_output(text: str) -> str:
+    """Normalize known diagnostics before logs and summaries consume them."""
+    return "\n".join(
+        _normalize_diagnostic_text(line) if line.strip() else ""
+        for line in text.splitlines()
+    ) + ("\n" if text.endswith(("\n", "\r")) else "")
 
 
 def _file_uri(path: Path) -> str:
@@ -1765,10 +1784,7 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
     if not vlib or not vlog or not vsim:
         report["ok"] = False
         report["result"] = "FAIL"
-        report["reason"] = (
-            "ModelSim tools vlib/vlog/vsim not found on PATH; "
-            "issue #15 directed smoke requires a local ASE/Questa install"
-        )
+        report["reason"] = _MODELSIM_PATH_REASON
         return report
 
     gen = _run_command([sys.executable, str(gen_program)], smoke_dir)
@@ -2757,7 +2773,9 @@ def run_regression(level: str, label: Optional[str] = None,
             command, REPO_ROOT, timeout=test["timeout_seconds"]
         )
         output = command_result.get("output", "")
-        plain_output = _strip_ansi(output)
+        # Normalize once at the shared capture boundary so the persisted
+        # per-test log, extracted failure lines, and summaries stay identical.
+        plain_output = _normalize_diagnostic_output(_strip_ansi(output))
         log_path = output_root / f"{test['label']}.log"
         output_root.mkdir(parents=True, exist_ok=True)
         log_path.write_text(plain_output, encoding="utf-8")

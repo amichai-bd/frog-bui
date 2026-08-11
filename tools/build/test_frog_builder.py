@@ -877,6 +877,51 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("on PATH; issue #15", source_log)
         self.assertNotIn("PATH;issue", source_log)
 
+    def test_captured_environment_failure_is_normalized_before_persistence(self):
+        expected = (
+            "ModelSim tools vlib/vlog/vsim not found on PATH; issue #15 "
+            "directed smoke requires a local ASE/Questa install"
+        )
+        malformed = (
+            "reason: ModelSim tools vlib/vlog/vsim not found onPATH;issue #15 "
+            "directed smoke requires a local ASE/Questa install\nRESULT: FAIL\n"
+        )
+        work_root = frog_builder.REPO_ROOT / "workdir"
+        work_root.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=work_root) as temp, \
+             mock.patch.object(
+                 frog_builder, "_regression_output_root",
+                 return_value=Path(temp),
+             ), \
+             mock.patch.object(
+                 frog_builder, "_run_command",
+                 return_value={
+                     "ok": False, "returncode": 1, "timeout": False,
+                     "output": malformed,
+                 },
+             ), \
+             mock.patch.object(
+                 frog_builder, "_write_builder_log", return_value={},
+             ):
+            report = frog_builder.run_regression(
+                "level1", label="cpu-rv32i-smoke"
+            )
+            per_test_log = (
+                Path(temp) / "level1" / "cpu-rv32i-smoke.log"
+            ).read_text(encoding="utf-8")
+            summary_markdown = (
+                Path(temp) / "level1" / "summary.md"
+            ).read_text(encoding="utf-8")
+
+        stdout = frog_builder._render_regression_text(report)
+        self.assertIn("reason: " + expected, per_test_log)
+        self.assertEqual(per_test_log.count(expected), 1)
+        self.assertEqual(summary_markdown.count(expected), 2)
+        self.assertIn(expected, stdout)
+        for rendered in (per_test_log, summary_markdown, stdout):
+            self.assertNotIn("onPATH", rendered)
+            self.assertNotIn("PATH;issue", rendered)
+
     def test_level1_pass_summary_keeps_log_pointer(self):
         work_root = frog_builder.REPO_ROOT / "workdir"
         work_root.mkdir(exist_ok=True)
