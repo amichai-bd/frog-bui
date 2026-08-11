@@ -641,7 +641,7 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(report["commands"], [])
         self.assertEqual(report["written"], [])
 
-    def test_prebuilt_image_rejects_stale_source_hash(self):
+    def test_prebuilt_image_rejects_stale_or_substituted_inputs(self):
         output_root = frog_builder.REPO_ROOT / "workdir"
         output_root.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=output_root) as temp:
@@ -710,10 +710,25 @@ class RegressionRunnerTests(unittest.TestCase):
                 stale = frog_builder._verified_prebuilt_software_image(
                     "mmio-basic"
                 )
+                source.write_text("current\n", encoding="utf-8")
+                generated = json.loads(generated_path.read_text(encoding="utf-8"))
+                generated["artifacts"]["imem_bin"]["path"] = "substitute.bin"
+                substitute = temp_root / "substitute.bin"
+                substitute.write_bytes(binary.read_bytes())
+                generated["artifacts"]["imem_bin"]["sha256"] = (
+                    frog_builder._sha256_path(substitute)
+                )
+                generated_path.write_text(json.dumps(generated), encoding="utf-8")
+                substituted = frog_builder._verified_prebuilt_software_image(
+                    "mmio-basic"
+                )
 
         self.assertTrue(valid["ok"], valid)
         self.assertFalse(stale["ok"], stale)
         self.assertIn("source hash mismatch", stale["reason"])
+        self.assertFalse(substituted["ok"], substituted)
+        self.assertIn("artifact imem_bin path does not match planned output",
+                      substituted["reason"])
 
     @mock.patch.object(frog_builder, "_attach_sim_log")
     @mock.patch.object(frog_builder.shutil, "which", side_effect=lambda name: name)

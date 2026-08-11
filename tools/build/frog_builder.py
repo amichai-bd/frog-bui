@@ -1424,6 +1424,15 @@ def _verified_prebuilt_software_image(selector: str) -> dict:
     )
     if missing:
         errors.append("generated artifacts missing: " + ", ".join(missing))
+    for name in sorted(required_artifacts - {"image_manifest"}):
+        generated_record = generated.get("artifacts", {}).get(name, {})
+        generated_path = generated_record.get("path")
+        planned_path = planned["artifacts"].get(name)
+        if generated_path and planned_path and generated_path != planned_path:
+            errors.append(
+                f"artifact {name} path does not match planned output: "
+                f"{generated_path} != {planned_path}"
+            )
 
     planned.update(
         mode="prebuilt",
