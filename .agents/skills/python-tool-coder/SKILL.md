@@ -50,6 +50,9 @@ Read before editing covered paths:
 9. Keep friendly `frog-build -ip ...` forms as syntax mapping only: resolve to
    direct Python builder actions, make dry-run print-only, and never call
    simulator, FPGA, programming, or statistics backends independently.
+10. Statistics output may link to builder-owned regression summaries and logs,
+    but must not duplicate or reinterpret the regression failure schema; retain
+    the configured report paths and triage guidance unchanged.
 
 ## Conflict Handling
 

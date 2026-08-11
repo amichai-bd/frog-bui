@@ -88,6 +88,10 @@ Read before editing covered paths:
     independent model, and terminate on a declared signature write before
     checking public side effects. Dry-run and contract-only selectors must not
     report executed simulation.
+18. Regression failures must preserve the per-test log and stable JSON/Markdown
+    summary, identify the label, selector/software image, seed/config when
+    applicable, exact command and reason, and name the configuration-owned next
+    debug surface. Read the summary and log before rerunning a failing label.
 
 ## Conflict Handling
 

@@ -97,7 +97,7 @@ class WikiCreatorTests(unittest.TestCase):
                 article = rendered.split('<article class="article">', 1)[1].split("</article>", 1)[0]
                 self.assertIn(f">{heading}</h1>", article)
                 self.assertNotIn(">README.md<", rendered)
-            self.assertEqual(len(report["pages"]), 67)
+            self.assertEqual(len(report["pages"]), 68)
             self.assertNotIn("wiki-readme.html", {page["output"] for page in report["pages"]})
             self.assertEqual(report["compatibility_routes"], [{"output": "wiki-readme.html", "target": "index.html"}])
             self.assertIn('<link rel="canonical" href="index.html">', redirect)

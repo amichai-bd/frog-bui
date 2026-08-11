@@ -15,7 +15,8 @@
           "args": [],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["UART debug TB summary:", "RESULT: PASS"]
+          "required_log_markers": ["UART debug TB summary:", "RESULT: PASS"],
+          "failure_triage": "Inspect the UART testbench monitor/checker summary and CPU debug-bridge diagnostics in the per-test log."
         },
         {
           "label": "mmio-register-smoke",
@@ -25,7 +26,8 @@
           "args": [],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["MMIO TB summary:", "RESULT: PASS"]
+          "required_log_markers": ["MMIO TB summary:", "RESULT: PASS"],
+          "failure_triage": "Inspect the directed rv_mmio checks, accepted access, masks, and side-effect diagnostics in the per-test log."
         },
         {
           "label": "ps2-keyboard-smoke",
@@ -35,7 +37,8 @@
           "args": [],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["PS2 TB summary:", "RESULT: PASS"]
+          "required_log_markers": ["PS2 TB summary:", "RESULT: PASS"],
+          "failure_triage": "Inspect serialized PS/2 frame, FIFO/MMIO, pop, error, and overflow diagnostics in the per-test log."
         },
         {
           "label": "vga-display-smoke",
@@ -45,7 +48,8 @@
           "args": [],
           "runner": "self-hosted",
           "timeout_seconds": 180,
-          "required_log_markers": ["VGA TB summary:", "RESULT: PASS"]
+          "required_log_markers": ["VGA TB summary:", "RESULT: PASS"],
+          "failure_triage": "Inspect VGA text/font memory, glyph pixel, raster timing, and synchronized-status diagnostics in the per-test log."
         },
         {
           "label": "cpu-rv32i-smoke",
@@ -55,7 +59,8 @@
           "args": [],
           "runner": "self-hosted",
           "timeout_seconds": 180,
-          "required_log_markers": ["TB summary:", "RESULT: PASS"]
+          "required_log_markers": ["TB summary:", "RESULT: PASS"],
+          "failure_triage": "Inspect the RV32I retire/reference-model mismatch, offending PC/instruction, and scoreboard summary in the per-test log."
         }
       ]
     },
@@ -74,7 +79,8 @@
           "args": ["-simulator"],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["FROG DV compile", "RESULT: PASS"]
+          "required_log_markers": ["FROG DV compile", "RESULT: PASS"],
+          "failure_triage": "Inspect the DV compile transcript and the first failing source or missing structured-testbench contract marker."
         },
         {
           "label": "cpu-software-image-contract",
@@ -84,7 +90,8 @@
           "args": ["-selector", "c-smoke"],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"]
+          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"],
+          "failure_triage": "Inspect the c-smoke image manifest, compiler artifacts, and software-image contract diagnostics."
         },
         {
           "label": "mmio-basic-soc-software",
@@ -94,7 +101,8 @@
           "args": ["-selector", "mmio-basic"],
           "runner": "self-hosted",
           "timeout_seconds": 240,
-          "required_log_markers": ["SoC software TB summary:", "RESULT: PASS"]
+          "required_log_markers": ["SoC software TB summary:", "RESULT: PASS"],
+          "failure_triage": "Inspect the mmio-basic image artifacts, SoC retire/reference checks, signature write, and MMIO/platform side-effect diagnostics."
         },
         {
           "label": "vga-pixel-software-contract",
@@ -104,7 +112,8 @@
           "args": ["-selector", "vga-pixel-smoke"],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"]
+          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"],
+          "failure_triage": "Inspect the vga-pixel-smoke image descriptor, generated VGA assets, and software-image contract diagnostics."
         },
         {
           "label": "console-demo-software-contract",
@@ -114,7 +123,8 @@
           "args": ["-selector", "console-demo"],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"]
+          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"],
+          "failure_triage": "Inspect the console-demo image descriptor, generated artifacts, and callback-fed console/VGA contract diagnostics."
         }
       ]
     },

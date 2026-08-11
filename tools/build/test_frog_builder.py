@@ -320,6 +320,13 @@ class BuilderUxTests(unittest.TestCase):
 
 
 class RegressionRunnerTests(unittest.TestCase):
+    def test_regression_manifest_requires_failure_triage(self):
+        manifest = json.loads(json.dumps(frog_builder._load_regression_manifest()))
+        manifest["levels"]["level0"]["tests"][0]["failure_triage"] = ""
+
+        with self.assertRaisesRegex(ValueError, "must define failure_triage"):
+            frog_builder._regression_tests_for_level(manifest, "level0")
+
     def test_uart_debug_smoke_dry_run_is_planned_not_executed(self):
         report = frog_builder.run_uart_debug_smoke(dry_run=True)
 
@@ -771,6 +778,229 @@ class RegressionRunnerTests(unittest.TestCase):
                 field: entries[label][field] for field in expected_fields
             }
             self.assertEqual(actual_fields, expected_fields)
+
+    def test_level1_failure_writes_actionable_diagnostic_reports(self):
+        work_root = frog_builder.REPO_ROOT / "workdir"
+        work_root.mkdir(exist_ok=True)
+        command_result = {
+            "ok": False,
+            "returncode": 1,
+            "timeout": False,
+            "output": "error: signature mismatch\nRESULT: FAIL\n",
+        }
+        with tempfile.TemporaryDirectory(dir=work_root) as temp, \
+             mock.patch.object(
+                 frog_builder, "_regression_output_root",
+                 return_value=Path(temp),
+             ), \
+             mock.patch.object(
+                 frog_builder, "_run_command", return_value=command_result,
+             ), \
+             mock.patch.object(
+                 frog_builder, "_write_builder_log",
+                 return_value={
+                     "log_path": "workdir/builder-logs/regression_level1_latest.log",
+                     "log_latest": "workdir/builder-logs/regression_level1_latest.log",
+                 },
+             ):
+            report = frog_builder.run_regression(
+                "level1", label="mmio-basic-soc-software"
+            )
+
+            summary_json = Path(temp) / "level1" / "summary.json"
+            summary_markdown = Path(temp) / "level1" / "summary.md"
+            self.assertTrue(summary_json.is_file())
+            self.assertTrue(summary_markdown.is_file())
+            stored = json.loads(summary_json.read_text(encoding="utf-8"))
+            markdown = summary_markdown.read_text(encoding="utf-8")
+
+        self.assertFalse(report["ok"])
+        self.assertEqual(stored["schema"], "frog.regression_summary.v1")
+        self.assertEqual(
+            stored["counts"],
+            {"selected": 1, "executed": 1, "planned": 0, "passed": 0,
+             "failed": 1, "not_run": 0},
+        )
+        failure = stored["failure"]
+        self.assertEqual(failure["test"], "mmio-basic-soc-software")
+        self.assertEqual(failure["software_image"], "mmio-basic")
+        self.assertIsNone(failure["seed"])
+        self.assertEqual(failure["config"], "cfg/ci/dv_regressions.json")
+        self.assertEqual(failure["reason"], "signature mismatch")
+        self.assertIn("-software_image_sim", failure["command"])
+        self.assertIn("mmio-basic-soc-software.log", failure["log"])
+        self.assertIn("retire/reference", failure["next_debug_surface"])
+        self.assertTrue(any(
+            "signature mismatch" in line
+            for line in failure["failure_summary"]
+        ))
+        self.assertIn("## Failure Diagnostics", markdown)
+        self.assertIn("**Software image:** `mmio-basic`", markdown)
+        self.assertIn("**Next debug surface:**", markdown)
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
+            text = frog_builder._render_regression_text(report)
+        self.assertIn("software image: mmio-basic", text)
+        self.assertIn("command:", text)
+        self.assertIn("tools/build/frog_builder.py", text)
+        self.assertIn("next debug surface:", text)
+        self.assertIn("Summary JSON:", text)
+        self.assertIn("Summary Markdown:", text)
+
+    def test_regression_environment_failure_overrides_functional_triage(self):
+        test = {
+            "next_debug_surface": "Inspect RV32I retire/reference mismatches."
+        }
+        reason = (
+            "ModelSim tools vlib/vlog/vsim not found on PATH ;  issue #15 "
+            "requires a local install"
+        )
+
+        normalized_reason = frog_builder._regression_failure_reason({
+            "failure_summary": [f"Reason: {reason}"],
+            "returncode": 1,
+        })
+        guidance = frog_builder._regression_next_debug_surface(
+            test, normalized_reason
+        )
+
+        self.assertIn("on PATH; issue #15", normalized_reason)
+        self.assertIn("ModelSim/Questa installation", guidance)
+        self.assertIn("vlib, vlog, and vsim resolve on PATH", guidance)
+        self.assertNotIn("retire/reference", guidance)
+
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
+            source_log = frog_builder._render_rv32i_smoke_text({
+                "ok": False,
+                "result": "FAIL",
+                "reason": reason,
+            })
+        self.assertIn("on PATH; issue #15", source_log)
+        self.assertNotIn("PATH;issue", source_log)
+
+    def test_captured_environment_failure_is_normalized_before_persistence(self):
+        expected = (
+            "ModelSim tools vlib/vlog/vsim not found on PATH; issue #15 "
+            "directed smoke requires a local ASE/Questa install"
+        )
+        malformed = (
+            "reason: ModelSim tools vlib/vlog/vsim not found onPATH;issue #15 "
+            "directed smoke requires a local ASE/Questa install\nRESULT: FAIL\n"
+        )
+        work_root = frog_builder.REPO_ROOT / "workdir"
+        work_root.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=work_root) as temp, \
+             mock.patch.object(
+                 frog_builder, "_regression_output_root",
+                 return_value=Path(temp),
+             ), \
+             mock.patch.object(
+                 frog_builder, "_run_command",
+                 return_value={
+                     "ok": False, "returncode": 1, "timeout": False,
+                     "output": malformed,
+                 },
+             ), \
+             mock.patch.object(
+                 frog_builder, "_write_builder_log", return_value={},
+             ):
+            report = frog_builder.run_regression(
+                "level1", label="cpu-rv32i-smoke"
+            )
+            per_test_log = (
+                Path(temp) / "level1" / "cpu-rv32i-smoke.log"
+            ).read_text(encoding="utf-8")
+            summary_markdown = (
+                Path(temp) / "level1" / "summary.md"
+            ).read_text(encoding="utf-8")
+
+        stdout = frog_builder._render_regression_text(report)
+        self.assertIn("reason: " + expected, per_test_log)
+        self.assertEqual(per_test_log.count(expected), 1)
+        self.assertEqual(summary_markdown.count(expected), 2)
+        self.assertIn(expected, stdout)
+        for rendered in (per_test_log, summary_markdown, stdout):
+            self.assertNotIn("onPATH", rendered)
+            self.assertNotIn("PATH;issue", rendered)
+
+    def test_level1_pass_summary_keeps_log_pointer(self):
+        work_root = frog_builder.REPO_ROOT / "workdir"
+        work_root.mkdir(exist_ok=True)
+        command_result = {
+            "ok": True,
+            "returncode": 0,
+            "timeout": False,
+            "output": "FROG DV compile\nRESULT: PASS\n",
+        }
+        with tempfile.TemporaryDirectory(dir=work_root) as temp, \
+             mock.patch.object(
+                 frog_builder, "_regression_output_root",
+                 return_value=Path(temp),
+             ), \
+             mock.patch.object(
+                 frog_builder, "_run_command", return_value=command_result,
+             ), \
+             mock.patch.object(
+                 frog_builder, "_write_builder_log", return_value={},
+             ):
+            report = frog_builder.run_regression(
+                "level1", label="cpu-dv-compile"
+            )
+            markdown = (
+                Path(temp) / "level1" / "summary.md"
+            ).read_text(encoding="utf-8")
+
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["counts"]["passed"], 1)
+        self.assertEqual(report["counts"]["failed"], 0)
+        self.assertIsNone(report["failure"])
+        self.assertIn("cpu-dv-compile.log", markdown)
+        self.assertNotIn("## Failure Diagnostics", markdown)
+
+    def test_level1_fail_fast_counts_unreached_tests(self):
+        work_root = frog_builder.REPO_ROOT / "workdir"
+        work_root.mkdir(exist_ok=True)
+        command_result = {
+            "ok": False,
+            "returncode": 1,
+            "timeout": False,
+            "output": "error: first test failed\nRESULT: FAIL\n",
+        }
+        with tempfile.TemporaryDirectory(dir=work_root) as temp, \
+             mock.patch.object(
+                 frog_builder, "_regression_output_root",
+                 return_value=Path(temp),
+             ), \
+             mock.patch.object(
+                 frog_builder, "_run_command", return_value=command_result,
+             ), \
+             mock.patch.object(
+                 frog_builder, "_write_builder_log", return_value={},
+             ):
+            report = frog_builder.run_regression("level1")
+
+        self.assertEqual(report["counts"]["selected"], 10)
+        self.assertEqual(report["counts"]["executed"], 1)
+        self.assertEqual(report["counts"]["failed"], 1)
+        self.assertEqual(report["counts"]["not_run"], 9)
+        self.assertEqual(len(report["tests"]), 1)
+        self.assertEqual(len(report["not_run_labels"]), 9)
+        self.assertEqual(report["not_run_labels"][0], "mmio-register-smoke")
+
+    def test_level1_dry_run_writes_no_summary_or_logs(self):
+        work_root = frog_builder.REPO_ROOT / "workdir"
+        work_root.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=work_root) as temp, \
+             mock.patch.object(
+                 frog_builder, "_regression_output_root",
+                 return_value=Path(temp),
+             ):
+            report = frog_builder.run_regression("level1", dry_run=True)
+            self.assertFalse((Path(temp) / "level1").exists())
+
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["result"], "planned")
+        self.assertEqual(report["counts"]["planned"], 10)
+        self.assertNotIn("summary_json", report)
 
     def test_binary_readmemh_preserves_target_little_endian_words(self):
         self.assertEqual(

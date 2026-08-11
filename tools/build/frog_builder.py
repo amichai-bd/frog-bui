@@ -41,6 +41,16 @@ _SIM_ERROR_RE = re.compile(
     r"(?i)(\*\*\s*error|\berror:|\bfatal:|\bfailed\b|undefined variable|"
     r"syntax error|near\s+\".+\":)"
 )
+_MODELSIM_PATH_REASON = (
+    "ModelSim tools vlib/vlog/vsim not found on PATH; issue #15 directed "
+    "smoke requires a local ASE/Questa install"
+)
+_MODELSIM_PATH_REASON_RE = re.compile(
+    r"ModelSim\s+tools\s+vlib/vlog/vsim\s+not\s+found\s+on\s*PATH\s*;\s*"
+    r"issue\s+#15\s+directed\s+smoke\s+requires\s+a\s+local\s+"
+    r"ASE/Questa\s+install",
+    re.IGNORECASE,
+)
 
 FRIENDLY_TEST_ACTIONS = {
     "uart-debug-smoke": ["-uart_debug_smoke"],
@@ -129,6 +139,21 @@ _ANSI_RE = re.compile(r"\033\[[0-9;]*m")
 
 def _strip_ansi(text: str) -> str:
     return _ANSI_RE.sub("", text or "")
+
+
+def _normalize_diagnostic_text(text: str) -> str:
+    """Keep emitted diagnostic prose stable across wrapped input sources."""
+    normalized = re.sub(r"\s+", " ", text.strip())
+    normalized = re.sub(r"\s*;\s*", "; ", normalized)
+    return _MODELSIM_PATH_REASON_RE.sub(_MODELSIM_PATH_REASON, normalized)
+
+
+def _normalize_diagnostic_output(text: str) -> str:
+    """Normalize known diagnostics before logs and summaries consume them."""
+    return "\n".join(
+        _normalize_diagnostic_text(line) if line.strip() else ""
+        for line in text.splitlines()
+    ) + ("\n" if text.endswith(("\n", "\r")) else "")
 
 
 def _file_uri(path: Path) -> str:
@@ -1759,10 +1784,7 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
     if not vlib or not vlog or not vsim:
         report["ok"] = False
         report["result"] = "FAIL"
-        report["reason"] = (
-            "ModelSim tools vlib/vlog/vsim not found on PATH; "
-            "issue #15 directed smoke requires a local ASE/Questa install"
-        )
+        report["reason"] = _MODELSIM_PATH_REASON
         return report
 
     gen = _run_command([sys.executable, str(gen_program)], smoke_dir)
@@ -2517,7 +2539,7 @@ def _regression_tests_for_level(manifest: dict, level: str) -> List[dict]:
     for test in selected:
         required = {
             "label", "selector", "builder_action", "args", "runner",
-            "timeout_seconds", "required_log_markers",
+            "timeout_seconds", "required_log_markers", "failure_triage",
         }
         missing = sorted(required - set(test))
         if missing:
@@ -2529,6 +2551,16 @@ def _regression_tests_for_level(manifest: dict, level: str) -> List[dict]:
         if test["builder_action"] not in REGRESSION_ACTIONS:
             raise ValueError(
                 f"unsupported regression builder action: {test['builder_action']}"
+            )
+        if not isinstance(test["failure_triage"], str) or not test[
+            "failure_triage"
+        ].strip():
+            raise ValueError(
+                f"regression test {test['label']} must define failure_triage"
+            )
+        if "seed" in test and not isinstance(test["seed"], (int, str)):
+            raise ValueError(
+                f"regression test {test['label']} seed must be an integer or string"
             )
         labels.add(test["label"])
     return selected
@@ -2550,6 +2582,128 @@ def _regression_output_root(manifest: dict) -> Path:
     if output_root != workdir_root and workdir_root not in output_root.parents:
         raise ValueError("regression reporting.output_root must stay under workdir/")
     return output_root
+
+
+def _regression_failure_reason(test: dict) -> str:
+    if test.get("timeout"):
+        return f"timed out after {test['timeout_seconds']} seconds"
+    for line in test.get("failure_summary", []):
+        normalized = line.strip().lstrip("#").strip()
+        if normalized.lower().startswith(("reason:", "error:", "** error")):
+            reason = (
+                normalized.split(":", 1)[1].strip()
+                if ":" in normalized
+                else normalized
+            )
+            return _normalize_diagnostic_text(reason)
+    if test.get("returncode") not in (0, None):
+        return f"command exited with code {test['returncode']}"
+    if test.get("missing_log_markers"):
+        return "required log markers were missing"
+    return "test action reported failure"
+
+
+def _regression_next_debug_surface(test: dict, reason: str) -> str:
+    """Prefer environment recovery over functional triage when identifiable."""
+    normalized = reason.lower()
+    simulator_terms = ("modelsim", "questa", "vlib", "vlog", "vsim")
+    if "path" in normalized and any(
+        term in normalized for term in simulator_terms
+    ):
+        return (
+            "Verify the ModelSim/Questa installation and that vlib, vlog, and "
+            "vsim resolve on PATH, then rerun the failing test."
+        )
+    if "path" in normalized and (
+        "risc-v" in normalized
+        or "toolchain" in normalized
+        or "elf-gcc" in normalized
+    ):
+        return (
+            "Verify the RISC-V GCC toolchain installation and that the required "
+            "*-elf tools resolve on PATH, then rerun the failing test."
+        )
+    return test["next_debug_surface"]
+
+
+def _render_regression_summary_markdown(report: dict) -> str:
+    counts = report["counts"]
+    lines = [
+        f"# FROG Regression Summary: {report['level']}",
+        "",
+        f"- **Result:** {report['result']}",
+        f"- **Selected tests:** {counts['selected']}",
+        f"- **Executed:** {counts['executed']}",
+        f"- **Planned:** {counts['planned']}",
+        f"- **Passed:** {counts['passed']}",
+        f"- **Failed:** {counts['failed']}",
+        f"- **Not run after fail-fast:** {counts['not_run']}",
+        f"- **Manifest/config:** `{report['manifest']}`",
+        "",
+        "## Tests",
+        "",
+        "| Test | Selector | Result | Log |",
+        "| --- | --- | --- | --- |",
+    ]
+    for test in report["tests"]:
+        log = f"`{test['log']}`" if test.get("log") else "-"
+        lines.append(
+            f"| `{test['label']}` | `{test['selector']}` | "
+            f"{test['result']} | {log} |"
+        )
+
+    failure = report.get("failure")
+    if failure:
+        software_image = failure.get("software_image") or "not applicable"
+        seed = (
+            "not configured"
+            if failure.get("seed") is None
+            else str(failure["seed"])
+        )
+        lines.extend([
+            "",
+            "## Failure Diagnostics",
+            "",
+            f"- **Failing test:** `{failure['test']}`",
+            f"- **Selector:** `{failure['selector']}`",
+            f"- **Software image:** `{software_image}`",
+            f"- **Seed:** {seed}",
+            f"- **Configuration:** `{failure['config']}`",
+            f"- **Reason:** {failure['reason']}",
+            f"- **Command:** `{failure['command_text']}`",
+            f"- **Log:** `{failure['log']}`",
+            f"- **Next debug surface:** {failure['next_debug_surface']}",
+            "- **Preserved artifacts:** "
+            + ", ".join(f"`{path}`" for path in failure["artifacts"]),
+        ])
+        if failure.get("failure_summary"):
+            lines.extend(["", "### Extracted Failure Lines", "", "```text"])
+            lines.extend(failure["failure_summary"])
+            lines.append("```")
+    if report.get("not_run_labels"):
+        lines.extend([
+            "",
+            "## Not Run After Fail-Fast",
+            "",
+            *[f"- `{label}`" for label in report["not_run_labels"]],
+        ])
+    return "\n".join(lines) + "\n"
+
+
+def _write_regression_summary(report: dict, output_root: Path) -> dict:
+    output_root.mkdir(parents=True, exist_ok=True)
+    json_path = output_root / "summary.json"
+    markdown_path = output_root / "summary.md"
+    paths = {
+        "summary_json": _repo_relative(json_path),
+        "summary_markdown": _repo_relative(markdown_path),
+    }
+    report.update(paths)
+    json_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    markdown_path.write_text(
+        _render_regression_summary_markdown(report), encoding="utf-8"
+    )
+    return paths
 
 
 def run_regression(level: str, label: Optional[str] = None,
@@ -2597,6 +2751,16 @@ def run_regression(level: str, label: Optional[str] = None,
             "runner": test["runner"],
             "timeout_seconds": test["timeout_seconds"],
             "required_log_markers": test["required_log_markers"],
+            "builder_action": test["builder_action"],
+            "args": test["args"],
+            "software_image": (
+                test["selector"]
+                if test["builder_action"] == "-software_image_sim"
+                else None
+            ),
+            "seed": test.get("seed"),
+            "config": "cfg/ci/dv_regressions.json",
+            "next_debug_surface": test["failure_triage"],
             "log": None,
             "result": "planned" if dry_run else "not-run",
             "ok": True if dry_run else False,
@@ -2609,7 +2773,9 @@ def run_regression(level: str, label: Optional[str] = None,
             command, REPO_ROOT, timeout=test["timeout_seconds"]
         )
         output = command_result.get("output", "")
-        plain_output = _strip_ansi(output)
+        # Normalize once at the shared capture boundary so the persisted
+        # per-test log, extracted failure lines, and summaries stay identical.
+        plain_output = _normalize_diagnostic_output(_strip_ansi(output))
         log_path = output_root / f"{test['label']}.log"
         output_root.mkdir(parents=True, exist_ok=True)
         log_path.write_text(plain_output, encoding="utf-8")
@@ -2646,12 +2812,41 @@ def run_regression(level: str, label: Optional[str] = None,
             "failure_summary": failure_summary,
             "output_tail": "\n".join(plain_output.strip().splitlines()[-20:]),
         })
+        if not passed:
+            artifacts = [item["log"]]
+            if item["software_image"]:
+                artifacts.append(
+                    f"workdir/build/software_images/{item['software_image']}/"
+                )
+            reason = _regression_failure_reason(item)
+            item["diagnostic"] = {
+                "test": item["label"],
+                "selector": item["selector"],
+                "software_image": item["software_image"],
+                "seed": item["seed"],
+                "config": item["config"],
+                "command": item["command"],
+                "command_text": _format_command_for_log(item["command"]),
+                "log": item["log"],
+                "reason": reason,
+                "next_debug_surface": _regression_next_debug_surface(
+                    item, reason
+                ),
+                "artifacts": artifacts,
+                "failure_summary": item["failure_summary"],
+            }
         results.append(item)
         if not item["ok"]:
             break
 
     ok = all(item["ok"] for item in results) and len(results) == len(tests)
+    executed = [
+        test
+        for test in results
+        if test["result"] not in ("planned", "not-run")
+    ]
     report = {
+        "schema": "frog.regression_summary.v1",
         "target": "regression",
         "level": level,
         "label": label,
@@ -2659,6 +2854,24 @@ def run_regression(level: str, label: Optional[str] = None,
         "manifest": "cfg/ci/dv_regressions.json",
         "output_root": _repo_relative(configured_output_root),
         "tests": results,
+        "counts": {
+            "selected": len(tests),
+            "executed": len(executed),
+            "planned": sum(
+                1 for test in results if test["result"] == "planned"
+            ),
+            "passed": sum(1 for test in executed if test.get("ok")),
+            "failed": sum(1 for test in executed if not test.get("ok")),
+            "not_run": len(tests) - len(results),
+        },
+        "not_run_labels": [
+            test["label"] for test in tests[len(results):]
+        ],
+        "fail_fast": True,
+        "failure": next(
+            (test["diagnostic"] for test in results if test.get("diagnostic")),
+            None,
+        ),
         "ok": ok,
         "result": "planned" if dry_run and ok else ("PASS" if ok else "FAIL"),
     }
@@ -2690,6 +2903,7 @@ def run_regression(level: str, label: Optional[str] = None,
                 "\n".join(summary_lines) + "\n",
             )
         )
+        _write_regression_summary(report, output_root)
     return report
 
 
@@ -2982,7 +3196,9 @@ def _render_sim_smoke_text(title: str, report: dict) -> str:
     if report.get("commands"):
         _append_tool_results(lines, report["commands"])
     if report.get("reason"):
-        lines.append("reason: " + report["reason"])
+        lines.append(
+            "reason: " + _normalize_diagnostic_text(report["reason"])
+        )
     _append_tb_summary(lines, report)
     _append_error_summary(lines, report)
     _append_log_links(lines, report)
@@ -3055,13 +3271,38 @@ def _render_regression_text(report: dict) -> str:
         if test.get("failure_summary"):
             for summary_line in test["failure_summary"]:
                 lines.append("    " + summary_line)
-        if test.get("log"):
+        diagnostic = test.get("diagnostic") or {}
+        if diagnostic:
+            seed_text = (
+                "not configured"
+                if diagnostic.get("seed") is None
+                else str(diagnostic["seed"])
+            )
+            lines.append(f"    selector: {diagnostic['selector']}")
+            if diagnostic.get("software_image"):
+                lines.append(
+                    f"    software image: {diagnostic['software_image']}"
+                )
+            lines.append(
+                "    seed/config: "
+                f"{seed_text} / {diagnostic['config']}"
+            )
+            lines.append(f"    command: {diagnostic['command_text']}")
+            lines.append(f"    log: {diagnostic['log']}")
+            lines.append(
+                f"    next debug surface: {diagnostic['next_debug_surface']}"
+            )
+        elif test.get("log"):
             lines.append(f"    log: {test['log']}")
 
     if report.get("dry_run") and report.get("ok"):
         lines.append("")
         lines.append("dry-run: commands validated; no tests run and no logs written")
     _append_log_links(lines, report)
+    if report.get("summary_json"):
+        lines.append(f"Summary JSON: {report['summary_json']}")
+    if report.get("summary_markdown"):
+        lines.append(f"Summary Markdown: {report['summary_markdown']}")
     lines.append("")
     result = report.get("result")
     if result == "planned":

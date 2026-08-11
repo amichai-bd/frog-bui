@@ -16,6 +16,8 @@ levels, and ordered tests. A test entry contains:
 | `runner` | CI-scheduling metadata reported by the builder; it does not verify runner identity. |
 | `timeout_seconds` | Per-test timeout enforced by the builder. |
 | `required_log_markers` | Output strings required in addition to exit code zero. |
+| `failure_triage` | Configuration-owned next debug surface printed and stored when the test fails. |
+| `seed` | Optional reproducibility seed; omitted by current deterministic tests. |
 
 `runtime_budget_seconds` is an overall planning expectation; it is not an
 aggregate runtime timeout. Only each test's `timeout_seconds` is enforced.
@@ -27,6 +29,11 @@ Each executed test writes complete output below the consumed
 `reporting.output_root` as `<level>/<label>.log`. The configured root must be a
 repository-relative path under `workdir/`; it is currently
 `workdir/regression`.
+
+Every executed run also writes `summary.json` and `summary.md` below its level
+directory according to `wiki/src/dv/regression/report-format.md`. The summary
+preserves pass/fail counts, per-test log pointers, and a structured first-failure
+diagnostic. Dry-run preserves its existing no-write behavior.
 
 `-dry_run` and `-dry-run` validate and print expanded commands without running
 tests or writing logs. `-json` emits the builder's structured result. Issue #20

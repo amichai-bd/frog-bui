@@ -98,7 +98,10 @@ Test selection follows a simple rule: `level0` is always fast and reviewable,
 `level1` broadens confidence for PR review, and `level2` is reserved for longer
 milestone or integration confidence. Reports should identify pass/fail/timeout
 status, the failing command, the test name, and enough trace context to debug
-without rerunning blind.
+without rerunning blind. Executed level0/level1 reports also identify the
+selector or software image, seed/config when applicable, per-test log,
+preserved artifacts, and a likely next debug surface. The stable JSON/Markdown
+contract lives in `wiki/src/dv/regression/report-format.md`.
 
 CPU selection is checked in at `cfg/ci/dv_regressions.json`. Run it through
 `python tools/build/frog_builder.py -regression -level level0|level1`; do not

@@ -25,7 +25,7 @@
       "mode": "dry-run-contract",
       "input": "workdir/reports/ci-input/regression-level0.json",
       "expected_outputs": ["workdir/reports/ci-input/regression-level0.json"],
-      "log_paths": ["workdir/reports/ci-input/regression-level0.json", "workdir/regression/level0/*.log"],
+      "log_paths": ["workdir/reports/ci-input/regression-level0.json", "workdir/regression/level0/summary.json", "workdir/regression/level0/summary.md", "workdir/regression/level0/*.log"],
       "failure_triage": "Hosted CI validates selection only; inspect self-hosted level0 logs for real simulator failures."
     },
     {
@@ -38,7 +38,7 @@
       "mode": "dry-run-contract",
       "input": "workdir/reports/ci-input/regression-level1.json",
       "expected_outputs": ["workdir/reports/ci-input/regression-level1.json"],
-      "log_paths": ["workdir/reports/ci-input/regression-level1.json", "workdir/regression/level1/*.log"],
+      "log_paths": ["workdir/reports/ci-input/regression-level1.json", "workdir/regression/level1/summary.json", "workdir/regression/level1/summary.md", "workdir/regression/level1/*.log"],
       "failure_triage": "Hosted CI validates selection only; inspect self-hosted level1 logs for real simulator failures."
     },
     {

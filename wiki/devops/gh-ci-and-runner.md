@@ -109,6 +109,15 @@ verify runner identity. Real simulator-backed actions require a self-hosted or
 local environment with ModelSim or Questa available; hosted jobs execute only
 manifest dry-runs.
 
+Executed regressions also produce stable `summary.json` and `summary.md` files
+under `workdir/regression/<level>/`. The hosted workflow always uploads its
+level0/level1 dry-run contract JSON in
+`regression-diagnostics-<run-id>` for 14 days; the upload also includes
+generated summaries and per-test logs when present in the job workspace. A
+future self-hosted regression job must preserve this artifact contract. The
+structured failure contract is defined in
+`wiki/src/dv/regression/report-format.md`.
+
 ## Interfaces And Artifacts
 
 | Path or signal | Role |
@@ -121,6 +130,7 @@ manifest dry-runs.
 | CI artifacts | Retained logs/reports when a workflow needs reviewer-visible output. |
 | `cfg/ci/stats_collection.json` | Statistics input, runner, mode, retention, and triage contract. |
 | `workdir/reports/ci-stats/` | Generated `ci-stats.json` and `ci-stats.md` staging directory. |
+| `workdir/regression/<level>/summary.{json,md}` | Stable executed-regression result and first-failure diagnostics. |
 
 Generated logs, MIFs, SOFs, simulator databases, Quartus output directories, and
 builder scratch files are not source. CI may retain them as artifacts when they
