@@ -67,6 +67,9 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     level1. The normal path rebuilds; `-prebuilt` must verify generated-manifest,
     current-source, and artifact hashes. Contract-only and dry-run results must
     remain distinguishable from simulator passes.
+15. Keep `cfg/bin/frog-build` and `.cmd` thin. Friendly `-ip` forms are parsed
+    by `frog_builder.py`, resolve only to builder-owned actions, print without
+    execution in dry-run, and reject unsupported combinations with exit code 2.
 
 ## CI Expectations
 

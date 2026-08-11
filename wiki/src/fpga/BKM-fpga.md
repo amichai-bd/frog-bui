@@ -29,7 +29,7 @@ displays, or real hardware visibility are the behavior under test.
 | Programming | Board programming should use repo-local builder or wrapper targets, not ad hoc vendor commands. |
 | Statistics | Resource, timing, warning, and artifact statistics should be collected from declared outputs. |
 | Artifacts | Generated projects, reports, SOF/POF files, databases, and refreshed MIFs stay in generated or ignored locations. |
-| Human frontend | `frog-build-sim` may select FPGA synth/full/reload/program targets through friendly flags, but the selected work remains builder-owned. |
+| Human frontend | `frog-build -ip frog_cpu -fpga ...` may select FPGA synth/full/reload/program targets through friendly flags, but the selected work remains builder-owned. |
 
 Synthesis, full compile, MIF reload, programming, and board/UART validation
 require Quartus, board access, or other licensed/local environments, so every

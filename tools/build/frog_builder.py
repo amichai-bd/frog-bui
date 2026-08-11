@@ -42,6 +42,28 @@ _SIM_ERROR_RE = re.compile(
     r"syntax error|near\s+\".+\":)"
 )
 
+FRIENDLY_TEST_ACTIONS = {
+    "uart-debug-smoke": ["-uart_debug_smoke"],
+    "mmio-register-smoke": ["-mmio_smoke"],
+    "ps2-keyboard-smoke": ["-ps2_smoke"],
+    "vga-display-smoke": ["-vga_smoke"],
+    "cpu-rv32i-smoke": ["-rv32i_smoke"],
+    "cpu-dv-compile": ["-dv_compile", "-simulator"],
+    "c-smoke": ["-software_image_sim", "-selector", "c-smoke"],
+    "mmio-basic": ["-software_image_sim", "-selector", "mmio-basic"],
+    "vga-pixel-smoke": [
+        "-software_image_sim", "-selector", "vga-pixel-smoke",
+    ],
+    "console-demo": ["-software_image_sim", "-selector", "console-demo"],
+}
+
+FRIENDLY_FPGA_ACTIONS = {
+    "synth": "-quartus_synth",
+    "full": "-quartus_full_compile",
+    "reload": "-mif_reload",
+    "program": "-safe_program",
+}
+
 
 def _repo_relative(path: Path) -> str:
     return path.relative_to(REPO_ROOT).as_posix()
@@ -3252,6 +3274,125 @@ def _bootstrap_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _friendly_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="frog-build",
+        description=(
+            "Resolve friendly simulation, regression, lint, FPGA, and stats "
+            "selectors to builder-owned Python actions."
+        ),
+    )
+    parser.add_argument("-ip", "--ip", required=True,
+                        help="IP selector; frog_cpu and rv_cpu are supported.")
+    parser.add_argument("-test", "--test",
+                        help="Named simulation test or FPGA software image.")
+    parser.add_argument("-regress", "--regress",
+                        choices=("level0", "level1"),
+                        help="Run a platform regression level.")
+    parser.add_argument("-label", "--label",
+                        help="Select one stable label from a regression level.")
+    parser.add_argument("-lint", "--lint", nargs="?", const="rtl",
+                        choices=("rtl", "dv"),
+                        help="Run RTL lint/static checks (default) or DV checks.")
+    parser.add_argument("-fpga", "--fpga", choices=tuple(FRIENDLY_FPGA_ACTIONS),
+                        help="Select a builder-owned FPGA flow.")
+    parser.add_argument("-stats", "--stats", action="store_true",
+                        help="Collect builder-owned project/CI statistics.")
+    parser.add_argument("-dry_run", "--dry-run", action="store_true",
+                        dest="dry_run",
+                        help="Print the resolved Python command without running it.")
+    parser.add_argument("-json", "--json", action="store_true", dest="as_json",
+                        help="Emit JSON for command resolution or the selected action.")
+    return parser
+
+
+def _resolve_friendly_command(args: argparse.Namespace) -> List[str]:
+    if args.ip not in ("frog_cpu", "rv_cpu"):
+        raise ValueError(
+            f"unsupported IP '{args.ip}'; supported IPs: frog_cpu, rv_cpu"
+        )
+
+    selected_modes = sum((
+        bool(args.regress), args.lint is not None, bool(args.fpga), args.stats,
+        bool(args.test and not args.fpga),
+    ))
+    if selected_modes != 1:
+        raise ValueError(
+            "select exactly one of -test, -regress, -lint, -fpga, or -stats"
+        )
+    if args.label and not args.regress:
+        raise ValueError("-label requires -regress")
+
+    if args.fpga:
+        if not args.test:
+            raise ValueError(f"-fpga {args.fpga} requires -test <image-selector>")
+        if args.test not in SOFTWARE_IMAGE_SELECTORS:
+            supported = ", ".join(sorted(SOFTWARE_IMAGE_SELECTORS))
+            raise ValueError(
+                f"unsupported FPGA image '{args.test}'; "
+                f"supported images: {supported}"
+            )
+        command = [FRIENDLY_FPGA_ACTIONS[args.fpga], "-selector", args.test]
+    elif args.regress:
+        if args.label:
+            manifest = _load_regression_manifest()
+            tests = _regression_tests_for_level(manifest, args.regress)
+            supported_labels = {test["label"] for test in tests}
+            if args.label not in supported_labels:
+                supported = ", ".join(sorted(supported_labels))
+                raise ValueError(
+                    f"unsupported label '{args.label}' for {args.regress}; "
+                    f"supported labels: {supported}"
+                )
+        command = ["-regression", "-level", args.regress]
+        if args.label:
+            command.extend(("-label", args.label))
+    elif args.lint:
+        command = ["-rtl_compile" if args.lint == "rtl" else "-dv_compile"]
+    elif args.stats:
+        command = ["-stats_collection"]
+    else:
+        try:
+            command = list(FRIENDLY_TEST_ACTIONS[args.test])
+        except KeyError as exc:
+            supported = ", ".join(sorted(FRIENDLY_TEST_ACTIONS))
+            raise ValueError(
+                f"unsupported test '{args.test}'; supported tests: {supported}"
+            ) from exc
+
+    if args.as_json:
+        command.append("-json")
+    return command
+
+
+def _friendly_command_text(command: List[str]) -> str:
+    return "python tools/build/frog_builder.py " + " ".join(command)
+
+
+def _run_friendly(argv: List[str]) -> int:
+    args = _friendly_parser().parse_args(argv)
+    try:
+        command = _resolve_friendly_command(args)
+    except ValueError as exc:
+        sys.stderr.write(f"frog-build: {exc}\n")
+        return 2
+
+    if args.dry_run:
+        rendered = _friendly_command_text(command)
+        if args.as_json:
+            print(json.dumps({
+                "target": "friendly_command",
+                "ok": True,
+                "dry_run": True,
+                "resolved_argv": command,
+                "command": rendered,
+            }, indent=2))
+        else:
+            print(rendered)
+        return 0
+    return main(command)
+
+
 def _usage() -> str:
     return (
         "usage: frog-build <action> [flags]\n"
@@ -3276,6 +3417,15 @@ def _usage() -> str:
         "  -list_targets    list implemented and planned builder targets\n"
         "\n"
         "common flags: -tag <tag>, -json, -dry_run, -simulator, -label <test-label>\n"
+        "\n"
+        "friendly forms:\n"
+        "  -ip frog_cpu -test <name>        run a named simulation/test action\n"
+        "  -ip frog_cpu -regress <level>    run level0 or level1 regression\n"
+        "  -ip frog_cpu -lint [rtl|dv]       run static/compile checks\n"
+        "  -ip frog_cpu -fpga <flow> -test <image>\n"
+        "                                      select synth/full/reload/program\n"
+        "  -ip frog_cpu -stats              collect builder-owned statistics\n"
+        "  add -dry_run to print the resolved Python command without execution\n"
     )
 
 
@@ -3285,6 +3435,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         stream = sys.stdout if argv and argv[0] in ("-h", "--help") else sys.stderr
         stream.write(_usage())
         return 0 if argv else 2
+
+    if argv[0] in ("-ip", "--ip"):
+        return _run_friendly(argv)
 
     action = argv[0]
     rest = argv[1:]

@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Repo-local wrapper for the FROG Python builder entrypoint.
+# Repo-local POSIX wrapper; .gitattributes keeps it LF-safe for WSL.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

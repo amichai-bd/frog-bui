@@ -29,7 +29,7 @@ project work. The CLI is the automation contract.
 
 ## Generic Tool UX Contract
 
-Every FROG tool and builder wrapper (`frog-build`, `frog-build-sim`,
+Every FROG tool and builder wrapper (`frog-build`,
 `frog-uart-ctrl`, `wiki-creator`, stats, and the Quartus/FPGA helpers) follows
 this contract so agents can call them in long loops:
 
@@ -85,7 +85,7 @@ Builder compile/sim text output should also:
 
 | Tool | BKM Direction |
 | --- | --- |
-| `frog-build-sim` | Human-friendly frontend that maps supported simulation, regression, lint, FPGA, and stats forms to builder-owned actions and fails clearly for unsupported forms. |
+| `frog-build` | Human-friendly frontend and direct builder wrapper that maps supported simulation, regression, lint, FPGA, and stats forms to builder-owned actions and fails clearly for unsupported forms. |
 | `uart-cli` | Scriptable UART/debug control surface with clear commands, JSON support, dry-run where useful, and safe hardware behavior. |
 | `uart-gui` | Human-facing GUI layered on the same clear backend concepts as the CLI, not a separate hidden flow. |
 
@@ -93,7 +93,7 @@ FPGA synthesis, full compile, MIF reload, programming, statistics, software
 image builds, simulation, regression, and wiki generation are not separate
 ad hoc human-entrypoint tool families. They are builder-owned actions selected
 through repo-local builder wrappers or indirectly through friendly frontend
-flags such as `frog-build-sim`.
+`frog-build -ip ...` forms.
 
 ## Anti-Patterns
 
@@ -110,8 +110,8 @@ flags such as `frog-build-sim`.
 | Path | Role |
 | --- | --- |
 | `wiki/tools/BKM-tools.md` | This file: tool philosophy, CLI contract, and error style. |
-| `wiki/tools/frog-build-sim/PRD.md` | User-facing requirements for the build frontend. |
-| `wiki/tools/frog-build-sim/specs.md` | Technical contract for build frontend flags and routing. |
+| `wiki/tools/frog-build/PRD.md` | User-facing requirements for the build frontend. |
+| `wiki/tools/frog-build/specs.md` | Technical contract for build frontend flags and routing. |
 | `wiki/tools/uart-cli/PRD.md` | UART CLI user requirements. |
 | `wiki/tools/uart-cli/specs.md` | UART CLI commands, JSON, dry-run, and error contract. |
 | `wiki/tools/uart-gui/PRD.md` | UART GUI user requirements. |

@@ -1,0 +1,38 @@
+# Tool PRD: frog-build
+
+## Purpose
+
+`frog-build` is the single friendly and automation-safe command surface for
+common FROG build, simulation, regression, lint/static, FPGA, and statistics
+requests. It resolves human intent to the existing Python builder; it does not
+own a second backend.
+
+## Goals
+
+- Make common IP/test, regression, lint, FPGA, and statistics selectors easy to
+  discover and type.
+- Let users print the exact resolved Python builder command before running it.
+- Give unsupported selectors and combinations deterministic, actionable errors.
+- Preserve direct Python builder actions as the preferred agent/CI contract.
+
+## Non-Goals
+
+- Reintroducing the legacy buildsim implementation.
+- Calling Quartus, Questa, GCC, programming tools, or hardware directly.
+- Claiming that a planned FPGA backend has executed merely because its friendly
+  selector resolved successfully.
+- Creating separate Quartus or statistics entrypoints outside the builder.
+
+## User Needs
+
+| User Need | Product Requirement |
+| --- | --- |
+| Run a named simulation | Map `-ip` plus `-test` to one declared builder action. |
+| Run a regression | Map `-regress` and optional `-label` to the builder regression action. |
+| Run static checks | Map `-lint rtl` or `-lint dv` to the owning compile/static action. |
+| Select an FPGA flow | Map synth/full/reload/program plus an explicit image to a builder-owned FPGA action. |
+| Collect statistics | Map `-stats` to the builder statistics action. |
+| Inspect safely | `-dry_run` prints the resolved command and performs no selected action. |
+
+The detailed mapping and failure contract live in
+`wiki/tools/frog-build/specs.md`.
