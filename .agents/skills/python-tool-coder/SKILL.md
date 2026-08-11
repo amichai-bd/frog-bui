@@ -25,7 +25,7 @@ Read before editing covered paths:
 
 - `wiki/tools/BKM-tools.md` — tool philosophy, PRD-vs-spec split, and UX/CLI
   expectations.
-- `wiki/tools/frog-build-sim/`, `wiki/tools/uart-cli/`, `wiki/tools/uart-gui/` —
+- `wiki/tools/frog-build/`, `wiki/tools/uart-cli/`, `wiki/tools/uart-gui/` —
   the `PRD.md` (user intent) and `specs.md` (technical contract) for each tool.
 
 ## Rules
@@ -47,6 +47,9 @@ Read before editing covered paths:
 8. Generated software-image manifest loading recognizes IMEM, DMEM, VGA text,
    and VGA font outputs in that order and validates each declared region.
    Preserve explicit `--imem`/`--dmem` as the two-region convenience path.
+9. Keep friendly `frog-build -ip ...` forms as syntax mapping only: resolve to
+   direct Python builder actions, make dry-run print-only, and never call
+   simulator, FPGA, programming, or statistics backends independently.
 
 ## Conflict Handling
 

@@ -34,6 +34,19 @@ issue #6 bootstrap slice implements hosted-safe targets only:
 - `-regression -level level0|level1` - run checked-in CPU regression labels and collect logs.
 - `-stats_collection` - normalize configured builder JSON into CI statistics.
 
+Issue #29 also accepts friendly forms beginning with `-ip`, for example:
+
+```text
+frog-build -ip frog_cpu -test mmio-basic -dry_run
+frog-build -ip frog_cpu -regress level1 -dry_run
+frog-build -ip frog_cpu -fpga full -test fpga-demo -dry_run
+frog-build -ip frog_cpu -stats -dry_run
+```
+
+Without `-dry_run`, the resolved direct builder action executes. Dry-run only
+prints the exact Python command. FPGA selectors remain planned builder actions
+until their owning later issues implement the Quartus/programming backends.
+
 Later issues extend this directory with FPGA, statistics, and integration
 behavior. See
 `wiki/devops/python-builder.md`.

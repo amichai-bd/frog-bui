@@ -14,6 +14,140 @@ from unittest import mock
 from tools.build import frog_builder
 
 
+class FriendlyBuilderCliTests(unittest.TestCase):
+    def _resolve(self, *arguments):
+        args = frog_builder._friendly_parser().parse_args(arguments)
+        return frog_builder._resolve_friendly_command(args)
+
+    def test_named_test_mappings(self):
+        expected = {
+            "uart-debug-smoke": ["-uart_debug_smoke"],
+            "mmio-register-smoke": ["-mmio_smoke"],
+            "ps2-keyboard-smoke": ["-ps2_smoke"],
+            "vga-display-smoke": ["-vga_smoke"],
+            "cpu-rv32i-smoke": ["-rv32i_smoke"],
+            "cpu-dv-compile": ["-dv_compile", "-simulator"],
+            "c-smoke": ["-software_image_sim", "-selector", "c-smoke"],
+            "mmio-basic": [
+                "-software_image_sim", "-selector", "mmio-basic",
+            ],
+            "vga-pixel-smoke": [
+                "-software_image_sim", "-selector", "vga-pixel-smoke",
+            ],
+            "console-demo": [
+                "-software_image_sim", "-selector", "console-demo",
+            ],
+        }
+        for selector, command in expected.items():
+            with self.subTest(selector=selector):
+                self.assertEqual(
+                    self._resolve("-ip", "frog_cpu", "-test", selector),
+                    command,
+                )
+
+    def test_regression_lint_and_stats_mappings(self):
+        self.assertEqual(
+            self._resolve("-ip", "frog_cpu", "-regress", "level1",
+                          "-label", "mmio-basic-soc-software"),
+            ["-regression", "-level", "level1", "-label",
+             "mmio-basic-soc-software"],
+        )
+        self.assertEqual(
+            self._resolve("-ip", "frog_cpu", "-lint"),
+            ["-rtl_compile"],
+        )
+        self.assertEqual(
+            self._resolve("-ip", "rv_cpu", "-lint", "dv"),
+            ["-dv_compile"],
+        )
+        self.assertEqual(
+            self._resolve("-ip", "frog_cpu", "-stats"),
+            ["-stats_collection"],
+        )
+
+    def test_fpga_examples_map_only_to_builder_actions(self):
+        expected = {
+            "synth": "-quartus_synth",
+            "full": "-quartus_full_compile",
+            "reload": "-mif_reload",
+            "program": "-safe_program",
+        }
+        for flow, action in expected.items():
+            image = "c-smoke" if flow == "synth" else "fpga-demo"
+            with self.subTest(flow=flow):
+                self.assertEqual(
+                    self._resolve(
+                        "-ip", "frog_cpu", "-fpga", flow, "-test", image,
+                    ),
+                    [action, "-selector", image],
+                )
+
+    def test_dry_run_prints_command_without_executing_action(self):
+        with mock.patch.object(frog_builder, "run_mmio_smoke") as action, \
+             mock.patch("sys.stdout", new_callable=io.StringIO) as output:
+            result = frog_builder.main([
+                "-ip", "frog_cpu", "-test", "mmio-register-smoke",
+                "-dry_run",
+            ])
+
+        self.assertEqual(result, 0)
+        self.assertEqual(
+            output.getvalue().strip(),
+            "python tools/build/frog_builder.py -mmio_smoke",
+        )
+        action.assert_not_called()
+
+    def test_json_dry_run_reports_resolved_argv(self):
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as output:
+            result = frog_builder.main([
+                "-ip", "frog_cpu", "-fpga", "program", "-test",
+                "fpga-demo", "-dry_run", "-json",
+            ])
+
+        report = json.loads(output.getvalue())
+        self.assertEqual(result, 0)
+        self.assertTrue(report["ok"])
+        self.assertTrue(report["dry_run"])
+        self.assertEqual(
+            report["resolved_argv"],
+            ["-safe_program", "-selector", "fpga-demo", "-json"],
+        )
+
+    @mock.patch.object(frog_builder, "run_mmio_smoke")
+    def test_normal_mode_executes_resolved_builder_action(self, action):
+        action.return_value = {
+            "ok": True, "result": "planned", "simulator": "not-run",
+            "reason": "mapped", "checks": [], "commands": [], "written": [],
+        }
+        with mock.patch("sys.stdout", new_callable=io.StringIO):
+            result = frog_builder.main([
+                "-ip", "frog_cpu", "-test", "mmio-register-smoke",
+            ])
+
+        self.assertEqual(result, 0)
+        action.assert_called_once_with(dry_run=False)
+
+    def test_unsupported_combinations_fail_clearly(self):
+        cases = [
+            (["-ip", "unknown", "-stats"], "unsupported IP"),
+            (["-ip", "frog_cpu", "-fpga", "synth"], "requires -test"),
+            (["-ip", "frog_cpu", "-fpga", "synth", "-test", "unknown"],
+             "unsupported FPGA image"),
+            (["-ip", "frog_cpu", "-test", "unknown"], "unsupported test"),
+            (["-ip", "frog_cpu", "-regress", "level0", "-label", "unknown"],
+             "unsupported label"),
+            (["-ip", "frog_cpu", "-stats", "-lint"], "select exactly one"),
+            (["-ip", "frog_cpu", "-stats", "-label", "x"],
+             "-label requires -regress"),
+        ]
+        for arguments, marker in cases:
+            with self.subTest(arguments=arguments), \
+                 mock.patch("sys.stderr", new_callable=io.StringIO) as error:
+                result = frog_builder.main(arguments)
+                self.assertEqual(result, 2)
+                self.assertIn(marker, error.getvalue())
+
+
 class BuilderUxTests(unittest.TestCase):
     def test_format_command_label_strips_windows_paths_on_posix(self):
         label = frog_builder._format_command_label(

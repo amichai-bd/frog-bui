@@ -73,6 +73,19 @@ python tools/build/frog_builder.py <action> [flags]
 Common flags are `-tag <tag>`, `-json`, `-dry_run`, and `-h`/`--help` where
 the action supports them.
 
+## Friendly Command Mapping
+
+Issue #29 adds friendly forms to the same Python entrypoint; the shell and
+Windows wrappers remain thin. A friendly command begins with `-ip frog_cpu`
+or `-ip rv_cpu` and selects exactly one test, regression, lint, FPGA, or stats
+mode. The complete compatibility table is
+`wiki/tools/frog-build/specs.md`.
+
+Normal mode executes the resolved direct action. `-dry_run` prints the exact
+`python tools/build/frog_builder.py ...` command without running it; `-json`
+provides structured resolution output. FPGA mappings resolve only to the
+builder-owned planned targets and never call vendor tools directly.
+
 The direct host-check command remains available for debugging:
 
 ```text
@@ -274,6 +287,9 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -wiki_generation -dry_run -json` | Wiki inputs, links, assets, navigation, rendering, and planned pages are reported without writing output. |
 | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` | Static wiki site is generated under ignored local output. |
 | `python tools/build/frog_builder.py -list_targets` | Implemented and planned builder target families. |
+| `python tools/build/frog_builder.py -ip frog_cpu -test mmio-basic -dry_run` | Prints the resolved software-image simulation action without executing it. |
+| `python tools/build/frog_builder.py -ip frog_cpu -fpga program -test fpga-demo -dry_run -json` | Reports the planned safe-program builder mapping as JSON without touching Quartus or hardware. |
+| `python -m unittest tools.build.test_frog_builder.FriendlyBuilderCliTests -v` | Covers simulation, regression, lint, FPGA, stats, execution, dry-run, JSON, and unsupported-form mappings. |
 | `python tools/ci_check/host_check.py -tag local` | Table report; exit `0` when required-now tools are present. |
 | `python tools/ci_check/host_check.py -tag ci -json` | Valid JSON with `ok`, `host`, and `tools`. |
 | `python tools/ci_check/host_check.py -dry_run` | Planned-check listing; exit `0`; no probes run. |
