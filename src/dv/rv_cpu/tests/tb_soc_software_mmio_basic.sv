@@ -99,6 +99,7 @@ module tb_soc_software_mmio_basic
         int unsigned text_sentinel_value;
         int unsigned font_sentinel_address;
         int unsigned font_sentinel_value;
+        int unsigned imem_initial_word;
         int unsigned dmem_initial_word;
 
         fpga_inputs = '0;
@@ -112,6 +113,7 @@ module tb_soc_software_mmio_basic
             !$value$plusargs("TEXT_SENTINEL_VALUE=%h", text_sentinel_value) ||
             !$value$plusargs("FONT_SENTINEL_ADDRESS=%d", font_sentinel_address) ||
             !$value$plusargs("FONT_SENTINEL_VALUE=%h", font_sentinel_value) ||
+            !$value$plusargs("IMEM_INITIAL_WORD=%h", imem_initial_word) ||
             !$value$plusargs("DMEM_INITIAL_WORD=%h", dmem_initial_word)) begin
             $display("RESULT: FAIL");
             $fatal(1, "required generated-image sentinel plusargs are missing");
@@ -120,6 +122,8 @@ module tb_soc_software_mmio_basic
         // Poison first so a missing/empty readmemh cannot look like a valid
         // zero-filled image load.
         #1;
+        for (int i = 0; i < FROG_IMEM_SIZE_WORDS; i++)
+            u_rv_memory_subsystem.u_rv_imem.imem_rf[i] = 32'ha5a5_a5a5;
         for (int i = 0; i < FROG_DMEM_SIZE_WORDS; i++)
             u_rv_memory_subsystem.u_rv_dmem_ram.dmem_rf[i] = 32'ha5a5_a5a5;
         for (int i = 0; i < FROG_VGA_TEXT_SIZE_BYTES; i++)
@@ -171,6 +175,11 @@ module tb_soc_software_mmio_basic
         );
         env.run();
 
+        if (u_rv_memory_subsystem.u_rv_imem.imem_rf[0] !==
+            imem_initial_word) begin
+            $fatal(1, "IMEM generated image did not load");
+        end
+        image_load_checks++;
         check_word("signature", u_rv_memory_subsystem.u_rv_dmem_ram.dmem_rf[0],
                    EXPECTED_SIGNATURE_VALUE);
         check_word("ledr-register", mmio_regs.ledr, 32'h0000_0155);
@@ -187,7 +196,7 @@ module tb_soc_software_mmio_basic
                  env.scoreboard.checked_count, env.reference_model.observed_commits,
                  image_load_checks, platform_checks,
                  env.scoreboard.error_count + platform_errors);
-        if (env.passed && platform_errors == 0 && image_load_checks == 3) begin
+        if (env.passed && platform_errors == 0 && image_load_checks == 4) begin
             $display("RESULT: PASS");
             $finish;
         end

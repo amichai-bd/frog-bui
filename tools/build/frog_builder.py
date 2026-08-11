@@ -1566,6 +1566,9 @@ def run_software_image_sim(
     dmem_word = int.from_bytes(
         binary_data["dmem"][:4].ljust(4, b"\0"), byteorder="little"
     )
+    imem_word = int.from_bytes(
+        binary_data["imem"][:4].ljust(4, b"\0"), byteorder="little"
+    )
 
     rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
     vga_root = rtl_cpu / "rv_vga_subsystem"
@@ -1608,6 +1611,7 @@ def run_software_image_sim(
             f"+TEXT_SENTINEL_VALUE={text_value:02x}",
             f"+FONT_SENTINEL_ADDRESS={font_address}",
             f"+FONT_SENTINEL_VALUE={font_value:02x}",
+            f"+IMEM_INITIAL_WORD={imem_word:08x}",
             f"+DMEM_INITIAL_WORD={dmem_word:08x}",
             "-do", "run -all; quit -f",
         ],

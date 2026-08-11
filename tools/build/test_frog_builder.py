@@ -729,7 +729,7 @@ class RegressionRunnerTests(unittest.TestCase):
                 "returncode": 0,
                 "output": (
                     "SoC software TB summary: selector=mmio-basic "
-                    "retires=87 reference_checks=87 image_load_checks=3 "
+                    "retires=87 reference_checks=87 image_load_checks=4 "
                     "platform_checks=10 errors=0\nRESULT: PASS\n"
                 ),
                 "ok": True,
@@ -766,6 +766,8 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(report["simulator"], "modelsim")
         self.assertEqual(report["result"], "PASS")
         self.assertEqual(len(report["commands"]), 3)
+        self.assertIn("+IMEM_INITIAL_WORD=00000013",
+                      run_command.call_args_list[2].args[0])
         _attach_sim_log.assert_called_once()
 
     def _assert_host_c_test(self, source_name):
