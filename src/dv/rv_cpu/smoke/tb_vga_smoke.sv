@@ -34,6 +34,7 @@ module tb_vga_smoke;
         .clk                        (clk),
         .clk_25MHz                  (clk_25MHz),
         .rst                        (rst),
+        .rst_25MHz                  (rst),
         .imem_word_addr_Q100H       (imem_word_addr_Q100H),
         .imem_rd_en_Q100H           (imem_rd_en_Q100H),
         .core2dmem_req_Q103H        (core2dmem_req_Q103H),
