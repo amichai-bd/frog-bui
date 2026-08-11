@@ -24,6 +24,11 @@ metadata. The builder enforces only per-test `timeout_seconds`; it reports but
 does not verify runner identity. Fail-fast is fixed Issue #18 behavior rather
 than a configurable manifest field.
 
+Each test also owns `failure_triage`, the likely next debug surface emitted on
+failure. Executed runs preserve per-test logs and write stable
+`summary.json`/`summary.md` files under `workdir/regression/<level>/` according
+to `wiki/src/dv/regression/report-format.md`.
+
 `stats_collection.json` is the Issue #20 `frog.ci_stats_config.v1` publication
 contract. It maps builder JSON reports to stable compile/test/regression labels,
 runner ownership, execution mode, report/log paths, and triage notes. The

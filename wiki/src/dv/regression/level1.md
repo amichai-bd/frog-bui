@@ -40,3 +40,18 @@ checks and do not claim RTL CPU simulation. `mmio-basic-soc-software` is the
 executable exception and requires its SoC summary plus PASS markers.
 `fpga-demo` remains outside the regression because its live
 loop is board-visible and physical execution depends on later FPGA issues.
+
+## Reports And Failure Triage
+
+An executed run writes `workdir/regression/level1/summary.json` and
+`summary.md` plus one complete log for every test reached before fail-fast.
+The summary identifies the failing label, selector/software image, seed when
+configured, manifest, command, log, failure reason, preserved artifacts, and
+the next debug surface. Read `summary.md` first and follow its log/artifact
+pointers before rerunning the single failing label.
+
+The stable schema and agent triage order are defined in
+[`report-format.md`](report-format.md). Hosted CI retains dry-run contract JSON;
+the regression diagnostics upload also collects generated summaries and logs
+when execution occurs in that workflow workspace. A future self-hosted level1
+job must preserve the same artifact contract.

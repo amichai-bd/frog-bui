@@ -39,6 +39,10 @@ The collector writes:
 
 Both contain overall status, report/test counts, per-report status, category,
 mode, owning runner, command, source report, log paths, and failure triage.
+Regression log paths include the stable
+`workdir/regression/<level>/summary.json`, `summary.md`, and per-test logs, so
+the statistics artifact directs reviewers to the detailed regression report
+without duplicating its diagnostic schema.
 Missing required input/output, a failed report, or a required skipped report
 makes collection fail, but the failure summary is still written so
 `if: always()` artifact upload can preserve it. Planned and skipped nested tests

@@ -80,6 +80,7 @@ Builder compile/sim text output should also:
 | Actionable log link | On simulator/compile/regression runs, write a full transcript under `workdir/builder-logs/` and print only the stable `*_latest.log` path. |
 | Short error summary | Prefer extracted `vlog`/`vsim` error lines or missing marker reasons in the terminal; keep the full transcript in the log. |
 | Regression scannability | List each selected test with PASS/FAIL; expand details only for failures. |
+| Regression diagnostics | Preserve stable JSON/Markdown summaries, exact command and log pointers, selector/image/config context, and the likely next debug surface. |
 
 ## Expected Tool Behaviors
 

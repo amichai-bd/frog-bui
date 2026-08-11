@@ -2517,7 +2517,7 @@ def _regression_tests_for_level(manifest: dict, level: str) -> List[dict]:
     for test in selected:
         required = {
             "label", "selector", "builder_action", "args", "runner",
-            "timeout_seconds", "required_log_markers",
+            "timeout_seconds", "required_log_markers", "failure_triage",
         }
         missing = sorted(required - set(test))
         if missing:
@@ -2529,6 +2529,16 @@ def _regression_tests_for_level(manifest: dict, level: str) -> List[dict]:
         if test["builder_action"] not in REGRESSION_ACTIONS:
             raise ValueError(
                 f"unsupported regression builder action: {test['builder_action']}"
+            )
+        if not isinstance(test["failure_triage"], str) or not test[
+            "failure_triage"
+        ].strip():
+            raise ValueError(
+                f"regression test {test['label']} must define failure_triage"
+            )
+        if "seed" in test and not isinstance(test["seed"], (int, str)):
+            raise ValueError(
+                f"regression test {test['label']} seed must be an integer or string"
             )
         labels.add(test["label"])
     return selected
@@ -2550,6 +2560,104 @@ def _regression_output_root(manifest: dict) -> Path:
     if output_root != workdir_root and workdir_root not in output_root.parents:
         raise ValueError("regression reporting.output_root must stay under workdir/")
     return output_root
+
+
+def _regression_failure_reason(test: dict) -> str:
+    if test.get("timeout"):
+        return f"timed out after {test['timeout_seconds']} seconds"
+    for line in test.get("failure_summary", []):
+        normalized = line.strip().lstrip("#").strip()
+        if normalized.lower().startswith(("reason:", "error:", "** error")):
+            return (
+                normalized.split(":", 1)[1].strip()
+                if ":" in normalized
+                else normalized
+            )
+    if test.get("returncode") not in (0, None):
+        return f"command exited with code {test['returncode']}"
+    if test.get("missing_log_markers"):
+        return "required log markers were missing"
+    return "test action reported failure"
+
+
+def _render_regression_summary_markdown(report: dict) -> str:
+    counts = report["counts"]
+    lines = [
+        f"# FROG Regression Summary: {report['level']}",
+        "",
+        f"- **Result:** {report['result']}",
+        f"- **Selected tests:** {counts['selected']}",
+        f"- **Executed:** {counts['executed']}",
+        f"- **Planned:** {counts['planned']}",
+        f"- **Passed:** {counts['passed']}",
+        f"- **Failed:** {counts['failed']}",
+        f"- **Not run after fail-fast:** {counts['not_run']}",
+        f"- **Manifest/config:** `{report['manifest']}`",
+        "",
+        "## Tests",
+        "",
+        "| Test | Selector | Result | Log |",
+        "| --- | --- | --- | --- |",
+    ]
+    for test in report["tests"]:
+        log = f"`{test['log']}`" if test.get("log") else "-"
+        lines.append(
+            f"| `{test['label']}` | `{test['selector']}` | "
+            f"{test['result']} | {log} |"
+        )
+
+    failure = report.get("failure")
+    if failure:
+        software_image = failure.get("software_image") or "not applicable"
+        seed = (
+            "not configured"
+            if failure.get("seed") is None
+            else str(failure["seed"])
+        )
+        lines.extend([
+            "",
+            "## Failure Diagnostics",
+            "",
+            f"- **Failing test:** `{failure['test']}`",
+            f"- **Selector:** `{failure['selector']}`",
+            f"- **Software image:** `{software_image}`",
+            f"- **Seed:** {seed}",
+            f"- **Configuration:** `{failure['config']}`",
+            f"- **Reason:** {failure['reason']}",
+            f"- **Command:** `{failure['command_text']}`",
+            f"- **Log:** `{failure['log']}`",
+            f"- **Next debug surface:** {failure['next_debug_surface']}",
+            "- **Preserved artifacts:** "
+            + ", ".join(f"`{path}`" for path in failure["artifacts"]),
+        ])
+        if failure.get("failure_summary"):
+            lines.extend(["", "### Extracted Failure Lines", "", "```text"])
+            lines.extend(failure["failure_summary"])
+            lines.append("```")
+    if report.get("not_run_labels"):
+        lines.extend([
+            "",
+            "## Not Run After Fail-Fast",
+            "",
+            *[f"- `{label}`" for label in report["not_run_labels"]],
+        ])
+    return "\n".join(lines) + "\n"
+
+
+def _write_regression_summary(report: dict, output_root: Path) -> dict:
+    output_root.mkdir(parents=True, exist_ok=True)
+    json_path = output_root / "summary.json"
+    markdown_path = output_root / "summary.md"
+    paths = {
+        "summary_json": _repo_relative(json_path),
+        "summary_markdown": _repo_relative(markdown_path),
+    }
+    report.update(paths)
+    json_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    markdown_path.write_text(
+        _render_regression_summary_markdown(report), encoding="utf-8"
+    )
+    return paths
 
 
 def run_regression(level: str, label: Optional[str] = None,
@@ -2597,6 +2705,16 @@ def run_regression(level: str, label: Optional[str] = None,
             "runner": test["runner"],
             "timeout_seconds": test["timeout_seconds"],
             "required_log_markers": test["required_log_markers"],
+            "builder_action": test["builder_action"],
+            "args": test["args"],
+            "software_image": (
+                test["selector"]
+                if test["builder_action"] == "-software_image_sim"
+                else None
+            ),
+            "seed": test.get("seed"),
+            "config": "cfg/ci/dv_regressions.json",
+            "next_debug_surface": test["failure_triage"],
             "log": None,
             "result": "planned" if dry_run else "not-run",
             "ok": True if dry_run else False,
@@ -2646,12 +2764,38 @@ def run_regression(level: str, label: Optional[str] = None,
             "failure_summary": failure_summary,
             "output_tail": "\n".join(plain_output.strip().splitlines()[-20:]),
         })
+        if not passed:
+            artifacts = [item["log"]]
+            if item["software_image"]:
+                artifacts.append(
+                    f"workdir/build/software_images/{item['software_image']}/"
+                )
+            item["diagnostic"] = {
+                "test": item["label"],
+                "selector": item["selector"],
+                "software_image": item["software_image"],
+                "seed": item["seed"],
+                "config": item["config"],
+                "command": item["command"],
+                "command_text": _format_command_for_log(item["command"]),
+                "log": item["log"],
+                "reason": _regression_failure_reason(item),
+                "next_debug_surface": item["next_debug_surface"],
+                "artifacts": artifacts,
+                "failure_summary": item["failure_summary"],
+            }
         results.append(item)
         if not item["ok"]:
             break
 
     ok = all(item["ok"] for item in results) and len(results) == len(tests)
+    executed = [
+        test
+        for test in results
+        if test["result"] not in ("planned", "not-run")
+    ]
     report = {
+        "schema": "frog.regression_summary.v1",
         "target": "regression",
         "level": level,
         "label": label,
@@ -2659,6 +2803,24 @@ def run_regression(level: str, label: Optional[str] = None,
         "manifest": "cfg/ci/dv_regressions.json",
         "output_root": _repo_relative(configured_output_root),
         "tests": results,
+        "counts": {
+            "selected": len(tests),
+            "executed": len(executed),
+            "planned": sum(
+                1 for test in results if test["result"] == "planned"
+            ),
+            "passed": sum(1 for test in executed if test.get("ok")),
+            "failed": sum(1 for test in executed if not test.get("ok")),
+            "not_run": len(tests) - len(results),
+        },
+        "not_run_labels": [
+            test["label"] for test in tests[len(results):]
+        ],
+        "fail_fast": True,
+        "failure": next(
+            (test["diagnostic"] for test in results if test.get("diagnostic")),
+            None,
+        ),
         "ok": ok,
         "result": "planned" if dry_run and ok else ("PASS" if ok else "FAIL"),
     }
@@ -2690,6 +2852,7 @@ def run_regression(level: str, label: Optional[str] = None,
                 "\n".join(summary_lines) + "\n",
             )
         )
+        _write_regression_summary(report, output_root)
     return report
 
 
@@ -3055,13 +3218,38 @@ def _render_regression_text(report: dict) -> str:
         if test.get("failure_summary"):
             for summary_line in test["failure_summary"]:
                 lines.append("    " + summary_line)
-        if test.get("log"):
+        diagnostic = test.get("diagnostic") or {}
+        if diagnostic:
+            seed_text = (
+                "not configured"
+                if diagnostic.get("seed") is None
+                else str(diagnostic["seed"])
+            )
+            lines.append(f"    selector: {diagnostic['selector']}")
+            if diagnostic.get("software_image"):
+                lines.append(
+                    f"    software image: {diagnostic['software_image']}"
+                )
+            lines.append(
+                "    seed/config: "
+                f"{seed_text} / {diagnostic['config']}"
+            )
+            lines.append(f"    command: {diagnostic['command_text']}")
+            lines.append(f"    log: {diagnostic['log']}")
+            lines.append(
+                f"    next debug surface: {diagnostic['next_debug_surface']}"
+            )
+        elif test.get("log"):
             lines.append(f"    log: {test['log']}")
 
     if report.get("dry_run") and report.get("ok"):
         lines.append("")
         lines.append("dry-run: commands validated; no tests run and no logs written")
     _append_log_links(lines, report)
+    if report.get("summary_json"):
+        lines.append(f"Summary JSON: {report['summary_json']}")
+    if report.get("summary_markdown"):
+        lines.append(f"Summary Markdown: {report['summary_markdown']}")
     lines.append("")
     result = report.get("result")
     if result == "planned":

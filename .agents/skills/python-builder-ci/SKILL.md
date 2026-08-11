@@ -70,6 +70,10 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
 15. Keep `cfg/bin/frog-build` and `.cmd` thin. Friendly `-ip` forms are parsed
     by `frog_builder.py`, resolve only to builder-owned actions, print without
     execution in dry-run, and reject unsupported combinations with exit code 2.
+16. Executed regressions write stable `summary.json` and `summary.md` beside
+    per-test logs. Preserve exact command, selector/software image, optional
+    seed/config, reason, artifacts, and configuration-owned next-debug guidance;
+    dry-run must remain write-free and CI artifacts must retain report pointers.
 
 ## CI Expectations
 

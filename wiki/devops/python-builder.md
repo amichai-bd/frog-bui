@@ -131,6 +131,13 @@ execution has fixed fail-fast behavior on timeout, nonzero exit, or a missing
 required output marker. It consumes `reporting.output_root`, currently
 `workdir/regression`, and writes `<level>/<label>.log` below it.
 
+Executed runs also write `<level>/summary.json` using
+`frog.regression_summary.v1` and `<level>/summary.md`. Both retain overall
+counts and log pointers. A failure identifies the label, selector/software
+image, optional seed, manifest/config, exact command, reason, log, preserved
+artifacts, and configuration-owned next debug surface. Dry-run continues to
+write no logs or summaries.
+
 `runtime_budget_seconds` is a planning expectation, not an enforced aggregate
 timeout. Each test's `runner` is CI-scheduling metadata that the builder reports
 without verifying runner identity; simulator-backed actions require ModelSim or
@@ -272,6 +279,7 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -regression -level level0` | Runs the UART, MMIO, PS2, VGA, and RV32I level0 simulations and records their logs on a simulator host. |
 | `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | Reports the level0-inclusive broader suite and exact commands as JSON. |
 | `python tools/build/frog_builder.py -regression -level level1 -label cpu-dv-compile -dry_run` | Selects one exact stable label after level expansion. |
+| `python -m unittest tools.build.test_frog_builder.RegressionRunnerTests -v` | Validates pass/failure summaries, log pointers, software-image/config context, next-debug guidance, and timeout diagnostics. |
 | `python -m unittest tools.build.test_frog_builder -v` | Proves timeout diagnostics use the configured timeout value. |
 | `python tools/build/frog_builder.py -software_image -selector <name>` | Builds `c-smoke`, `mmio-basic`, `vga-pixel-smoke`, `console-demo`, or `fpga-demo` below `workdir/build/software_images/<name>/`; fails actionably if a complete bare-metal RISC-V GCC toolchain is absent. |
 | `python tools/build/frog_builder.py -software_image -selector <name> -dry_run` | Validates every manifest source, linker script, memory map, selector descriptor, and artifact plan without requiring the toolchain or writing output. |
