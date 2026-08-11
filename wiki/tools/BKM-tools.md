@@ -93,7 +93,7 @@ FPGA synthesis, full compile, MIF reload, programming, statistics, software
 image builds, simulation, regression, and wiki generation are not separate
 ad hoc human-entrypoint tool families. They are builder-owned actions selected
 through repo-local builder wrappers or indirectly through friendly frontend
-friendly `frog-build -ip ...` forms.
+`frog-build -ip ...` forms.
 
 ## Anti-Patterns
 
