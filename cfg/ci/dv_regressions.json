@@ -3,7 +3,7 @@
   "levels": {
     "level0": {
       "purpose": "Fast platform architectural/component gate for normal RTL, DV, and software iteration.",
-      "runtime_budget_seconds": 720,
+      "runtime_budget_seconds": 840,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "required-code on a registered self-hosted simulator runner",
       "tests": [
@@ -77,7 +77,7 @@
     },
     "level1": {
       "purpose": "Broader platform review confidence including level0 and implemented integration contracts.",
-      "runtime_budget_seconds": 1320,
+      "runtime_budget_seconds": 1800,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "nightly, pre-merge on request, or manual on a self-hosted simulator runner",
       "includes": ["level0"],

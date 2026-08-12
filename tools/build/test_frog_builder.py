@@ -978,12 +978,15 @@ class RegressionRunnerTests(unittest.TestCase):
              ):
             report = frog_builder.run_regression("level1")
 
-        self.assertEqual(report["counts"]["selected"], 10)
+        selected = frog_builder._regression_tests_for_level(
+            frog_builder._load_regression_manifest(), "level1"
+        )
+        self.assertEqual(report["counts"]["selected"], len(selected))
         self.assertEqual(report["counts"]["executed"], 1)
         self.assertEqual(report["counts"]["failed"], 1)
-        self.assertEqual(report["counts"]["not_run"], 9)
+        self.assertEqual(report["counts"]["not_run"], len(selected) - 1)
         self.assertEqual(len(report["tests"]), 1)
-        self.assertEqual(len(report["not_run_labels"]), 9)
+        self.assertEqual(len(report["not_run_labels"]), len(selected) - 1)
         self.assertEqual(report["not_run_labels"][0], "mmio-register-smoke")
 
     def test_level1_dry_run_writes_no_summary_or_logs(self):
@@ -997,10 +1000,63 @@ class RegressionRunnerTests(unittest.TestCase):
             report = frog_builder.run_regression("level1", dry_run=True)
             self.assertFalse((Path(temp) / "level1").exists())
 
+        selected = frog_builder._regression_tests_for_level(
+            frog_builder._load_regression_manifest(), "level1"
+        )
         self.assertTrue(report["ok"])
         self.assertEqual(report["result"], "planned")
-        self.assertEqual(report["counts"]["planned"], 10)
+        self.assertEqual(report["counts"]["planned"], len(selected))
         self.assertNotIn("summary_json", report)
+
+    def test_regression_budgets_cover_every_selected_timeout(self):
+        manifest = frog_builder._load_regression_manifest()
+        for level in ("level0", "level1"):
+            selected = frog_builder._regression_tests_for_level(manifest, level)
+            required = sum(test["timeout_seconds"] for test in selected)
+            self.assertGreaterEqual(
+                manifest["levels"][level]["runtime_budget_seconds"], required
+            )
+
+    def test_issue130_csr_action_and_selectors_are_focused_and_planned(self):
+        csr = frog_builder.run_csr_smoke(dry_run=True)
+        image = frog_builder.run_software_image(
+            "illegal-trap-runtime", dry_run=True
+        )
+        simulation = frog_builder.run_software_image_sim(
+            "illegal-trap-runtime", dry_run=True
+        )
+        self.assertTrue(csr["ok"], csr)
+        self.assertEqual(csr["result"], "planned")
+        self.assertTrue(image["ok"], image)
+        self.assertEqual(image["compiler"], "not-run")
+        self.assertTrue(simulation["ok"], simulation)
+        self.assertEqual(simulation["mode"], "soc-simulation")
+        self.assertEqual(simulation["commands"], [])
+
+    def test_software_sim_uses_only_verified_split_host_fallback(self):
+        planned = frog_builder.run_software_image(
+            "illegal-trap-runtime", dry_run=True
+        )
+        missing = {"ok": False, "compiler": "not-found",
+                   "reason": "toolchain unavailable"}
+        verified = {"ok": True, "compiler": "prebuilt",
+                    "reason": "hashes verified", "artifacts": {}}
+        with mock.patch.object(
+            frog_builder, "run_software_image",
+            side_effect=[planned, missing],
+        ), mock.patch.object(
+            frog_builder, "_verified_prebuilt_software_image",
+            return_value=verified,
+        ), mock.patch.object(
+            frog_builder.shutil, "which", return_value=None,
+        ):
+            report = frog_builder.run_software_image_sim(
+                "illegal-trap-runtime"
+            )
+        self.assertTrue(report["split_host_fallback"])
+        self.assertEqual(report["software_image"]["compiler"], "prebuilt")
+        self.assertFalse(report["ok"])
+        self.assertIn("ModelSim", report["reason"])
 
     def test_binary_readmemh_preserves_target_little_endian_words(self):
         self.assertEqual(

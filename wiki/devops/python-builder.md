@@ -60,11 +60,12 @@ python tools/build/frog_builder.py <action> [flags]
 | `-rtl_compile` | hosted/self-hosted local | Run the bootstrap RTL package/macro static check; with `-simulator`, compile a generated smoke module if `vlib`/`vlog` are on `PATH`. |
 | `-dv_compile` | hosted/self-hosted local | Validate the structured CPU, UART, PS2, and SoC TB source contracts; with `-simulator`, compile their sources using `vlib`/`vlog`. |
 | `-mmio_smoke` | self-hosted local | Compile and execute `tb_mmio_smoke` with `vlib`/`vlog`/`vsim`; `-dry_run` validates the checked-in command contract without claiming simulation passed. |
+| `-csr_smoke` | self-hosted local | Compile and execute the focused CSR legality, trap/`mret`, reset, counter inhibit/rollover/stall/debug-hold, and LFSR test. |
 | `-ps2_smoke` | self-hosted local | Compile and execute asynchronous serialized PS2 receive, FIFO/MMIO counts/pop/clear priorities, error, disable, partial-write, and overflow coverage with a 120-second simulation timeout; `-dry_run` validates the contract without claiming simulation passed. Help is side-effect free and unknown flags are usage errors. |
 | `-uart_debug_smoke` | self-hosted local | Compile and execute UART packet monitor/checker and CPU debug-bridge coverage; `-dry_run` validates the contract without claiming simulation passed. |
 | `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM/VGA-text/VGA-font MIF, and manifest artifacts for a software selector. |
 | `-vga_smoke` | self-hosted simulator | Run the directed VGA text/font memory, glyph-pixel, raster-timing, and status simulation. |
-| `-software_image_sim` | self-hosted simulator | For `mmio-basic`, build and run the image through SoC RTL; other registered selectors are explicit contract-only checks. `-prebuilt` verifies hashes before split-host simulation. |
+| `-software_image_sim` | self-hosted simulator | `mmio-basic` and `illegal-trap-runtime` build and run through SoC RTL; other selectors are contract-only. `-prebuilt` verifies manifest/source/artifact hashes. If the native compiler is absent, normal execution may use that verified prebuilt fallback; compile or source failures never do. |
 | `-regression -level level0|level1` | self-hosted | Expand the checked-in platform manifest, run selected labels with per-test timeouts, and collect logs. |
 | `-stats_collection` | hosted | Normalize configured builder JSON into reviewer-facing JSON and Markdown CI statistics. |
 | `-wiki_generation` | hosted | Validate or generate the static wiki site from approved checked-in Markdown; requires Python 3.9+ and the pinned dependency in `tools/wiki_creator/requirements.txt`. |
@@ -106,10 +107,11 @@ families:
 | `dv_compile` | DV compile | implemented structured CPU/UART/PS2/SoC source and simulator compile | self-hosted |
 | `mmio_smoke` | DV smoke | implemented directed component simulation | self-hosted |
 | `ps2_smoke` | DV smoke | implemented serial/FIFO/MMIO component simulation | self-hosted |
+| `csr_smoke` | DV smoke | implemented CSR/trap/counter/`mret` simulation | self-hosted |
 | `uart_debug_smoke` | DV smoke | implemented packet/bridge simulation | self-hosted |
 | `vga_smoke` | DV smoke | implemented text/font/pixel/timing/status simulation | self-hosted |
 | `software_image` | software image | implemented deterministic RV32I artifact build; dry-run needs no toolchain | hosted |
-| `software_image_sim` | software-image simulation test | implemented executable `mmio-basic` SoC test plus explicit contract-only selectors | self-hosted |
+| `software_image_sim` | software-image simulation test | implemented executable `mmio-basic` and `illegal-trap-runtime` SoC tests plus explicit contract-only selectors | self-hosted |
 | `regression` | regression suite | implemented for platform level0/level1 | self-hosted |
 | `isa_coverage_report` | ISA/coverage report | planned | hosted later |
 | `quartus_synth` | Quartus synthesis | planned | self-hosted later |
@@ -276,15 +278,17 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -uart_debug_smoke -dry_run` | Validates UART/debug RTL, descriptor, monitor, checker, and command wiring without running a simulator. |
 | `python tools/build/frog_builder.py -uart_debug_smoke` | Compiles and runs `tb_uart_debug_smoke` with ModelSim/Questa and requires its summary and `RESULT: PASS` markers. |
 | `python tools/build/frog_builder.py -regression -level level0 -dry_run` | Validates and expands the fast platform manifest without running tests or writing logs. |
-| `python tools/build/frog_builder.py -regression -level level0` | Runs the UART, MMIO, PS2, VGA, and RV32I level0 simulations and records their logs on a simulator host. |
+| `python tools/build/frog_builder.py -csr_smoke` | Runs 98 focused CSR/trap/counter/`mret` checks on ModelSim/Questa. |
+| `python tools/build/frog_builder.py -regression -level level0` | Runs UART, MMIO, CSR, PS2, VGA, and RV32I simulations within the 840-second planning budget. |
 | `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | Reports the level0-inclusive broader suite and exact commands as JSON. |
 | `python tools/build/frog_builder.py -regression -level level1 -label cpu-dv-compile -dry_run` | Selects one exact stable label after level expansion. |
 | `python -m unittest tools.build.test_frog_builder.RegressionRunnerTests -v` | Validates pass/failure summaries, log pointers, software-image/config context, next-debug guidance, and timeout diagnostics. |
 | `python -m unittest tools.build.test_frog_builder -v` | Proves timeout diagnostics use the configured timeout value. |
-| `python tools/build/frog_builder.py -software_image -selector <name>` | Builds `c-smoke`, `mmio-basic`, `vga-pixel-smoke`, `console-demo`, or `fpga-demo` below `workdir/build/software_images/<name>/`; fails actionably if a complete bare-metal RISC-V GCC toolchain is absent. |
+| `python tools/build/frog_builder.py -software_image -selector <name>` | Also builds `illegal-trap-runtime` as `rv32i_zicsr`; fails actionably if the RISC-V toolchain is absent. |
 | `python tools/build/frog_builder.py -software_image -selector <name> -dry_run` | Validates every manifest source, linker script, memory map, selector descriptor, and artifact plan without requiring the toolchain or writing output. |
 | `python -m unittest tools.build.test_software_image -v` | Checks little-endian MIF conversion, missing-toolchain diagnostics, and the `nm` to `objdump -t` fallback. |
 | `python tools/build/frog_builder.py -software_image_sim -selector mmio-basic` | Builds the image, converts all four memory binaries, runs the SoC testbench, and requires retire-reference, signature, side-effect, summary, and PASS checks. |
+| `python tools/build/frog_builder.py -software_image_sim -selector illegal-trap-runtime` | Builds/runs all six CSR encodings and three recoverable illegal traps with independent retire, exact trap count, signature, and LEDR checks. |
 | `python tools/build/frog_builder.py -software_image_sim -selector mmio-basic -prebuilt` | Verifies the generated manifest plus current source/artifact SHA-256 values before split-host simulation; stale or escaping paths fail. |
 | `python tools/build/frog_builder.py -software_image_sim -selector <name> -dry_run -json` | Valid JSON with planned selector, source, testbench, and image dependency checks and no simulation claim. |
 | `python -m unittest tools.stats.test_ci_stats -v` | Pass/fail/planned counting, missing-required-input, output, and dry-run contracts pass. |

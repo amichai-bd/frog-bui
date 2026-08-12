@@ -140,11 +140,10 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
     selector = manifest["selector"]
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = declared_paths(output_dir, selector)
-    # A failed rebuild must never leave a stale successful artifact or manifest.
-    clear_declared_outputs(output_dir, selector)
     required_inputs = [*manifest["sources"], manifest["linker_script"], manifest["memory_map"]]
     missing_inputs = [item for item in required_inputs if not (repo_root / item).is_file()]
     if missing_inputs:
+        clear_declared_outputs(output_dir, selector)
         return {
             "ok": False,
             "compiler": "not-run",
@@ -162,6 +161,10 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
             "written": [],
         }
 
+    # Discovery failures are not rebuild attempts: preserve a previously
+    # generated image so a second host can hash-verify and simulate it. Once a
+    # usable compiler is present, clear every declared output before rebuilding.
+    clear_declared_outputs(output_dir, selector)
     scratch_dir = output_dir.parent / f".{selector}-objects"
     scratch_dir.mkdir(parents=True, exist_ok=True)
     for stale_object in scratch_dir.glob("*.o"):

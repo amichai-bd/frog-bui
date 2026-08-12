@@ -37,6 +37,17 @@ module tb_csr_smoke;
                    expected, actual);
     endtask
 
+    task automatic expect_counter(
+        input string name,
+        input logic [63:0] actual,
+        input logic [63:0] expected
+    );
+        checks++;
+        if (actual !== expected)
+            $fatal(1, "CSR counter check %s expected=%016x actual=%016x",
+                   name, expected, actual);
+    endtask
+
     task automatic read_csr(
         input logic [11:0] addr,
         input logic [31:0] expected
@@ -172,18 +183,38 @@ module tb_csr_smoke;
         expect_value("mret-valid", {31'b0, csr_resp_Q102H.redirect}, 1);
         idle();
 
-        // Freeze counters so their writable halves can be checked exactly.
+        // Freeze both counters so writable halves and aliases are exact.
         write_csr(CSR_OP_WRITE, CSR_MCOUNTINHIBIT, 32'hffff_ffff,
                   32'h0000_0000, 32'hffff_ffff);
         read_csr(CSR_MCOUNTINHIBIT, CSR_MCOUNTINHIBIT_WR_MASK);
         write_csr(CSR_OP_WRITE, CSR_MCYCLE, 32'hffff_fffe,
                   dut.csr_state.mcycle, 32'hffff_fffe);
-        write_csr(CSR_OP_WRITE, CSR_MCYCLEH, 32'h0000_0001,
-                  32'h0000_0000, 32'h0000_0001);
+        write_csr(CSR_OP_WRITE, CSR_MCYCLEH, 32'hffff_ffff,
+                  32'h0000_0000, 32'hffff_ffff);
         read_csr(CSR_CYCLE, 32'hffff_fffe);
-        read_csr(CSR_CYCLEH, 32'h0000_0001);
+        read_csr(CSR_CYCLEH, 32'hffff_ffff);
+        read_csr(CSR_TIME, 32'hffff_fffe);
+        read_csr(CSR_TIMEH, 32'hffff_ffff);
 
-        // Enable retirement only, then prove traps do not increment minstret.
+        // Enable mcycle only: two cycles cross the 64-bit rollover boundary.
+        write_csr(CSR_OP_WRITE, CSR_MCOUNTINHIBIT,
+                  32'h0000_0004, CSR_MCOUNTINHIBIT_WR_MASK,
+                  32'h0000_0004);
+        repeat (2) @(posedge clk);
+        #1;
+        expect_counter("mcycle-rollover", {dut.csr_state.mcycleh,
+                                            dut.csr_state.mcycle}, 64'h0);
+
+        // Freeze both counters again and position minstret at rollover - 1.
+        write_csr(CSR_OP_WRITE, CSR_MCOUNTINHIBIT,
+                  CSR_MCOUNTINHIBIT_WR_MASK, 32'h0000_0004,
+                  CSR_MCOUNTINHIBIT_WR_MASK);
+        write_csr(CSR_OP_WRITE, CSR_MINSTRET, 32'hffff_fffe,
+                  32'h0000_0000, 32'hffff_fffe);
+        write_csr(CSR_OP_WRITE, CSR_MINSTRETH, 32'hffff_ffff,
+                  32'h0000_0000, 32'hffff_ffff);
+
+        // Enable minstret only. Two commits roll over; a trap event does not.
         write_csr(CSR_OP_WRITE, CSR_MCOUNTINHIBIT, 32'h0000_0001,
                   CSR_MCOUNTINHIBIT_WR_MASK, 32'h0000_0001);
         @(negedge clk);
@@ -193,8 +224,49 @@ module tb_csr_smoke;
         retire_Q104H.trap = 1'b1;
         @(posedge clk);
         #1;
-        expect_value("minstret-nontrap-only", dut.csr_state.minstret, 2);
+        expect_counter("minstret-rollover-trap-inhibit",
+                       {dut.csr_state.minstreth, dut.csr_state.minstret},
+                       64'h0);
         idle();
+
+        // With both counters enabled, cycles continue during pipeline stall or
+        // debug hold (represented at this value-only boundary by no commits),
+        // while minstret remains unchanged.
+        write_csr(CSR_OP_WRITE, CSR_MCOUNTINHIBIT, 32'h0000_0000,
+                  32'h0000_0001, 32'h0000_0000);
+        begin
+            logic [63:0] cycle_before;
+            logic [63:0] instret_before;
+            cycle_before = {dut.csr_state.mcycleh, dut.csr_state.mcycle};
+            instret_before = {dut.csr_state.minstreth,
+                              dut.csr_state.minstret};
+            repeat (3) @(posedge clk);
+            #1;
+            expect_counter("mcycle-pipeline-stall-debug-hold",
+                           {dut.csr_state.mcycleh, dut.csr_state.mcycle},
+                           cycle_before + 64'd3);
+            expect_counter("minstret-pipeline-stall-debug-hold",
+                           {dut.csr_state.minstreth,
+                            dut.csr_state.minstret}, instret_before);
+        end
+
+        // Reset deterministically clears counters and trap state and restores
+        // the non-zero LFSR seed.
+        @(negedge clk);
+        rst = 1'b1;
+        @(posedge clk);
+        #1;
+        expect_counter("mcycle-reset",
+                       {dut.csr_state.mcycleh, dut.csr_state.mcycle}, 64'h0);
+        expect_counter("minstret-reset",
+                       {dut.csr_state.minstreth, dut.csr_state.minstret}, 64'h0);
+        expect_value("mepc-reset", dut.csr_state.mepc, 32'h0);
+        expect_value("mcause-reset", dut.csr_state.mcause, 32'h0);
+        expect_value("mtval-reset", dut.csr_state.mtval, 32'h0);
+        expect_value("lfsr-reset", dut.csr_state.frog_lfsr,
+                     CSR_FROG_LFSR_RESET);
+        @(negedge clk);
+        rst = 1'b0;
 
         // A zero LFSR write maps to the non-zero reset seed.
         @(negedge clk);

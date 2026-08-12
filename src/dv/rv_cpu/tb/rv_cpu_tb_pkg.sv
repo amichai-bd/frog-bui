@@ -796,6 +796,24 @@ package rv_cpu_tb_pkg;
             passed &= check_legal_decode(
                 {RV32I_FUNCT7_SUB_SRA, 5'd4, 5'd2, RV_FUNCT3_SRL_SRA, 5'd1, OPCODE_I_OP},
                 RV32I_INSTR_SRAI, "srai");
+            passed &= check_legal_decode(
+                {CSR_MSCRATCH, 5'd2, RV_FUNCT3_CSRRW, 5'd1, OPCODE_SYSTEM},
+                RV32I_INSTR_CSRRW, "csrrw");
+            passed &= check_legal_decode(
+                {CSR_MSCRATCH, 5'd2, RV_FUNCT3_CSRRS, 5'd1, OPCODE_SYSTEM},
+                RV32I_INSTR_CSRRS, "csrrs");
+            passed &= check_legal_decode(
+                {CSR_MSCRATCH, 5'd2, RV_FUNCT3_CSRRC, 5'd1, OPCODE_SYSTEM},
+                RV32I_INSTR_CSRRC, "csrrc");
+            passed &= check_legal_decode(
+                {CSR_MSCRATCH, 5'd2, RV_FUNCT3_CSRRWI, 5'd1, OPCODE_SYSTEM},
+                RV32I_INSTR_CSRRWI, "csrrwi");
+            passed &= check_legal_decode(
+                {CSR_MSCRATCH, 5'd2, RV_FUNCT3_CSRRSI, 5'd1, OPCODE_SYSTEM},
+                RV32I_INSTR_CSRRSI, "csrrsi");
+            passed &= check_legal_decode(
+                {CSR_MSCRATCH, 5'd2, RV_FUNCT3_CSRRCI, 5'd1, OPCODE_SYSTEM},
+                RV32I_INSTR_CSRRCI, "csrrci");
             passed &= check_unsupported_encoding(
                 {RV32I_FUNCT7_M_EXTENSION, 5'd3, 5'd2, RV_FUNCT3_ADD_SUB,
                  5'd1, OPCODE_R_OP}, "m-extension");
@@ -875,11 +893,15 @@ package rv_cpu_tb_pkg;
         virtual rv_cpu_tb_if vif;
         mailbox observations;
         int unsigned load_use_stall_cycles;
+        int unsigned reset_retire_violations;
+        int unsigned debug_hold_retire_violations;
 
         function new(virtual rv_cpu_tb_if vif, mailbox observations);
             this.vif = vif;
             this.observations = observations;
             load_use_stall_cycles = 0;
+            reset_retire_violations = 0;
+            debug_hold_retire_violations = 0;
         endfunction
 
         task run();
@@ -891,6 +913,10 @@ package rv_cpu_tb_pkg;
                 observations.put(observation);
                 if (!vif.rst && vif.load_use_hazard_Q102H)
                     load_use_stall_cycles++;
+                if (vif.rst && vif.retire_valid_Q104H)
+                    reset_retire_violations++;
+                if (!vif.rst && !vif.run_phase && vif.retire_valid_Q104H)
+                    debug_hold_retire_violations++;
             end
         endtask
     endclass
@@ -984,6 +1010,7 @@ package rv_cpu_tb_pkg;
 
         function void check_event(rv_cpu_retire_event retire_event, t_rv_cpu_expect item);
             int index = retire_event.commit_index;
+            int errors_before = error_count;
             check_field(item.category, "pc", index, retire_event.retire.pc, item.pc);
             check_field(item.category, "instruction", index,
                         retire_event.retire.instruction, item.instruction);
@@ -1020,6 +1047,14 @@ package rv_cpu_tb_pkg;
                         retire_event.retire.csr_rdata, item.csr_rdata);
             check_field(item.category, "csr_wdata", index,
                         retire_event.retire.csr_wdata, item.csr_wdata);
+            if (error_count != errors_before) begin
+                $display("FAIL-CONTEXT commit=%0d expected_pc=0x%08x observed_pc=0x%08x expected_instruction=0x%08x observed_instruction=0x%08x expected_csr=0x%03x observed_csr=0x%03x expected_trap=%0b observed_trap=%0b expected_cause=0x%08x observed_cause=0x%08x",
+                         index, item.pc, retire_event.retire.pc,
+                         item.instruction, retire_event.retire.instruction,
+                         item.csr_addr, retire_event.retire.csr_addr,
+                         item.trap, retire_event.retire.trap,
+                         item.trap_cause, retire_event.retire.trap_cause);
+            end
         endfunction
 
         function void run_mismatch_probe();
@@ -1044,6 +1079,17 @@ package rv_cpu_tb_pkg;
             error_count++;
             $display("FAIL category=timeout after %0d cycles with %0d retires",
                      RV_CPU_TB_TIMEOUT_CYCLES, checked_count);
+        endfunction
+
+        function void check_suppressed_retires(
+            int unsigned reset_violations,
+            int unsigned debug_hold_violations
+        );
+            if (reset_violations != 0 || debug_hold_violations != 0) begin
+                error_count += reset_violations + debug_hold_violations;
+                $display("FAIL category=trap-suppression reset_retires=%0d debug_hold_retires=%0d",
+                         reset_violations, debug_hold_violations);
+            end
         endfunction
 
         function void finalize(int unsigned load_use_stall_cycles);
@@ -1119,6 +1165,10 @@ package rv_cpu_tb_pkg;
             join_any
             disable fork;
 
+            scoreboard.check_suppressed_retires(
+                agent.monitor.reset_retire_violations,
+                agent.monitor.debug_hold_retire_violations
+            );
             scoreboard.finalize(agent.monitor.load_use_stall_cycles);
             $display("TB summary: retires=%0d drain=%0d load_use_stall_cycles=%0d errors=%0d",
                      scoreboard.checked_count, scoreboard.drain_retires,

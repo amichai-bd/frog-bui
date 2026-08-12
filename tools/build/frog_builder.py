@@ -1641,9 +1641,21 @@ def run_software_image_sim(
 
     image_report = (
         _verified_prebuilt_software_image(selector)
-        if prebuilt else run_software_image(selector, dry_run=False)
+        if prebuilt
+        else run_software_image(selector, dry_run=False)
     )
+    split_host_fallback = False
+    if (
+        not prebuilt
+        and not image_report["ok"]
+        and image_report.get("compiler") == "not-found"
+    ):
+        verified = _verified_prebuilt_software_image(selector)
+        if verified["ok"]:
+            image_report = verified
+            split_host_fallback = True
     report["software_image"] = image_report
+    report["split_host_fallback"] = split_host_fallback
     if not image_report["ok"]:
         report.update(ok=False, result="FAIL", reason=image_report["reason"])
         return report
@@ -1764,7 +1776,12 @@ def run_software_image_sim(
             ok=passed,
             result="PASS" if passed else "FAIL",
             reason=(
-                "generated software image executed through CPU, memory, and MMIO RTL"
+                (
+                    "native toolchain unavailable; hash-verified split-host image "
+                    "executed through CPU, memory, and MMIO RTL"
+                    if split_host_fallback else
+                    "generated software image executed through CPU, memory, and MMIO RTL"
+                )
                 if passed else "SoC software simulation did not produce required PASS markers"
             ),
         )

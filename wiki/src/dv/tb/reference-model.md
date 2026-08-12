@@ -1,29 +1,49 @@
 # CPU RV32I Reference Model
 
-`rv_cpu_reference_model_hook` is the architectural predictor used by the CPU
-scoreboard. It loads the same checked-in program image as the BFM, but owns an
-independent PC, 32-entry register file, and byte-addressed DMEM image. For every
-ordered event from `rv_cpu_retirement_tracker`, it fetches and decodes the
-instruction at the model PC, predicts architectural side effects, advances its
-own state, and returns a `t_rv_cpu_expect` record. It never reads private DUT
-pipeline, forwarding, stall, or register-file state.
+`rv_cpu_reference_model_hook` is the independent architectural predictor used
+by the CPU scoreboard. It loads the program image but owns a separate PC,
+32-register file, byte-addressed memory, MMIO mirrors, and supported CSR/trap
+state. For every ordered commit it fetches and decodes the raw instruction at
+the model PC; it never consumes DUT decoder outputs, forwarding choices,
+private registers, or private CSR state.
 
-The model covers the implemented milestone subset: LUI, AUIPC, RV32I register
-and immediate ALU operations, signed and unsigned branches, JAL/JALR, LB/LBU,
-LH/LHU, LW, and SB/SH/SW. CSR, SYSTEM, FENCE, traps, exceptions, and misaligned
-access behavior remain outside the implemented RTL subset. `predicts_architecture()`
-therefore returns true for the active model, while an unsupported committed
-instruction is an actionable scoreboard failure.
+## Implemented Prediction
 
-The model independently decodes each raw instruction into the DV-owned
-`t_rv32i_instruction` enum before executing architectural behavior. Decode
-reuses architectural opcode and `funct3` names from `rv_pkg` while validating
-complete R-type `funct7`, shift-immediate upper bits, and JALR `funct3` itself.
-M-extension and reserved encodings decode to `RV32I_INSTR_ILLEGAL`. Prediction
-calculates only temporary expected state; an illegal instruction returns before
-PC, register, DMEM, or observed-commit state is updated.
+The model covers RV32I LUI/AUIPC, register/immediate ALU, signed/unsigned
+branches, JAL/JALR, byte/half/word loads and stores, all six CSR instruction
+encodings, illegal instruction/CSR traps, and `mret`. CSR decode derives the
+address, operation, register/immediate source, `rd=x0`, and zero-source write
+suppression directly from instruction bits.
+
+The architectural CSR model owns identity values plus `mtvec`,
+`mcountinhibit`, `mscratch`, `mepc`, `mcause`, and `mtval`. Counter/LFSR value
+rules are independently checked by the cycle-directed `tb_csr_smoke`; they are
+not inferred from a committed instruction count because `mcycle` deliberately
+continues through stall and debug hold. The executable architectural program
+does not use counter/LFSR values as control inputs.
+
+Unsupported CSR address, write to a read-only CSR, illegal opcode, reserved
+encoding, and unsupported SYSTEM instruction predict one illegal trap:
+`mepc=model_pc`, `mcause=2`, `mtval=raw_instruction`, then `model_pc=mtvec`.
+`mret` predicts `model_pc=mepc`. A legal CSR operation returns the pre-write
+value, applies write/set/clear semantics, and updates model state only when the
+encoding actually writes.
+
+## Independence And Negative Behavior
+
+The program image, not the DUT-reported instruction, steers prediction, so an
+instruction mismatch cannot pull the model back into alignment. The DV-owned
+`t_rv32i_instruction` enum validates complete funct fields. Focused checks
+directly decode all six CSR encodings plus legal base encodings and reject
+M-extension/reserved forms.
+
+Only `retire_valid_Q104H` observations become model events. The monitor also
+counts any retire asserted during reset or acknowledged debug hold as an
+independent failure. The RV32I image places an illegal word on a taken-branch
+wrong path, proving a flushed/killed illegal instruction generates neither a
+trap nor a model step. The executable trap image checks exactly three trap
+events, so a replayed, held, or duplicated fault fails.
 
 Expected records contain PC, instruction, x0-qualified register writeback,
-memory address/direction/data/width, and the currently zero trap fields. The
-model uses the program image rather than the DUT's reported instruction, so an
-instruction-stream mismatch cannot silently steer prediction back into line.
+memory/MMIO effects, CSR valid/write/address/pre-value/new-value, trap flag, and
+trap cause. Unsupported committed behavior is an actionable model failure.

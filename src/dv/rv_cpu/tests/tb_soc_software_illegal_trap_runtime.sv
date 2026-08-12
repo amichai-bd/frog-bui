@@ -185,6 +185,8 @@ module tb_soc_software_illegal_trap_runtime
 
         check_word("ledr-register", mmio_regs.ledr, 32'h0000_0003);
         check_word("ledr-output", {22'b0, fpga_outputs.ledr}, 32'h0000_0003);
+        check_word("exactly-three-trap-retires", env.scoreboard.trap_count,
+                   32'd3);
         $display("SoC software TB summary: selector=illegal-trap-runtime retires=%0d reference_checks=%0d image_load_checks=%0d platform_checks=%0d errors=%0d",
                  env.scoreboard.checked_count, env.reference_model.observed_commits,
                  image_load_checks, platform_checks,

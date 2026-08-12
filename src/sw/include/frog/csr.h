@@ -36,14 +36,16 @@
        __asm__ volatile ("csrr %0, " #csr_number : "=r" (value)); \
        value; })
 
+/* Force the register encodings; immediate forms are written explicitly when
+ * their exact five-bit source is part of a test or low-level routine. */
 #define frog_csr_write(csr_number, value) \
-    __asm__ volatile ("csrw " #csr_number ", %0" :: "rK" ((uint32_t)(value)))
+    __asm__ volatile ("csrw " #csr_number ", %0" :: "r" ((uint32_t)(value)))
 
 #define frog_csr_set(csr_number, bits) \
-    __asm__ volatile ("csrs " #csr_number ", %0" :: "rK" ((uint32_t)(bits)))
+    __asm__ volatile ("csrs " #csr_number ", %0" :: "r" ((uint32_t)(bits)))
 
 #define frog_csr_clear(csr_number, bits) \
-    __asm__ volatile ("csrc " #csr_number ", %0" :: "rK" ((uint32_t)(bits)))
+    __asm__ volatile ("csrc " #csr_number ", %0" :: "r" ((uint32_t)(bits)))
 
 typedef struct {
     uint32_t cause;

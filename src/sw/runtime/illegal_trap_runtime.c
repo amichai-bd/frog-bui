@@ -25,6 +25,49 @@ void frog_trap_handler(uint32_t cause, uint32_t pc, uint32_t value)
     frog_csr_write(mepc, pc + 4u);
 }
 
+static uint32_t exercise_all_csr_encodings(void)
+{
+    uint32_t errors = 0u;
+    uint32_t old;
+    uint32_t source;
+
+    source = 0x30u;
+    __asm__ volatile ("csrrw %0, mscratch, %1"
+                      : "=r" (old) : "r" (source));
+    errors += old != 0u;
+
+    source = 0x05u;
+    __asm__ volatile ("csrrs %0, mscratch, %1"
+                      : "=r" (old) : "r" (source));
+    errors += old != 0x30u;
+
+    source = 0x10u;
+    __asm__ volatile ("csrrc %0, mscratch, %1"
+                      : "=r" (old) : "r" (source));
+    errors += old != 0x35u;
+
+    __asm__ volatile ("csrrwi %0, mscratch, 3" : "=r" (old));
+    errors += old != 0x25u;
+
+    __asm__ volatile ("csrrsi %0, mscratch, 4" : "=r" (old));
+    errors += old != 3u;
+
+    __asm__ volatile ("csrrci %0, mscratch, 2" : "=r" (old));
+    errors += old != 7u;
+
+    /* Both zero-source SET forms are reads and must not modify mscratch. */
+    __asm__ volatile ("csrrs %0, mscratch, x0" : "=r" (old));
+    errors += old != 5u;
+    __asm__ volatile ("csrrsi %0, mscratch, 0" : "=r" (old));
+    errors += old != 5u;
+    errors += frog_csr_read(mscratch) != 5u;
+
+    /* rd=x0 suppresses only the destination write, not the CSR update. */
+    frog_csr_write(mscratch, 0u);
+    errors += frog_csr_read(mscratch) != 0u;
+    return errors;
+}
+
 int main(void)
 {
     static const uint32_t illegal_values[FROG_ILLEGAL_TRAP_COUNT] = {
@@ -35,6 +78,7 @@ int main(void)
     uint32_t errors = 0u;
     uint32_t index;
 
+    errors += exercise_all_csr_encodings();
     __asm__ volatile (".word 0xffffffff");
     __asm__ volatile (".word 0x02000033");
     __asm__ volatile (".word 0x00000073");
