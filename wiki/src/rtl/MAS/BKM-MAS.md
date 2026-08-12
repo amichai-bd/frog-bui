@@ -1,4 +1,4 @@
-# MAS Best Known Methodology
+# Module Architecture Specifications (MAS)
 
 This page defines how Module Architecture Specifications (MAS) are written so each RTL module or grouped subsystem documents its contract before implementation. RTL coding style lives in `wiki/src/rtl/BKM-RTL.md`; this file covers MAS structure and authoring expectations.
 

@@ -1,4 +1,4 @@
-# Testbench Best Known Methodology
+# Testbench (TB)
 
 This page defines the lightweight UVM-style testbench methodology without requiring UVM.
 
