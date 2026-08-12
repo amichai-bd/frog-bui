@@ -11,7 +11,6 @@
 `include "../common/macros.svh"
 
 module rv_cpu
-    import rv_pkg::*;
 (
     input  logic                 clk,
     input  logic                 rst,
@@ -20,15 +19,15 @@ module rv_cpu
     input  logic                 debug_pc_rst,
     output logic                 debug_halt_ack,
 
-    input  logic [RV_INSN_W-1:0] imem_instruction_Q101H,
-    input  logic [RV_XLEN-1:0]   dmem_rd_data_Q104H,
+    input  logic [rv_pkg::RV_INSN_W-1:0] imem_instruction_Q101H,
+    input  logic [rv_pkg::RV_XLEN-1:0]   dmem_rd_data_Q104H,
 
-    output logic [RV_ADDR_W-1:0] imem_word_addr_Q100H,
+    output logic [rv_pkg::RV_ADDR_W-1:0] imem_word_addr_Q100H,
     output logic                 imem_rd_en_Q100H,
-    output t_core2mem_req        core2dmem_req_Q103H,
+    output rv_pkg::t_core2mem_req        core2dmem_req_Q103H,
     output logic                 core2dmem_req_valid_Q103H,
     output logic                 core2dmem_ready_Q103H,
-    output t_retire              retire_Q104H,
+    output rv_pkg::t_retire              retire_Q104H,
     output logic                 retire_valid_Q104H
 );
 
@@ -36,49 +35,49 @@ module rv_cpu
     // Internal signals
     //----------------------------------------------------------
 
-    t_if_ctrl      if_ctrl;
-    t_dec_ctrl     dec_ctrl_Q101H;
-    t_exe_ctrl     exe_ctrl_Q102H;
-    t_ma_ctrl      ma_ctrl_Q103H;
-    t_wb_ctrl      wb_ctrl_Q104H;
-    t_wb2rf_req    wb2rf_req_Q104H;
-    t_csr_req      csr_req_Q102H;
-    t_csr_trap_req csr_trap_req_Q102H;
-    t_csr_resp     csr_resp_Q102H;
-    t_csr_trace    csr_trace_Q103H;
-    t_csr_trace    csr_trace_Q104H;
+    rv_pkg::t_if_ctrl      if_ctrl;
+    rv_pkg::t_dec_ctrl     dec_ctrl_Q101H;
+    rv_pkg::t_exe_ctrl     exe_ctrl_Q102H;
+    rv_pkg::t_ma_ctrl      ma_ctrl_Q103H;
+    rv_pkg::t_wb_ctrl      wb_ctrl_Q104H;
+    rv_pkg::t_wb2rf_req    wb2rf_req_Q104H;
+    rv_pkg::t_csr_req      csr_req_Q102H;
+    rv_pkg::t_csr_trap_req csr_trap_req_Q102H;
+    rv_pkg::t_csr_resp     csr_resp_Q102H;
+    rv_pkg::t_csr_trace    csr_trace_Q103H;
+    rv_pkg::t_csr_trace    csr_trace_Q104H;
 
     logic ctrl_valid_Q101H;
     logic ready_Q101H;
 
-    logic [RV_ADDR_W-1:0] pc_Q101H;
-    logic [RV_ADDR_W-1:0] pc_Q102H;
-    logic [RV_ADDR_W-1:0] pc_Q103H;
-    logic [RV_ADDR_W-1:0] pc_Q104H;
+    logic [rv_pkg::RV_ADDR_W-1:0] pc_Q101H;
+    logic [rv_pkg::RV_ADDR_W-1:0] pc_Q102H;
+    logic [rv_pkg::RV_ADDR_W-1:0] pc_Q103H;
+    logic [rv_pkg::RV_ADDR_W-1:0] pc_Q104H;
 
-    logic [RV_INSN_W-1:0] instruction_Q101H;
-    logic [RV_INSN_W-1:0] instruction_Q102H;
-    logic [RV_INSN_W-1:0] instruction_Q103H;
-    logic [RV_INSN_W-1:0] instruction_Q104H;
+    logic [rv_pkg::RV_INSN_W-1:0] instruction_Q101H;
+    logic [rv_pkg::RV_INSN_W-1:0] instruction_Q102H;
+    logic [rv_pkg::RV_INSN_W-1:0] instruction_Q103H;
+    logic [rv_pkg::RV_INSN_W-1:0] instruction_Q104H;
     logic                 instruction_valid_Q101H;
 
-    logic [RV_XLEN-1:0] rs1_data_Q102H;
-    logic [RV_XLEN-1:0] rs2_data_Q102H;
-    logic [RV_XLEN-1:0] imm_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] rs1_data_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] rs2_data_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] imm_Q102H;
 
     logic                 branch_cond_met_Q102H;
-    logic [RV_ADDR_W-1:0] branch_target_Q102H;
+    logic [rv_pkg::RV_ADDR_W-1:0] branch_target_Q102H;
 
-    logic [RV_ADDR_W-1:0] pc_plus4_Q103H;
-    logic [RV_XLEN-1:0]   alu_out_Q103H;
+    logic [rv_pkg::RV_ADDR_W-1:0] pc_plus4_Q103H;
+    logic [rv_pkg::RV_XLEN-1:0]   alu_out_Q103H;
 
-    logic [RV_XLEN-1:0] csr_wr_data_Q102H;
-    logic [RV_XLEN-1:0] csr_rd_data_Q103H;
-    logic [RV_XLEN-1:0] dmem_wr_data_Q103H;
+    logic [rv_pkg::RV_XLEN-1:0] csr_wr_data_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] csr_rd_data_Q103H;
+    logic [rv_pkg::RV_XLEN-1:0] dmem_wr_data_Q103H;
 
-    logic [RV_XLEN-1:0] wb_data_Q103H;
-    logic [RV_XLEN-1:0] pre_wb_data_Q104H;
-    t_core2mem_req      core2dmem_req_Q104H;
+    logic [rv_pkg::RV_XLEN-1:0] wb_data_Q103H;
+    logic [rv_pkg::RV_XLEN-1:0] pre_wb_data_Q104H;
+    rv_pkg::t_core2mem_req      core2dmem_req_Q104H;
     logic               core2dmem_req_valid_Q104H;
 
     //----------------------------------------------------------

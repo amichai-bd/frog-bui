@@ -24,7 +24,7 @@ classified so examples do not become violations.
 | Synthesizable modules | 35 | Keep the hierarchy; no split or merge has ownership, verification, or synthesis evidence. |
 | Synthesizable packages | 2 | Keep `rv_pkg` and `uart_ctrl_pkg`; no new package or dependency edge is justified. |
 | Wildcard imports | 33 | Remove them from synthesizable modules and qualify public symbols at the use site. |
-| Storage arrays | 5 | Keep their shapes and port timing; make every unpacked range explicit. |
+| Storage owners / unpacked declarations | 5 / 8 | Keep their shapes and port timing; make every unpacked range explicit. |
 | Memory power-up `initial` blocks | 4 | Remove from IMEM, DMEM, VGA text RAM, and VGA font RAM; images/initial content are builder/MIF or testbench responsibilities. |
 | Other `initial` blocks | 1 | Keep only the divider's elaboration-time parameter guard as a tagged exception. |
 | Legacy `_P1`/`_P2` clusters | 3 | Rename PS2, VGA status, and VGA graphics values using the local-stage/CDC convention below. |
@@ -147,7 +147,7 @@ uses `_sync_Q2H`. Ordinary next-state values continue to use
 | PS2 pins | `ps2_*_meta_Q1H`, `ps2_*_sync_Q2H`; retained edge sample at `_Q3H` | CPU `clk`; reset to idle high; no combinational logic between Q1H/Q2H. |
 | UART RX | `uart_rx_meta_Q1H`, `uart_rx_sync_Q2H` | UART/CPU `clk`; reset to idle high; no combinational logic between stages. |
 | VGA status | `vga_status_meta_Q1H`, `vga_status_sync_Q2H` | Pixel levels sampled into CPU `clk`; reset zero; no pulses cross. |
-| VGA color | `color_meta_Q1H`, `color_sync_Q2H` | CPU register sampled in pixel clock; active color changes only at frame start. |
+| VGA color | `text_color_meta_Q1H`, `text_color_sync_Q2H` | CPU register sampled in pixel clock; active color changes only at frame start. |
 | VGA pixel pipeline | `glyph_*_Q1H/Q2H`, `sync_*_Q1H/Q2H` | Pixel `clk_25MHz`; two synchronous memory-read cycles. |
 | Reset release | Existing `reset_meta`/`rst` names | Async assertion and two-edge synchronous release; MAS-owned FPGA exception. |
 
@@ -292,3 +292,14 @@ as synthesis evidence.
 Generated simulator libraries/logs, Quartus databases/reports, MIF/SOF files,
 and audit scratch output remain ignored under `workdir/` or retained as CI
 artifacts; they are not source.
+
+## DV Wildcard-Import Boundary
+
+The audit found fourteen `rv_pkg::*`/`uart_ctrl_pkg::*` imports in DV-only
+packages, interfaces, monitors, checkers, and test tops. They are deliberately
+outside the synthesizable source roots checked by `rtl_structure_check.py`:
+they provide compact testbench scope and do not create a hardware dependency.
+The checker rejects every wildcard import under `src/rtl/` and `src/fpga/`;
+new synthesizable code must use explicit qualification. A future DV-only import
+policy may tighten these fourteen sites separately without changing this RTL
+structural closure.

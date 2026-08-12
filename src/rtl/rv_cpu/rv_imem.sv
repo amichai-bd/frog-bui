@@ -12,30 +12,29 @@
 `include "../common/macros.svh"
 
 module rv_imem
-    import rv_pkg::*;
 (
     input  logic                 clk,
     input  logic                 rst,
 
     input  logic                 ready_Q103H,  // response advance enable
-    input  logic [RV_ADDR_W-1:0] imem_word_addr_Q100H,
+    input  logic [rv_pkg::RV_ADDR_W-1:0] imem_word_addr_Q100H,
     input  logic                 imem_rd_en_Q100H,
-    input  t_mem_word_req        req_Q103H,
+    input  rv_pkg::t_mem_word_req        req_Q103H,
 
-    output logic [RV_INSN_W-1:0] imem_instruction_Q101H,
-    output logic [RV_XLEN-1:0]   rd_word_Q104H
+    output logic [rv_pkg::RV_INSN_W-1:0] imem_instruction_Q101H,
+    output logic [rv_pkg::RV_XLEN-1:0]   rd_word_Q104H
 );
 
     //----------------------------------------------------------
     // Internal signals
     //----------------------------------------------------------
 
-    logic [RV_INSN_W-1:0]            imem_rf [FROG_IMEM_SIZE_WORDS];
-    logic [FROG_IMEM_WORD_IDX_W-1:0] fetch_word_idx_Q100H;
-    logic [FROG_IMEM_WORD_IDX_W-1:0] data_word_idx_Q103H;
+    logic [rv_pkg::RV_INSN_W-1:0]            imem_rf [0:rv_pkg::FROG_IMEM_SIZE_WORDS-1];
+    logic [rv_pkg::FROG_IMEM_WORD_IDX_W-1:0] fetch_word_idx_Q100H;
+    logic [rv_pkg::FROG_IMEM_WORD_IDX_W-1:0] data_word_idx_Q103H;
 
-    assign fetch_word_idx_Q100H = imem_word_addr_Q100H[FROG_IMEM_WORD_IDX_W-1:0];
-    assign data_word_idx_Q103H  = req_Q103H.word_idx[FROG_IMEM_WORD_IDX_W-1:0];
+    assign fetch_word_idx_Q100H = imem_word_addr_Q100H[rv_pkg::FROG_IMEM_WORD_IDX_W-1:0];
+    assign data_word_idx_Q103H  = req_Q103H.word_idx[rv_pkg::FROG_IMEM_WORD_IDX_W-1:0];
 
     //----------------------------------------------------------
     // Fetch read
@@ -47,16 +46,9 @@ module rv_imem
     // Storage array
     //----------------------------------------------------------
 
-    // Power-up state, so fetching before an image is loaded reads a known zero
-    initial begin
-        for (int i = 0; i < FROG_IMEM_SIZE_WORDS; i++) begin
-            imem_rf[i] = '0;
-        end
-    end
-
-    // Memory-inference exception to the macro rule, same reasoning as
-    // `rv_dmem_ram`. The data read is registered; the fetch read above is not.
-    always @(posedge clk) begin
+    // FROG_RTL_EXCEPTION: ram - image/debug storage must retain its explicit
+    // write port and asynchronous fetch contract for synthesis inference.
+    always_ff @(posedge clk) begin
         if (req_Q103H.wr_en) begin
             if (req_Q103H.lane_wr_en[0]) imem_rf[data_word_idx_Q103H][7:0]   <= req_Q103H.wr_word[7:0];
             if (req_Q103H.lane_wr_en[1]) imem_rf[data_word_idx_Q103H][15:8]  <= req_Q103H.wr_word[15:8];
@@ -75,10 +67,10 @@ module rv_imem
     `FROG_ASSERT_KNOWN(imem_instruction_known, clk, rst, imem_instruction_Q101H)
 
     `FROG_ASSERT(imem_fetch_word_addr_in_range, clk, rst,
-                 imem_rd_en_Q100H |-> (imem_word_addr_Q100H < FROG_IMEM_SIZE_WORDS))
+                 imem_rd_en_Q100H |-> (imem_word_addr_Q100H < rv_pkg::FROG_IMEM_SIZE_WORDS))
 
     `FROG_ASSERT(imem_data_word_idx_in_range, clk, rst,
                  (req_Q103H.rd_en || req_Q103H.wr_en) |->
-                     (req_Q103H.word_idx < FROG_IMEM_SIZE_WORDS))
+                     (req_Q103H.word_idx < rv_pkg::FROG_IMEM_SIZE_WORDS))
 
 endmodule

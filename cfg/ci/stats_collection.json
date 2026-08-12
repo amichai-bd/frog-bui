@@ -16,6 +16,18 @@
       "failure_triage": "Inspect the host_check and config_qa steps in bootstrap.json."
     },
     {
+      "label": "rtl-structure",
+      "category": "compile",
+      "command": "python tools/build/frog_builder.py -rtl_compile -dry_run -json",
+      "runner": "hosted",
+      "required": true,
+      "mode": "dry-run-contract",
+      "input": "workdir/reports/ci-input/rtl-structure.json",
+      "expected_outputs": ["workdir/reports/ci-input/rtl-structure.json"],
+      "log_paths": ["workdir/reports/ci-input/rtl-structure.json"],
+      "failure_triage": "Inspect the structural-check rule, file, line, and remediation in rtl-structure.json."
+    },
+    {
       "label": "cpu-level0-regression-contract",
       "category": "regression",
       "command": "python tools/build/frog_builder.py -regression -level level0 -dry_run -json",

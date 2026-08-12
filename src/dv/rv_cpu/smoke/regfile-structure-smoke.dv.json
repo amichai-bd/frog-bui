@@ -1,0 +1,22 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "regfile-structure-smoke",
+  "builder_action": "-regfile_smoke",
+  "testbench": "src/dv/rv_cpu/smoke/tb_regfile_smoke.sv",
+  "regression_level": "level0",
+  "runner": "self-hosted",
+  "checks": [
+    "x0 write suppression and zero reads",
+    "all architectural writable addresses through both asynchronous read ports",
+    "same-cycle write/read collision bypass",
+    "back-to-back writes to distinct addresses",
+    "reset dominance over a concurrent write",
+    "unknown write address does not mutate known storage or create a bypass"
+  ],
+  "required_log_markers": [
+    "Regfile TB summary:",
+    "RESULT: PASS"
+  ],
+  "result": "planned",
+  "simulation": "not-run"
+}

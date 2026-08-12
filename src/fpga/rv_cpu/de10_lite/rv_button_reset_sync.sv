@@ -7,14 +7,13 @@
 module rv_button_reset_sync (
     input  logic clk,
     input  logic async_reset,
-    output logic rst
+    (* ASYNC_REG = "TRUE" *) output logic rst
 );
 
-    logic reset_meta;
+    (* ASYNC_REG = "TRUE" *) logic reset_meta;
 
-    // Synchronized reset generation
-    // CDC exception: reset assertion must not wait for a destination clock;
-    // the two stages make release synchronous to that clock.
+    // FROG_RTL_EXCEPTION: cdc - reset assertion is asynchronous while the
+    // two-flop release is synchronized to this destination clock.
     always_ff @(posedge clk or posedge async_reset) begin
         if (async_reset) begin
             reset_meta <= 1'b1;

@@ -12,57 +12,56 @@
 `include "../common/macros.svh"
 
 module rv_memory_subsystem
-    import rv_pkg::*;
 (
     input  logic                 clk,
     input  logic                 clk_25MHz,
     input  logic                 rst,
     input  logic                 rst_25MHz,
 
-    input  logic [RV_ADDR_W-1:0] imem_word_addr_Q100H,
+    input  logic [rv_pkg::RV_ADDR_W-1:0] imem_word_addr_Q100H,
     input  logic                 imem_rd_en_Q100H,
-    input  t_core2mem_req        core2dmem_req_Q103H,
+    input  rv_pkg::t_core2mem_req        core2dmem_req_Q103H,
     input  logic                 core2dmem_req_valid_Q103H,
     input  logic                 core2dmem_ready_Q103H,
-    input  t_debug_mem_req       debug_mem_req,
-    input  t_fpga_inputs         fpga_inputs,
+    input  rv_pkg::t_debug_mem_req       debug_mem_req,
+    input  rv_pkg::t_fpga_inputs         fpga_inputs,
 
-    output logic [RV_INSN_W-1:0] imem_instruction_Q101H,
-    output logic [RV_XLEN-1:0]   dmem_rd_data_Q104H,
-    output t_debug_mem_resp      debug_mem_resp,
-    output t_fpga_outputs        fpga_outputs,
-    output t_mmio_regs           mmio_regs,
-    output t_vga_outputs         vga_outputs,
-    output t_vga_status          vga_status
+    output logic [rv_pkg::RV_INSN_W-1:0] imem_instruction_Q101H,
+    output logic [rv_pkg::RV_XLEN-1:0]   dmem_rd_data_Q104H,
+    output rv_pkg::t_debug_mem_resp      debug_mem_resp,
+    output rv_pkg::t_fpga_outputs        fpga_outputs,
+    output rv_pkg::t_mmio_regs           mmio_regs,
+    output rv_pkg::t_vga_outputs         vga_outputs,
+    output rv_pkg::t_vga_status          vga_status
 );
 
     //----------------------------------------------------------
     // Internal signals
     //----------------------------------------------------------
 
-    t_core2mem_req  mem_req_Q103H;
+    rv_pkg::t_core2mem_req  mem_req_Q103H;
     logic           mem_req_valid_Q103H;
     logic           ready_Q103H;
     logic           debug_req_valid;
     logic           debug_req_valid_Q104H;
     logic           core_resp_valid_Q104H;
-    t_core2mem_resp mem_resp_Q104H;
+    rv_pkg::t_core2mem_resp mem_resp_Q104H;
 
-    t_mem_word_req  imem_req_Q103H;
-    t_mem_word_req  dmem_req_Q103H;
-    t_mem_word_req  mmio_req_Q103H;
-    t_mem_word_req  vga_text_req_Q103H;
-    t_mem_word_req  vga_font_req_Q103H;
+    rv_pkg::t_mem_word_req  imem_req_Q103H;
+    rv_pkg::t_mem_word_req  dmem_req_Q103H;
+    rv_pkg::t_mem_word_req  mmio_req_Q103H;
+    rv_pkg::t_mem_word_req  vga_text_req_Q103H;
+    rv_pkg::t_mem_word_req  vga_font_req_Q103H;
 
-    logic [RV_XLEN-1:0] imem_rd_word_Q104H;
-    logic [RV_XLEN-1:0] dmem_rd_word_Q104H;
-    logic [RV_XLEN-1:0] mmio_rd_word_Q104H;
-    logic [RV_XLEN-1:0] vga_text_rd_word_Q104H;
-    logic [RV_XLEN-1:0] vga_font_rd_word_Q104H;
-    t_mmio_ps2_status   ps2_status;
-    t_mmio_ps2_pulses   ps2_pulses;
+    logic [rv_pkg::RV_XLEN-1:0] imem_rd_word_Q104H;
+    logic [rv_pkg::RV_XLEN-1:0] dmem_rd_word_Q104H;
+    logic [rv_pkg::RV_XLEN-1:0] mmio_rd_word_Q104H;
+    logic [rv_pkg::RV_XLEN-1:0] vga_text_rd_word_Q104H;
+    logic [rv_pkg::RV_XLEN-1:0] vga_font_rd_word_Q104H;
+    rv_pkg::t_mmio_ps2_status   ps2_status;
+    rv_pkg::t_mmio_ps2_pulses   ps2_pulses;
     logic               ps2_pop;
-    t_ps2_fifo_entry    ps2_debug_rx_entry;
+    rv_pkg::t_ps2_fifo_entry    ps2_debug_rx_entry;
     logic               ps2_debug_rx_valid;
     logic [3:0]         ps2_debug_rx_bit_count;
 
@@ -70,7 +69,7 @@ module rv_memory_subsystem
     // Requester arbitration
     //----------------------------------------------------------
 
-    assign debug_req_valid = debug_mem_req.cmd != MEM_CMD_NONE;
+    assign debug_req_valid = debug_mem_req.cmd != rv_pkg::MEM_CMD_NONE;
 
     // Mux for the active requester: debug wins, which is safe because the debug
     // protocol halts the CPU before it issues an access
@@ -191,9 +190,9 @@ module rv_memory_subsystem
     assign dmem_rd_data_Q104H = mem_resp_Q104H.rd_data;
 
     assign debug_mem_resp.rd_data = mem_resp_Q104H.rd_data;
-    assign debug_mem_resp.status  = !debug_req_valid_Q104H ? DEBUG_MEM_STATUS_IDLE :
-                                    mem_resp_Q104H.error   ? DEBUG_MEM_STATUS_ERROR :
-                                                             DEBUG_MEM_STATUS_DONE;
+    assign debug_mem_resp.status  = !debug_req_valid_Q104H ? rv_pkg::DEBUG_MEM_STATUS_IDLE :
+                                    mem_resp_Q104H.error   ? rv_pkg::DEBUG_MEM_STATUS_ERROR :
+                                                             rv_pkg::DEBUG_MEM_STATUS_DONE;
 
     //----------------------------------------------------------
     // Pipeline registers

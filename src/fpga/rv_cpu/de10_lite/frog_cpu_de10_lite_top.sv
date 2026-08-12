@@ -3,8 +3,6 @@
 // reset release for the 50 MHz system and 25 MHz VGA domains.
 
 module frog_cpu_de10_lite_top
-    import rv_pkg::*;
-    import uart_ctrl_pkg::*;
 #(
     parameter int UART_CLKS_PER_BIT = 434
 ) (
@@ -40,38 +38,38 @@ module frog_cpu_de10_lite_top
     logic                 debug_halt_req;
     logic                 debug_pc_rst;
     logic                 debug_halt_ack;
-    t_debug_mem_req       debug_mem_req;
+    rv_pkg::t_debug_mem_req       debug_mem_req;
     logic                 debug_mem_req_valid;
-    t_debug_mem_resp      debug_mem_resp;
-    t_uart_ctrl_debug_req uart_debug_req;
+    rv_pkg::t_debug_mem_resp      debug_mem_resp;
+    uart_ctrl_pkg::t_uart_ctrl_debug_req uart_debug_req;
     logic                 uart_debug_req_valid;
-    t_uart_ctrl_debug_resp uart_debug_resp;
-    t_uart_ctrl_mmio_req  uart_mmio_req;
+    uart_ctrl_pkg::t_uart_ctrl_debug_resp uart_debug_resp;
+    uart_ctrl_pkg::t_uart_ctrl_mmio_req  uart_mmio_req;
     logic                 uart_mmio_req_valid;
-    t_uart_ctrl_mmio_resp uart_mmio_resp;
+    uart_ctrl_pkg::t_uart_ctrl_mmio_resp uart_mmio_resp;
     logic [15:0]          uart_crc_error_count;
     logic [15:0]          uart_frame_error_count;
 
-    logic [RV_INSN_W-1:0] imem_instruction_Q101H;
-    logic [RV_ADDR_W-1:0] imem_word_addr_Q100H;
+    logic [rv_pkg::RV_INSN_W-1:0] imem_instruction_Q101H;
+    logic [rv_pkg::RV_ADDR_W-1:0] imem_word_addr_Q100H;
     logic                 imem_rd_en_Q100H;
-    t_core2mem_req        core2dmem_req_Q103H;
+    rv_pkg::t_core2mem_req        core2dmem_req_Q103H;
     logic                 core2dmem_req_valid_Q103H;
     logic                 core2dmem_ready_Q103H;
-    logic [RV_XLEN-1:0]   dmem_rd_data_Q104H;
-    t_retire              retire_Q104H;
+    logic [rv_pkg::RV_XLEN-1:0]   dmem_rd_data_Q104H;
+    rv_pkg::t_retire              retire_Q104H;
     logic                 retire_valid_Q104H;
-    t_fpga_inputs         fpga_inputs;
-    t_fpga_outputs        fpga_outputs;
-    t_mmio_regs           mmio_regs;
-    t_vga_outputs         vga_outputs;
-    t_vga_status          vga_status;
+    rv_pkg::t_fpga_inputs         fpga_inputs;
+    rv_pkg::t_fpga_outputs        fpga_outputs;
+    rv_pkg::t_mmio_regs           mmio_regs;
+    rv_pkg::t_vga_outputs         vga_outputs;
+    rv_pkg::t_vga_status          vga_status;
 
     //----------------------------------------------------------
     // Board clocks and reset
     //----------------------------------------------------------
 
-    rv_button_reset_sync u_rv_button_reset_sync (
+    rv_button_reset_sync u_rv_button_reset_sync_cpu (
         .clk          (MAX10_CLK1_50),
         .async_reset  (!KEY[0]),
         .rst          (rst)
@@ -84,7 +82,7 @@ module frog_cpu_de10_lite_top
         .locked         (pixel_clock_locked)
     );
 
-    rv_button_reset_sync u_rv_pixel_reset_sync (
+    rv_button_reset_sync u_rv_button_reset_sync_pixel (
         .clk          (clk_25MHz),
         .async_reset  (!KEY[0] || !pixel_clock_locked),
         .rst          (rst_25MHz)
@@ -118,7 +116,7 @@ module frog_cpu_de10_lite_top
     //----------------------------------------------------------
 
     assign uart_mmio_resp.ready   = uart_mmio_req_valid;
-    assign uart_mmio_resp.status  = UART_CTRL_STATUS_UNKNOWN_OPCODE;
+    assign uart_mmio_resp.status  = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;
     assign uart_mmio_resp.rd_data = '0;
 
     uart_ctrl #(

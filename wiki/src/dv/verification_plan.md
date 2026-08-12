@@ -271,3 +271,7 @@ Known gaps include:
 New capabilities must update this plan or their owning linked specification,
 add focused checking at the lowest useful level, register appropriate regression
 coverage, and state the strongest evidence actually obtained.
+
+## Issue #133 Structural And Storage Coverage
+
+Hosted `-rtl_compile` runs a token-aware structural check with positive and negative fixtures; it reports diagnostics rather than claiming simulation. Self-hosted `-regfile_smoke` directly covers all register-file structure and unknown-address behavior, while existing RV32I smoke covers producer distances. `-vga_smoke` writes its owned text/font bytes before readback, so it no longer depends on RTL `initial` storage state. PS2, UART, and VGA status/color CDC behavior remains covered by their directed component tests. Quartus memory inference/resource confirmation is a #32 builder-flow blocker, not a simulation substitute.

@@ -14,9 +14,8 @@ module frog_clock_divider #(
 
     logic [COUNT_W-1:0] count;
 
-    // Derived-clock state
-    // Clock-generation exception: this state creates a clock, so it cannot use
-    // the ordinary single-clock sequential macros.
+    // FROG_RTL_EXCEPTION: clock - derived-clock state cannot use an ordinary
+    // single-clock sequential macro without changing the clock-generation role.
     always_ff @(posedge clk or posedge rst) begin
         if (rst) begin
             count   <= '0;
@@ -29,7 +28,8 @@ module frog_clock_divider #(
         end
     end
 
-    // Parameter contract
+    // FROG_RTL_EXCEPTION: elaboration - parameter validation is simulation-only
+    // and has no synthesized state or reset behavior.
     initial begin
         if ((DIVIDE_BY < 2) || ((DIVIDE_BY % 2) != 0))
             $error("frog_clock_divider DIVIDE_BY must be an even integer >= 2");

@@ -3,7 +3,7 @@
   "levels": {
     "level0": {
       "purpose": "Fast platform architectural/component gate for normal RTL, DV, and software iteration.",
-      "runtime_budget_seconds": 840,
+      "runtime_budget_seconds": 960,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "required-code on a registered self-hosted simulator runner",
       "tests": [
@@ -15,7 +15,10 @@
           "args": [],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["UART debug TB summary:", "RESULT: PASS"],
+          "required_log_markers": [
+            "UART debug TB summary:",
+            "RESULT: PASS"
+          ],
           "failure_triage": "Inspect the UART testbench monitor/checker summary and CPU debug-bridge diagnostics in the per-test log."
         },
         {
@@ -26,7 +29,10 @@
           "args": [],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["MMIO TB summary:", "RESULT: PASS"],
+          "required_log_markers": [
+            "MMIO TB summary:",
+            "RESULT: PASS"
+          ],
           "failure_triage": "Inspect the directed rv_mmio checks, accepted access, masks, and side-effect diagnostics in the per-test log."
         },
         {
@@ -37,8 +43,25 @@
           "args": [],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["CSR TB summary:", "RESULT: PASS"],
+          "required_log_markers": [
+            "CSR TB summary:",
+            "RESULT: PASS"
+          ],
           "failure_triage": "Inspect CSR operation, legality, redirect, counter, or mret diagnostics in the focused component log."
+        },
+        {
+          "label": "regfile-structure-smoke",
+          "_comment": "Runs focused x0, every-address, collision bypass, reset, and unknown-address register-file coverage.",
+          "selector": "regfile-structure-smoke",
+          "builder_action": "-regfile_smoke",
+          "args": [],
+          "runner": "self-hosted",
+          "timeout_seconds": 120,
+          "required_log_markers": [
+            "Regfile TB summary:",
+            "RESULT: PASS"
+          ],
+          "failure_triage": "Inspect x0, asynchronous-read, collision-bypass, reset, or unknown-address diagnostics in the focused register-file log."
         },
         {
           "label": "ps2-keyboard-smoke",
@@ -48,7 +71,10 @@
           "args": [],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["PS2 TB summary:", "RESULT: PASS"],
+          "required_log_markers": [
+            "PS2 TB summary:",
+            "RESULT: PASS"
+          ],
           "failure_triage": "Inspect serialized PS/2 frame, FIFO/MMIO, pop, error, and overflow diagnostics in the per-test log."
         },
         {
@@ -59,7 +85,10 @@
           "args": [],
           "runner": "self-hosted",
           "timeout_seconds": 180,
-          "required_log_markers": ["VGA TB summary:", "RESULT: PASS"],
+          "required_log_markers": [
+            "VGA TB summary:",
+            "RESULT: PASS"
+          ],
           "failure_triage": "Inspect VGA text/font memory, glyph pixel, raster timing, and synchronized-status diagnostics in the per-test log."
         },
         {
@@ -70,27 +99,37 @@
           "args": [],
           "runner": "self-hosted",
           "timeout_seconds": 180,
-          "required_log_markers": ["TB summary:", "RESULT: PASS"],
+          "required_log_markers": [
+            "TB summary:",
+            "RESULT: PASS"
+          ],
           "failure_triage": "Inspect the RV32I retire/reference-model mismatch, offending PC/instruction, and scoreboard summary in the per-test log."
         }
       ]
     },
     "level1": {
       "purpose": "Broader platform review confidence including level0 and implemented integration contracts.",
-      "runtime_budget_seconds": 1800,
+      "runtime_budget_seconds": 1920,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "nightly, pre-merge on request, or manual on a self-hosted simulator runner",
-      "includes": ["level0"],
+      "includes": [
+        "level0"
+      ],
       "tests": [
         {
           "label": "cpu-dv-compile",
           "_comment": "Runs python tools/build/frog_builder.py -dv_compile -simulator to compile the structured CPU testbench.",
           "selector": "structured-cpu-tb",
           "builder_action": "-dv_compile",
-          "args": ["-simulator"],
+          "args": [
+            "-simulator"
+          ],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["FROG DV compile", "RESULT: PASS"],
+          "required_log_markers": [
+            "FROG DV compile",
+            "RESULT: PASS"
+          ],
           "failure_triage": "Inspect the DV compile transcript and the first failing source or missing structured-testbench contract marker."
         },
         {
@@ -98,10 +137,16 @@
           "_comment": "Runs the c-smoke software-image integration contract; this is not a second RTL simulation.",
           "selector": "c-smoke",
           "builder_action": "-software_image_sim",
-          "args": ["-selector", "c-smoke"],
+          "args": [
+            "-selector",
+            "c-smoke"
+          ],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"],
+          "required_log_markers": [
+            "FROG software image simulation",
+            "RESULT: PASS"
+          ],
           "failure_triage": "Inspect the c-smoke image manifest, compiler artifacts, and software-image contract diagnostics."
         },
         {
@@ -109,10 +154,16 @@
           "_comment": "Builds mmio-basic and executes it through CPU, memory, MMIO, and VGA RTL with retire-reference checking.",
           "selector": "mmio-basic",
           "builder_action": "-software_image_sim",
-          "args": ["-selector", "mmio-basic"],
+          "args": [
+            "-selector",
+            "mmio-basic"
+          ],
           "runner": "self-hosted",
           "timeout_seconds": 240,
-          "required_log_markers": ["SoC software TB summary:", "RESULT: PASS"],
+          "required_log_markers": [
+            "SoC software TB summary:",
+            "RESULT: PASS"
+          ],
           "failure_triage": "Inspect the mmio-basic image artifacts, SoC retire/reference checks, signature write, and MMIO/platform side-effect diagnostics."
         },
         {
@@ -120,10 +171,16 @@
           "_comment": "Builds a real trap runtime and executes three illegal instructions through CPU/CSR/memory/MMIO RTL with independent retire checking.",
           "selector": "illegal-trap-runtime",
           "builder_action": "-software_image_sim",
-          "args": ["-selector", "illegal-trap-runtime"],
+          "args": [
+            "-selector",
+            "illegal-trap-runtime"
+          ],
           "runner": "self-hosted",
           "timeout_seconds": 240,
-          "required_log_markers": ["SoC software TB summary: selector=illegal-trap-runtime", "RESULT: PASS"],
+          "required_log_markers": [
+            "SoC software TB summary: selector=illegal-trap-runtime",
+            "RESULT: PASS"
+          ],
           "failure_triage": "Inspect the trap image, saved mcause/mepc/mtval, CSR retire fields, mret redirects, signature, and LEDR diagnostics."
         },
         {
@@ -131,10 +188,16 @@
           "_comment": "Validates the vga-pixel-smoke software-image demo contract; CPU/SoC execution remains Issue #28.",
           "selector": "vga-pixel-smoke",
           "builder_action": "-software_image_sim",
-          "args": ["-selector", "vga-pixel-smoke"],
+          "args": [
+            "-selector",
+            "vga-pixel-smoke"
+          ],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"],
+          "required_log_markers": [
+            "FROG software image simulation",
+            "RESULT: PASS"
+          ],
           "failure_triage": "Inspect the vga-pixel-smoke image descriptor, generated VGA assets, and software-image contract diagnostics."
         },
         {
@@ -142,10 +205,16 @@
           "_comment": "Validates the callback-fed console demo contract without claiming connected PS2 or CPU execution.",
           "selector": "console-demo",
           "builder_action": "-software_image_sim",
-          "args": ["-selector", "console-demo"],
+          "args": [
+            "-selector",
+            "console-demo"
+          ],
           "runner": "self-hosted",
           "timeout_seconds": 120,
-          "required_log_markers": ["FROG software image simulation", "RESULT: PASS"],
+          "required_log_markers": [
+            "FROG software image simulation",
+            "RESULT: PASS"
+          ],
           "failure_triage": "Inspect the console-demo image descriptor, generated artifacts, and callback-fed console/VGA contract diagnostics."
         }
       ]

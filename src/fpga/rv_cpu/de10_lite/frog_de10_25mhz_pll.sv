@@ -22,8 +22,8 @@ module frog_de10_25mhz_pll (
         .clk_out  (clk_25MHz)
     );
 
-    // Portable clock-lock state
-    // Release after two clean reference-clock edges.
+    // FROG_RTL_EXCEPTION: clock - portable lock state follows the derived
+    // clock wrapper and needs asynchronous reset behavior.
     always_ff @(posedge ref_clk_50MHz or posedge rst) begin
         if (rst) begin
             lock_meta <= 1'b0;

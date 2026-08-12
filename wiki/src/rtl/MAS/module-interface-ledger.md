@@ -88,3 +88,7 @@ aligned with the MAS files and implementation.
 | `frog_clock_divider` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | Clock/reset to portable even-integer divided clock. | #32 | May remain the portable model when vendor PLL materialization is added. |
 | `frog_de10_25mhz_pll` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | Stable 50 MHz reference to 25 MHz VGA clock/lock wrapper. | #32 | Builder may materialize vendor implementation behind this interface. |
 | `rv_button_reset_sync` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | Async assertion and two-flop synchronous reset release. | complete | DE10-Lite keys are board-debounced; release is synchronized per domain. |
+
+## Issue #133 Structural Ownership Closure
+
+Every active synthesized module is represented by the audit hierarchy and its owning MAS. `rv_cpu` and the DE10-Lite top remain integration shells; memory arrays are owned only by `rv_imem`, `rv_dmem_ram`, `rv_vga_text_ram`, `rv_vga_font_ram`, and `rv_regfile`; UART/PS2/VGA synchronizers remain at their crossing owners. The checker fails missing active-module ledger/MAS coverage.

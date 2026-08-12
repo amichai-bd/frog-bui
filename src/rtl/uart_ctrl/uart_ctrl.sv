@@ -5,7 +5,6 @@
 // their typed response arrives, sequences burst reads, and returns one packet
 // per result through uart_ctrl_packet_tx.
 module uart_ctrl
-    import uart_ctrl_pkg::*;
 #(
     parameter int CLKS_PER_BIT = 217,
     parameter int PACKET_TIMEOUT_CLKS = CLKS_PER_BIT * 20,
@@ -17,13 +16,13 @@ module uart_ctrl
     input  logic                  uart_rx,
     output logic                  uart_tx,
 
-    output t_uart_ctrl_mmio_req   mmio_req,
+    output uart_ctrl_pkg::t_uart_ctrl_mmio_req   mmio_req,
     output logic                  mmio_req_valid,
-    input  wire t_uart_ctrl_mmio_resp  mmio_resp,
+    input  wire uart_ctrl_pkg::t_uart_ctrl_mmio_resp  mmio_resp,
 
-    output t_uart_ctrl_debug_req  debug_req,
+    output uart_ctrl_pkg::t_uart_ctrl_debug_req  debug_req,
     output logic                  debug_req_valid,
-    input  wire t_uart_ctrl_debug_resp debug_resp,
+    input  wire uart_ctrl_pkg::t_uart_ctrl_debug_resp debug_resp,
 
     output logic [15:0]           crc_error_count,
     output logic [15:0]           frame_error_count
@@ -33,28 +32,28 @@ module uart_ctrl
     logic [7:0] rx_data;
     logic rx_frame_error;
     logic cmd_valid;
-    t_uart_ctrl_cmd cmd;
-    t_uart_ctrl_cmd active_cmd;
-    t_uart_ctrl_cmd next_active_cmd;
-    t_uart_ctrl_state state;
-    t_uart_ctrl_state next_state;
-    t_uart_ctrl_status response_status;
-    t_uart_ctrl_status next_response_status;
+    uart_ctrl_pkg::t_uart_ctrl_cmd cmd;
+    uart_ctrl_pkg::t_uart_ctrl_cmd active_cmd;
+    uart_ctrl_pkg::t_uart_ctrl_cmd next_active_cmd;
+    uart_ctrl_pkg::t_uart_ctrl_state state;
+    uart_ctrl_pkg::t_uart_ctrl_state next_state;
+    uart_ctrl_pkg::t_uart_ctrl_status response_status;
+    uart_ctrl_pkg::t_uart_ctrl_status next_response_status;
     logic [31:0] response_data;
     logic [31:0] next_response_data;
     logic packet_tx_busy;
     logic packet_tx_start;
-    t_uart_ctrl_resp packet_resp;
+    uart_ctrl_pkg::t_uart_ctrl_resp packet_resp;
 
-    function automatic logic opcode_is_debug(input t_uart_ctrl_opcode opcode);
-        return opcode inside {UART_CTRL_CMD_HALT, UART_CTRL_CMD_RESET_PC,
-                              UART_CTRL_CMD_RESUME, UART_CTRL_CMD_LOAD_IMAGE};
+    function automatic logic opcode_is_debug(input uart_ctrl_pkg::t_uart_ctrl_opcode opcode);
+        return opcode inside {uart_ctrl_pkg::UART_CTRL_CMD_HALT, uart_ctrl_pkg::UART_CTRL_CMD_RESET_PC,
+                              uart_ctrl_pkg::UART_CTRL_CMD_RESUME, uart_ctrl_pkg::UART_CTRL_CMD_LOAD_IMAGE};
     endfunction
 
-    function automatic logic opcode_is_memory(input t_uart_ctrl_opcode opcode);
-        return opcode inside {UART_CTRL_CMD_READ, UART_CTRL_CMD_WRITE,
-                              UART_CTRL_CMD_READ_BURST, UART_CTRL_CMD_WRITE_BURST,
-                              UART_CTRL_CMD_LOAD_IMAGE};
+    function automatic logic opcode_is_memory(input uart_ctrl_pkg::t_uart_ctrl_opcode opcode);
+        return opcode inside {uart_ctrl_pkg::UART_CTRL_CMD_READ, uart_ctrl_pkg::UART_CTRL_CMD_WRITE,
+                              uart_ctrl_pkg::UART_CTRL_CMD_READ_BURST, uart_ctrl_pkg::UART_CTRL_CMD_WRITE_BURST,
+                              uart_ctrl_pkg::UART_CTRL_CMD_LOAD_IMAGE};
     endfunction
 
     always_comb begin
@@ -65,88 +64,88 @@ module uart_ctrl
         packet_tx_start = 1'b0;
 
         case (state)
-            UART_CTRL_IDLE: begin
+            uart_ctrl_pkg::UART_CTRL_IDLE: begin
                 if (cmd_valid) begin
                     next_active_cmd = cmd;
                     next_response_status = cmd.status;
                     next_response_data = IMPLEMENTATION_ID;
-                    if (cmd.status != UART_CTRL_STATUS_OK)
-                        next_state = UART_CTRL_SEND_RESPONSE;
-                    else if (cmd.opcode == UART_CTRL_CMD_PING)
-                        next_state = UART_CTRL_SEND_RESPONSE;
-                    else if (!uart_ctrl_byte_en_legal(cmd.byte_en) &&
+                    if (cmd.status != uart_ctrl_pkg::UART_CTRL_STATUS_OK)
+                        next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
+                    else if (cmd.opcode == uart_ctrl_pkg::UART_CTRL_CMD_PING)
+                        next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
+                    else if (!uart_ctrl_pkg::uart_ctrl_byte_en_legal(cmd.byte_en) &&
                              opcode_is_memory(cmd.opcode)) begin
-                        next_response_status = UART_CTRL_STATUS_ILLEGAL_BYTE_EN;
-                        next_state = UART_CTRL_SEND_RESPONSE;
+                        next_response_status = uart_ctrl_pkg::UART_CTRL_STATUS_ILLEGAL_BYTE_EN;
+                        next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
                     end else if ((cmd.address[1:0] != 2'b00) &&
                                  opcode_is_memory(cmd.opcode)) begin
-                        next_response_status = UART_CTRL_STATUS_MISALIGNED_ADDR;
-                        next_state = UART_CTRL_SEND_RESPONSE;
+                        next_response_status = uart_ctrl_pkg::UART_CTRL_STATUS_MISALIGNED_ADDR;
+                        next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
                     end else if (opcode_is_memory(cmd.opcode) &&
-                                 (cmd.opcode != UART_CTRL_CMD_LOAD_IMAGE)) begin
-                        next_state = USE_DEBUG_MEMORY ? UART_CTRL_WAIT_DEBUG :
-                                                       UART_CTRL_WAIT_MMIO;
+                                 (cmd.opcode != uart_ctrl_pkg::UART_CTRL_CMD_LOAD_IMAGE)) begin
+                        next_state = USE_DEBUG_MEMORY ? uart_ctrl_pkg::UART_CTRL_WAIT_DEBUG :
+                                                       uart_ctrl_pkg::UART_CTRL_WAIT_MMIO;
                     end else if (opcode_is_debug(cmd.opcode)) begin
-                        next_state = UART_CTRL_WAIT_DEBUG;
+                        next_state = uart_ctrl_pkg::UART_CTRL_WAIT_DEBUG;
                     end else begin
-                        next_response_status = UART_CTRL_STATUS_UNKNOWN_OPCODE;
-                        next_state = UART_CTRL_SEND_RESPONSE;
+                        next_response_status = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;
+                        next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
                     end
                 end
             end
-            UART_CTRL_WAIT_MMIO: begin
+            uart_ctrl_pkg::UART_CTRL_WAIT_MMIO: begin
                 if (mmio_resp.ready) begin
                     next_response_status = mmio_resp.status;
                     next_response_data = mmio_resp.rd_data;
-                    next_state = UART_CTRL_SEND_RESPONSE;
+                    next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
                 end
             end
-            UART_CTRL_WAIT_DEBUG: begin
+            uart_ctrl_pkg::UART_CTRL_WAIT_DEBUG: begin
                 if (debug_resp.ready) begin
                     next_response_status = debug_resp.status;
                     next_response_data = debug_resp.data;
-                    next_state = UART_CTRL_SEND_RESPONSE;
+                    next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
                 end
             end
-            UART_CTRL_SEND_RESPONSE: begin
+            uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE: begin
                 if (!packet_tx_busy) begin
                     packet_tx_start = 1'b1;
-                    next_state = UART_CTRL_WAIT_RESPONSE_TX;
+                    next_state = uart_ctrl_pkg::UART_CTRL_WAIT_RESPONSE_TX;
                 end
             end
-            UART_CTRL_WAIT_RESPONSE_TX: begin
+            uart_ctrl_pkg::UART_CTRL_WAIT_RESPONSE_TX: begin
                 if (!packet_tx_busy) begin
-                    if ((active_cmd.opcode == UART_CTRL_CMD_READ_BURST) &&
+                    if ((active_cmd.opcode == uart_ctrl_pkg::UART_CTRL_CMD_READ_BURST) &&
                         (active_cmd.burst_len > 8'd1) &&
-                        (response_status == UART_CTRL_STATUS_OK)) begin
+                        (response_status == uart_ctrl_pkg::UART_CTRL_STATUS_OK)) begin
                         next_active_cmd.address = active_cmd.address + 32'd4;
                         next_active_cmd.burst_len = active_cmd.burst_len - 1'b1;
                         next_active_cmd.burst_last = active_cmd.burst_len == 8'd2;
-                        next_state = USE_DEBUG_MEMORY ? UART_CTRL_WAIT_DEBUG :
-                                                       UART_CTRL_WAIT_MMIO;
+                        next_state = USE_DEBUG_MEMORY ? uart_ctrl_pkg::UART_CTRL_WAIT_DEBUG :
+                                                       uart_ctrl_pkg::UART_CTRL_WAIT_MMIO;
                     end else begin
-                        next_state = UART_CTRL_IDLE;
+                        next_state = uart_ctrl_pkg::UART_CTRL_IDLE;
                     end
                 end
             end
-            default: next_state = UART_CTRL_IDLE;
+            default: next_state = uart_ctrl_pkg::UART_CTRL_IDLE;
         endcase
     end
 
     assign mmio_req.opcode = active_cmd.opcode inside
-                             {UART_CTRL_CMD_WRITE, UART_CTRL_CMD_WRITE_BURST} ?
-                             UART_CTRL_MMIO_WRITE : UART_CTRL_MMIO_READ;
+                             {uart_ctrl_pkg::UART_CTRL_CMD_WRITE, uart_ctrl_pkg::UART_CTRL_CMD_WRITE_BURST} ?
+                             uart_ctrl_pkg::UART_CTRL_MMIO_WRITE : uart_ctrl_pkg::UART_CTRL_MMIO_READ;
     assign mmio_req.address = active_cmd.address;
     assign mmio_req.wr_data = active_cmd.data;
     assign mmio_req.byte_en = active_cmd.byte_en;
-    assign mmio_req_valid = state == UART_CTRL_WAIT_MMIO;
+    assign mmio_req_valid = state == uart_ctrl_pkg::UART_CTRL_WAIT_MMIO;
 
     assign debug_req.opcode = active_cmd.opcode;
     assign debug_req.address = active_cmd.address;
     assign debug_req.data = active_cmd.data;
     assign debug_req.byte_en = active_cmd.byte_en;
     assign debug_req.burst_len = active_cmd.burst_len;
-    assign debug_req_valid = state == UART_CTRL_WAIT_DEBUG;
+    assign debug_req_valid = state == uart_ctrl_pkg::UART_CTRL_WAIT_DEBUG;
 
     assign packet_resp.status = response_status;
     assign packet_resp.seq = active_cmd.seq;
@@ -187,10 +186,10 @@ module uart_ctrl
         .uart_tx  (uart_tx)
     );
 
-    `DFF_RST_VAL(state, next_state, clk, rst, UART_CTRL_IDLE)
+    `DFF_RST_VAL(state, next_state, clk, rst, uart_ctrl_pkg::UART_CTRL_IDLE)
     `DFF_RST(active_cmd, next_active_cmd, clk, rst)
     `DFF_RST_VAL(response_status, next_response_status, clk, rst,
-                 UART_CTRL_STATUS_OK)
+                 uart_ctrl_pkg::UART_CTRL_STATUS_OK)
     `DFF_RST(response_data, next_response_data, clk, rst)
 
     `FROG_ASSERT_STABLE_WHEN(uart_mmio_req_stable, clk, rst,

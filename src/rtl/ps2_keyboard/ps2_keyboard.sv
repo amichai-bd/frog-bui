@@ -8,7 +8,6 @@
 `include "../common/macros.svh"
 
 module ps2_keyboard
-    import rv_pkg::*;
 (
     input  logic              clk,
     input  logic              rst,
@@ -16,22 +15,22 @@ module ps2_keyboard
     input  logic              ps2_clk,
     input  logic              ps2_data,
     input  logic              pop_entry,
-    input  t_mmio_ps2_pulses  control_pulses,
+    input  rv_pkg::t_mmio_ps2_pulses  control_pulses,
 
-    output t_mmio_ps2_status  status,
-    output t_ps2_fifo_entry   debug_rx_entry,
+    output rv_pkg::t_mmio_ps2_status  status,
+    output rv_pkg::t_ps2_fifo_entry   debug_rx_entry,
     output logic              debug_rx_valid,
     output logic [3:0]        debug_rx_bit_count
 );
 
-    localparam int FIFO_PTR_W = $clog2(PS2_FIFO_DEPTH);
+    localparam int FIFO_PTR_W = $clog2(rv_pkg::PS2_FIFO_DEPTH);
 
     //----------------------------------------------------------
     // Internal signals
     //----------------------------------------------------------
 
-    t_ps2_fifo_entry fifo_mem [0:PS2_FIFO_DEPTH-1];
-    t_ps2_fifo_entry next_fifo_mem [0:PS2_FIFO_DEPTH-1];
+    rv_pkg::t_ps2_fifo_entry fifo_mem [0:rv_pkg::PS2_FIFO_DEPTH-1];
+    rv_pkg::t_ps2_fifo_entry next_fifo_mem [0:rv_pkg::PS2_FIFO_DEPTH-1];
     logic [FIFO_PTR_W-1:0] read_ptr;
     logic [FIFO_PTR_W-1:0] next_read_ptr;
     logic [FIFO_PTR_W-1:0] write_ptr;
@@ -60,7 +59,7 @@ module ps2_keyboard
     // completed event even when software disables reception on that boundary.
     assign push_requested = rx_scan_code_valid;
     assign push_accepted = push_requested &&
-                           ((fifo_count < PS2_FIFO_DEPTH) || pop_accepted);
+                           ((fifo_count < rv_pkg::PS2_FIFO_DEPTH) || pop_accepted);
 
     //----------------------------------------------------------
     // Receiver
@@ -84,7 +83,7 @@ module ps2_keyboard
     //----------------------------------------------------------
 
     always_comb begin
-        for (int index = 0; index < PS2_FIFO_DEPTH; index++) begin
+        for (int index = 0; index < rv_pkg::PS2_FIFO_DEPTH; index++) begin
             next_fifo_mem[index] = fifo_mem[index];
         end
         next_read_ptr = read_ptr;
@@ -93,7 +92,7 @@ module ps2_keyboard
         overflow_event = 1'b0;
 
         if (control_pulses.clear_fifo) begin
-            for (int index = 0; index < PS2_FIFO_DEPTH; index++) begin
+            for (int index = 0; index < rv_pkg::PS2_FIFO_DEPTH; index++) begin
                 next_fifo_mem[index] = '0;
             end
             next_read_ptr = '0;
@@ -101,7 +100,7 @@ module ps2_keyboard
             next_fifo_count = '0;
         end else begin
             if (pop_accepted) begin
-                next_read_ptr = (read_ptr == PS2_FIFO_DEPTH - 1) ?
+                next_read_ptr = (read_ptr == rv_pkg::PS2_FIFO_DEPTH - 1) ?
                                 '0 : read_ptr + 1'b1;
                 next_fifo_count = fifo_count - 1'b1;
             end
@@ -112,7 +111,7 @@ module ps2_keyboard
                     parity_error: rx_parity_error,
                     scan_code:    rx_scan_code
                 };
-                next_write_ptr = (write_ptr == PS2_FIFO_DEPTH - 1) ?
+                next_write_ptr = (write_ptr == rv_pkg::PS2_FIFO_DEPTH - 1) ?
                                  '0 : write_ptr + 1'b1;
                 next_fifo_count = pop_accepted ?
                                   fifo_count : fifo_count + 1'b1;
@@ -146,7 +145,7 @@ module ps2_keyboard
     assign status.rd_entry = (fifo_count == 4'd0) ? '0 : fifo_mem[read_ptr];
     assign status.rd_valid = fifo_count != 4'd0;
     assign status.fifo_empty = fifo_count == 4'd0;
-    assign status.fifo_full = fifo_count == PS2_FIFO_DEPTH;
+    assign status.fifo_full = fifo_count == rv_pkg::PS2_FIFO_DEPTH;
     assign status.fifo_count = fifo_count;
     assign status.overflow_seen = overflow_seen;
     assign status.parity_error_seen = parity_error_seen;
@@ -179,11 +178,11 @@ module ps2_keyboard
     //----------------------------------------------------------
 
     `FROG_ASSERT(ps2_fifo_count_range, clk, rst,
-                 fifo_count <= PS2_FIFO_DEPTH)
+                 fifo_count <= rv_pkg::PS2_FIFO_DEPTH)
     `FROG_ASSERT(ps2_fifo_empty_consistent, clk, rst,
                  status.fifo_empty == (fifo_count == 4'd0))
     `FROG_ASSERT(ps2_fifo_full_consistent, clk, rst,
-                 status.fifo_full == (fifo_count == PS2_FIFO_DEPTH))
+                 status.fifo_full == (fifo_count == rv_pkg::PS2_FIFO_DEPTH))
     `FROG_ASSERT_KNOWN(ps2_fifo_status_known, clk, rst, status)
 
 endmodule

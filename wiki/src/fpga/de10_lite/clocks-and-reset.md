@@ -43,3 +43,7 @@ for MMIO software along with `KEY[0]`.
 - VGA color and status crossings retain the synchronizers/frame-boundary policy
   in `MAS_vga.md`.
 - Reset deassertion is synchronized independently in both clock domains.
+
+## Issue #133 Checked CDC Naming
+
+Wrapper reset release is the tagged direct CDC exception. Pixel/CPU VGA color and status crossings, PS2 inputs, and UART RX use named `_meta_Q1H` to `_sync_Q2H` two-flop forms with `ASYNC_REG` attributes where supported. The source checker verifies topology and documentation; full Quartus CDC/report evidence remains a self-hosted #32 responsibility.

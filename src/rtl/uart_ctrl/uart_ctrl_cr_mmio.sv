@@ -4,16 +4,15 @@
 // It receives typed MMIO reads/writes, applies byte enables to LEDR/HEX/scratch,
 // reports switches and packet-error counters, and returns typed status/data.
 module uart_ctrl_cr_mmio
-    import uart_ctrl_pkg::*;
 (
     input  logic                 clk,
     input  logic                 rst,
-    input  t_uart_ctrl_mmio_req  req,
+    input  uart_ctrl_pkg::t_uart_ctrl_mmio_req  req,
     input  logic                 req_valid,
     input  logic [9:0]           switches,
     input  logic [15:0]          crc_error_count,
     input  logic [15:0]          frame_error_count,
-    output t_uart_ctrl_mmio_resp resp,
+    output uart_ctrl_pkg::t_uart_ctrl_mmio_resp resp,
     output logic [9:0]           ledr,
     output logic [7:0]           hex0,
     output logic [7:0]           hex1,
@@ -35,7 +34,7 @@ module uart_ctrl_cr_mmio
     logic [9:0] next_ledr;
     logic [47:0] hex_flat;
     logic [47:0] next_hex_flat;
-    t_uart_ctrl_mmio_resp next_resp;
+    uart_ctrl_pkg::t_uart_ctrl_mmio_resp next_resp;
     logic [31:0] merged_word;
 
     always_comb begin
@@ -43,47 +42,47 @@ module uart_ctrl_cr_mmio
         next_ledr = ledr;
         next_hex_flat = hex_flat;
         next_resp = '0;
-        next_resp.status = UART_CTRL_STATUS_OK;
+        next_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_OK;
         merged_word = '0;
         if (req_valid) begin
             next_resp.ready = 1'b1;
             case (req.address)
                 UART_CTRL_REG_LEDR: begin
                     next_resp.rd_data = {22'h0, ledr};
-                    merged_word = uart_ctrl_merge_word({22'h0, ledr}, req.wr_data,
+                    merged_word = uart_ctrl_pkg::uart_ctrl_merge_word({22'h0, ledr}, req.wr_data,
                                                        req.byte_en);
-                    if (req.opcode == UART_CTRL_MMIO_WRITE) next_ledr = merged_word[9:0];
+                    if (req.opcode == uart_ctrl_pkg::UART_CTRL_MMIO_WRITE) next_ledr = merged_word[9:0];
                 end
                 UART_CTRL_REG_HEX_LO: begin
                     next_resp.rd_data = hex_flat[31:0];
-                    merged_word = uart_ctrl_merge_word(hex_flat[31:0], req.wr_data,
+                    merged_word = uart_ctrl_pkg::uart_ctrl_merge_word(hex_flat[31:0], req.wr_data,
                                                        req.byte_en);
-                    if (req.opcode == UART_CTRL_MMIO_WRITE) next_hex_flat[31:0] = merged_word;
+                    if (req.opcode == uart_ctrl_pkg::UART_CTRL_MMIO_WRITE) next_hex_flat[31:0] = merged_word;
                 end
                 UART_CTRL_REG_HEX_HI: begin
                     next_resp.rd_data = {16'h0, hex_flat[47:32]};
-                    merged_word = uart_ctrl_merge_word(
+                    merged_word = uart_ctrl_pkg::uart_ctrl_merge_word(
                         {16'h0, hex_flat[47:32]}, req.wr_data, req.byte_en);
-                    if (req.opcode == UART_CTRL_MMIO_WRITE)
+                    if (req.opcode == uart_ctrl_pkg::UART_CTRL_MMIO_WRITE)
                         next_hex_flat[47:32] = merged_word[15:0];
                 end
                 UART_CTRL_REG_SWITCHES: begin
                     next_resp.rd_data = {22'h0, switches};
-                    if (req.opcode == UART_CTRL_MMIO_WRITE)
-                        next_resp.status = UART_CTRL_STATUS_READ_ONLY_WRITE;
+                    if (req.opcode == uart_ctrl_pkg::UART_CTRL_MMIO_WRITE)
+                        next_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_READ_ONLY_WRITE;
                 end
                 UART_CTRL_REG_SCRATCH: begin
                     next_resp.rd_data = scratch;
-                    merged_word = uart_ctrl_merge_word(scratch, req.wr_data,
+                    merged_word = uart_ctrl_pkg::uart_ctrl_merge_word(scratch, req.wr_data,
                                                        req.byte_en);
-                    if (req.opcode == UART_CTRL_MMIO_WRITE) next_scratch = merged_word;
+                    if (req.opcode == uart_ctrl_pkg::UART_CTRL_MMIO_WRITE) next_scratch = merged_word;
                 end
                 UART_CTRL_REG_STATUS: begin
                     next_resp.rd_data = {frame_error_count, crc_error_count};
-                    if (req.opcode == UART_CTRL_MMIO_WRITE)
-                        next_resp.status = UART_CTRL_STATUS_READ_ONLY_WRITE;
+                    if (req.opcode == uart_ctrl_pkg::UART_CTRL_MMIO_WRITE)
+                        next_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_READ_ONLY_WRITE;
                 end
-                default: next_resp.status = UART_CTRL_STATUS_DECODE_MISS;
+                default: next_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_DECODE_MISS;
             endcase
         end
     end

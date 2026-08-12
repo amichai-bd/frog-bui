@@ -61,6 +61,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-uart_debug_smoke` | self-hosted local | Compile and execute UART packet monitor/checker and CPU debug-bridge coverage; `-dry_run` validates the contract without claiming simulation passed. |
 | `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM/VGA-text/VGA-font MIF, and manifest artifacts for a software selector. |
 | `-vga_smoke` | self-hosted simulator | Run the directed VGA text/font memory, glyph-pixel, raster-timing, and status simulation. |
+| `-regfile_smoke` | self-hosted simulator | Run focused x0, every-address, dual-read, Q104H bypass, reset, and unknown-address register-file simulation. |
 | `-software_image_sim` | self-hosted simulator | `mmio-basic` and `illegal-trap-runtime` build and run through SoC RTL; other selectors are contract-only. `-prebuilt` verifies manifest/source/artifact hashes. If the native compiler is absent, normal execution may use that verified prebuilt fallback; compile or source failures never do. |
 | `-regression -level level0|level1` | self-hosted | Expand the checked-in platform manifest, run selected labels with per-test timeouts, and collect logs. |
 | `-stats_collection` | hosted | Normalize configured builder JSON into reviewer-facing JSON and Markdown CI statistics. |
@@ -108,7 +109,7 @@ families:
 | `vga_smoke` | DV smoke | implemented text/font/pixel/timing/status simulation | self-hosted |
 | `software_image` | software image | implemented deterministic RV32I artifact build; dry-run needs no toolchain | hosted |
 | `software_image_sim` | software-image simulation test | implemented executable `mmio-basic` and `illegal-trap-runtime` SoC tests plus explicit contract-only selectors | self-hosted |
-| `regression` | regression suite | implemented for platform level0/level1 | self-hosted |
+| `regression` | regression suite | implemented for platform level0/level1, including the focused register-file gate | self-hosted |
 | `isa_coverage_report` | ISA/coverage report | planned | hosted later |
 | `quartus_synth` | Quartus synthesis | planned | self-hosted later |
 | `quartus_full_compile` | Quartus full compile | planned | self-hosted later |
@@ -153,8 +154,9 @@ The hosted workflow uploads that directory as
 `ci-stats-<run-id>` for 14 days.
 
 The `rtl_compile` target always runs a hosted bootstrap static check. It
-validates that `src/rtl/common/macros.svh`, `src/rtl/rv_cpu/rv_pkg.sv`, and the
-CPU modules contain the package, macro, type, helper-function, and module markers
+validates static RTL requirements and runs the token-aware `frog.rtl_structure_report.v1`
+checker over synthesized RTL/FPGA wrapper sources, including package, hierarchy, array,
+exception, CDC, and MAS/ledger diagnostics
 required by the early RTL issues. With `-simulator`, the same builder-owned
 target also tries to compile `rv_pkg.sv`
 and an `rv_cpu` smoke instance with the baseline fetch/decode/execute modules
@@ -275,7 +277,7 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -uart_debug_smoke` | Compiles and runs `tb_uart_debug_smoke` with ModelSim/Questa and requires its summary and `RESULT: PASS` markers. |
 | `python tools/build/frog_builder.py -regression -level level0 -dry_run` | Validates and expands the fast platform manifest without running tests or writing logs. |
 | `python tools/build/frog_builder.py -csr_smoke` | Runs 98 focused CSR/trap/counter/`mret` checks on ModelSim/Questa. |
-| `python tools/build/frog_builder.py -regression -level level0` | Runs UART, MMIO, CSR, PS2, VGA, and RV32I simulations within the 840-second planning budget. |
+| `python tools/build/frog_builder.py -regression -level level0` | Runs UART, MMIO, CSR, focused register-file, PS2, VGA, and RV32I simulations within the 960-second planning budget. |
 | `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | Reports the level0-inclusive broader suite and exact commands as JSON. |
 | `python tools/build/frog_builder.py -regression -level level1 -label cpu-dv-compile -dry_run` | Selects one exact stable label after level expansion. |
 | `python -m unittest tools.build.test_frog_builder.RegressionRunnerTests -v` | Validates pass/failure summaries, log pointers, software-image/config context, next-debug guidance, and timeout diagnostics. |
@@ -311,3 +313,13 @@ trees, and wiki specs. Generated output stays out of source control:
   `cfg/bin/frog-build`, `cfg/bin/frog-build.cmd`, `.github/workflows/ci.yml`.
 - Future: later issues extend `tools/build/` and the `frog-build` actions
   without bypassing the builder-owned flow.
+
+## Issue #133 Structural Checker Contract
+
+`-rtl_compile` runs `tools.ci_check.rtl_structure_check` before optional local
+simulation and includes `{files, modules, packages, arrays, direct_exceptions,
+diagnostics}` under `structure` in its JSON. It also performs static RAM geometry
+checks for IMEM, DMEM, VGA text/font, and the register file. CI executes the
+checker fixture unit tests and emits the JSON report as an ignored artifact
+input. The action `-regfile_smoke` is the focused executable storage test; its
+friendly selector is `regfile-structure-smoke`.

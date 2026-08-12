@@ -389,3 +389,30 @@ contracts.
 | Assertions | Important protocol/range/control assumptions are checked through shared assertion macros. |
 | Naming | Stage suffixes and signal ownership are clear; same-stage combinational next-state values use `next_signal_name_QXXXH` and never D-based forms. |
 | Spec alignment | HAS/MAS files evolve with RTL changes in the same workshop issue. |
+
+## Issue #133 Enforceable Structural Contract
+
+Synthesizable RTL uses explicit `rv_pkg::` or `uart_ctrl_pkg::` public-symbol
+qualification. Wildcard imports are prohibited. The hosted token-aware checker
+`tools/ci_check/rtl_structure_check.py` enforces this and the file/module,
+instance, named-port, generate-name, stage-name, direct-sequential-exception,
+array-range, CDC, package-symbol, and MAS/ledger rules. Its stable report schema
+is `frog.rtl_structure_report.v1`; `-rtl_compile` embeds the report in its JSON.
+
+Local peripheral state uses `_Q1H`, `_Q2H`, and onward for successive local
+cycles. A two-flop crossing is named `_meta_Q1H` then `_sync_Q2H`, has
+`ASYNC_REG = "TRUE"` on both flops, and contains no combinational logic between
+them. CPU pipeline values remain `_Q100H` through `_Q104H`.
+
+Ordinary sequential state uses the shared DFF macros. A direct sequential block
+must have an immediately preceding `FROG_RTL_EXCEPTION:` source comment and a
+matching entry in its MAS/audit: `ram` for an inference-visible RAM port, `cdc`
+for a synchronizer, `clock` for a clock primitive/divider, or `elaboration` for
+the portable PLL lock initializer. Exceptions do not waive reset, latency, or
+ownership review.
+
+Unpacked storage arrays declare `[0:DEPTH-1]`. Their owner also supplies
+static geometry checks for depth, index width, and address slicing through
+`-rtl_compile`; initialization belongs to the builder-owned image/MIF or the
+testbench, not a synthesizable `initial` loop. The only retained synthesizable
+`initial` is the documented portable PLL elaboration exception.

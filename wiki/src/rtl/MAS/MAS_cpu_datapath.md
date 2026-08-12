@@ -78,3 +78,7 @@ compiled sequences such as IMEM `LBU` followed by an MMIO `SW` without NOPs.
 
 Issue #130 implements CSR/trap/`mret` dataflow without changing stage timing.
 FENCE/misaligned policy and peripheral behavior remain separately owned.
+
+## Issue #133 Register-File Structural Closure
+
+`rv_regfile` retains 32 x RV_XLEN architectural entries with explicit `[0:RV_REG_COUNT-1]` ranges, two asynchronous reads, one Q104H write, x0 hardwiring, and same-cycle Q104H-to-Q101H bypass priority. `-regfile_smoke` procedurally checks x0/write suppression, every legal address, simultaneous reads, write/read collision, back-to-back writes, reset, and simulatable unknown addresses (140 checks). Existing RV32I control cases cover producer distances one, two, and three; the latter exercises the register-file bypass.

@@ -389,6 +389,44 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(len(mmio), 1)
         self.assertEqual(mmio[0]["builder_action"], "-mmio_smoke")
 
+    def test_rtl_compile_runs_the_structural_checker(self):
+        report = frog_builder.run_rtl_compile(dry_run=True)
+
+        self.assertTrue(report["ok"])
+        self.assertTrue(report["structure_check"]["ok"])
+        self.assertEqual(report["structure_check"]["summary"]["diagnostics"], 0)
+
+    def test_regfile_smoke_dry_run_is_planned_not_executed(self):
+        report = frog_builder.run_regfile_smoke(dry_run=True)
+
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["result"], "planned")
+        self.assertEqual(report["simulator"], "not-run")
+        self.assertIn("simulation did not run", report["reason"])
+
+    def test_regfile_smoke_is_registered_for_regression(self):
+        manifest = frog_builder._load_regression_manifest()
+        tests = frog_builder._regression_tests_for_level(manifest, "level0")
+        regfile = [test for test in tests if test["label"] == "regfile-structure-smoke"]
+
+        self.assertEqual(len(regfile), 1)
+        self.assertEqual(regfile[0]["builder_action"], "-regfile_smoke")
+
+    @mock.patch.object(frog_builder.shutil, "which", side_effect=lambda name: name)
+    @mock.patch.object(frog_builder, "_run_command")
+    def test_regfile_smoke_compiles_the_focused_sources(self, run_command, _which):
+        run_command.return_value = {
+            "ok": True, "returncode": 0, "timeout": False,
+            "output": "Regfile TB summary:\nRESULT: PASS\n",
+        }
+        report = frog_builder.run_regfile_smoke()
+        self.assertTrue(report["ok"])
+        compile_command = run_command.call_args_list[1].args[0]
+
+        for source in ("rv_pkg.sv", "rv_regfile.sv", "tb_regfile_smoke.sv"):
+            self.assertTrue(any(str(item).endswith(source)
+                                for item in compile_command), source)
+
     def test_ps2_smoke_dry_run_is_planned_not_executed(self):
         report = frog_builder.run_ps2_smoke(dry_run=True)
 

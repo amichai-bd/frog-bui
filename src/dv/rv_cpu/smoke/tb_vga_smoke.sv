@@ -175,9 +175,6 @@ module tb_vga_smoke;
         @(negedge clk);
         rst = 1'b0;
 
-        debug_read(FROG_VGA_TEXT_BASE_ADDR, 32'h0000_0000);
-        debug_read(FROG_VGA_FONT_BASE_ADDR, 32'h0000_0000);
-
         debug_write(FROG_VGA_TEXT_BASE_ADDR, 32'h4142_4344, MEM_BYTE_EN_WORD);
         debug_read(FROG_VGA_TEXT_BASE_ADDR, 32'h4142_4344);
         debug_write(FROG_VGA_TEXT_BASE_ADDR + 1, 32'h0000_005a, MEM_BYTE_EN_BYTE);

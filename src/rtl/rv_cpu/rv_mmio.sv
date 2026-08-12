@@ -11,20 +11,19 @@
 `include "../common/macros.svh"
 
 module rv_mmio
-    import rv_pkg::*;
 (
     input  logic               clk,
     input  logic               rst,
     input  logic               ready_Q103H,  // response advance enable
-    input  t_mem_word_req      req_Q103H,
-    input  t_fpga_inputs       fpga_inputs,
-    input  t_vga_status        vga_status,
-    input  t_mmio_ps2_status   ps2_status,
+    input  rv_pkg::t_mem_word_req      req_Q103H,
+    input  rv_pkg::t_fpga_inputs       fpga_inputs,
+    input  rv_pkg::t_vga_status        vga_status,
+    input  rv_pkg::t_mmio_ps2_status   ps2_status,
 
-    output logic [RV_XLEN-1:0] rd_word_Q104H,
-    output t_fpga_outputs      fpga_outputs,
-    output t_mmio_regs         mmio_regs,
-    output t_mmio_ps2_pulses   ps2_pulses,
+    output logic [rv_pkg::RV_XLEN-1:0] rd_word_Q104H,
+    output rv_pkg::t_fpga_outputs      fpga_outputs,
+    output rv_pkg::t_mmio_regs         mmio_regs,
+    output rv_pkg::t_mmio_ps2_pulses   ps2_pulses,
     output logic               ps2_pop
 );
 
@@ -33,26 +32,26 @@ module rv_mmio
     //----------------------------------------------------------
 
     logic [31:0]        reg_offset_Q103H;
-    logic [RV_XLEN-1:0] rd_word_Q103H;
-    logic [RV_XLEN-1:0] merged_word_Q103H;
-    logic [RV_XLEN-1:0] vga_status_word;
-    logic [RV_XLEN-1:0] ps2_data_word;
-    logic [RV_XLEN-1:0] ps2_status_word;
+    logic [rv_pkg::RV_XLEN-1:0] rd_word_Q103H;
+    logic [rv_pkg::RV_XLEN-1:0] merged_word_Q103H;
+    logic [rv_pkg::RV_XLEN-1:0] vga_status_word;
+    logic [rv_pkg::RV_XLEN-1:0] ps2_data_word;
+    logic [rv_pkg::RV_XLEN-1:0] ps2_status_word;
     logic               ps2_control_write_accepted;
-    t_mmio_regs         next_mmio_regs;
-    t_vga_status        vga_status_sync_P1;
-    t_vga_status        vga_status_sync_P2;
+    rv_pkg::t_mmio_regs next_mmio_regs;
+    (* ASYNC_REG = "TRUE" *) rv_pkg::t_vga_status vga_status_meta_Q1H;
+    (* ASYNC_REG = "TRUE" *) rv_pkg::t_vga_status vga_status_sync_Q2H;
 
     // The shaped request carries a word index; the offset table is byte based
     assign reg_offset_Q103H = {req_Q103H.word_idx[29:0], 2'b00};
     assign vga_status_word = {
         29'b0,
-        vga_status_sync_P2.vblank,
-        vga_status_sync_P2.hblank,
-        vga_status_sync_P2.visible
-    } & MMIO_VGA_STATUS_RD_MASK;
+        vga_status_sync_Q2H.vblank,
+        vga_status_sync_Q2H.hblank,
+        vga_status_sync_Q2H.visible
+    } & rv_pkg::MMIO_VGA_STATUS_RD_MASK;
     assign ps2_data_word = ps2_status.rd_valid ?
-                           ({22'b0, ps2_status.rd_entry} & MMIO_PS2_DATA_RD_MASK) :
+                           ({22'b0, ps2_status.rd_entry} & rv_pkg::MMIO_PS2_DATA_RD_MASK) :
                            '0;
     assign ps2_status_word = {
         21'b0,
@@ -64,7 +63,7 @@ module rv_mmio
         ps2_status.fifo_full,
         ps2_status.fifo_empty,
         ps2_status.rd_valid
-    } & MMIO_PS2_STATUS_RD_MASK;
+    } & rv_pkg::MMIO_PS2_STATUS_RD_MASK;
 
     //----------------------------------------------------------
     // Register read
@@ -73,42 +72,42 @@ module rv_mmio
     // Read live SW/KEY inputs directly; reserved and unmapped bits return zero.
     always_comb begin
         unique case (reg_offset_Q103H)
-            MMIO_HEX0_OFFSET:           rd_word_Q103H = mmio_regs.hex[0];
-            MMIO_HEX1_OFFSET:           rd_word_Q103H = mmio_regs.hex[1];
-            MMIO_HEX2_OFFSET:           rd_word_Q103H = mmio_regs.hex[2];
-            MMIO_HEX3_OFFSET:           rd_word_Q103H = mmio_regs.hex[3];
-            MMIO_HEX4_OFFSET:           rd_word_Q103H = mmio_regs.hex[4];
-            MMIO_HEX5_OFFSET:           rd_word_Q103H = mmio_regs.hex[5];
-            MMIO_LEDR_OFFSET:           rd_word_Q103H = mmio_regs.ledr;
-            MMIO_SW_OFFSET:             rd_word_Q103H = {22'b0, fpga_inputs.sw};
-            MMIO_KEY_OFFSET:            rd_word_Q103H = {30'b0, fpga_inputs.key};
-            MMIO_VGA_TEXT_COLOR_OFFSET: rd_word_Q103H = mmio_regs.vga_text_color;
-            MMIO_VGA_STATUS_OFFSET:     rd_word_Q103H = vga_status_word;
-            MMIO_PS2_DATA_OFFSET:       rd_word_Q103H = ps2_data_word;
-            MMIO_PS2_STATUS_OFFSET:     rd_word_Q103H = ps2_status_word;
-            MMIO_PS2_CONTROL_OFFSET:    rd_word_Q103H =
-                {31'b0, mmio_regs.ps2_enable} & MMIO_PS2_CONTROL_RD_MASK;
+            rv_pkg::MMIO_HEX0_OFFSET:           rd_word_Q103H = mmio_regs.hex[0];
+            rv_pkg::MMIO_HEX1_OFFSET:           rd_word_Q103H = mmio_regs.hex[1];
+            rv_pkg::MMIO_HEX2_OFFSET:           rd_word_Q103H = mmio_regs.hex[2];
+            rv_pkg::MMIO_HEX3_OFFSET:           rd_word_Q103H = mmio_regs.hex[3];
+            rv_pkg::MMIO_HEX4_OFFSET:           rd_word_Q103H = mmio_regs.hex[4];
+            rv_pkg::MMIO_HEX5_OFFSET:           rd_word_Q103H = mmio_regs.hex[5];
+            rv_pkg::MMIO_LEDR_OFFSET:           rd_word_Q103H = mmio_regs.ledr;
+            rv_pkg::MMIO_SW_OFFSET:             rd_word_Q103H = {22'b0, fpga_inputs.sw};
+            rv_pkg::MMIO_KEY_OFFSET:            rd_word_Q103H = {30'b0, fpga_inputs.key};
+            rv_pkg::MMIO_VGA_TEXT_COLOR_OFFSET: rd_word_Q103H = mmio_regs.vga_text_color;
+            rv_pkg::MMIO_VGA_STATUS_OFFSET:     rd_word_Q103H = vga_status_word;
+            rv_pkg::MMIO_PS2_DATA_OFFSET:       rd_word_Q103H = ps2_data_word;
+            rv_pkg::MMIO_PS2_STATUS_OFFSET:     rd_word_Q103H = ps2_status_word;
+            rv_pkg::MMIO_PS2_CONTROL_OFFSET:    rd_word_Q103H =
+                {31'b0, mmio_regs.ps2_enable} & rv_pkg::MMIO_PS2_CONTROL_RD_MASK;
             default:                    rd_word_Q103H = '0;
         endcase
     end
 
     // Pop and clear side effects occur only when the memory stage advances.
     assign ps2_pop = ready_Q103H && req_Q103H.rd_en &&
-                     (reg_offset_Q103H == MMIO_PS2_DATA_OFFSET) &&
+                     (reg_offset_Q103H == rv_pkg::MMIO_PS2_DATA_OFFSET) &&
                      ps2_status.rd_valid;
     assign ps2_control_write_accepted = ready_Q103H && req_Q103H.wr_en &&
-                                        (reg_offset_Q103H == MMIO_PS2_CONTROL_OFFSET);
+                                        (reg_offset_Q103H == rv_pkg::MMIO_PS2_CONTROL_OFFSET);
     assign ps2_pulses.clear_fifo = ps2_control_write_accepted &&
-        merged_word_Q103H[MMIO_PS2_CONTROL_CLEAR_FIFO_BIT];
+        merged_word_Q103H[rv_pkg::MMIO_PS2_CONTROL_CLEAR_FIFO_BIT];
     assign ps2_pulses.clear_errors = ps2_control_write_accepted &&
-        merged_word_Q103H[MMIO_PS2_CONTROL_CLEAR_ERRORS_BIT];
+        merged_word_Q103H[rv_pkg::MMIO_PS2_CONTROL_CLEAR_ERRORS_BIT];
 
     //----------------------------------------------------------
     // Register write
     //----------------------------------------------------------
 
     // Merge enabled byte lanes with the current addressed-register value.
-    assign merged_word_Q103H = mmio_merge_word(rd_word_Q103H,
+    assign merged_word_Q103H = rv_pkg::mmio_merge_word(rd_word_Q103H,
                                                req_Q103H.wr_word,
                                                req_Q103H.lane_wr_en);
 
@@ -118,18 +117,18 @@ module rv_mmio
 
         if (req_Q103H.wr_en) begin
             unique case (reg_offset_Q103H)
-                MMIO_HEX0_OFFSET:           next_mmio_regs.hex[0] = merged_word_Q103H & MMIO_HEX_WR_MASK;
-                MMIO_HEX1_OFFSET:           next_mmio_regs.hex[1] = merged_word_Q103H & MMIO_HEX_WR_MASK;
-                MMIO_HEX2_OFFSET:           next_mmio_regs.hex[2] = merged_word_Q103H & MMIO_HEX_WR_MASK;
-                MMIO_HEX3_OFFSET:           next_mmio_regs.hex[3] = merged_word_Q103H & MMIO_HEX_WR_MASK;
-                MMIO_HEX4_OFFSET:           next_mmio_regs.hex[4] = merged_word_Q103H & MMIO_HEX_WR_MASK;
-                MMIO_HEX5_OFFSET:           next_mmio_regs.hex[5] = merged_word_Q103H & MMIO_HEX_WR_MASK;
-                MMIO_LEDR_OFFSET:           next_mmio_regs.ledr = merged_word_Q103H & MMIO_LEDR_WR_MASK;
-                MMIO_VGA_TEXT_COLOR_OFFSET: next_mmio_regs.vga_text_color = merged_word_Q103H & MMIO_VGA_TEXT_COLOR_WR_MASK;
-                MMIO_PS2_CONTROL_OFFSET: begin
+                rv_pkg::MMIO_HEX0_OFFSET:           next_mmio_regs.hex[0] = merged_word_Q103H & rv_pkg::MMIO_HEX_WR_MASK;
+                rv_pkg::MMIO_HEX1_OFFSET:           next_mmio_regs.hex[1] = merged_word_Q103H & rv_pkg::MMIO_HEX_WR_MASK;
+                rv_pkg::MMIO_HEX2_OFFSET:           next_mmio_regs.hex[2] = merged_word_Q103H & rv_pkg::MMIO_HEX_WR_MASK;
+                rv_pkg::MMIO_HEX3_OFFSET:           next_mmio_regs.hex[3] = merged_word_Q103H & rv_pkg::MMIO_HEX_WR_MASK;
+                rv_pkg::MMIO_HEX4_OFFSET:           next_mmio_regs.hex[4] = merged_word_Q103H & rv_pkg::MMIO_HEX_WR_MASK;
+                rv_pkg::MMIO_HEX5_OFFSET:           next_mmio_regs.hex[5] = merged_word_Q103H & rv_pkg::MMIO_HEX_WR_MASK;
+                rv_pkg::MMIO_LEDR_OFFSET:           next_mmio_regs.ledr = merged_word_Q103H & rv_pkg::MMIO_LEDR_WR_MASK;
+                rv_pkg::MMIO_VGA_TEXT_COLOR_OFFSET: next_mmio_regs.vga_text_color = merged_word_Q103H & rv_pkg::MMIO_VGA_TEXT_COLOR_WR_MASK;
+                rv_pkg::MMIO_PS2_CONTROL_OFFSET: begin
                     if (ps2_control_write_accepted) begin
                         next_mmio_regs.ps2_enable =
-                            merged_word_Q103H[MMIO_PS2_CONTROL_ENABLE_BIT];
+                            merged_word_Q103H[rv_pkg::MMIO_PS2_CONTROL_ENABLE_BIT];
                     end
                 end
                 default:                    next_mmio_regs = mmio_regs;
@@ -154,20 +153,20 @@ module rv_mmio
     //----------------------------------------------------------
 
     // A held stage repeats the same write, which merges to the same word
-    `DFF_RST_VAL(mmio_regs, next_mmio_regs, clk, rst, MMIO_REGS_RESET_VALUE)
+    `DFF_RST_VAL(mmio_regs, next_mmio_regs, clk, rst, rv_pkg::MMIO_REGS_RESET_VALUE)
 
     // Q103H -> Q104H, so an MMIO read answers on the same stage as a DMEM read
     `DFF_RST_EN(rd_word_Q104H, rd_word_Q103H, clk, ready_Q103H, rst, '0)
 
-    // CDC exception: status bits are observations and pass through two flops
-    // before software can read them in the CPU clock domain.
+    // FROG_RTL_EXCEPTION: cdc - pixel-domain status is observed through a
+    // direct two-stage synchronizer before CPU software reads it.
     always_ff @(posedge clk) begin
         if (rst) begin
-            vga_status_sync_P1 <= '0;
-            vga_status_sync_P2 <= '0;
+            vga_status_meta_Q1H <= '0;
+            vga_status_sync_Q2H <= '0;
         end else begin
-            vga_status_sync_P1 <= vga_status;
-            vga_status_sync_P2 <= vga_status_sync_P1;
+            vga_status_meta_Q1H <= vga_status;
+            vga_status_sync_Q2H <= vga_status_meta_Q1H;
         end
     end
 
@@ -177,7 +176,7 @@ module rv_mmio
 
     `FROG_ASSERT_KNOWN(mmio_rd_word_known, clk, rst, rd_word_Q103H)
     `FROG_ASSERT_KNOWN(mmio_regs_known, clk, rst, mmio_regs)
-    `FROG_ASSERT_KNOWN(mmio_vga_status_known, clk, rst, vga_status_sync_P2)
+    `FROG_ASSERT_KNOWN(mmio_vga_status_known, clk, rst, vga_status_sync_Q2H)
     `FROG_ASSERT_KNOWN(mmio_ps2_status_known, clk, rst, ps2_status)
     `FROG_ASSERT_KNOWN(mmio_ps2_side_effects_known, clk, rst,
                        {ps2_pop, ps2_pulses})
@@ -185,14 +184,14 @@ module rv_mmio
                              !ready_Q103H, rd_word_Q104H)
 
     `FROG_ASSERT_NEVER(mmio_write_without_lanes, clk, rst,
-                       req_Q103H.wr_en && (req_Q103H.lane_wr_en == MEM_BYTE_EN_NONE))
+                       req_Q103H.wr_en && (req_Q103H.lane_wr_en == rv_pkg::MEM_BYTE_EN_NONE))
 
     // A read-only input register must not become writable by accident.
     `FROG_ASSERT(mmio_input_regs_read_only, clk, rst,
-                 (req_Q103H.wr_en && ((reg_offset_Q103H == MMIO_SW_OFFSET) ||
-                                      (reg_offset_Q103H == MMIO_KEY_OFFSET) ||
-                                      (reg_offset_Q103H == MMIO_PS2_DATA_OFFSET) ||
-                                      (reg_offset_Q103H == MMIO_PS2_STATUS_OFFSET))) |->
+                 (req_Q103H.wr_en && ((reg_offset_Q103H == rv_pkg::MMIO_SW_OFFSET) ||
+                                      (reg_offset_Q103H == rv_pkg::MMIO_KEY_OFFSET) ||
+                                      (reg_offset_Q103H == rv_pkg::MMIO_PS2_DATA_OFFSET) ||
+                                      (reg_offset_Q103H == rv_pkg::MMIO_PS2_STATUS_OFFSET))) |->
                      (next_mmio_regs == mmio_regs))
 
 endmodule

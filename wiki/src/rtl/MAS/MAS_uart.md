@@ -176,3 +176,7 @@ Issue #23 owns host CLI packet generation/consumption, timeout/retry policy,
 JSON/dry-run behavior, and load-image file/region iteration. FPGA/SoC top and
 pin wiring stay with board integration. The component protocol and bridge are
 implemented here, but full image-loading integration is deferred.
+
+## Issue #133 CDC Structure
+
+`uart_ctrl_rx` samples its asynchronous pin through `uart_rx_meta_Q1H`/`uart_rx_sync_Q2H`, both marked `ASYNC_REG = "TRUE"` and kept free of intervening combinational logic. This tagged CDC exception is separate from macro-owned receive state; its reset and bit-rate behavior are unchanged. The structural checker and `-uart_debug_smoke` provide source and executable closure respectively.

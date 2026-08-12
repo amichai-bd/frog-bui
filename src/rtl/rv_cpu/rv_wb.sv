@@ -11,21 +11,20 @@
 `include "../common/macros.svh"
 
 module rv_wb
-    import rv_pkg::*;
 (
     input  logic                 clk,
     input  logic                 rst,
-    input  t_wb_ctrl             ctrl,
-    input  logic [RV_ADDR_W-1:0] pc_Q104H,
-    input  logic [RV_INSN_W-1:0] instruction_Q104H,
-    input  logic [RV_XLEN-1:0]   pre_wb_data_Q104H,
-    input  logic [RV_XLEN-1:0]   dmem_rd_data_Q104H,
-    input  t_csr_trace          csr_trace_Q104H,
-    input  t_core2mem_req        core2dmem_req_Q104H,
+    input  rv_pkg::t_wb_ctrl             ctrl,
+    input  logic [rv_pkg::RV_ADDR_W-1:0] pc_Q104H,
+    input  logic [rv_pkg::RV_INSN_W-1:0] instruction_Q104H,
+    input  logic [rv_pkg::RV_XLEN-1:0]   pre_wb_data_Q104H,
+    input  logic [rv_pkg::RV_XLEN-1:0]   dmem_rd_data_Q104H,
+    input  rv_pkg::t_csr_trace          csr_trace_Q104H,
+    input  rv_pkg::t_core2mem_req        core2dmem_req_Q104H,
     input  logic                 core2dmem_req_valid_Q104H,
 
-    output t_wb2rf_req           wb2rf_req_Q104H,
-    output t_retire              retire_Q104H,
+    output rv_pkg::t_wb2rf_req           wb2rf_req_Q104H,
+    output rv_pkg::t_retire              retire_Q104H,
     output logic                 retire_valid_Q104H
 );
 
@@ -33,7 +32,7 @@ module rv_wb
     // Internal signals
     //----------------------------------------------------------
 
-    logic [RV_XLEN-1:0] wb_data_Q104H;
+    logic [rv_pkg::RV_XLEN-1:0] wb_data_Q104H;
     logic               rd_is_x0_Q104H;
     logic               reg_write_en_Q104H;
     logic               mem_read_Q104H;
@@ -45,7 +44,7 @@ module rv_wb
 
     // Mux for the writeback data: a load takes the memory response, every other
     // source was already selected into `pre_wb_data_Q104H` by rv_ma
-    assign wb_data_Q104H = (ctrl.sel_wb_Q104H == WB_SEL_MEM) ? dmem_rd_data_Q104H :
+    assign wb_data_Q104H = (ctrl.sel_wb_Q104H == rv_pkg::WB_SEL_MEM) ? dmem_rd_data_Q104H :
                                                                pre_wb_data_Q104H;
 
     //----------------------------------------------------------
@@ -53,7 +52,7 @@ module rv_wb
     //----------------------------------------------------------
 
     // x0 is hardwired to zero, so it never accepts a write
-    assign rd_is_x0_Q104H     = ctrl.rd_Q104H == RV_REG_ZERO;
+    assign rd_is_x0_Q104H     = ctrl.rd_Q104H == rv_pkg::RV_REG_ZERO;
     assign reg_write_en_Q104H = ctrl.reg_write_en_Q104H && !rd_is_x0_Q104H;
 
     assign wb2rf_req_Q104H.reg_write_en_Q104H = reg_write_en_Q104H;
@@ -68,9 +67,9 @@ module rv_wb
     assign retire_valid_Q104H = ctrl.retire_valid_Q104H;
 
     assign mem_read_Q104H  = core2dmem_req_valid_Q104H &&
-                             (core2dmem_req_Q104H.cmd == MEM_CMD_READ);
+                             (core2dmem_req_Q104H.cmd == rv_pkg::MEM_CMD_READ);
     assign mem_write_Q104H = core2dmem_req_valid_Q104H &&
-                             (core2dmem_req_Q104H.cmd == MEM_CMD_WRITE);
+                             (core2dmem_req_Q104H.cmd == rv_pkg::MEM_CMD_WRITE);
 
     assign retire_Q104H.pc          = pc_Q104H;
     assign retire_Q104H.instruction = instruction_Q104H;
@@ -119,7 +118,7 @@ module rv_wb
     // A published memory effect must carry byte lanes and one direction.
     `FROG_ASSERT(wb_retire_mem_effect_legal, clk, rst,
                  retire_Q104H.mem_valid |->
-                     ((retire_Q104H.mem_byte_en != MEM_BYTE_EN_NONE) &&
+                     ((retire_Q104H.mem_byte_en != rv_pkg::MEM_BYTE_EN_NONE) &&
                       (mem_read_Q104H != mem_write_Q104H)))
 
 endmodule

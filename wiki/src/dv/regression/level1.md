@@ -2,7 +2,7 @@
 
 Level 1 is the broader platform review-confidence suite. It includes Level 0 and
 adds structured-DV compile, software-image contracts, and executable SoC
-software. Its 1800-second planning budget equals the sum of all twelve expanded
+software. Its 1920-second planning budget equals the sum of all thirteen expanded
 per-test timeouts; individual timeouts remain the enforced limits.
 
 ```text
@@ -14,6 +14,7 @@ python tools/build/frog_builder.py -regression -level level1
 | `uart-debug-smoke` | Inherited UART/debug simulation. |
 | `mmio-register-smoke` | Inherited directed MMIO simulation. |
 | `csr-trap-smoke` | Inherited CSR/trap/counter/`mret` component simulation. |
+| `regfile-structure-smoke` | Inherited focused register-file structural component simulation. |
 | `ps2-keyboard-smoke` | Inherited PS2 receiver/FIFO/MMIO simulation. |
 | `vga-display-smoke` | Inherited VGA storage/pixel/timing simulation. |
 | `cpu-rv32i-smoke` | Inherited architectural CPU simulation, including flushed-illegal suppression. |
