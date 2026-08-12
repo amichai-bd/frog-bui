@@ -24,7 +24,7 @@ classified so examples do not become violations.
 | Synthesizable modules | 35 | Keep the hierarchy; no split or merge has ownership, verification, or synthesis evidence. |
 | Synthesizable packages | 2 | Keep `rv_pkg` and `uart_ctrl_pkg`; no new package or dependency edge is justified. |
 | Wildcard imports | 33 | Remove them from synthesizable modules and qualify public symbols at the use site. |
-| Storage owners / unpacked declarations | 5 / 8 | Keep their shapes and port timing; make every unpacked range explicit. |
+| Storage owners / unpacked declarations | 6 / 8 | Keep their shapes and port timing; make every unpacked range explicit. |
 | Memory power-up `initial` blocks | 4 | Remove from IMEM, DMEM, VGA text RAM, and VGA font RAM; images/initial content are builder/MIF or testbench responsibilities. |
 | Other `initial` blocks | 1 | Keep only the divider's elaboration-time parameter guard as a tagged exception. |
 | Legacy `_P1`/`_P2` clusters | 3 | Rename PS2, VGA status, and VGA graphics values using the local-stage/CDC convention below. |
@@ -163,10 +163,14 @@ structural checker requires the paired topology and rejects legacy `_P*` names.
 | `rv_vga_text_ram.text_mem` | 4096 x 8, explicit byte range; CPU 32-bit/byte-enable port plus pixel byte-read port on another clock | CPU Q104H read holds when not ready; pixel read is synchronous; cross-domain same-byte collision is device-defined | No RTL `initial` or storage reset. Builder VGA-text MIF/testbench writes own contents; only port outputs reset. | True/simple dual-port M9K memory, subject to Quartus evidence. |
 | `rv_vga_font_ram.font_mem` | 4096 x 8, explicit byte range; CPU 32-bit/byte-enable port plus pixel byte-read port on another clock | Same contract as text RAM | No RTL `initial` or storage reset. Builder VGA-font MIF/testbench writes own contents; only port outputs reset. | True/simple dual-port M9K memory, subject to Quartus evidence. |
 | `rv_regfile.rf` | 32 x RV_XLEN, explicit `[0:RV_REG_COUNT-1]`; two asynchronous reads, one Q104H write | x0 returns zero; same-cycle Q104H-to-Q101H bypass wins; back-to-back writes update in order | Deterministic synchronous reset through `DFF_MEM_RST`; no external arbitration | Registers/ALMs (not block RAM) because two asynchronous reads and full architectural reset are intentional. |
+| `ps2_keyboard.fifo_mem` | 8 x `t_ps2_fifo_entry`, explicit `[0:PS2_FIFO_DEPTH-1]`; one CPU-clock state array and combinational oldest-entry read | A pop advances the read pointer; a receive writes the selected slot; a simultaneous full-FIFO pop/receive keeps the count full and accepts the replacement entry. No byte lanes. | `DFF_MEM_RST` resets and clear-FIFO zeroes the physical contents; `next_fifo_mem` is combinational next-state workspace, not a second resource. Pop/clear/receive arbitration is owned by `ps2_keyboard`. | Registers/ALMs (small resettable FIFO), not block RAM. |
 
 Static checks require each depth to be positive and a power of two where index
 slicing assumes it, `$clog2(depth)` to match the declared index width, and the
-byte/word relationship to remain four for 32-bit memories.
+byte/word relationship to remain four for 32-bit memories. The PS/2 FIFO check
+also requires its pointer width to derive from `PS2_FIFO_DEPTH`, its configured
+depth to fit the declared count width, explicit storage ranges, and declared
+read/write indexing.
 
 ## Modules With Twelve Or More Ports
 
@@ -235,7 +239,7 @@ assertion execution.
 | `rv_ls`, `rv_mmio`, `rv_memory_subsystem` | Region exclusivity, response known/stable, read-only behavior, collision exclusion, and output known. | MMIO, PS2, VGA, RV32I, and SoC tests mirror the critical properties. |
 | `ps2_keyboard_rx`, `ps2_keyboard` | Bit/count range, valid completion, FIFO status consistency, and known status. | PS2 smoke covers frame, FIFO, pop/receive, clear, disable, and overflow priorities. |
 | UART RX/TX/parser/controller/debug/MMIO | Counter/index ranges, known valid/ready/response, request stability, mutual exclusion, halt and one-cycle issue. | UART debug smoke covers packet errors, request/response, halt, memory, and reset-PC behavior. Standalone/packet TX integration has no independent state expectation beyond child checks. |
-| VGA sync/graphics/subsystem | Counter/address ranges and known outputs/status. | VGA smoke covers programmed storage, set/clear pixels, timing, blanking, and synchronized status. |
+| VGA sync/graphics/subsystem | Counter/address ranges and known outputs/status. | VGA smoke first populates all text/font locations from the testbench, then covers programmed storage, font byte lanes, pixels, a full known-output scan, timing, blanking, and synchronized status. |
 | FPGA wrapper helpers/top | No normal project SVA is required for async reset sensitivity, generated clock state, or physical integration wiring. | Hosted structural checks cover ports, instances, constraints, synchronizer attributes, and exception tags; Quartus timing/resource reports close hardware behavior. |
 
 Stable assertion names retain module/subject/property meaning. Directed failure

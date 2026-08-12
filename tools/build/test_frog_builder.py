@@ -396,6 +396,51 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertTrue(report["structure_check"]["ok"])
         self.assertEqual(report["structure_check"]["summary"]["diagnostics"], 0)
 
+    def test_memory_geometry_rejects_invalid_depths(self):
+        package_text = (frog_builder.REPO_ROOT / "src" / "rtl" / "rv_cpu" / "rv_pkg.sv").read_text(
+            encoding="utf-8"
+        )
+        ps2_text = (frog_builder.REPO_ROOT / "src" / "rtl" / "ps2_keyboard" / "ps2_keyboard.sv").read_text(
+            encoding="utf-8"
+        )
+        bad_vga_text = package_text.replace(
+            "FROG_VGA_TEXT_SIZE_BYTES = 32'h0000_1000",
+            "FROG_VGA_TEXT_SIZE_BYTES = 32'h0000_0fff",
+            1,
+        )
+        bad_ps2_depth = package_text.replace(
+            "PS2_FIFO_DEPTH = 8", "PS2_FIFO_DEPTH = 1", 1
+        )
+        overflowing_ps2_depth = package_text.replace(
+            "PS2_FIFO_DEPTH = 8", "PS2_FIFO_DEPTH = 16", 1
+        )
+
+        vga_errors = frog_builder._memory_geometry_semantic_errors(
+            bad_vga_text, ps2_text
+        )
+        ps2_errors = frog_builder._memory_geometry_semantic_errors(
+            bad_ps2_depth, ps2_text
+        )
+        overflowing_ps2_errors = frog_builder._memory_geometry_semantic_errors(
+            overflowing_ps2_depth, ps2_text
+        )
+
+        self.assertTrue(
+            any("FROG_VGA_TEXT_SIZE_BYTES must be a power of two" in error
+                for error in vga_errors),
+            vga_errors,
+        )
+        self.assertTrue(
+            any("PS2 FIFO pointer width must be positive" in error
+                for error in ps2_errors),
+            ps2_errors,
+        )
+        self.assertTrue(
+            any("PS2_FIFO_DEPTH must fit the 4-bit fifo_count range" in error
+                for error in overflowing_ps2_errors),
+            overflowing_ps2_errors,
+        )
+
     def test_regfile_smoke_dry_run_is_planned_not_executed(self):
         report = frog_builder.run_regfile_smoke(dry_run=True)
 

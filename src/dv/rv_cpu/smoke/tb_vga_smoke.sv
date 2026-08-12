@@ -88,6 +88,21 @@ module tb_vga_smoke;
         debug_idle();
     endtask
 
+    task automatic initialize_vga_memories;
+        // The testbench, rather than synthesizable RTL, owns deterministic
+        // simulation contents for every scanout-visible text/font location.
+        for (int unsigned byte_addr = 0;
+             byte_addr < FROG_VGA_TEXT_SIZE_BYTES;
+             byte_addr += 4) begin
+            debug_write(FROG_VGA_TEXT_BASE_ADDR + byte_addr, '0, MEM_BYTE_EN_WORD);
+        end
+        for (int unsigned byte_addr = 0;
+             byte_addr < FROG_VGA_FONT_SIZE_BYTES;
+             byte_addr += 4) begin
+            debug_write(FROG_VGA_FONT_BASE_ADDR + byte_addr, '0, MEM_BYTE_EN_WORD);
+        end
+    endtask
+
     task automatic wait_pixel(input int unsigned expected_x,
                               input int unsigned expected_y);
         do begin
@@ -135,6 +150,20 @@ module tb_vga_smoke;
         timing_checks++;
     endtask
 
+    task automatic check_scanout_known;
+        // Cover a complete raster after testbench-owned memory initialization,
+        // including every visible text cell and the generated blanking interval.
+        for (int unsigned pixel = 0;
+             pixel < FROG_VGA_H_TOTAL * FROG_VGA_V_TOTAL;
+             pixel++) begin
+            @(posedge clk_25MHz);
+            #1;
+            if ($isunknown(vga_outputs) || $isunknown(vga_status))
+                $fatal(1, "VGA scanout has unknown output at pixel=%0d", pixel);
+        end
+        pixel_checks++;
+    endtask
+
     task automatic check_timing;
         wait_pixel(FROG_VGA_H_VISIBLE, 0);
         repeat (12) @(posedge clk);
@@ -175,6 +204,8 @@ module tb_vga_smoke;
         @(negedge clk);
         rst = 1'b0;
 
+        initialize_vga_memories();
+
         debug_write(FROG_VGA_TEXT_BASE_ADDR, 32'h4142_4344, MEM_BYTE_EN_WORD);
         debug_read(FROG_VGA_TEXT_BASE_ADDR, 32'h4142_4344);
         debug_write(FROG_VGA_TEXT_BASE_ADDR + 1, 32'h0000_005a, MEM_BYTE_EN_BYTE);
@@ -183,6 +214,10 @@ module tb_vga_smoke;
                     32'hdead_beef, MEM_BYTE_EN_WORD);
         debug_read(FROG_VGA_TEXT_BASE_ADDR + FROG_VGA_TEXT_SIZE_BYTES - 4,
                    32'hdead_beef);
+        debug_write(FROG_VGA_FONT_BASE_ADDR + 4, 32'h1020_3040, MEM_BYTE_EN_WORD);
+        debug_read(FROG_VGA_FONT_BASE_ADDR + 4, 32'h1020_3040);
+        debug_write(FROG_VGA_FONT_BASE_ADDR + 6, 32'h0000_005a, MEM_BYTE_EN_BYTE);
+        debug_read(FROG_VGA_FONT_BASE_ADDR + 4, 32'h105a_3040);
         debug_write(FROG_VGA_FONT_BASE_ADDR + FROG_VGA_FONT_SIZE_BYTES - 4,
                     32'h0123_4567, MEM_BYTE_EN_WORD);
         debug_read(FROG_VGA_FONT_BASE_ADDR + FROG_VGA_FONT_SIZE_BYTES - 4,
@@ -196,6 +231,7 @@ module tb_vga_smoke;
                    32'h0000_0080);
 
         check_pixel_pipeline();
+        check_scanout_known();
         check_timing();
 
         $display("VGA TB summary: memory=%0d pixel=%0d timing=%0d",
@@ -205,7 +241,8 @@ module tb_vga_smoke;
     end
 
     initial begin
-        #45ms;
+        // The full-raster known-output check adds one 16.8 ms VGA frame.
+        #70ms;
         $fatal(1, "VGA smoke timeout");
     end
 

@@ -9,6 +9,7 @@ exist, and report the target taxonomy that later issues will fill in.
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -844,6 +845,173 @@ RTL_STATIC_REQUIREMENTS = {
     ],
 }
 
+def _evaluate_sv_int_parameters(text: str) -> Dict[str, int]:
+    """Evaluate the small integer-constant subset used by RTL geometry."""
+    parameters: Dict[str, int] = {}
+
+    def evaluate(node: ast.AST) -> int:
+        if isinstance(node, ast.Constant) and isinstance(node.value, int):
+            return node.value
+        if isinstance(node, ast.Name) and node.id in parameters:
+            return parameters[node.id]
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            value = evaluate(node.operand)
+            return value if isinstance(node.op, ast.UAdd) else -value
+        if isinstance(node, ast.BinOp):
+            left, right = evaluate(node.left), evaluate(node.right)
+            if isinstance(node.op, ast.Add):
+                return left + right
+            if isinstance(node.op, ast.Sub):
+                return left - right
+            if isinstance(node.op, ast.Mult):
+                return left * right
+            if isinstance(node.op, ast.FloorDiv):
+                if right == 0:
+                    raise ValueError("division by zero")
+                return left // right
+            if isinstance(node.op, ast.Mod):
+                if right == 0:
+                    raise ValueError("modulo by zero")
+                return left % right
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "clog2"
+            and len(node.args) == 1
+        ):
+            value = evaluate(node.args[0])
+            if value <= 0:
+                raise ValueError("$clog2 argument must be positive")
+            return (value - 1).bit_length()
+        raise ValueError(f"unsupported constant expression {ast.dump(node)}")
+
+    parameter_pattern = re.compile(
+        r"(?m)^\s*parameter\s+int\s+(\w+)\s*=\s*([^;]+);"
+    )
+    for match in parameter_pattern.finditer(text):
+        name, expression = match.groups()
+        expression = re.sub(
+            r"\b\d+'h([0-9a-fA-F_]+)",
+            lambda item: "0x" + item.group(1).replace("_", ""),
+            expression,
+        )
+        expression = re.sub(r"\s+", " ", expression)
+        expression = expression.replace("$clog2", "clog2").replace("/", "//")
+        try:
+            parameters[name] = evaluate(ast.parse(expression, mode="eval").body)
+        except (SyntaxError, ValueError) as error:
+            raise ValueError(f"{name}: {error}") from error
+    return parameters
+
+
+def _memory_geometry_semantic_errors(package_text: str, ps2_text: str) -> List[str]:
+    """Return semantic storage-geometry errors that marker checks cannot detect."""
+    try:
+        parameters = _evaluate_sv_int_parameters(package_text)
+    except ValueError as error:
+        return [f"could not evaluate rv_pkg geometry: {error}"]
+
+    errors: List[str] = []
+
+    def require_positive(name: str) -> int:
+        value = parameters.get(name)
+        if value is None:
+            errors.append(f"{name} is not an evaluable int parameter")
+            return 0
+        if value <= 0:
+            errors.append(f"{name} must be positive (got {value})")
+        return value
+
+    def require_power_of_two(name: str, value: int) -> None:
+        if value > 0 and value & (value - 1):
+            errors.append(f"{name} must be a power of two for sliced indexing (got {value})")
+
+    def require_clog2(width_name: str, depth_name: str, depth: int) -> None:
+        width = parameters.get(width_name)
+        expected = (depth - 1).bit_length() if depth > 0 else None
+        if width is None:
+            errors.append(f"{width_name} is not an evaluable int parameter")
+        elif expected is not None and width != expected:
+            errors.append(
+                f"{width_name} must equal $clog2({depth_name}) ({expected}, got {width})"
+            )
+
+    reg_depth = require_positive("RV_REG_COUNT")
+    imem_bytes = require_positive("FROG_IMEM_SIZE_BYTES")
+    dmem_bytes = require_positive("FROG_DMEM_SIZE_BYTES")
+    text_bytes = require_positive("FROG_VGA_TEXT_SIZE_BYTES")
+    font_bytes = require_positive("FROG_VGA_FONT_SIZE_BYTES")
+    ps2_depth = require_positive("PS2_FIFO_DEPTH")
+
+    for name, value in (
+        ("RV_REG_COUNT", reg_depth),
+        ("FROG_IMEM_SIZE_BYTES", imem_bytes),
+        ("FROG_DMEM_SIZE_BYTES", dmem_bytes),
+        ("FROG_VGA_TEXT_SIZE_BYTES", text_bytes),
+        ("FROG_VGA_FONT_SIZE_BYTES", font_bytes),
+    ):
+        require_power_of_two(name, value)
+
+    for name, byte_depth, word_name in (
+        ("FROG_IMEM_SIZE_BYTES", imem_bytes, "FROG_IMEM_SIZE_WORDS"),
+        ("FROG_DMEM_SIZE_BYTES", dmem_bytes, "FROG_DMEM_SIZE_WORDS"),
+        ("FROG_VGA_TEXT_SIZE_BYTES", text_bytes, "FROG_VGA_TEXT_SIZE_WORDS"),
+        ("FROG_VGA_FONT_SIZE_BYTES", font_bytes, "FROG_VGA_FONT_SIZE_WORDS"),
+    ):
+        if byte_depth % 4:
+            errors.append(f"{name} must be divisible by four for 32-bit word access")
+            continue
+        if parameters.get(word_name) != byte_depth // 4:
+            errors.append(
+                f"{word_name} must equal {name} / 4 ({byte_depth // 4}, got {parameters.get(word_name)})"
+            )
+
+    require_clog2("RV_REG_IDX_W", "RV_REG_COUNT", reg_depth)
+    require_clog2("FROG_IMEM_WORD_IDX_W", "FROG_IMEM_SIZE_WORDS",
+                  parameters.get("FROG_IMEM_SIZE_WORDS", 0))
+    require_clog2("FROG_DMEM_WORD_IDX_W", "FROG_DMEM_SIZE_WORDS",
+                  parameters.get("FROG_DMEM_SIZE_WORDS", 0))
+    require_clog2("FROG_VGA_BYTE_IDX_W", "FROG_VGA_TEXT_SIZE_BYTES", text_bytes)
+    require_clog2("FROG_VGA_WORD_IDX_W", "FROG_VGA_TEXT_SIZE_WORDS",
+                  parameters.get("FROG_VGA_TEXT_SIZE_WORDS", 0))
+    if text_bytes != font_bytes:
+        errors.append(
+            "FROG_VGA_TEXT_SIZE_BYTES and FROG_VGA_FONT_SIZE_BYTES must match "
+            "because they share VGA address widths"
+        )
+
+    pointer_match = re.search(
+        r"localparam\s+int\s+FIFO_PTR_W\s*=\s*\$clog2\(rv_pkg::PS2_FIFO_DEPTH\)\s*;",
+        ps2_text,
+    )
+    if not pointer_match:
+        errors.append("FIFO_PTR_W must derive from $clog2(rv_pkg::PS2_FIFO_DEPTH)")
+    elif ps2_depth > 0 and (ps2_depth - 1).bit_length() <= 0:
+        errors.append("PS2 FIFO pointer width must be positive")
+
+    count_widths = {
+        signal: int(msb) + 1
+        for msb, signal in re.findall(
+            r"logic\s+\[(\d+)\s*:\s*0\]\s+(fifo_count|next_fifo_count)\s*;",
+            ps2_text,
+        )
+    }
+    if set(count_widths) != {"fifo_count", "next_fifo_count"}:
+        errors.append("PS2 FIFO count state must declare fifo_count and next_fifo_count widths")
+    elif len(set(count_widths.values())) != 1:
+        errors.append("PS2 FIFO count state widths must match")
+    else:
+        count_width = count_widths["fifo_count"]
+        max_count = (1 << count_width) - 1
+        if ps2_depth > max_count:
+            errors.append(
+                f"PS2_FIFO_DEPTH must fit the {count_width}-bit fifo_count range "
+                f"(maximum {max_count}, got {ps2_depth})"
+            )
+
+    return errors
+
+
 def _memory_geometry_checks() -> List[dict]:
     """Validate declared storage sizes, index widths, and address slices."""
     contracts = {
@@ -901,6 +1069,18 @@ def _memory_geometry_checks() -> List[dict]:
                 "rf[rs2_addr_Q101H]",
             ],
         ),
+        "PS/2 FIFO geometry": (
+            "src/rtl/ps2_keyboard/ps2_keyboard.sv",
+            [
+                "FIFO_PTR_W=$clog2(rv_pkg::PS2_FIFO_DEPTH)",
+                "fifo_mem[0:rv_pkg::PS2_FIFO_DEPTH-1]",
+                "next_fifo_mem[0:rv_pkg::PS2_FIFO_DEPTH-1]",
+                "logic[3:0]fifo_count",
+                "logic[3:0]next_fifo_count",
+                "fifo_mem[read_ptr]",
+                "next_fifo_mem[write_ptr]",
+            ],
+        ),
     }
     checks = []
     for label, (relative_path, fragments) in contracts.items():
@@ -916,8 +1096,18 @@ def _memory_geometry_checks() -> List[dict]:
                 "depth, index width, and address-slice contract checked"
             ],
         })
+    package_text = (REPO_ROOT / "src/rtl/rv_cpu/rv_pkg.sv").read_text(encoding="utf-8")
+    ps2_text = (REPO_ROOT / "src/rtl/ps2_keyboard/ps2_keyboard.sv").read_text(encoding="utf-8")
+    semantic_errors = _memory_geometry_semantic_errors(package_text, ps2_text)
+    checks.append({
+        "path": "memory geometry semantics (rv_pkg.sv, ps2_keyboard.sv)",
+        "ok": not semantic_errors,
+        "missing": semantic_errors,
+        "notes": [
+            "configured depths, $clog2 widths, byte/word ratios, and sliced-index assumptions checked"
+        ],
+    })
     return checks
-
 
 def _demo_software_image_selector(selector: str, program_source: str) -> dict:
     return {

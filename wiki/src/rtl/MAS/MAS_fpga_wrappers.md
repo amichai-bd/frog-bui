@@ -73,4 +73,4 @@ testbench clocks; board pin and clock constraints are checked structurally.
 
 ## Issue #133 Direct Sequential Exceptions
 
-The FPGA wrappers retain only source-tagged direct sequential exceptions: `clock` for the portable divide-by-two/PLL wrapper, `cdc` for asynchronous assertion/synchronous reset release, and `elaboration` for the portable PLL lock initializer. These are listed in the structural audit and checked by `rtl_structure_check.py`; they do not authorize ordinary board state to bypass the shared macros.
+The FPGA wrappers retain only source-tagged direct sequential exceptions: `clock` for the portable divide-by-two/PLL wrapper, `cdc` for asynchronous assertion/synchronous reset release, and `elaboration` for the portable divider parameter-validation guard. These are listed in the structural audit and checked by `rtl_structure_check.py`; they do not authorize ordinary board state to bypass the shared macros.

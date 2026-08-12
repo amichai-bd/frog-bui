@@ -408,11 +408,11 @@ Ordinary sequential state uses the shared DFF macros. A direct sequential block
 must have an immediately preceding `FROG_RTL_EXCEPTION:` source comment and a
 matching entry in its MAS/audit: `ram` for an inference-visible RAM port, `cdc`
 for a synchronizer, `clock` for a clock primitive/divider, or `elaboration` for
-the portable PLL lock initializer. Exceptions do not waive reset, latency, or
+the portable divider parameter-validation guard. Exceptions do not waive reset, latency, or
 ownership review.
 
 Unpacked storage arrays declare `[0:DEPTH-1]`. Their owner also supplies
 static geometry checks for depth, index width, and address slicing through
 `-rtl_compile`; initialization belongs to the builder-owned image/MIF or the
 testbench, not a synthesizable `initial` loop. The only retained synthesizable
-`initial` is the documented portable PLL elaboration exception.
+`initial` is the documented portable divider parameter-validation exception.
