@@ -21,7 +21,7 @@
       "command": "python tools/build/frog_builder.py -rtl_compile -dry_run -json",
       "runner": "hosted",
       "required": true,
-      "mode": "dry-run-contract",
+      "mode": "executed",
       "input": "workdir/reports/ci-input/rtl-structure.json",
       "expected_outputs": ["workdir/reports/ci-input/rtl-structure.json"],
       "log_paths": ["workdir/reports/ci-input/rtl-structure.json"],
