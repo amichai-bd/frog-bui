@@ -224,6 +224,69 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertNotIn(rtl.introduction, rtl.pages)
             self.assertFalse(any(page.title == "New Area" for page in new_area.pages))
 
+    def test_source_introduction_precedence_fallback_and_missing_behavior(self) -> None:
+        extra = {
+            "wiki/src/dv/BKM-dv.md": "# DV\n",
+            "wiki/src/dv/regression/README.md": "# Regression Overview\n",
+            "wiki/src/dv/regression/level0.md": "# Level 0 Fast Regression\n",
+            "wiki/src/rtl/BKM-RTL.md": "# RTL\n",
+            "wiki/src/mixed/README.md": "# Mixed Overview\n",
+            "wiki/src/mixed/BKM-mixed.md": "# Mixed Methodology\n",
+            "wiki/src/plain/page.md": "# Plain Page\n",
+        }
+        with self.fixture_repo(extra):
+            pages, _ = wc.collect_pages()
+            trees, virtual, warnings, errors = wc.build_trees(pages)
+            self.assertFalse(errors)
+            pages.extend(virtual)
+
+            regression = trees["Source"].children["dv"].children["regression"]
+            self.assertEqual(regression.introduction.title, "Regression Overview")
+            self.assertEqual([page.title for page in regression.pages], ["Level 0 Fast Regression"])
+
+            rtl = trees["Source"].children["rtl"]
+            self.assertEqual(rtl.introduction.title, "RTL")
+
+            mixed = trees["Source"].children["mixed"]
+            self.assertEqual(mixed.introduction.title, "Mixed Overview")
+            self.assertEqual([page.title for page in mixed.pages], ["Mixed Methodology"])
+
+            plain = trees["Source"].children["plain"]
+            self.assertIsNone(plain.introduction)
+            self.assertTrue(any("wiki/src/plain" in warning and "non-clickable" in warning for warning in warnings))
+
+    def test_regression_landing_navigation_breadcrumbs_and_routes(self) -> None:
+        pages, _ = wc.collect_pages()
+        trees, virtual, warnings, errors = wc.build_trees(pages)
+        self.assertFalse(errors)
+        pages.extend(virtual)
+
+        regression = trees["Source"].children["dv"].children["regression"]
+        landing = regression.introduction
+        self.assertIsNotNone(landing)
+        self.assertEqual(landing.source, (wc.REPO_ROOT / "wiki/src/dv/regression/README.md").resolve())
+        self.assertEqual(landing.output_name, "wiki-src-dv-regression-readme.html")
+        self.assertNotIn(landing, regression.pages)
+
+        level0 = next(page for page in regression.pages if page.source and page.source.name == "level0.md")
+        self.assertEqual(level0.title, "Level 0 Fast Regression")
+        self.assertEqual(level0.output_name, "wiki-src-dv-regression-level0.html")
+
+        landing_sidebar = wc.sidebar_html(landing, trees)
+        self.assertIn('<details open><summary><a class="tree-directory active" href="wiki-src-dv-regression-readme.html">Regression</a>', landing_sidebar)
+        self.assertNotIn('class="tree-page active" href="wiki-src-dv-regression-readme.html"', landing_sidebar)
+        child_sidebar = wc.sidebar_html(level0, trees)
+        self.assertIn('<details open><summary><a class="tree-directory" href="wiki-src-dv-regression-readme.html">Regression</a>', child_sidebar)
+        self.assertIn('class="tree-page active" href="wiki-src-dv-regression-level0.html">Level 0 Fast Regression</a>', child_sidebar)
+
+        landing_breadcrumbs = wc.breadcrumbs_html(landing, pages, trees)
+        self.assertIn("DV<span", landing_breadcrumbs)
+        self.assertIn("Regression<span", landing_breadcrumbs)
+        self.assertIn(">Regression Overview<", landing_breadcrumbs)
+        child_breadcrumbs = wc.breadcrumbs_html(level0, pages, trees)
+        self.assertIn("Regression<span", child_breadcrumbs)
+        self.assertIn(">Level 0 Fast Regression<", child_breadcrumbs)
+
     def test_directory_without_introduction_is_non_clickable(self) -> None:
         with self.fixture_repo({"wiki/tools/BKM-tools.md": "# Tools\n", "wiki/tools/plain/page.md": "# Page\n"}):
             pages, _ = wc.collect_pages()

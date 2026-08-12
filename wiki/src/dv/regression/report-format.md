@@ -1,6 +1,6 @@
 # Regression Diagnostic Report Format
 
-Every executed level0 or level1 regression writes two stable summaries beside
+Every executed Level 0 or Level 1 regression writes two stable summaries beside
 its per-test logs:
 
 ```text
@@ -33,7 +33,7 @@ action consumes one, optional seed, manifest/config, exact command and readable
 command text, per-test log, reason, preserved artifacts, extracted failure
 lines, and the configuration-owned next debug surface.
 
-No current level0/level1 test configures a seed, so reports say that the seed is
+No current Level 0 or Level 1 test configures a seed, so reports say that the seed is
 not configured rather than inventing one. A future seeded test may add `seed`
 to its manifest entry and the runner will publish it unchanged.
 
