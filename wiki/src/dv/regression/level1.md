@@ -1,6 +1,6 @@
-# Platform Level1 Regression
+# Level 1 Platform Regression
 
-Level1 is the broader platform review-confidence suite. It includes level0 and
+Level 1 is the broader platform review-confidence suite. It includes Level 0 and
 adds structured-DV compile, software-image contracts, and executable SoC
 software. Its 1800-second planning budget equals the sum of all twelve expanded
 per-test timeouts; individual timeouts remain the enforced limits.
@@ -33,5 +33,5 @@ native compiler may trigger that verified fallback; compile failures do not.
 Executed runs write `workdir/regression/level1/summary.json`, `summary.md`, and
 per-test logs. The suite is fail-fast and diagnostics retain label, selector,
 command, reason, config, software-image artifacts, and next debug surface. Run
-level1 nightly, before milestone integration, or before merge for changes that
+Level 1 nightly, before milestone integration, or before merge for changes that
 cross RTL, DV, software, and builder boundaries.

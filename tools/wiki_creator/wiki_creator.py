@@ -197,6 +197,10 @@ def _introduction_for(group: str, directory: Path, is_root: bool) -> tuple[Optio
     if group == "Tools" and is_root:
         candidate = directory / "BKM-tools.md"
         return (candidate.resolve(), None) if candidate.is_file() else (None, f"required Tools introduction is missing: {_rel(candidate)}")
+    if group == "Source":
+        candidate = directory / "README.md"
+        if candidate.is_file():
+            return candidate.resolve(), None
     matches = _matching_bkm(directory)
     if len(matches) > 1:
         return None, f"ambiguous directory introductions in {_rel(directory)}: {', '.join(_rel(path) for path in matches)}"

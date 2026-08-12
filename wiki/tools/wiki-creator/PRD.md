@@ -42,8 +42,9 @@ Project, Source, and Tools use hierarchical section trees. Agents renders
 Directory introductions orient readers without appearing twice:
 
 - Project, DevOps, and Git Issues use a local `README.md`.
-- Source uses `wiki/src/README.md` at its root and matching
-  `BKM-dirname.md` files below it, including case-insensitive matches.
+- Source uses `wiki/src/README.md` at its root. Descendant directories prefer a
+  local `README.md`, then fall back to a matching case-insensitive
+  `BKM-dirname.md` file.
 - Tools uses `wiki/tools/BKM-tools.md` at its root and matching
   `BKM-dirname.md` files below it.
 - Nested Project, DevOps, and Git Issues directories may use `README.md`.

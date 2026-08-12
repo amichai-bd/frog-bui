@@ -93,12 +93,13 @@ through an accessible collapsible panel.
 | Tree | Root introduction | Descendant introduction |
 | --- | --- | --- |
 | Project | `wiki/project/README.md` or neutral warning fallback | local `README.md` |
-| Source | `wiki/src/README.md` or neutral warning fallback | case-insensitive `BKM-dirname.md` |
+| Source | `wiki/src/README.md` or neutral warning fallback | local `README.md`, then case-insensitive `BKM-dirname.md` fallback |
 | Tools | required `wiki/tools/BKM-tools.md` | case-insensitive `BKM-dirname.md` |
 | DevOps | `wiki/devops/README.md` or neutral warning fallback | local `README.md` |
 | Git Issues | `wiki/issues/README.md` or neutral warning fallback | local `README.md` |
 
-An introduction is removed from ordinary leaf listings. Multiple
+For Source descendants, a local `README.md` takes precedence when both forms
+exist. An introduction is removed from ordinary leaf listings. Multiple
 case-insensitive matches are an ambiguity error. Missing descendant
 introductions warn and stay non-clickable; the generator does not fabricate
 internal placeholder content.
