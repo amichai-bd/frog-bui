@@ -30,7 +30,7 @@ aligned with the MAS files and implementation.
 | --- | --- | --- | --- | --- | --- | --- |
 | `rv_cpu` | `wiki/src/rtl/MAS/MAS_rv_cpu.md` | #12/#14 | baseline-implemented | Scalar clock/reset/debug plus typed memory and retire records, including `core2dmem_ready_Q103H`. | #15 | CPU integration boundary and retire/trace source; memory stage owned by `rv_ma`. |
 | `rv_ctrl` | `wiki/src/rtl/MAS/MAS_cpu_control.md` | #13/#14 | implemented | Instruction/branch-feedback input to `t_dec_ctrl`, `t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, and `t_wb_ctrl` outputs, including load/store decode and width-relative byte enables. | #15 | One module owning both instruction classification and pipeline steering, hazards, flush, debug hold, and retire qualification. |
-| `rv_csr` | `wiki/src/rtl/MAS/MAS_rv_csr.md` | #11 | planned | `t_csr_req`, `t_csr_trap_req`, retire input, and `t_csr_resp`. | #15 | Machine CSR state, trap/redirect response, and retire counters. |
+| `rv_csr` | `wiki/src/rtl/MAS/MAS_rv_csr.md` | #130 | implemented | Q102H `t_csr_req` + valid and `t_csr_trap_req`; Q104H `t_retire` + valid; Q102H `t_csr_resp`. | none for #130 | Owns `csr_state`/`next_csr_state`, 64-bit counter pairs, masks/WARL, trap values, and redirect targets. Uses `DFF_RST_VAL` (no direct `always_ff`) plus known/aligned/mask assertions. DV hooks: committed CSR/trap trace, `tb_csr_smoke`, raw-instruction model, flushed/reset/debug-held suppression, and executable trap runtime. |
 
 ## CPU Datapath
 

@@ -20,6 +20,7 @@ module rv_ctrl
     input  logic                 instruction_valid_Q101H,
     input  logic [RV_INSN_W-1:0] instruction_Q101H,
     input  logic                 branch_cond_met_Q102H,
+    input  t_csr_resp            csr_resp_Q102H,
 
     output t_dec_ctrl            dec_ctrl_Q101H,
     output logic                 ctrl_valid_Q101H,
@@ -37,7 +38,7 @@ module rv_ctrl
 
     logic [6:0] opcode_bits_Q101H;
     logic [2:0] funct3_Q101H;
-    logic       funct7_alt_Q101H;  // instruction[30] - separates ADD/SUB and SRL/SRA
+    logic [6:0] funct7_Q101H;
 
     t_opcode           opcode_Q101H;
     t_alu_op           r_type_alu_op_Q101H;
@@ -55,15 +56,21 @@ module rv_ctrl
     logic is_jal_Q101H;
     logic is_jalr_Q101H;
     logic is_jump_Q101H;
+    logic is_system_Q101H;
+    logic is_csr_Q101H;
+    logic is_mret_Q101H;
     logic is_alu_class_Q101H;
     logic is_writeback_op_Q101H;
     logic is_pc_relative_op_Q101H;
     logic uses_imm_operand_Q101H;
     logic alu_funct3_supported_Q101H;
+    logic r_funct7_supported_Q101H;
+    logic i_encoding_supported_Q101H;
     logic branch_funct3_supported_Q101H;
     logic load_funct3_supported_Q101H;
     logic store_funct3_supported_Q101H;
     logic jalr_funct3_supported_Q101H;
+    logic csr_funct3_supported_Q101H;
     logic baseline_decode_legal_Q101H;
 
     logic [3:0] dmem_byte_en_Q103H;
@@ -84,6 +91,10 @@ module rv_ctrl
     logic is_branch_Q102H;
     logic is_jump_Q102H;
     logic branch_taken_Q102H;
+    logic trap_redirect_Q102H;
+    logic trap_Q102H;
+    logic trap_Q103H;
+    logic trap_Q104H;
     logic flush_Q101H;
     logic load_use_hazard_Q102H;
     logic stall_Q101H;
@@ -98,7 +109,7 @@ module rv_ctrl
 
     assign opcode_bits_Q101H = instruction_Q101H[6:0];
     assign funct3_Q101H      = instruction_Q101H[14:12];
-    assign funct7_alt_Q101H  = instruction_Q101H[30];
+    assign funct7_Q101H      = instruction_Q101H[31:25];
     assign opcode_Q101H      = t_opcode'(opcode_bits_Q101H);
 
     //----------------------------------------------------------
@@ -136,12 +147,12 @@ module rv_ctrl
     // R-type ALU operation (funct7[5] picks SUB over ADD and SRA over SRL)
     always_comb begin
         unique case (funct3_Q101H)
-            RV_FUNCT3_ADD_SUB: r_type_alu_op_Q101H = funct7_alt_Q101H ? ALU_SUB : ALU_ADD;
+            RV_FUNCT3_ADD_SUB: r_type_alu_op_Q101H = funct7_Q101H[5] ? ALU_SUB : ALU_ADD;
             RV_FUNCT3_SLL:     r_type_alu_op_Q101H = ALU_SLL;
             RV_FUNCT3_SLT:     r_type_alu_op_Q101H = ALU_SLT;
             RV_FUNCT3_SLTU:    r_type_alu_op_Q101H = ALU_SLTU;
             RV_FUNCT3_XOR:     r_type_alu_op_Q101H = ALU_XOR;
-            RV_FUNCT3_SRL_SRA: r_type_alu_op_Q101H = funct7_alt_Q101H ? ALU_SRA : ALU_SRL;
+            RV_FUNCT3_SRL_SRA: r_type_alu_op_Q101H = funct7_Q101H[5] ? ALU_SRA : ALU_SRL;
             RV_FUNCT3_OR:      r_type_alu_op_Q101H = ALU_OR;
             RV_FUNCT3_AND:     r_type_alu_op_Q101H = ALU_AND;
             default:           r_type_alu_op_Q101H = ALU_ADD;
@@ -156,7 +167,7 @@ module rv_ctrl
             RV_FUNCT3_SLT:     i_type_alu_op_Q101H = ALU_SLT;
             RV_FUNCT3_SLTU:    i_type_alu_op_Q101H = ALU_SLTU;
             RV_FUNCT3_XOR:     i_type_alu_op_Q101H = ALU_XOR;
-            RV_FUNCT3_SRL_SRA: i_type_alu_op_Q101H = funct7_alt_Q101H ? ALU_SRA : ALU_SRL;
+            RV_FUNCT3_SRL_SRA: i_type_alu_op_Q101H = funct7_Q101H[5] ? ALU_SRA : ALU_SRL;
             RV_FUNCT3_OR:      i_type_alu_op_Q101H = ALU_OR;
             RV_FUNCT3_AND:     i_type_alu_op_Q101H = ALU_AND;
             default:           i_type_alu_op_Q101H = ALU_ADD;
@@ -192,8 +203,7 @@ module rv_ctrl
     // Main combinational logic
     //----------------------------------------------------------
 
-    // Baseline RV32I decode for this milestone: ALU, LUI/AUIPC, branch, jump,
-    // load/store. CSR/SYSTEM/FENCE stay for later issues.
+    // RV32I decode plus the bounded machine CSR and mret subset.
     assign is_r_type_Q101H = opcode_Q101H == OPCODE_R_OP;
     assign is_i_type_Q101H = opcode_Q101H == OPCODE_I_OP;
     assign is_lui_Q101H    = opcode_Q101H == OPCODE_LUI;
@@ -204,17 +214,41 @@ module rv_ctrl
     assign is_jal_Q101H    = opcode_Q101H == OPCODE_JAL;
     assign is_jalr_Q101H   = opcode_Q101H == OPCODE_JALR;
     assign is_jump_Q101H   = is_jal_Q101H || is_jalr_Q101H;
+    assign is_system_Q101H = opcode_Q101H == OPCODE_SYSTEM;
+    assign csr_funct3_supported_Q101H =
+        (funct3_Q101H == RV_FUNCT3_CSRRW)  ||
+        (funct3_Q101H == RV_FUNCT3_CSRRS)  ||
+        (funct3_Q101H == RV_FUNCT3_CSRRC)  ||
+        (funct3_Q101H == RV_FUNCT3_CSRRWI) ||
+        (funct3_Q101H == RV_FUNCT3_CSRRSI) ||
+        (funct3_Q101H == RV_FUNCT3_CSRRCI);
+    assign is_csr_Q101H = is_system_Q101H && csr_funct3_supported_Q101H;
+    assign is_mret_Q101H = instruction_Q101H == RV_INSN_MRET;
+
 
     assign is_alu_class_Q101H =
         is_r_type_Q101H || is_i_type_Q101H || is_lui_Q101H || is_auipc_Q101H;
     assign is_writeback_op_Q101H =
-        is_alu_class_Q101H || is_load_Q101H || is_jump_Q101H;
+        is_alu_class_Q101H || is_load_Q101H || is_jump_Q101H || is_csr_Q101H;
     assign is_pc_relative_op_Q101H =
         is_auipc_Q101H || is_branch_Q101H || is_jal_Q101H;
     assign uses_imm_operand_Q101H =
         is_i_type_Q101H || is_lui_Q101H || is_auipc_Q101H || is_branch_Q101H ||
         is_load_Q101H || is_store_Q101H || is_jump_Q101H;
 
+
+    assign r_funct7_supported_Q101H =
+        ((funct3_Q101H == RV_FUNCT3_ADD_SUB) ||
+         (funct3_Q101H == RV_FUNCT3_SRL_SRA))
+            ? ((funct7_Q101H == 7'b0000000) ||
+               (funct7_Q101H == 7'b0100000))
+            : (funct7_Q101H == 7'b0000000);
+    assign i_encoding_supported_Q101H =
+        (funct3_Q101H == RV_FUNCT3_SLL)
+            ? (funct7_Q101H == 7'b0000000)
+            : (funct3_Q101H == RV_FUNCT3_SRL_SRA)
+                ? ((funct7_Q101H == 7'b0000000) ||
+                   (funct7_Q101H == 7'b0100000)) : 1'b1;
     // Reserved load widths are 011/110/111; stores also reject the unsigned ones
     assign load_funct3_supported_Q101H  = mem_width_Q101H != MEM_ACCESS_NONE;
     assign store_funct3_supported_Q101H = (mem_width_Q101H == MEM_ACCESS_BYTE) ||
@@ -223,15 +257,17 @@ module rv_ctrl
     assign jalr_funct3_supported_Q101H  = funct3_Q101H == 3'b000;
 
     assign baseline_decode_legal_Q101H =
-        (is_r_type_Q101H && alu_funct3_supported_Q101H) ||
-        (is_i_type_Q101H && alu_funct3_supported_Q101H) ||
+        (is_r_type_Q101H && alu_funct3_supported_Q101H && r_funct7_supported_Q101H) ||
+        (is_i_type_Q101H && alu_funct3_supported_Q101H && i_encoding_supported_Q101H) ||
         is_lui_Q101H ||
         is_auipc_Q101H ||
         (is_branch_Q101H && branch_funct3_supported_Q101H) ||
         is_jal_Q101H ||
         (is_jalr_Q101H && jalr_funct3_supported_Q101H) ||
         (is_load_Q101H && load_funct3_supported_Q101H) ||
-        (is_store_Q101H && store_funct3_supported_Q101H);
+        (is_store_Q101H && store_funct3_supported_Q101H) ||
+        is_csr_Q101H ||
+        is_mret_Q101H;
 
     //----------------------------------------------------------
     // Control record construction
@@ -247,7 +283,8 @@ module rv_ctrl
     // JALR and loads/stores/ALU/branch read rs1; only R-type/branch/store need rs2
     assign dec_ctrl_Q101H.uses_rs1 =
         is_r_type_Q101H || is_i_type_Q101H || is_branch_Q101H ||
-        is_load_Q101H || is_store_Q101H || is_jalr_Q101H;
+        is_load_Q101H || is_store_Q101H || is_jalr_Q101H ||
+        (is_csr_Q101H && !funct3_Q101H[2]);
     assign dec_ctrl_Q101H.uses_rs2 =
         is_r_type_Q101H || is_branch_Q101H || is_store_Q101H;
 
@@ -264,6 +301,7 @@ module rv_ctrl
                                          is_jump_Q101H      ? CTRL_CLASS_JUMP :
                                          is_load_Q101H      ? CTRL_CLASS_LOAD :
                                          is_store_Q101H     ? CTRL_CLASS_STORE :
+                                         is_system_Q101H    ? CTRL_CLASS_SYSTEM :
                                                               CTRL_CLASS_ILLEGAL;
 
     // LUI uses zero+imm, AUIPC/branch/JAL use PC+imm, JALR/ALU use rs1
@@ -290,19 +328,27 @@ module rv_ctrl
 
     assign dec_ctrl_Q101H.wb_sel = is_load_Q101H      ? WB_SEL_MEM :
                                    is_jump_Q101H      ? WB_SEL_PC_PLUS4 :
+                                   is_csr_Q101H       ? WB_SEL_CSR :
                                    is_alu_class_Q101H ? WB_SEL_ALU :
                                                         WB_SEL_NONE;
     assign dec_ctrl_Q101H.pc_sel = is_branch_Q101H ? PC_SEL_BRANCH :
                                    is_jump_Q101H   ? PC_SEL_JUMP :
+                                   is_mret_Q101H   ? PC_SEL_MRET :
                                                      PC_SEL_PLUS4;
 
     assign dec_ctrl_Q101H.reg_write_en = is_writeback_op_Q101H;
-    assign dec_ctrl_Q101H.csr_en       = 1'b0;
-    assign dec_ctrl_Q101H.csr_op       = CSR_OP_NONE;
-    assign dec_ctrl_Q101H.csr_addr     = '0;
-    assign dec_ctrl_Q101H.csr_imm_en   = 1'b0;
-    assign dec_ctrl_Q101H.csr_imm      = '0;
-    assign dec_ctrl_Q101H.is_mret      = 1'b0;
+    assign dec_ctrl_Q101H.csr_en       = is_csr_Q101H;
+    assign dec_ctrl_Q101H.csr_op =
+        ((funct3_Q101H == RV_FUNCT3_CSRRW) ||
+         (funct3_Q101H == RV_FUNCT3_CSRRWI)) ? CSR_OP_WRITE :
+        ((funct3_Q101H == RV_FUNCT3_CSRRS) ||
+         (funct3_Q101H == RV_FUNCT3_CSRRSI)) ? CSR_OP_SET :
+        ((funct3_Q101H == RV_FUNCT3_CSRRC) ||
+         (funct3_Q101H == RV_FUNCT3_CSRRCI)) ? CSR_OP_CLEAR : CSR_OP_NONE;
+    assign dec_ctrl_Q101H.csr_addr     = instruction_Q101H[31:20];
+    assign dec_ctrl_Q101H.csr_imm_en   = is_csr_Q101H && funct3_Q101H[2];
+    assign dec_ctrl_Q101H.csr_imm      = instruction_Q101H[19:15];
+    assign dec_ctrl_Q101H.is_mret      = is_mret_Q101H;
 
     // Invalid opcodes are only flagged once a real instruction is present.
     assign dec_ctrl_Q101H.illegal_instruction =
@@ -338,9 +384,13 @@ module rv_ctrl
         ctrl_valid_Q102H && !load_use_hazard_Q102H &&
         ((is_branch_Q102H && branch_cond_met_Q102H) || is_jump_Q102H);
 
+    assign trap_redirect_Q102H = csr_resp_Q102H.redirect && ctrl_valid_Q102H &&
+                                 !load_use_hazard_Q102H && !pipe_hold;
+    assign trap_Q102H = trap_redirect_Q102H && !dec_ctrl_Q102H.is_mret;
+
     // Q100H and Q101H share a cycle, so a taken branch leaves exactly one
     // wrong-path instruction in Q101H to kill
-    assign flush_Q101H = branch_taken_Q102H;
+    assign flush_Q101H = branch_taken_Q102H || trap_redirect_Q102H;
 
     assign stall_Q101H   = load_use_hazard_Q102H;
     assign advance_Q102H = !pipe_hold && !load_use_hazard_Q102H;
@@ -362,10 +412,12 @@ module rv_ctrl
     `DFF_RST_EN(dec_ctrl_Q103H, dec_ctrl_Q102H, clk, !pipe_hold, rst, '0)
     `DFF_RST_EN(ctrl_valid_Q103H, next_ctrl_valid_Q103H, clk, !pipe_hold, rst, 1'b0)
 
+    `DFF_RST_EN(trap_Q103H, trap_Q102H, clk, !pipe_hold, rst, 1'b0)
     // Q103H -> Q104H
     `DFF_RST_EN(dec_ctrl_Q104H, dec_ctrl_Q103H, clk, !pipe_hold, rst, '0)
     `DFF_RST_EN(ctrl_valid_Q104H, ctrl_valid_Q103H, clk, !pipe_hold, rst, 1'b0)
 
+    `DFF_RST_EN(trap_Q104H, trap_Q103H, clk, !pipe_hold, rst, 1'b0)
     //----------------------------------------------------------
     // Commit qualification
     //----------------------------------------------------------
@@ -384,6 +436,8 @@ module rv_ctrl
     assign if_ctrl.ready_Q101H                     = ready_Q101H;
     assign if_ctrl.sel_next_pc_branch_target_Q102H = branch_taken_Q102H;
 
+    assign if_ctrl.trap_redirect_Q102H             = trap_redirect_Q102H;
+    assign if_ctrl.redirect_pc_Q102H               = csr_resp_Q102H.redirect_pc;
     //----------------------------------------------------------
     // Execute-stage control
     //----------------------------------------------------------
@@ -391,6 +445,7 @@ module rv_ctrl
     assign exe_ctrl_Q102H.ready_Q102H = !pipe_hold;
     assign exe_ctrl_Q102H.load_use_stall_Q102H = load_use_hazard_Q102H;
 
+    assign exe_ctrl_Q102H.valid_Q102H = ctrl_valid_Q102H;
     // Source/destination indexes the forwarding unit in rv_exe compares
     assign exe_ctrl_Q102H.rs1_Q102H = dec_ctrl_Q102H.rs1;
     assign exe_ctrl_Q102H.rs2_Q102H = dec_ctrl_Q102H.rs2;
@@ -400,10 +455,10 @@ module rv_ctrl
     // A Q103H load has no result yet, so it must never forward (the load-use
     // stall covers that case instead)
     assign exe_ctrl_Q102H.reg_write_en_Q103H =
-        ctrl_valid_Q103H && dec_ctrl_Q103H.reg_write_en &&
+        ctrl_valid_Q103H && !trap_Q103H && dec_ctrl_Q103H.reg_write_en &&
         (dec_ctrl_Q103H.mem_cmd != MEM_CMD_READ);
     assign exe_ctrl_Q102H.reg_write_en_Q104H =
-        ctrl_valid_Q104H && dec_ctrl_Q104H.reg_write_en;
+        ctrl_valid_Q104H && !trap_Q104H && dec_ctrl_Q104H.reg_write_en;
 
     assign exe_ctrl_Q102H.sel_alu_in1_Q102H         = dec_ctrl_Q102H.sel_alu_in1;
     assign exe_ctrl_Q102H.sel_alu_in2_Q102H         = dec_ctrl_Q102H.sel_alu_in2;
@@ -458,7 +513,11 @@ module rv_ctrl
     assign wb_ctrl_Q104H.ready_Q104H        = !pipe_hold;
     assign wb_ctrl_Q104H.sel_wb_Q104H       = dec_ctrl_Q104H.wb_sel;
     assign wb_ctrl_Q104H.rd_Q104H           = dec_ctrl_Q104H.rd;
-    assign wb_ctrl_Q104H.reg_write_en_Q104H = retire_valid_Q104H && dec_ctrl_Q104H.reg_write_en;
+    assign wb_ctrl_Q104H.reg_write_en_Q104H = retire_valid_Q104H &&
+                                               !trap_Q104H && dec_ctrl_Q104H.reg_write_en;
+    assign wb_ctrl_Q104H.trap_Q104H = trap_Q104H;
+    assign wb_ctrl_Q104H.trap_cause_Q104H = trap_Q104H
+        ? CSR_MCAUSE_ILLEGAL_INSTRUCTION : '0;
     assign wb_ctrl_Q104H.retire_valid_Q104H = retire_valid_Q104H;
 
     //----------------------------------------------------------
@@ -470,7 +529,10 @@ module rv_ctrl
 
     // A branch redirect and a load-use stall must not fight over the same slot.
     `FROG_ASSERT_NEVER(rv_ctrl_no_redirect_during_stall, clk, rst,
-                       branch_taken_Q102H && load_use_hazard_Q102H)
+                       (branch_taken_Q102H || trap_redirect_Q102H) &&
+                       load_use_hazard_Q102H)
+    `FROG_ASSERT_NEVER(rv_ctrl_no_competing_redirects, clk, rst,
+                       branch_taken_Q102H && trap_redirect_Q102H)
 
     // Debug hold must neither retire nor write architectural state.
     `FROG_ASSERT_NEVER(rv_ctrl_no_retire_while_held, clk, rst,

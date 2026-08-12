@@ -24,6 +24,11 @@ package rv_cpu_tb_pkg;
         logic [RV_XLEN-1:0]   mem_wdata;
         logic [RV_XLEN-1:0]   mem_rdata;
         logic [3:0]           mem_byte_en;
+        logic                 csr_valid;
+        logic                 csr_write;
+        logic [11:0]          csr_addr;
+        logic [RV_XLEN-1:0]   csr_rdata;
+        logic [RV_XLEN-1:0]   csr_wdata;
         logic                 trap;
         logic [RV_XLEN-1:0]   trap_cause;
     } t_rv_cpu_expect;
@@ -66,7 +71,14 @@ package rv_cpu_tb_pkg;
         RV32I_INSTR_LHU,
         RV32I_INSTR_SB,
         RV32I_INSTR_SH,
-        RV32I_INSTR_SW
+        RV32I_INSTR_SW,
+        RV32I_INSTR_CSRRW,
+        RV32I_INSTR_CSRRS,
+        RV32I_INSTR_CSRRC,
+        RV32I_INSTR_CSRRWI,
+        RV32I_INSTR_CSRRSI,
+        RV32I_INSTR_CSRRCI,
+        RV32I_INSTR_MRET
     } t_rv32i_instruction;
 
     function automatic t_rv32i_instruction decode_instruction(
@@ -174,6 +186,20 @@ package rv_cpu_tb_pkg;
                     RV_FUNCT3_MEM_WORD: return RV32I_INSTR_SW;
                 endcase
             end
+            OPCODE_SYSTEM: begin
+                case (funct3)
+                    RV_FUNCT3_CSRRW:  return RV32I_INSTR_CSRRW;
+                    RV_FUNCT3_CSRRS:  return RV32I_INSTR_CSRRS;
+                    RV_FUNCT3_CSRRC:  return RV32I_INSTR_CSRRC;
+                    RV_FUNCT3_CSRRWI: return RV32I_INSTR_CSRRWI;
+                    RV_FUNCT3_CSRRSI: return RV32I_INSTR_CSRRSI;
+                    RV_FUNCT3_CSRRCI: return RV32I_INSTR_CSRRCI;
+                    RV_FUNCT3_SYSTEM_PRIV: begin
+                        if (instruction == RV_INSN_MRET)
+                            return RV32I_INSTR_MRET;
+                    end
+                endcase
+            end
         endcase
         return RV32I_INSTR_ILLEGAL;
     endfunction
@@ -200,6 +226,12 @@ package rv_cpu_tb_pkg;
 
     class rv_cpu_reference_model_hook;
         logic [RV_INSN_W-1:0] program_words [RV_CPU_TB_IMEM_WORDS];
+        logic [RV_XLEN-1:0] csr_mtvec;
+        logic [RV_XLEN-1:0] csr_mscratch;
+        logic [RV_XLEN-1:0] csr_mepc;
+        logic [RV_XLEN-1:0] csr_mcause;
+        logic [RV_XLEN-1:0] csr_mtval;
+        logic [RV_XLEN-1:0] csr_mcountinhibit;
         logic [RV_XLEN-1:0] registers [32];
         logic [7:0] data_memory [FROG_DMEM_SIZE_BYTES];
         logic [RV_XLEN-1:0] mmio_hex [6];
@@ -219,6 +251,12 @@ package rv_cpu_tb_pkg;
                 registers[i] = '0;
             for (int i = 0; i < FROG_DMEM_SIZE_BYTES; i++)
                 data_memory[i] = '0;
+            csr_mtvec = CSR_MTVEC_RESET;
+            csr_mscratch = CSR_MSCRATCH_RESET;
+            csr_mepc = '0;
+            csr_mcause = '0;
+            csr_mtval = '0;
+            csr_mcountinhibit = CSR_MCOUNTINHIBIT_RESET;
             for (int i = 0; i < 6; i++)
                 mmio_hex[i] = '0;
             mmio_ledr = '0;
@@ -297,6 +335,59 @@ package rv_cpu_tb_pkg;
             return {{19{instruction[31]}}, instruction[31], instruction[7],
                     instruction[30:25], instruction[11:8], 1'b0};
         endfunction
+        function bit model_csr_read(logic [11:0] addr,
+                                    output logic [31:0] value,
+                                    output bit writable);
+            writable = 1'b0;
+            case (addr)
+                CSR_MVENDORID: value = CSR_MVENDORID_VALUE;
+                CSR_MARCHID: value = CSR_MARCHID_VALUE;
+                CSR_MIMPID: value = CSR_MIMPID_VALUE;
+                CSR_MHARTID: value = CSR_MHARTID_VALUE;
+                CSR_MISA: value = CSR_MISA_VALUE;
+                CSR_MTVEC: begin value = csr_mtvec; writable = 1'b1; end
+                CSR_MCOUNTINHIBIT: begin
+                    value = csr_mcountinhibit; writable = 1'b1;
+                end
+                CSR_MSCRATCH: begin value = csr_mscratch; writable = 1'b1; end
+                CSR_MEPC: begin value = csr_mepc; writable = 1'b1; end
+                CSR_MCAUSE: begin value = csr_mcause; writable = 1'b1; end
+                CSR_MTVAL: begin value = csr_mtval; writable = 1'b1; end
+                default: begin value = '0; return 1'b0; end
+            endcase
+            return 1'b1;
+        endfunction
+
+        function void model_csr_write(logic [11:0] addr, logic [31:0] value);
+            case (addr)
+                CSR_MTVEC: csr_mtvec = {value[31:2], 2'b00};
+                CSR_MCOUNTINHIBIT:
+                    csr_mcountinhibit = value & CSR_MCOUNTINHIBIT_WR_MASK;
+                CSR_MSCRATCH: csr_mscratch = value;
+                CSR_MEPC: csr_mepc = {value[31:2], 2'b00};
+                CSR_MCAUSE: csr_mcause = value;
+                CSR_MTVAL: csr_mtval = value;
+                default: begin end
+            endcase
+        endfunction
+
+        function automatic bit is_csr_instruction(
+            t_rv32i_instruction instruction_kind);
+            return instruction_kind inside {
+                RV32I_INSTR_CSRRW, RV32I_INSTR_CSRRS, RV32I_INSTR_CSRRC,
+                RV32I_INSTR_CSRRWI, RV32I_INSTR_CSRRSI, RV32I_INSTR_CSRRCI
+            };
+        endfunction
+
+        function automatic t_csr_op model_csr_op(
+            t_rv32i_instruction instruction_kind);
+            case (instruction_kind)
+                RV32I_INSTR_CSRRW, RV32I_INSTR_CSRRWI: return CSR_OP_WRITE;
+                RV32I_INSTR_CSRRS, RV32I_INSTR_CSRRSI: return CSR_OP_SET;
+                RV32I_INSTR_CSRRC, RV32I_INSTR_CSRRCI: return CSR_OP_CLEAR;
+                default: return CSR_OP_NONE;
+            endcase
+        endfunction
 
         function automatic logic [31:0] jal_imm(logic [31:0] instruction);
             return {{11{instruction[31]}}, instruction[31], instruction[19:12],
@@ -334,13 +425,20 @@ package rv_cpu_tb_pkg;
             bit branch_taken;
             bit store_pending;
             bit store_is_mmio;
+            logic [11:0] csr_addr;
+            logic [31:0] csr_old;
+            logic [31:0] csr_source;
+            logic [31:0] csr_new;
+            t_csr_op csr_op;
+            bit csr_implemented;
+            bit csr_writable;
+            bit csr_write;
+            bit csr_trap;
             logic [1:0] store_size;
 
             expected = '{default: '0};
             instruction = program_words[model_pc[RV_ADDR_W-1:2]];
             decoded_instruction = decode_instruction(instruction);
-            if (decoded_instruction == RV32I_INSTR_ILLEGAL)
-                return 1'b0;
 
             rs1 = instruction[19:15];
             rs2 = instruction[24:20];
@@ -355,6 +453,15 @@ package rv_cpu_tb_pkg;
             branch_taken = 1'b0;
             store_pending = 1'b0;
             store_is_mmio = 1'b0;
+            csr_addr = instruction[31:20];
+            csr_old = '0;
+            csr_source = '0;
+            csr_new = '0;
+            csr_op = CSR_OP_NONE;
+            csr_implemented = 1'b0;
+            csr_writable = 1'b0;
+            csr_write = 1'b0;
+            csr_trap = 1'b0;
             store_size = '0;
 
             expected.category = category_for(decoded_instruction);
@@ -515,8 +622,55 @@ package rv_cpu_tb_pkg;
                     end
                     expected.mem_rdata = result;
                 end
+                RV32I_INSTR_CSRRW, RV32I_INSTR_CSRRS,
+                RV32I_INSTR_CSRRC, RV32I_INSTR_CSRRWI,
+                RV32I_INSTR_CSRRSI, RV32I_INSTR_CSRRCI: begin
+                    expected.category = "csr";
+                    expected.csr_valid = 1'b1;
+                    expected.csr_addr = csr_addr;
+                    csr_op = model_csr_op(decoded_instruction);
+                    csr_source = decoded_instruction inside {
+                        RV32I_INSTR_CSRRWI, RV32I_INSTR_CSRRSI,
+                        RV32I_INSTR_CSRRCI
+                    } ? {27'b0, rs1} : rs1_data;
+                    csr_write = (csr_op == CSR_OP_WRITE) ||
+                        ((csr_op inside {CSR_OP_SET, CSR_OP_CLEAR}) &&
+                         (rs1 != RV_REG_ZERO));
+                    csr_implemented = model_csr_read(csr_addr, csr_old,
+                                                     csr_writable);
+                    csr_trap = !csr_implemented || (csr_write && !csr_writable);
+                    if (!csr_trap) begin
+                        case (csr_op)
+                            CSR_OP_WRITE: csr_new = csr_source;
+                            CSR_OP_SET: csr_new = csr_old | csr_source;
+                            CSR_OP_CLEAR: csr_new = csr_old & ~csr_source;
+                            default: csr_new = csr_old;
+                        endcase
+                        expected.csr_write = csr_write;
+                        expected.csr_rdata = csr_old;
+                        if (csr_write)
+                            expected.csr_wdata = csr_new;
+                        result = csr_old;
+                        if (csr_write)
+                            model_csr_write(csr_addr, csr_new);
+                    end
+                end
+                RV32I_INSTR_MRET: begin
+                    expected.category = "mret";
+                    next_pc = csr_mepc;
+                end
                 default: supported = 1'b0;
             endcase
+            if (decoded_instruction == RV32I_INSTR_ILLEGAL || csr_trap) begin
+                expected.category = "trap";
+                expected.trap = 1'b1;
+                expected.trap_cause = CSR_MCAUSE_ILLEGAL_INSTRUCTION;
+                csr_mepc = {model_pc[31:2], 2'b00};
+                csr_mcause = CSR_MCAUSE_ILLEGAL_INSTRUCTION;
+                csr_mtval = instruction;
+                next_pc = csr_mtvec;
+                supported = 1'b1;
+            end
 
             if (!supported)
                 return 1'b0;
@@ -531,7 +685,9 @@ package rv_cpu_tb_pkg;
                 RV32I_INSTR_SRL, RV32I_INSTR_SRA, RV32I_INSTR_OR,
                 RV32I_INSTR_AND, RV32I_INSTR_JAL, RV32I_INSTR_JALR,
                 RV32I_INSTR_LB, RV32I_INSTR_LH, RV32I_INSTR_LW,
-                RV32I_INSTR_LBU, RV32I_INSTR_LHU
+                RV32I_INSTR_LBU, RV32I_INSTR_LHU,
+                RV32I_INSTR_CSRRW, RV32I_INSTR_CSRRS, RV32I_INSTR_CSRRC,
+                RV32I_INSTR_CSRRWI, RV32I_INSTR_CSRRSI, RV32I_INSTR_CSRRCI
             }) begin
                 expected.rf_write_en = rd != 0;
                 expected.rf_rd = rd;
@@ -591,21 +747,14 @@ package rv_cpu_tb_pkg;
 
         function bit check_unsupported_encoding(logic [31:0] instruction,
                                                 string test_name);
-            rv_cpu_retire_event retire_event = new();
-            t_rv_cpu_expect expected;
             t_rv32i_instruction decoded_instruction;
-            bit supported;
             decoded_instruction = decode_instruction(instruction);
-            seed_illegal_encoding_test(instruction);
-            supported = predict_commit(retire_event, expected);
-            if (decoded_instruction != RV32I_INSTR_ILLEGAL || supported ||
-                !illegal_test_state_unchanged()) begin
-                $display("FAIL category=decoder-legality case=%s decoded=%0d supported=%0d state_unchanged=%0d",
-                         test_name, decoded_instruction, supported,
-                         illegal_test_state_unchanged());
+            if (decoded_instruction != RV32I_INSTR_ILLEGAL) begin
+                $display("FAIL category=decoder-legality case=%s decoded=%0d",
+                         test_name, decoded_instruction);
                 return 1'b0;
             end
-            $display("DECODER-LEGALITY PASS case=%s instruction=0x%08x decoded=ILLEGAL state_unchanged=1",
+            $display("DECODER-LEGALITY PASS case=%s instruction=0x%08x decoded=ILLEGAL",
                      test_name, instruction);
             return 1'b1;
         endfunction
@@ -647,6 +796,24 @@ package rv_cpu_tb_pkg;
             passed &= check_legal_decode(
                 {RV32I_FUNCT7_SUB_SRA, 5'd4, 5'd2, RV_FUNCT3_SRL_SRA, 5'd1, OPCODE_I_OP},
                 RV32I_INSTR_SRAI, "srai");
+            passed &= check_legal_decode(
+                {CSR_MSCRATCH, 5'd2, RV_FUNCT3_CSRRW, 5'd1, OPCODE_SYSTEM},
+                RV32I_INSTR_CSRRW, "csrrw");
+            passed &= check_legal_decode(
+                {CSR_MSCRATCH, 5'd2, RV_FUNCT3_CSRRS, 5'd1, OPCODE_SYSTEM},
+                RV32I_INSTR_CSRRS, "csrrs");
+            passed &= check_legal_decode(
+                {CSR_MSCRATCH, 5'd2, RV_FUNCT3_CSRRC, 5'd1, OPCODE_SYSTEM},
+                RV32I_INSTR_CSRRC, "csrrc");
+            passed &= check_legal_decode(
+                {CSR_MSCRATCH, 5'd2, RV_FUNCT3_CSRRWI, 5'd1, OPCODE_SYSTEM},
+                RV32I_INSTR_CSRRWI, "csrrwi");
+            passed &= check_legal_decode(
+                {CSR_MSCRATCH, 5'd2, RV_FUNCT3_CSRRSI, 5'd1, OPCODE_SYSTEM},
+                RV32I_INSTR_CSRRSI, "csrrsi");
+            passed &= check_legal_decode(
+                {CSR_MSCRATCH, 5'd2, RV_FUNCT3_CSRRCI, 5'd1, OPCODE_SYSTEM},
+                RV32I_INSTR_CSRRCI, "csrrci");
             passed &= check_unsupported_encoding(
                 {RV32I_FUNCT7_M_EXTENSION, 5'd3, 5'd2, RV_FUNCT3_ADD_SUB,
                  5'd1, OPCODE_R_OP}, "m-extension");
@@ -726,11 +893,15 @@ package rv_cpu_tb_pkg;
         virtual rv_cpu_tb_if vif;
         mailbox observations;
         int unsigned load_use_stall_cycles;
+        int unsigned reset_retire_violations;
+        int unsigned debug_hold_retire_violations;
 
         function new(virtual rv_cpu_tb_if vif, mailbox observations);
             this.vif = vif;
             this.observations = observations;
             load_use_stall_cycles = 0;
+            reset_retire_violations = 0;
+            debug_hold_retire_violations = 0;
         endfunction
 
         task run();
@@ -742,6 +913,10 @@ package rv_cpu_tb_pkg;
                 observations.put(observation);
                 if (!vif.rst && vif.load_use_hazard_Q102H)
                     load_use_stall_cycles++;
+                if (vif.rst && vif.retire_valid_Q104H)
+                    reset_retire_violations++;
+                if (!vif.rst && !vif.run_phase && vif.retire_valid_Q104H)
+                    debug_hold_retire_violations++;
             end
         endtask
     endclass
@@ -835,6 +1010,7 @@ package rv_cpu_tb_pkg;
 
         function void check_event(rv_cpu_retire_event retire_event, t_rv_cpu_expect item);
             int index = retire_event.commit_index;
+            int errors_before = error_count;
             check_field(item.category, "pc", index, retire_event.retire.pc, item.pc);
             check_field(item.category, "instruction", index,
                         retire_event.retire.instruction, item.instruction);
@@ -861,6 +1037,24 @@ package rv_cpu_tb_pkg;
                         {31'b0, retire_event.retire.trap}, {31'b0, item.trap});
             check_field(item.category, "trap_cause", index,
                         retire_event.retire.trap_cause, item.trap_cause);
+            check_field(item.category, "csr_valid", index,
+                        {31'b0, retire_event.retire.csr_valid}, {31'b0, item.csr_valid});
+            check_field(item.category, "csr_write", index,
+                        {31'b0, retire_event.retire.csr_write}, {31'b0, item.csr_write});
+            check_field(item.category, "csr_addr", index,
+                        {20'b0, retire_event.retire.csr_addr}, {20'b0, item.csr_addr});
+            check_field(item.category, "csr_rdata", index,
+                        retire_event.retire.csr_rdata, item.csr_rdata);
+            check_field(item.category, "csr_wdata", index,
+                        retire_event.retire.csr_wdata, item.csr_wdata);
+            if (error_count != errors_before) begin
+                $display("FAIL-CONTEXT commit=%0d expected_pc=0x%08x observed_pc=0x%08x expected_instruction=0x%08x observed_instruction=0x%08x expected_csr=0x%03x observed_csr=0x%03x expected_trap=%0b observed_trap=%0b expected_cause=0x%08x observed_cause=0x%08x",
+                         index, item.pc, retire_event.retire.pc,
+                         item.instruction, retire_event.retire.instruction,
+                         item.csr_addr, retire_event.retire.csr_addr,
+                         item.trap, retire_event.retire.trap,
+                         item.trap_cause, retire_event.retire.trap_cause);
+            end
         endfunction
 
         function void run_mismatch_probe();
@@ -885,6 +1079,17 @@ package rv_cpu_tb_pkg;
             error_count++;
             $display("FAIL category=timeout after %0d cycles with %0d retires",
                      RV_CPU_TB_TIMEOUT_CYCLES, checked_count);
+        endfunction
+
+        function void check_suppressed_retires(
+            int unsigned reset_violations,
+            int unsigned debug_hold_violations
+        );
+            if (reset_violations != 0 || debug_hold_violations != 0) begin
+                error_count += reset_violations + debug_hold_violations;
+                $display("FAIL category=trap-suppression reset_retires=%0d debug_hold_retires=%0d",
+                         reset_violations, debug_hold_violations);
+            end
         endfunction
 
         function void finalize(int unsigned load_use_stall_cycles);
@@ -960,6 +1165,10 @@ package rv_cpu_tb_pkg;
             join_any
             disable fork;
 
+            scoreboard.check_suppressed_retires(
+                agent.monitor.reset_retire_violations,
+                agent.monitor.debug_hold_retire_violations
+            );
             scoreboard.finalize(agent.monitor.load_use_stall_cycles);
             $display("TB summary: retires=%0d drain=%0d load_use_stall_cycles=%0d errors=%0d",
                      scoreboard.checked_count, scoreboard.drain_retires,

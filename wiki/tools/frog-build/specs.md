@@ -92,8 +92,10 @@ or `-stats`.
 | `vga-display-smoke` | VGA text/font memory, glyph pixels, raster timing, and synchronized status. | `-vga_smoke` |
 | `cpu-rv32i-smoke` | Real RV32I architectural CPU simulation with retire/reference checking. | `-rv32i_smoke` |
 | `cpu-dv-compile` | Compile the structured CPU DV testbench with the simulator toolchain. | `-dv_compile -simulator` |
+| `csr-trap-smoke` | Focused CSR operations, illegal trap state, counters, suppression, and `mret`. | `-csr_smoke` |
 | `c-smoke` | Validate the basic C software-image and DV integration contract. | `-software_image_sim -selector c-smoke` |
 | `mmio-basic` | Build and execute the MMIO software image through CPU, memory, MMIO, and VGA RTL checks. | `-software_image_sim -selector mmio-basic` |
+| `illegal-trap-runtime` | Build and execute the real Zicsr/trap runtime through SoC RTL and independent retire checking. | `-software_image_sim -selector illegal-trap-runtime` |
 | `vga-pixel-smoke` | Validate the VGA text/custom-glyph software-image contract. | `-software_image_sim -selector vga-pixel-smoke` |
 | `console-demo` | Validate the callback-fed console/VGA demo image contract. | `-software_image_sim -selector console-demo` |
 
@@ -106,11 +108,11 @@ cfg/bin/frog-build -ip frog_cpu -test mmio-register-smoke
 ## Choosing A Regression Level
 
 - `level0` is the fast architectural/component gate. It runs the registered
-  UART debug, MMIO register, PS/2 keyboard, VGA display, and RV32I CPU smoke
-  simulations.
+  UART debug, MMIO register, CSR/trap, PS/2 keyboard, VGA display, and RV32I
+  CPU smoke simulations within an 840-second planning budget.
 - `level1` includes all of level0 and adds the structured CPU testbench compile,
-  software-image contracts, and executable `mmio-basic` SoC software
-  integration test.
+  software-image contracts, and executable `mmio-basic` plus
+  `illegal-trap-runtime` SoC tests within an 1800-second planning budget.
 
 Both levels contain simulator-backed work and therefore require a local or
 self-hosted ModelSim/Questa environment for real execution. Use `-label` with a
@@ -168,11 +170,13 @@ root.
 | `frog-build -ip frog_cpu -test ps2-keyboard-smoke` | `-ps2_smoke` |
 | `frog-build -ip frog_cpu -test vga-display-smoke` | `-vga_smoke` |
 | `frog-build -ip frog_cpu -test cpu-rv32i-smoke` | `-rv32i_smoke` |
+| `frog-build -ip frog_cpu -test csr-trap-smoke` | `-csr_smoke` |
 | `frog-build -ip frog_cpu -test cpu-dv-compile` | `-dv_compile -simulator` |
 | `frog-build -ip frog_cpu -test c-smoke` | `-software_image_sim -selector c-smoke` |
 | `frog-build -ip frog_cpu -test mmio-basic` | `-software_image_sim -selector mmio-basic` |
 | `frog-build -ip frog_cpu -test vga-pixel-smoke` | `-software_image_sim -selector vga-pixel-smoke` |
 | `frog-build -ip frog_cpu -test console-demo` | `-software_image_sim -selector console-demo` |
+| `frog-build -ip frog_cpu -test illegal-trap-runtime` | `-software_image_sim -selector illegal-trap-runtime` |
 
 ### Regression, Lint, FPGA, And Statistics
 

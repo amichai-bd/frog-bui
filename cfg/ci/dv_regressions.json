@@ -3,7 +3,7 @@
   "levels": {
     "level0": {
       "purpose": "Fast platform architectural/component gate for normal RTL, DV, and software iteration.",
-      "runtime_budget_seconds": 720,
+      "runtime_budget_seconds": 840,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "required-code on a registered self-hosted simulator runner",
       "tests": [
@@ -28,6 +28,17 @@
           "timeout_seconds": 120,
           "required_log_markers": ["MMIO TB summary:", "RESULT: PASS"],
           "failure_triage": "Inspect the directed rv_mmio checks, accepted access, masks, and side-effect diagnostics in the per-test log."
+        },
+        {
+          "label": "csr-trap-smoke",
+          "_comment": "Runs focused CSR operations, illegal-trap state, counters, and mret coverage.",
+          "selector": "csr-trap-smoke",
+          "builder_action": "-csr_smoke",
+          "args": [],
+          "runner": "self-hosted",
+          "timeout_seconds": 120,
+          "required_log_markers": ["CSR TB summary:", "RESULT: PASS"],
+          "failure_triage": "Inspect CSR operation, legality, redirect, counter, or mret diagnostics in the focused component log."
         },
         {
           "label": "ps2-keyboard-smoke",
@@ -66,7 +77,7 @@
     },
     "level1": {
       "purpose": "Broader platform review confidence including level0 and implemented integration contracts.",
-      "runtime_budget_seconds": 1320,
+      "runtime_budget_seconds": 1800,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "nightly, pre-merge on request, or manual on a self-hosted simulator runner",
       "includes": ["level0"],
@@ -103,6 +114,17 @@
           "timeout_seconds": 240,
           "required_log_markers": ["SoC software TB summary:", "RESULT: PASS"],
           "failure_triage": "Inspect the mmio-basic image artifacts, SoC retire/reference checks, signature write, and MMIO/platform side-effect diagnostics."
+        },
+        {
+          "label": "illegal-trap-runtime-soc-software",
+          "_comment": "Builds a real trap runtime and executes three illegal instructions through CPU/CSR/memory/MMIO RTL with independent retire checking.",
+          "selector": "illegal-trap-runtime",
+          "builder_action": "-software_image_sim",
+          "args": ["-selector", "illegal-trap-runtime"],
+          "runner": "self-hosted",
+          "timeout_seconds": 240,
+          "required_log_markers": ["SoC software TB summary: selector=illegal-trap-runtime", "RESULT: PASS"],
+          "failure_triage": "Inspect the trap image, saved mcause/mepc/mtval, CSR retire fields, mret redirects, signature, and LEDR diagnostics."
         },
         {
           "label": "vga-pixel-software-contract",

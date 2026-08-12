@@ -16,6 +16,7 @@ all four CPU/display memory images from one manifest for each selector.
 | `console-demo` | Simulation-first demo | Feeds deterministic Set-2 bytes through the callback console API and renders `FROG CONSOLE` in VGA text with color `0xe0`. It deliberately does not read PS2 MMIO; Issue #27's connected callback is a separate transport choice. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
 | `fpga-demo` | Board-visible demo image | Initializes a VGA banner, writes `0x46504741` (`FPGA`) to `frog_demo_signature`, then continuously mirrors switches to LEDs, displays switch/key nibbles on HEX, and updates the VGA `SW`/`KEY` fields. Physical execution waits for the later board project and image reload/programming flows. |
 | `rv32i-smoke` | Directed assembly smoke | Covers arithmetic, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
+| `illegal-trap-runtime` | Executable CSR/trap self-check | Executes CSRRW/CSRRS/CSRRC and all three immediate forms, zero-source/`rd=x0` cases, then three illegal encodings. Logs cause/PC/instruction, advances `mepc`, resumes through `mret`, writes signature `0x54524150`, and exposes LEDR `3` on success. |
 
 The three deterministic demos write `0xbad00000 | error_count` when a local
 readback check fails. `fpga-demo` is intentionally a non-returning live loop;
@@ -47,6 +48,13 @@ executable path; the other demo selectors retain their stated boundaries.
 Hosted tests compile and execute `mmio-basic`, `vga-pixel-smoke`, and
 `console-demo` against guarded host memory, and hosted CI really cross-compiles
 all four selectors with the bare-metal RISC-V toolchain. Builder
+The `illegal-trap-runtime` manifest uses `rv32i_zicsr`/`ilp32` and links the
+public trap entry/runtime. Its level1 SoC simulation loads every declared
+region, compares all commits with the independent model, requires exactly
+three trap retire events, and observes the signature plus LEDR. On split WSL /
+Windows hosts, a compiler-absent Windows run may consume only a WSL-built image
+whose manifest, source hashes, and artifact hashes verify.
+
 `-software_image_sim -selector mmio-basic` builds and executes the generated
 image through CPU/memory/MMIO RTL and observes its signature and side effects.
 `-dry_run` validates only the plan. The VGA-pixel and console selectors remain

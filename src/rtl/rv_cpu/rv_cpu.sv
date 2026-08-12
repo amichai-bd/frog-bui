@@ -36,13 +36,17 @@ module rv_cpu
     // Internal signals
     //----------------------------------------------------------
 
-    t_if_ctrl    if_ctrl;
-    t_dec_ctrl   dec_ctrl_Q101H;
-    t_exe_ctrl   exe_ctrl_Q102H;
-    t_ma_ctrl    ma_ctrl_Q103H;
-    t_wb_ctrl    wb_ctrl_Q104H;
-    t_wb2rf_req  wb2rf_req_Q104H;
-    t_csr_resp   csr_resp_Q102H;
+    t_if_ctrl      if_ctrl;
+    t_dec_ctrl     dec_ctrl_Q101H;
+    t_exe_ctrl     exe_ctrl_Q102H;
+    t_ma_ctrl      ma_ctrl_Q103H;
+    t_wb_ctrl      wb_ctrl_Q104H;
+    t_wb2rf_req    wb2rf_req_Q104H;
+    t_csr_req      csr_req_Q102H;
+    t_csr_trap_req csr_trap_req_Q102H;
+    t_csr_resp     csr_resp_Q102H;
+    t_csr_trace    csr_trace_Q103H;
+    t_csr_trace    csr_trace_Q104H;
 
     logic ctrl_valid_Q101H;
     logic ready_Q101H;
@@ -78,18 +82,11 @@ module rv_cpu
     logic               core2dmem_req_valid_Q104H;
 
     //----------------------------------------------------------
-    // Deferred subsystem defaults
-    //----------------------------------------------------------
-
-    // The CSR block is deferred, so its response reads as zero
-    assign csr_resp_Q102H = '0;
-
-    //----------------------------------------------------------
     // Memory-stage handshake
     //----------------------------------------------------------
 
     // A load consumes its response in Q104H, so a held memory stage must hold
-    // the memory subsystem's response with it
+    // the memory subsystem's response with it.
     assign core2dmem_ready_Q103H = ma_ctrl_Q103H.ready_Q103H;
 
     //----------------------------------------------------------
@@ -117,6 +114,7 @@ module rv_cpu
         .instruction_valid_Q101H  (instruction_valid_Q101H),
         .instruction_Q101H        (instruction_Q101H),
         .branch_cond_met_Q102H    (branch_cond_met_Q102H),
+        .csr_resp_Q102H           (csr_resp_Q102H),
         .dec_ctrl_Q101H           (dec_ctrl_Q101H),
         .ctrl_valid_Q101H         (ctrl_valid_Q101H),
         .ready_Q101H              (ready_Q101H),
@@ -143,11 +141,11 @@ module rv_cpu
     );
 
     //----------------------------------------------------------
-    // Execute stage
+    // Execute and CSR stages
     //----------------------------------------------------------
 
     // Both forwarding sources are the selected writeback value for their stage,
-    // so a load or CSR result forwards without an extra path
+    // so a load or CSR result forwards without an extra path.
     rv_exe u_rv_exe (
         .clk                    (clk),
         .rst                    (rst),
@@ -166,9 +164,26 @@ module rv_cpu
         .instruction_Q103H      (instruction_Q103H),
         .pc_plus4_Q103H         (pc_plus4_Q103H),
         .alu_out_Q103H          (alu_out_Q103H),
+        .csr_req_Q102H          (csr_req_Q102H),
+        .csr_trap_req_Q102H     (csr_trap_req_Q102H),
         .csr_wr_data_Q102H      (csr_wr_data_Q102H),
+        .csr_trace_Q103H        (csr_trace_Q103H),
         .csr_rd_data_Q103H      (csr_rd_data_Q103H),
         .dmem_wr_data_Q103H     (dmem_wr_data_Q103H)
+    );
+
+    rv_csr u_rv_csr (
+        .clk                    (clk),
+        .rst                    (rst),
+        .csr_req_Q102H          (csr_req_Q102H),
+        .csr_req_valid_Q102H    (exe_ctrl_Q102H.valid_Q102H &&
+                                 exe_ctrl_Q102H.csr_en_Q102H &&
+                                 !exe_ctrl_Q102H.load_use_stall_Q102H &&
+                                 exe_ctrl_Q102H.ready_Q102H),
+        .csr_trap_req_Q102H     (csr_trap_req_Q102H),
+        .retire_Q104H           (retire_Q104H),
+        .retire_valid_Q104H     (retire_valid_Q104H),
+        .csr_resp_Q102H         (csr_resp_Q102H)
     );
 
     //----------------------------------------------------------
@@ -183,6 +198,7 @@ module rv_cpu
         .instruction_Q103H          (instruction_Q103H),
         .pc_plus4_Q103H             (pc_plus4_Q103H),
         .alu_out_Q103H              (alu_out_Q103H),
+        .csr_trace_Q103H            (csr_trace_Q103H),
         .csr_rd_data_Q103H          (csr_rd_data_Q103H),
         .dmem_wr_data_Q103H         (dmem_wr_data_Q103H),
         .core2dmem_req_Q103H        (core2dmem_req_Q103H),
@@ -191,6 +207,7 @@ module rv_cpu
         .pc_Q104H                   (pc_Q104H),
         .instruction_Q104H          (instruction_Q104H),
         .pre_wb_data_Q104H          (pre_wb_data_Q104H),
+        .csr_trace_Q104H            (csr_trace_Q104H),
         .core2dmem_req_Q104H        (core2dmem_req_Q104H),
         .core2dmem_req_valid_Q104H  (core2dmem_req_valid_Q104H)
     );
@@ -207,6 +224,7 @@ module rv_cpu
         .instruction_Q104H          (instruction_Q104H),
         .pre_wb_data_Q104H          (pre_wb_data_Q104H),
         .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
+        .csr_trace_Q104H            (csr_trace_Q104H),
         .core2dmem_req_Q104H        (core2dmem_req_Q104H),
         .core2dmem_req_valid_Q104H  (core2dmem_req_valid_Q104H),
         .wb2rf_req_Q104H            (wb2rf_req_Q104H),

@@ -8,6 +8,7 @@ package soc_software_tb_pkg;
         logic [RV_ADDR_W-1:0] signature_address;
         logic [RV_XLEN-1:0] signature_value;
         bit signature_seen;
+        int unsigned trap_count;
 
         function new(
             mailbox committed_events,
@@ -19,6 +20,7 @@ package soc_software_tb_pkg;
             this.signature_address = signature_address;
             this.signature_value = signature_value;
             signature_seen = 1'b0;
+            trap_count = 0;
         endfunction
 
         task run();
@@ -38,6 +40,8 @@ package soc_software_tb_pkg;
                     check_event(retire_event, expected);
                 end
                 checked_count++;
+                if (retire_event.retire.trap)
+                    trap_count++;
 
                 if (retire_event.retire.mem_valid &&
                     retire_event.retire.mem_write &&
@@ -124,6 +128,10 @@ package soc_software_tb_pkg;
             join_any
             disable fork;
 
+            scoreboard.check_suppressed_retires(
+                agent.monitor.reset_retire_violations,
+                agent.monitor.debug_hold_retire_violations
+            );
             scoreboard.finalize();
             passed = !timed_out && scoreboard.error_count == 0 &&
                      scoreboard.signature_seen &&

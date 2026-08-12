@@ -149,7 +149,7 @@ PROGRAM: list[tuple[int, str, str]] = [
     # --- branch ---
     # PC 0x34: beq taken -> skip 0x38, land 0x3c
     (beq(0, 0, 8), "branch", "beq  x0, x0, +8        ; taken"),
-    (addi(13, 0, 0x11), "branch", "addi x13, x0, 0x11     ; FLUSHED"),
+    (0xFFFFFFFF, "branch", ".word 0xffffffff        ; FLUSHED ILLEGAL"),
     (addi(13, 0, 0x22), "branch", "addi x13, x0, 0x22     ; after taken"),
     # PC 0x40: bne not taken (x0==x0 is false for bne)
     (bne(0, 0, 8), "branch", "bne  x0, x0, +8        ; not taken"),
