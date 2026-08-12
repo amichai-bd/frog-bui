@@ -1,4 +1,4 @@
-# Project PRD
+# FROG Product Requirements Document (PRD)
 
 ## TLDR
 
