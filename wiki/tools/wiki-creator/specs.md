@@ -154,6 +154,21 @@ the article consumes the remaining content area. F.R.O.G Overview has neither
 a directory sidebar nor a local table of contents; its article uses the full
 available content area subject to the shared readable maximum width.
 
+Desktop layout uses three explicit measures: an `88rem` article shell, a
+`72rem` shared article-and-breadcrumb column, and an `82ch` maximum for ordinary
+paragraph and list prose. Technical tables, Mermaid blocks, code blocks, and
+figures may use the full `72rem` content column and retain local overflow or
+responsive sizing. Long inline technical text may wrap to prevent page-level
+overflow, while fenced code and tables retain their own horizontal scrolling.
+The page boundary suppresses document-level horizontal overflow; the top
+navigation and wide technical containers remain independently scrollable.
+Below available width these maxima collapse naturally;
+the existing `64rem` sidebar adjustment and `48rem` mobile-sidebar breakpoint
+remain authoritative. At the mobile breakpoint the layout, shell, article, and
+breadcrumbs are explicitly constrained to the viewport. Light/dark themes
+share the same geometry, and print
+removes navigation chrome while allowing the article shell to use the page.
+
 ## Warning And Error Contract
 
 Warnings do not fail generation:
@@ -199,7 +214,8 @@ Focused fixtures cover approved/excluded discovery, recursive pages and
 directories, README and BKM introductions, non-clickable directories, exact
 navbar order, landing/sidebar behavior, absence of local table-of-contents
 panels, canonical acronym labels, absence of published TLDR headings,
-user-facing labels, bold/code/tables,
+user-facing labels, the desktop prose/content measures, breadcrumb alignment,
+wide-content containment, responsive breakpoints and print behavior, bold/code/tables,
 Mermaid transformation, image validation/copy/rewrite/caption behavior, broken
 links, duplicate outputs, warnings, and output-path safety. Real-repository tests
 also build and inspect the current corpus without changing its technical content.

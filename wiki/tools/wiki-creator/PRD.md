@@ -60,6 +60,12 @@ responsive images/tables/code, keyboard-visible focus, active navigation states,
 a mobile sidebar panel, light/dark themes, and print-friendly articles. The
 palette is intentionally adjustable for the #94 pilot.
 
+On desktop, prose uses a deliberate readable measure that is wider than the
+original layout without filling the entire article shell. Breadcrumbs align
+with the article, while tables, Mermaid diagrams, code blocks, and figures may
+use the wider content column. Narrow viewports constrain all content safely
+without changing sidebar or navigation behavior.
+
 Published pages place concise introductory prose directly below their H1 rather
 than displaying a `TLDR` heading. Navigation and breadcrumbs preserve canonical
 technical capitalization such as DV, FPGA, RTL, MAS, TB, DE10-Lite, UART CLI,
