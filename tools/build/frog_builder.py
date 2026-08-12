@@ -30,6 +30,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from tools.ci_check import host_check  # noqa: E402
 from tools.build import software_image  # noqa: E402
+from tools.build import quartus_flow  # noqa: E402
 from tools.stats import ci_stats  # noqa: E402
 
 _ANSI_RESET = "\033[0m"
@@ -403,10 +404,10 @@ TARGETS = [
            "Run manifest-selected level0 or level1 CPU tests and collect logs."),
     Target("isa_coverage_report", "report", "hosted-later", "planned",
            "Create ISA and coverage reports from checked-in manifests/logs."),
-    Target("quartus_synth", "fpga", "self-hosted-later", "planned",
-           "Run Quartus synthesis through the builder."),
-    Target("quartus_full_compile", "fpga", "self-hosted-later", "planned",
-           "Run a full Quartus compile through the builder."),
+    Target("quartus_synth", "fpga", "self-hosted", "implemented",
+           "Materialize and run Quartus analysis/synthesis through the builder."),
+    Target("quartus_full_compile", "fpga", "self-hosted", "implemented",
+           "Materialize and run the complete Quartus compile flow."),
     Target("mif_reload", "fpga", "self-hosted-later", "planned",
            "Reload generated MIF content through builder-owned FPGA flow."),
     Target("safe_program", "fpga", "self-hosted-later", "planned",
@@ -451,6 +452,19 @@ CONFIG_REQUIREMENTS = {
         "ip:",
         "ci_selectors:",
         "artifact_policy:",
+    ],
+    "src/fpga/rv_cpu/de10_lite/build.yaml": [
+        "schema: frog.fpga_board.v1",
+        "flows:",
+        "quartus_synth:",
+        "tool: quartus_map",
+        "quartus_full_compile:",
+        "tool: quartus_sh",
+        "runner: self-hosted",
+        "frog_cpu_de10_lite.map.rpt",
+        "frog_cpu_de10_lite.fit.rpt",
+        "frog_cpu_de10_lite.sta.rpt",
+        "frog_cpu_de10_lite.sof",
     ],
     "cfg/memory_map.yaml": [
         "version:",
@@ -1448,6 +1462,20 @@ def run_software_image(selector: str, dry_run: bool = False) -> dict:
         "compiler": build_report["compiler"],
         "reason": build_report["reason"],
     }
+
+
+def run_quartus_synth(selector: str, dry_run: bool = False) -> dict:
+    return quartus_flow.run(
+        REPO_ROOT, selector, "quartus_synth", run_software_image,
+        dry_run=dry_run,
+    )
+
+
+def run_quartus_full_compile(selector: str, dry_run: bool = False) -> dict:
+    return quartus_flow.run(
+        REPO_ROOT, selector, "quartus_full_compile", run_software_image,
+        dry_run=dry_run,
+    )
 
 
 def _sha256_path(path: Path) -> str:
@@ -3659,6 +3687,37 @@ def _render_software_image_sim_text(report: dict) -> str:
     return "\n".join(lines)
 
 
+def _render_quartus_text(report: dict) -> str:
+    lines = [
+        f"FROG {report.get('target', 'Quartus flow')} ({report.get('selector', 'unknown')})"
+    ]
+    if report.get("project_dir"):
+        lines.append("generated project: " + report["project_dir"])
+    if report.get("tool"):
+        lines.append("tool: " + report["tool"])
+    if report.get("command"):
+        lines.append("command: " + " ".join(report["command"]))
+    lines.append("reason: " + report.get("reason", "unknown"))
+    if report.get("artifacts"):
+        lines.append("artifacts:")
+        for name, artifact in report["artifacts"].items():
+            state = "present" if artifact.get("present") else "missing/planned"
+            lines.append(f"  - {name}: {artifact.get('path')} ({state})")
+    if report.get("dry_run"):
+        lines.append("dry-run: no project, reports, logs, MIFs, or Quartus outputs written")
+    elif report.get("written"):
+        lines.append("written:")
+        lines.extend(f"  - {path}" for path in report["written"])
+    if not report.get("ok") and report.get("output_tail"):
+        lines.append("Quartus output tail:")
+        lines.extend(f"  {line}" for line in report["output_tail"].splitlines())
+    if report.get("status") == "planned":
+        lines.append("RESULT: planned")
+    else:
+        lines.append(_result_line(report.get("ok", False)))
+    return "\n".join(lines)
+
+
 def _build_bootstrap_report(tag: str, dry_run: bool) -> dict:
     report = {
         "target": "bootstrap",
@@ -3879,6 +3938,8 @@ def _usage() -> str:
         "  -software_image  validate/build a software image selector\n"
         "  -software_image_sim build and run a software selector through SoC RTL\n"
         "                      (-prebuilt verifies an existing generated image)\n"
+        "  -quartus_synth   materialize and run Quartus analysis/synthesis\n"
+        "  -quartus_full_compile materialize and run the complete Quartus flow\n"
         "  -stats_collection collect builder JSON reports into CI statistics\n"
         "  -wiki_generation generate the static wiki site\n"
         "  -list_targets    list implemented and planned builder targets\n"
@@ -4067,6 +4128,34 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             print(_render_software_image_sim_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-quartus_synth", "--quartus-synth"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        selector = (
+            _value_after_flag(rest, "-selector", "--selector")
+            or quartus_flow.DEFAULT_SELECTOR
+        )
+        report = run_quartus_synth(selector=selector, dry_run=dry_run)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            _safe_print(_render_quartus_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-quartus_full_compile", "--quartus-full-compile"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        selector = (
+            _value_after_flag(rest, "-selector", "--selector")
+            or quartus_flow.DEFAULT_SELECTOR
+        )
+        report = run_quartus_full_compile(selector=selector, dry_run=dry_run)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            _safe_print(_render_quartus_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-stats_collection", "--stats-collection"):

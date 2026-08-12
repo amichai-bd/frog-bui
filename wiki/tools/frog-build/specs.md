@@ -20,7 +20,7 @@ cfg\bin\frog-build.cmd -ip frog_cpu -regress level1
 # Compile/lint the RTL
 cfg\bin\frog-build.cmd -ip frog_cpu -lint rtl
 
-# Preview the future FPGA synthesis command without running it
+# Preview FPGA synthesis without running Quartus or writing output
 cfg\bin\frog-build.cmd -ip frog_cpu -fpga synth -test c-smoke -dry_run
 
 # Collect project and CI statistics
@@ -42,7 +42,7 @@ cfg/bin/frog-build -ip frog_cpu -regress level1
 # Compile/lint the RTL
 cfg/bin/frog-build -ip frog_cpu -lint rtl
 
-# Preview the future FPGA synthesis command without running it
+# Preview FPGA synthesis without running Quartus or writing output
 cfg/bin/frog-build -ip frog_cpu -fpga synth -test c-smoke -dry_run
 
 # Collect project and CI statistics
@@ -136,12 +136,14 @@ The authoritative membership and policy are in
 | `reload` | Refresh initialized memory content from the selected image through the MIF reload flow. | `-mif_reload -selector <image>` |
 | `program` | Safely program the FPGA using the builder-owned artifact and safety checks. | `-safe_program -selector <image>` |
 
-The friendly FPGA forms currently support command resolution and dry-run. The
-actual FPGA actions remain owned by later builder FPGA issues and are not yet
-implemented. Until then, normal execution returns the builder's clear
-`action ... is not implemented` usage error. A successful dry-run proves only
-that the command mapped correctly; it does not claim Quartus, programming, or
-board execution.
+Synthesis and full compile execute the implemented builder-owned actions in
+normal mode. They require `quartus_map` or `quartus_sh` on a licensed
+`runner:self-hosted` machine, build and hash-check the selected software image,
+materialize below `workdir/fpga/`, and enforce the reports/SOF documented in
+`wiki/src/fpga/quartus/`. Reload and program remain planned Issue #33/#34
+actions. Friendly `-dry_run` only prints the resolved direct command; direct
+action `-dry_run` validates the full contract without writing output. Neither
+form claims Quartus, programming, or board execution.
 
 ## Architecture Boundary
 

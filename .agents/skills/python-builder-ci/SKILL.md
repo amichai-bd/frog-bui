@@ -74,6 +74,15 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     per-test logs. Preserve exact command, selector/software image, optional
     seed/config, reason, artifacts, and configuration-owned next-debug guidance;
     dry-run must remain write-free and CI artifacts must retain report pointers.
+17. Keep `-quartus_synth` and `-quartus_full_compile` implemented only through
+    `tools/build/`. They validate the board manifest and selected software image,
+    materialize a self-contained generated project, run `quartus_map` or
+    `quartus_sh --flow compile`, and fail when required reports/SOFs are absent.
+18. Quartus dry-run succeeds without licensed tools and writes nothing. Real
+    actions require `runner:self-hosted`, write normalized JSON/Markdown/log
+    evidence under `workdir/fpga/`, and return an actionable failure when the
+    required Quartus executable is missing. Hosted CI validates tests, config,
+    and dry-run contracts only; it must not relabel a planned flow as executed.
 
 ## CI Expectations
 

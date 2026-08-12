@@ -1,0 +1,67 @@
+# Quartus Materialization And Artifact Contract
+
+All Quartus projects, databases, reports, logs, staged MIFs, and SOFs are
+generated output. Checked-in source remains under `src/`, `cfg/`, `tools/`, and
+`wiki/`; nothing under `workdir/` is source of truth.
+
+## Generated Layout
+
+For selector `<image>` and action `<flow>`, the stable root is:
+
+```text
+workdir/fpga/rv_cpu/de10_lite/<image>/<flow>/
+```
+
+The current flows are `quartus_synth` and `quartus_full_compile`.
+
+| Generated path | Contract |
+| --- | --- |
+| `materialization.json` | `frog.quartus_materialization.v1` record of flow, selector, copied source hashes, software-image manifest hash, and staged MIF paths. |
+| `project/src/fpga/rv_cpu/de10_lite/` | Quartus working directory containing copied QPF/QSF/SDC/board sources. |
+| `project/src/rtl/` | Mirrored QSF RTL sources and recursive include dependencies. |
+| `project/src/fpga/rv_cpu/de10_lite/mif/` | Selected `frog_cpu_de10_lite.{imem,dmem,vga_text,vga_font}.mif` inputs. |
+| `project/src/fpga/rv_cpu/de10_lite/output_files/` | Quartus reports and, for full compile, `frog_cpu_de10_lite.sof`. |
+| `reports/<flow>.json` | Normalized `frog.quartus_flow.v1` machine report. |
+| `reports/<flow>.md` | Reviewer-facing result, command, and artifact table. |
+| `reports/<flow>.log` | Complete captured Quartus stdout/stderr. |
+
+Materialization deletes and recreates only the selected generated `project/`
+subtree. Synthesis and full compile use separate roots, so one action cannot
+silently satisfy another action from stale outputs.
+
+## Software-Image Boundary
+
+`src/fpga/rv_cpu/de10_lite/build.yaml` declares `fpga-demo` as the deterministic
+default. A direct Quartus action without `-selector` uses that image;
+`-selector <image>` overrides it. The friendly `frog-build -fpga ...` form
+requires `-test <image>` and maps that selection unchanged to the direct action.
+
+The action accepts only a successful `frog.generated_software_image.v1`
+manifest whose selector matches the request. Every staged MIF path and SHA-256
+must match that manifest. The generated QSF names all four MIFs as project
+inputs; the checked-in QSF remains unchanged.
+
+Issue #32 establishes reproducible selection and materialization. Issue #33
+owns the memory-node binding, base-SOF compatibility, and reload optimization
+contract. Therefore MIF presence in an Issue #32 project is not by itself a
+claim that a later reload is compatible.
+
+## Normalized Report Fields
+
+A validated plan or executed-flow JSON report names at least: schema,
+target/flow, selector, project, runner, dry-run/status/ok, reason, resolved tool
+and command, timeout, generated project and materialization paths,
+software-image summary, required artifact paths/presence, missing artifacts,
+return code, output tail, and written paths. Executed-command reports also name
+the complete log path.
+
+Reports are written for executed Quartus commands, including command or
+artifact failures. Pre-execution failures such as a missing licensed tool are
+returned directly without creating generated output. Dry-run writes nothing.
+
+## Source-Control And Retention Policy
+
+`workdir/`, `db/`, `incremental_db/`, `output_files/`, `*.mif`, `*.sof`, and
+Quartus local state remain ignored. A self-hosted workflow may retain the
+normalized reports, log, vendor reports, materialization manifest, and SOF as
+review artifacts according to runner policy, but they are never committed.

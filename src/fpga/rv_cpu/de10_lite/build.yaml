@@ -1,6 +1,6 @@
 # Builder-facing manifest for the FROG DE10-Lite board project.
-# Records checked-in project inputs plus clock/reset, software-image, and
-# generated-artifact contracts; Quartus execution is owned by later issues.
+# Records checked-in project inputs plus clock/reset, software-image, Quartus
+# execution, and generated-artifact contracts.
 
 # Board project identity and checked-in Quartus inputs
 schema: frog.fpga_board.v1
@@ -28,6 +28,19 @@ software_image:
   default_selector: fpga-demo
   manifest_schema: frog.generated_software_image.v1
   required_memories: [imem, dmem, vga_text, vga_font]
+# Builder-owned Quartus stages. Commands execute only on self-hosted hosts with
+# the named licensed tool available; -dry_run remains hosted-safe and write-free.
+flows:
+  quartus_synth:
+    tool: quartus_map
+    runner: self-hosted
+    output_subdir: quartus_synth
+    required_outputs: [frog_cpu_de10_lite.map.rpt]
+  quartus_full_compile:
+    tool: quartus_sh
+    runner: self-hosted
+    output_subdir: quartus_full_compile
+    required_outputs: [frog_cpu_de10_lite.map.rpt, frog_cpu_de10_lite.fit.rpt, frog_cpu_de10_lite.sta.rpt, frog_cpu_de10_lite.flow.rpt, frog_cpu_de10_lite.sof]
 # Builder-owned generated output; none of these paths are checked-in sources.
 generated_root: workdir/fpga/rv_cpu/de10_lite
 generated_ignored:
@@ -37,8 +50,7 @@ generated_ignored:
   - "*.mif"
   - "*.sof"
   - "*.pof"
-# Flow stages intentionally deferred beyond Issue #31.
+# Flow stages intentionally deferred beyond Issue #32.
 follow_up:
-  quartus_targets: issue-32
   mif_reload: issue-33
   programming: issue-34

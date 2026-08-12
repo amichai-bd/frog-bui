@@ -49,6 +49,18 @@ Read before editing covered paths:
 7. Keep the DE10-Lite top ports, QSF pins, SDC clocks, and `build.yaml` aligned
    with `wiki/src/fpga/de10_lite/{board,pins,clocks-and-reset}.md`. UART and PS/2
    GPIO allocation is a board contract, not an ad hoc local wiring choice.
+8. Run analysis/synthesis as `frog-build -ip frog_cpu -fpga synth -test
+   <selector>` and full compile as `frog-build -ip frog_cpu -fpga full -test
+   <selector>`. Direct automation uses `-quartus_synth` and
+   `-quartus_full_compile`; never bypass those actions with an ad hoc vendor
+   command.
+9. Treat `workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/` as the generated
+   flow root. Review `materialization.json`, `reports/<flow>.{json,md,log}`,
+   vendor reports, and the full-compile SOF there; do not copy them into source.
+10. A dry-run is write-free contract evidence only. Real synthesis/full compile
+    needs `quartus_map`/`quartus_sh` on `runner:self-hosted`; missing tools fail
+    actionably. MIF staging belongs to Issue #32, while reload compatibility and
+    memory-node binding remain Issue #33 scope.
 
 ## Conflict Handling
 

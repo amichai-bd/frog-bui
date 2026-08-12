@@ -44,8 +44,11 @@ frog-build -ip frog_cpu -stats -dry_run
 ```
 
 Without `-dry_run`, the resolved direct builder action executes. Dry-run only
-prints the exact Python command. FPGA selectors remain planned builder actions
-until their owning later issues implement the Quartus/programming backends.
+prints the exact Python command. FPGA synthesis and full compile resolve to the
+implemented `-quartus_synth` and `-quartus_full_compile` actions; their real
+execution requires Quartus on `runner:self-hosted`. Reload and programming stay
+planned until Issues #33 and #34. Direct Quartus-action `-dry_run` validates the
+project and artifact contract without writing output.
 
 Later issues extend this directory with FPGA, statistics, and integration
 behavior. See

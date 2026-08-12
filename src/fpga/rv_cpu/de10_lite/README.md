@@ -11,9 +11,13 @@ DE10-Lite project:
   source list, and timing constraints; and
 - `build.yaml` is the builder-facing board manifest.
 
-Issue #31 checks in these reproducible inputs. Issue #32 owns builder-driven
-Quartus synthesis/full compile and may materialize vendor PLL implementation
-details behind the stable `frog_de10_25mhz_pll` interface.
+Issue #31 checks in these reproducible inputs. Issue #32 materializes them with
+the selected software-image MIFs and runs builder-owned Quartus synthesis/full
+compile. Generated projects and normalized reports use
+`workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/`; direct dry-run validates the
+contract without creating that path. The stable `frog_de10_25mhz_pll` interface
+continues to use the portable implementation unless a later materializer adds a
+compatible vendor implementation.
 
 `db/`, `incremental_db/`, `output_files/`, MIFs, SOFs, POFs, reports, and
 materialized projects are generated output and must not be committed.

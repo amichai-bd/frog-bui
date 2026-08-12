@@ -5,7 +5,7 @@
 # extend this file instead of duplicating paths in RTL, DV, SW, or FPGA scripts.
 
 version: 1
-status: bootstrap
+status: active
 
 ownership:
   owner: python-builder
@@ -72,10 +72,11 @@ ip:
         - software_image
         - software_image_sim
         - stats_collection
-      self_hosted_later:
+      self_hosted:
         - dv_compile
         - quartus_synth
         - quartus_full_compile
+      self_hosted_later:
         - mif_reload
         - safe_program
 
@@ -90,12 +91,15 @@ ci_selectors:
       - software_image
       - software_image_sim
       - stats_collection
-  self_hosted_later:
+  self_hosted:
     runner_label: runner:self-hosted
     targets:
       - dv_compile
       - regression
       - quartus_synth
       - quartus_full_compile
+  self_hosted_later:
+    runner_label: runner:self-hosted
+    targets:
       - mif_reload
       - safe_program
