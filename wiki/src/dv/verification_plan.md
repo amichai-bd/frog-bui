@@ -1,348 +1,273 @@
 # Verification Plan
 
-This page defines the project verification strategy and closure evidence.
+This plan describes how FROG verification builds confidence in the current CPU,
+memory, peripheral, software-image, and board-facing platform contracts.
 
-Use this page when planning verification strategy or confidence closure. Focus on the committed-instruction comparison model for CPU work and the clear split between drivers, monitors, scoreboards, reference models, checkers, coverage, and regressions.
+Use it to understand what is checked, where checking occurs, what counts as
+evidence, and which limitations still prevent a stronger claim. Detailed
+component behavior remains in the linked testbench, regression, RTL, software,
+and FPGA specifications.
 
+## Objectives And Scope
 
+FROG verification combines focused component tests with architectural CPU
+comparison and executable software integration. The plan covers:
 
-## Strategy
+- component behavior for memory, MMIO, UART/debug, PS/2, and VGA;
+- RV32I-based CPU execution, hazards, control flow, loads/stores, bounded CSR
+  operations, illegal-instruction traps, and `mret`;
+- committed-instruction comparison against an independent reference model;
+- generated software-image contracts and CPU/SoC execution;
+- regression selection, diagnostics, and confidence evidence; and
+- the boundary between portable checks, licensed simulation, and physical FPGA
+  validation.
 
-FROG verification uses focused tests plus a lightweight UVM-style testbench.
-The main CPU confidence path is architectural comparison at instruction
-commit, not cycle-by-cycle matching of private pipeline signals.
+The plan does not treat activity, compilation, a dry-run, or an artifact build
+as proof that target behavior executed. It also does not replace the owning
+[DV methodology](BKM-dv.md), [testbench methodology](tb/BKM-tb.md),
+[regression contracts](regression/README.md), or component specifications.
 
-## Test Classes
+## Verification Architecture
 
-| Class | Purpose |
+The committed-instruction stream is the CPU confidence backbone. The RTL
+publishes `retire_Q104H` only when `retire_valid_Q104H` identifies an instruction
+that completed and was not killed by reset, a stall bubble, branch flush, trap
+redirect, debug hold, or another squash. The testbench then:
+
+1. drives legal interface-level stimulus through BFMs and drivers;
+2. observes public interfaces and retire events through passive monitors;
+3. converts qualified retire samples into an ordered committed stream;
+4. steps an independent architectural model once per committed event; and
+5. compares expected and observed architectural effects in the scoreboard.
+
+Targeted component tests and assertions check cycle-level protocols that do not
+belong in the architectural model. CPU pass/fail remains based on public commit
+behavior rather than private pipeline timing.
+
+### Testbench Responsibilities
+
+| Component | Responsibility |
 | --- | --- |
-| Component | Verify UART, PS2, memories, VGA-facing blocks, and reusable protocol pieces in isolation. |
-| CPU | Verify RV32I behavior, hazards, branches, traps, loads/stores, and register writeback through committed events. |
-| SoC integration | Run CPU software images against memory, MMIO, UART, VGA, input, and board-facing behavior. |
-| Negative | Exercise illegal instructions, malformed packets, protocol errors, and timeout paths. |
+| Environment | Composes the active/passive components and owns end-of-test policy. |
+| Agent | Groups protocol-specific BFM, driver, and monitor behavior. |
+| BFM | Provides legal task-level access to clocked DUT interfaces. |
+| Driver | Translates test intent into BFM operations. |
+| Monitor | Samples public DUT behavior without driving it. |
+| Retirement tracker | Publishes only `retire_valid_Q104H` committed events. |
+| Reference-model hook | Owns independent PC, registers, program/data memories, and instruction execution. |
+| Scoreboard/checker | Compares expected and observed fields and emits actionable mismatch context. |
+| Coverage | Records exercised behavior without becoming the pass/fail source. |
 
-## CPU Verification Backbone
+The concrete contracts are documented in [Environment](tb/env.md),
+[Agent](tb/agent.md), [BFM](tb/bfm.md), [Driver](tb/driver.md),
+[Monitor](tb/monitor.md), [Retirement Tracker](tb/retirement-tracker.md),
+[Reference Model](tb/reference-model.md), and [Scoreboard](tb/scoreboard.md).
 
-1. RTL publishes only instructions that actually commit.
-2. Killed, speculative, flushed, reset, or debug-held instructions stay out of
-   the committed stream.
-3. The RV32I reference model executes the same committed instruction stream.
-4. The scoreboard compares PC, instruction, register writeback, memory/MMIO
-   effects, trap/exception state, and end-of-test state.
+## CPU Architectural Verification
 
-Assertions and component tests may check internal protocol details. CPU
-architectural pass/fail should converge on the committed-instruction reference
-path whenever model support exists.
+### Datapath, Control, And Memory Acceptance
 
-## Issue #12 Datapath Smoke Observation
+CPU tests observe fetch at `RV_RESET_PC`, decode PC/instruction validity,
+operand/immediate/ALU behavior, and the public retire stream. Directed cases
+must demonstrate:
 
-The issue #12 RTL baseline exposes enough source-level observability for early
-DV planning before the simulator/reference-model path exists:
-
-| Observable | Purpose |
+| Acceptance case | Required behavior |
 | --- | --- |
-| `imem_word_addr_Q100H` and `imem_rd_en_Q100H` | Confirms fetch starts at `RV_RESET_PC` and advances sequentially. |
-| `instruction_Q101H`, `pc_Q101H`, and `instruction_valid_Q101H` inside `rv_if` | Confirms instruction response is visible at the decode boundary. |
-| `rs1_data_Q102H`, `rs2_data_Q102H`, `imm_Q102H`, and `alu_out_Q103H` | Confirms register operand, immediate, and ALU datapath values can be monitored. |
-| `retire_Q104H` and `retire_valid_Q104H` | Provides an early committed-event hook for smoke observation. |
+| `alu-writeback`, `x0-write-suppression` | One committed event carries the expected PC, destination, and result; writes to x0 are suppressed. |
+| `raw-forward-q103h`, `raw-forward-q104h`, `raw-regfile-bypass` | Consumers receive Q103H forwarding, Q104H forwarding, and register-file bypass without NOP padding. |
+| `branch-taken-redirect`, `branch-not-taken` | Taken control flow redirects and suppresses the wrong path; not-taken flow commits sequentially. JAL/JALR return the correct link. |
+| `debug-hold` | No instruction retires while held, and release loses or duplicates no commit. |
+| `dmem-word-store-load`, `narrow-load-sign-zero` | Word and narrow signed/unsigned accesses publish correct register and `mem_*` effects with byte enables. |
+| `mmio-ledr-sw-key`, `imem-data-load` | MMIO LEDR writes and switch/key reads use the board-register contract; instruction-memory data reads return the selected word. |
+| `load-use-stall`, `debug-hold-over-load` | The hazard is observed, completing-load forwarding wins, and held operands/writeback remain correct through stall or debug hold. |
 
-This is not yet the full CPU confidence path. Issue #12 proves static source
-contract and early datapath observability through `-rtl_compile`; issues
-#13-#18 add full control qualification, simulation backends, reference-model
-comparison, scoreboarding, and regression manifests.
+The category-tagged `-rv32i_smoke` flow covers arithmetic, branch, jump, and
+load/store classes. Its pass condition includes the expected committed-event
+count, a load-use observation, no unexpected drain event, and no timeout.
+Failures identify the instruction category without requiring a waveform.
 
-## Issue #13 Control Acceptance
+### Retirement And Reference-Model Comparison
 
-`src/dv/rv_cpu/smoke/control-policy.dv.json` declares the directed control cases
-that must hold once a committed testbench environment exists. Each case names the
-observable behavior rather than private pipeline timing:
+Each committed event steps the model exactly once. The scoreboard compares:
 
-| Case | Accepted Behavior |
+- PC and raw instruction;
+- destination register enable/index/data, including x0 suppression;
+- memory address, read/write data, access width, and byte enables;
+- trap, cause, and CSR-visible effects when applicable; and
+- final signatures or public side effects owned by the test.
+
+The model independently decodes raw instruction bits into a DV-owned
+architectural instruction kind. It supports the implemented legal RV32I-based
+subset: LUI/AUIPC, register/immediate ALU operations, signed/unsigned branches,
+JAL/JALR, and byte/halfword/word loads and stores. It checks complete legal
+encodings, including R-type `funct7`, shift-immediate upper bits, and JALR
+`funct3`. Reserved encodings and the M extension are unsupported and must not
+change model PC, registers, memory, or commit count.
+
+The bounded CSR path covers all six CSR instruction encodings, supported,
+read-only, and unknown CSR legality, exact illegal-instruction trap state, and
+`mret`. A taken branch must flush a wrong-path illegal word. Executable recovery
+requires exactly three trap retire events in the current trap-runtime test.
+The focused CSR component test independently checks reset, masks, inhibit,
+rollover, trap exclusion from `minstret`, stall/debug-hold counter policy, and
+LFSR behavior.
+
+Mismatch diagnostics include commit index, PC, instruction, expected and
+observed register/memory/trap fields, and CSR context where relevant. A labeled
+intentional mismatch probe demonstrates that diagnostic format without turning
+the passing architectural run into a failure.
+
+## Component Verification
+
+### MMIO And Board Registers
+
+The `-mmio_smoke` component test checks LEDR and HEX0-HEX5 reset and read/write
+mirrors, live switch/key reads, ignored writes to read-only inputs, full-word
+and supported byte-lane writes, reserved-bit masks, unmapped accesses, and
+Q104H response hold while `ready_Q103H` is low. Held writes have no premature
+side effects; the first ready-high edge advances the request. Failures report
+expected/actual data, request fields, ready state, and cycle.
+
+### UART And Debug Transport
+
+The `-uart_debug_smoke` builder action feeds raw packet bytes through the parser. A
+passive monitor uses a DV-owned CRC implementation and a checker compares every
+public transaction field. Cases include ping, read/write, burst read/write, bad
+CRC and recovery, reserved opcode, invalid length, truncated-packet timeout and
+recovery, and reset during a partial packet. Debug-control cases cover
+halt-required rejection, confirmed halt, single-cycle memory read/write and
+IMEM load requests, burst request, reset-PC qualification, and resume.
+
+Full memory readback and byte-enable scoreboarding, failed-beat burst
+termination, serial response decoding, framing-error injection, and connected
+UART-driven CPU image execution remain gaps.
+
+### PS/2 Input And FIFO
+
+The `-ps2_smoke` test drives non-harmonic serialized start/data/parity/stop
+frames across the synchronized pin boundary and observes the FIFO through MMIO.
+It checks good and invalid-start frames, empty and held reads, pop-on-accepted
+read, simultaneous full-FIFO pop/receive, all counts zero through eight,
+ordered drain, overflow/drop policy, per-entry and sticky parity/frame errors,
+independent and same-edge clear priorities, held/partial writes, read-only and
+reserved behavior, disable-state preservation, completion at the disable
+boundary, and partial-frame abandonment.
+
+### VGA Memory, Pixels, Timing, And CDC
+
+The `-vga_smoke` test uses independent CPU and 25 MHz clocks and crosses the
+complete memory-subsystem VGA boundary. It checks full and partial text/font
+writes and reads, one foreground and one background glyph pixel, 800x525 sync
+timing and polarity, RGB blanking, and CPU-visible raster status after CDC
+settling. Frame-image comparison and physical monitor acceptance remain gaps.
+
+## Software And SoC Integration
+
+### Software-Image Contracts
+
+Checked-in selectors and hosted builds prove source selection, RISC-V
+compilation/linking, memory placement, hashes, and generation of IMEM, DMEM,
+VGA-text, and VGA-font artifacts. Dry-run validates only the plan. Host
+execution of a helper or demo is not CPU/SoC execution evidence.
+
+The `c-smoke` platform checks cover bounded text/font access, Set-2 make/break
+and prefixes, Shift/Caps behavior, extended and unknown keys, console filtering,
+ordering, capacity, and polling. Demo contracts additionally check:
+
+| Selector | Portable contract evidence |
 | --- | --- |
-| `alu-writeback` | One retire event per committed ALU instruction with the expected PC, destination register, and data. |
-| `raw-forward-q103h` | A consumer one instruction behind its producer sees the forwarded Q103H result. |
-| `raw-forward-q104h` | A consumer two instructions behind its producer sees the forwarded Q104H writeback value. |
-| `raw-regfile-bypass` | A consumer three instructions behind its producer sees the Q104H write bypassed into its Q101H read. |
-| `branch-taken-redirect` | Fetch redirects to the branch target and the single wrong-path instruction neither writes a register nor retires. |
-| `branch-not-taken` | Sequential fetch is untouched and the fall-through instruction commits. |
-| `debug-hold` | No retire event while held, and the retire stream resumes with no lost or duplicated instruction. |
-| `x0-write-suppression` | A writeback targeting x0 never asserts the register-file write enable. |
+| `mmio-basic` | LEDR, six HEX mirrors, VGA color, and signature `0x4d4d494f`. |
+| `vga-pixel-smoke` | Banner, custom glyph data, placed codepoint, VGA color, and signature `0x56474150`. |
+| `console-demo` | Deterministic Set-2 callback input, `FROG CONSOLE` text, and signature `0x434f4e53`. |
+| `fpga-demo` | Source/artifact wiring and initialized signature symbol `0x46504741`; no simulation selector. |
 
-### Retire Stream Acceptance
+### Executable SoC Tests
 
-Retire validity is the implemented reference-model boundary:
-`retire_valid_Q104H` is asserted exactly once per committed instruction. Flushed,
-stalled, reset, and debug-held slots clear their valid bit upstream and never
-appear in the stream. Register-file writes cannot happen without a retire event,
-so the scoreboard can treat the retire stream as the complete architectural
-record of register state.
+The [SoC integration contract](tests/soc-integration.md) loads all four binaries
+from one generated manifest after poisoning memories. It compares every
+supported committed instruction through the same independent model, terminates
+on the declared signature write, and then checks public side effects.
 
-### Simulator Assertion Gap
+`mmio-basic-soc-software` executes the real image through CPU, memories, and
+MMIO and checks LEDR, HEX0-HEX5, VGA color, and the DMEM signature. The illegal
+trap runtime executes all six CSR encodings and the three expected illegal
+traps. A verified `-prebuilt` path is split-host diagnostic evidence only; it
+must validate current source and artifact hashes before simulation.
 
-`FROG_ASSERT*` properties compile under ModelSim ASE but are not evaluated
-(`vsim-8311`: SystemVerilog assertions are supported only in Questa). Until a
-licensed self-hosted simulator runs the DV rung, directed testbenches must check
-the same invariants procedurally instead of relying on the RTL assertions. Issue
-#16 owns making these cases executable in the committed testbench environment.
+## Environments, Backends, And Assertion Limits
 
-Source-level RTL identifiers in DV descriptors and examples follow the
-authoritative convention in `wiki/src/rtl/BKM-RTL.md`. Architectural checking
-continues to prefer the public retire contract over private hierarchy names.
-
-## Issue #14 Memory Subsystem Observation
-
-`src/dv/rv_cpu/smoke/memory-subsystem.dv.json` names the memory shell modules
-and the retire `mem_*` fields DV will eventually scoreboard. Issue #14 proves
-the shell through builder `-rtl_compile` / `-rtl_compile -simulator` and a
-directed scratch testbench under `workdir/` (gitignored) that procedurally
-checks:
-
-| Case | Accepted Behavior |
-| --- | --- |
-| `dmem-word-store-load` | A store then load retires with matching `mem_addr` / `mem_wdata` / `mem_rdata`. |
-| `narrow-load-sign-zero` | LB/LBU/LH/LHU publish the extracted value on both retire `rf_data` and `mem_rdata`. |
-| `mmio-ledr-sw-key` | MMIO LEDR write reaches `fpga_outputs.ledr`; SW/KEY reads reflect `t_fpga_inputs`. |
-| `imem-data-load` | A load from the IMEM window returns the instruction word. |
-| `load-use-stall` | `load_use_hazard_Q102H` asserts at least once for a consumer that reads a pending load. |
-| `debug-hold-over-load` | Holding the pipeline over a load response does not corrupt writeback or retire. |
-
-Those procedural checks are issue #14 evidence because ASE does not evaluate
-`FROG_ASSERT*`. Issue #16 owns promoting them into the committed environment.
-
-## Issue #21 MMIO Component Coverage
-
-`src/dv/rv_cpu/smoke/tb_mmio_smoke.sv` is the committed directed component
-test for the board-register contract. Run it with
-`python tools/build/frog_builder.py -mmio_smoke` on a ModelSim/Questa host.
-It checks individual LEDR and HEX0-HEX5 reset values, every board-output
-register's read/write mirror, live switch/key reads, ignored writes to both
-read-only inputs, full-word and supported byte-lane writes, reserved-bit masks,
-unmapped reads and writes, and Q104H response hold when `ready_Q103H` is low
-before each sampled rising edge. A ready-high edge is an advance even when the
-current request is idle; the procedural test arms the hold on a safe falling
-edge and checks both held cycles plus the first subsequent advance. Failures
-print expected and actual data, request fields, ready state, and cycle count.
-`-mmio_smoke -dry_run` validates only the source/command contract and reports
-the test as planned. UART, VGA status, and PS2 behavior remain with their owning
-component tests.
-
-## Issue #24 VGA Component Coverage
-
-`src/dv/rv_cpu/smoke/tb_vga_smoke.sv` drives the complete memory-subsystem VGA
-boundary with independent CPU and 25 MHz clocks. Builder `-vga_smoke` checks:
-
-| Case | Accepted Behavior |
-| --- | --- |
-| Text/font word access | Full-word debug writes return the same text and font data. |
-| Byte-enable access | A partial byte write changes only the selected lane. |
-| Glyph pixel | One set font bit produces the programmed foreground and one clear bit produces the background. |
-| Raster timing | HS and VS transitions occur in the 800x525 timing sequence and RGB is zero outside visibility. |
-| Status CDC | Raster-driven vertical blank appears at `VGA_STATUS[2]` after the CPU-domain synchronizer settles. |
-
-The descriptor is `vga-display-smoke.dv.json`. Its summary marker reports
-memory, pixel, and timing check counts. Level0 runs the same real simulation;
-hosted `-dry_run` remains planned, not passed. Frame image comparison and
-physical monitor validation remain follow-up coverage.
-
-## Issue #25 Platform-Library Software Coverage
-
-The existing `c-smoke` software-image selector now explicitly compiles the
-MMIO, bounded VGA text/font, PS/2 Set-2 keyboard, and callback-driven console
-library sources. `platform_api_smoke.c` carries target-side checks for:
-
-| Case | Accepted Behavior |
-| --- | --- |
-| Text/font bounds | Valid text/font accesses read back; invalid row, column, glyph, or glyph-row accesses are rejected. |
-| Set-2 make/break | Plain make emits ASCII; prefix bytes emit no event; break emits no character. |
-| Modifiers | Shifted symbols, Shift letter case, Caps Lock, and Shift-plus-Caps behavior are deterministic. |
-| Extended/unknown | Arrow input publishes the typed extended key with no ASCII; unsupported complete codes publish `FROG_KEY_UNKNOWN`. |
-| Console capacity | Releases/modifiers are filtered, output characters preserve order, and polling consumes no byte beyond caller capacity. |
-
-`tools.build.test_frog_builder` checks that the selector includes every runtime
-source and that the target program calls both MMIO and platform self-checks.
-`-software_image -dry_run` and `-software_image_sim -dry_run` validate the
-checked-in plan only. They do not claim the target checks executed. Issue #27
-implements the connected PS/2 MMIO source and its valid/FIFO/pop/error
-behavior; Issue #28 owns CPU/SoC execution and signature observation.
-
-## Issue #26 Software Demo Contracts
-
-Issue #26 adds four named manifests. `mmio-basic`, `vga-pixel-smoke`, and
-`console-demo` have level1 software-image contract descriptors; `fpga-demo` is
-board-visible and deliberately has no software-image simulation selector.
-
-| Selector | Portable evidence | Deferred observation |
+| Environment | Evidence it can provide | Important limitation |
 | --- | --- | --- |
-| `mmio-basic` | Host execution checks LEDR, all six HEX mirrors, VGA color, and the `0x4d4d494f` signature; hosted CI cross-compiles the image. | Issue #28 observes the signature and MMIO effects through the CPU/SoC. |
-| `vga-pixel-smoke` | Host execution checks the banner, custom glyph rows, placed codepoint, VGA color, and the `0x56474150` signature; hosted CI cross-compiles the image. | Issue #28 observes VGA memory and signature effects; physical scanout remains later FPGA work. |
-| `console-demo` | Host execution feeds deterministic Set-2 bytes through the callback API, checks `FROG CONSOLE` in text memory, and checks the `0x434f4e53` signature. | Issue #27 supplies the connected PS/2 source; Issue #28 observes CPU/SoC effects. |
-| `fpga-demo` | Builder dry-run and hosted cross-compile prove source/artifact wiring and the initialized `0x46504741` signature symbol. | Issues #31-#35 own board integration, reload, programming, and physical behavior. |
+| Hosted Python/CI | Static source/config validation, unit tests, dry-run plans, cross-compilation, artifact contracts, and generated reports. | No licensed RTL simulation or physical board execution. |
+| ModelSim ASE | RTL compilation and procedural directed simulation. | Compiles `FROG_ASSERT*` properties but does not evaluate them (`vsim-8311`). |
+| Questa/self-hosted simulator | Procedural simulation plus supported assertion evaluation. | Requires a licensed registered runner. |
+| DE10-Lite hardware | Physical clocks, reset, pins, UART/PS2/VGA, and visible board behavior. | Requires builder-owned FPGA flows and explicit hardware acceptance evidence. |
 
-The three new level1 entries run the same builder-owned bootstrap contract as
-the existing `c-smoke` entry; they do not run an RTL simulator. Hosted real
-software-image builds prove RISC-V compilation/linking and all four MIF outputs,
-not program execution. UART remains only the host debug/load path, and no demo
-claims CPU execution of UART console or PS/2 FIFO/ready behavior.
+Because ModelSim ASE does not evaluate the shared SVA properties, directed
+testbenches procedurally mirror essential protocol, hold, ordering, known-value,
+and retire invariants. A compile result must never be reported as assertion
+execution. FPGA synthesis, timing analysis, programming, and board observation
+are separate evidence owned by the [DE10-Lite board contract](../fpga/de10_lite/board.md).
 
-## Issue #27 PS2 Component And MMIO Coverage
+## Regression And Gating
 
-`src/dv/ps2_keyboard/tb/tb_ps2_keyboard_smoke.sv` drives serialized PS/2
-clock/data frames into the synchronized receiver and observes the resulting
-FIFO through `rv_mmio`. Builder `-ps2_smoke` checks:
+Suite membership is owned by `cfg/ci/dv_regressions.json`, not embedded in
+tests. [Level 0](regression/level0.md) is the fast component/architectural gate.
+[Level 1](regression/level1.md) includes Level 0 and adds structured-DV compile,
+software-image contracts, and executable SoC software. Level 2 remains reserved
+for longer milestone confidence.
 
-| Case | Accepted behavior |
+The builder expands included levels in manifest order, enforces per-test
+timeouts and required markers, and stops after the first failure. Overall
+runtime budgets and runner fields are planning/scheduling metadata, not an
+aggregate timeout or proof of runner identity. Executed runs preserve per-test
+logs plus stable JSON and Markdown summaries as defined by the
+[report format](regression/report-format.md). Failure evidence identifies the
+label, selector or software image, seed/config when applicable, exact command,
+reason, preserved artifacts, and configuration-owned next debug surface.
+
+Hosted CI validates manifests and dry-run plans; planned tests remain
+`planned`, never `passed`. Real Level 0 and Level 1 simulation requires the
+appropriate self-hosted simulator/toolchain environment. Read the generated
+summary and first-failure log before rerunning an individual label.
+
+## Evidence And Closure Criteria
+
+| Evidence state | Meaning |
 | --- | --- |
-| Pin timing and framing | Non-harmonic pin timing walks relative to the system clock, a good start/eight-data/parity/stop frame publishes one entry, and an invalid high start publishes no entry while recording frame-error history. |
-| Accepted read | Empty accepted and held reads return zero without side effects. Occupied `PS2_DATA` returns the oldest entry and pops once only when `ready_Q103H` advances; held reads do not pop. A simultaneous full-FIFO pop/receive keeps eight ordered entries and places the new event at the tail. |
-| Error frames | Bad parity and bad stop are retained per entry and set the matching sticky plus aggregate status bits. |
-| FIFO policy | Every encoded count from zero through eight and back to zero is checked. Eight entries preserve order through complete drain; the ninth is absent, existing data stays intact, and sticky overflow asserts. |
-| Control/read-only | Independent clears preserve the state owned by the other control; clear-FIFO dominates a same-edge receive and a same-edge new error survives clear-errors. Held writes have no effect before acceptance. Low-byte and halfword writes update enable/W1P fields, upper-byte writes are ignored, disabling preserves queued/sticky state, a completion-boundary event is retained, and a partial frame is abandoned. Data/status writes and reserved bits remain inert/zero. |
+| Static | Source, interface, configuration, or link contract was inspected or validated without compiling target behavior. |
+| Planned | A dry-run resolved inputs and commands but executed no compile, simulation, or hardware action. |
+| Compiled | Sources were accepted by the relevant compiler; runtime behavior and assertions are not thereby proven. |
+| Simulated | A named test executed in a stated backend and all procedural/checker markers passed; assertion evidence is claimed only when the backend evaluates it. |
+| Software built | Target sources compiled and linked and required image artifacts were generated; this is not CPU execution. |
+| Hardware observed | A named image and build ran on the DE10-Lite and the specified physical effects were observed. |
 
-The descriptor is `src/dv/ps2_keyboard/ps2-keyboard-smoke.dv.json`, and the
-stable level0 label is `ps2-keyboard-smoke`. Hosted `-dry_run` reports planned,
-not passed. ModelSim ASE executes the procedural checks but does not evaluate
-the shared SVA macros. CPU/SoC execution of the software adapter remains #28.
+A verification claim is complete only when it names the test or flow, backend,
+inputs/configuration, result, and retained log/report or observable hardware
+evidence. Dry-run, compile, simulation, software-build, and hardware evidence
+must remain distinguishable in CI, PRs, and handoffs.
 
-## Issue #28 SoC Software Integration
+## Coverage And Known Gaps
 
-`src/dv/rv_cpu/tests/tb_soc_software_mmio_basic.sv` executes the real
-`mmio-basic` image through the CPU and complete memory subsystem. It loads all
-four generated memory regions, compares every committed instruction through
-the Issue #17 reference path, stops on the declared DMEM signature write, and
-checks LEDR, HEX0-HEX5, and VGA color state. The detailed test contract is
-`wiki/src/dv/tests/soc-integration.md`.
+Current coverage is primarily directed functional coverage expressed through
+case lists, required markers, committed-event counts, and component check
+counts. It does not yet constitute a complete functional or code-coverage
+closure model. Coverage records what ran; checkers and scoreboards determine
+pass/fail.
 
-The integration test found and covers a load-use corner case in which an older
-forwarded source could leave the forwarding window while the consumer was held
-for a load. `rv_exe` preserves resolved Q102H operands across that stall, while
-the completing Q104H load retains forwarding priority. Compiled software needs
-no NOP padding.
+Known gaps include:
 
-The stable level1 label is `mmio-basic-soc-software`. Normal execution builds
-the image and runs ModelSim/Questa on one self-hosted runner. `-prebuilt` is a
-split-host diagnostic that verifies generated-manifest, source, and artifact
-hashes before simulation; `-dry_run` remains planned evidence only.
+- FENCE behavior, misaligned-access policy, interrupts, and broader exception or
+  privileged behavior outside the bounded CSR/trap subset;
+- broader randomized, constrained-random, functional-coverage, and code-coverage
+  closure;
+- the UART/debug end-to-end cases listed in its component section;
+- VGA frame-image comparison and physical-monitor acceptance;
+- connected UART-driven CPU image execution and wider PS/2/console SoC cases;
+- full assertion execution when only ModelSim ASE is available; and
+- FPGA timing, programming, and physical-board evidence where the owning board
+  and FPGA specifications require it.
 
-## Issue #22 UART/debug component coverage
-
-`src/dv/uart_ctrl/tb/tb_uart_debug_smoke.sv` feeds packet bytes into the
-committed parser. The passive monitor independently reconstructs expected
-transactions from raw bytes with a DV-owned CRC implementation; the checker
-compares all public fields. Directed cases cover ping, read, write, burst-read,
-burst-write, bad CRC and recovery, reserved opcode, invalid length, truncated
-packet timeout and recovery, and reset during a partial packet. The same test
-checks halt-required rejection, confirmed halt, one-cycle debug-memory read,
-write and IMEM load-image requests, burst request, reset-PC qualification, and
-resume through `rv_uart_debug_ctrl`. Run `python tools/build/frog_builder.py -uart_debug_smoke` on
-ModelSim/Questa. Hosted-safe `-dry_run` checks source, descriptor, monitor, and
-checker contracts while explicitly reporting simulation as not run. Full
-memory readback/byte-enable scoreboarding, failed-beat burst termination,
-serial response decoding, framing-error injection, and connected CPU/IMEM/DMEM
-image execution remain follow-up gaps; Issue #23 adds host integration.
-
-## Issue #15 RV32I Directed Smoke
-
-`src/dv/rv_cpu/smoke/rv32i-smoke.dv.json` and
-`src/dv/rv_cpu/smoke/rv32i/` provide category-tagged directed coverage. Run:
-
-```text
-python tools/build/frog_builder.py -rv32i_smoke
-```
-
-| Category | Accepted Behavior |
-| --- | --- |
-| `arith` | LUI/AUIPC/ADDI/ADD/SUB/logical/shift retire expected `rf_data`. |
-| `branch` | Taken branches flush the wrong-path instruction; not-taken keeps fall-through. |
-| `jump` | JAL/JALR write the link register and redirect; wrong-path is flushed. |
-| `load_store` | SW/LW/LB/LBU match retire `mem_*` fields; load-use stall fires at least once. |
-
-On failure the simulation log prints `FAIL category=<name> ...` so the broken
-instruction class is obvious without a waveform.
-
-## Issue #16 Structured Testbench Path
-
-The RV32I smoke now enters through `rv_cpu_env` instead of placing stimulus,
-observation, and checking in the test top. Typed observations flow from the
-passive monitor to `rv_cpu_retirement_tracker`; only samples qualified by
-`retire_valid_Q104H` become committed events. The tracker sends that ordered
-stream to the directed scoreboard and the issue #17 reference-model hook.
-
-The level0 pass condition remains the 36 expected architectural retire events,
-the required load-use observation, no unexpected non-NOP drain event, and no
-timeout. Generic monitor observations may include lower-level signals for
-component checks, but only the tracker output contributes CPU architectural
-events. `-dv_compile` validates the component structure, while
-`-rv32i_smoke` compiles and runs the structured path on a self-hosted simulator.
-`cfg/ci/dv_regressions.json` registers that selector in `level0` and reserves
-empty `level1` and `level2` lists for later issues; tests do not encode their
-own regression selection policy.
-
-## Issue #17 Architectural Reference Comparison
-
-The level0 RV32I smoke now derives expectations from an independent
-architectural model instead of a hand-authored retire table. The model owns its
-own PC, registers, program image, and data-memory image and supports every
-instruction class currently accepted by the baseline RTL decode: LUI/AUIPC,
-register/immediate ALU operations, signed/unsigned branches, JAL/JALR, byte,
-halfword, and word loads/stores.
-
-Each `retire_valid_Q104H` event steps the model exactly once. The scoreboard
-compares PC, instruction, register writeback, memory effect fields and byte
-enables, plus trap/cause fields. Instructions suppressed by reset, debug hold,
-stall bubbles, branch flush, or another kill never reach the tracker and never
-step the model. The test also prints a labeled intentional mismatch probe so
-reviewers can verify the expected/actual diagnostic format without failing the
-passing architectural run.
-
-Issue #130 extends that independent raw-instruction path with all six CSR
-encodings, supported/read-only/unknown CSR legality, exact illegal trap state,
-and `mret`. A taken branch flushes an illegal word; monitor checks reject retire
-during reset/debug hold; executable recovery requires exactly three trap
-retires. Counter reset/inhibit/rollover/trap/stall/debug-hold rules are checked
-independently in the focused CSR component test. Scoreboard mismatch context
-includes commit, PC, instruction, CSR address, expected/observed values, and
-trap fields.
-
-FENCE, misaligned-access policy, interrupts, and other exception/privileged
-behavior remain deferred.
-
-The model accepts only complete legal RV32I encodings for its supported subset.
-Full R-type `funct7`, shift-immediate upper bits, and JALR `funct3` are checked;
-M-extension and reserved encodings are unsupported. A DV-owned full-instruction
-enum separates independent raw-instruction decode from architectural execution.
-Focused ModelSim checks prove legal enum mappings and prove illegal encodings do
-not change model PC, registers, DMEM, or the observed-commit count.
-
-## Regression Closure
-
-| Level | Use |
-| --- | --- |
-| `level0` | Fast compile/reset/smoke checks for normal iteration. |
-| `level1` | Broader directed and integration tests for PR confidence. |
-| `level2` | Longer milestone checks and wider integration confidence. |
-
-Every regression report should name the selected level, command, result,
-failing test, and artifact or log path needed for debug.
-
-Issue #18 implements the checked-in `frog.dv_regressions.v1` manifest and the
-builder command `-regression -level level0|level1`. Level0 selects the real
-`uart-debug-smoke`, `mmio-register-smoke`, `ps2-keyboard-smoke`,
-`vga-display-smoke`, and `cpu-rv32i-smoke` simulations. Level1 includes level0 and adds the
-structured CPU TB simulator compile plus the current `c-smoke` software-image
-integration contract. Stable labels, runtime budgets, runner classes, per-test
-timeouts, and required output markers are owned by the manifest; tests do not
-select their own regression level.
-
-Overall `runtime_budget_seconds` and per-test `runner` values are planning and
-CI-scheduling metadata. The builder reports runner requirements without
-verifying runner identity and enforces only each `timeout_seconds` value. It
-consumes `reporting.output_root` for generated logs and uses fixed fail-fast
-execution. Issue #20 publishes normalized pass/fail/planned counts and paths
-through `cfg/ci/stats_collection.json`; hosted dry-runs remain visibly planned.
-
-Hosted CI validates the manifest through bootstrap config QA and level0/level1
-dry-runs. Real simulator regressions remain on a registered self-hosted
-ModelSim/Questa runner: level0 is
-`required-code` when that runner exists, while level1 is nightly,
-pre-merge-on-request, or manual. See `regression/level0.md`,
-`regression/level1.md`, and `regression/manifest-format.md`.
+New capabilities must update this plan or their owning linked specification,
+add focused checking at the lowest useful level, register appropriate regression
+coverage, and state the strongest evidence actually obtained.
