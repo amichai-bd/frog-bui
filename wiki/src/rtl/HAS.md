@@ -123,8 +123,8 @@ decode/register-read (`rv_dec`), execute (`rv_exe`), and the `rv_cpu`
 integration shell. This slice is intentionally hosted-safe and observable: it
 supports sequential fetch, baseline ALU/LUI/AUIPC/branch decoding, register
 operand reads, immediate construction, ALU result staging, register writeback,
-and early `t_retire` events. Full stall/flush/hazard, CSR, trap, memory, and
-final branch redirect behavior remain with the follow-up CPU issues.
+and early `t_retire` events. Later slices implemented stall/flush/hazard,
+memory, the bounded CSR/trap path, and final branch/trap redirect behavior.
 
 ## Issue #13 Control And Writeback
 
@@ -146,7 +146,16 @@ inside `rv_exe`. Live Q103H/Q104H forwarding remains higher priority, so the
 completing load updates its dependent source while an older source cannot age
 out of the forwarding window during the stall.
 
-Memory subsystem, CSR, trap, and full RV32I coverage remain with issues #14-#15.
+The memory subsystem and full RV32I baseline are implemented by #14-#15.
+Issue #130 completes the bounded machine CSR and synchronous illegal-trap path:
+
+| Area | Implemented contract |
+| --- | --- |
+| Decode/execute | All six Zicsr encodings, pre-write value, register/immediate source, `rd=x0`, and zero-source suppression. |
+| CSR owner | `rv_csr` owns bounded machine CSR state, 64-bit counters, inhibit, direct `mtvec`, trap capture, and `mret` target values. |
+| Control | `rv_ctrl` remains the sole redirect/flush/stall/kill/retire-valid owner. |
+| Retirement | `rv_wb` publishes CSR effects and one committed illegal trap; flushed/reset/debug-held instructions never publish. |
+| Software/DV | Public trap ABI plus executable recovery with independent retire comparison. |
 
 ## Issue #14 Memory Subsystem Shell
 
@@ -199,7 +208,9 @@ Issue #15 makes directed CPU simulation meaningful for the implemented baseline:
 | Jump | `JAL`, `JALR` with link writeback and redirect flush |
 | Load/store | `SW`, `LW`, `LB`, `LBU`, plus load-use stall |
 
-Builder entrypoint: `python tools/build/frog_builder.py -rv32i_smoke`. Failures name the category in the log. CSR, SYSTEM, FENCE, misaligned traps, and exhaustive ISA remain later.
+Builder entrypoint: `python tools/build/frog_builder.py -rv32i_smoke`. Failures
+name the category in the log. Issue #130 adds CSR, illegal SYSTEM/traps, and
+`mret`; FENCE, misaligned traps, and exhaustive ISA coverage remain separate.
 
 ## Issue #11 Package Expansion
 

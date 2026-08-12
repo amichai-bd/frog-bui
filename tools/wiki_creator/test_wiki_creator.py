@@ -148,8 +148,15 @@ class WikiCreatorTests(unittest.TestCase):
                 article = rendered.split('<article class="article">', 1)[1].split("</article>", 1)[0]
                 self.assertIn(f">{heading}</h1>", article)
                 self.assertNotIn(">README.md<", rendered)
-            self.assertEqual(len(report["pages"]), 74)
-            self.assertIn("wiki-project-dictionary.html", {page["output"] for page in report["pages"]})
+            page_sources = {page["source"] for page in report["pages"]}
+            expected_sources = {
+                path.relative_to(wc.REPO_ROOT).as_posix()
+                for path in wc.markdown_inputs()
+            }
+            self.assertEqual(page_sources, expected_sources)
+            page_outputs = {page["output"] for page in report["pages"]}
+            self.assertIn("wiki-project-dictionary.html", page_outputs)
+            self.assertIn("wiki-src-sw-platform-stack-csr-and-traps.html", page_outputs)
             self.assertNotIn("wiki-readme.html", {page["output"] for page in report["pages"]})
             self.assertEqual(report["compatibility_routes"], [{"output": "wiki-readme.html", "target": "index.html"}])
             self.assertIn('<link rel="canonical" href="index.html">', redirect)

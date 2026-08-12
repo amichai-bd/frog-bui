@@ -74,6 +74,40 @@ module tb_rv32i_smoke
     always #5 clk = ~clk;
     always #20 clk_25MHz = ~clk_25MHz;
 
+    // Exercise counter behavior in the integrated CPU, in addition to the
+    // focused rv_csr component checks. A debug-held core must keep mcycle
+    // moving without retiring, and a real load-use pipeline stall must not
+    // freeze mcycle.
+    initial begin : counter_integration_checks
+        logic [63:0] mcycle_before;
+        logic [63:0] minstret_before;
+
+        wait (!tb_if.rst && !tb_if.run_phase && debug_halt_ack);
+        @(negedge clk);
+        mcycle_before = u_rv_cpu.u_rv_csr.mcycle;
+        minstret_before = u_rv_cpu.u_rv_csr.minstret;
+        repeat (3) @(posedge clk);
+        #1;
+        if (u_rv_cpu.u_rv_csr.mcycle !== (mcycle_before + 64'd3)) begin
+            $fatal(1, "COUNTER-INTEGRATION debug hold froze mcycle");
+        end
+        if (u_rv_cpu.u_rv_csr.minstret !== minstret_before) begin
+            $fatal(1, "COUNTER-INTEGRATION debug hold changed minstret");
+        end
+
+        wait (tb_if.load_use_hazard_Q102H);
+        @(negedge clk);
+        mcycle_before = u_rv_cpu.u_rv_csr.mcycle;
+        @(posedge clk);
+        #1;
+        if (u_rv_cpu.u_rv_csr.mcycle !== (mcycle_before + 64'd1)) begin
+            $fatal(1, "COUNTER-INTEGRATION load-use stall froze mcycle");
+        end
+        $display(
+            "COUNTER-INTEGRATION PASS debug-hold and load-use-stall mcycle behavior"
+        );
+    end
+
     initial begin
         rv_cpu_tb_config tb_config = new();
         rv_cpu_env env = new(tb_if, tb_config);

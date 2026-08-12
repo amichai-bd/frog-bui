@@ -70,7 +70,7 @@ observable behavior rather than private pipeline timing:
 
 ### Retire Stream Acceptance
 
-Retire validity is now stable enough for the future reference model:
+Retire validity is the implemented reference-model boundary:
 `retire_valid_Q104H` is asserted exactly once per committed instruction. Flushed,
 stalled, reset, and debug-held slots clear their valid bit upstream and never
 appear in the stream. Register-file writes cannot happen without a retire event,
@@ -294,8 +294,17 @@ step the model. The test also prints a labeled intentional mismatch probe so
 reviewers can verify the expected/actual diagnostic format without failing the
 passing architectural run.
 
-CSR, SYSTEM, FENCE, architectural traps/exceptions, and misaligned-access
-policy remain deferred with their corresponding RTL functionality.
+Issue #130 extends that independent raw-instruction path with all six CSR
+encodings, supported/read-only/unknown CSR legality, exact illegal trap state,
+and `mret`. A taken branch flushes an illegal word; monitor checks reject retire
+during reset/debug hold; executable recovery requires exactly three trap
+retires. Counter reset/inhibit/rollover/trap/stall/debug-hold rules are checked
+independently in the focused CSR component test. Scoreboard mismatch context
+includes commit, PC, instruction, CSR address, expected/observed values, and
+trap fields.
+
+FENCE, misaligned-access policy, interrupts, and other exception/privileged
+behavior remain deferred.
 
 The model accepts only complete legal RV32I encodings for its supported subset.
 Full R-type `funct7`, shift-immediate upper bits, and JALR `funct3` are checked;

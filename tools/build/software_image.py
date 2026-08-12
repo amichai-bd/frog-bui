@@ -140,11 +140,10 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
     selector = manifest["selector"]
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = declared_paths(output_dir, selector)
-    # A failed rebuild must never leave a stale successful artifact or manifest.
-    clear_declared_outputs(output_dir, selector)
     required_inputs = [*manifest["sources"], manifest["linker_script"], manifest["memory_map"]]
     missing_inputs = [item for item in required_inputs if not (repo_root / item).is_file()]
     if missing_inputs:
+        clear_declared_outputs(output_dir, selector)
         return {
             "ok": False,
             "compiler": "not-run",
@@ -162,12 +161,17 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
             "written": [],
         }
 
+    # Discovery failures are not rebuild attempts: preserve a previously
+    # generated image so a second host can hash-verify and simulate it. Once a
+    # usable compiler is present, clear every declared output before rebuilding.
+    clear_declared_outputs(output_dir, selector)
     scratch_dir = output_dir.parent / f".{selector}-objects"
     scratch_dir.mkdir(parents=True, exist_ok=True)
     for stale_object in scratch_dir.glob("*.o"):
         stale_object.unlink()
     compile_flags = [
-        "-march=rv32i", "-mabi=ilp32", "-ffreestanding", "-fno-builtin", "-Os", "-g",
+        f"-march={manifest['architecture']}", f"-mabi={manifest['abi']}",
+        "-ffreestanding", "-fno-builtin", "-Os", "-g",
         f"-ffile-prefix-map={repo_root}=.", f"-fdebug-prefix-map={repo_root}=.",
         f"-I{repo_root / 'src' / 'sw' / 'include'}",
     ]
@@ -185,7 +189,8 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
                     "written": []}
 
     link_flags = [
-        "-march=rv32i", "-mabi=ilp32", "-nostdlib", "-nostartfiles",
+        f"-march={manifest['architecture']}", f"-mabi={manifest['abi']}",
+        "-nostdlib", "-nostartfiles",
         f"-Wl,-Map={paths['map']}", "-Wl,--build-id=none",
         f"-T{repo_root / manifest['linker_script']}",
     ]

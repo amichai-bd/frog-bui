@@ -1,37 +1,24 @@
-# CPU, UART, MMIO, PS2, And VGA Level0 Regression
+# CPU, UART, MMIO, CSR, PS2, And VGA Level0 Regression
 
-Level0 is the fast architectural/component gate for normal CPU/UART/VGA/PS2 RTL,
-DV, and software iteration. It should stay small enough for per-PR execution
-on a self-hosted or local simulator environment. Its 720-second suite budget
-is a planning expectation; the builder enforces each test's checked-in timeout.
-
-Run it with:
+Level0 is the fast architectural/component gate for normal CPU/platform
+iteration. Its 840-second planning budget equals the sum of all six configured
+per-test timeouts; no test or coverage was removed to meet the budget. The
+builder enforces each individual timeout.
 
 ```text
 python tools/build/frog_builder.py -regression -level level0
 ```
 
 The manifest selects `uart-debug-smoke`, `mmio-register-smoke`,
-`ps2-keyboard-smoke`, `vga-display-smoke`, and `cpu-rv32i-smoke`. The UART test checks packet
-monitor/checker and CPU debug bridge behavior. The MMIO test
-runs the focused `rv_mmio` component simulation; the CPU test runs the real
-`rv32i-smoke` ModelSim flow, including the committed-instruction reference
-model, scoreboard, decoder-legality checks, and final testbench summary. The
-VGA test covers text/font reads and writes, foreground/background glyph
-pixels, raster sync transitions, and synchronized status.
-The PS2 test serializes good and malformed frames and checks the receiver,
-eight-entry FIFO, accepted-read pop, status/control bits, and overflow policy.
+`csr-trap-smoke`, `ps2-keyboard-smoke`, `vga-display-smoke`, and
+`cpu-rv32i-smoke`. The CSR test checks legal operations, read-only/unknown
+access traps, direct redirects, `mret`, reset, masks, inhibit, 64-bit counter
+rollover, trap exclusion from `minstret`, stall/debug-hold counter policy, and
+LFSR behavior. The CPU smoke uses the independent committed-instruction model
+and includes a flushed illegal word.
 
-Run level0 before review for changes to CPU/UART/VGA/PS2 RTL or DV, the RV32I smoke
-image, software display assets, or the reference-model/retirement contract.
-Hosted CI validates the manifest;
-the real suite remains `required-code` on a registered self-hosted simulator
-runner because GitHub-hosted runners do not provide ModelSim.
-
-The manifest runner value is scheduling metadata. The builder reports it but
-does not verify runner identity; the selected smoke fails normally if ModelSim
-or Questa is unavailable on `PATH`.
-
-Required evidence is exit status zero plus each test's configured summary and
-`RESULT: PASS` markers in its per-test log. Hosted `-dry_run` reports every test
-as planned and never as executed passes.
+Run level0 before review for changes to CPU/peripheral RTL or DV, CSR/trap
+behavior, the RV32I image, or the reference-model/retirement contract. Real
+execution requires ModelSim/Questa on a local or registered self-hosted runner.
+Hosted `-dry_run` reports planned tests only. Required evidence is exit zero
+plus every configured summary and `RESULT: PASS` marker.

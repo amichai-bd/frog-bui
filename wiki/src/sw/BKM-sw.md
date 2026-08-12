@@ -54,10 +54,12 @@ they use, and how they are validated in simulation or on FPGA.
 ## Governed Paths
 
 | Path | Role |
+| CSR/trap ABI stays explicit | Public CSR access, trap-frame layout, handler arguments, `mepc` update, and unsupported privileged behavior live in `platform-stack/csr-and-traps.md`. |
 | --- | --- |
 | `wiki/src/sw/BKM-sw.md` | This file: software philosophy and platform patterns. |
 | `wiki/src/sw/platform-stack/startup.md` | Reset entry and early startup contract. |
 | `wiki/src/sw/platform-stack/linker.md` | Linker memory layout and image-facing sections. |
+| `wiki/src/sw/platform-stack/csr-and-traps.md` | Public machine CSR subset, trap entry/frame/handler ABI, recovery contract, and limitations. |
 | `wiki/src/sw/platform-stack/display.md` | VGA text/font layout, public headers, color/status, and asset contract. |
 | `wiki/src/sw/platform-stack/platform-libraries.md` | Public MMIO, display, input-translation, and console helper contract. |
 | `wiki/src/sw/platform-stack/software-image-artifacts.md` | Generated software-image manifest and artifact contract. |

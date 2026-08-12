@@ -16,9 +16,20 @@ _start:
     j .Lbss_loop
 
 .Lmain:
+    la t0, frog_trap_entry
+    /* csrw mtvec, t0; encoded directly so plain RV32I images still build. */
+    .word 0x30529073
     call main
 
 .Lhalt:
+
+# A weak safe default keeps every image linkable. Trap-aware images provide
+# the strong assembly entry from src/sw/runtime/trap_entry.S.
+    .weak frog_trap_entry
+    .type frog_trap_entry, @function
+frog_trap_entry:
+    j frog_trap_entry
+    .size frog_trap_entry, . - frog_trap_entry
     j .Lhalt
 
     .size _start, . - _start

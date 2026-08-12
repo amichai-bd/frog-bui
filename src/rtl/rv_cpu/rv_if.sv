@@ -47,7 +47,9 @@ module rv_if
     assign pc_plus4_Q100H = pc_Q100H + PC_INCREMENT;
 
     // Mux to choose between pc_plus4 and branch_target
-    assign selected_next_pc_Q100H = ctrl.sel_next_pc_branch_target_Q102H ? branch_target_Q102H : pc_plus4_Q100H;
+    assign selected_next_pc_Q100H = ctrl.trap_redirect_Q102H
+        ? ctrl.redirect_pc_Q102H : ctrl.sel_next_pc_branch_target_Q102H
+            ? branch_target_Q102H : pc_plus4_Q100H;
 
     // Hold the PC until the first fetch is valid, otherwise the instruction at
     // RV_RESET_PC is issued as invalid and never retires

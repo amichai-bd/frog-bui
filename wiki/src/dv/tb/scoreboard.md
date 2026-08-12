@@ -1,20 +1,29 @@
 # CPU Testbench Scoreboard
 
-`rv_cpu_scoreboard` asks `rv_cpu_reference_model_hook` to predict one expected
-record for every ordered committed event, then compares all currently available
-`t_retire` fields: PC, instruction, register-write enable/destination/data,
-memory valid/direction/address/write-data/read-data/byte-enable, trap, and trap
-cause. A mismatch reports category, retire index, field name, expected value,
-and actual value. Unsupported model instructions, timeouts, missing retires,
-and missing load-use observations are also failures.
+`rv_cpu_scoreboard` consumes the ordered committed-event mailbox and asks the
+independent raw-instruction model for one expected record per event. It compares
+every public `t_retire` field: PC, instruction, register write, memory effect,
+CSR effect, trap flag, and trap cause.
 
-The smoke runs a non-failing intentional mismatch probe before DUT execution.
-Its `EXPECTED-MISMATCH` line demonstrates the same retire index, field, and
-expected-versus-actual diagnostic shape used by real failures.
+## Diagnostics
 
-Focused decoder-legality checks reject an M-extension instruction, a reserved
-R-type `funct7`, a reserved shift-immediate upper encoding, and a nonzero JALR
-`funct3`. Each check also verifies that model PC, all registers, every DMEM
-byte, and the observed-commit count remain unchanged. The same focused checks
-compare legal ADD, SUB, SRL, SRA, SLLI, SRLI, and SRAI encodings directly
-against their expected DV-owned full-instruction enum values.
+Every field failure names category, commit index, field, expected value, and
+observed value. After any event mismatch, one `FAIL-CONTEXT` line always prints
+the complete required context together: commit index, expected/observed PC,
+expected/observed instruction, expected/observed CSR address,
+expected/observed trap flag, and expected/observed trap cause. This keeps an
+illegal-CSR failure actionable without a waveform.
+
+The non-failing intentional mismatch probe emits `EXPECTED-MISMATCH` before
+DUT execution to demonstrate the base diagnostic format. Unsupported model
+instructions, timeout, missing commits, missing load-use stall, retire during
+reset, and retire during debug hold are failures.
+
+## Focused Checks
+
+Decoder-legality checks compare ADD/SUB/shift and all six CSR encodings directly
+against the DV-owned full-instruction enum, and reject M-extension, reserved
+R-type/shift, and invalid JALR encodings. The RV32I program contains a flushed
+illegal word. The trap-runtime scoreboard counts exactly three committed trap
+events while comparing `mepc`/`mcause`/`mtval` behavior through subsequent CSR
+reads and `mret` control flow.

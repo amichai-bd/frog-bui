@@ -80,16 +80,13 @@ records, memory/debug request records, CSR records, and `t_retire`.
 The committed retire stream is the architectural comparison boundary. DV
 consumers must not depend on private forwarding or hazard timing. The retire
 record carries PC, instruction, register writeback, memory effect, and trap
-fields as defined in `t_retire`.
+plus CSR effect fields as defined in `t_retire`.
 
 ## Known Deferrals
 
-| Deferral | Follow-Up |
-| --- | --- |
-| Trap, CSR redirect, and load-use stall activation | Issues #14-#15. |
-| `rv_ma` taking over the Q103H-to-Q104H payload staging | Issue #14. |
-| Memory subsystem shell and MMIO address behavior | Issue #14. |
-| RV32I instruction coverage and stronger DV comparison | Issues #15-#18. |
+CSR/trap/`mret`, memory, stage ownership, and independent comparison are
+implemented. Remaining CPU deferrals are FENCE, misaligned exceptions,
+interrupts, privilege expansion, and broader compliance coverage.
 
 ## Issue #12 Baseline Integration
 
@@ -99,9 +96,9 @@ with a minimal internal ALU writeback path. It exposes:
 | Output | Baseline Meaning |
 | --- | --- |
 | `imem_word_addr_Q100H` / `imem_rd_en_Q100H` | Sequential instruction fetch from `RV_RESET_PC`, held when debug halt is requested. |
-| `retire_Q104H` / `retire_valid_Q104H` | Early committed-event hook carrying PC, instruction, register destination/data, and zeroed memory/trap fields. |
-| `core2dmem_req_Q103H` / valid | Held inactive until issue #14 implements the memory subsystem path. |
+| `retire_Q104H` / `retire_valid_Q104H` | Final committed-event hook carrying register, memory, CSR, and trap effects. |
+| `core2dmem_req_Q103H` / valid | Implemented memory/MMIO request path. |
 
-The baseline honors reset and debug-halt retire suppression. Full control,
-branch redirect, hazard/stall/flush, CSR, memory, and final writeback policy
-remain deferred to the follow-up issues named above.
+The integrated CPU instantiates `rv_csr`, routes qualified Q102H CSR/trap
+requests and response redirects through control, stages CSR trace through
+Q103H/Q104H, and publishes one faulting trap event before software recovery.

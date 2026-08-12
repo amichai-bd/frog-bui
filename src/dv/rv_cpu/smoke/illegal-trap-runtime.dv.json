@@ -1,0 +1,23 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "illegal-trap-runtime",
+  "regression_level": "level1",
+  "runner": "self-hosted",
+  "coverage": [
+    "soc-software-integration",
+    "retire-reference-model",
+    "machine-csr",
+    "illegal-instruction-trap",
+    "mret-runtime"
+  ],
+  "builder_action": "-software_image_sim -selector illegal-trap-runtime",
+  "software_test": "src/dv/rv_cpu/tests/illegal-trap-runtime.software-test.json",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_illegal_trap_runtime.sv",
+  "required_log_markers": [
+    "SoC software TB summary: selector=illegal-trap-runtime",
+    "RESULT: PASS"
+  ],
+  "execution": "soc-simulation",
+  "result": "planned",
+  "simulation": "not-run"
+}

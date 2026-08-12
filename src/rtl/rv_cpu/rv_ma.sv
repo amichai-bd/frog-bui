@@ -20,6 +20,7 @@ module rv_ma
     input  logic [RV_INSN_W-1:0] instruction_Q103H,
     input  logic [RV_ADDR_W-1:0] pc_plus4_Q103H,
     input  logic [RV_XLEN-1:0]   alu_out_Q103H,
+    input  t_csr_trace          csr_trace_Q103H,
     input  logic [RV_XLEN-1:0]   csr_rd_data_Q103H,
     input  logic [RV_XLEN-1:0]   dmem_wr_data_Q103H,
 
@@ -31,6 +32,7 @@ module rv_ma
     output logic [RV_INSN_W-1:0] instruction_Q104H,
     output logic [RV_XLEN-1:0]   pre_wb_data_Q104H,
     output t_core2mem_req        core2dmem_req_Q104H,
+    output t_csr_trace          csr_trace_Q104H,
     output logic                 core2dmem_req_valid_Q104H
 );
 
@@ -85,6 +87,7 @@ module rv_ma
 
     //----------------------------------------------------------
     // Pipeline registers
+    `DFF_RST_EN(csr_trace_Q104H, csr_trace_Q103H, clk, ctrl.ready_Q103H, rst, '0)
     //----------------------------------------------------------
 
     // Q103H -> Q104H stage boundary, held when control holds the stage

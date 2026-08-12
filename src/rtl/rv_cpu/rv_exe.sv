@@ -29,7 +29,10 @@ module rv_exe
     output logic [RV_INSN_W-1:0] instruction_Q103H,
     output logic [RV_ADDR_W-1:0] pc_plus4_Q103H,
     output logic [RV_XLEN-1:0]   alu_out_Q103H,
+    output t_csr_req            csr_req_Q102H,
+    output t_csr_trap_req       csr_trap_req_Q102H,
     output logic [RV_XLEN-1:0]   csr_wr_data_Q102H,
+    output t_csr_trace          csr_trace_Q103H,
     output logic [RV_XLEN-1:0]   csr_rd_data_Q103H,
     output logic [RV_XLEN-1:0]   dmem_wr_data_Q103H
 );
@@ -50,6 +53,7 @@ module rv_exe
     logic [RV_XLEN-1:0]   csr_imm_data_Q102H;
 
     logic               fwd_rs1_from_Q103H;
+    t_csr_trace              csr_trace_Q102H;
     logic               fwd_rs1_from_Q104H;
     logic               fwd_rs2_from_Q103H;
     logic               fwd_rs2_from_Q104H;
@@ -157,9 +161,32 @@ module rv_exe
         : (pc_Q102H + imm_Q102H);
     assign pc_plus4_Q102H      = pc_Q102H + PC_INCREMENT;
 
-    // CSR write data is prepared here; the CSR block itself is deferred.
+    // CSR request data uses the forwarded register value or zero-extended
+    // immediate. SET/CLEAR with a zero source is a read with no write effect.
     assign csr_imm_data_Q102H = {{(RV_XLEN-5){1'b0}}, ctrl.csr_imm_Q102H};
     assign csr_wr_data_Q102H  = ctrl.csr_imm_en_Q102H ? csr_imm_data_Q102H : fwd_rs1_data_Q102H;
+    assign csr_req_Q102H.op = ctrl.csr_op_Q102H;
+    assign csr_req_Q102H.addr = ctrl.csr_addr_Q102H;
+    assign csr_req_Q102H.wr_data = csr_wr_data_Q102H;
+    assign csr_req_Q102H.write_en = ctrl.csr_en_Q102H &&
+        ((ctrl.csr_op_Q102H == CSR_OP_WRITE) ||
+         (ctrl.csr_imm_en_Q102H ? (ctrl.csr_imm_Q102H != '0) :
+                                  (ctrl.rs1_Q102H != RV_REG_ZERO)));
+
+    assign csr_trap_req_Q102H.illegal_instruction =
+        ctrl.valid_Q102H && ctrl.ready_Q102H &&
+        !ctrl.load_use_stall_Q102H && ctrl.illegal_instruction_Q102H;
+    assign csr_trap_req_Q102H.mret = ctrl.valid_Q102H &&
+        ctrl.ready_Q102H && !ctrl.load_use_stall_Q102H && ctrl.is_mret_Q102H;
+    assign csr_trace_Q102H.valid = ctrl.valid_Q102H && ctrl.ready_Q102H &&
+        !ctrl.load_use_stall_Q102H && ctrl.csr_en_Q102H;
+    assign csr_trace_Q102H.write = csr_trace_Q102H.valid &&
+                                   csr_req_Q102H.write_en && !csr_resp_Q102H.illegal;
+    assign csr_trace_Q102H.addr = ctrl.csr_addr_Q102H;
+    assign csr_trace_Q102H.rd_data = csr_resp_Q102H.rd_data;
+    assign csr_trace_Q102H.wr_data = csr_resp_Q102H.wr_data;
+    assign csr_trap_req_Q102H.pc = pc_Q102H;
+    assign csr_trap_req_Q102H.instruction = instruction_Q102H;
 
     //----------------------------------------------------------
     // Pipeline registers
@@ -169,6 +196,7 @@ module rv_exe
     `DFF_RST_EN(instruction_Q103H, instruction_Q102H, clk, ctrl.ready_Q102H, rst, '0)
     `DFF_RST_EN(pc_plus4_Q103H, pc_plus4_Q102H, clk, ctrl.ready_Q102H, rst, '0)
     `DFF_RST_EN(alu_out_Q103H, alu_out_Q102H, clk, ctrl.ready_Q102H, rst, '0)
+    `DFF_RST_EN(csr_trace_Q103H, csr_trace_Q102H, clk, ctrl.ready_Q102H, rst, '0)
     `DFF_RST_EN(csr_rd_data_Q103H, csr_resp_Q102H.rd_data, clk, ctrl.ready_Q102H, rst, '0)
     `DFF_RST_EN(dmem_wr_data_Q103H, fwd_rs2_data_Q102H, clk, ctrl.ready_Q102H, rst, '0)
 
