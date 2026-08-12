@@ -89,7 +89,7 @@ aligned with the MAS files and implementation.
 
 | Module | Owning Spec | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `frog_cpu_de10_lite_top` | `wiki/src/fpga/BKM-fpga.md` | #11 | planned | DE10-Lite board pins to CPU, memory subsystem, UART, PS2, and VGA records. | #31 | Board integration wrapper; detailed FPGA spec arrives when concrete board behavior is implemented. |
-| `frog_clock_divider` | `wiki/src/fpga/BKM-fpga.md` | #11 | planned | Clock/reset to divided clock helper if retained. | #31 | Simple generated/derived clock helper if retained. |
-| `frog_de10_25mhz_pll` | `wiki/src/fpga/BKM-fpga.md` | #11 | planned | Vendor PLL wrapper from 50 MHz reference to 25 MHz VGA clock. | #31/#32 | Vendor PLL wrapper. |
-| `rv_button_reset_sync` | `wiki/src/fpga/BKM-fpga.md` | #11 | planned | Async button input to debounced synchronous reset. | #31 | Button reset synchronizer and debounce behavior. |
+| `frog_cpu_de10_lite_top` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | DE10-Lite board pins to CPU, memory subsystem, UART, PS2, and VGA records. | #32-#34 | Board integration wrapper; later issues own build, reload, and programming. |
+| `frog_clock_divider` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | Clock/reset to portable even-integer divided clock. | #32 | May remain the portable model when vendor PLL materialization is added. |
+| `frog_de10_25mhz_pll` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | Stable 50 MHz reference to 25 MHz VGA clock/lock wrapper. | #32 | Builder may materialize vendor implementation behind this interface. |
+| `rv_button_reset_sync` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | Async assertion and two-flop synchronous reset release. | complete | DE10-Lite keys are board-debounced; release is synchronized per domain. |

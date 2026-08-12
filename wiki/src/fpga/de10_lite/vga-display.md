@@ -22,10 +22,12 @@ ordinary operation.
 
 ## Clock And Pin Handoff
 
-Issue #32 owns a declared PLL wrapper that derives 25 MHz from the DE10-Lite
-50 MHz reference. Issue #31 owns top-level wiring and pin assignments. Those
-changes must preserve the `t_vga_outputs` field widths/polarity rather than
-recreating timing in the board wrapper.
+Issue #31 owns the declared clock wrapper, portable 50-to-25 MHz
+implementation, top-level wiring, reset release, and pin assignments. Issue #32
+may materialize vendor PLL implementation details behind that stable wrapper
+during the builder-owned Quartus flow. Both issues must preserve the
+`t_vga_outputs` field widths/polarity rather than recreating timing in the board
+wrapper.
 
 No pin assignment, vendor IP output, or Quartus project database is added by
 Issue #24.

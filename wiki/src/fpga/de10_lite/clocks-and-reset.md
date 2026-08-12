@@ -1,0 +1,45 @@
+# DE10-Lite Clocks And Reset
+
+## Clock Domains
+
+| Domain | Source | Frequency | Consumers |
+| --- | --- | ---: | --- |
+| CPU/platform | `MAX10_CLK1_50` | 50 MHz | CPU, memory/MMIO CPU ports, UART/debug, PS/2 receive. |
+| VGA pixel | `frog_de10_25mhz_pll.clk_25MHz` | 25 MHz | VGA raster, graphics, and pixel-side text/font RAM ports. |
+
+`frog_de10_25mhz_pll` is the stable wrapper boundary. Issue #31 provides a
+portable divide-by-two implementation and lock contract so RTL/static
+validation is vendor-independent. Issue #32 may materialize a vendor PLL behind
+the same ports during builder-owned Quartus flow; it must preserve 25 MHz output
+and lock/reset behavior. The clock is never gated for ordinary operation.
+
+The SDC declares the 20 ns reference clock and divide-by-two generated clock.
+Final timing closure remains outside Issue #31.
+
+## Reset Policy
+
+`KEY[0]` is electrically active-low and the board supplies a debounced button.
+Pressing it asynchronously asserts reset. `rv_button_reset_sync` releases reset
+only after two rising edges in its destination domain:
+
+- CPU reset releases on `MAX10_CLK1_50`;
+- pixel reset releases on `clk_25MHz` only after the clock wrapper reports
+  `locked`.
+
+The synchronizer's direct `always_ff @(posedge clk or posedge async_reset)` is
+a documented macro exception because asynchronous reset assertion is the module
+contract. The clock divider and portable lock state are also direct
+`always_ff` exceptions because they create/qualify the destination clock.
+
+`KEY[1]` does not affect reset. It is normalized to an active-high pressed bit
+for MMIO software along with `KEY[0]`.
+
+## CDC Assumptions
+
+- PS/2 pins are asynchronous and use the existing two-flop input synchronizers.
+- UART RX is asynchronous and sampled by `uart_ctrl_rx` at the configured bit
+  rate.
+- VGA text/font storage is the documented dual-clock RAM boundary.
+- VGA color and status crossings retain the synchronizers/frame-boundary policy
+  in `MAS_vga.md`.
+- Reset deassertion is synchronized independently in both clock domains.

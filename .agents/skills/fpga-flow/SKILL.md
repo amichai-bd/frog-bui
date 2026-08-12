@@ -46,6 +46,9 @@ Read before editing covered paths:
    `t_vga_outputs` without recreating scan timing. Select IMEM, DMEM, VGA text,
    and VGA font MIFs from one generated software-image manifest; keep PLL,
    pin, reload, and programming work behind their builder-owned targets.
+7. Keep the DE10-Lite top ports, QSF pins, SDC clocks, and `build.yaml` aligned
+   with `wiki/src/fpga/de10_lite/{board,pins,clocks-and-reset}.md`. UART and PS/2
+   GPIO allocation is a board contract, not an ad hoc local wiring choice.
 
 ## Conflict Handling
 

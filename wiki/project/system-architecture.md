@@ -77,3 +77,17 @@ Routing rules:
   behavior.
 - Specs should capture interfaces and intent, not restate implementation line
   by line.
+
+## DE10-Lite Realization
+
+The physical realization boundary is `frog_cpu_de10_lite_top`. Checked-in RTL,
+QPF/QSF/SDC, and `build.yaml` inputs live under
+`src/fpga/rv_cpu/de10_lite/`; board IO, pins, clock/reset behavior, and safety
+are specified under `wiki/src/fpga/de10_lite/`. The board top reuses the same
+CPU, memory map, MMIO records, UART/debug protocol, PS/2 receiver, and VGA
+records proven in simulation. It does not define an FPGA-only architecture.
+
+The CPU/platform runs from 50 MHz and VGA scanout runs from 25 MHz. Reset
+asserts from active-low `KEY[0]` and releases synchronously in each domain.
+Quartus execution and every generated database/report/bitstream remain
+builder-owned follow-up work.

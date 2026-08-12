@@ -41,8 +41,8 @@ flows, and Pages or statistics publication must not depend on them.
 ## Board Contracts
 
 Board-visible contracts include clocks, reset, pins, programming expectations,
-and safety boundaries. Keep those contracts in this BKM until an implementation
-issue has enough concrete detail for a separate board or Quartus spec. Do not
+and safety boundaries. The implemented DE10-Lite details live in `board.md`,
+`pins.md`, and `clocks-and-reset.md`; this BKM remains the policy owner. Do not
 copy vendor manuals into the wiki.
 
 ## Required Patterns
@@ -70,6 +70,9 @@ copy vendor manuals into the wiki.
 | Path | Role |
 | --- | --- |
 | `wiki/src/fpga/BKM-fpga.md` | This file: FPGA philosophy, safety, and builder-owned flow policy. |
+| `wiki/src/fpga/de10_lite/board.md` | Board top, integration boundary, and checked-in/generated file contract. |
+| `wiki/src/fpga/de10_lite/pins.md` | Physical pin allocation and GPIO electrical safety. |
+| `wiki/src/fpga/de10_lite/clocks-and-reset.md` | 50/25 MHz domains, reset release, and CDC assumptions. |
 | `wiki/src/fpga/de10_lite/vga-display.md` | 25 MHz VGA scanout and text/font image handoff to the later board project. |
 | `src/fpga/rv_cpu/de10_lite/` | DE10-Lite board project sources. |
 | `tools/fpga/` | Builder-owned FPGA wrapper helpers. |

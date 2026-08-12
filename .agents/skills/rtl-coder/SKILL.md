@@ -115,6 +115,10 @@ Read before editing covered paths:
     consumer's resolved operand fallbacks in `rv_exe`, keep live Q103H/Q104H
     forwarding higher priority, and consume the control-owned
     `load_use_stall_Q102H` term instead of re-deriving the hazard in datapath.
+24. FPGA-facing wrappers use `MAS_fpga_wrappers.md`: keep board IO as scalar
+    physical pins at the top, reuse typed platform records internally, release
+    reset independently in each clock domain, and document direct `always_ff`
+    exceptions for reset synchronization and clock generation.
 
 ## Conflict Handling
 

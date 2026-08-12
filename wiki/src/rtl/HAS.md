@@ -36,6 +36,19 @@ Out of scope for this HAS are DV environment internals, software runtime APIs,
 FPGA board pin assignments, and tool UX details except where they constrain RTL
 source contracts.
 
+## Issue #31 DE10-Lite Integration Boundary
+
+`frog_cpu_de10_lite_top` is the physical-board integration boundary. It keeps
+CPU/platform behavior inside the existing typed RTL modules and only binds
+`t_fpga_inputs`, `t_fpga_outputs`, `t_vga_outputs`, UART/debug, clocks, reset,
+and physical pins. The CPU/platform domain uses the 50 MHz reference; VGA uses
+the declared 25 MHz wrapper output. Reset asserts asynchronously from active-low
+`KEY[0]` and releases through independent two-flop synchronizers in each domain.
+
+The wrapper modules and their direct `always_ff` clock/reset exceptions are
+specified in `wiki/src/rtl/MAS/MAS_fpga_wrappers.md`. Physical pin ownership
+lives under `wiki/src/fpga/de10_lite/`, not in this HAS.
+
 ## Package Contract
 
 `rv_pkg.sv` is the single source of truth inside RTL for:

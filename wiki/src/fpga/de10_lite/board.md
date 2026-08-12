@@ -1,0 +1,51 @@
+# DE10-Lite Board Contract
+
+## TLDR
+
+`frog_cpu_de10_lite_top` is the checked-in board boundary for the MAX 10
+`10M50DAF484C7G`. It runs the CPU/platform and UART/debug logic from the 50 MHz
+board oscillator, supplies a 25 MHz VGA domain, and binds typed platform records
+to physical DE10-Lite IO.
+
+## Checked-In Inputs
+
+| Path | Job |
+| --- | --- |
+| `frog_cpu_de10_lite_top.sv` | CPU, memory/platform, UART/debug, clock/reset, and board-pin integration. |
+| `frog_de10_25mhz_pll.sv` | Stable 50-to-25 MHz clock/lock wrapper interface. |
+| `frog_clock_divider.sv` | Portable divide-by-two implementation used until builder materialization can substitute vendor IP. |
+| `rv_button_reset_sync.sv` | Asynchronous assertion and two-flop synchronous reset release. |
+| `frog_cpu_de10_lite.qpf/.qsf/.sdc` | Quartus revision, device/source/pin assignments, and clock constraints. |
+| `build.yaml` | Builder-facing project, clock/reset, software-image, and generated-output contract. |
+
+## Top-Level IO Behavior
+
+| Port | Direction | Behavior |
+| --- | --- | --- |
+| `MAX10_CLK1_50` | input | 50 MHz reference and CPU/UART clock. |
+| `SW[9:0]` | input | Read unchanged through `t_fpga_inputs.sw`. |
+| `KEY[1:0]` | input | Board buttons are active-low; software sees active-high pressed bits. `KEY[0]` also asserts system reset. `KEY[1]` is application input only. |
+| `LEDR[9:0]` | output | `t_fpga_outputs.ledr`. |
+| `HEX0`-`HEX5` | output | Eight active-low segment bits from the six `t_fpga_outputs.hex*` fields. |
+| `UART_RXD/TXD` | input/output | 115200 8-N-1 UART/debug transport at 434 clocks/bit from 50 MHz. |
+| `PS2_CLK/PS2_DAT` | input | Receive-only PS/2 clock/data, synchronized inside `ps2_keyboard`. |
+| `VGA_R/G/B[3:0]`, `VGA_HS/VS` | output | Direct binding of `t_vga_outputs`; sync remains active-low and blanking remains owned by VGA RTL. |
+
+## Integration Boundaries
+
+The top instantiates `rv_cpu`, `rv_memory_subsystem`, `uart_ctrl`, and
+`rv_uart_debug_ctrl`. UART/debug memory operations halt the CPU before using
+the memory subsystem debug port. The wrapper does not recreate memory decode,
+VGA timing, PS/2 decode, UART packets, or MMIO behavior.
+
+`fpga-demo` is the default later board image. Its IMEM, DMEM, VGA text, and VGA
+font artifacts must all come from one `frog.generated_software_image.v1`
+manifest. Issue #32 owns Quartus execution, #33 owns MIF reload, and #34 owns
+safe programming.
+
+## Generated Artifacts
+
+QPF/QSF/SDC, RTL, and `build.yaml` are source. Quartus databases,
+`output_files/`, generated projects, reports, MIF/SOF/POF files, and local
+programmer state are ignored output under the builder-owned `workdir/fpga/`
+flow.
