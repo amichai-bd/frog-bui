@@ -1,12 +1,9 @@
 # Project Best Known Methodology
 
-## TLDR
-
 This page defines the project-wide philosophy that FROG is spec-driven, issue-driven, and rebuilt through agile workshop increments.
 
-Use this page to understand the project-wide contract before diving into a discipline-specific file. The main thing to notice is how it keeps structure, goals, source ownership, and generated-output policy aligned across the rebuild.
+Use this page to understand the project-wide contract before diving into a discipline-specific file. Focus on how it keeps structure, goals, source ownership, and generated-output policy aligned across the rebuild.
 
-Purpose: define the project-wide philosophy that FROG is spec-driven, issue-driven, and rebuilt through agile workshop increments.
 
 ## Spec Driven Development
 

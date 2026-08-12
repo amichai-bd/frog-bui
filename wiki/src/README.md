@@ -1,7 +1,5 @@
 # Source
 
-## TLDR
-
 This section documents the implementation and verification contracts for the
 FROG RV32I platform across RTL, DV, software, and FPGA integration.
 

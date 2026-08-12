@@ -1,6 +1,4 @@
-# Tool PRD: uart-cli
-
-## TLDR
+# Tool PRD: UART CLI
 
 `frog-uart-ctrl` is the scriptable host control surface for the FROG
 UART/debug protocol. It gives humans and agents deterministic packet commands,

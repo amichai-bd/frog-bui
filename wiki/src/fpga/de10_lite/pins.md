@@ -1,7 +1,5 @@
 # DE10-Lite Pin Contract
 
-## TLDR
-
 `frog_cpu_de10_lite.qsf` is the pin-assignment source of truth for the Terasic
 DE10-Lite/MAX 10 `10M50DAF484C7G`. All used IO is 3.3 V LVTTL except the
 active-low keys, which use Schmitt-trigger inputs.

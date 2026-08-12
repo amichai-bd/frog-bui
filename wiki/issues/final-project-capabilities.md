@@ -1,13 +1,9 @@
 # Final Project Capabilities
 
-## TLDR
-
 This page is the end-state capability contract for the FROG clean rebuild. Workshop issues and milestones decompose from this file.
 
-Use this page when planning or executing issue-driven work. The main thing to notice is how it preserves traceability: scope, labels, validation, artifacts, review, and closure are treated as project evidence rather than chat-only memory.
+Use this page when planning or executing issue-driven work. Focus on how it preserves traceability: scope, labels, validation, artifacts, review, and closure are treated as project evidence rather than chat-only memory.
 
-Purpose: end-state capability contract for the FROG clean rebuild. Workshop
-issues and milestones decompose from this file.
 
 ## Rebuild Outcome
 

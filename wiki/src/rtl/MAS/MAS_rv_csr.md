@@ -1,10 +1,12 @@
 # Module Architecture Specification: rv_csr
 
-## TLDR
+This page defines the CSR module contract for machine CSR state, trap response, counter updates, and CSR read/write legality.
 
 `rv_csr` implements FROG's bounded machine-mode CSR, illegal-instruction trap,
 counter, and `mret` value path. Control still decides whether an instruction is
 valid, held, flushed, redirected, or retired.
+
+Use this page before implementing or reviewing the related RTL module or subsystem. Focus on the contract shape: purpose, interface, expected behavior, state, assertions, package dependencies, DV hooks, and known deferrals.
 
 ## Purpose And Boundary
 

@@ -1,14 +1,9 @@
 # 50-Issue Workshop Outline
 
-## TLDR
-
 This page is the ordered roadmap for the FROG clean rebuild. GitHub issues are the source of truth for bodies, labels, milestones, and state; this file captures the sequence at bootstrap time.
 
-Use this page when planning or executing issue-driven work. The main thing to notice is how it preserves traceability: scope, labels, validation, artifacts, review, and closure are treated as project evidence rather than chat-only memory.
+Use this page when planning or executing issue-driven work. Focus on how it preserves traceability: scope, labels, validation, artifacts, review, and closure are treated as project evidence rather than chat-only memory.
 
-Purpose: ordered roadmap for the FROG clean rebuild. GitHub issues are the
-source of truth for bodies, labels, milestones, and state; this file captures the
-sequence at bootstrap time.
 
 ## Milestones
 

@@ -1,13 +1,10 @@
-# Tool Specification: uart-gui
+# Tool Specification: UART GUI
 
-## TLDR
-
-This page is about Tool Specification: uart-gui. This page define the technical contract for the UART/debug GUI.
+This page defines the technical contract for the UART/debug GUI.
 
 This is a technical-specification page: it turns the paired PRD into flags, inputs, outputs, errors, artifacts, and validation expectations.
 
 
-Purpose: define the technical contract for the UART/debug GUI.
 
 ## Contract
 

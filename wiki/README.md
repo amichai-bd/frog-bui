@@ -1,7 +1,5 @@
 # F.R.O.G Overview
 
-## TLDR
-
 FROG is a compact RV32I computer system built for simulation, software
 development, and deployment on a DE10-Lite FPGA board. It brings the processor,
 memory and MMIO, UART debug, PS/2 keyboard input, VGA text display, verification

@@ -1,7 +1,5 @@
 # Program Integration
 
-## TLDR
-
 Named freestanding programs connect to the builder through checked-in software
 manifests and, where simulation-first behavior is declared, matching DV
 descriptors. Generated CPU and display memories always come from one build.

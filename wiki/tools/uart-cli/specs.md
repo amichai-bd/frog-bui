@@ -1,6 +1,4 @@
-# Tool Specification: uart-cli
-
-## TLDR
+# Tool Specification: UART CLI
 
 `frog-uart-ctrl` implements the version-1, fixed 16-byte UART/debug protocol in
 `wiki/src/rtl/MAS/MAS_uart.md`. The Python codec is hardware-independent;

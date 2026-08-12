@@ -1,7 +1,5 @@
 # Platform Software Library Contract
 
-## TLDR
-
 The FROG platform library is a small freestanding C interface over the shared
 memory map. Display helpers are bounds-safe, keyboard translation owns only
 caller-provided PS/2 Set-2 bytes, and console polling depends on an explicit

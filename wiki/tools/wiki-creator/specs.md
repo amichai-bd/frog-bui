@@ -1,7 +1,5 @@
 # Tool Specification: wiki-creator
 
-## TLDR
-
 This specification defines the deterministic Python generator, source routing,
 rendering, validation, generated artifacts, and hosted automation for the F.R.O.G
 GitHub Pages site. It implements the paired
@@ -113,6 +111,14 @@ filenames, and `.md` are absent from normal chrome. Breadcrumbs follow the
 approved information hierarchy. Python-Markdown supplies a local table of
 contents for pages with linkable section headings.
 
+`TLDR` has no generator-specific meaning: Markdown headings are rendered
+literally. Published source pages therefore use concise prose immediately after
+H1 and omit a visible `TLDR` heading. Mechanically derived directory labels and
+breadcrumbs apply the canonical presentation spellings DV, FPGA, RTL, MAS, TB,
+Software, DE10-Lite, UART CLI, and UART GUI; this mapping changes no source
+path, route, command, or identifier. When a directory introduction uses the
+same simple title as its directory label, breadcrumbs show that label once.
+
 ## Markdown, Code, Images, And Mermaid
 
 The enabled Markdown extensions cover H1-H6, paragraphs, bold, italic, inline
@@ -191,7 +197,8 @@ The CI workflow also uploads successful PR output as a seven-day
 Focused fixtures cover approved/excluded discovery, recursive pages and
 directories, README and BKM introductions, non-clickable directories, exact
 navbar order, landing/sidebar behavior, absence of local table-of-contents
-panels, user-facing labels, bold/code/tables,
+panels, canonical acronym labels, absence of published TLDR headings,
+user-facing labels, bold/code/tables,
 Mermaid transformation, image validation/copy/rewrite/caption behavior, broken
 links, duplicate outputs, warnings, and output-path safety. Real-repository tests
 also build and inspect the current corpus without changing its technical content.

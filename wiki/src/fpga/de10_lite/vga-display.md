@@ -1,7 +1,5 @@
 # DE10-Lite VGA Display Handoff
 
-## TLDR
-
 Issue #24 supplies synthesizable 640x480 text-display RTL and text/font memory
 artifacts. Later DE10-Lite work must provide the 25 MHz clock, bind the VGA
 record to board pins, and prove the result through builder-owned FPGA flows.

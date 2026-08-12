@@ -1,7 +1,5 @@
 # Workshop Software Programs
 
-## TLDR
-
 FROG software images are small freestanding programs with explicit selectors,
 observable effects, signatures, and validation boundaries. The builder produces
 all four CPU/display memory images from one manifest for each selector.

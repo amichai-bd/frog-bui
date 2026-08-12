@@ -169,6 +169,24 @@ def _matching_bkm(directory: Path) -> list[Path]:
     return [path for path in directory.glob("*.md") if path.name.lower() == expected]
 
 
+CANONICAL_LABELS = {
+    "de10_lite": "DE10-Lite",
+    "dv": "DV",
+    "fpga": "FPGA",
+    "rtl": "RTL",
+    "mas": "MAS",
+    "sw": "Software",
+    "tb": "TB",
+    "uart-cli": "UART CLI",
+    "uart-gui": "UART GUI",
+}
+
+
+def _presentation_label(value: str) -> str:
+    """Return a human-facing directory label without changing path identity."""
+    return CANONICAL_LABELS.get(value.lower(), value.replace("_", " ").replace("-", " ").title())
+
+
 def _introduction_for(group: str, directory: Path, is_root: bool) -> tuple[Optional[Path], Optional[str]]:
     if group in {"Project", "DevOps", "Git Issues"}:
         candidate = directory / "README.md"
@@ -217,7 +235,7 @@ def build_trees(pages: list[Page]) -> tuple[dict[str, TreeNode], list[Page], lis
             current_dir = root_path
             for part in directory_parts:
                 current_dir = current_dir / part
-                node = node.children.setdefault(part.lower(), TreeNode(part.replace("_", " ").replace("-", " ").title(), part))
+                node = node.children.setdefault(part.lower(), TreeNode(_presentation_label(part), part))
             if page is not root.introduction:
                 node.pages.append(page)
         _assign_nested_introductions(root, root_path, group, by_source, warnings, errors)
@@ -425,10 +443,15 @@ def breadcrumbs_html(page: Page, pages: list[Page], trees: dict[str, TreeNode]) 
         else:
             crumbs.append(html.escape(page.tree_group))
         for part in page.relative_parts[:-1]:
-            crumbs.append(html.escape(part.replace("_", " ").replace("-", " ").title()))
+            crumbs.append(html.escape(_presentation_label(part)))
     elif page.section != "Agents":
         crumbs.append(html.escape(page.section))
-    if (page.tree_group and trees[page.tree_group].introduction is not page) or (not page.tree_group and page.section != "Agents"):
+    is_nested_intro_duplicate = (
+        page.is_introduction
+        and len(page.relative_parts) > 1
+        and page.title == _presentation_label(page.relative_parts[-2])
+    )
+    if ((page.tree_group and trees[page.tree_group].introduction is not page) or (not page.tree_group and page.section != "Agents")) and not is_nested_intro_duplicate:
         crumbs.append(html.escape(page.title))
     return '<nav class="breadcrumbs" aria-label="Breadcrumbs">' + '<span aria-hidden="true"> / </span>'.join(crumbs) + '</nav>'
 

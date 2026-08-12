@@ -1,13 +1,10 @@
 # Linker Script
 
-## TLDR
+This page defines linker memory layout and image-facing sections.
 
-This page is about Linker Script. This page define linker memory layout and image-facing sections.
-
-Use this page when connecting target software to the hardware contract. The main thing to notice is how startup, linker placement, runtime helpers, device APIs, display support, console/input, and image artifacts remain deterministic and reproducible.
+Use this page when connecting target software to the hardware contract. Focus on how startup, linker placement, runtime helpers, device APIs, display support, console/input, and image artifacts remain deterministic and reproducible.
 
 
-Purpose: define linker memory layout and image-facing sections.
 
 ## Contract
 

@@ -1,7 +1,5 @@
 # CSR And Trap ABI
 
-## TLDR
-
 FROG provides a small machine-mode CSR API and a synchronous illegal-instruction
 trap ABI. Trap-aware images link the public entry/runtime files, log or handle
 the fault, advance `mepc`, and return with `mret`.

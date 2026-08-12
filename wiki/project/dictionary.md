@@ -1,7 +1,5 @@
 # FROG Project Dictionary
 
-## TLDR
-
 This page is a plain-language dictionary for the words and acronyms used across
 the FROG project. Each entry gives a subject, a term, and a short explanation.
 

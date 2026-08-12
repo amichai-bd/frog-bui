@@ -1,15 +1,10 @@
 # Module Architecture Specification: Memory Subsystem
 
-## TLDR
+This page defines the grouped memory subsystem contract for instruction memory, data memory, MMIO, VGA text/font windows, UART/debug memory access, and platform-facing state.
 
-This page is about Module Architecture Specification: Memory Subsystem. This page define the grouped memory subsystem contract for instruction memory, data memory, MMIO, VGA text/font windows, UART/debug memory access, and platform-facing state.
-
-Use this page before implementing or reviewing the related RTL module or subsystem. The main thing to notice is the contract shape: purpose, interface, expected behavior, state, assertions, package dependencies, DV hooks, and known deferrals.
+Use this page before implementing or reviewing the related RTL module or subsystem. Focus on the contract shape: purpose, interface, expected behavior, state, assertions, package dependencies, DV hooks, and known deferrals.
 
 
-Purpose: define the grouped memory subsystem contract for instruction memory,
-data memory, MMIO, VGA text/font windows, UART/debug memory access, and
-platform-facing state.
 
 ## Purpose
 

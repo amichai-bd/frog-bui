@@ -1,7 +1,5 @@
 # Git Issues
 
-## TLDR
-
 This section defines the issue-driven plan and evidence needed to rebuild FROG
 through bounded, reviewable increments.
 

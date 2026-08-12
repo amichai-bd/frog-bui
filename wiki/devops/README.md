@@ -1,7 +1,5 @@
 # DevOps
 
-## TLDR
-
 This section defines how FROG work moves through Git, GitHub, CI, runners, and
 builder-owned automation while preserving reviewable evidence.
 

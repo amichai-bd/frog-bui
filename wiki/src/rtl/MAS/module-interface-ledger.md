@@ -1,14 +1,9 @@
 # RTL Module Interface Ledger
 
-## TLDR
-
 This page names the planned RTL module groups, assigns each group to an owning MAS, and gives later ordered issues a predefined slot for interface, state, assertion, and validation details.
 
-Use this page before implementing or reviewing the related RTL module or subsystem. The main thing to notice is the contract shape: purpose, interface, expected behavior, state, assertions, package dependencies, DV hooks, and known deferrals.
+Use this page before implementing or reviewing the related RTL module or subsystem. Focus on the contract shape: purpose, interface, expected behavior, state, assertions, package dependencies, DV hooks, and known deferrals.
 
-Purpose: name the planned RTL module groups, assign each group to an owning MAS,
-and give later ordered issues a predefined slot for interface, state, assertion,
-and validation details.
 
 This ledger is the clean-rebuild contract for module ownership. It must stay
 aligned with the MAS files and implementation.

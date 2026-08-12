@@ -1,7 +1,5 @@
 # Tool PRD: wiki-creator
 
-## TLDR
-
 `wiki-creator` turns the checked-in F.R.O.G Markdown knowledge base into a clear,
 professional, static GitHub Pages site while keeping Markdown as the permanent
 editable source.
@@ -60,6 +58,12 @@ The site uses restrained technical styling, readable typography and line length,
 responsive images/tables/code, keyboard-visible focus, active navigation states,
 a mobile sidebar panel, light/dark themes, and print-friendly articles. The
 palette is intentionally adjustable for the #94 pilot.
+
+Published pages place concise introductory prose directly below their H1 rather
+than displaying a `TLDR` heading. Navigation and breadcrumbs preserve canonical
+technical capitalization such as DV, FPGA, RTL, MAS, TB, DE10-Lite, UART CLI,
+and UART GUI
+without requiring presentation-only file or directory renames.
 
 ## Rendering And Assets
 
