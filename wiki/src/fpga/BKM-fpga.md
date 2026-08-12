@@ -1,12 +1,9 @@
-# FPGA Best Known Methodology
-
-## TLDR
+# FPGA
 
 This page defines the FPGA philosophy, board flow, generated artifact handling, and safety rules expected by FROG workshop issues.
 
-Use this page when deciding how FPGA work should be built, validated, or handed off. The main thing to notice is the boundary between reproducible checked-in inputs and disposable generated Quartus or board artifacts.
+Use this page when deciding how FPGA work should be built, validated, or handed off. Focus on the boundary between reproducible checked-in inputs and disposable generated Quartus or board artifacts.
 
-Purpose: define the FPGA philosophy, board flow, generated artifact handling, and safety rules expected by FROG workshop issues.
 
 ## Philosophy
 

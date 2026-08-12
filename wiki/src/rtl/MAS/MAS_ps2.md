@@ -1,7 +1,5 @@
 # Module Architecture Specification: PS2
 
-## TLDR
-
 The PS/2 input block synchronizes keyboard pins, decodes standard 11-bit Set-2
 frames, preserves complete events in an eight-entry FIFO, and exposes entry and
 sticky error state through the memory subsystem's MMIO bridge.

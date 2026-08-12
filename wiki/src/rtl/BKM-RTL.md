@@ -1,12 +1,9 @@
-# RTL Best Known Methodology
-
-## TLDR
+# RTL
 
 This page defines the RTL philosophy and implementation style expected by FROG workshop issues.
 
-Use this page when working on RTL architecture, packages, pipeline behavior, shared macros, or module contracts. The main thing to notice is how typed package ownership, staged naming, assertions, and retire/trace visibility keep the CPU reviewable.
+Use this page when working on RTL architecture, packages, pipeline behavior, shared macros, or module contracts. Focus on how typed package ownership, staged naming, assertions, and retire/trace visibility keep the CPU reviewable.
 
-Purpose: define the RTL philosophy and implementation style expected by FROG workshop issues.
 
 ## Philosophy
 

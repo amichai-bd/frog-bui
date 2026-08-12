@@ -1,7 +1,5 @@
 # VGA Text Display Software Contract
 
-## TLDR
-
 Software sees an 80x30 character grid and a 256-entry 8x16 font as two
 byte-addressed, writable memory regions. The generated software image owns the
 initial bytes; later code may update either region directly.

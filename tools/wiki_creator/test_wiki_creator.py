@@ -20,6 +20,57 @@ class WikiCreatorTests(unittest.TestCase):
         for root in ("wiki/project/", "wiki/src/", "wiki/tools/", "wiki/devops/", "wiki/issues/"):
             self.assertTrue(any(path.startswith(root) for path in rels))
 
+    def test_published_pages_use_introductory_prose_without_tldr_headings(self) -> None:
+        published = wc.markdown_inputs()
+        offenders = [
+            path.relative_to(wc.REPO_ROOT).as_posix()
+            for path in published
+            if "## TLDR" in path.read_text(encoding="utf-8")
+        ]
+        self.assertEqual(offenders, [])
+
+    def test_canonical_directory_presentation_labels(self) -> None:
+        expected = {
+            "de10_lite": "DE10-Lite",
+            "dv": "DV",
+            "fpga": "FPGA",
+            "rtl": "RTL",
+            "MAS": "MAS",
+            "sw": "Software",
+            "tb": "TB",
+            "uart-cli": "UART CLI",
+            "uart-gui": "UART GUI",
+            "platform-stack": "Platform Stack",
+        }
+        for source, label in expected.items():
+            with self.subTest(source=source):
+                self.assertEqual(wc._presentation_label(source), label)
+
+        pages, _ = wc.collect_pages()
+        trees, virtual, warnings, errors = wc.build_trees(pages)
+        self.assertFalse(errors)
+        pages.extend(virtual)
+        self.assertEqual(trees["Source"].children["dv"].name, "DV")
+        self.assertEqual(trees["Source"].children["fpga"].name, "FPGA")
+        self.assertEqual(trees["Source"].children["fpga"].children["de10_lite"].name, "DE10-Lite")
+        rtl = trees["Source"].children["rtl"]
+        self.assertEqual(rtl.name, "RTL")
+        self.assertEqual(rtl.children["mas"].name, "MAS")
+        self.assertEqual(trees["Tools"].children["uart-cli"].name, "UART CLI")
+        self.assertEqual(trees["Tools"].children["uart-gui"].name, "UART GUI")
+        self.assertEqual(trees["Source"].children["sw"].name, "Software")
+        self.assertEqual(trees["Source"].children["dv"].children["tb"].name, "TB")
+
+        dv_intro = trees["Source"].children["dv"].introduction
+        self.assertIsNotNone(dv_intro)
+        dv_breadcrumbs = wc.breadcrumbs_html(dv_intro, pages, trees)
+        self.assertEqual(dv_breadcrumbs.count(">DV<"), 1)
+
+        uart_cli_page = next(page for page in pages if page.source and page.source.as_posix().endswith("wiki/tools/uart-cli/PRD.md"))
+        breadcrumbs = wc.breadcrumbs_html(uart_cli_page, pages, trees)
+        self.assertIn(">UART CLI<span", breadcrumbs)
+        self.assertNotIn(">Uart Cli<span", breadcrumbs)
+
     def test_real_site_contract_and_warnings(self) -> None:
         with tempfile.TemporaryDirectory(dir=wc.REPO_ROOT / "workdir") as temp:
             report = wc.build_site(Path(temp), dry_run=True)

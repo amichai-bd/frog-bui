@@ -1,12 +1,9 @@
 # Tool Best Known Methodology
 
-## TLDR
-
 This page defines the philosophy and implementation style for tools created or documented by the FROG workshop.
 
-Use this page when implementing or reviewing project tools. The main thing to notice is the CLI-first contract: stable flags, help, JSON where useful, dry-run behavior, predictable exits, and actionable errors.
+Use this page when implementing or reviewing project tools. Focus on the CLI-first contract: stable flags, help, JSON where useful, dry-run behavior, predictable exits, and actionable errors.
 
-Purpose: define the philosophy and implementation style for tools created or documented by the FROG workshop.
 
 ## Philosophy
 

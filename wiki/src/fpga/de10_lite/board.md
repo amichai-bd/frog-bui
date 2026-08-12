@@ -1,7 +1,5 @@
 # DE10-Lite Board Contract
 
-## TLDR
-
 `frog_cpu_de10_lite_top` is the checked-in board boundary for the MAX 10
 `10M50DAF484C7G`. It runs the CPU/platform and UART/debug logic from the 50 MHz
 board oscillator, supplies a 25 MHz VGA domain, and binds typed platform records

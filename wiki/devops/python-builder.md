@@ -1,16 +1,12 @@
 # Python Builder And Bootstrap Checks
 
-## TLDR
+This page defines the Python builder and bootstrap-check contract. The builder
+owns build, simulation, software-image, regression, FPGA, statistics, and
+Wiki-generation flows, beginning with the hosted-safe bootstrap target and
+target taxonomy extended by later work.
 
-This page defines the home and contract for the Python builder and its bootstrap checks. The builder is the owner for build, simulation, software-image, regression, FPGA, statistics, and wiki-generation flows. This issue fills the first builder slice: a minimal hosted-safe bootstrap target and target taxonomy that future issues extend.
+Use this page when deciding how GitHub, CI, runners, builder checks, branches, or PR evidence should behave. Focus on which work belongs on hosted runners, which work needs self-hosted resources, and what proof reviewers need.
 
-Use this page when deciding how GitHub, CI, runners, builder checks, branches, or PR evidence should behave. The main thing to notice is which work belongs on hosted runners, which work needs self-hosted resources, and what proof reviewers need.
-
-Purpose: define the home and contract for the Python builder and its bootstrap
-checks. The builder is the owner for build, simulation, software-image,
-regression, FPGA, statistics, and wiki-generation flows. This issue fills the
-first builder slice: a minimal hosted-safe bootstrap target and target taxonomy
-that future issues extend.
 
 Governing BKMs: `wiki/devops/BKM-gh.md`, `wiki/tools/BKM-tools.md`.
 Governing skills: `.agents/skills/python-builder-ci/SKILL.md`,

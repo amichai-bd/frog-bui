@@ -1,13 +1,10 @@
 # Software Image Artifacts
 
-## TLDR
+This page defines generated software-image artifact contracts.
 
-This page is about Software Image Artifacts. This page define generated software-image artifact contracts.
-
-Use this page when connecting target software to the hardware contract. The main thing to notice is how startup, linker placement, runtime helpers, device APIs, display support, console/input, and image artifacts remain deterministic and reproducible.
+Use this page when connecting target software to the hardware contract. Focus on how startup, linker placement, runtime helpers, device APIs, display support, console/input, and image artifacts remain deterministic and reproducible.
 
 
-Purpose: define generated software-image artifact contracts.
 
 ## Contract
 

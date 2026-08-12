@@ -1,15 +1,10 @@
 # Module Architecture Specification: CPU Control
 
-## TLDR
+This page defines the grouped CPU control architecture contract for instruction classification, pipeline steering, hazards, stalls, flushes, traps, debug hold, and retire qualification.
 
-This page is about Module Architecture Specification: CPU Control. This page define the grouped CPU control architecture contract for instruction classification, pipeline steering, hazards, stalls, flushes, traps, debug hold, and retire qualification.
-
-Use this page before implementing or reviewing the related RTL module or subsystem. The main thing to notice is the contract shape: purpose, interface, expected behavior, state, assertions, package dependencies, DV hooks, and known deferrals.
+Use this page before implementing or reviewing the related RTL module or subsystem. Focus on the contract shape: purpose, interface, expected behavior, state, assertions, package dependencies, DV hooks, and known deferrals.
 
 
-Purpose: define the grouped CPU control architecture contract for instruction
-classification, pipeline steering, hazards, stalls, flushes, traps, debug hold,
-and retire qualification.
 
 ## Purpose
 

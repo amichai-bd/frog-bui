@@ -1,7 +1,5 @@
 # FROG Product Requirements Document (PRD)
 
-## TLDR
-
 FROG is an academic, FPGA-based computer system built around an RV32I-based
 processor. The final product must run freestanding software, expose useful
 memory-mapped and board-visible peripherals, support host control through UART,

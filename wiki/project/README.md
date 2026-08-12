@@ -1,7 +1,5 @@
 # Project
 
-## TLDR
-
 The Project section explains the shared documents that define FROG's product
 intent, architecture, working methodology, terminology, and repository
 structure. Use it when you need project-wide context before moving into RTL,
