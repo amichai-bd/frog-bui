@@ -1,4 +1,4 @@
-# Module Architecture Specification: rv_csr
+# CSR
 
 This page defines the CSR module contract for machine CSR state, trap response, counter updates, and CSR read/write legality.
 

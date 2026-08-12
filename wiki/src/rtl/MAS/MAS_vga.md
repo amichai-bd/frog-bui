@@ -1,4 +1,4 @@
-# Module Architecture Specification: VGA
+# VGA
 
 The VGA subsystem implements a software-writable 80x30 text display at
 640x480. It owns two 4096-byte dual-clock memories, 8x16 glyph lookup, 25 MHz

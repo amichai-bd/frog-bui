@@ -1,4 +1,4 @@
-# Module Architecture Specification: CPU Control
+# CPU Control
 
 This page defines the grouped CPU control architecture contract for instruction classification, pipeline steering, hazards, stalls, flushes, traps, debug hold, and retire qualification.
 

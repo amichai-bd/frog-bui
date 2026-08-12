@@ -1,4 +1,7 @@
-# Module Architecture Specification: UART/debug
+# UART and Debug
+
+This page defines the UART transport, packet protocol, and CPU debug-bridge
+contract used by FROG for live control and memory access.
 
 ## Purpose
 

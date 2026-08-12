@@ -1,4 +1,7 @@
-# FPGA Wrapper Module Architecture Specification
+# FPGA Board Wrappers
+
+This page defines the DE10-Lite board-wrapper contract for physical I/O,
+clock generation, and synchronized reset release around the FROG platform.
 
 ## Purpose
 

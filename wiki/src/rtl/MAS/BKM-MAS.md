@@ -4,6 +4,12 @@ This page defines how Module Architecture Specifications (MAS) are written so ea
 
 Use this page before implementing or reviewing the related RTL module or subsystem. Focus on the contract shape: purpose, interface, expected behavior, state, assertions, package dependencies, DV hooks, and known deferrals.
 
+Individual `MAS_*.md` child pages are Module Architecture Specifications even
+when their concise reader-facing H1 names only the module or subsystem, such as
+`CPU Control`, `Memory Subsystem`, or `VGA`. The MAS section and this landing
+page establish the document type, so child titles do not repeat the phrase
+`Module Architecture Specification`.
+
 
 ## Required Module Sections
 
