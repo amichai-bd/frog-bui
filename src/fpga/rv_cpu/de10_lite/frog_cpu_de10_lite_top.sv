@@ -1,4 +1,6 @@
-// FROG RV32I SoC integration for the Terasic DE10-Lite board.
+// FROG RV32I SoC top for the Terasic DE10-Lite board.
+// Binds board IO to the CPU/platform and supplies independent synchronized
+// reset release for the 50 MHz system and 25 MHz VGA domains.
 
 module frog_cpu_de10_lite_top
     import rv_pkg::*;
@@ -89,7 +91,7 @@ module frog_cpu_de10_lite_top
     );
 
     //----------------------------------------------------------
-    // Board-visible bundles
+    // Board IO mapping
     //----------------------------------------------------------
 
     assign fpga_inputs.sw       = SW;
@@ -112,7 +114,7 @@ module frog_cpu_de10_lite_top
     assign VGA_VS = vga_outputs.vs;
 
     //----------------------------------------------------------
-    // UART/debug control
+    // UART/debug connections
     //----------------------------------------------------------
 
     assign uart_mmio_resp.ready   = uart_mmio_req_valid;
@@ -152,7 +154,7 @@ module frog_cpu_de10_lite_top
     );
 
     //----------------------------------------------------------
-    // CPU and platform
+    // CPU/platform instances and PS/2/VGA connections
     //----------------------------------------------------------
 
     rv_cpu u_rv_cpu (

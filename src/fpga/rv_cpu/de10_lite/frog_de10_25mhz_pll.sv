@@ -13,6 +13,7 @@ module frog_de10_25mhz_pll (
 
     logic lock_meta;
 
+    // Portable 25 MHz clock generation
     frog_clock_divider #(
         .DIVIDE_BY (2)
     ) u_frog_clock_divider (
@@ -21,7 +22,8 @@ module frog_de10_25mhz_pll (
         .clk_out  (clk_25MHz)
     );
 
-    // Portable lock contract: release after two clean reference-clock edges.
+    // Portable clock-lock state
+    // Release after two clean reference-clock edges.
     always_ff @(posedge ref_clk_50MHz or posedge rst) begin
         if (rst) begin
             lock_meta <= 1'b0;

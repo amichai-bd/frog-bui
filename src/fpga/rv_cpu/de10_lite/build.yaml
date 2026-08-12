@@ -1,3 +1,8 @@
+# Builder-facing manifest for the FROG DE10-Lite board project.
+# Records checked-in project inputs plus clock/reset, software-image, and
+# generated-artifact contracts; Quartus execution is owned by later issues.
+
+# Board project identity and checked-in Quartus inputs
 schema: frog.fpga_board.v1
 board: de10_lite
 device: 10M50DAF484C7G
@@ -7,6 +12,7 @@ project_files:
   qpf: frog_cpu_de10_lite.qpf
   qsf: frog_cpu_de10_lite.qsf
   sdc: frog_cpu_de10_lite.sdc
+# Clock and reset integration contracts
 clock_contract:
   reference_port: MAX10_CLK1_50
   reference_hz: 50000000
@@ -17,10 +23,12 @@ reset_contract:
   active: low
   cpu_synchronizer: rv_button_reset_sync
   pixel_release_requires_clock_lock: true
+# One generated image manifest supplies every initialized memory.
 software_image:
   default_selector: fpga-demo
   manifest_schema: frog.generated_software_image.v1
   required_memories: [imem, dmem, vga_text, vga_font]
+# Builder-owned generated output; none of these paths are checked-in sources.
 generated_root: workdir/fpga/rv_cpu/de10_lite
 generated_ignored:
   - db/
@@ -29,6 +37,7 @@ generated_ignored:
   - "*.mif"
   - "*.sof"
   - "*.pof"
+# Flow stages intentionally deferred beyond Issue #31.
 follow_up:
   quartus_targets: issue-32
   mif_reload: issue-33

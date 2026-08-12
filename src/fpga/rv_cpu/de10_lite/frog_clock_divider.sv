@@ -1,4 +1,5 @@
-// Even-integer clock divider used by the portable DE10-Lite clock contract.
+// Portable even-integer clock divider for the DE10-Lite VGA clock contract.
+// Generates the derived clock and resets its counter/output asynchronously.
 
 module frog_clock_divider #(
     parameter int DIVIDE_BY = 2
@@ -13,6 +14,7 @@ module frog_clock_divider #(
 
     logic [COUNT_W-1:0] count;
 
+    // Derived-clock state
     // Clock-generation exception: this state creates a clock, so it cannot use
     // the ordinary single-clock sequential macros.
     always_ff @(posedge clk or posedge rst) begin
@@ -27,6 +29,7 @@ module frog_clock_divider #(
         end
     end
 
+    // Parameter contract
     initial begin
         if ((DIVIDE_BY < 2) || ((DIVIDE_BY % 2) != 0))
             $error("frog_clock_divider DIVIDE_BY must be an even integer >= 2");

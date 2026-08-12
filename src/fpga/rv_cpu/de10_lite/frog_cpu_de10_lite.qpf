@@ -1,2 +1,4 @@
+# Quartus project descriptor for the checked-in FROG DE10-Lite revision.
+# Selects the project revision; sources, pins, and timing live in QSF/SDC.
 QUARTUS_VERSION = "20.1"
 PROJECT_REVISION = "frog_cpu_de10_lite"

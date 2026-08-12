@@ -1,4 +1,4 @@
-// Active-high asynchronous reset synchronizer.
+// Reset synchronizer used independently by each DE10-Lite clock domain.
 //----------------------------------------------------------
 // Assertion is asynchronous so KEY[0] takes effect immediately. Deassertion
 // passes through two flops in the destination domain.
@@ -12,6 +12,7 @@ module rv_button_reset_sync (
 
     logic reset_meta;
 
+    // Synchronized reset generation
     // CDC exception: reset assertion must not wait for a destination clock;
     // the two stages make release synchronous to that clock.
     always_ff @(posedge clk or posedge async_reset) begin

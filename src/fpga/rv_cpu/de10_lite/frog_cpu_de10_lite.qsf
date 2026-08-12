@@ -1,3 +1,8 @@
+# Quartus settings source for the FROG DE10-Lite board integration.
+# Declares the device, checked-in RTL, physical pins, and electrical standards;
+# generated Quartus databases and outputs remain outside source control.
+
+# Project identity and generated-output location
 set_global_assignment -name FAMILY "MAX 10"
 set_global_assignment -name DEVICE 10M50DAF484C7G
 set_global_assignment -name TOP_LEVEL_ENTITY frog_cpu_de10_lite_top
@@ -7,7 +12,7 @@ set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
 set_global_assignment -name ENABLE_OCT_DONE OFF
 set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 256
 
-# Board wrapper and clock/reset helpers
+# Board wrapper and clock/reset sources
 set_global_assignment -name SYSTEMVERILOG_FILE frog_clock_divider.sv
 set_global_assignment -name SYSTEMVERILOG_FILE frog_de10_25mhz_pll.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rv_button_reset_sync.sv
