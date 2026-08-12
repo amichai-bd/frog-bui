@@ -177,6 +177,8 @@ generated_ignored:
             command_runner=fake_runner,
         )
         self.assertTrue(report["ok"], report)
+        self.assertTrue(report["timing"]["checked"])
+        self.assertTrue(report["timing"]["ok"])
         self.assertEqual(report["status"], "success")
         self.assertEqual(report["missing_artifacts"], [])
         materialization = json.loads(
@@ -218,6 +220,111 @@ generated_ignored:
         self.assertFalse(report["ok"])
         self.assertIn("frog_cpu_de10_lite.sof", report["missing_artifacts"])
         self.assertIn("required outputs are missing", report["reason"])
+
+    def test_full_compile_rejects_timing_failure_evidence(self):
+        def timing_failure_runner(command, cwd, timeout):
+            output = cwd / "output_files"
+            output.mkdir(parents=True)
+            contents = {
+                "frog_cpu_de10_lite.map.rpt": "Analysis successful\n",
+                "frog_cpu_de10_lite.fit.rpt": "Fitter successful\n",
+                "frog_cpu_de10_lite.sta.rpt": "Timing requirements not met\n",
+                "frog_cpu_de10_lite.flow.rpt": "Flow completed\n",
+                "frog_cpu_de10_lite.sof": "generated\n",
+            }
+            for name, text in contents.items():
+                (output / name).write_text(text, encoding="utf-8")
+            return {
+                "command": command,
+                "ok": True,
+                "returncode": 0,
+                "output": "Critical Warning: Timing requirements not met\n",
+            }
+
+        report = quartus_flow.run(
+            self.repo,
+            "fpga-demo",
+            "quartus_full_compile",
+            self._software_image,
+            tool_resolver=lambda _name: "quartus_sh",
+            command_runner=timing_failure_runner,
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertEqual(report["status"], "failed")
+        self.assertTrue(report["timing"]["checked"])
+        self.assertFalse(report["timing"]["ok"])
+        self.assertIn("timing-failure evidence", report["reason"])
+
+    def test_new_real_attempt_invalidates_previous_success_evidence(self):
+        expected_outputs = (
+            "frog_cpu_de10_lite.map.rpt",
+            "frog_cpu_de10_lite.fit.rpt",
+            "frog_cpu_de10_lite.sta.rpt",
+            "frog_cpu_de10_lite.flow.rpt",
+            "frog_cpu_de10_lite.sof",
+        )
+
+        def successful_runner(command, cwd, timeout):
+            output = cwd / "output_files"
+            output.mkdir(parents=True)
+            for name in expected_outputs:
+                (output / name).write_text("generated\n", encoding="utf-8")
+            return {
+                "command": command,
+                "ok": True,
+                "returncode": 0,
+                "output": "done\n",
+            }
+
+        first = quartus_flow.run(
+            self.repo,
+            "fpga-demo",
+            "quartus_full_compile",
+            self._software_image,
+            tool_resolver=lambda _name: "quartus_sh",
+            command_runner=successful_runner,
+        )
+        self.assertTrue(first["ok"], first)
+        flow_root = (
+            self.repo / "workdir" / "fpga" / "rv_cpu" / "de10_lite"
+            / "fpga-demo" / "quartus_full_compile"
+        )
+        self.assertTrue(flow_root.is_dir())
+
+        second = quartus_flow.run(
+            self.repo,
+            "fpga-demo",
+            "quartus_full_compile",
+            self._software_image,
+            tool_resolver=lambda _name: None,
+        )
+        self.assertFalse(second["ok"])
+        self.assertTrue(second["invalidated_previous_output"])
+        self.assertFalse(flow_root.exists())
+
+    def test_real_attempt_invalidates_stale_evidence_before_plan_failure(self):
+        flow_root = (
+            self.repo / "workdir" / "fpga" / "rv_cpu" / "de10_lite"
+            / "fpga-demo" / "quartus_full_compile"
+        )
+        reports = flow_root / "reports"
+        reports.mkdir(parents=True)
+        (reports / "quartus_full_compile.json").write_text(
+            '{"status":"success"}\n', encoding="utf-8"
+        )
+        (self.board / "frog_cpu_de10_lite.qsf").write_text("", encoding="utf-8")
+
+        report = quartus_flow.run(
+            self.repo,
+            "fpga-demo",
+            "quartus_full_compile",
+            self._software_image,
+            tool_resolver=lambda _name: "quartus_sh",
+        )
+        self.assertFalse(report["ok"])
+        self.assertTrue(report["invalidated_previous_output"])
+        self.assertIn("does not declare any", report["reason"])
+        self.assertFalse(flow_root.exists())
 
     def test_missing_quartus_is_actionable_and_does_not_build_image(self):
         action = mock.Mock(side_effect=self._software_image)
@@ -274,6 +381,37 @@ class QuartusBuilderCliTests(unittest.TestCase):
         action.assert_called_once_with(
             selector=quartus_flow.DEFAULT_SELECTOR, dry_run=True
         )
+
+    def test_direct_quartus_actions_reject_bad_flags_without_running(self):
+        cases = (
+            (["-quartus_synth", "-dry_rum"], 2),
+            (["-quartus_synth", "-selector"], 2),
+            (["-quartus_full_compile", "-bogus", "-dry_run"], 2),
+            (["-quartus_full_compile", "--help"], 0),
+        )
+        for argv, expected in cases:
+            with self.subTest(argv=argv), mock.patch.object(
+                frog_builder, "run_quartus_synth"
+            ) as synth, mock.patch.object(
+                frog_builder, "run_quartus_full_compile"
+            ) as full, mock.patch(
+                "sys.stdout", new_callable=io.StringIO
+            ), mock.patch(
+                "sys.stderr", new_callable=io.StringIO
+            ):
+                self.assertEqual(frog_builder.main(argv), expected)
+                synth.assert_not_called()
+                full.assert_not_called()
+
+    def test_checked_in_quartus_plan_contains_csr_dependency(self):
+        plan = quartus_flow.build_plan(
+            frog_builder.REPO_ROOT, "c-smoke", "quartus_synth"
+        )
+        sources = {
+            path.relative_to(frog_builder.REPO_ROOT).as_posix()
+            for path in plan["source_paths"]
+        }
+        self.assertIn("src/rtl/rv_cpu/rv_csr.sv", sources)
 
     def test_target_taxonomy_marks_quartus_actions_implemented(self):
         targets = {target.name: target for target in frog_builder.TARGETS}

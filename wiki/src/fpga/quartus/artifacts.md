@@ -25,9 +25,11 @@ The current flows are `quartus_synth` and `quartus_full_compile`.
 | `reports/<flow>.md` | Reviewer-facing result, command, and artifact table. |
 | `reports/<flow>.log` | Complete captured Quartus stdout/stderr. |
 
-Materialization deletes and recreates only the selected generated `project/`
-subtree. Synthesis and full compile use separate roots, so one action cannot
-silently satisfy another action from stale outputs.
+Every real attempt deletes and recreates the selected selector/flow root before
+tool resolution. Synthesis and full compile use separate roots, so one action
+cannot silently satisfy another action from stale outputs. An early failure may
+leave that root absent, but cannot leave previous PASS evidence current. Dry-run
+does not invalidate or create generated output.
 
 ## Software-Image Boundary
 
@@ -52,12 +54,15 @@ A validated plan or executed-flow JSON report names at least: schema,
 target/flow, selector, project, runner, dry-run/status/ok, reason, resolved tool
 and command, timeout, generated project and materialization paths,
 software-image summary, required artifact paths/presence, missing artifacts,
-return code, output tail, and written paths. Executed-command reports also name
-the complete log path.
+return code, output tail, prior-output invalidation state, timing evidence, and
+written paths. Executed-command reports also name the complete log path. The
+timing object records whether evidence is required, was checked, passed, which
+reports were inspected, and any machine-detected failure signatures.
 
-Reports are written for executed Quartus commands, including command or
-artifact failures. Pre-execution failures such as a missing licensed tool are
-returned directly without creating generated output. Dry-run writes nothing.
+Reports are written for executed Quartus commands, including command, artifact,
+or timing failures. After stale-output invalidation, pre-execution failures such
+as a missing licensed tool are returned directly without replacement generated
+output. Dry-run writes nothing.
 
 ## Source-Control And Retention Policy
 

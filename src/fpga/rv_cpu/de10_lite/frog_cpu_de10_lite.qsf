@@ -28,6 +28,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_ctrl.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_regfile.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_dec.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_exe.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_csr.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_ma.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_wb.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_cpu.sv

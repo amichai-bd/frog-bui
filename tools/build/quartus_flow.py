@@ -20,6 +20,7 @@ FLOW_SCHEMA = "frog.quartus_flow.v1"
 MATERIALIZATION_SCHEMA = "frog.quartus_materialization.v1"
 GENERATED_IMAGE_SCHEMA = "frog.generated_software_image.v1"
 DEFAULT_SELECTOR = "fpga-demo"
+GENERATED_ROOT = Path("workdir/fpga/rv_cpu/de10_lite")
 FLOW_TOOLS = {
     "quartus_synth": "quartus_map",
     "quartus_full_compile": "quartus_sh",
@@ -33,6 +34,35 @@ _QSF_SOURCE_RE = re.compile(
     r"^\s*set_global_assignment\s+-name\s+SYSTEMVERILOG_FILE\s+(.+?)\s*$"
 )
 _SV_INCLUDE_RE = re.compile(r'^\s*`include\s+"([^"]+)"')
+_TIMING_FAILURE_PATTERNS = (
+    (
+        "timing requirements not met",
+        re.compile(r"\btiming requirements not met\b", re.IGNORECASE),
+    ),
+    (
+        "timing analyzer failed",
+        re.compile(
+            r"\btiming analyzer\b[^\r\n]*\b(?:failed|unsuccessful)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "negative named slack",
+        re.compile(
+            r"^\s*(?:slack|worst-case\s+[a-z -]+\s+slack)\s*"
+            r"(?::|=|is)\s*-(?:\d|\.\d)",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    ),
+    (
+        "negative timing-summary slack",
+        re.compile(
+            r"^\s*(?:setup|hold|recovery|removal|minimum pulse width)\b"
+            r"[^\r\n]*\s-\d+(?:\.\d+)?\b",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+    ),
+)
 
 
 class QuartusFlowError(ValueError):
@@ -207,9 +237,8 @@ def validate_board_manifest(repo_root: Path, manifest: dict) -> dict:
     if not isinstance(generated_root, str):
         raise QuartusFlowError("board manifest generated_root must be a path")
     generated = _safe_relative_path(repo_root, generated_root, "generated_root")
-    allowed = (repo_root / "workdir" / "fpga").resolve()
-    if allowed != generated and allowed not in generated.parents:
-        raise QuartusFlowError("generated_root must be below workdir/fpga")
+    if generated != (repo_root / GENERATED_ROOT).resolve():
+        raise QuartusFlowError(f"generated_root must be {GENERATED_ROOT.as_posix()}")
 
     flows = _require_mapping(manifest, "flows")
     for flow, tool in FLOW_TOOLS.items():
@@ -268,7 +297,7 @@ def _qsf_source_paths(repo_root: Path, board_dir: Path, qsf_path: Path) -> List[
     return complete
 
 
-def build_plan(repo_root: Path, selector: str, flow: str) -> dict:
+def _flow_root_for_attempt(repo_root: Path, selector: str, flow: str) -> Path:
     if flow not in FLOW_TOOLS:
         raise QuartusFlowError(
             f"unsupported Quartus flow '{flow}'; supported flows: "
@@ -276,6 +305,11 @@ def build_plan(repo_root: Path, selector: str, flow: str) -> dict:
         )
     if not _SAFE_SELECTOR_RE.fullmatch(selector):
         raise QuartusFlowError(f"invalid FPGA software selector '{selector}'")
+    return repo_root.resolve() / GENERATED_ROOT / selector / flow
+
+
+def build_plan(repo_root: Path, selector: str, flow: str) -> dict:
+    attempt_flow_root = _flow_root_for_attempt(repo_root, selector, flow)
     manifest_path = repo_root / BOARD_MANIFEST
     manifest = validate_board_manifest(
         repo_root, load_board_manifest(manifest_path)
@@ -286,6 +320,10 @@ def build_plan(repo_root: Path, selector: str, flow: str) -> dict:
         repo_root, manifest["generated_root"], "generated_root"
     )
     flow_root = generated_root / selector / flow_contract["output_subdir"]
+    if flow_root.resolve() != attempt_flow_root:
+        raise QuartusFlowError(
+            f"flows.{flow}.output_subdir does not match the stable flow root"
+        )
     project_root = flow_root / "project"
     board_dir = (repo_root / BOARD_MANIFEST).parent.resolve()
     project_dir = project_root / BOARD_MANIFEST.parent
@@ -488,6 +526,66 @@ def _run_command(command: List[str], cwd: Path, timeout: int) -> dict:
     }
 
 
+def _invalidate_previous_output(plan: dict) -> bool:
+    """Remove stale evidence before a new real attempt can fail early."""
+    flow_root = plan["flow_root"]
+    if flow_root.is_symlink():
+        flow_root.unlink()
+        return True
+    if flow_root.exists():
+        shutil.rmtree(flow_root)
+        return True
+    return False
+
+
+def _timing_evidence(repo_root: Path, plan: dict, command_output: str) -> dict:
+    required = plan["flow"] == "quartus_full_compile"
+    evidence = {
+        "required": required,
+        "checked": False,
+        "ok": None,
+        "reports": [],
+        "failures": [],
+    }
+    if not required:
+        return evidence
+
+    report_names = (
+        f"{plan['project']}.sta.rpt",
+        f"{plan['project']}.flow.rpt",
+    )
+    sources = [("Quartus command output", command_output)]
+    for name in report_names:
+        path = plan["outputs"].get(name)
+        if path is None or not path.is_file():
+            continue
+        relative = _repo_relative(repo_root, path)
+        evidence["reports"].append(relative)
+        try:
+            sources.append((
+                relative,
+                path.read_text(encoding="utf-8", errors="replace"),
+            ))
+        except OSError as exc:
+            evidence["failures"].append(
+                f"{relative}: unable to read timing evidence: {exc}"
+            )
+
+    evidence["checked"] = len(evidence["reports"]) == len(report_names)
+    if not evidence["checked"]:
+        evidence["failures"].append(
+            "required timing and flow reports were not both available for inspection"
+        )
+    for source_name, text in sources:
+        for label, pattern in _TIMING_FAILURE_PATTERNS:
+            if pattern.search(text):
+                failure = f"{source_name}: {label}"
+                if failure not in evidence["failures"]:
+                    evidence["failures"].append(failure)
+    evidence["ok"] = evidence["checked"] and not evidence["failures"]
+    return evidence
+
+
 def _report_markdown(report: dict) -> str:
     result = "PASS" if report["ok"] else "FAIL"
     lines = [
@@ -535,7 +633,12 @@ def _write_reports(repo_root: Path, plan: dict, report: dict, output: str) -> No
     )
 
 
-def _base_report(repo_root: Path, plan: dict, software_report: dict) -> dict:
+def _base_report(
+    repo_root: Path,
+    plan: dict,
+    software_report: dict,
+    invalidated_previous_output: bool = False,
+) -> dict:
     return {
         "schema": FLOW_SCHEMA,
         "target": plan["flow"],
@@ -565,6 +668,14 @@ def _base_report(repo_root: Path, plan: dict, software_report: dict) -> dict:
         "missing_artifacts": [],
         "returncode": None,
         "output_tail": "",
+        "invalidated_previous_output": invalidated_previous_output,
+        "timing": {
+            "required": plan["flow"] == "quartus_full_compile",
+            "checked": False,
+            "ok": None,
+            "reports": [],
+            "failures": [],
+        },
         "written": [],
     }
 
@@ -579,8 +690,59 @@ def run(
     command_runner: Callable[[List[str], Path, int], dict] = _run_command,
 ) -> dict:
     """Validate, materialize, and optionally execute one builder-owned flow."""
+    invalidated_previous_output = False
+    if not dry_run:
+        try:
+            flow_root = _flow_root_for_attempt(repo_root, selector, flow)
+        except QuartusFlowError as exc:
+            return {
+                "schema": FLOW_SCHEMA,
+                "target": flow,
+                "flow": flow,
+                "selector": selector,
+                "runner": "self-hosted",
+                "dry_run": False,
+                "ok": False,
+                "status": "failed",
+                "reason": str(exc),
+                "written": [],
+            }
+        try:
+            invalidated_previous_output = _invalidate_previous_output(
+                {"flow_root": flow_root}
+            )
+        except OSError as exc:
+            return {
+                "schema": FLOW_SCHEMA,
+                "target": flow,
+                "flow": flow,
+                "selector": selector,
+                "runner": "self-hosted",
+                "dry_run": False,
+                "ok": False,
+                "status": "failed",
+                "reason": f"unable to invalidate previous Quartus output: {exc}",
+                "written": [],
+            }
+
     try:
         plan = build_plan(repo_root, selector, flow)
+    except (OSError, QuartusFlowError, json.JSONDecodeError) as exc:
+        return {
+            "schema": FLOW_SCHEMA,
+            "target": flow,
+            "flow": flow,
+            "selector": selector,
+            "runner": "self-hosted",
+            "dry_run": dry_run,
+            "ok": False,
+            "status": "failed",
+            "reason": str(exc),
+            "invalidated_previous_output": invalidated_previous_output,
+            "written": [],
+        }
+
+    try:
         planned_image = software_image_action(selector=selector, dry_run=True)
     except (OSError, QuartusFlowError, json.JSONDecodeError) as exc:
         return {
@@ -593,9 +755,15 @@ def run(
             "ok": False,
             "status": "failed",
             "reason": str(exc),
+            "invalidated_previous_output": invalidated_previous_output,
             "written": [],
         }
-    report = _base_report(repo_root, plan, planned_image)
+    report = _base_report(
+        repo_root,
+        plan,
+        planned_image,
+        invalidated_previous_output=invalidated_previous_output,
+    )
     report["dry_run"] = dry_run
     if not planned_image.get("ok"):
         report["reason"] = (
@@ -663,7 +831,15 @@ def run(
         name for name, artifact in report["artifacts"].items()
         if not artifact["present"]
     ]
-    report["ok"] = bool(result.get("ok")) and not report["missing_artifacts"]
+    report["timing"] = _timing_evidence(repo_root, plan, output)
+    timing_ok = (
+        not report["timing"]["required"] or report["timing"]["ok"] is True
+    )
+    report["ok"] = (
+        bool(result.get("ok"))
+        and not report["missing_artifacts"]
+        and timing_ok
+    )
     report["status"] = "success" if report["ok"] else "failed"
     if not result.get("ok"):
         report["reason"] = (
@@ -673,6 +849,11 @@ def run(
         report["reason"] = (
             "Quartus command succeeded but required outputs are missing: "
             + ", ".join(report["missing_artifacts"])
+        )
+    elif report["timing"]["required"] and not report["timing"]["ok"]:
+        report["reason"] = (
+            "Quartus full compile produced timing-failure evidence: "
+            + "; ".join(report["timing"]["failures"])
         )
     else:
         report["reason"] = "Quartus flow completed with every required output"

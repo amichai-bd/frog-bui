@@ -1478,6 +1478,27 @@ def run_quartus_full_compile(selector: str, dry_run: bool = False) -> dict:
     )
 
 
+def _quartus_action_parser(action: str) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog=f"frog-build {action}",
+        description="Run or validate one builder-owned DE10-Lite Quartus flow.",
+        allow_abbrev=False,
+    )
+    parser.add_argument(
+        "-selector", "--selector", default=quartus_flow.DEFAULT_SELECTOR,
+        help="Registered software-image selector (default: fpga-demo).",
+    )
+    parser.add_argument(
+        "-dry_run", "--dry-run", action="store_true", dest="dry_run",
+        help="Validate the flow contract without tools or generated output.",
+    )
+    parser.add_argument(
+        "-json", "--json", action="store_true", dest="as_json",
+        help="Emit the normalized flow report as JSON.",
+    )
+    return parser
+
+
 def _sha256_path(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -4131,28 +4152,28 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0 if report["ok"] else 1
 
     if action in ("-quartus_synth", "--quartus-synth"):
-        as_json = "-json" in rest or "--json" in rest
-        dry_run = "-dry_run" in rest or "--dry-run" in rest
-        selector = (
-            _value_after_flag(rest, "-selector", "--selector")
-            or quartus_flow.DEFAULT_SELECTOR
+        try:
+            args = _quartus_action_parser(action).parse_args(rest)
+        except SystemExit as exc:
+            return int(exc.code)
+        report = run_quartus_synth(
+            selector=args.selector, dry_run=args.dry_run
         )
-        report = run_quartus_synth(selector=selector, dry_run=dry_run)
-        if as_json:
+        if args.as_json:
             print(json.dumps(report, indent=2))
         else:
             _safe_print(_render_quartus_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-quartus_full_compile", "--quartus-full-compile"):
-        as_json = "-json" in rest or "--json" in rest
-        dry_run = "-dry_run" in rest or "--dry-run" in rest
-        selector = (
-            _value_after_flag(rest, "-selector", "--selector")
-            or quartus_flow.DEFAULT_SELECTOR
+        try:
+            args = _quartus_action_parser(action).parse_args(rest)
+        except SystemExit as exc:
+            return int(exc.code)
+        report = run_quartus_full_compile(
+            selector=args.selector, dry_run=args.dry_run
         )
-        report = run_quartus_full_compile(selector=selector, dry_run=dry_run)
-        if as_json:
+        if args.as_json:
             print(json.dumps(report, indent=2))
         else:
             _safe_print(_render_quartus_text(report))

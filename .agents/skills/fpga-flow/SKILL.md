@@ -57,7 +57,12 @@ Read before editing covered paths:
 9. Treat `workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/` as the generated
    flow root. Review `materialization.json`, `reports/<flow>.{json,md,log}`,
    vendor reports, and the full-compile SOF there; do not copy them into source.
-10. A dry-run is write-free contract evidence only. Real synthesis/full compile
+10. Before every real attempt, invalidate the exact selector/flow root so an
+    early failure cannot leave a previous PASS report or SOF as current evidence.
+    Full-compile success requires a successful command, every declared output,
+    and machine-checked timing evidence without an explicit timing failure or
+    negative slack.
+11. A dry-run is write-free contract evidence only. Real synthesis/full compile
     needs `quartus_map`/`quartus_sh` on `runner:self-hosted`; missing tools fail
     actionably. MIF staging belongs to Issue #32, while reload compatibility and
     memory-node binding remain Issue #33 scope.

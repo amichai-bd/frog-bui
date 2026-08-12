@@ -207,8 +207,12 @@ executed action.
 - JSON dry-run reports `target`, `ok`, `dry_run`, `resolved_argv`, and `command`.
 - Exactly one primary mode is required: test, regression, lint, FPGA, or stats.
 - `-fpga` requires `-test <image-selector>`; `-label` requires `-regress`.
-- Unknown IPs, tests, levels, FPGA flows, flags, and conflicting modes return
-  exit code `2` with an actionable error.
+- Unknown IPs, tests, levels, FPGA flows, flags, missing flag values, and
+  conflicting modes return exit code `2` with an actionable error. This applies
+  to direct `-quartus_synth`/`-quartus_full_compile` actions as well as friendly
+  forms.
+- Direct Quartus `-h`/`--help` prints action-specific help and performs no
+  validation, software build, output invalidation, or vendor execution.
 - A resolved action returns its existing builder exit code and output unchanged.
 
 Supported IP spellings are `frog_cpu` and the configuration-owned `rv_cpu`.

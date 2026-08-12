@@ -81,8 +81,13 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
 18. Quartus dry-run succeeds without licensed tools and writes nothing. Real
     actions require `runner:self-hosted`, write normalized JSON/Markdown/log
     evidence under `workdir/fpga/`, and return an actionable failure when the
-    required Quartus executable is missing. Hosted CI validates tests, config,
-    and dry-run contracts only; it must not relabel a planned flow as executed.
+    required Quartus executable is missing. Direct action help is side-effect
+    free and unknown/malformed flags are usage errors.
+19. Before a real Quartus attempt, invalidate prior output for that exact
+    selector/flow. Full compile must reject machine-detectable timing failure
+    evidence even when Quartus returns zero and all expected files exist.
+    Hosted CI validates focused tests, config, and both direct dry-run contracts;
+    it must not relabel a planned flow as executed.
 
 ## CI Expectations
 

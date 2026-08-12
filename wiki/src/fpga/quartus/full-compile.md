@@ -40,10 +40,17 @@ materialized `output_files/` directory:
 | `frog_cpu_de10_lite.flow.rpt` | Overall Quartus flow report. |
 | `frog_cpu_de10_lite.sof` | Assembler-produced SRAM Object File for the declared project/revision. |
 
-The Quartus return code and outputs are both authoritative: a zero return code
-with any missing required output is a failure. Timing closure and warnings must
-be reviewed in the generated reports; file presence alone does not convert a
-reported timing failure into a pass.
+The Quartus return code, outputs, and timing evidence are authoritative. A zero
+return code with any missing required output is a failure. The builder inspects
+the command output, `.sta.rpt`, and `.flow.rpt` for explicit timing-failure or
+negative-slack signatures and records the result in the normalized `timing`
+object. Any detected timing failure makes the action fail even when every file,
+including the SOF, exists. Reviewers still inspect warnings and timing detail;
+the machine check is the minimum acceptance gate, not a replacement for review.
+
+A new real invocation first invalidates the prior generated root for the same
+selector and flow. An early tool, software-image, or materialization failure
+therefore cannot leave an older PASS report or SOF at the stable paths.
 
 ## Dry Run, Failure, And Runner Policy
 

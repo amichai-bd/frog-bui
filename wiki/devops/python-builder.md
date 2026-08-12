@@ -196,9 +196,9 @@ python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo
 
 Each action validates `src/fpga/rv_cpu/de10_lite/build.yaml`, checked-in
 QPF/QSF/SDC and source/include dependencies, and the selected software-image
-contract. A real run resolves the required Quartus executable before compiling
-software, builds and hash-checks the image, then materializes a source-tree
-mirror plus all four MIFs under:
+contract. A real run invalidates the exact selector/flow output before resolving
+the required Quartus executable, then compiles and hash-checks the image and
+materializes a source-tree mirror plus all four MIFs under:
 
 ```text
 workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/
@@ -206,8 +206,9 @@ workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/
 
 `quartus_synth` runs `quartus_map` and requires the `.map.rpt`.
 `quartus_full_compile` runs `quartus_sh --flow compile` and requires `.map.rpt`,
-`.fit.rpt`, `.sta.rpt`, `.flow.rpt`, and `frog_cpu_de10_lite.sof`. A zero tool
-return code with a missing output is a failure.
+`.fit.rpt`, `.sta.rpt`, `.flow.rpt`, and `frog_cpu_de10_lite.sof`. A nonzero
+return code, a missing output, or explicit timing-failure/negative-slack evidence
+fails the action. The normalized JSON records the machine timing decision.
 
 Executed actions write `frog.quartus_flow.v1` JSON, Markdown, and the complete
 Quartus log below the flow's `reports/` directory, plus a
@@ -215,11 +216,17 @@ Quartus log below the flow's `reports/` directory, plus a
 MIFs, databases, reports, and SOFs remain ignored output. The detailed FPGA
 contract is in `wiki/src/fpga/quartus/`.
 
+Before every real action, the builder invalidates the prior exact selector/flow
+output. An early configuration, tool-resolution, or software-build failure
+cannot leave an older PASS report or SOF looking current.
+
 Direct `-dry_run` validates the entire path/selector/output/command contract
 without requiring Quartus or a compiler and without writing `workdir/`. Friendly
 `-dry_run` prints the resolved builder action and likewise performs no action.
-Real flows require `runner:self-hosted`; a missing `quartus_map`/`quartus_sh`
-returns an actionable operational failure instead of a hosted pass.
+Direct `--help` is side-effect free; unknown flags and missing option values
+return usage exit code `2` without launching a licensed flow. Real flows require
+`runner:self-hosted`; a missing `quartus_map`/`quartus_sh` returns an actionable
+operational failure instead of a hosted pass.
 
 ## Host Dependency Check
 
@@ -332,8 +339,8 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -quartus_synth -selector c-smoke -dry_run -json` | Write-free validation with `status: planned`, exact `quartus_map` command, generated path, and required synthesis report. |
 | `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -dry_run -json` | Write-free validation with exact full-compile command plus map/fit/timing/flow report and SOF paths. |
 | `python tools/build/frog_builder.py -quartus_synth -selector c-smoke` | On a licensed self-hosted machine, materializes the project, runs synthesis, and requires `frog_cpu_de10_lite.map.rpt`. |
-| `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo` | On a licensed self-hosted machine, runs the complete flow and requires all declared reports plus `frog_cpu_de10_lite.sof`. |
-| `python -m unittest tools.build.test_quartus_flow -v` | Covers manifest validation, write-free dry-run, include/MIF materialization, commands, report/SOF enforcement, missing tools, and CLI dispatch. |
+| `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo` | On a licensed self-hosted machine, runs the complete flow and requires all declared reports, accepted timing evidence, and `frog_cpu_de10_lite.sof`. |
+| `python -m unittest tools.build.test_quartus_flow -v` | Covers manifest/source validation, write-free dry-run, include/MIF materialization, strict direct CLI parsing, stale-output invalidation, commands, report/SOF/timing enforcement, and missing tools. |
 | `python -m unittest tools.stats.test_ci_stats -v` | Pass/fail/planned counting, missing-required-input, output, and dry-run contracts pass. |
 | `python tools/build/frog_builder.py -stats_collection -dry_run` | Configured report contract validates without reading inputs or writing output. |
 | `python tools/build/frog_builder.py -stats_collection` | Writes JSON and Markdown statistics from the configured builder reports; missing required inputs fail actionably. |
