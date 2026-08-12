@@ -56,12 +56,9 @@ target.
 ## DV Hooks
 
 CSR state changes are visible through committed retire events and directed CSR
-tests. Counter behavior is checked after issue #17 adds the reference-model and
-retired comparison path.
+tests. The public software-facing subset and trap ABI are documented in
+`wiki/src/sw/platform-stack/csr-and-traps.md`.
 
 ## Known Deferrals
 
-| Deferral | Follow-Up |
-| --- | --- |
-| Full CSR legal/illegal matrix and trap/mret behavior | Issue #13 and issue #15. |
-| Reference-model comparison of CSR side effects | Issue #17. |
+Interrupts, vectored traps, other exception causes, and the broader privileged

@@ -167,7 +167,8 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
     for stale_object in scratch_dir.glob("*.o"):
         stale_object.unlink()
     compile_flags = [
-        "-march=rv32i", "-mabi=ilp32", "-ffreestanding", "-fno-builtin", "-Os", "-g",
+        f"-march={manifest['architecture']}", f"-mabi={manifest['abi']}",
+        "-ffreestanding", "-fno-builtin", "-Os", "-g",
         f"-ffile-prefix-map={repo_root}=.", f"-fdebug-prefix-map={repo_root}=.",
         f"-I{repo_root / 'src' / 'sw' / 'include'}",
     ]
@@ -185,7 +186,8 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
                     "written": []}
 
     link_flags = [
-        "-march=rv32i", "-mabi=ilp32", "-nostdlib", "-nostartfiles",
+        f"-march={manifest['architecture']}", f"-mabi={manifest['abi']}",
+        "-nostdlib", "-nostartfiles",
         f"-Wl,-Map={paths['map']}", "-Wl,--build-id=none",
         f"-T{repo_root / manifest['linker_script']}",
     ]

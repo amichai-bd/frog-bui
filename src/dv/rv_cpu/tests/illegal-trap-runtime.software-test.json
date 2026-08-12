@@ -1,0 +1,25 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "illegal-trap-runtime",
+  "software_manifest": "src/sw/assets/software_images/illegal-trap-runtime.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/illegal-trap-runtime/illegal-trap-runtime.image.json",
+  "imem_mif": "workdir/build/software_images/illegal-trap-runtime/illegal-trap-runtime.imem.mif",
+  "dmem_mif": "workdir/build/software_images/illegal-trap-runtime/illegal-trap-runtime.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/illegal-trap-runtime/illegal-trap-runtime.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/illegal-trap-runtime/illegal-trap-runtime.vga_font.mif",
+  "pass_signature": {
+    "symbol": "frog_demo_signature",
+    "address": "0x10000000",
+    "value": "0x54524150"
+  },
+  "observable_side_effects": {
+    "ledr": "0x00000003",
+    "trap_count": 3,
+    "trap_cause": "0x00000002",
+    "trap_values": ["0xffffffff", "0x02000033", "0x00000073"]
+  },
+  "image_load_policy": {
+    "regions": ["imem", "dmem", "vga_text", "vga_font"],
+    "sentinels": "derived from generated binary bytes after memory poisoning"
+  }
+}

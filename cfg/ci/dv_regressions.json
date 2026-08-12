@@ -30,6 +30,17 @@
           "failure_triage": "Inspect the directed rv_mmio checks, accepted access, masks, and side-effect diagnostics in the per-test log."
         },
         {
+          "label": "csr-trap-smoke",
+          "_comment": "Runs focused CSR operations, illegal-trap state, counters, and mret coverage.",
+          "selector": "csr-trap-smoke",
+          "builder_action": "-csr_smoke",
+          "args": [],
+          "runner": "self-hosted",
+          "timeout_seconds": 120,
+          "required_log_markers": ["CSR TB summary:", "RESULT: PASS"],
+          "failure_triage": "Inspect CSR operation, legality, redirect, counter, or mret diagnostics in the focused component log."
+        },
+        {
           "label": "ps2-keyboard-smoke",
           "_comment": "Runs synchronized PS/2 frame decode, FIFO/MMIO, pop, error, and overflow coverage through the builder-owned ModelSim/Questa action.",
           "selector": "ps2-keyboard-smoke",
@@ -103,6 +114,17 @@
           "timeout_seconds": 240,
           "required_log_markers": ["SoC software TB summary:", "RESULT: PASS"],
           "failure_triage": "Inspect the mmio-basic image artifacts, SoC retire/reference checks, signature write, and MMIO/platform side-effect diagnostics."
+        },
+        {
+          "label": "illegal-trap-runtime-soc-software",
+          "_comment": "Builds a real trap runtime and executes three illegal instructions through CPU/CSR/memory/MMIO RTL with independent retire checking.",
+          "selector": "illegal-trap-runtime",
+          "builder_action": "-software_image_sim",
+          "args": ["-selector", "illegal-trap-runtime"],
+          "runner": "self-hosted",
+          "timeout_seconds": 240,
+          "required_log_markers": ["SoC software TB summary: selector=illegal-trap-runtime", "RESULT: PASS"],
+          "failure_triage": "Inspect the trap image, saved mcause/mepc/mtval, CSR retire fields, mret redirects, signature, and LEDR diagnostics."
         },
         {
           "label": "vga-pixel-software-contract",

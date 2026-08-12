@@ -55,6 +55,7 @@ _MODELSIM_PATH_REASON_RE = re.compile(
 FRIENDLY_TEST_ACTIONS = {
     "uart-debug-smoke": ["-uart_debug_smoke"],
     "mmio-register-smoke": ["-mmio_smoke"],
+    "csr-trap-smoke": ["-csr_smoke"],
     "ps2-keyboard-smoke": ["-ps2_smoke"],
     "vga-display-smoke": ["-vga_smoke"],
     "cpu-rv32i-smoke": ["-rv32i_smoke"],
@@ -63,6 +64,9 @@ FRIENDLY_TEST_ACTIONS = {
     "mmio-basic": ["-software_image_sim", "-selector", "mmio-basic"],
     "vga-pixel-smoke": [
         "-software_image_sim", "-selector", "vga-pixel-smoke",
+    ],
+    "illegal-trap-runtime": [
+        "-software_image_sim", "-selector", "illegal-trap-runtime",
     ],
     "console-demo": ["-software_image_sim", "-selector", "console-demo"],
 }
@@ -381,6 +385,8 @@ TARGETS = [
            "Run directed RV32I arith/branch/jump/load-store smoke via ModelSim."),
     Target("mmio_smoke", "dv-smoke", "self-hosted", "implemented",
            "Run the directed MMIO register component smoke via ModelSim."),
+    Target("csr_smoke", "dv-smoke", "self-hosted", "implemented",
+           "Run directed machine CSR, illegal-trap, and mret checks."),
     Target("ps2_smoke", "dv-smoke", "self-hosted", "implemented",
            "Run PS/2 frame, FIFO, MMIO, and error coverage via ModelSim."),
     Target("vga_smoke", "dv-smoke", "self-hosted", "implemented",
@@ -413,11 +419,13 @@ TARGETS = [
 
 CONFIG_REQUIREMENTS = {
     "cfg/ci/dv_regressions.json": [
+        '"label": "csr-trap-smoke"',
         '"schema": "frog.dv_regressions.v1"',
         '"level0"',
         '"level1"',
         '"label": "cpu-rv32i-smoke"',
         '"label": "mmio-register-smoke"',
+        '"label": "illegal-trap-runtime-soc-software"',
         '"label": "ps2-keyboard-smoke"',
         '"label": "uart-debug-smoke"',
         '"label": "vga-display-smoke"',
@@ -568,6 +576,18 @@ RTL_STATIC_REQUIREMENTS = {
         "dmem_byte_en_Q103H",
         "dmem_sign_ext_Q103H",
         "DFF_RST_EN",
+    ],
+    "src/rtl/rv_cpu/rv_csr.sv": [
+        "module rv_csr",
+        "import rv_pkg::*;",
+        "t_csr_req",
+        "t_csr_trap_req",
+        "t_csr_resp",
+        "CSR_MCAUSE_ILLEGAL_INSTRUCTION",
+        "CSR_MCOUNTINHIBIT_WR_MASK",
+        "CSR_STATE_RESET_VALUE",
+        "DFF_RST_VAL",
+        "csr_redirect_target_aligned",
     ],
     "src/rtl/rv_cpu/rv_if.sv": [
         "module rv_if",
@@ -842,6 +862,32 @@ def _demo_software_image_selector(selector: str, program_source: str) -> dict:
     }
 
 
+def _illegal_trap_software_image_selector() -> dict:
+    return {
+        "manifest": "src/sw/assets/software_images/illegal-trap-runtime.manifest.json",
+        "required_files": [
+            "src/sw/crt0.S",
+            "src/sw/runtime/runtime.c",
+            "src/sw/runtime/trap_runtime.c",
+            "src/sw/runtime/trap_entry.S",
+            "src/sw/runtime/illegal_trap_runtime.c",
+            "src/sw/include/frog/csr.h",
+            "src/sw/include/frog/mmio.h",
+            "src/dv/rv_cpu/tests/illegal-trap-runtime.software-test.json",
+        ],
+        "manifest_markers": [
+            '"schema": "frog.software_image.v1"',
+            '"selector": "illegal-trap-runtime"',
+            '"architecture": "rv32i_zicsr"',
+            '"src/sw/runtime/trap_entry.S"',
+            '"src/sw/runtime/illegal_trap_runtime.c"',
+            '"expected_signature"',
+            '"vga_text_mif"',
+            '"vga_font_mif"',
+        ],
+    }
+
+
 SOFTWARE_IMAGE_SELECTORS = {
     "c-smoke": {
         "manifest": "src/sw/assets/software_images/c-smoke.manifest.json",
@@ -883,6 +929,7 @@ SOFTWARE_IMAGE_SELECTORS = {
     "fpga-demo": _demo_software_image_selector(
         "fpga-demo", "src/sw/runtime/fpga_demo.c"
     ),
+    "illegal-trap-runtime": _illegal_trap_software_image_selector(),
 }
 
 
@@ -931,6 +978,22 @@ SOFTWARE_IMAGE_SIM_SELECTORS = {
     },
     "vga-pixel-smoke": _demo_software_image_sim_selector("vga-pixel-smoke"),
     "console-demo": _demo_software_image_sim_selector("console-demo"),
+    "illegal-trap-runtime": {
+        "execution": "soc-simulation",
+        "descriptor": "src/dv/rv_cpu/smoke/illegal-trap-runtime.dv.json",
+        "test_descriptor": "src/dv/rv_cpu/tests/illegal-trap-runtime.software-test.json",
+        "tb_package": "src/dv/rv_cpu/tb/soc_software_tb_pkg.sv",
+        "testbench": "src/dv/rv_cpu/tests/tb_soc_software_illegal_trap_runtime.sv",
+        "top": "tb_soc_software_illegal_trap_runtime",
+        "descriptor_markers": [
+            '"schema": "frog.dv_smoke.v0"',
+            '"selector": "illegal-trap-runtime"',
+            '"regression_level": "level1"',
+            '"soc-software-integration"',
+            "tb_soc_software_illegal_trap_runtime",
+            '"retire-reference-model"',
+        ],
+    },
 }
 
 
@@ -1056,6 +1119,7 @@ def _run_optional_rtl_simulator_compile() -> dict:
     cpu_sources = [
         "rv_regfile.sv",
         "rv_ctrl.sv",
+        "rv_csr.sv",
         "rv_if.sv",
         "rv_dec.sv",
         "rv_exe.sv",
@@ -1538,7 +1602,10 @@ def run_software_image_sim(
     for key, markers in (
         ("test_descriptor", ['"schema": "frog.dv_software_test.v1"']),
         ("tb_package", ["package soc_software_tb_pkg", "soc_software_scoreboard"]),
-        ("testbench", ["module tb_soc_software_mmio_basic", "SoC software TB summary:"]),
+        ("testbench", [
+            selected.get("top", "tb_soc_software_mmio_basic"),
+            "SoC software TB summary:",
+        ]),
     ):
         if key in selected:
             checks.append(_check_file_markers(selected[key], markers))
@@ -1630,7 +1697,7 @@ def run_software_image_sim(
     vga_root = rtl_cpu / "rv_vga_subsystem"
     cpu_sources = [
         "rv_pkg.sv", "rv_regfile.sv", "rv_ctrl.sv", "rv_if.sv", "rv_dec.sv",
-        "rv_exe.sv", "rv_ma.sv", "rv_wb.sv", "rv_cpu.sv", "rv_imem.sv",
+        "rv_exe.sv", "rv_csr.sv", "rv_ma.sv", "rv_wb.sv", "rv_cpu.sv", "rv_imem.sv",
         "rv_dmem_ram.sv", "rv_mmio.sv", "rv_ls.sv", "rv_memory_subsystem.sv",
     ]
     vga_sources = [
@@ -1662,7 +1729,7 @@ def run_software_image_sim(
         ],
         [
             vsim, "-c", "-quiet", "-work", str(work_lib),
-            "tb_soc_software_mmio_basic",
+            selected.get("top", "tb_soc_software_mmio_basic"),
             f"+TEXT_SENTINEL_ADDRESS={text_address}",
             f"+TEXT_SENTINEL_VALUE={text_value:02x}",
             f"+FONT_SENTINEL_ADDRESS={font_address}",
@@ -1811,6 +1878,7 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
         "rv_ma.sv",
         "rv_wb.sv",
         "rv_cpu.sv",
+        "rv_csr.sv",
         "rv_imem.sv",
         "rv_dmem_ram.sv",
         "rv_mmio.sv",
@@ -2027,6 +2095,141 @@ def run_mmio_smoke(dry_run: bool = False) -> dict:
     )
     report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
     _attach_sim_log(report, "mmio_smoke")
+    return report
+
+
+def run_csr_smoke(dry_run: bool = False) -> dict:
+    """Run the focused machine CSR, illegal-trap, and mret component smoke."""
+    smoke_root = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke"
+    tb_path = smoke_root / "tb_csr_smoke.sv"
+    descriptor = smoke_root / "csr-trap-smoke.dv.json"
+    rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
+    pkg_path = rtl_cpu / "rv_pkg.sv"
+    csr_path = rtl_cpu / "rv_csr.sv"
+
+    checks = [
+        _check_file_markers(
+            _repo_relative(tb_path),
+            [
+                "module tb_csr_smoke",
+                "CSR_OP_WRITE",
+                "CSR_OP_SET",
+                "CSR_OP_CLEAR",
+                "CSR_MCAUSE_ILLEGAL_INSTRUCTION",
+                "mret-redirect",
+                "CSR TB summary:",
+                "RESULT: PASS",
+            ],
+        ),
+        _check_file_markers(
+            _repo_relative(descriptor),
+            [
+                '"selector": "csr-trap-smoke"',
+                '"builder_action": "-csr_smoke"',
+                '"testbench": "src/dv/rv_cpu/smoke/tb_csr_smoke.sv"',
+                '"result": "planned"',
+                '"simulation": "not-run"',
+            ],
+        ),
+        _check_file_markers(
+            _repo_relative(csr_path),
+            ["module rv_csr", "csr_access_illegal_Q102H", "DFF_RST_VAL"],
+        ),
+    ]
+    static_ok = all(check["ok"] for check in checks)
+    report: dict = {
+        "target": "csr_smoke",
+        "selector": "csr-trap-smoke",
+        "dry_run": dry_run,
+        "checks": checks,
+        "ok": static_ok,
+        "simulator": "not-run",
+        "result": "not-run",
+        "reason": "",
+        "workdir": "",
+        "commands": [],
+    }
+
+    if dry_run or not static_ok:
+        report["result"] = "planned" if dry_run and static_ok else "FAIL"
+        report["reason"] = (
+            "dry-run validated CSR sources and command contract; simulation did not run"
+            if dry_run
+            else "static CSR smoke sources failed marker checks"
+        )
+        report["ok"] = static_ok and dry_run
+        return report
+
+    vlib = shutil.which("vlib")
+    vlog = shutil.which("vlog")
+    vsim = shutil.which("vsim")
+    if not vlib or not vlog or not vsim:
+        report["ok"] = False
+        report["result"] = "FAIL"
+        report["reason"] = (
+            "ModelSim/Questa tools vlib/vlog/vsim not found on PATH; "
+            "run -csr_smoke on a local or self-hosted simulator runner"
+        )
+        return report
+
+    work_root = REPO_ROOT / "workdir" / "csr-smoke"
+    work_root.mkdir(parents=True, exist_ok=True)
+    work_lib = work_root / "work"
+    if work_lib.exists():
+        shutil.rmtree(work_lib)
+
+    commands = [
+        [vlib, str(work_lib)],
+        [
+            vlog,
+            "-sv",
+            "-work",
+            str(work_lib),
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl'}",
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl' / 'common'}",
+            str(pkg_path),
+            str(csr_path),
+            str(tb_path),
+        ],
+        [
+            vsim,
+            "-c",
+            "-quiet",
+            "-work",
+            str(work_lib),
+            "tb_csr_smoke",
+            "-do",
+            "run -all; quit -f",
+        ],
+    ]
+
+    sim_ok = True
+    sim_output = ""
+    for index, command in enumerate(commands):
+        result = _run_command(command, REPO_ROOT, timeout=120 if index == 2 else 60)
+        report["commands"].append(result)
+        sim_output += result.get("output", "")
+        if not result["ok"]:
+            sim_ok = False
+            break
+
+    report["workdir"] = _repo_relative(work_root)
+    report["simulator"] = "modelsim"
+    passed = (
+        sim_ok
+        and "CSR TB summary:" in sim_output
+        and "RESULT: PASS" in sim_output
+        and "RESULT: FAIL" not in sim_output
+    )
+    report["ok"] = passed
+    report["result"] = "PASS" if passed else "FAIL"
+    report["reason"] = (
+        "directed tb_csr_smoke completed"
+        if passed
+        else "CSR simulation failed or required PASS markers were missing"
+    )
+    report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
+    _attach_sim_log(report, "csr_smoke")
     return report
 
 
@@ -2492,6 +2695,7 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
 REGRESSION_ACTIONS = {
     "-dv_compile",
     "-mmio_smoke",
+    "-csr_smoke",
     "-ps2_smoke",
     "-vga_smoke",
     "-uart_debug_smoke",
@@ -3026,7 +3230,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
 
     cpu_sources = [
         "rv_pkg.sv", "rv_regfile.sv", "rv_ctrl.sv", "rv_if.sv", "rv_dec.sv",
-        "rv_exe.sv", "rv_ma.sv", "rv_wb.sv", "rv_cpu.sv", "rv_imem.sv",
+        "rv_exe.sv", "rv_csr.sv", "rv_ma.sv", "rv_wb.sv", "rv_cpu.sv", "rv_imem.sv",
         "rv_dmem_ram.sv", "rv_mmio.sv", "rv_ls.sv", "rv_memory_subsystem.sv",
     ]
     rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
@@ -3217,6 +3421,10 @@ def _render_rv32i_smoke_text(report: dict) -> str:
 
 def _render_mmio_smoke_text(report: dict) -> str:
     return _render_sim_smoke_text("FROG MMIO directed smoke", report)
+
+
+def _render_csr_smoke_text(report: dict) -> str:
+    return _render_sim_smoke_text("FROG CSR/trap directed smoke", report)
 
 
 def _render_ps2_smoke_text(report: dict) -> str:
@@ -3646,6 +3854,7 @@ def _usage() -> str:
         "  -dv_compile      validate CPU/UART/PS2 TBs; add -simulator to compile\n"
         "  -rv32i_smoke     run directed RV32I arith/branch/jump/load-store smoke\n"
         "  -mmio_smoke      run directed MMIO register smoke with ModelSim/Questa\n"
+        "  -csr_smoke       run directed machine CSR, illegal-trap, and mret smoke\n"
         "  -ps2_smoke       run PS/2 frame, FIFO, MMIO, and error smoke\n"
         "  -vga_smoke       run VGA text/font memory, pixel, and timing smoke\n"
         "  -uart_debug_smoke run directed UART/debug packet smoke with ModelSim/Questa\n"
@@ -3737,6 +3946,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             _safe_print(_render_mmio_smoke_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-csr_smoke", "--csr-smoke"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        report = run_csr_smoke(dry_run=dry_run)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            _safe_print(_render_csr_smoke_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-ps2_smoke", "--ps2-smoke"):

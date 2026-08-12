@@ -145,6 +145,16 @@ package rv_pkg;
     parameter logic [31:0] CSR_MSCRATCH_WR_MASK = 32'hffff_ffff;
     parameter logic [31:0] CSR_MCAUSE_ILLEGAL_INSTRUCTION = 32'h0000_0002;
 
+    // SYSTEM/CSR instruction encodings used by the bounded machine-mode path.
+    parameter logic [2:0] RV_FUNCT3_SYSTEM_PRIV = 3'b000;
+    parameter logic [2:0] RV_FUNCT3_CSRRW       = 3'b001;
+    parameter logic [2:0] RV_FUNCT3_CSRRS       = 3'b010;
+    parameter logic [2:0] RV_FUNCT3_CSRRC       = 3'b011;
+    parameter logic [2:0] RV_FUNCT3_CSRRWI      = 3'b101;
+    parameter logic [2:0] RV_FUNCT3_CSRRSI      = 3'b110;
+    parameter logic [2:0] RV_FUNCT3_CSRRCI      = 3'b111;
+    parameter logic [31:0] RV_INSN_MRET          = 32'h3020_0073;
+
     // Baseline decode funct fields shared by the control decoder.
     parameter logic [2:0] RV_FUNCT3_ADD_SUB = 3'b000;
     parameter logic [2:0] RV_FUNCT3_SLL     = 3'b001;
@@ -327,6 +337,8 @@ package rv_pkg;
         logic ready_Q100H;
         logic ready_Q101H;
         logic sel_next_pc_branch_target_Q102H;
+        logic trap_redirect_Q102H;
+        logic [RV_ADDR_W-1:0] redirect_pc_Q102H;
     } t_if_ctrl;
 
     typedef struct packed {
@@ -377,6 +389,7 @@ package rv_pkg;
 
     typedef struct packed {
         logic                    ready_Q102H;
+        logic                    valid_Q102H;
         logic                    load_use_stall_Q102H;
         logic [RV_REG_IDX_W-1:0] rs1_Q102H;
         logic [RV_REG_IDX_W-1:0] rs2_Q102H;
@@ -563,13 +576,27 @@ package rv_pkg;
         logic                    reg_write_en_Q104H;
         logic [RV_REG_IDX_W-1:0] rd_Q104H;
         logic                    retire_valid_Q104H;
+        logic                    trap_Q104H;
+        logic [RV_XLEN-1:0]      trap_cause_Q104H;
     } t_wb_ctrl;
 
     typedef struct packed {
         t_csr_op                 op;
         logic [11:0]             addr;
         logic [RV_XLEN-1:0]      wr_data;
+        logic                    write_en;
     } t_csr_req;
+
+    // Architectural CSR effect staged beside the instruction for retire-time
+    // checking. `valid` also covers an illegal CSR address so diagnostics can
+    // name the attempted address; `write` is set only for an accepted write.
+    typedef struct packed {
+        logic                    valid;
+        logic                    write;
+        logic [11:0]             addr;
+        logic [RV_XLEN-1:0]      rd_data;
+        logic [RV_XLEN-1:0]      wr_data;
+    } t_csr_trace;
 
     typedef struct packed {
         logic [RV_XLEN-1:0]      mcycle;
@@ -594,6 +621,7 @@ package rv_pkg;
 
     typedef struct packed {
         logic [RV_XLEN-1:0]      rd_data;
+        logic [RV_XLEN-1:0]      wr_data;
         logic                    illegal;
         logic                    redirect;
         logic [RV_ADDR_W-1:0]    redirect_pc;
@@ -611,6 +639,11 @@ package rv_pkg;
         logic [RV_XLEN-1:0]      mem_wdata;
         logic [RV_XLEN-1:0]      mem_rdata;
         logic [3:0]              mem_byte_en;
+        logic                    csr_valid;
+        logic                    csr_write;
+        logic [11:0]             csr_addr;
+        logic [RV_XLEN-1:0]      csr_rdata;
+        logic [RV_XLEN-1:0]      csr_wdata;
         logic                    trap;
         logic [RV_XLEN-1:0]      trap_cause;
     } t_retire;

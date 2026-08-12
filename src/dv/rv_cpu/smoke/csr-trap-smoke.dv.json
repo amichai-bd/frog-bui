@@ -1,0 +1,22 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "csr-trap-smoke",
+  "builder_action": "-csr_smoke",
+  "testbench": "src/dv/rv_cpu/smoke/tb_csr_smoke.sv",
+  "regression_level": "level0",
+  "runner": "self-hosted",
+  "checks": [
+    "write, set, and clear CSR operation semantics at the rv_csr boundary",
+    "supported CSR reset, mask, writable, and read-only behavior",
+    "illegal CSR and illegal encoding trap context",
+    "direct mtvec redirect and mret return",
+    "mcycle/minstret inhibition and non-trap retirement policy",
+    "frog_lfsr non-zero seed behavior"
+  ],
+  "required_log_markers": [
+    "CSR TB summary:",
+    "RESULT: PASS"
+  ],
+  "result": "planned",
+  "simulation": "not-run"
+}

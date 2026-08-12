@@ -20,6 +20,7 @@ module rv_wb
     input  logic [RV_INSN_W-1:0] instruction_Q104H,
     input  logic [RV_XLEN-1:0]   pre_wb_data_Q104H,
     input  logic [RV_XLEN-1:0]   dmem_rd_data_Q104H,
+    input  t_csr_trace          csr_trace_Q104H,
     input  t_core2mem_req        core2dmem_req_Q104H,
     input  logic                 core2dmem_req_valid_Q104H,
 
@@ -89,9 +90,14 @@ module rv_wb
     assign retire_Q104H.mem_wdata   = mem_write_Q104H ? core2dmem_req_Q104H.wr_data : '0;
     assign retire_Q104H.mem_rdata   = mem_read_Q104H ? dmem_rd_data_Q104H : '0;
 
-    // Trap fields stay zero until #15 builds the trap path
-    assign retire_Q104H.trap       = 1'b0;
-    assign retire_Q104H.trap_cause = '0;
+    assign retire_Q104H.csr_valid = csr_trace_Q104H.valid;
+    assign retire_Q104H.csr_write = csr_trace_Q104H.write;
+    assign retire_Q104H.csr_addr  = csr_trace_Q104H.valid ? csr_trace_Q104H.addr : '0;
+    assign retire_Q104H.csr_rdata = csr_trace_Q104H.valid ? csr_trace_Q104H.rd_data : '0;
+    assign retire_Q104H.csr_wdata = csr_trace_Q104H.write ? csr_trace_Q104H.wr_data : '0;
+
+    assign retire_Q104H.trap       = ctrl.trap_Q104H;
+    assign retire_Q104H.trap_cause = ctrl.trap_cause_Q104H;
 
     //----------------------------------------------------------
     // Assertions
