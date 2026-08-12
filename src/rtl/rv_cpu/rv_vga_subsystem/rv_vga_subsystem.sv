@@ -11,6 +11,7 @@ module rv_vga_subsystem
     input  logic               clk,
     input  logic               clk_25MHz,
     input  logic               rst,
+    input  logic               rst_25MHz,
     input  logic               ready_Q103H,
     input  t_mem_word_req      text_req_Q103H,
     input  t_mem_word_req      font_req_Q103H,
@@ -35,6 +36,7 @@ module rv_vga_subsystem
         .clk                (clk),
         .clk_25MHz          (clk_25MHz),
         .rst                (rst),
+        .rst_25MHz          (rst_25MHz),
         .ready_Q103H        (ready_Q103H),
         .req_Q103H          (text_req_Q103H),
         .pixel_byte_addr    (text_byte_addr),
@@ -46,6 +48,7 @@ module rv_vga_subsystem
         .clk                (clk),
         .clk_25MHz          (clk_25MHz),
         .rst                (rst),
+        .rst_25MHz          (rst_25MHz),
         .ready_Q103H        (ready_Q103H),
         .req_Q103H          (font_req_Q103H),
         .pixel_byte_addr    (font_byte_addr),
@@ -55,7 +58,7 @@ module rv_vga_subsystem
 
     rv_vga_sync_gen u_rv_vga_sync_gen (
         .clk_25MHz      (clk_25MHz),
-        .rst            (rst),
+        .rst            (rst_25MHz),
         .pixel_x        (pixel_x),
         .pixel_y        (pixel_y),
         .sync_outputs   (sync_outputs),
@@ -64,7 +67,7 @@ module rv_vga_subsystem
 
     rv_graphics_engine u_rv_graphics_engine (
         .clk_25MHz      (clk_25MHz),
-        .rst            (rst),
+        .rst            (rst_25MHz),
         .pixel_x        (pixel_x),
         .pixel_y        (pixel_y),
         .sync_outputs   (sync_outputs),
@@ -78,6 +81,7 @@ module rv_vga_subsystem
         .vga_status     (vga_status)
     );
 
-    `FROG_ASSERT_KNOWN(vga_subsystem_status_known, clk_25MHz, rst, vga_status)
+    `FROG_ASSERT_KNOWN(vga_subsystem_status_known, clk_25MHz, rst_25MHz,
+                       vga_status)
 
 endmodule

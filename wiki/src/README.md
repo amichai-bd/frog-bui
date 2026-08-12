@@ -17,7 +17,7 @@ line by line.
 | RTL | CPU, memory, MMIO, peripheral, and shared hardware architecture and module contracts. | [RTL BKM](rtl/BKM-RTL.md) and [RTL HAS](rtl/HAS.md) |
 | DV | Verification strategy, lightweight testbench structure, reference-model comparison, and regressions. | [DV BKM](dv/BKM-dv.md) and [Verification Plan](dv/verification_plan.md) |
 | Software | Startup, linker, runtime, public platform APIs, software images, and programs. | [Software BKM](sw/BKM-sw.md) and [Program Integration](sw/platform-stack/program-integration.md) |
-| FPGA | Board integration and builder-owned synthesis, programming, and hardware-validation expectations. | [FPGA BKM](fpga/BKM-fpga.md) and [DE10-Lite VGA Display](fpga/de10_lite/vga-display.md) |
+| FPGA | Board integration and builder-owned synthesis, programming, and hardware-validation expectations. | [FPGA BKM](fpga/BKM-fpga.md), [DE10-Lite Board](fpga/de10_lite/board.md), and [Pins](fpga/de10_lite/pins.md) |
 
 ## How To Navigate
 

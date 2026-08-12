@@ -11,6 +11,7 @@ module rv_vga_text_ram
     input  logic                            clk,
     input  logic                            clk_25MHz,
     input  logic                            rst,
+    input  logic                            rst_25MHz,
     input  logic                            ready_Q103H,
 
     input  logic                            cpu_rd_en_Q103H,
@@ -58,8 +59,8 @@ module rv_vga_text_ram
 
     // Dual-clock memory-inference exception: scanout owns the read-only port.
     always @(posedge clk_25MHz) begin
-        if (rst) pixel_char_code <= '0;
-        else     pixel_char_code <= text_mem[pixel_byte_addr];
+        if (rst_25MHz) pixel_char_code <= '0;
+        else           pixel_char_code <= text_mem[pixel_byte_addr];
     end
 
     `FROG_ASSERT(vga_text_cpu_word_idx_in_range, clk, rst,
@@ -67,7 +68,7 @@ module rv_vga_text_ram
                      (cpu_word_idx_Q103H < FROG_VGA_TEXT_SIZE_WORDS))
     `FROG_ASSERT_NEVER(vga_text_write_without_lanes, clk, rst,
                        cpu_wr_en_Q103H && (cpu_lane_wr_en_Q103H == MEM_BYTE_EN_NONE))
-    `FROG_ASSERT(vga_text_pixel_addr_in_range, clk_25MHz, rst,
+    `FROG_ASSERT(vga_text_pixel_addr_in_range, clk_25MHz, rst_25MHz,
                  pixel_byte_addr < FROG_VGA_TEXT_SIZE_BYTES)
 
 endmodule

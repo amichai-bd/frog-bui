@@ -17,6 +17,7 @@ module rv_memory_subsystem
     input  logic                 clk,
     input  logic                 clk_25MHz,
     input  logic                 rst,
+    input  logic                 rst_25MHz,
 
     input  logic [RV_ADDR_W-1:0] imem_word_addr_Q100H,
     input  logic                 imem_rd_en_Q100H,
@@ -172,6 +173,7 @@ module rv_memory_subsystem
         .clk                (clk),
         .clk_25MHz          (clk_25MHz),
         .rst                (rst),
+        .rst_25MHz          (rst_25MHz),
         .ready_Q103H        (ready_Q103H),
         .text_req_Q103H     (vga_text_req_Q103H),
         .font_req_Q103H     (vga_font_req_Q103H),

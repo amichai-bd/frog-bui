@@ -49,6 +49,7 @@ module tb_rv32i_smoke
         .clk                        (clk),
         .clk_25MHz                  (clk_25MHz),
         .rst                        (tb_if.rst),
+        .rst_25MHz                  (tb_if.rst),
         .imem_word_addr_Q100H       (imem_word_addr_Q100H),
         .imem_rd_en_Q100H           (imem_rd_en_Q100H),
         .core2dmem_req_Q103H        (core2dmem_req_Q103H),
