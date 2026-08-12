@@ -1,4 +1,4 @@
-# Module Architecture Specification: Memory Subsystem
+# Memory Subsystem
 
 This page defines the grouped memory subsystem contract for instruction memory, data memory, MMIO, VGA text/font windows, UART/debug memory access, and platform-facing state.
 

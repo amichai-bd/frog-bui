@@ -1,4 +1,4 @@
-# Module Architecture Specification: CPU Datapath
+# CPU Datapath
 
 This page defines the grouped CPU datapath contract for fetch, decode/register file, execute, memory access, load/store request construction, and writeback.
 

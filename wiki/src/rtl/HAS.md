@@ -1,248 +1,257 @@
 # RTL High-Level Architecture Specification
 
-This page defines the high-level RTL architecture specification for the clean FROG rebuild.
+This page describes the current FROG RTL architecture: its integration
+boundaries, shared contracts, CPU pipeline, memory and peripheral subsystems,
+clock domains, and architectural validation interface.
 
-Use this page when working on RTL architecture, packages, pipeline behavior, shared macros, or module contracts. Focus on how typed package ownership, staged naming, assertions, and retire/trace visibility keep the CPU reviewable.
+Use this page to understand how the major RTL subsystems fit together. Detailed
+cycle behavior, state, interfaces, assertions, and known limitations live in
+the grouped Module Architecture Specifications (MAS) under
+`wiki/src/rtl/MAS/`.
 
+## Scope And Ownership
 
-## Overview
+This HAS owns high-level RTL structure, subsystem boundaries, pipeline timing,
+and the relationships between shared packages, module contracts, and validation.
+The live module assignments are recorded in
+`wiki/src/rtl/MAS/module-interface-ledger.md`, and the concise port index is
+`wiki/src/rtl/reference/module-interface-map.md`.
 
-The RTL source tree is organized around a typed RV32I CPU package, shared
-sequential/assertion macros, grouped module architecture specs, and
-builder-owned validation targets. The first source contract is intentionally
-small but real:
+Detailed DV internals, software APIs, FPGA pin assignments, and tool UX are
+owned by their respective specifications. Physical DE10-Lite pin and project
+constraints live under `wiki/src/fpga/de10_lite/`; this document describes only
+the RTL-facing integration boundary.
 
-| Path | Contract |
+## DE10-Lite Integration Boundary
+
+`frog_cpu_de10_lite_top` is the physical-board integration boundary. It binds
+the DE10-Lite pins to the existing typed CPU/platform interfaces rather than
+reimplementing platform behavior in the board wrapper. It connects the CPU,
+memory subsystem, UART/debug bridge, PS/2 input, VGA output, switches, keys,
+LEDs, and seven-segment displays.
+
+The CPU/platform domain uses the 50 MHz board reference clock. VGA scanout uses
+the 25 MHz output of the stable `frog_de10_25mhz_pll` wrapper interface.
+Active-low `KEY[0]` asserts reset asynchronously; reset release is synchronized
+independently through two flops in each clock domain. The wrapper modules and
+their deliberate clock/reset `always_ff` exceptions are specified in
+`wiki/src/rtl/MAS/MAS_fpga_wrappers.md`.
+
+Vendor PLL materialization, builder-owned Quartus execution, generated-memory
+reload, safe programming, and physical board acceptance remain owned by the
+FPGA flow and its named follow-up work rather than this HAS.
+
+## Shared Packages And Interface Types
+
+`src/rtl/rv_cpu/rv_pkg.sv` is the RTL source of truth for shared CPU and
+platform vocabulary:
+
+| Category | Owned definitions |
 | --- | --- |
-| `src/rtl/rv_cpu/rv_pkg.sv` | Shared RV32I/platform constants, memory-map constants, enums, structs, reset values, and helper functions. |
-| `src/rtl/common/macros.svh` | Shared sequential-state and assertion macro vocabulary. |
-| `wiki/src/rtl/MAS/module-interface-ledger.md` | Planned module groups, expected module names, and owning MAS files. |
+| Widths and reset | XLEN, instruction/address/register widths, reset PC, and reset values. |
+| Memory map | IMEM, DMEM, MMIO, UART/debug, VGA text, and VGA font base/size constants mirrored from `cfg/memory_map.yaml`. |
+| Decode and control | ALU, immediate, branch, memory, writeback, PC-select, decode-class, and CSR enums. |
+| Pipeline interfaces | Fetch, instruction, decode/control, execute, memory-access, writeback, and pipeline-flow records. |
+| Platform interfaces | Memory/MMIO, debug-memory, FPGA I/O, VGA, PS/2, CSR, and committed-retire records. |
+| Shared helpers | Region decode, word indexing, MMIO access formation, byte merge, and load-data extraction. |
 
-`cfg/memory_map.yaml` is the checked-in seed for IMEM, DMEM, MMIO,
-UART/debug, VGA text, and VGA font regions. `rv_pkg.sv` mirrors that seed for
-RTL consumers until later issues add generated synchronization.
+RTL modules import and reuse these definitions instead of creating private
+encodings or duplicate structs. `cfg/memory_map.yaml` remains the checked-in
+address-map seed; until map generation is automated, configuration, RTL, and
+software consumers must be reviewed together when an address changes.
 
-## Scope
+`src/rtl/common/macros.svh` owns the ordinary sequential-state macros and the
+shared assertion macros. Direct `always_ff` is reserved for documented
+exceptions such as CDC/reset synchronizers, generated clocks, vendor
+primitives, and special or dual-clock memory inference. Project-wide spelling,
+state/next-state naming, formatting, and assertion rules live in
+`wiki/src/rtl/BKM-RTL.md`.
 
-This HAS owns the high-level RTL contracts and the relationship between source
-files, BKM rules, MAS ownership, and builder validation. Detailed cycle
-behavior lives in the grouped MAS files under `wiki/src/rtl/MAS/`.
+## CPU Pipeline And Control
 
-Out of scope for this HAS are DV environment internals, software runtime APIs,
-FPGA board pin assignments, and tool UX details except where they constrain RTL
-source contracts.
+The CPU is a staged, RV32I-based implementation with the following timing
+contract:
 
-## Issue #31 DE10-Lite Integration Boundary
-
-`frog_cpu_de10_lite_top` is the physical-board integration boundary. It keeps
-CPU/platform behavior inside the existing typed RTL modules and only binds
-`t_fpga_inputs`, `t_fpga_outputs`, `t_vga_outputs`, UART/debug, clocks, reset,
-and physical pins. The CPU/platform domain uses the 50 MHz reference; VGA uses
-the declared 25 MHz wrapper output. Reset asserts asynchronously from active-low
-`KEY[0]` and releases through independent two-flop synchronizers in each domain.
-
-The wrapper modules and their direct `always_ff` clock/reset exceptions are
-specified in `wiki/src/rtl/MAS/MAS_fpga_wrappers.md`. Physical pin ownership
-lives under `wiki/src/fpga/de10_lite/`, not in this HAS.
-
-## Package Contract
-
-`rv_pkg.sv` is the single source of truth inside RTL for:
-
-| Category | Examples |
-| --- | --- |
-| Widths and reset values | `RV_XLEN`, `RV_INSN_W`, `RV_ADDR_W`, `RV_REG_IDX_W`, `RV_RESET_PC`. |
-| Memory-map constants | IMEM, DMEM, MMIO, UART/debug, VGA text, and VGA font base/size values. |
-| Decode/control enums | ALU op, ALU source select, immediate kind, branch kind, memory command/width, writeback select, PC select, and decode class. |
-| Interface records | Fetch/instruction records, `t_if_ctrl`, decode/control records, `t_exe_ctrl`, execute result, `t_ma_ctrl`, memory/MMIO request/response, writeback, debug memory, FPGA/VGA, CSR, and retire trace records. |
-| Helper functions | MMIO request alignment, byte merge, and load-data extraction helpers. |
-
-Later modules should import `rv_pkg::*` and reuse these definitions instead of
-creating duplicate localparams or private structs.
-
-## Macro Contract
-
-`src/rtl/common/macros.svh` owns ordinary sequential state macros:
-`DFF`, `DFF_RST`, `DFF_RST_VAL`, `DFF_EN`, `DFF_RST_EN`, `DFF_MEM`, and
-`DFF_MEM_RST`.
-
-It also owns assertion macros: `FROG_ASSERT`, `FROG_ASSERT_NO_RST`,
-`FROG_ASSERT_NEVER`, `FROG_ASSERT_KNOWN`, and
-`FROG_ASSERT_STABLE_WHEN`.
-
-Direct `always_ff` usage is reserved for exceptions documented in the owning
-MAS, such as CDC synchronizers, vendor primitives, reset synchronizers, or
-special memory inference.
-
-## Pipeline Naming
-
-Pipeline-stage suffixes are reserved before the pipeline modules appear:
-
-| Suffix | Stage |
-| --- | --- |
-| `_Q100H` | Fetch side or earliest pipeline stage. |
-| `_Q101H` | Decode stage. |
-| `_Q102H` | Execute/control decision stage. |
-| `_Q103H` | Memory access stage. |
-| `_Q104H` | Writeback and retirement stage. |
-
-Static configuration, clocks, resets, and asynchronous external pins do not use
-pipeline suffixes.
-
-This table is an architectural timing contract. The authoritative spelling,
-state/next-state, role vocabulary, and formatting rules live only in
-`wiki/src/rtl/BKM-RTL.md`; this HAS does not redefine them.
-
-## Module Ownership
-
-The initial module ledger is `wiki/src/rtl/MAS/module-interface-ledger.md`.
-It assigns expected CPU, memory, UART/debug, PS2, VGA, and FPGA-wrapper modules
-to grouped MAS files. Most entries remain planned until their ordered issues,
-but new RTL modules must either use an existing ledger slot or update the
-ledger and owning MAS in the same PR.
-
-Issue #11 expands the CPU contract without implementing the pipeline. The CPU
-is decomposed as:
-
-| Group | Owning Spec | Responsibility |
+| Stage | Suffix | Primary responsibility |
 | --- | --- | --- |
-| CPU top | `wiki/src/rtl/MAS/MAS_rv_cpu.md` | Integrate pipeline, CSR, memory subsystem, debug hold/reset, and committed retire trace. |
-| Datapath | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | Fetch, decode/register-file, execute, memory-access, and writeback data movement. |
-| Control | `wiki/src/rtl/MAS/MAS_cpu_control.md` | Instruction classification, valid/stall/flush/kill policy, branch/trap/debug steering, and retire qualification. |
-| CSR | `wiki/src/rtl/MAS/MAS_rv_csr.md` | Machine CSR state, trap response, counters, and CSR read/write legality. |
-| Memory subsystem | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | IMEM, DMEM, MMIO, VGA text/font windows, debug memory access, and platform fanout. |
+| Fetch | `_Q100H` | Present the instruction-memory word address. |
+| Decode | `_Q101H` | Observe the fetched instruction, decode it, and read operands. |
+| Execute | `_Q102H` | Perform ALU/branch/CSR decisions and resolve redirects. |
+| Memory | `_Q103H` | Construct and issue memory or MMIO requests. |
+| Writeback | `_Q104H` | Select the architectural result and publish retirement. |
 
-`rv_cpu.sv` remains the CPU integration boundary. Pipeline behavior is not
-monolithic: later implementation issues should fill the planned modules in the
-ledger using typed records from `rv_pkg.sv`, stage suffixes `_Q100H` through
-`_Q104H`, and the reset/stall/flush contracts in the owning MAS.
+Instruction memory is combinational on the fetch path, so Q100H and Q101H
+share a cycle. A redirect resolved in Q102H therefore flushes exactly one
+younger wrong-path instruction. Changing fetch to a synchronous path requires
+reworking that architectural timing contract.
 
-Issue #12 adds the first CPU datapath baseline under `src/rtl/rv_cpu/`: fetch
-(`rv_if`), control decode (`rv_ctrl`), register file (`rv_regfile`),
-decode/register-read (`rv_dec`), execute (`rv_exe`), and the `rv_cpu`
-integration shell. This slice is intentionally hosted-safe and observable: it
-supports sequential fetch, baseline ALU/LUI/AUIPC/branch decoding, register
-operand reads, immediate construction, ALU result staging, register writeback,
-and early `t_retire` events. Later slices implemented stall/flush/hazard,
-memory, the bounded CSR/trap path, and final branch/trap redirect behavior.
+`rv_cpu` is the CPU integration shell. It wires `rv_if`, `rv_ctrl`, `rv_dec`,
+`rv_exe`, `rv_csr`, `rv_ma`, and `rv_wb`; it does not duplicate stage state or
+derive control policy. `rv_ctrl` is the single owner of instruction
+classification, staged control, ready/stall/flush/kill, branch and trap
+redirect, debug hold, and retire qualification. Datapath modules own values and
+transformations.
 
-## Issue #13 Control And Writeback
+Read-after-write correctness is split by producer distance. `rv_exe` forwards
+the selected Q103H and Q104H writeback values, while `rv_regfile` bypasses the
+same-cycle Q104H write into Q101H reads. A Q103H load dependency holds and
+replays the Q102H consumer; `rv_exe` preserves already resolved operand
+fallbacks so an unrelated older producer cannot age out during that stall.
 
-Issue #13 makes the pipeline execute real control flow. `rv_ctrl` grows from a
-combinational decoder into the single control module that also pipelines the
-control record from `_Q101H` to `_Q104H` and owns branch redirect, flush, the
-stall framework, debug hold, and commit qualification. A new `rv_wb` module owns
-writeback selection, x0 suppression, and the committed retire record.
+Debug halt stops new fetch, drains an in-flight memory operation, and then
+freezes the pipeline. Reset, acknowledged debug hold, killed instructions, and
+flushed speculative work cannot publish a retire event.
 
-Two structural rules follow from that split:
+## RV32I-Based Behavior, CSR, And Traps
 
-| Rule | Consequence |
+The implemented baseline includes representative RV32I arithmetic, branch,
+jump, load, and store behavior, including wrong-path flush, writeback
+forwarding/bypass, and load-use replay. Directed smoke coverage includes LUI,
+AUIPC, common integer ALU operations, BEQ/BNE/BLT/BGE, JAL/JALR, SW, LW, LB,
+and LBU. This is an implemented RV32I-based capability, not a claim of complete
+ISA conformance; exhaustive compliance remains separate validation work.
+
+`rv_csr` owns a bounded machine-mode CSR set, 64-bit cycle/retirement counters,
+illegal CSR/SYSTEM detection, synchronous illegal-instruction trap capture,
+direct `mtvec` redirect values, and `mret` return values. All six Zicsr
+encodings are supported within the documented CSR table. `rv_ctrl` still owns
+whether the request is accepted, redirected, flushed, held, or retired, and
+`rv_wb` publishes the committed CSR/trap effect.
+
+FENCE behavior, misaligned exceptions, interrupts, privilege expansion,
+vectored traps, PMP, virtual memory, debug CSRs, additional exception causes,
+and broader privileged behavior are not part of the current RTL contract. The
+complete supported CSR table and WARL/read-only behavior are in
+`wiki/src/rtl/MAS/MAS_rv_csr.md`.
+
+## Committed Retire Interface
+
+`rv_wb` builds `t_retire` at Q104H from the committed instruction's PC,
+instruction word, register writeback, memory effect, CSR effect, and trap
+fields. `rv_ctrl` supplies the final `retire_valid_Q104H` qualification.
+
+This stream is the architectural DV boundary: reference models and scoreboards
+must not depend on private forwarding, stall, or bubble timing. A valid retire
+record describes exactly one committed instruction or architecturally committed
+trap; reset, debug-held, killed, and flushed instructions publish nothing.
+
+## Memory And MMIO
+
+`rv_memory_subsystem` integrates instruction memory, data memory, MMIO, VGA
+text/font storage, PS/2 state, and halted-debug memory access. `rv_ma` constructs
+the Q103H request, and `rv_ls` decodes its effective byte address into exactly
+one region, positions write data and byte enables, and formats the registered
+Q104H response. IMEM fetch remains combinational; data-side and debug responses
+follow the documented registered request/response contract.
+
+`rv_mmio` owns the board-visible register table. Switches and keys are readable;
+LEDs, HEX displays, and VGA color are writable; VGA status is read-only; and
+PS/2 data/status/control expose FIFO and error behavior. Partial writes preserve
+unselected lanes, reserved bits read as zero, read-only writes are ignored, and
+unmapped offsets return zero without side effects. Exact offsets, masks, reset
+values, and routing are specified in
+`wiki/src/rtl/MAS/MAS_memory_subsystem.md`.
+
+Core and debug traffic share the load/store path. Debug memory access is
+permitted only after the CPU acknowledges halt, preventing instruction fetch or
+architectural execution from racing an image update.
+
+## UART And Debug
+
+The UART subsystem provides 8-N-1 transport, fixed packet framing,
+CRC-16/CCITT checking, deterministic command responses, MMIO access, and a
+bridge to CPU halt/reset and debug memory. `uart_ctrl_pkg` owns the protocol
+enums, records, constants, legality helpers, and CRC function.
+
+`rv_uart_debug_ctrl` enforces halt-before-memory and halt-before-PC-reset. It
+issues one stable debug-memory request, waits for completion or error, and
+retains halt until resume. Load-image is a host-driven sequence of individually
+acknowledged writes, not an autonomous RTL file loader. Packet details,
+backpressure, burst semantics, and current host/SoC integration boundaries are
+owned by `wiki/src/rtl/MAS/MAS_uart.md`.
+
+## VGA Subsystem
+
+The VGA subsystem provides a software-writable 80x30 text display in a 640x480
+visible raster. It owns 4096-byte text and font memories, 8x16 glyph lookup,
+25 MHz raster timing, one frame-stable foreground/background color pair, and
+synchronized status. The total raster is 800x525 clocks with active-low sync.
+
+CPU/debug access uses the 50 MHz `clk` domain; scanout uses `clk_25MHz`.
+Text/font storage is inferred dual-clock RAM. Color crosses into the pixel
+domain through two sampling flops and takes effect only at a frame boundary;
+visible/hblank/vblank levels cross back through two CPU-domain synchronizer
+stages. Same-byte cross-domain read/write collision results are intentionally
+device-dependent, so software cannot assume same-edge coherency.
+
+Raster timing, pixel alignment, color mapping, memory inference, and DV hooks
+are specified in `wiki/src/rtl/MAS/MAS_vga.md`.
+
+## PS/2 Input
+
+The receive-only PS/2 subsystem synchronizes the external clock and data pins,
+samples an 11-bit Set-2 frame on detected falling edges, and retains complete
+events in an eight-entry FIFO. Each event carries its scan code plus parity and
+frame-error flags. Sticky overflow/parity/frame diagnostics remain visible
+until cleared.
+
+`ps2_keyboard_rx` owns pin synchronization and frame decode;
+`ps2_keyboard` owns FIFO ordering and clear/pop behavior; `rv_mmio` owns the
+software-visible register accesses. An accepted `PS2_DATA` read pops the oldest
+entry, while held requests produce no repeated side effect. Transmit, keyboard
+commands, interrupts, layout translation, timeout, and hot-plug recovery are
+outside the current subsystem.
+
+## Clock, Reset, And CDC Contract
+
+Most RTL runs in the CPU/platform `clk` domain with active-high synchronous
+reset. VGA scanout runs in the independent 25 MHz pixel domain with its own
+synchronously released reset. The DE10-Lite top asserts both resets from the
+same asynchronous board request but releases each one through a destination-
+domain synchronizer.
+
+The intentional CDC mechanisms are:
+
+| Crossing | Contract |
 | --- | --- |
-| Control decides, datapath computes | `rv_cpu` holds no control flops and derives no valid/stall/flush/redirect term; it routes `t_if_ctrl`, `t_exe_ctrl`, `t_ma_ctrl`, and `t_wb_ctrl` to the owning stage. |
-| Read-after-write is covered by distance | `rv_exe` forwards from `_Q103H` and `_Q104H`; `rv_regfile` bypasses the `_Q104H` write into the same-cycle `_Q101H` read. Together they cover every distance the pipeline can create, so no software NOP padding is required. |
+| PS/2 pins to CPU clock | Two-flop pin synchronization followed by falling-edge detection. |
+| VGA text/font storage | Dual-clock inferred RAM; stable contents are visible across domains, with device-dependent same-address collision behavior. |
+| VGA color to pixel clock | Two sampling flops; the synchronized multi-bit value is committed only at frame start. |
+| VGA status to CPU clock | Two-flop synchronization of level signals; no pulses cross. |
+| Board reset release | Independent two-flop synchronous release in every destination clock domain. |
 
-A load-use replay preserves the consumer's already resolved operand fallbacks
-inside `rv_exe`. Live Q103H/Q104H forwarding remains higher priority, so the
-completing load updates its dependent source while an older source cannot age
-out of the forwarding window during the stall.
+These synchronizers, generated-clock helpers, and dual-clock memories are the
+documented exceptions to the ordinary sequential macro rule. No other implicit
+clock-domain crossing is part of the architecture.
 
-The memory subsystem and full RV32I baseline are implemented by #14-#15.
-Issue #130 completes the bounded machine CSR and synchronous illegal-trap path:
+## Module Specification Map
 
-| Area | Implemented contract |
+| Area | Owning MAS |
 | --- | --- |
-| Decode/execute | All six Zicsr encodings, pre-write value, register/immediate source, `rd=x0`, and zero-source suppression. |
-| CSR owner | `rv_csr` owns bounded machine CSR state, 64-bit counters, inhibit, direct `mtvec`, trap capture, and `mret` target values. |
-| Control | `rv_ctrl` remains the sole redirect/flush/stall/kill/retire-valid owner. |
-| Retirement | `rv_wb` publishes CSR effects and one committed illegal trap; flushed/reset/debug-held instructions never publish. |
-| Software/DV | Public trap ABI plus executable recovery with independent retire comparison. |
+| CPU integration | `wiki/src/rtl/MAS/MAS_rv_cpu.md` |
+| CPU control | `wiki/src/rtl/MAS/MAS_cpu_control.md` |
+| CPU datapath | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` |
+| CSR and traps | `wiki/src/rtl/MAS/MAS_rv_csr.md` |
+| Memory and MMIO | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` |
+| UART and debug | `wiki/src/rtl/MAS/MAS_uart.md` |
+| VGA | `wiki/src/rtl/MAS/MAS_vga.md` |
+| PS/2 | `wiki/src/rtl/MAS/MAS_ps2.md` |
+| DE10-Lite wrappers | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` |
 
-## Issue #14 Memory Subsystem Shell
-
-Issue #14 connects the memory-facing side of the pipeline:
-
-| Change | Contract |
-| --- | --- |
-| `rv_ma` | Owns Q103H request construction and the Q103H-to-Q104H datapath boundary. |
-| `rv_memory_subsystem` | Fans fetch, core, and debug traffic across IMEM/DMEM/MMIO/VGA windows. |
-| Combinational IMEM read | Remains the architectural fetch timing decision so Q100H/Q101H stay shared and a taken branch still flushes exactly one wrong-path instruction. |
-| Address map | `cfg/memory_map.yaml` stays the seed; `wiki/project/system-architecture.md` names the contract; `rv_pkg.sv` / `memory_map.h` consume it. |
-| Implemented devices | UART/debug control (#22-#23) and VGA storage/scanout (#24) occupy their decoded windows. |
-| PS2 input | Issue #27 connects synchronized serial receive, an eight-entry event FIFO, sticky diagnostics, and pop-on-read MMIO behavior. |
-
-## Issue #24 VGA Text Display
-
-Issue #24 implements the display boundary without taking ownership of the
-later board top or application demos:
-
-| Change | Contract |
-| --- | --- |
-| Text storage | 4096-byte CPU/debug-writable dual-clock RAM; the visible 80x30 grid consumes the first 2400 bytes. |
-| Font storage | 4096-byte CPU/debug-writable dual-clock RAM indexed as 256 glyphs x 16 rows x one byte. |
-| Scanout | 25 MHz, 640x480 visible pixels inside an 800x525 raster; 8x16 glyphs and active-low sync. |
-| Color/status | `VGA_TEXT_COLOR[7:4]` is foreground IRGB, `[3:0]` is background IRGB; status bits report visible, horizontal blank, and vertical blank after synchronization to `clk`. |
-| CDC | Text/font memories are inferred dual-clock storage. Color is synchronized into the pixel domain and applied at a frame boundary; status bits are synchronized into the CPU domain. |
-| Handoff | Board PLL/top wiring remains #31/#32, display libraries/demo remain #25/#26, and hardware acceptance remains #47. |
-
-## Issue #27 PS2 Input
-
-Issue #27 implements the receive-only keyboard path without changing CPU
-pipeline timing or the address map:
-
-| Change | Contract |
-| --- | --- |
-| Serial receive | Two-flop synchronized PS/2 clock/data are sampled on falling clock edges as start, eight LSB-first data bits, odd parity, and stop. |
-| Event buffering | Eight typed FIFO entries retain scan code plus parity/frame flags; newest input is dropped on full and sets sticky overflow. |
-| MMIO | `PS2_DATA` pops on an accepted read; `PS2_STATUS` exposes valid/count/full and sticky errors; `PS2_CONTROL` owns enable and write-one clear pulses. |
-| Software | A nonblocking adapter feeds only clean scan codes into the existing Set-2 translator/console callback. |
-| Handoff | CPU/SoC execution remains #28; pins, clocks, programming, and physical validation remain later FPGA work. |
-
-## Issue #15 RV32I Baseline Smoke Coverage
-
-Issue #15 makes directed CPU simulation meaningful for the implemented baseline:
-
-| Category | Covered now |
-| --- | --- |
-| Arithmetic | `LUI`, `AUIPC`, `ADDI`, `ADD`, `SUB`, `XORI`, `ORI`, `ANDI`, `SLLI`, `SRLI`, `SRAI` |
-| Branch | `BEQ`, `BNE`, `BLT`, `BGE` (taken and not-taken) with wrong-path flush |
-| Jump | `JAL`, `JALR` with link writeback and redirect flush |
-| Load/store | `SW`, `LW`, `LB`, `LBU`, plus load-use stall |
-
-Builder entrypoint: `python tools/build/frog_builder.py -rv32i_smoke`. Failures
-name the category in the log. Issue #130 adds CSR, illegal SYSTEM/traps, and
-`mret`; FENCE, misaligned traps, and exhaustive ISA coverage remain separate.
-
-## Issue #11 Package Expansion
-
-The package now has enough early shared vocabulary for later modules to avoid
-private encodings:
-
-| Package Area | Required Names |
-| --- | --- |
-| Reset and memory map | `RV_RESET_PC`, `FROG_*_BASE_ADDR`, `FROG_*_SIZE_BYTES`, `MMIO_*_OFFSET`, VGA text/font dimensions and reset color. |
-| Decode and control | `t_opcode`, `t_imm_sel`, `t_alu_op`, `t_alu_sel`, `t_branch_kind`, `t_mem_access_width`, `t_mem_cmd`, `t_wb_sel`, `t_pc_sel`, `t_decode_class`, `t_csr_op`. |
-| Pipeline payloads | `t_fetch_record`, `t_instruction_record`, `t_decode_record`, `t_dec_ctrl`, `t_exe_payload`, `t_exe_ctrl`, `t_execute_result`, `t_ma_ctrl`, `t_wb_ctrl`, `t_pipeline_flow`. |
-| Memory and MMIO | `t_core2mem_req`, `t_core2mem_resp`, `t_mmio_access`, `t_mmio_req`, `t_mmio_resp`, `t_mmio_regs`, `t_mmio_ps2_pulses`, `t_mmio_ps2_status`. |
-| Debug and platform | `t_debug_mem_req`, `t_debug_mem_resp`, `t_fpga_inputs`, `t_fpga_outputs`, `t_vga_color`, `t_vga_outputs`, `t_vga_status`. |
-| CSR and retire | `t_csr_req`, `t_csr_state`, `t_csr_trap_req`, `t_csr_resp`, `t_retire`, CSR IDs, CSR reset values, and trap-cause constants. |
-| Helpers | `mem_addr_in_region`, `mem_region_from_addr`, `mem_word_index`, `mmio_access_from_req`, `mmio_merge_word`, `mmio_read_data_from_word`. |
-
-The package mirrors `cfg/memory_map.yaml` for bootstrap. A later generated-map
-issue may automate synchronization, but until then reviewers must check both
-files when address-map constants change.
+Every implemented module must retain one owning MAS entry and one aligned
+ledger entry. New or renamed module contracts update the owning MAS and
+`module-interface-ledger.md` together.
 
 ## Validation
 
-Run the bootstrap RTL target after package, macro, or ledger-affecting changes:
+The hosted RTL source-contract target is:
 
 ```text
 python tools/build/frog_builder.py -rtl_compile
 ```
 
-This target always runs a hosted static source-contract check for the package,
-macros, and CPU datapath baseline modules. With `-simulator`, it also tries to
-compile the package, macros, datapath modules, and a generated `rv_cpu` smoke
-wrapper when `vlib` and `vlog` are available. The simulator compile uses a local
-temp mirror so tools that cannot write under a Unicode workspace path can still
-validate the source. Hosted runners without simulator tools use the static
-result.
+It checks the package, macro, and CPU source contracts and can attempt simulator
+compilation when invoked with `-simulator` in an environment that provides the
+required tools. Subsystem behavior is additionally owned by the corresponding
+CPU, UART/debug, VGA, PS/2, MMIO, regression, and FPGA validation specifications.
+Passing ModelSim ASE compilation is not assertion-execution evidence.

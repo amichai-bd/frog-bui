@@ -1,4 +1,4 @@
-# Module Architecture Specification: PS2
+# PS/2
 
 The PS/2 input block synchronizes keyboard pins, decodes standard 11-bit Set-2
 frames, preserves complete events in an eight-entry FIFO, and exposes entry and

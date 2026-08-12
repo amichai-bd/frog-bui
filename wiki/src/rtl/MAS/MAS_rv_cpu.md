@@ -1,4 +1,4 @@
-# Module Architecture Specification: rv_cpu
+# RV32I CPU
 
 This page defines the CPU integration boundary that connects the RV32I pipeline, CSR block, memory subsystem, debug hold/reset controls, and committed retire trace.
 
