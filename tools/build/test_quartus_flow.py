@@ -493,12 +493,11 @@ generated_ignored:
         real_stat = Path.stat
 
         def fake_stat(candidate, *args, **kwargs):
-            result = real_stat(candidate, *args, **kwargs)
+            real_stat(candidate, *args, **kwargs)
+            attributes = 0
             if candidate == reparse_ancestor:
-                result = mock.Mock(
-                    st_file_attributes=quartus_flow.stat.FILE_ATTRIBUTE_REPARSE_POINT
-                )
-            return result
+                attributes = quartus_flow.stat.FILE_ATTRIBUTE_REPARSE_POINT
+            return mock.Mock(st_file_attributes=attributes)
 
         with mock.patch.object(quartus_flow.os, "name", "nt"), \
                 mock.patch.object(Path, "is_symlink", return_value=False), \
