@@ -34,9 +34,10 @@ module rv_dmem_ram
     //----------------------------------------------------------
 
 `ifdef FROG_QUARTUS
-    // Board synthesis uses an explicit primitive to avoid the large
-    // inferred-array elaboration cost. Issue #33 owns its MIF binding.
-    frog_quartus_dmem u_frog_quartus_dmem (
+    // Board synthesis uses an explicit initialized primitive.
+    frog_quartus_dmem #(
+        .INIT_FILE  ("mif/frog_cpu_de10_lite.dmem.mif")
+    ) u_frog_quartus_dmem (
         .clk                 (clk),
         .word_idx_Q103H      (word_idx_Q103H),
         .ready_Q103H         (ready_Q103H),

@@ -32,7 +32,12 @@ module rv_vga_text_ram
     assign cpu_byte_addr_Q103H = {cpu_word_idx_Q103H, 2'b00};
 
 `ifdef FROG_QUARTUS
-    frog_quartus_vga_ram u_frog_quartus_vga_ram (
+    frog_quartus_vga_ram #(
+        .INIT_FILE_0  ("mif/frog_cpu_de10_lite.vga_text.lane0.mif"),
+        .INIT_FILE_1  ("mif/frog_cpu_de10_lite.vga_text.lane1.mif"),
+        .INIT_FILE_2  ("mif/frog_cpu_de10_lite.vga_text.lane2.mif"),
+        .INIT_FILE_3  ("mif/frog_cpu_de10_lite.vga_text.lane3.mif")
+    ) u_frog_quartus_vga_ram (
         .clk                    (clk),
         .clk_25MHz              (clk_25MHz),
         .cpu_ready_Q103H        (ready_Q103H),

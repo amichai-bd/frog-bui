@@ -417,6 +417,94 @@ class SoftwareImageTests(unittest.TestCase):
             self.assertEqual(result["reason"], "required symbols extraction failed")
             self.assertFalse((output / "c-smoke.image.json").exists())
 
+    def _mock_complete_build_with_failure(self, failed_command):
+        temporary = tempfile.TemporaryDirectory()
+        root = Path(temporary.name)
+        for source in ("crt0.S", "program.c", "frog.ld"):
+            (root / source).write_text("source", encoding="utf-8")
+        (root / "memory.yaml").write_text(
+            "regions:\n  - name: imem\n    base: 0\n    size: 16\n"
+            "  - name: dmem\n    base: 16\n    size: 16\n"
+            "  - name: vga_text\n    base: 32\n    size: 16\n"
+            "  - name: vga_font\n    base: 48\n    size: 16\n",
+            encoding="utf-8",
+        )
+        manifest = root / "source.json"
+        manifest.write_text(json.dumps({
+            "selector": "cleanup", "entry": "_start",
+            "architecture": "rv32i", "abi": "ilp32",
+            "sources": ["crt0.S", "program.c"],
+            "linker_script": "frog.ld", "memory_map": "memory.yaml",
+            "memory_regions": ["imem", "dmem", "vga_text", "vga_font"],
+        }), encoding="utf-8")
+        tools = {"prefix": "riscv64-unknown-elf-", "gcc": "gcc",
+                 "objcopy": "objcopy", "objdump": "objdump",
+                 "size": "size", "nm": "nm", "backend": "wsl"}
+
+        def fake_command(command, command_cwd, repo_root, toolchain, timeout=120):
+            del repo_root, toolchain, timeout
+            if command == failed_command:
+                return {"command": command, "ok": False, "returncode": 125,
+                        "output": "cleanup failed", "cleanup_ok": False}
+            if command[0] == "gcc" and "-o" in command:
+                output_path = Path(command[command.index("-o") + 1])
+                if not output_path.is_absolute():
+                    output_path = command_cwd / output_path
+                output_path.write_bytes(b"ELF")
+                for item in command:
+                    if item.startswith("-Wl,-Map="):
+                        Path(item.split("=", 1)[1]).write_text("map\n", encoding="utf-8")
+            if command[0] == "objcopy":
+                Path(command[-1]).write_bytes(bytes.fromhex("13010000"))
+            if command[:3] == ["objdump", "-f", "-h"]:
+                output = (
+                    "start address 0x00000000\n"
+                    "  0 .text 00000004 00000000 00000000 00001000 2**2\n"
+                    "  1 .data 00000004 00000010 00000010 00002000 2**2\n"
+                    "  2 .vga_text 00000004 00000020 00000020 00003000 2**2\n"
+                    "  3 .vga_font 00000004 00000030 00000030 00004000 2**2\n"
+                )
+            elif command == ["gcc", "--version"]:
+                output = "fake gcc 1.0\n"
+            else:
+                output = "ok\n"
+            return {"command": command, "ok": True, "returncode": 0,
+                    "output": output, "cleanup_ok": True}
+        return temporary, root, manifest, tools, fake_command
+
+    def test_nm_cleanup_failure_is_not_absorbed_by_objdump_fallback(self):
+        temporary, root, manifest, tools, fake = self._mock_complete_build_with_failure([])
+        try:
+            def fail_nm(command, *args, **kwargs):
+                if command[0] == "nm":
+                    return {"command": command, "ok": False, "returncode": 125,
+                            "output": "cleanup failed", "cleanup_ok": False}
+                return fake(command, *args, **kwargs)
+            with mock.patch.object(software_image, "find_toolchain", return_value=tools), \
+                    mock.patch.object(software_image, "_run_toolchain_command", side_effect=fail_nm):
+                result = software_image.build(root, manifest, root / "out")
+            self.assertFalse(result["ok"], result)
+            self.assertEqual(result["reason"], "symbol extraction process cleanup failed")
+            self.assertFalse((root / "out" / "cleanup.image.json").exists())
+            self.assertFalse(any(item.get("command", [None])[:2] == ["objdump", "-t"]
+                                 for item in result["commands"]))
+        finally:
+            temporary.cleanup()
+
+    def test_compiler_version_cleanup_failure_rejects_success_manifest(self):
+        temporary, root, manifest, tools, fake = self._mock_complete_build_with_failure(
+            ["gcc", "--version"]
+        )
+        try:
+            with mock.patch.object(software_image, "find_toolchain", return_value=tools), \
+                    mock.patch.object(software_image, "_run_toolchain_command", side_effect=fake):
+                result = software_image.build(root, manifest, root / "out")
+            self.assertFalse(result["ok"], result)
+            self.assertEqual(result["reason"], "compiler version process cleanup failed")
+            self.assertFalse((root / "out" / "cleanup.image.json").exists())
+        finally:
+            temporary.cleanup()
+
     def test_missing_source_removes_stale_success_manifest(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

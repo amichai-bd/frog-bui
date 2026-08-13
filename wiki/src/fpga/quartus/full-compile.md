@@ -19,8 +19,12 @@ frog-build -ip frog_cpu -fpga full -test fpga-demo
 ## Execution Contract
 
 Full compile uses the same checked-in-input validation, selected software-image
-build, hash checks, and generated project materialization as synthesis. It then
-runs native Quartus:
+build, hash checks, and generated project materialization as synthesis. The
+materialized sources bind selected IMEM/DMEM MIFs and the eight derived VGA
+byte-lane MIFs through corresponding `altsyncram.init_file` parameters. The MAX
+10 ERAM configuration preserves those contents in the base SOF. The action
+requires all ten bindings in the synthesis RAM Summary before accepting the
+selected-image initialization. It then runs native Quartus:
 
 On Windows, the optional `-software_toolchain wsl` changes only the preceding
 software-image build. The manifest/hash handoff must complete successfully

@@ -49,9 +49,10 @@ module rv_imem
     //----------------------------------------------------------
 
 `ifdef FROG_QUARTUS
-    // Board synthesis uses an explicit dual-port primitive to avoid the large
-    // inferred-array elaboration cost. Issue #33 owns its MIF binding.
-    frog_quartus_imem u_frog_quartus_imem (
+    // Board synthesis uses an explicit initialized dual-port primitive.
+    frog_quartus_imem #(
+        .INIT_FILE  ("mif/frog_cpu_de10_lite.imem.mif")
+    ) u_frog_quartus_imem (
         .clk                    (clk),
         .fetch_word_idx_Q100H   (fetch_word_idx_Q100H),
         .data_word_idx_Q103H    (data_word_idx_Q103H),

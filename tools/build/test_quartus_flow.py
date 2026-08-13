@@ -20,6 +20,21 @@ def _sha256(path: Path) -> str:
 
 
 class QuartusFlowTests(unittest.TestCase):
+    @staticmethod
+    def _ram_summary():
+        paths = [
+            "mif/frog_cpu_de10_lite.imem.mif",
+            "mif/frog_cpu_de10_lite.dmem.mif",
+        ]
+        paths.extend(
+            f"mif/frog_cpu_de10_lite.{memory}.lane{lane}.mif"
+            for memory in ("vga_text", "vga_font")
+            for lane in range(4)
+        )
+        return "\n".join(
+            f"; hierarchy|ALTSYNCRAM ; {path} ;" for path in paths
+        ) + "\n"
+
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tempdir.cleanup)
@@ -36,6 +51,27 @@ class QuartusFlowTests(unittest.TestCase):
             '`include "../../../rtl/common/macros.svh"\nmodule top; endmodule\n',
             encoding="utf-8",
         )
+        bindings = {
+            "imem": ("rv_imem.sv", "frog_quartus_imem"),
+            "dmem": ("rv_dmem_ram.sv", "frog_quartus_dmem"),
+            "vga_text": ("rv_vga_text_ram.sv", "frog_quartus_vga_ram"),
+            "vga_font": ("rv_vga_font_ram.sv", "frog_quartus_vga_ram"),
+        }
+        for memory, (name, primitive) in bindings.items():
+            if memory.startswith("vga_"):
+                parameters = ",\n".join(
+                    f'    .INIT_FILE_{lane}  ("mif/frog_cpu_de10_lite.{memory}.lane{lane}.mif")'
+                    for lane in range(4)
+                )
+            else:
+                parameters = (
+                    f'    .INIT_FILE  ("mif/frog_cpu_de10_lite.{memory}.mif")'
+                )
+            (rtl / name).write_text(
+                f"module {name[:-3]}; {primitive} #(\n{parameters}\n"
+                ") u_ram (); endmodule\n",
+                encoding="utf-8",
+            )
         (self.board / "frog_cpu_de10_lite.qpf").write_text(
             'PROJECT_REVISION = "frog_cpu_de10_lite"\n', encoding="utf-8"
         )
@@ -43,6 +79,7 @@ class QuartusFlowTests(unittest.TestCase):
             "\n".join([
                 "set_global_assignment -name SYSTEMVERILOG_FILE top.sv",
                 "set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/pkg.sv",
+                'set_global_assignment -name INTERNAL_FLASH_UPDATE_MODE "SINGLE IMAGE WITH ERAM"',
                 "set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files",
                 "",
             ]),
@@ -65,6 +102,25 @@ software_image:
   default_selector: fpga-demo
   manifest_schema: frog.generated_software_image.v1
   required_memories: [imem, dmem, vga_text, vga_font]
+  init_bindings:
+    imem:
+      source: src/rtl/rv_imem.sv
+      primitive: frog_quartus_imem
+      init_file: mif/frog_cpu_de10_lite.imem.mif
+    dmem:
+      source: src/rtl/rv_dmem_ram.sv
+      primitive: frog_quartus_dmem
+      init_file: mif/frog_cpu_de10_lite.dmem.mif
+    vga_text:
+      source: src/rtl/rv_vga_text_ram.sv
+      primitive: frog_quartus_vga_ram
+      init_file: mif/frog_cpu_de10_lite.vga_text.mif
+      lane_init_files: [mif/frog_cpu_de10_lite.vga_text.lane0.mif, mif/frog_cpu_de10_lite.vga_text.lane1.mif, mif/frog_cpu_de10_lite.vga_text.lane2.mif, mif/frog_cpu_de10_lite.vga_text.lane3.mif]
+    vga_font:
+      source: src/rtl/rv_vga_font_ram.sv
+      primitive: frog_quartus_vga_ram
+      init_file: mif/frog_cpu_de10_lite.vga_font.mif
+      lane_init_files: [mif/frog_cpu_de10_lite.vga_font.lane0.mif, mif/frog_cpu_de10_lite.vga_font.lane1.mif, mif/frog_cpu_de10_lite.vga_font.lane2.mif, mif/frog_cpu_de10_lite.vga_font.lane3.mif]
 flows:
   quartus_synth:
     tool: quartus_map
@@ -102,7 +158,12 @@ generated_ignored:
             for memory in ("imem", "dmem", "vga_text", "vga_font"):
                 key = memory + "_mif"
                 path = self.repo / artifacts[key]
-                path.write_text("WIDTH=8;\nDEPTH=1;\n", encoding="utf-8")
+                path.write_text(
+                    "WIDTH=32;\nDEPTH=1;\nADDRESS_RADIX=HEX;\n"
+                    "DATA_RADIX=HEX;\nCONTENT BEGIN\n"
+                    "    0000 : 44332211;\nEND;\n",
+                    encoding="utf-8",
+                )
                 generated[key] = {
                     "path": artifacts[key],
                     "sha256": _sha256(path),
@@ -193,7 +254,7 @@ generated_ignored:
             output = cwd / "output_files"
             output.mkdir(parents=True)
             contents = {
-                "frog_cpu_de10_lite.map.rpt": "Analysis successful\n",
+                "frog_cpu_de10_lite.map.rpt": self._ram_summary(),
                 "frog_cpu_de10_lite.fit.rpt": "Fitter successful\n",
                 "frog_cpu_de10_lite.sta.rpt": (
                     "Info: Quartus Prime Timing Analyzer was successful\n"
@@ -230,10 +291,23 @@ generated_ignored:
         self.assertEqual(set(materialization["staged_mifs"]), {
             "imem", "dmem", "vga_text", "vga_font",
         })
+        self.assertEqual(
+            set(materialization["memory_init_bindings"]),
+            {"imem", "dmem", "vga_text", "vga_font"},
+        )
         materialized_qsf = (
             self.repo / report["project_dir"] / "frog_cpu_de10_lite.qsf"
         ).read_text(encoding="utf-8")
-        self.assertEqual(materialized_qsf.count("MIF_FILE"), 4)
+        self.assertEqual(materialized_qsf.count("MIF_FILE"), 10)
+        self.assertEqual(
+            materialization["bound_mifs"]["vga_text"][0]["sha256"],
+            _sha256(self.repo / materialization["bound_mifs"]["vga_text"][0]["path"]),
+        )
+        lane_values = []
+        for record in materialization["bound_mifs"]["vga_text"]:
+            lane_text = (self.repo / record["path"]).read_text(encoding="utf-8")
+            lane_values.append(lane_text.split("0000 : ", 1)[1][:2])
+        self.assertEqual(lane_values, ["11", "22", "33", "44"])
         for source in materialization["sources"]:
             self.assertEqual(
                 source["sha256"],
@@ -241,6 +315,107 @@ generated_ignored:
             )
         self.assertTrue(all(item["present"] for item in report["artifacts"].values()))
         self.assertTrue(any(path.endswith("quartus_full_compile.json") for path in report["written"]))
+
+    def test_split_word_mif_rejects_incomplete_input(self):
+        path = self.repo / "bad.mif"
+        path.write_text("WIDTH=32;\nDEPTH=1;\nCONTENT BEGIN\n", encoding="utf-8")
+        with self.assertRaisesRegex(quartus_flow.QuartusFlowError, "not a complete"):
+            quartus_flow._split_word_mif_into_byte_lanes(path)
+
+    def test_manifest_rejects_missing_eram_configuration(self):
+        qsf = self.board / "frog_cpu_de10_lite.qsf"
+        qsf.write_text(
+            qsf.read_text(encoding="utf-8").replace(
+                'set_global_assignment -name INTERNAL_FLASH_UPDATE_MODE "SINGLE IMAGE WITH ERAM"\n',
+                "",
+            ),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(quartus_flow.QuartusFlowError, "SINGLE IMAGE WITH ERAM"):
+            quartus_flow.build_plan(self.repo, "fpga-demo", "quartus_full_compile")
+
+    def test_manifest_rejects_missing_vga_lane_binding(self):
+        source = self.repo / "src" / "rtl" / "rv_vga_text_ram.sv"
+        source.write_text(
+            source.read_text(encoding="utf-8").replace(
+                '.INIT_FILE_3  ("mif/frog_cpu_de10_lite.vga_text.lane3.mif")',
+                '.INIT_FILE_3  ("UNUSED")',
+            ),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(quartus_flow.QuartusFlowError, "every vga_text RAM lane"):
+            quartus_flow.build_plan(self.repo, "fpga-demo", "quartus_full_compile")
+
+    def test_manifest_rejects_missing_memory_instance_binding(self):
+        source = self.repo / "src" / "rtl" / "rv_imem.sv"
+        source.write_text("module rv_imem; endmodule\n", encoding="utf-8")
+        with self.assertRaisesRegex(quartus_flow.QuartusFlowError, "does not instantiate"):
+            quartus_flow.build_plan(self.repo, "fpga-demo", "quartus_full_compile")
+
+    def test_manifest_rejects_wrong_memory_init_file(self):
+        source = self.repo / "src" / "rtl" / "rv_imem.sv"
+        source.write_text(
+            'module rv_imem; frog_quartus_imem #(\n'
+            '    .INIT_FILE  ("mif/wrong.mif")\n'
+            ') u_ram (); endmodule\n',
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(quartus_flow.QuartusFlowError, "does not bind every imem"):
+            quartus_flow.build_plan(self.repo, "fpga-demo", "quartus_full_compile")
+
+    def test_successful_quartus_without_ram_summary_bindings_fails(self):
+        def unbound_runner(command, cwd, timeout):
+            output = cwd / "output_files"
+            output.mkdir(parents=True)
+            (output / "frog_cpu_de10_lite.map.rpt").write_text(
+                "Analysis successful but MIFs are only project files\n",
+                encoding="utf-8",
+            )
+            return {"command": command, "ok": True, "returncode": 0, "output": "done\n"}
+
+        report = quartus_flow.run(
+            self.repo, "fpga-demo", "quartus_synth", self._software_image,
+            tool_resolver=lambda _name: "quartus_map", command_runner=unbound_runner,
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertFalse(report["memory_initialization"]["ok"])
+        self.assertIn("did not prove selected-image RAM initialization", report["reason"])
+
+    def test_successful_quartus_with_partial_vga_lane_bindings_fails(self):
+        def partial_runner(command, cwd, timeout):
+            output = cwd / "output_files"
+            output.mkdir(parents=True)
+            summary = self._ram_summary().replace(
+                "; hierarchy|ALTSYNCRAM ; mif/frog_cpu_de10_lite.vga_font.lane3.mif ;\n",
+                "",
+            )
+            (output / "frog_cpu_de10_lite.map.rpt").write_text(summary, encoding="utf-8")
+            return {"command": command, "ok": True, "returncode": 0, "output": "done\n"}
+
+        report = quartus_flow.run(
+            self.repo, "fpga-demo", "quartus_synth", self._software_image,
+            tool_resolver=lambda _name: "quartus_map", command_runner=partial_runner,
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertIn("vga_font.lane3.mif", report["reason"])
+
+    def test_successful_quartus_with_mif_width_truncation_warning_fails(self):
+        def truncating_runner(command, cwd, timeout):
+            output = cwd / "output_files"
+            output.mkdir(parents=True)
+            (output / "frog_cpu_de10_lite.map.rpt").write_text(
+                self._ram_summary()
+                + "Warning (113018): Width of data items in MIF is greater than memory width\n",
+                encoding="utf-8",
+            )
+            return {"command": command, "ok": True, "returncode": 0, "output": "done\n"}
+
+        report = quartus_flow.run(
+            self.repo, "fpga-demo", "quartus_synth", self._software_image,
+            tool_resolver=lambda _name: "quartus_map", command_runner=truncating_runner,
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertIn("truncated initialization data", report["reason"])
 
     def test_successful_command_with_missing_report_fails(self):
         def incomplete_runner(command, cwd, timeout):
@@ -268,7 +443,7 @@ generated_ignored:
             output = cwd / "output_files"
             output.mkdir(parents=True)
             contents = {
-                "frog_cpu_de10_lite.map.rpt": "Analysis successful\n",
+                "frog_cpu_de10_lite.map.rpt": self._ram_summary(),
                 "frog_cpu_de10_lite.fit.rpt": "Fitter successful\n",
                 "frog_cpu_de10_lite.sta.rpt": (
                     "Info: Quartus Prime Timing Analyzer was successful\n"
@@ -332,7 +507,7 @@ generated_ignored:
             output = cwd / "output_files"
             output.mkdir(parents=True)
             contents = {
-                "frog_cpu_de10_lite.map.rpt": "Analysis successful\n",
+                "frog_cpu_de10_lite.map.rpt": self._ram_summary(),
                 "frog_cpu_de10_lite.fit.rpt": "Fitter successful\n",
                 "frog_cpu_de10_lite.sta.rpt": (
                     "Info: Quartus Prime Timing Analyzer was successful\n"
@@ -365,7 +540,7 @@ generated_ignored:
             output = cwd / "output_files"
             output.mkdir(parents=True)
             contents = {
-                "frog_cpu_de10_lite.map.rpt": "Analysis successful\n",
+                "frog_cpu_de10_lite.map.rpt": self._ram_summary(),
                 "frog_cpu_de10_lite.fit.rpt": "Fitter successful\n",
                 "frog_cpu_de10_lite.sta.rpt": (
                     "Info: Quartus Prime Timing Analyzer was successful\n"
@@ -395,7 +570,7 @@ generated_ignored:
             output = cwd / "output_files"
             output.mkdir(parents=True)
             contents = {
-                "frog_cpu_de10_lite.map.rpt": "Analysis successful\n",
+                "frog_cpu_de10_lite.map.rpt": self._ram_summary(),
                 "frog_cpu_de10_lite.fit.rpt": "Fitter successful\n",
                 "frog_cpu_de10_lite.sta.rpt": (
                     "Info: Quartus Prime Timing Analyzer was successful\n"
@@ -439,6 +614,7 @@ generated_ignored:
             contents = {
                 name: "generated\n" for name in expected_outputs
             }
+            contents["frog_cpu_de10_lite.map.rpt"] = self._ram_summary()
             contents["frog_cpu_de10_lite.sta.rpt"] = (
                 "Info: Quartus Prime Timing Analyzer was successful\n"
                 "Worst-case setup slack is 0.125\n"
@@ -539,7 +715,7 @@ generated_ignored:
         )
         self.assertFalse(report["ok"])
         self.assertTrue(report["invalidated_previous_output"])
-        self.assertIn("does not declare any", report["reason"])
+        self.assertIn("SINGLE IMAGE WITH ERAM", report["reason"])
         self.assertFalse(flow_root.exists())
 
     def test_missing_quartus_is_actionable_and_does_not_build_image(self):

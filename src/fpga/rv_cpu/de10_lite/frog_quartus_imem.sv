@@ -2,7 +2,9 @@
 
 module frog_quartus_imem
     import rv_pkg::*;
-(
+#(
+    parameter string INIT_FILE = "UNUSED"
+) (
     input  logic                              clk,
     input  logic [FROG_IMEM_WORD_IDX_W-1:0]  fetch_word_idx_Q100H,
     input  logic [FROG_IMEM_WORD_IDX_W-1:0]  data_word_idx_Q103H,
@@ -34,7 +36,9 @@ module frog_quartus_imem
         .outdata_reg_b                        ("UNREGISTERED"),
         .read_during_write_mode_mixed_ports   ("DONT_CARE"),
         .read_during_write_mode_port_b        ("OLD_DATA"),
-        .power_up_uninitialized               ("TRUE")
+        .init_file                            (INIT_FILE),
+        .init_file_layout                     ("PORT_A"),
+        .power_up_uninitialized               ("FALSE")
     ) u_altsyncram (
         .clock0          (!clk),
         .clock1          (clk),

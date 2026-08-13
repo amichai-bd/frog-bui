@@ -16,10 +16,10 @@ The current flows are `quartus_synth` and `quartus_full_compile`.
 
 | Generated path | Contract |
 | --- | --- |
-| `materialization.json` | `frog.quartus_materialization.v1` record of flow, selector, copied source hashes, software-image manifest hash, and staged MIF paths. |
+| `materialization.json` | `frog.quartus_materialization.v1` record of flow, selector, copied source hashes, software-image manifest hash, staged source MIF paths, and bound MIF paths/hashes. |
 | `project/src/fpga/rv_cpu/de10_lite/` | Quartus working directory containing copied QPF/QSF/SDC/board sources. |
 | `project/src/rtl/` | Mirrored QSF RTL sources and recursive include dependencies. |
-| `project/src/fpga/rv_cpu/de10_lite/mif/` | Selected `frog_cpu_de10_lite.{imem,dmem,vga_text,vga_font}.mif` inputs. |
+| `project/src/fpga/rv_cpu/de10_lite/mif/` | Four selected source MIFs plus four byte-lane files derived from each word-wide VGA text/font MIF. |
 | `project/src/fpga/rv_cpu/de10_lite/output_files/` | Quartus reports and, for full compile, `frog_cpu_de10_lite.sof`. |
 | `reports/<flow>.json` | Normalized `frog.quartus_flow.v1` machine report. |
 | `reports/<flow>.md` | Reviewer-facing result, command, and artifact table. |
@@ -42,9 +42,16 @@ default. A direct Quartus action without `-selector` uses that image;
 requires `-test <image>` and maps that selection unchanged to the direct action.
 
 The action accepts only a successful `frog.generated_software_image.v1`
-manifest whose selector matches the request. Every staged MIF path and SHA-256
-must match that manifest. The generated QSF names all four MIFs as project
-inputs; the checked-in QSF remains unchanged.
+manifest whose selector matches the request. Every staged source MIF path and
+SHA-256 must match that manifest. The builder then derives four deterministic
+little-endian byte-lane MIFs from each 32-bit VGA text/font MIF. The generated
+QSF names the two word-wide and eight byte-lane files actually bound to RAM; the
+checked-in QSF remains unchanged. Checked-in board-manifest entries map those
+filenames to concrete wrapper instantiations, and each wrapper forwards its
+filename to `altsyncram.init_file` with initialized power-up enabled. The
+materialization manifest hashes every bound file. A base SOF is not accepted as
+selected-image evidence unless the synthesis RAM Summary names all ten bindings
+without a MIF-width truncation warning.
 
 The software-image manifest also records whether GCC/binutils ran natively or
 through explicitly selected WSL. The final handoff independently compares that
@@ -55,10 +62,11 @@ paths, and matching hashes before copying any MIF. Quartus itself remains a
 native host process. Failure in either side of this split-host boundary fails
 the action and cannot be converted to success by existing files.
 
-Issue #32 establishes reproducible selection and materialization. Issue #33
-owns the memory-node binding, base-SOF compatibility, and reload optimization
-contract. Therefore MIF presence in an Issue #32 project is not by itself a
-claim that a later reload is compatible.
+Issue #32 establishes reproducible selection, materialization, and the base-SOF
+instance bindings required to boot the selected image. Issue #33 owns stable
+post-fit memory-node discovery, base-SOF compatibility for reload, and reload
+optimization. Base-SOF initialization does not by itself claim that a later
+reload is compatible.
 
 ## Normalized Report Fields
 
@@ -69,7 +77,9 @@ software-image summary, required artifact paths/presence, missing artifacts,
 return code, output tail, prior-output invalidation state, timing evidence, and
 written paths. Executed-command reports also name the complete log path. The
 timing object records whether evidence is required, was checked, passed, which
-reports were inspected, and any machine-detected failure signatures.
+reports were inspected, and any machine-detected failure signatures. The
+`memory_initialization` object records every bound MIF, mapped-instance count,
+supporting RAM Summary lines, and any missing or width-truncated binding.
 
 Reports are written for executed Quartus commands, including command, artifact,
 or timing failures. After stale-output invalidation, pre-execution failures such

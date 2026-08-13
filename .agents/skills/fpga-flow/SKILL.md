@@ -64,8 +64,9 @@ Read before editing covered paths:
     negative slack.
 11. A dry-run is write-free contract evidence only. Real synthesis/full compile
     needs `quartus_map`/`quartus_sh` on `runner:self-hosted`; missing tools fail
-    actionably. MIF staging belongs to Issue #32, while reload compatibility and
-    memory-node binding remain Issue #33 scope.
+    actionably. MIF staging belongs to Issue #32, including the per-instance
+    binding needed by the base SOF. Post-fit memory-node discovery and reload
+    compatibility remain Issue #33 scope.
 12. On Windows, an Issue #32 synthesis/full-compile action may explicitly use
     `-software_toolchain wsl` for the complete RISC-V GCC/binutils image build;
     Quartus remains native. Require the successful generated-image manifest and

@@ -37,6 +37,11 @@ _QSF_SOURCE_RE = re.compile(
     r"^\s*set_global_assignment\s+-name\s+SYSTEMVERILOG_FILE\s+(.+?)\s*$"
 )
 _SV_INCLUDE_RE = re.compile(r'^\s*`include\s+"([^"]+)"')
+_MIF_HEADER_RE = re.compile(r"^\s*(WIDTH|DEPTH)\s*=\s*(\d+)\s*;\s*$", re.IGNORECASE)
+_MIF_ENTRY_RE = re.compile(
+    r"^\s*(\[[0-9A-Fa-f]+\.\.[0-9A-Fa-f]+\]|[0-9A-Fa-f]+)"
+    r"\s*:\s*([0-9A-Fa-f]+)\s*;\s*$"
+)
 _FLOW_SUCCESS_PATTERN = re.compile(
     r"^\s*(?:;\s*)?Flow Status\s*(?::|;)\s*Successful\b",
     re.IGNORECASE | re.MULTILINE,
@@ -245,6 +250,65 @@ def validate_board_manifest(repo_root: Path, manifest: dict) -> dict:
         raise QuartusFlowError(
             "software_image.required_memories must be imem, dmem, vga_text, vga_font"
         )
+    bindings = _require_mapping(software, "init_bindings")
+    for memory in required_memories:
+        binding = _require_mapping(bindings, memory)
+        source_value = binding.get("source")
+        primitive = binding.get("primitive")
+        init_file = binding.get("init_file")
+        if not isinstance(source_value, str):
+            raise QuartusFlowError(
+                f"software_image.init_bindings.{memory}.source is invalid"
+            )
+        source = _safe_relative_path(
+            repo_root, source_value, f"software_image.init_bindings.{memory}.source"
+        )
+        if not source.is_file():
+            raise QuartusFlowError(f"memory binding source is missing: {source_value}")
+        expected_init = f"mif/{manifest['project']}.{memory}.mif"
+        if init_file != expected_init:
+            raise QuartusFlowError(
+                f"software_image.init_bindings.{memory}.init_file must be {expected_init}"
+            )
+        source_text = source.read_text(encoding="utf-8")
+        if not isinstance(primitive, str) or primitive not in source_text:
+            raise QuartusFlowError(
+                f"memory binding source does not instantiate {primitive!r}: {source_value}"
+            )
+        lane_init_files = binding.get("lane_init_files")
+        if memory.startswith("vga_"):
+            expected_lanes = [
+                f"mif/{manifest['project']}.{memory}.lane{lane}.mif"
+                for lane in range(4)
+            ]
+            if lane_init_files != expected_lanes:
+                raise QuartusFlowError(
+                    f"software_image.init_bindings.{memory}.lane_init_files must name four byte lanes"
+                )
+            markers = [
+                f'.INIT_FILE_{lane}  ("{path}")'
+                for lane, path in enumerate(expected_lanes)
+            ]
+        else:
+            if lane_init_files is not None:
+                raise QuartusFlowError(
+                    f"software_image.init_bindings.{memory}.lane_init_files is not allowed"
+                )
+            markers = [f'.INIT_FILE  ("{init_file}")']
+        if any(marker not in source_text for marker in markers):
+            raise QuartusFlowError(
+                f"memory binding source does not bind every {memory} RAM lane: {source_value}"
+            )
+
+    qsf = _safe_relative_path(
+        (repo_root / BOARD_MANIFEST).parent,
+        manifest["project_files"]["qsf"],
+        "project_files.qsf",
+    )
+    if 'set_global_assignment -name INTERNAL_FLASH_UPDATE_MODE "SINGLE IMAGE WITH ERAM"' not in qsf.read_text(encoding="utf-8"):
+        raise QuartusFlowError(
+            "QSF must select SINGLE IMAGE WITH ERAM for initialized MAX 10 RAM"
+        )
 
     generated_root = manifest.get("generated_root")
     if not isinstance(generated_root, str):
@@ -356,6 +420,10 @@ def build_plan(repo_root: Path, selector: str, flow: str) -> dict:
         memory: project_dir / "mif" / f"{project}.{memory}.mif"
         for memory in manifest["software_image"]["required_memories"]
     }
+    bound_mifs = {}
+    for memory, binding in manifest["software_image"]["init_bindings"].items():
+        values = binding.get("lane_init_files") or [binding["init_file"]]
+        bound_mifs[memory] = [project_dir / Path(value) for value in values]
     tool = FLOW_TOOLS[flow]
     command = (
         [tool, project, f"--rev={project}"]
@@ -373,6 +441,7 @@ def build_plan(repo_root: Path, selector: str, flow: str) -> dict:
         "project_dir": project_dir,
         "source_paths": source_paths,
         "staged_mifs": staged_mifs,
+        "bound_mifs": bound_mifs,
         "outputs": outputs,
         "materialization_manifest": flow_root / "materialization.json",
         "report_json": flow_root / "reports" / f"{flow}.json",
@@ -448,6 +517,57 @@ def _validate_generated_image(
     return generated
 
 
+def _split_word_mif_into_byte_lanes(source: Path) -> List[str]:
+    """Split the builder's deterministic little-endian WIDTH=32 MIF by byte lane."""
+    text = source.read_text(encoding="utf-8")
+    headers: Dict[str, int] = {}
+    entries: List[Tuple[str, int]] = []
+    in_content = False
+    saw_end = False
+    for line in text.splitlines():
+        header = _MIF_HEADER_RE.match(line)
+        if header and not in_content:
+            headers[header.group(1).upper()] = int(header.group(2))
+            continue
+        if line.strip().upper() == "CONTENT BEGIN":
+            if in_content:
+                raise QuartusFlowError(f"duplicate MIF content block: {source}")
+            in_content = True
+            continue
+        if line.strip().upper() == "END;":
+            saw_end = True
+            in_content = False
+            continue
+        if not in_content or not line.strip():
+            continue
+        match = _MIF_ENTRY_RE.match(line)
+        if not match:
+            raise QuartusFlowError(f"unsupported MIF content entry: {line.strip()}")
+        value = int(match.group(2), 16)
+        if value > 0xFFFFFFFF:
+            raise QuartusFlowError(f"MIF data exceeds WIDTH=32: {source}")
+        entries.append((match.group(1).upper(), value))
+    if headers.get("WIDTH") != 32 or not headers.get("DEPTH") or not saw_end:
+        raise QuartusFlowError(f"VGA source MIF is not a complete WIDTH=32 image: {source}")
+    depth = headers["DEPTH"]
+    lane_texts = []
+    for lane in range(4):
+        lines = [
+            "WIDTH=8;",
+            f"DEPTH={depth};",
+            "ADDRESS_RADIX=HEX;",
+            "DATA_RADIX=HEX;",
+            "CONTENT BEGIN",
+        ]
+        lines.extend(
+            f"    {address} : {(value >> (8 * lane)) & 0xFF:02X};"
+            for address, value in entries
+        )
+        lines.extend(["END;", ""])
+        lane_texts.append("\n".join(lines))
+    return lane_texts
+
+
 def _materialize(
     repo_root: Path, plan: dict, software_report: dict, expected_backend: str
 ) -> dict:
@@ -485,14 +605,31 @@ def _materialize(
         shutil.copy2(source, destination)
         staged[memory] = _repo_relative(repo_root, destination)
 
+    bound: Dict[str, List[dict]] = {}
+    for memory, destinations in plan["bound_mifs"].items():
+        if len(destinations) == 1:
+            lane_texts = [None]
+        else:
+            lane_texts = _split_word_mif_into_byte_lanes(plan["staged_mifs"][memory])
+        records = []
+        for destination, lane_text in zip(destinations, lane_texts):
+            if lane_text is not None:
+                destination.write_text(lane_text, encoding="utf-8")
+            records.append({
+                "path": _repo_relative(repo_root, destination),
+                "sha256": _sha256(destination),
+            })
+        bound[memory] = records
+
     qsf = project_dir / manifest["project_files"]["qsf"]
     qsf_lines = [
         "",
-        "# Builder-materialized software image inputs (Issue #32).",
+        "# Builder-materialized bound software image inputs (Issue #32).",
         *[
             "set_global_assignment -name MIF_FILE "
             + destination.relative_to(project_dir).as_posix()
-            for destination in plan["staged_mifs"].values()
+            for destinations in plan["bound_mifs"].values()
+            for destination in destinations
         ],
         "",
     ]
@@ -521,6 +658,8 @@ def _materialize(
         ),
         "software_image": generated_image,
         "staged_mifs": staged,
+        "bound_mifs": bound,
+        "memory_init_bindings": manifest["software_image"]["init_bindings"],
         "sources": copied,
     }
     plan["materialization_manifest"].parent.mkdir(parents=True, exist_ok=True)
@@ -532,6 +671,52 @@ def _materialize(
 
 def _run_command(command: List[str], cwd: Path, timeout: int) -> dict:
     return process_runner.run_command(command, cwd, timeout)
+
+
+def _memory_initialization_evidence(repo_root: Path, plan: dict) -> dict:
+    report_path = plan["outputs"].get(f"{plan['project']}.map.rpt")
+    evidence = {
+        "required": True,
+        "checked": False,
+        "ok": False,
+        "report": _repo_relative(repo_root, report_path),
+        "bindings": {},
+        "failures": [],
+    }
+    if report_path is None or not report_path.is_file():
+        evidence["failures"].append("analysis/synthesis RAM report is missing")
+        return evidence
+    evidence["checked"] = True
+    lines = report_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    width_warnings = [
+        line.strip() for line in lines if "Warning (113018)" in line
+    ]
+    if width_warnings:
+        evidence["failures"].append(
+            "Quartus truncated initialization data because a MIF width did not match RAM width"
+        )
+    for memory, destinations in plan["bound_mifs"].items():
+        files = []
+        summary_lines = []
+        for destination in destinations:
+            expected = destination.relative_to(plan["project_dir"]).as_posix()
+            mappings = [
+                line.strip() for line in lines
+                if "|ALTSYNCRAM" in line and expected in line
+            ]
+            files.append({"init_file": expected, "mapped_instances": len(mappings)})
+            summary_lines.extend(mappings)
+            if not mappings:
+                evidence["failures"].append(
+                    f"analysis/synthesis RAM summary does not bind {memory} to {expected}"
+                )
+        evidence["bindings"][memory] = {
+            "init_files": files,
+            "mapped_instances": len(summary_lines),
+            "summary_lines": summary_lines,
+        }
+    evidence["ok"] = not evidence["failures"]
+    return evidence
 
 
 def _invalidate_previous_output(repo_root: Path, plan: dict) -> bool:
@@ -755,6 +940,16 @@ def _base_report(
             "warnings": [],
             "failures": [],
         },
+        "memory_initialization": {
+            "required": True,
+            "checked": False,
+            "ok": None,
+            "report": _repo_relative(
+                repo_root, plan["outputs"][f"{plan['project']}.map.rpt"]
+            ),
+            "bindings": {},
+            "failures": [],
+        },
         "written": [],
     }
 
@@ -903,6 +1098,13 @@ def run(
     report["written"].extend(
         _repo_relative(repo_root, path) for path in plan["staged_mifs"].values()
     )
+    staged_paths = set(plan["staged_mifs"].values())
+    report["written"].extend(
+        _repo_relative(repo_root, path)
+        for paths in plan["bound_mifs"].values()
+        for path in paths
+        if path not in staged_paths
+    )
 
     result = command_runner(command, plan["project_dir"], plan["timeout_seconds"])
     output = result.get("output") or ""
@@ -922,6 +1124,9 @@ def run(
         if not artifact["present"]
     ]
     report["timing"] = _timing_evidence(repo_root, plan, output)
+    report["memory_initialization"] = _memory_initialization_evidence(
+        repo_root, plan
+    )
     timing_ok = (
         not report["timing"]["required"] or report["timing"]["ok"] is True
     )
@@ -929,6 +1134,7 @@ def run(
         bool(result.get("ok"))
         and not report["missing_artifacts"]
         and timing_ok
+        and report["memory_initialization"]["ok"] is True
     )
     report["status"] = "success" if report["ok"] else "failed"
     if not result.get("ok"):
@@ -946,6 +1152,11 @@ def run(
         report["reason"] = (
             "Quartus full compile produced timing-failure evidence: "
             + "; ".join(report["timing"]["failures"])
+        )
+    elif not report["memory_initialization"]["ok"]:
+        report["reason"] = (
+            "Quartus synthesis did not prove selected-image RAM initialization: "
+            + "; ".join(report["memory_initialization"]["failures"])
         )
     else:
         report["reason"] = "Quartus flow completed with every required output"

@@ -2,7 +2,9 @@
 
 module frog_quartus_dmem
     import rv_pkg::*;
-(
+#(
+    parameter string INIT_FILE = "UNUSED"
+) (
     input  logic                              clk,
     input  logic [FROG_DMEM_WORD_IDX_W-1:0]  word_idx_Q103H,
     input  logic                              ready_Q103H,
@@ -21,7 +23,9 @@ module frog_quartus_dmem
         .width_byteena_a                (4),
         .outdata_reg_a                  ("UNREGISTERED"),
         .read_during_write_mode_port_a  ("OLD_DATA"),
-        .power_up_uninitialized         ("TRUE")
+        .init_file                      (INIT_FILE),
+        .init_file_layout               ("PORT_A"),
+        .power_up_uninitialized         ("FALSE")
     ) u_altsyncram (
         .clock0          (clk),
         .address_a       (word_idx_Q103H),

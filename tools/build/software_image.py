@@ -480,6 +480,15 @@ def build(
     else:
         symbol_result = {"ok": False, "output": "nm is unavailable", "command": []}
     commands.append(symbol_result)
+    if symbol_result.get("cleanup_ok") is False:
+        return {
+            "ok": False,
+            "compiler": compiler,
+            "toolchain_backend": toolchain_backend,
+            "reason": "symbol extraction process cleanup failed",
+            "commands": commands,
+            "written": [],
+        }
     if symbol_result["ok"]:
         paths["symbols"].write_text(symbol_result["output"], encoding="utf-8")
     else:
@@ -531,6 +540,15 @@ def build(
         [toolchain["gcc"], "--version"], repo_root, repo_root, toolchain
     )
     commands.append(version_result)
+    if version_result.get("cleanup_ok") is False:
+        return {
+            "ok": False,
+            "compiler": compiler,
+            "toolchain_backend": toolchain_backend,
+            "reason": "compiler version process cleanup failed",
+            "commands": commands,
+            "written": [],
+        }
     compiler_version = version_result["output"].splitlines()[0] if version_result["ok"] else "unavailable"
     source_inputs = [
         {"path": source, "bytes": (repo_root / source).stat().st_size,

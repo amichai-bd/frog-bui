@@ -31,8 +31,9 @@ The action performs these ordered checks and steps:
 4. Build the selected software image with the chosen backend and hash-check its
    successful generated manifest and four MIFs.
 5. Materialize a self-contained project mirror under the ignored FPGA output
-   root, stage the four MIF inputs, and append generated `MIF_FILE` assignments
-   only to the materialized QSF.
+   root, stage the four source MIF inputs, split each word-wide VGA MIF into four
+   little-endian byte-lane MIFs, validate every checked-in `INIT_FILE` binding,
+   and append the ten bound `MIF_FILE` assignments only to the materialized QSF.
 6. Run `quartus_map frog_cpu_de10_lite --rev=frog_cpu_de10_lite` from the
    materialized board project directory.
 7. Require `output_files/frog_cpu_de10_lite.map.rpt` and write normalized JSON,
@@ -42,15 +43,26 @@ The checked-in QSF is never rewritten during materialization. The generated
 project preserves the checked-in `src/` layout so relative QSF and
 SystemVerilog-include paths remain valid.
 
-The checked-in QSF defines `FROG_QUARTUS` and disables simulation-only
-assertions. Under that board-only define, IMEM, DMEM, VGA text, and VGA font
-storage use explicit MAX 10 `altsyncram` wrappers from the board directory.
+The checked-in QSF defines `FROG_QUARTUS`, disables simulation-only
+assertions, and selects MAX 10 `SINGLE IMAGE WITH ERAM`, which is required for
+initialized embedded RAM. Under that board-only define, IMEM, DMEM, VGA text,
+and VGA font storage use explicit MAX 10 `altsyncram` wrappers from the board
+directory.
 Portable simulation keeps the vendor-neutral behavioral arrays. This boundary
 avoids elaborating the large memories into logic while preserving memory depth,
 byte enables, Q103H/Q104H holds, and the VGA dual-clock read contract. The IMEM
 fetch output is captured inside M9K on the falling edge, preserving the existing
 half-cycle from the Q100H address to the next rising-edge decode boundary.
-Issue #33 still owns binding the staged MIFs to physical memory nodes.
+The selected IMEM and DMEM MIFs are passed through checked-in `INIT_FILE`
+parameters on their `altsyncram` instances. Each selected 32-bit VGA MIF is
+deterministically split into four 8-bit lane MIFs; lane *n* receives bits
+`8*n +: 8` from every little-endian source word and binds to the matching VGA
+byte-lane primitive. Quartus synthesis must list all ten concrete bound files in
+the Analysis & Synthesis RAM Summary rather than `UNUSED`; the builder rejects
+a successful command when any lane is missing or Quartus reports MIF-width
+truncation. These bindings, together with the MAX 10 ERAM configuration, make
+the base full-compile SOF boot the selected image. Issue #33 owns reload-node
+compatibility and the optimized post-fit MIF-update flow.
 
 The software backend defaults to `native`. On a Windows self-hosted machine,
 `-software_toolchain wsl` runs the complete RISC-V GCC/binutils image build in

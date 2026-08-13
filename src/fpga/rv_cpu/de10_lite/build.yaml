@@ -28,6 +28,25 @@ software_image:
   default_selector: fpga-demo
   manifest_schema: frog.generated_software_image.v1
   required_memories: [imem, dmem, vga_text, vga_font]
+  init_bindings:
+    imem:
+      source: src/rtl/rv_cpu/rv_imem.sv
+      primitive: frog_quartus_imem
+      init_file: mif/frog_cpu_de10_lite.imem.mif
+    dmem:
+      source: src/rtl/rv_cpu/rv_dmem_ram.sv
+      primitive: frog_quartus_dmem
+      init_file: mif/frog_cpu_de10_lite.dmem.mif
+    vga_text:
+      source: src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv
+      primitive: frog_quartus_vga_ram
+      init_file: mif/frog_cpu_de10_lite.vga_text.mif
+      lane_init_files: [mif/frog_cpu_de10_lite.vga_text.lane0.mif, mif/frog_cpu_de10_lite.vga_text.lane1.mif, mif/frog_cpu_de10_lite.vga_text.lane2.mif, mif/frog_cpu_de10_lite.vga_text.lane3.mif]
+    vga_font:
+      source: src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv
+      primitive: frog_quartus_vga_ram
+      init_file: mif/frog_cpu_de10_lite.vga_font.mif
+      lane_init_files: [mif/frog_cpu_de10_lite.vga_font.lane0.mif, mif/frog_cpu_de10_lite.vga_font.lane1.mif, mif/frog_cpu_de10_lite.vga_font.lane2.mif, mif/frog_cpu_de10_lite.vga_font.lane3.mif]
 # Builder-owned Quartus stages. Commands execute only on self-hosted hosts with
 # the named licensed tool available; -dry_run remains hosted-safe and write-free.
 flows:
