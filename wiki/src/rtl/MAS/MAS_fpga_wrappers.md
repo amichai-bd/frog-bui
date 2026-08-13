@@ -42,7 +42,7 @@ rst)` provides asynchronous assertion and synchronous release.
 | `frog_clock_divider` | `count`, `clk_out` | Zero on reset; count and toggle at the configured half-period. |
 | `frog_de10_25mhz_pll` | `lock_meta`, `locked` | Zero on reset; lock becomes true after two clean reference edges. |
 | board top | none | Integration wiring only. |
-| `frog_quartus_imem` | Initialized MAX 10 M9K state | `init_file` binds selected IMEM contents; falling-edge registered fetch output plus rising-edge debug/data port preserves the architectural half-cycle fetch boundary. |
+| `frog_quartus_imem` | Initialized MAX 10 M9K state | `init_file` binds selected IMEM contents; the M9K captures the fetch address on the falling edge and exposes an unregistered output before the next rising-edge decode boundary. The rising-edge debug/data port remains independent. |
 | `frog_quartus_dmem` | Initialized MAX 10 M9K state | `init_file` binds selected DMEM contents; rising-edge address/data/write capture provides the held Q104H output. |
 | `frog_quartus_vga_lane` | One initialized 8-bit dual-port M9K | One derived byte-lane MIF supplies CPU and pixel access to the same lane. |
 | `frog_quartus_vga_ram` | Four initialized byte-lane M9Ks and pixel-lane selector | Rising-edge CPU word access and byte enables share storage with synchronous 25 MHz byte scanout; each lane has its own derived MIF. |

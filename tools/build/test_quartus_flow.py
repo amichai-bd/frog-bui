@@ -204,6 +204,16 @@ generated_ignored:
             ["quartus_map", "frog_cpu_de10_lite", "--rev=frog_cpu_de10_lite"],
         )
 
+    def test_board_imem_has_exact_half_cycle_fetch_latency(self):
+        source = (
+            Path(__file__).resolve().parents[2]
+            / "src" / "fpga" / "rv_cpu" / "de10_lite" / "frog_quartus_imem.sv"
+        ).read_text(encoding="utf-8")
+        self.assertIn('.outdata_reg_a                        ("UNREGISTERED")', source)
+        self.assertIn(".clock0          (!clk)", source)
+        self.assertNotIn(".address_reg_a", source)
+        self.assertNotIn('.outdata_reg_a                        ("CLOCK0")', source)
+
     def test_dry_run_is_write_free_and_does_not_require_quartus(self):
         report = quartus_flow.run(
             self.repo,
