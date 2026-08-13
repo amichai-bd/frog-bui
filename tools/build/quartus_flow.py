@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
+import stat
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -446,7 +448,9 @@ def _validate_generated_image(
     return generated
 
 
-def _materialize(repo_root: Path, plan: dict, software_report: dict) -> dict:
+def _materialize(
+    repo_root: Path, plan: dict, software_report: dict, expected_backend: str
+) -> dict:
     manifest = plan["manifest"]
     memories = manifest["software_image"]["required_memories"]
     generated_image = _validate_generated_image(
@@ -454,7 +458,7 @@ def _materialize(repo_root: Path, plan: dict, software_report: dict) -> dict:
         plan["selector"],
         software_report,
         memories,
-        software_report.get("toolchain_backend", "native"),
+        expected_backend,
     )
     project_root = plan["project_root"]
     project_dir = plan["project_dir"]
@@ -530,13 +534,37 @@ def _run_command(command: List[str], cwd: Path, timeout: int) -> dict:
     return process_runner.run_command(command, cwd, timeout)
 
 
-def _invalidate_previous_output(plan: dict) -> bool:
-    """Remove stale evidence before a new real attempt can fail early."""
+def _invalidate_previous_output(repo_root: Path, plan: dict) -> bool:
+    """Remove stale evidence without following symlink/reparse ancestors."""
     flow_root = plan["flow_root"]
-    if flow_root.is_symlink():
-        flow_root.unlink()
-        return True
+    generated_root = (repo_root.resolve() / GENERATED_ROOT)
+    try:
+        relative = flow_root.relative_to(generated_root)
+    except ValueError as exc:
+        raise QuartusFlowError(
+            "Quartus output invalidation target escapes the generated root"
+        ) from exc
+    current = repo_root.resolve()
+    for part in (*GENERATED_ROOT.parts, *relative.parts):
+        current = current / part
+        if current.is_symlink():
+            raise QuartusFlowError(
+                f"Quartus output invalidation refuses symlink ancestor: {current}"
+            )
+        if os.name == "nt" and current.exists():
+            attributes = current.stat(follow_symlinks=False).st_file_attributes
+            if attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise QuartusFlowError(
+                    f"Quartus output invalidation refuses reparse ancestor: {current}"
+                )
     if flow_root.exists():
+        resolved = flow_root.resolve()
+        try:
+            resolved.relative_to(generated_root.resolve())
+        except ValueError as exc:
+            raise QuartusFlowError(
+                "Quartus output invalidation target resolves outside generated root"
+            ) from exc
         shutil.rmtree(flow_root)
         return True
     return False
@@ -759,9 +787,9 @@ def run(
             }
         try:
             invalidated_previous_output = _invalidate_previous_output(
-                {"flow_root": flow_root}
+                repo_root, {"flow_root": flow_root}
             )
-        except OSError as exc:
+        except (OSError, QuartusFlowError) as exc:
             return {
                 "schema": FLOW_SCHEMA,
                 "target": flow,
@@ -863,7 +891,7 @@ def run(
         return report
 
     try:
-        _materialize(repo_root, plan, built_image)
+        _materialize(repo_root, plan, built_image, software_toolchain)
     except (OSError, QuartusFlowError, json.JSONDecodeError) as exc:
         report["reason"] = f"Quartus project materialization failed: {exc}"
         return report

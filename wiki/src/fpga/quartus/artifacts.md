@@ -26,10 +26,13 @@ The current flows are `quartus_synth` and `quartus_full_compile`.
 | `reports/<flow>.log` | Complete captured Quartus stdout/stderr. |
 
 Every real attempt deletes and recreates the selected selector/flow root before
-tool resolution. Synthesis and full compile use separate roots, so one action
-cannot silently satisfy another action from stale outputs. An early failure may
-leave that root absent, but cannot leave previous PASS evidence current. Dry-run
-does not invalidate or create generated output.
+tool resolution. Before recursive deletion, the builder rejects any symlink or
+Windows reparse point at or above that flow root and verifies that the resolved
+target remains under the repository's declared generated root. Synthesis and
+full compile use separate roots, so one action cannot silently satisfy another
+action from stale outputs. An early failure may leave that root absent, but
+cannot leave previous PASS evidence current. Dry-run does not invalidate or
+create generated output.
 
 ## Software-Image Boundary
 
@@ -44,8 +47,10 @@ must match that manifest. The generated QSF names all four MIFs as project
 inputs; the checked-in QSF remains unchanged.
 
 The software-image manifest also records whether GCC/binutils ran natively or
-through explicitly selected WSL. This provenance does not change the consumer
-contract: the builder still requires `status: success`, repository-contained
+through explicitly selected WSL. The final handoff independently compares that
+manifest provenance and the software report against the backend selected by the
+top-level Quartus action; agreement between two stale or substituted records is
+not enough. The builder also requires `status: success`, repository-contained
 paths, and matching hashes before copying any MIF. Quartus itself remains a
 native host process. Failure in either side of this split-host boundary fails
 the action and cannot be converted to success by existing files.

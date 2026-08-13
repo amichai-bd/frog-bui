@@ -94,9 +94,11 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     require a complete GCC/binutils build plus the existing generated-manifest
     and MIF hash checks before native Quartus starts. Do not add prebuilt or
     partial-output fallback behavior to Issue #32 flows.
-21. Enforce vendor timeouts on the complete spawned process tree. A timed-out
-    simulator or Quartus child must not survive to create late artifacts after
-    the builder has returned failure.
+21. Issue #32 synthesis/full-compile actions enforce their timeouts on the
+    complete native Quartus process tree and, when selected, the WSL software
+    tool process group. Those timed-out descendants must not survive to create
+    late artifacts after the FPGA action returns failure. Simulator/regression
+    timeout ownership remains with its existing builder contracts.
 
 ## CI Expectations
 

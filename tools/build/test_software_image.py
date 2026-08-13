@@ -97,7 +97,8 @@ class SoftwareImageTests(unittest.TestCase):
             ])
             self.assertIn("/usr/bin/riscv64-unknown-elf-gcc", called)
             self.assertIn("-I/mnt/c/repo/src/sw/include", called)
-            self.assertFalse(any(cwd.glob(".frog-wsl-*.pid")))
+            self.assertIn("sh", called)
+            self.assertTrue(any("FROG_TIMEOUT_STATUS" in item for item in called))
 
     @unittest.skipUnless(os.name == "nt", "WSL timeout cleanup requires Windows")
     def test_wsl_timeout_terminates_linux_descendant_before_late_artifact(self):
@@ -227,6 +228,76 @@ class SoftwareImageTests(unittest.TestCase):
                 set(generated_manifest["memory_outputs"]),
                 {"imem", "dmem", "vga_text", "vga_font"},
             )
+
+    def test_nm_and_objdump_fallback_failure_rejects_build(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for source in ("crt0.S", "runtime.c", "c_smoke.c", "frog.ld"):
+                (root / source).write_text("source", encoding="utf-8")
+            manifest = root / "source.json"
+            manifest.write_text(json.dumps({
+                "selector": "c-smoke", "entry": "_start",
+                "architecture": "rv32i", "abi": "ilp32",
+                "sources": ["crt0.S", "runtime.c", "c_smoke.c"],
+                "linker_script": "frog.ld", "memory_map": "memory_map.yaml",
+                "memory_regions": {
+                    "imem": {"size": 16}, "dmem": {"size": 16},
+                    "vga_text": {"size": 16}, "vga_font": {"size": 16},
+                },
+            }), encoding="utf-8")
+            (root / "memory_map.yaml").write_text(
+                "regions:\n  - name: imem\n    base: 0x0\n    size: 0x10\n"
+                "  - name: dmem\n    base: 0x10000000\n    size: 0x10\n"
+                "  - name: vga_text\n    base: 0x20001000\n    size: 0x10\n"
+                "  - name: vga_font\n    base: 0x20002000\n    size: 0x10\n",
+                encoding="utf-8",
+            )
+            output = root / "workdir" / "c-smoke"
+            tools = {"prefix": "riscv64-unknown-elf-", "gcc": "gcc",
+                     "objcopy": "objcopy", "objdump": "objdump",
+                     "size": "size", "nm": "nm"}
+
+            def fake_run(command, command_cwd, timeout=120):
+                del timeout
+                if command == ["gcc", "--version"]:
+                    return {"command": command, "ok": True, "returncode": 0,
+                            "output": "fake gcc 1.0\n"}
+                if command[0] == "gcc":
+                    output_path = Path(command[command.index("-o") + 1])
+                    if not output_path.is_absolute():
+                        output_path = command_cwd / output_path
+                    output_path.write_bytes(b"ELF")
+                    for item in command:
+                        if item.startswith("-Wl,-Map="):
+                            Path(item.split("=", 1)[1]).write_text(
+                                "map\n", encoding="utf-8"
+                            )
+                elif command[0] == "objcopy":
+                    Path(command[-1]).write_bytes(bytes.fromhex("13010000"))
+                elif command[0] == "nm" or command[:2] == ["objdump", "-t"]:
+                    return {"command": command, "ok": False, "returncode": 1,
+                            "output": "forced symbols failure"}
+                if command[:3] == ["objdump", "-f", "-h"]:
+                    output_text = (
+                        "start address 0x00000000\n"
+                        "  0 .text 00000004 00000000 00000000 00001000 2**2\n"
+                        "  1 .data 00000004 10000000 10000000 00002000 2**2\n"
+                        "  2 .bss 00000000 10000004 10000004 00002004 2**2\n"
+                        "  3 .vga_text 00000004 20001000 20001000 00003000 2**2\n"
+                        "  4 .vga_font 00000004 20002000 20002000 00004000 2**2\n"
+                    )
+                else:
+                    output_text = "ok\n"
+                return {"command": command, "ok": True, "returncode": 0,
+                        "output": output_text}
+
+            with mock.patch.object(software_image, "find_toolchain", return_value=tools), \
+                    mock.patch.object(software_image, "run", side_effect=fake_run):
+                result = software_image.build(root, manifest, output)
+
+            self.assertFalse(result["ok"], result)
+            self.assertEqual(result["reason"], "required symbols extraction failed")
+            self.assertFalse((output / "c-smoke.image.json").exists())
 
     def test_missing_source_removes_stale_success_manifest(self):
         with tempfile.TemporaryDirectory() as temporary:

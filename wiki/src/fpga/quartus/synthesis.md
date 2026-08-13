@@ -79,6 +79,9 @@ code, no missing required artifacts, the selected software-image identity, the
 materialization manifest path, and a present `.map.rpt`. A zero return code
 without the report is a failure.
 
-The one-hour synthesis timeout terminates the vendor process tree. A timed-out
-Quartus process cannot remain active or publish a late report as current PASS
-evidence.
+On Windows, the one-hour synthesis timeout contains native Quartus in a
+kill-on-close Job Object assigned before the vendor process can spawn children.
+When WSL builds the software image, a Linux-side session watchdog kills the
+complete tool process group at its deadline; the native `wsl.exe` launcher is
+independently Job-contained. A timed-out descendant cannot remain active or
+publish a late report as current PASS evidence.

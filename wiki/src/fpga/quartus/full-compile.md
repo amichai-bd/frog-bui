@@ -76,5 +76,7 @@ Python tests, board/config contracts, and dry-run path; it does not execute the
 licensed flow. Programming remains Issue #34 scope, and MIF reload/compatibility
 remains Issue #33 scope.
 
-The two-hour full-compile timeout terminates the vendor process tree. A timed-out
-process is a failure and cannot later populate the stable output root.
+On Windows, the two-hour timeout contains native Quartus in a kill-on-close
+Job Object assigned before it can spawn children. The optional WSL software
+stage also uses a Linux-side process-group watchdog. A timed-out descendant is
+a failure and cannot later populate the stable output root.

@@ -6,8 +6,6 @@ import hashlib
 import json
 import re
 import shutil
-import subprocess
-import uuid
 from pathlib import Path
 from typing import Optional
 
@@ -110,8 +108,13 @@ def _run_toolchain_command(
         return run(command, cwd, timeout=timeout)
     wsl_root = toolchain["wsl_root"]
     wsl_cwd = _wslize_argument(str(cwd.resolve()), repo_root, wsl_root)
-    pid_path = cwd / f".frog-wsl-{uuid.uuid4().hex}.pid"
-    wsl_pid_path = _wslize_argument(str(pid_path.resolve()), repo_root, wsl_root)
+    # GNU timeout is the Linux-side watchdog. It owns a new session/process
+    # group, applies the same deadline as the Windows launcher, and sends KILL
+    # to that whole group if the tool or any descendant outlives the deadline.
+    # The native wsl.exe launcher is independently contained in a Windows Job
+    # Object by process_runner, so neither side depends on a second WSL command
+    # during timeout cleanup.
+    linux_timeout = f"{timeout}s"
     wsl_command = [
         toolchain["launcher"],
         "--cd",
@@ -122,68 +125,30 @@ def _run_toolchain_command(
         "--wait",
         "sh",
         "-c",
-        'printf "%s\n" "$$" > "$1"; shift; exec "$@"',
-        "frog-wsl-tool",
-        wsl_pid_path,
+        'duration=$1; shift; '
+        'timeout --signal=KILL --kill-after=1s "$duration" "$@"; '
+        'status=$?; printf "FROG_TIMEOUT_STATUS:%s\n" "$status"; exit "$status"',
+        "frog-wsl-watchdog",
+        linux_timeout,
         *[
             _wslize_argument(str(argument), repo_root, wsl_root)
             for argument in command
         ],
     ]
-
-    def cleanup(process: subprocess.Popen) -> dict:
-        messages: list[str] = []
-        linux_ok = False
-        try:
-            pid = int(pid_path.read_text(encoding="utf-8").strip())
-        except (OSError, ValueError) as exc:
-            messages.append(f"unable to identify WSL process group: {exc}")
-        else:
-            kill_result = subprocess.run(
-                [
-                    toolchain["launcher"], "--exec", "kill", "-KILL", "--",
-                    f"-{pid}",
-                ],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                timeout=30,
-                check=False,
-            )
-            if kill_result.stdout:
-                messages.append(kill_result.stdout.strip())
-            probe = subprocess.run(
-                [
-                    toolchain["launcher"], "--exec", "sh", "-c",
-                    'kill -0 -- -"$1" 2>/dev/null', "frog-wsl-probe", str(pid),
-                ],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                timeout=30,
-                check=False,
-            )
-            linux_ok = probe.returncode != 0
-            if not linux_ok:
-                messages.append(f"WSL process group {pid} is still alive")
-        native = process_runner.terminate_process_tree(process)
-        if native.get("output"):
-            messages.append(native["output"])
-        # The WSL process group is verified independently above. If killing it
-        # caused the native wsl.exe launcher to exit before taskkill observed it,
-        # the native half of cleanup is complete despite taskkill's nonzero code.
-        native_ok = bool(native.get("ok")) or process.poll() is not None
-        return {
-            "ok": linux_ok and native_ok,
-            "output": "\n".join(messages),
-        }
-
-    try:
-        return process_runner.run_command(
-            wsl_command, repo_root, timeout, timeout_cleanup=cleanup
+    # Give the in-WSL watchdog a small opportunity to publish its deterministic
+    # timeout status before the native Job Object enforces the outer deadline.
+    result = process_runner.run_command(wsl_command, repo_root, timeout + 2)
+    status_match = re.search(r"FROG_TIMEOUT_STATUS:(\d+)", result.get("output", ""))
+    if status_match and int(status_match.group(1)) in (124, 137):
+        result["timed_out"] = True
+        result["cleanup_ok"] = True
+        result["output"] = "\n".join(
+            item for item in (
+                f"command timed out after {timeout} seconds",
+                result.get("output", "").strip(),
+            ) if item
         )
-    finally:
-        pid_path.unlink(missing_ok=True)
+    return result
 
 
 def binary_to_mif(data: bytes, depth_words: int) -> str:
@@ -419,10 +384,14 @@ def build(
         )
         commands.append(fallback)
         if not fallback["ok"]:
-            symbol_note = "nm failed or was blocked; objdump -t fallback also failed"
-            paths["symbols"].write_text(
-                symbol_note + "\n" + fallback.get("output", ""), encoding="utf-8"
-            )
+            return {
+                "ok": False,
+                "compiler": compiler,
+                "toolchain_backend": toolchain_backend,
+                "reason": "required symbols extraction failed",
+                "commands": commands,
+                "written": [],
+            }
         else:
             symbol_note = "nm failed or was blocked; symbols extracted with objdump -t"
             paths["symbols"].write_text(symbol_note + "\n\n" + fallback["output"], encoding="utf-8")

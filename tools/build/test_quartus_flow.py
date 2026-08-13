@@ -484,6 +484,31 @@ generated_ignored:
         self.assertTrue(second["invalidated_previous_output"])
         self.assertFalse(flow_root.exists())
 
+    def test_output_invalidation_rejects_mocked_reparse_ancestor(self):
+        flow_root = quartus_flow._flow_root_for_attempt(
+            self.repo, "c-smoke", "quartus_synth"
+        )
+        flow_root.mkdir(parents=True)
+        reparse_ancestor = self.repo / quartus_flow.GENERATED_ROOT
+        real_stat = Path.stat
+
+        def fake_stat(candidate, *args, **kwargs):
+            result = real_stat(candidate, *args, **kwargs)
+            if candidate == reparse_ancestor:
+                result = mock.Mock(
+                    st_file_attributes=quartus_flow.stat.FILE_ATTRIBUTE_REPARSE_POINT
+                )
+            return result
+
+        with mock.patch.object(quartus_flow.os, "name", "nt"), \
+                mock.patch.object(Path, "is_symlink", return_value=False), \
+                mock.patch.object(Path, "stat", autospec=True, side_effect=fake_stat):
+            with self.assertRaisesRegex(quartus_flow.QuartusFlowError, "reparse"):
+                quartus_flow._invalidate_previous_output(
+                    self.repo, {"flow_root": flow_root}
+                )
+        self.assertTrue(flow_root.is_dir())
+
     def test_real_attempt_invalidates_stale_evidence_before_plan_failure(self):
         flow_root = (
             self.repo / "workdir" / "fpga" / "rv_cpu" / "de10_lite"
@@ -571,7 +596,42 @@ generated_ignored:
                     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
                 plan = quartus_flow.build_plan(self.repo, "c-smoke", "quartus_synth")
                 with self.assertRaisesRegex(quartus_flow.QuartusFlowError, expected):
-                    quartus_flow._materialize(self.repo, plan, report)
+                    quartus_flow._materialize(
+                        self.repo, plan, report, "wsl"
+                    )
+
+    def test_materialization_rejects_report_and_manifest_that_both_mismatch_request(self):
+        report = self._software_image(
+            selector="c-smoke", dry_run=False, toolchain_backend="native"
+        )
+        plan = quartus_flow.build_plan(self.repo, "c-smoke", "quartus_synth")
+        with self.assertRaisesRegex(quartus_flow.QuartusFlowError, "backend"):
+            quartus_flow._materialize(self.repo, plan, report, "wsl")
+
+    def test_output_invalidation_rejects_symlink_ancestor(self):
+        outside = self.repo / "outside"
+        outside_flow = outside / "c-smoke" / "quartus_synth"
+        outside_flow.mkdir(parents=True)
+        sentinel = outside_flow / "sentinel.txt"
+        sentinel.write_text("preserve\n", encoding="utf-8")
+        generated_parent = self.repo / "workdir" / "fpga" / "rv_cpu"
+        generated_parent.mkdir(parents=True)
+        link = generated_parent / "de10_lite"
+        try:
+            link.symlink_to(outside, target_is_directory=True)
+        except OSError as exc:
+            self.skipTest(f"directory symlinks are unavailable: {exc}")
+
+        report = quartus_flow.run(
+            self.repo,
+            "c-smoke",
+            "quartus_synth",
+            self._software_image,
+            tool_resolver=lambda _name: "quartus_map",
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertIn("refuses symlink ancestor", report["reason"])
+        self.assertTrue(sentinel.is_file())
 
     def test_nonzero_quartus_result_fails_even_with_required_artifact(self):
         def failed_runner(command, cwd, timeout):
@@ -619,8 +679,8 @@ generated_ignored:
         )
         command = [
             sys.executable, "-c",
-            "import subprocess, sys, time; "
-            f"subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(30)",
+            "import subprocess, sys; "
+            f"subprocess.Popen([sys.executable, '-c', {child!r}]); sys.exit(0)",
         ]
         report = quartus_flow._run_command(command, self.repo, 0.1)
         self.assertFalse(report["ok"])
