@@ -3,7 +3,10 @@
 import hashlib
 import io
 import json
+import subprocess
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -80,7 +83,9 @@ generated_ignored:
             encoding="utf-8",
         )
 
-    def _software_image(self, *, selector, dry_run):
+    def _software_image(
+        self, *, selector, dry_run, toolchain_backend="native"
+    ):
         root = self.repo / "workdir" / "build" / "software_images" / selector
         artifacts = {
             memory + "_mif": (
@@ -116,6 +121,7 @@ generated_ignored:
             "dry_run": dry_run,
             "ok": True,
             "compiler": "fake-gcc",
+            "toolchain_backend": toolchain_backend,
             "reason": "planned" if dry_run else "built",
             "artifacts": artifacts,
         }
@@ -148,7 +154,27 @@ generated_ignored:
         self.assertEqual(report["status"], "planned")
         self.assertEqual(report["runner"], "self-hosted")
         self.assertEqual(report["written"], [])
+        self.assertEqual(report["software_toolchain"], "native")
+        self.assertEqual(report["software_image"]["toolchain_backend"], "native")
         self.assertFalse((self.repo / "workdir").exists())
+
+    def test_wsl_software_backend_is_explicitly_forwarded(self):
+        action = mock.Mock(side_effect=self._software_image)
+        report = quartus_flow.run(
+            self.repo,
+            "c-smoke",
+            "quartus_synth",
+            action,
+            dry_run=True,
+            software_toolchain="wsl",
+            tool_resolver=lambda _name: None,
+        )
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["software_toolchain"], "wsl")
+        self.assertEqual(report["software_image"]["toolchain_backend"], "wsl")
+        action.assert_called_once_with(
+            selector="c-smoke", dry_run=True, toolchain_backend="wsl"
+        )
 
     def test_full_compile_materializes_inputs_and_requires_all_outputs(self):
         expected_outputs = (
@@ -337,7 +363,59 @@ generated_ignored:
         )
         self.assertFalse(report["ok"])
         self.assertIn("runner:self-hosted", report["reason"])
-        action.assert_called_once_with(selector="c-smoke", dry_run=True)
+        action.assert_called_once_with(
+            selector="c-smoke", dry_run=True, toolchain_backend="native"
+        )
+
+    def test_software_build_failure_prevents_quartus_execution(self):
+        action = mock.Mock(side_effect=[
+            self._software_image(
+                selector="c-smoke", dry_run=True, toolchain_backend="wsl"
+            ),
+            {
+                "target": "software_image",
+                "selector": "c-smoke",
+                "dry_run": False,
+                "ok": False,
+                "compiler": "not-found",
+                "toolchain_backend": "wsl",
+                "reason": "complete WSL toolchain not found",
+                "artifacts": {},
+            },
+        ])
+        runner = mock.Mock()
+        report = quartus_flow.run(
+            self.repo,
+            "c-smoke",
+            "quartus_synth",
+            action,
+            software_toolchain="wsl",
+            tool_resolver=lambda _name: "quartus_map",
+            command_runner=runner,
+        )
+        self.assertFalse(report["ok"])
+        self.assertIn("software image build failed", report["reason"])
+        runner.assert_not_called()
+
+    def test_command_timeout_terminates_descendant_process_tree(self):
+        command = [
+            sys.executable,
+            "-c",
+            (
+                "import subprocess, sys, time; "
+                "subprocess.Popen([sys.executable, '-c', "
+                "'import time; time.sleep(30)']); time.sleep(30)"
+            ),
+        ]
+        started = time.monotonic()
+        report = quartus_flow._run_command(command, self.repo, 0.1)
+        elapsed = time.monotonic() - started
+
+        self.assertFalse(report["ok"])
+        self.assertIsNone(report["returncode"])
+        self.assertTrue(report["timed_out"])
+        self.assertIn("timed out after 0.1 seconds", report["output"])
+        self.assertLess(elapsed, 10)
 
 
 class QuartusBuilderCliTests(unittest.TestCase):
@@ -355,11 +433,16 @@ class QuartusBuilderCliTests(unittest.TestCase):
             frog_builder, "run_quartus_synth", return_value=planned
         ) as action, mock.patch("sys.stdout", new_callable=io.StringIO) as output:
             result = frog_builder.main([
-                "-quartus_synth", "-selector", "c-smoke", "-dry_run", "-json",
+                "-quartus_synth", "-selector", "c-smoke",
+                "-software_toolchain", "wsl", "-dry_run", "-json",
             ])
         self.assertEqual(result, 0)
         self.assertEqual(json.loads(output.getvalue())["status"], "planned")
-        action.assert_called_once_with(selector="c-smoke", dry_run=True)
+        action.assert_called_once_with(
+            selector="c-smoke",
+            dry_run=True,
+            software_toolchain="wsl",
+        )
 
     def test_direct_quartus_actions_share_manifest_default_selector(self):
         planned = {
@@ -379,7 +462,9 @@ class QuartusBuilderCliTests(unittest.TestCase):
             ])
         self.assertEqual(result, 0)
         action.assert_called_once_with(
-            selector=quartus_flow.DEFAULT_SELECTOR, dry_run=True
+            selector=quartus_flow.DEFAULT_SELECTOR,
+            dry_run=True,
+            software_toolchain="native",
         )
 
     def test_direct_quartus_actions_reject_bad_flags_without_running(self):

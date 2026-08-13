@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import signal
 import shutil
 import subprocess
 from pathlib import Path
@@ -378,6 +380,7 @@ def _software_summary(report: dict) -> dict:
         "ok": report.get("ok", False),
         "dry_run": report.get("dry_run", False),
         "compiler": report.get("compiler", "not-run"),
+        "toolchain_backend": report.get("toolchain_backend", "native"),
         "reason": report.get("reason") or report.get("error", ""),
         "artifacts": report.get("artifacts", {}),
     }
@@ -500,18 +503,79 @@ def _materialize(repo_root: Path, plan: dict, software_report: dict) -> dict:
     return payload
 
 
+def _terminate_process_tree(process: subprocess.Popen) -> str:
+    """Terminate a timed-out vendor process and descendants without a shell."""
+    termination_output = ""
+    if os.name == "nt":
+        try:
+            result = subprocess.run(
+                ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            termination_output = result.stdout or ""
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            termination_output = f"process-tree termination failed: {exc}"
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except OSError as exc:
+            termination_output = f"process-tree termination failed: {exc}"
+
+    if process.poll() is None:
+        process.kill()
+    try:
+        remaining_output, _ = process.communicate(timeout=30)
+    except subprocess.TimeoutExpired:
+        remaining_output = "process output pipe did not close after termination"
+    return "\n".join(
+        item for item in (termination_output.strip(), (remaining_output or "").strip())
+        if item
+    )
+
+
 def _run_command(command: List[str], cwd: Path, timeout: int) -> dict:
     try:
-        completed = subprocess.run(
+        popen_options = {
+            "cwd": cwd,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.STDOUT,
+            "text": True,
+        }
+        if os.name == "nt":
+            popen_options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        else:
+            popen_options["start_new_session"] = True
+        process = subprocess.Popen(
             command,
-            cwd=cwd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            timeout=timeout,
-            check=False,
+            **popen_options,
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+        output, _ = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        partial_output = exc.output or ""
+        if isinstance(partial_output, bytes):
+            partial_output = partial_output.decode(errors="replace")
+        termination_output = _terminate_process_tree(process)
+        output = "\n".join(
+            item for item in (
+                f"command timed out after {timeout} seconds",
+                partial_output.strip(),
+                termination_output,
+            ) if item
+        )
+        return {
+            "command": command,
+            "ok": False,
+            "returncode": None,
+            "timed_out": True,
+            "output": output,
+        }
+    except OSError as exc:
         return {
             "command": command,
             "ok": False,
@@ -520,9 +584,9 @@ def _run_command(command: List[str], cwd: Path, timeout: int) -> dict:
         }
     return {
         "command": command,
-        "ok": completed.returncode == 0,
-        "returncode": completed.returncode,
-        "output": completed.stdout,
+        "ok": process.returncode == 0,
+        "returncode": process.returncode,
+        "output": output,
     }
 
 
@@ -656,6 +720,7 @@ def _base_report(
             repo_root, plan["materialization_manifest"]
         ),
         "software_image": _software_summary(software_report),
+        "software_toolchain": software_report.get("toolchain_backend", "native"),
         "command": list(plan["command"]),
         "timeout_seconds": plan["timeout_seconds"],
         "artifacts": {
@@ -686,6 +751,7 @@ def run(
     flow: str,
     software_image_action: Callable[..., dict],
     dry_run: bool = False,
+    software_toolchain: str = "native",
     tool_resolver: Callable[[str], Optional[str]] = shutil.which,
     command_runner: Callable[[List[str], Path, int], dict] = _run_command,
 ) -> dict:
@@ -743,7 +809,11 @@ def run(
         }
 
     try:
-        planned_image = software_image_action(selector=selector, dry_run=True)
+        planned_image = software_image_action(
+            selector=selector,
+            dry_run=True,
+            toolchain_backend=software_toolchain,
+        )
     except (OSError, QuartusFlowError, json.JSONDecodeError) as exc:
         return {
             "schema": FLOW_SCHEMA,
@@ -795,7 +865,11 @@ def run(
         )
         return report
 
-    built_image = software_image_action(selector=selector, dry_run=False)
+    built_image = software_image_action(
+        selector=selector,
+        dry_run=False,
+        toolchain_backend=software_toolchain,
+    )
     report["software_image"] = _software_summary(built_image)
     if not built_image.get("ok"):
         report["reason"] = (
@@ -843,6 +917,8 @@ def run(
     report["status"] = "success" if report["ok"] else "failed"
     if not result.get("ok"):
         report["reason"] = (
+            f"{plan['tool']} timed out after {plan['timeout_seconds']} seconds"
+            if result.get("timed_out") else
             f"{plan['tool']} failed with return code {result.get('returncode')}"
         )
     elif report["missing_artifacts"]:

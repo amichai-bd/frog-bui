@@ -1387,7 +1387,11 @@ def run_rtl_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
     }
 
 
-def run_software_image(selector: str, dry_run: bool = False) -> dict:
+def run_software_image(
+    selector: str,
+    dry_run: bool = False,
+    toolchain_backend: str = "native",
+) -> dict:
     selected = SOFTWARE_IMAGE_SELECTORS.get(selector)
     if selected is None:
         return {
@@ -1428,6 +1432,7 @@ def run_software_image(selector: str, dry_run: bool = False) -> dict:
     build_report = {
         "ok": ok,
         "compiler": "not-run",
+        "toolchain_backend": toolchain_backend,
         "reason": (
             "dry-run validated selector, inputs, and artifact plan"
             if ok else "required software-image input validation failed"
@@ -1437,7 +1442,10 @@ def run_software_image(selector: str, dry_run: bool = False) -> dict:
     }
     if not dry_run:
         build_report = software_image.build(
-            REPO_ROOT, REPO_ROOT / selected["manifest"], output_dir
+            REPO_ROOT,
+            REPO_ROOT / selected["manifest"],
+            output_dir,
+            toolchain_backend=toolchain_backend,
         )
         if not ok:
             software_image.clear_declared_outputs(output_dir, selector)
@@ -1460,22 +1468,55 @@ def run_software_image(selector: str, dry_run: bool = False) -> dict:
         "written": build_report["written"],
         "commands": build_report["commands"],
         "compiler": build_report["compiler"],
+        "toolchain_backend": build_report.get(
+            "toolchain_backend", toolchain_backend
+        ),
         "reason": build_report["reason"],
     }
 
 
-def run_quartus_synth(selector: str, dry_run: bool = False) -> dict:
+def run_quartus_synth(
+    selector: str,
+    dry_run: bool = False,
+    software_toolchain: str = "native",
+) -> dict:
     return quartus_flow.run(
         REPO_ROOT, selector, "quartus_synth", run_software_image,
         dry_run=dry_run,
+        software_toolchain=software_toolchain,
     )
 
 
-def run_quartus_full_compile(selector: str, dry_run: bool = False) -> dict:
+def run_quartus_full_compile(
+    selector: str,
+    dry_run: bool = False,
+    software_toolchain: str = "native",
+) -> dict:
     return quartus_flow.run(
         REPO_ROOT, selector, "quartus_full_compile", run_software_image,
         dry_run=dry_run,
+        software_toolchain=software_toolchain,
     )
+
+
+def _software_image_action_parser(action: str) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog=f"frog-build {action}",
+        description="Build or validate one registered software image.",
+        allow_abbrev=False,
+    )
+    parser.add_argument("-selector", "--selector", default="c-smoke")
+    parser.add_argument(
+        "-software_toolchain", "--software-toolchain",
+        choices=software_image.TOOLCHAIN_BACKENDS,
+        default="native",
+        help="Run GCC/binutils natively or through the default WSL distribution.",
+    )
+    parser.add_argument(
+        "-dry_run", "--dry-run", action="store_true", dest="dry_run"
+    )
+    parser.add_argument("-json", "--json", action="store_true", dest="as_json")
+    return parser
 
 
 def _quartus_action_parser(action: str) -> argparse.ArgumentParser:
@@ -1487,6 +1528,12 @@ def _quartus_action_parser(action: str) -> argparse.ArgumentParser:
     parser.add_argument(
         "-selector", "--selector", default=quartus_flow.DEFAULT_SELECTOR,
         help="Registered software-image selector (default: fpga-demo).",
+    )
+    parser.add_argument(
+        "-software_toolchain", "--software-toolchain",
+        choices=software_image.TOOLCHAIN_BACKENDS,
+        default="native",
+        help="Build the selected software image natively or in WSL.",
     )
     parser.add_argument(
         "-dry_run", "--dry-run", action="store_true", dest="dry_run",
@@ -3842,6 +3889,11 @@ def _friendly_parser() -> argparse.ArgumentParser:
                         help="Run RTL lint/static checks (default) or DV checks.")
     parser.add_argument("-fpga", "--fpga", choices=tuple(FRIENDLY_FPGA_ACTIONS),
                         help="Select a builder-owned FPGA flow.")
+    parser.add_argument(
+        "-software_toolchain", "--software-toolchain",
+        choices=software_image.TOOLCHAIN_BACKENDS,
+        help="For FPGA flows, build the selected software image natively or in WSL.",
+    )
     parser.add_argument("-stats", "--stats", action="store_true",
                         help="Collect builder-owned project/CI statistics.")
     parser.add_argument("-dry_run", "--dry-run", action="store_true",
@@ -3868,6 +3920,8 @@ def _resolve_friendly_command(args: argparse.Namespace) -> List[str]:
         )
     if args.label and not args.regress:
         raise ValueError("-label requires -regress")
+    if args.software_toolchain and not args.fpga:
+        raise ValueError("-software_toolchain requires -fpga")
 
     if args.fpga:
         if not args.test:
@@ -3879,6 +3933,8 @@ def _resolve_friendly_command(args: argparse.Namespace) -> List[str]:
                 f"supported images: {supported}"
             )
         command = [FRIENDLY_FPGA_ACTIONS[args.fpga], "-selector", args.test]
+        if args.software_toolchain:
+            command.extend(("-software_toolchain", args.software_toolchain))
     elif args.regress:
         if args.label:
             manifest = _load_regression_manifest()
@@ -3966,6 +4022,7 @@ def _usage() -> str:
         "  -list_targets    list implemented and planned builder targets\n"
         "\n"
         "common flags: -tag <tag>, -json, -dry_run, -simulator, -label <test-label>\n"
+        "FPGA/software flag: -software_toolchain native|wsl\n"
         "\n"
         "friendly forms:\n"
         "  -ip frog_cpu -test <name>        run a named simulation/test action\n"
@@ -4127,11 +4184,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0 if report["ok"] else 1
 
     if action in ("-software_image", "--software-image"):
-        as_json = "-json" in rest or "--json" in rest
-        dry_run = "-dry_run" in rest or "--dry-run" in rest
-        selector = _value_after_flag(rest, "-selector", "--selector") or "c-smoke"
-        report = run_software_image(selector=selector, dry_run=dry_run)
-        if as_json:
+        try:
+            args = _software_image_action_parser(action).parse_args(rest)
+        except SystemExit as exc:
+            return int(exc.code)
+        report = run_software_image(
+            selector=args.selector,
+            dry_run=args.dry_run,
+            toolchain_backend=args.software_toolchain,
+        )
+        if args.as_json:
             print(json.dumps(report, indent=2))
         else:
             print(_render_software_image_text(report))
@@ -4157,7 +4219,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         except SystemExit as exc:
             return int(exc.code)
         report = run_quartus_synth(
-            selector=args.selector, dry_run=args.dry_run
+            selector=args.selector,
+            dry_run=args.dry_run,
+            software_toolchain=args.software_toolchain,
         )
         if args.as_json:
             print(json.dumps(report, indent=2))
@@ -4171,7 +4235,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         except SystemExit as exc:
             return int(exc.code)
         report = run_quartus_full_compile(
-            selector=args.selector, dry_run=args.dry_run
+            selector=args.selector,
+            dry_run=args.dry_run,
+            software_toolchain=args.software_toolchain,
         )
         if args.as_json:
             print(json.dumps(report, indent=2))

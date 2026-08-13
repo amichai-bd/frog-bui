@@ -66,6 +66,11 @@ Read before editing covered paths:
     needs `quartus_map`/`quartus_sh` on `runner:self-hosted`; missing tools fail
     actionably. MIF staging belongs to Issue #32, while reload compatibility and
     memory-node binding remain Issue #33 scope.
+12. On Windows, an Issue #32 synthesis/full-compile action may explicitly use
+    `-software_toolchain wsl` for the complete RISC-V GCC/binutils image build;
+    Quartus remains native. Require the successful generated-image manifest and
+    matching MIF hashes at the handoff. Never treat WSL failure, partial output,
+    or an existing image as a fallback PASS.
 
 ## Conflict Handling
 

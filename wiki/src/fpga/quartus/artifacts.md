@@ -43,6 +43,13 @@ manifest whose selector matches the request. Every staged MIF path and SHA-256
 must match that manifest. The generated QSF names all four MIFs as project
 inputs; the checked-in QSF remains unchanged.
 
+The software-image manifest also records whether GCC/binutils ran natively or
+through explicitly selected WSL. This provenance does not change the consumer
+contract: the builder still requires `status: success`, repository-contained
+paths, and matching hashes before copying any MIF. Quartus itself remains a
+native host process. Failure in either side of this split-host boundary fails
+the action and cannot be converted to success by existing files.
+
 Issue #32 establishes reproducible selection and materialization. Issue #33
 owns the memory-node binding, base-SOF compatibility, and reload optimization
 contract. Therefore MIF presence in an Issue #32 project is not by itself a

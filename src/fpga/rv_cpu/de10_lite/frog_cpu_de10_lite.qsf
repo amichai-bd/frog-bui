@@ -11,6 +11,7 @@ set_global_assignment -name SDC_FILE frog_cpu_de10_lite.sdc
 set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
 set_global_assignment -name ENABLE_OCT_DONE OFF
 set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 256
+set_global_assignment -name VERILOG_CONSTANT_LOOP_LIMIT 20000
 
 # Board wrapper and clock/reset sources
 set_global_assignment -name SYSTEMVERILOG_FILE frog_clock_divider.sv

@@ -136,7 +136,9 @@ host sequence. Each beat is decoded independently at region boundaries.
 ## Package dependencies and DV hooks
 
 `uart_ctrl_pkg` owns every UART enum, packet constant, record, legality helper,
-and CRC function. `rv_uart_debug_ctrl` additionally consumes `rv_pkg` debug
+and CRC function. Opcode-class and byte-enable legality helpers preserve their
+exact enumerated sets using equality logic accepted by the builder-owned
+Quartus synthesis flow. `rv_uart_debug_ctrl` additionally consumes `rv_pkg` debug
 memory records. Run `python tools/build/frog_builder.py -uart_debug_smoke` for
 the executable packet monitor/checker test or add `-dry_run` for hosted-safe
 contract validation.

@@ -82,6 +82,18 @@ class FriendlyBuilderCliTests(unittest.TestCase):
                     [action, "-selector", image],
                 )
 
+    def test_friendly_fpga_forwards_explicit_wsl_software_toolchain(self):
+        self.assertEqual(
+            self._resolve(
+                "-ip", "frog_cpu", "-fpga", "full", "-test", "fpga-demo",
+                "-software_toolchain", "wsl",
+            ),
+            [
+                "-quartus_full_compile", "-selector", "fpga-demo",
+                "-software_toolchain", "wsl",
+            ],
+        )
+
     def test_dry_run_prints_command_without_executing_action(self):
         with mock.patch.object(frog_builder, "run_mmio_smoke") as action, \
              mock.patch("sys.stdout", new_callable=io.StringIO) as output:
@@ -139,6 +151,8 @@ class FriendlyBuilderCliTests(unittest.TestCase):
             (["-ip", "frog_cpu", "-stats", "-lint"], "select exactly one"),
             (["-ip", "frog_cpu", "-stats", "-label", "x"],
              "-label requires -regress"),
+            (["-ip", "frog_cpu", "-stats", "-software_toolchain", "wsl"],
+             "-software_toolchain requires -fpga"),
         ]
         for arguments, marker in cases:
             with self.subTest(arguments=arguments), \

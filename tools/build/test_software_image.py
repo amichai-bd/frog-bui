@@ -31,6 +31,90 @@ class SoftwareImageTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertIn("not found on PATH", result["reason"])
 
+    def test_wsl_toolchain_discovery_requires_complete_gcc_and_binutils(self):
+        launcher = "C:\\Windows\\System32\\wsl.exe"
+
+        def fake_run(command, cwd, timeout=120):
+            if command[2:4] == ["wslpath", "-a"]:
+                return {
+                    "command": command, "ok": True, "returncode": 0,
+                    "output": "/mnt/c/repo\n",
+                }
+            executable = command[-1].split()[-1]
+            return {
+                "command": command, "ok": True, "returncode": 0,
+                "output": f"/usr/bin/{executable}\n",
+            }
+
+        with mock.patch.object(
+            software_image.shutil,
+            "which",
+            side_effect=lambda name: launcher if name == "wsl.exe" else None,
+        ), mock.patch.object(software_image, "run", side_effect=fake_run):
+            tools = software_image.find_toolchain("wsl", Path("C:/repo"))
+
+        self.assertIsNotNone(tools)
+        self.assertEqual(tools["backend"], "wsl")
+        self.assertEqual(tools["gcc"], "/usr/bin/riscv64-unknown-elf-gcc")
+        self.assertEqual(tools["objcopy"], "/usr/bin/riscv64-unknown-elf-objcopy")
+        self.assertEqual(tools["wsl_root"], "/mnt/c/repo")
+
+    def test_wsl_command_translates_repo_paths_and_keeps_native_outputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            cwd = root / "workdir" / "objects"
+            command = [
+                "/usr/bin/riscv64-unknown-elf-gcc",
+                f"-I{root / 'src' / 'sw' / 'include'}",
+                f"-Wl,-Map={root / 'workdir' / 'image.map'}",
+                str(root / "src" / "sw" / "main.c"),
+            ]
+            toolchain = {
+                "backend": "wsl",
+                "launcher": "C:\\Windows\\System32\\wsl.exe",
+                "wsl_root": "/mnt/c/repo",
+            }
+            successful = {
+                "command": [], "ok": True, "returncode": 0, "output": "",
+            }
+            with mock.patch.object(
+                software_image, "run", return_value=successful
+            ) as runner:
+                software_image._run_toolchain_command(
+                    command, cwd, root, toolchain
+                )
+
+        runner.assert_called_once_with(
+            [
+                "C:\\Windows\\System32\\wsl.exe",
+                "--cd", "/mnt/c/repo/workdir/objects",
+                "--exec", "/usr/bin/riscv64-unknown-elf-gcc",
+                "-I/mnt/c/repo/src/sw/include",
+                "-Wl,-Map=/mnt/c/repo/workdir/image.map",
+                "/mnt/c/repo/src/sw/main.c",
+            ],
+            root,
+            timeout=120,
+        )
+
+    def test_missing_wsl_toolchain_is_actionable(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest = root / "source.json"
+            (root / "frog.ld").write_text("linker", encoding="utf-8")
+            (root / "memory.yaml").write_text("regions: []", encoding="utf-8")
+            manifest.write_text(json.dumps({
+                "selector": "c-smoke", "sources": [],
+                "linker_script": "frog.ld", "memory_map": "memory.yaml",
+            }), encoding="utf-8")
+            with mock.patch.object(software_image, "find_toolchain", return_value=None):
+                result = software_image.build(
+                    root, manifest, root / "workdir", toolchain_backend="wsl"
+                )
+        self.assertFalse(result["ok"])
+        self.assertIn("default WSL distribution", result["reason"])
+        self.assertEqual(result["toolchain_backend"], "wsl")
+
     def test_nm_failure_uses_objdump_fallback_and_keeps_outputs(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

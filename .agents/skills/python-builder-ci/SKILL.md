@@ -88,6 +88,15 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     evidence even when Quartus returns zero and all expected files exist.
     Hosted CI validates focused tests, config, and both direct dry-run contracts;
     it must not relabel a planned flow as executed.
+20. Keep the software-image backend explicit: native is the default and
+    `-software_toolchain wsl` selects the default WSL distribution on Windows.
+    Translate repository-local paths only, record backend provenance, and
+    require a complete GCC/binutils build plus the existing generated-manifest
+    and MIF hash checks before native Quartus starts. Do not add prebuilt or
+    partial-output fallback behavior to Issue #32 flows.
+21. Enforce vendor timeouts on the complete spawned process tree. A timed-out
+    simulator or Quartus child must not survive to create late artifacts after
+    the builder has returned failure.
 
 ## CI Expectations
 

@@ -88,6 +88,12 @@ Rules that follow from this matrix:
   hosted machine, but their result remains `planned`. Only a real self-hosted
   report with the required vendor outputs may claim synthesis or full-compile
   success.
+- A Windows self-hosted Quartus runner may explicitly select
+  `-software_toolchain wsl`. Only the RISC-V GCC/binutils image build crosses
+  into the default WSL distribution; native Windows Quartus consumes the
+  generated MIFs after the builder verifies the successful manifest and hashes.
+  Missing tools, a failed WSL build, missing/hash-mismatched artifacts, or
+  Quartus/report/timing failures remain hard failures.
 
 Hosted CI validates `cfg/ci/dv_regressions.json` through bootstrap config QA
 and dry-runs both expanded levels on every PR.

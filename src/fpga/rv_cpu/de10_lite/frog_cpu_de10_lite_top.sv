@@ -3,8 +3,7 @@
 // reset release for the 50 MHz system and 25 MHz VGA domains.
 
 module frog_cpu_de10_lite_top
-    import rv_pkg::*;
-    import uart_ctrl_pkg::*;
+    import rv_pkg::*, uart_ctrl_pkg::*;
 #(
     parameter int UART_CLKS_PER_BIT = 434
 ) (

@@ -12,18 +12,9 @@ from typing import Optional
 
 
 TOOL_PREFIXES = ("riscv64-unknown-elf-", "riscv32-unknown-elf-")
-
-
-def find_toolchain() -> Optional[dict[str, str]]:
-    """Return one complete bare-metal GCC toolchain from PATH."""
-    for prefix in TOOL_PREFIXES:
-        tools = {
-            name: shutil.which(prefix + name)
-            for name in ("gcc", "objcopy", "objdump", "size", "nm")
-        }
-        if all(tools[name] for name in ("gcc", "objcopy", "objdump", "size")):
-            return {"prefix": prefix, **tools}
-    return None
+TOOLCHAIN_BACKENDS = ("native", "wsl")
+_REQUIRED_TOOLS = ("gcc", "objcopy", "objdump", "size")
+_DISCOVERED_TOOLS = (*_REQUIRED_TOOLS, "nm")
 
 
 def run(command: list[str], cwd: Path, timeout: int = 120) -> dict:
@@ -42,6 +33,97 @@ def run(command: list[str], cwd: Path, timeout: int = 120) -> dict:
                 "output": str(exc)}
     return {"command": command, "ok": completed.returncode == 0,
             "returncode": completed.returncode, "output": completed.stdout}
+
+
+def find_toolchain(
+    backend: str = "native", repo_root: Optional[Path] = None
+) -> Optional[dict[str, str]]:
+    """Return one complete native or default-distribution WSL toolchain."""
+    if backend not in TOOLCHAIN_BACKENDS:
+        raise ValueError(
+            f"unsupported software toolchain backend '{backend}'; supported: "
+            + ", ".join(TOOLCHAIN_BACKENDS)
+        )
+    if backend == "native":
+        for prefix in TOOL_PREFIXES:
+            tools = {
+                name: shutil.which(prefix + name)
+                for name in _DISCOVERED_TOOLS
+            }
+            if all(tools[name] for name in _REQUIRED_TOOLS):
+                return {"backend": "native", "prefix": prefix, **tools}
+        return None
+
+    launcher = shutil.which("wsl.exe") or shutil.which("wsl")
+    if launcher is None:
+        return None
+    cwd = (repo_root or Path.cwd()).resolve()
+    root_result = run(
+        [launcher, "--exec", "wslpath", "-a", str(cwd)], cwd
+    )
+    wsl_root = root_result.get("output", "").strip()
+    if not root_result.get("ok") or not wsl_root.startswith("/"):
+        return None
+
+    for prefix in TOOL_PREFIXES:
+        tools = {}
+        for name in _DISCOVERED_TOOLS:
+            executable = prefix + name
+            result = run(
+                [
+                    launcher,
+                    "--exec",
+                    "sh",
+                    "-lc",
+                    f"command -v {executable}",
+                ],
+                cwd,
+            )
+            value = result.get("output", "").strip().splitlines()
+            tools[name] = value[-1] if result.get("ok") and value else None
+        if all(tools[name] for name in _REQUIRED_TOOLS):
+            return {
+                "backend": "wsl",
+                "launcher": launcher,
+                "wsl_root": wsl_root.rstrip("/"),
+                "prefix": prefix,
+                **tools,
+            }
+    return None
+
+
+def _wslize_argument(argument: str, repo_root: Path, wsl_root: str) -> str:
+    """Translate an embedded repository-local Windows path for a WSL command."""
+    native_root = str(repo_root.resolve())
+    index = argument.lower().find(native_root.lower())
+    if index < 0:
+        return argument
+    suffix = argument[index + len(native_root):].replace("\\", "/")
+    return argument[:index] + wsl_root + suffix
+
+
+def _run_toolchain_command(
+    command: list[str],
+    cwd: Path,
+    repo_root: Path,
+    toolchain: dict[str, str],
+    timeout: int = 120,
+) -> dict:
+    if toolchain.get("backend", "native") != "wsl":
+        return run(command, cwd, timeout=timeout)
+    wsl_root = toolchain["wsl_root"]
+    wsl_cwd = _wslize_argument(str(cwd.resolve()), repo_root, wsl_root)
+    wsl_command = [
+        toolchain["launcher"],
+        "--cd",
+        wsl_cwd,
+        "--exec",
+        *[
+            _wslize_argument(str(argument), repo_root, wsl_root)
+            for argument in command
+        ],
+    ]
+    return run(wsl_command, repo_root, timeout=timeout)
 
 
 def binary_to_mif(data: bytes, depth_words: int) -> str:
@@ -134,8 +216,17 @@ def clear_declared_outputs(output_dir: Path, selector: str) -> None:
         path.unlink(missing_ok=True)
 
 
-def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
+def build(
+    repo_root: Path,
+    manifest_path: Path,
+    output_dir: Path,
+    toolchain_backend: str = "native",
+) -> dict:
     """Build one checked-in selector manifest into the declared artifact set."""
+    if toolchain_backend not in TOOLCHAIN_BACKENDS:
+        raise ValueError(
+            f"unsupported software toolchain backend '{toolchain_backend}'"
+        )
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     selector = manifest["selector"]
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -147,19 +238,30 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         return {
             "ok": False,
             "compiler": "not-run",
+            "toolchain_backend": toolchain_backend,
             "reason": "missing required software-image input: " + ", ".join(missing_inputs),
             "commands": [],
             "written": [],
         }
-    toolchain = find_toolchain()
+    toolchain = find_toolchain(toolchain_backend, repo_root)
     if toolchain is None:
+        reason = (
+            "RISC-V bare-metal GCC toolchain not found on PATH; install "
+            "riscv64-unknown-elf or riscv32-unknown-elf tools"
+            if toolchain_backend == "native"
+            else "complete RISC-V bare-metal GCC toolchain not found in the "
+            "default WSL distribution; verify wsl.exe and the "
+            "riscv64-unknown-elf or riscv32-unknown-elf GCC/binutils tools"
+        )
         return {
             "ok": False,
             "compiler": "not-found",
-            "reason": "RISC-V bare-metal GCC toolchain not found on PATH; install riscv64-unknown-elf or riscv32-unknown-elf tools",
+            "toolchain_backend": toolchain_backend,
+            "reason": reason,
             "commands": [],
             "written": [],
         }
+    compiler = toolchain["prefix"] + "gcc"
 
     # Discovery failures are not rebuild attempts: preserve a previously
     # generated image so a second host can hash-verify and simulate it. Once a
@@ -182,9 +284,12 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         objects.append(object_name)
         command = [toolchain["gcc"], *compile_flags, "-c", str(repo_root / source),
                    "-o", object_name]
-        commands.append(run(command, scratch_dir))
+        commands.append(
+            _run_toolchain_command(command, scratch_dir, repo_root, toolchain)
+        )
         if not commands[-1]["ok"]:
-            return {"ok": False, "compiler": toolchain["prefix"] + "gcc",
+            return {"ok": False, "compiler": compiler,
+                    "toolchain_backend": toolchain_backend,
                     "reason": f"compile failed for {source}", "commands": commands,
                     "written": []}
 
@@ -195,9 +300,12 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         f"-T{repo_root / manifest['linker_script']}",
     ]
     gcc_command = [toolchain["gcc"], *link_flags, "-o", str(paths["elf"]), *objects]
-    commands.append(run(gcc_command, scratch_dir))
+    commands.append(
+        _run_toolchain_command(gcc_command, scratch_dir, repo_root, toolchain)
+    )
     if not commands[-1]["ok"]:
-        return {"ok": False, "compiler": toolchain["prefix"] + "gcc",
+        return {"ok": False, "compiler": compiler,
+                "toolchain_backend": toolchain_backend,
                 "reason": "compile/link failed", "commands": commands, "written": []}
 
     command_specs = [
@@ -212,31 +320,43 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         ([toolchain["objdump"], "-f", "-h", str(paths["elf"])], None),
     ]
     for command, output_path in command_specs:
-        result = run(command, repo_root)
+        result = _run_toolchain_command(command, repo_root, repo_root, toolchain)
         commands.append(result)
         if output_path is not None:
             _write_command_output(result, output_path)
         if not result["ok"]:
-            return {"ok": False, "compiler": toolchain["prefix"] + "gcc",
+            return {"ok": False, "compiler": compiler,
+                    "toolchain_backend": toolchain_backend,
                     "reason": "required artifact command failed", "commands": commands,
                     "written": []}
     metadata_result = commands[-1]
     try:
         entry_address, sections = _parse_objdump_metadata(metadata_result["output"])
     except ValueError as exc:
-        return {"ok": False, "compiler": toolchain["prefix"] + "gcc",
+        return {"ok": False, "compiler": compiler,
+                "toolchain_backend": toolchain_backend,
                 "reason": str(exc), "commands": commands, "written": []}
 
     symbol_note = "symbols extracted with nm"
     if toolchain.get("nm"):
-        symbol_result = run([toolchain["nm"], "-n", str(paths["elf"])], repo_root)
+        symbol_result = _run_toolchain_command(
+            [toolchain["nm"], "-n", str(paths["elf"])],
+            repo_root,
+            repo_root,
+            toolchain,
+        )
     else:
         symbol_result = {"ok": False, "output": "nm is unavailable", "command": []}
     commands.append(symbol_result)
     if symbol_result["ok"]:
         paths["symbols"].write_text(symbol_result["output"], encoding="utf-8")
     else:
-        fallback = run([toolchain["objdump"], "-t", str(paths["elf"])], repo_root)
+        fallback = _run_toolchain_command(
+            [toolchain["objdump"], "-t", str(paths["elf"])],
+            repo_root,
+            repo_root,
+            toolchain,
+        )
         commands.append(fallback)
         if not fallback["ok"]:
             symbol_note = "nm failed or was blocked; objdump -t fallback also failed"
@@ -271,7 +391,9 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
     generated = {name: {"path": path.relative_to(repo_root).as_posix(),
                         "bytes": path.stat().st_size, "sha256": _sha256(path)}
                  for name, path in paths.items() if name != "manifest" and path.exists()}
-    version_result = run([toolchain["gcc"], "--version"], repo_root)
+    version_result = _run_toolchain_command(
+        [toolchain["gcc"], "--version"], repo_root, repo_root, toolchain
+    )
     commands.append(version_result)
     compiler_version = version_result["output"].splitlines()[0] if version_result["ok"] else "unavailable"
     source_inputs = [
@@ -296,7 +418,8 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         "entry": manifest["entry"],
         "entry_address": entry_address,
         "toolchain": {
-            "compiler": toolchain["prefix"] + "gcc",
+            "backend": toolchain_backend,
+            "compiler": compiler,
             "version": compiler_version,
             "compile_flags": compile_flags,
             "link_flags": link_flags,
@@ -316,6 +439,7 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         "artifacts": generated,
     }
     paths["manifest"].write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return {"ok": True, "compiler": payload["toolchain"]["compiler"], "reason": "software image built",
+    return {"ok": True, "compiler": payload["toolchain"]["compiler"],
+            "toolchain_backend": toolchain_backend, "reason": "software image built",
             "commands": commands,
             "written": [path.relative_to(repo_root).as_posix() for path in paths.values()]}

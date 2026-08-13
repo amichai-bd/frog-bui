@@ -19,9 +19,20 @@ Use this page when connecting target software to the hardware contract. Focus on
 | Reproducibility | Sources compile to stable named objects before linking. The manifest records input/output hashes, toolchain/flags, ISA/ABI, entry address, region/section layout, memory outputs, diagnostics, and success status. Generated artifacts are ignored output. |
 | Failure policy | A rebuild removes prior declared outputs before validation/build; missing inputs, unresolved symbols, region overflow, or required conversion failure returns nonzero and cannot leave a stale success manifest. |
 
-`-dry_run` is hosted-safe and validates the plan without a toolchain. A real
-build requires a complete `riscv64-unknown-elf-*` or
-`riscv32-unknown-elf-*` bare-metal GCC toolchain on `PATH`.
+`-dry_run` is hosted-safe and validates the plan without a toolchain. The
+default real build requires a complete `riscv64-unknown-elf-*` or
+`riscv32-unknown-elf-*` bare-metal GCC toolchain on the native host `PATH`.
+On Windows, `-software_toolchain wsl` explicitly selects the default WSL
+distribution instead. That distribution must contain the complete GCC,
+`objcopy`, `objdump`, and `size` set; `nm` retains the documented fallback.
+The builder translates only repository-local paths through `wslpath`, runs the
+tools in WSL, and leaves the generated artifacts in the normal Windows
+`workdir/` tree.
+
+The generated manifest records `toolchain.backend` as `native` or `wsl`.
+Consumers apply the same selector, path-containment, and SHA-256 checks in both
+cases; selecting WSL does not permit a prebuilt fallback or relax any required
+artifact check.
 
 `memory_outputs` uses the stable keys `imem`, `dmem`, `vga_text`, and
 `vga_font`. A consumer must use the corresponding base and size from

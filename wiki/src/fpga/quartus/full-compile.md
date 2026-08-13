@@ -6,6 +6,7 @@ automation commands are:
 ```text
 python tools/build/frog_builder.py -quartus_full_compile -selector c-smoke
 python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo
+python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -software_toolchain wsl
 ```
 
 The equivalent friendly forms are:
@@ -19,7 +20,11 @@ frog-build -ip frog_cpu -fpga full -test fpga-demo
 
 Full compile uses the same checked-in-input validation, selected software-image
 build, hash checks, and generated project materialization as synthesis. It then
-runs:
+runs native Quartus:
+
+On Windows, the optional `-software_toolchain wsl` changes only the preceding
+software-image build. The manifest/hash handoff must complete successfully
+before the builder invokes:
 
 ```text
 quartus_sh --flow compile frog_cpu_de10_lite
@@ -55,11 +60,16 @@ therefore cannot leave an older PASS report or SOF at the stable paths.
 ## Dry Run, Failure, And Runner Policy
 
 `-dry_run` is write-free and does not require Quartus or the RISC-V compiler. It
-reports the exact planned command, project directory, selected image, required
-reports, and SOF path. A real action fails actionably when `quartus_sh` is
-missing and directs the user to a licensed `runner:self-hosted` host.
+reports the exact planned command, project directory, selected image, selected
+software-toolchain backend, required reports, and SOF path. A real action fails
+actionably when native `quartus_sh` or the selected native/WSL software
+toolchain is missing and directs the user to a licensed `runner:self-hosted`
+host.
 
 Full compile is manual and hardware-licensed-only. Hosted CI validates the
 Python tests, board/config contracts, and dry-run path; it does not execute the
 licensed flow. Programming remains Issue #34 scope, and MIF reload/compatibility
 remains Issue #33 scope.
+
+The two-hour full-compile timeout terminates the vendor process tree. A timed-out
+process is a failure and cannot later populate the stable output root.
