@@ -74,16 +74,14 @@ Q102H cycle. Issue #14 decodes loads into `MEM_CMD_READ`, so the hazard is live.
 
 ## Forwarding And Bypass Ownership
 
-Because operands are read in Q101H and written back in Q104H, a producer one,
-two, or three instructions ahead of its consumer is not yet visible in the
-register file. Coverage is split by distance:
+Source addresses are captured at the Q101H/Q102H boundary; operands are read
+during Q102H and written back in Q104H. Coverage is split by distance:
 
 | Producer Distance | Producer Location When Consumer Is In Q102H | Owning Module |
 | --- | --- | --- |
 | 1 | Q103H | `rv_exe` forwards `wb_data_Q103H`. |
-| 2 | Q104H | `rv_exe` forwards `wb_data_Q104H`. |
-| 3 | Already retired, write not yet landed | `rv_regfile` bypasses the Q104H write into the Q101H read. |
-| 4 or more | Written to the register file | Plain register read. |
+| 2 | Q104H | `rv_exe` forwards `wb_data_Q104H`; `rv_regfile` also provides a coherent same-cycle write-to-read bypass. |
+| 3 or more | Written to the register file | Plain register read. |
 
 Control supplies the comparison inputs through `t_exe_ctrl`
 (`rs1_Q102H`, `rs2_Q102H`, `rd_Q103H`, `rd_Q104H`, `reg_write_en_Q103H`,

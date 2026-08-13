@@ -214,6 +214,24 @@ generated_ignored:
         self.assertNotIn(".address_reg_a", source)
         self.assertNotIn('.outdata_reg_a                        ("CLOCK0")', source)
 
+    def test_cpu_fetch_and_operand_read_have_separate_timing_budgets(self):
+        rtl = Path(__file__).resolve().parents[2] / "src" / "rtl" / "rv_cpu"
+        decode = (rtl / "rv_dec.sv").read_text(encoding="utf-8")
+        regfile = (rtl / "rv_regfile.sv").read_text(encoding="utf-8")
+
+        self.assertIn(
+            "`DFF_RST_EN(rs1_addr_Q102H, ctrl.rs1, clk, ready_Q101H", decode
+        )
+        self.assertIn(
+            "`DFF_RST_EN(rs2_addr_Q102H, ctrl.rs2, clk, ready_Q101H", decode
+        )
+        self.assertNotIn("`DFF_RST_EN(rs1_data_Q102H", decode)
+        self.assertNotIn("`DFF_RST_EN(rs2_data_Q102H", decode)
+        self.assertIn("input  logic [RV_REG_IDX_W-1:0] rs1_addr_Q102H", regfile)
+        self.assertIn("output logic [RV_XLEN-1:0]      rs1_data_Q102H", regfile)
+        self.assertNotIn("rs1_addr_Q101H", regfile)
+        self.assertNotIn("rs1_data_Q101H", regfile)
+
     def test_dry_run_is_write_free_and_does_not_require_quartus(self):
         report = quartus_flow.run(
             self.repo,

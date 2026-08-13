@@ -32,8 +32,8 @@ aligned with the MAS files and implementation.
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | `rv_if` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_if_ctrl`, branch target, IMEM request/result, PC/instruction payloads. | none | Fetch PC, branch redirect consumption, and instruction observation; combinational IMEM read is architectural. |
-| `rv_dec` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_dec_ctrl`, `ready_Q101H`, `t_wb2rf_req`, PC/instruction input, operands/immediate output. | #15 | Register-file read and immediate construction. |
-| `rv_regfile` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | Two read addresses, `t_wb2rf_req`, and two read data outputs. | none | Register storage, x0 suppression, and Q104H-to-Q101H write-to-read bypass. |
+| `rv_dec` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_dec_ctrl`, `ready_Q101H`, `t_wb2rf_req`, PC/instruction input, Q102H operands/immediate output. | #15 | Source-address staging, register-file read, and immediate construction. |
+| `rv_regfile` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | Two Q102H read addresses, `t_wb2rf_req`, and two Q102H read data outputs. | none | Register storage, x0 suppression, and Q104H-to-Q102H write-to-read bypass. |
 | `rv_exe` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_exe_ctrl`, operand payloads, Q103H/Q104H forwarding data, CSR response, branch/ALU/store outputs. | #15 | Operand forwarding, ALU, branch decision, CSR write data, and execute result. |
 | `rv_ma` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #14 | implemented | `t_ma_ctrl`, memory request record, pre-writeback data, Q103H-to-Q104H staging. | #15 | Memory-access request construction and pre-writeback data. |
 | `rv_wb` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #13/#14 | implemented | `t_wb_ctrl`, final writeback request, `t_retire` including memory-effect fields, retire valid. | #15 | Writeback selection, x0 suppression, and committed retire record. |

@@ -82,9 +82,13 @@ contract:
 
 Instruction memory presents the Q100H fetch result within the same architectural
 cycle as Q101H. Portable simulation models that read combinationally. The MAX 10
-board realization registers the M9K output on the falling edge, retaining a
-half-cycle before rising-edge decode without adding a pipeline stage. A redirect
-resolved in Q102H therefore still flushes exactly one younger wrong-path
+board realization captures the M9K address on the falling edge and exposes its
+unregistered output before the rising-edge Q101H/Q102H boundary, retaining the
+architectural fetch stages without adding a pipeline stage. Only instruction
+classification, immediate construction, and source-address capture use that
+half-cycle; the captured source addresses drive the asynchronous register-file
+read throughout the full Q102H execute cycle. A redirect resolved in Q102H
+therefore still flushes exactly one younger wrong-path
 instruction. Moving fetch across a rising edge would require reworking that
 architectural timing contract.
 
@@ -96,9 +100,10 @@ redirect, debug hold, and retire qualification. Datapath modules own values and
 transformations.
 
 Read-after-write correctness is split by producer distance. `rv_exe` forwards
-the selected Q103H and Q104H writeback values, while `rv_regfile` bypasses the
-same-cycle Q104H write into Q101H reads. A Q103H load dependency holds and
-replays the Q102H consumer; `rv_exe` preserves already resolved operand
+the selected Q103H and Q104H writeback values. `rv_dec` captures source
+addresses at the Q101H/Q102H boundary, and `rv_regfile` reads them during Q102H
+with a same-cycle Q104H write bypass. A Q103H load dependency holds and replays
+the Q102H consumer; `rv_exe` preserves already resolved operand
 fallbacks so an unrelated older producer cannot age out during that stall.
 
 Debug halt stops new fetch, drains an in-flight memory operation, and then

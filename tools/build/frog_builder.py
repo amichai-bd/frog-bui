@@ -556,7 +556,7 @@ RTL_STATIC_REQUIREMENTS = {
         "DFF_MEM_RST",
         "FROG_ASSERT",
         "regfile_x0_zero",
-        "bypass_rs1_Q101H",
+        "bypass_rs1_Q102H",
     ],
     "src/rtl/rv_cpu/rv_ctrl.sv": [
         "module rv_ctrl",
