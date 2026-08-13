@@ -24,10 +24,12 @@ default real build requires a complete `riscv64-unknown-elf-*` or
 `riscv32-unknown-elf-*` bare-metal GCC toolchain on the native host `PATH`.
 On Windows, `-software_toolchain wsl` explicitly selects the default WSL
 distribution instead. That distribution must contain the complete GCC,
-`objcopy`, `objdump`, and `size` set; `nm` retains the documented fallback.
-The builder translates only repository-local paths through `wslpath`, runs the
-tools in WSL, and leaves the generated artifacts in the normal Windows
-`workdir/` tree.
+`objcopy`, `objdump`, and `size` set; `nm` retains the documented fallback, and
+`setsid`, GNU `timeout`, and external `kill` are required for verified
+process-group containment. The builder translates only repository-local paths
+through `wslpath`, runs the
+tools in WSL, kills and verifies the command group after every direct-tool exit,
+and leaves generated artifacts in the normal Windows `workdir/` tree.
 
 The generated manifest records `toolchain.backend` as `native` or `wsl`.
 Consumers apply the same selector, path-containment, and SHA-256 checks in both

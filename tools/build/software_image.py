@@ -58,6 +58,31 @@ def find_toolchain(
     if not setsid_result.get("ok") or not setsid_lines:
         return None
     setsid = setsid_lines[-1]
+    timeout_result = run(
+        [launcher, "--exec", "sh", "-lc", "command -v timeout"], cwd
+    )
+    timeout_lines = timeout_result.get("output", "").strip().splitlines()
+    if not timeout_result.get("ok") or not timeout_lines:
+        return None
+    timeout_tool = timeout_lines[-1]
+    kill_result = run(
+        [
+            launcher,
+            "--exec",
+            "sh",
+            "-lc",
+            'IFS=:; for directory in $PATH; do '
+            'test -n "$directory" || directory=.; '
+            'if test -x "$directory/kill"; then '
+            'printf "%s\n" "$directory/kill"; exit 0; fi; '
+            'done; exit 1',
+        ],
+        cwd,
+    )
+    kill_lines = kill_result.get("output", "").strip().splitlines()
+    if not kill_result.get("ok") or not kill_lines:
+        return None
+    kill_tool = kill_lines[-1]
 
     for prefix in TOOL_PREFIXES:
         tools = {}
@@ -80,6 +105,8 @@ def find_toolchain(
                 "backend": "wsl",
                 "launcher": launcher,
                 "setsid": setsid,
+                "timeout": timeout_tool,
+                "kill": kill_tool,
                 "wsl_root": wsl_root.rstrip("/"),
                 "prefix": prefix,
                 **tools,
@@ -108,40 +135,120 @@ def _run_toolchain_command(
         return run(command, cwd, timeout=timeout)
     wsl_root = toolchain["wsl_root"]
     wsl_cwd = _wslize_argument(str(cwd.resolve()), repo_root, wsl_root)
-    # GNU timeout is the Linux-side watchdog. It owns a new session/process
-    # group, applies the same deadline as the Windows launcher, and sends KILL
-    # to that whole group if the tool or any descendant outlives the deadline.
-    # The native wsl.exe launcher is independently contained in a Windows Job
-    # Object by process_runner, so neither side depends on a second WSL command
-    # during timeout cleanup.
+    # The worker enters its own Linux session, writes that stable process-
+    # group id before exec, and runs GNU timeout in foreground mode. The outer
+    # shell always kills and verifies the complete group after the direct tool
+    # returns, including the parent-exits-first/background-child case.
     linux_timeout = f"{timeout}s"
+    watchdog_script = r"""
+duration=$1
+timeout_tool=$2
+setsid_tool=$3
+kill_tool=$4
+shift 4
+pgid_file="${TMPDIR:-/tmp}/frog-wsl-pgid-$$"
+worker_pgid=
+
+cleanup_file() {
+    rm -f "$pgid_file"
+}
+
+cleanup_group() {
+    if test -z "$worker_pgid"; then
+        return 1
+    fi
+    "$kill_tool" -KILL -- "-$worker_pgid" 2>/dev/null || :
+    attempts=0
+    while "$kill_tool" -0 -- "-$worker_pgid" 2>/dev/null; do
+        attempts=$((attempts + 1))
+        if test "$attempts" -ge 100; then
+            return 1
+        fi
+        sleep 0.01
+    done
+    return 0
+}
+
+abort_cleanup() {
+    cleanup_group || :
+    cleanup_file
+    exit 125
+}
+trap abort_cleanup HUP INT TERM
+
+"$setsid_tool" --fork --wait sh -c '
+pgid_file=$1
+duration=$2
+timeout_tool=$3
+shift 3
+printf "%s\n" "$$" > "$pgid_file" || exit 125
+exec "$timeout_tool" --foreground --signal=KILL --kill-after=1s "$duration" "$@"
+' frog-wsl-command "$pgid_file" "$duration" "$timeout_tool" "$@" &
+supervisor=$!
+
+while ! test -s "$pgid_file"; do
+    if ! kill -0 "$supervisor" 2>/dev/null; then
+        break
+    fi
+    sleep 0.01
+done
+wait "$supervisor"
+status=$?
+
+if test -s "$pgid_file"; then
+    IFS= read -r worker_pgid < "$pgid_file"
+fi
+if cleanup_group; then
+    cleanup_status=0
+else
+    cleanup_status=1
+fi
+cleanup_file
+trap - HUP INT TERM
+printf "FROG_TIMEOUT_STATUS:%s\n" "$status"
+printf "FROG_CLEANUP_STATUS:%s\n" "$cleanup_status"
+if test "$cleanup_status" -ne 0; then
+    exit 125
+fi
+exit "$status"
+"""
     wsl_command = [
         toolchain["launcher"],
         "--cd",
         wsl_cwd,
         "--exec",
-        toolchain["setsid"],
-        "--fork",
-        "--wait",
         "sh",
         "-c",
-        'duration=$1; shift; '
-        'timeout --signal=KILL --kill-after=1s "$duration" "$@"; '
-        'status=$?; printf "FROG_TIMEOUT_STATUS:%s\n" "$status"; exit "$status"',
+        watchdog_script,
         "frog-wsl-watchdog",
         linux_timeout,
+        toolchain["timeout"],
+        toolchain["setsid"],
+        toolchain["kill"],
         *[
             _wslize_argument(str(argument), repo_root, wsl_root)
             for argument in command
         ],
     ]
-    # Give the in-WSL watchdog a small opportunity to publish its deterministic
-    # timeout status before the native Job Object enforces the outer deadline.
+    # Give Linux group cleanup a small opportunity to publish both markers
+    # before the native Job Object enforces the outer deadline.
     result = process_runner.run_command(wsl_command, repo_root, timeout + 2)
-    status_match = re.search(r"FROG_TIMEOUT_STATUS:(\d+)", result.get("output", ""))
+    output = result.get("output", "")
+    status_match = re.search(r"FROG_TIMEOUT_STATUS:(\d+)", output)
+    cleanup_match = re.search(r"FROG_CLEANUP_STATUS:(\d+)", output)
+    cleanup_ok = bool(cleanup_match and int(cleanup_match.group(1)) == 0)
+    result["cleanup_ok"] = cleanup_ok
+    if not cleanup_ok:
+        result["ok"] = False
+        result["output"] = "\n".join(
+            item for item in (
+                output.strip(),
+                "WSL process-group cleanup could not be verified",
+            ) if item
+        )
     if status_match and int(status_match.group(1)) in (124, 137):
         result["timed_out"] = True
-        result["cleanup_ok"] = True
+        result["ok"] = False
         result["output"] = "\n".join(
             item for item in (
                 f"command timed out after {timeout} seconds",

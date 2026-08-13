@@ -552,7 +552,9 @@ def _invalidate_previous_output(repo_root: Path, plan: dict) -> bool:
                 f"Quartus output invalidation refuses symlink ancestor: {current}"
             )
         if os.name == "nt" and current.exists():
-            attributes = current.stat(follow_symlinks=False).st_file_attributes
+            attributes = os.stat(
+                current, follow_symlinks=False
+            ).st_file_attributes
             if attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
                 raise QuartusFlowError(
                     f"Quartus output invalidation refuses reparse ancestor: {current}"

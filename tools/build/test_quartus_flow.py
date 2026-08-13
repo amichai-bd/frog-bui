@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -490,7 +491,7 @@ generated_ignored:
         )
         flow_root.mkdir(parents=True)
         reparse_ancestor = self.repo / quartus_flow.GENERATED_ROOT
-        real_stat = Path.stat
+        real_stat = os.stat
 
         def fake_stat(candidate, *args, **kwargs):
             real_stat(candidate, *args, **kwargs)
@@ -501,12 +502,21 @@ generated_ignored:
 
         with mock.patch.object(quartus_flow.os, "name", "nt"), \
                 mock.patch.object(Path, "is_symlink", return_value=False), \
-                mock.patch.object(Path, "stat", autospec=True, side_effect=fake_stat):
+                mock.patch.object(
+                    quartus_flow.os, "stat", autospec=True, side_effect=fake_stat
+                ) as stat_call:
             with self.assertRaisesRegex(quartus_flow.QuartusFlowError, "reparse"):
                 quartus_flow._invalidate_previous_output(
                     self.repo, {"flow_root": flow_root}
                 )
         self.assertTrue(flow_root.is_dir())
+        self.assertTrue(
+            any(
+                call.args[0] == reparse_ancestor
+                and call.kwargs.get("follow_symlinks") is False
+                for call in stat_call.call_args_list
+            )
+        )
 
     def test_real_attempt_invalidates_stale_evidence_before_plan_failure(self):
         flow_root = (

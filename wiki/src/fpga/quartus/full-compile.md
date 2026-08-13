@@ -78,5 +78,7 @@ remains Issue #33 scope.
 
 On Windows, the two-hour timeout contains native Quartus in a kill-on-close
 Job Object assigned before it can spawn children. The optional WSL software
-stage also uses a Linux-side process-group watchdog. A timed-out descendant is
-a failure and cannot later populate the stable output root.
+stage uses discovered `setsid`, GNU `timeout`, and external `kill` tools
+plus verified process-group cleanup after every direct-tool exit. A surviving
+descendant or unverifiable
+cleanup is a failure and cannot later populate the stable output root.

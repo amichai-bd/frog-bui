@@ -81,7 +81,9 @@ without the report is a failure.
 
 On Windows, the one-hour synthesis timeout contains native Quartus in a
 kill-on-close Job Object assigned before the vendor process can spawn children.
-When WSL builds the software image, a Linux-side session watchdog kills the
-complete tool process group at its deadline; the native `wsl.exe` launcher is
-independently Job-contained. A timed-out descendant cannot remain active or
-publish a late report as current PASS evidence.
+When WSL builds the software image, the required `setsid`, GNU `timeout`,
+and external `kill` tools place each command in a dedicated Linux process group.
+The watchdog kills
+and verifies that group after every direct-tool exit as well as at its deadline,
+so a parent-exits-first background child cannot publish a late artifact. The
+native `wsl.exe` launcher is independently Job-contained.
