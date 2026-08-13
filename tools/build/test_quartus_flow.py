@@ -111,6 +111,7 @@ generated_ignored:
                     "schema": quartus_flow.GENERATED_IMAGE_SCHEMA,
                     "status": "success",
                     "selector": selector,
+                    "toolchain": {"backend": toolchain_backend},
                     "artifacts": generated,
                 }),
                 encoding="utf-8",
@@ -190,8 +191,22 @@ generated_ignored:
             self.assertEqual(timeout, 7200)
             output = cwd / "output_files"
             output.mkdir(parents=True)
-            for name in expected_outputs:
-                (output / name).write_text("generated\n", encoding="utf-8")
+            contents = {
+                "frog_cpu_de10_lite.map.rpt": "Analysis successful\n",
+                "frog_cpu_de10_lite.fit.rpt": "Fitter successful\n",
+                "frog_cpu_de10_lite.sta.rpt": (
+                    "Info: Quartus Prime Timing Analyzer was successful\n"
+                    "Worst-case setup slack is 0.125\n"
+                    "Worst-case hold slack is 0.100\n"
+                    "Worst-case recovery slack is 1.000\n"
+                    "Worst-case removal slack is 1.000\n"
+                    "Worst-case minimum pulse width slack is 2.000\n"
+                ),
+                "frog_cpu_de10_lite.flow.rpt": "; Flow Status ; Successful - now ;\n",
+                "frog_cpu_de10_lite.sof": "generated\n",
+            }
+            for name, text in contents.items():
+                (output / name).write_text(text, encoding="utf-8")
             return {"command": command, "ok": True, "returncode": 0, "output": "done\n"}
 
         report = quartus_flow.run(
@@ -254,8 +269,16 @@ generated_ignored:
             contents = {
                 "frog_cpu_de10_lite.map.rpt": "Analysis successful\n",
                 "frog_cpu_de10_lite.fit.rpt": "Fitter successful\n",
-                "frog_cpu_de10_lite.sta.rpt": "Timing requirements not met\n",
-                "frog_cpu_de10_lite.flow.rpt": "Flow completed\n",
+                "frog_cpu_de10_lite.sta.rpt": (
+                    "Info: Quartus Prime Timing Analyzer was successful\n"
+                    "Worst-case setup slack is -0.125\n"
+                    "Worst-case hold slack is 0.100\n"
+                    "Worst-case recovery slack is 1.000\n"
+                    "Worst-case removal slack is 1.000\n"
+                    "Worst-case minimum pulse width slack is 2.000\n"
+                    "Timing requirements not met\n"
+                ),
+                "frog_cpu_de10_lite.flow.rpt": "; Flow Status ; Successful - now ;\n",
                 "frog_cpu_de10_lite.sof": "generated\n",
             }
             for name, text in contents.items():
@@ -281,6 +304,125 @@ generated_ignored:
         self.assertFalse(report["timing"]["ok"])
         self.assertIn("timing-failure evidence", report["reason"])
 
+    def test_full_compile_rejects_non_authoritative_timing_files(self):
+        def invalid_runner(command, cwd, timeout):
+            output = cwd / "output_files"
+            output.mkdir(parents=True)
+            for name in (
+                "frog_cpu_de10_lite.map.rpt",
+                "frog_cpu_de10_lite.fit.rpt",
+                "frog_cpu_de10_lite.sta.rpt",
+                "frog_cpu_de10_lite.flow.rpt",
+                "frog_cpu_de10_lite.sof",
+            ):
+                (output / name).write_text("generated\n", encoding="utf-8")
+            return {"command": command, "ok": True, "returncode": 0, "output": "done\n"}
+
+        report = quartus_flow.run(
+            self.repo, "fpga-demo", "quartus_full_compile", self._software_image,
+            tool_resolver=lambda _name: "quartus_sh", command_runner=invalid_runner,
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertIn("timing analyzer summary was not found", report["reason"])
+        self.assertIn("successful flow status was not found", report["reason"])
+
+    def test_full_compile_rejects_zero_exit_with_quartus_table_negative_slack(self):
+        def negative_table_runner(command, cwd, timeout):
+            output = cwd / "output_files"
+            output.mkdir(parents=True)
+            contents = {
+                "frog_cpu_de10_lite.map.rpt": "Analysis successful\n",
+                "frog_cpu_de10_lite.fit.rpt": "Fitter successful\n",
+                "frog_cpu_de10_lite.sta.rpt": (
+                    "Info: Quartus Prime Timing Analyzer was successful\n"
+                    "Worst-case setup slack is -0.912\n"
+                    "Worst-case hold slack is 0.120\n"
+                    "Worst-case recovery slack is 15.546\n"
+                    "Worst-case removal slack is 0.494\n"
+                    "Worst-case minimum pulse width slack is 9.263\n"
+                ),
+                "frog_cpu_de10_lite.flow.rpt": (
+                    "; Flow Status ; Successful - now ;\n"
+                ),
+                "frog_cpu_de10_lite.sof": "generated\n",
+            }
+            for name, content in contents.items():
+                (output / name).write_text(content, encoding="utf-8")
+            return {"command": command, "ok": True, "returncode": 0, "output": "done\n"}
+
+        report = quartus_flow.run(
+            self.repo, "fpga-demo", "quartus_full_compile", self._software_image,
+            tool_resolver=lambda _name: "quartus_sh",
+            command_runner=negative_table_runner,
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertEqual(report["timing"]["slacks"]["setup"], -0.912)
+        self.assertIn("negative worst-case timing slack", report["reason"])
+
+    def test_full_compile_rejects_earlier_negative_multicorner_slack(self):
+        def multicorner_runner(command, cwd, timeout):
+            output = cwd / "output_files"
+            output.mkdir(parents=True)
+            contents = {
+                "frog_cpu_de10_lite.map.rpt": "Analysis successful\n",
+                "frog_cpu_de10_lite.fit.rpt": "Fitter successful\n",
+                "frog_cpu_de10_lite.sta.rpt": (
+                    "Info: Quartus Prime Timing Analyzer was successful\n"
+                    "Worst-case setup slack is -0.050\n"
+                    "Worst-case setup slack is 4.000\n"
+                    "Worst-case hold slack is 0.100\n"
+                    "Worst-case recovery slack is 1.000\n"
+                    "Worst-case removal slack is 1.000\n"
+                    "Worst-case minimum pulse width slack is 2.000\n"
+                ),
+                "frog_cpu_de10_lite.flow.rpt": "; Flow Status ; Successful - now ;\n",
+                "frog_cpu_de10_lite.sof": "generated\n",
+            }
+            for name, content in contents.items():
+                (output / name).write_text(content, encoding="utf-8")
+            return {"command": command, "ok": True, "returncode": 0, "output": "done\n"}
+
+        report = quartus_flow.run(
+            self.repo, "fpga-demo", "quartus_full_compile", self._software_image,
+            tool_resolver=lambda _name: "quartus_sh", command_runner=multicorner_runner,
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertEqual(report["timing"]["slacks"]["setup"], -0.05)
+
+    def test_full_compile_accepts_real_quartus_table_and_records_constraint_warning(self):
+        def real_table_runner(command, cwd, timeout):
+            output = cwd / "output_files"
+            output.mkdir(parents=True)
+            contents = {
+                "frog_cpu_de10_lite.map.rpt": "Analysis successful\n",
+                "frog_cpu_de10_lite.fit.rpt": "Fitter successful\n",
+                "frog_cpu_de10_lite.sta.rpt": (
+                    "Info: Quartus Prime Timing Analyzer was successful\n"
+                    "Worst-case setup slack is 0.125\n"
+                    "Worst-case hold slack is 0.120\n"
+                    "Worst-case recovery slack is 15.546\n"
+                    "Worst-case removal slack is 0.494\n"
+                    "Worst-case minimum pulse width slack is 9.263\n"
+                    "Design is not fully constrained for setup requirements\n"
+                ),
+                "frog_cpu_de10_lite.flow.rpt": (
+                    "; Flow Status ; Successful - now ;\n"
+                ),
+                "frog_cpu_de10_lite.sof": "generated\n",
+            }
+            for name, content in contents.items():
+                (output / name).write_text(content, encoding="utf-8")
+            return {"command": command, "ok": True, "returncode": 0, "output": "done\n"}
+
+        report = quartus_flow.run(
+            self.repo, "fpga-demo", "quartus_full_compile", self._software_image,
+            tool_resolver=lambda _name: "quartus_sh",
+            command_runner=real_table_runner,
+        )
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["timing"]["slacks"]["setup"], 0.125)
+        self.assertIn("not fully constrained", report["timing"]["warnings"][0])
+
     def test_new_real_attempt_invalidates_previous_success_evidence(self):
         expected_outputs = (
             "frog_cpu_de10_lite.map.rpt",
@@ -293,8 +435,22 @@ generated_ignored:
         def successful_runner(command, cwd, timeout):
             output = cwd / "output_files"
             output.mkdir(parents=True)
-            for name in expected_outputs:
-                (output / name).write_text("generated\n", encoding="utf-8")
+            contents = {
+                name: "generated\n" for name in expected_outputs
+            }
+            contents["frog_cpu_de10_lite.sta.rpt"] = (
+                "Info: Quartus Prime Timing Analyzer was successful\n"
+                "Worst-case setup slack is 0.125\n"
+                "Worst-case hold slack is 0.100\n"
+                "Worst-case recovery slack is 1.000\n"
+                "Worst-case removal slack is 1.000\n"
+                "Worst-case minimum pulse width slack is 2.000\n"
+            )
+            contents["frog_cpu_de10_lite.flow.rpt"] = (
+                "; Flow Status ; Successful - now ;\n"
+            )
+            for name, text in contents.items():
+                (output / name).write_text(text, encoding="utf-8")
             return {
                 "command": command,
                 "ok": True,
@@ -397,6 +553,43 @@ generated_ignored:
         self.assertIn("software image build failed", report["reason"])
         runner.assert_not_called()
 
+
+    def test_materialization_rejects_corrupt_mif_and_backend_mismatch(self):
+        for mutation, expected in (("mif", "stale"), ("backend", "backend")):
+            with self.subTest(mutation=mutation):
+                report = self._software_image(
+                    selector="c-smoke", dry_run=False, toolchain_backend="wsl"
+                )
+                if mutation == "mif":
+                    (self.repo / report["artifacts"]["imem_mif"]).write_text(
+                        "corrupt\n", encoding="utf-8"
+                    )
+                else:
+                    manifest_path = self.repo / report["artifacts"]["image_manifest"]
+                    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                    manifest["toolchain"]["backend"] = "native"
+                    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+                plan = quartus_flow.build_plan(self.repo, "c-smoke", "quartus_synth")
+                with self.assertRaisesRegex(quartus_flow.QuartusFlowError, expected):
+                    quartus_flow._materialize(self.repo, plan, report)
+
+    def test_nonzero_quartus_result_fails_even_with_required_artifact(self):
+        def failed_runner(command, cwd, timeout):
+            output = cwd / "output_files"
+            output.mkdir(parents=True)
+            (output / "frog_cpu_de10_lite.map.rpt").write_text(
+                "Analysis failed\n", encoding="utf-8"
+            )
+            return {"command": command, "ok": False, "returncode": 1, "output": "failed\n"}
+
+        report = quartus_flow.run(
+            self.repo, "c-smoke", "quartus_synth", self._software_image,
+            tool_resolver=lambda _name: "quartus_map", command_runner=failed_runner,
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertEqual(report["returncode"], 1)
+        self.assertEqual(report["missing_artifacts"], [])
+
     def test_command_timeout_terminates_descendant_process_tree(self):
         command = [
             sys.executable,
@@ -414,8 +607,26 @@ generated_ignored:
         self.assertFalse(report["ok"])
         self.assertIsNone(report["returncode"])
         self.assertTrue(report["timed_out"])
+        self.assertTrue(report["cleanup_ok"], report)
         self.assertIn("timed out after 0.1 seconds", report["output"])
         self.assertLess(elapsed, 10)
+
+    def test_timed_out_descendant_cannot_create_late_artifact(self):
+        late_artifact = self.repo / "late-artifact.txt"
+        child = (
+            "import pathlib, time; time.sleep(1); "
+            f"pathlib.Path({str(late_artifact)!r}).write_text('late')"
+        )
+        command = [
+            sys.executable, "-c",
+            "import subprocess, sys, time; "
+            f"subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(30)",
+        ]
+        report = quartus_flow._run_command(command, self.repo, 0.1)
+        self.assertFalse(report["ok"])
+        self.assertTrue(report["cleanup_ok"], report)
+        time.sleep(1.2)
+        self.assertFalse(late_artifact.exists())
 
 
 class QuartusBuilderCliTests(unittest.TestCase):

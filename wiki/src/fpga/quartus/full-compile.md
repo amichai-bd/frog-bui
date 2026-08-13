@@ -47,11 +47,16 @@ materialized `output_files/` directory:
 
 The Quartus return code, outputs, and timing evidence are authoritative. A zero
 return code with any missing required output is a failure. The builder inspects
-the command output, `.sta.rpt`, and `.flow.rpt` for explicit timing-failure or
-negative-slack signatures and records the result in the normalized `timing`
-object. Any detected timing failure makes the action fail even when every file,
-including the SOF, exists. Reviewers still inspect warnings and timing detail;
-the machine check is the minimum acceptance gate, not a replacement for review.
+the command output, `.sta.rpt`, and `.flow.rpt`. Acceptance requires an
+authoritative successful flow-status table, a successful Timing Analyzer
+summary, and numeric nonnegative worst-case setup, hold, recovery, removal, and
+minimum-pulse-width slack. Explicit timing-failure signatures also reject the
+run. Any detected timing failure makes the action fail even when every file,
+including the SOF, exists. Constraint-coverage warnings are retained separately
+in `timing.warnings`; the current board SDC constrains its two clocks but does not
+yet declare external I/O delays. Reviewers still inspect that warning and timing
+detail; the machine check is the minimum clock-closure gate, not a replacement
+for board-level I/O review.
 
 A new real invocation first invalidates the prior generated root for the same
 selector and flow. An early tool, software-image, or materialization failure

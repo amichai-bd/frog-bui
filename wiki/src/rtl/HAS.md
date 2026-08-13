@@ -80,10 +80,13 @@ contract:
 | Memory | `_Q103H` | Construct and issue memory or MMIO requests. |
 | Writeback | `_Q104H` | Select the architectural result and publish retirement. |
 
-Instruction memory is combinational on the fetch path, so Q100H and Q101H
-share a cycle. A redirect resolved in Q102H therefore flushes exactly one
-younger wrong-path instruction. Changing fetch to a synchronous path requires
-reworking that architectural timing contract.
+Instruction memory presents the Q100H fetch result within the same architectural
+cycle as Q101H. Portable simulation models that read combinationally. The MAX 10
+board realization registers the M9K output on the falling edge, retaining a
+half-cycle before rising-edge decode without adding a pipeline stage. A redirect
+resolved in Q102H therefore still flushes exactly one younger wrong-path
+instruction. Moving fetch across a rising edge would require reworking that
+architectural timing contract.
 
 `rv_cpu` is the CPU integration shell. It wires `rv_if`, `rv_ctrl`, `rv_dec`,
 `rv_exe`, `rv_csr`, `rv_ma`, and `rv_wb`; it does not duplicate stage state or
@@ -178,8 +181,9 @@ visible raster. It owns 4096-byte text and font memories, 8x16 glyph lookup,
 synchronized status. The total raster is 800x525 clocks with active-low sync.
 
 CPU/debug access uses the 50 MHz `clk` domain; scanout uses `clk_25MHz`.
-Text/font storage is inferred dual-clock RAM. Color crosses into the pixel
-domain through two sampling flops and takes effect only at a frame boundary;
+Text/font storage uses a portable dual-clock model and board-only MAX 10 M9K
+realization. Color crosses into the pixel domain through two sampling flops and
+takes effect only at a frame boundary;
 visible/hblank/vblank levels cross back through two CPU-domain synchronizer
 stages. Same-byte cross-domain read/write collision results are intentionally
 device-dependent, so software cannot assume same-edge coherency.
@@ -215,7 +219,7 @@ The intentional CDC mechanisms are:
 | Crossing | Contract |
 | --- | --- |
 | PS/2 pins to CPU clock | Two-flop pin synchronization followed by falling-edge detection. |
-| VGA text/font storage | Dual-clock inferred RAM; stable contents are visible across domains, with device-dependent same-address collision behavior. |
+| VGA text/font storage | Portable dual-clock RAM model and MAX 10 byte-lane M9K realization; stable contents are visible across domains, with device-dependent same-address collision behavior. |
 | VGA color to pixel clock | Two sampling flops; the synchronized multi-bit value is committed only at frame start. |
 | VGA status to CPU clock | Two-flop synchronization of level signals; no pulses cross. |
 | Board reset release | Independent two-flop synchronous release in every destination clock domain. |

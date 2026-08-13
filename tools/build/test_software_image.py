@@ -1,6 +1,8 @@
 """Focused tests for software-image generation."""
 
 import json
+import os
+import time
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,6 +42,11 @@ class SoftwareImageTests(unittest.TestCase):
                     "command": command, "ok": True, "returncode": 0,
                     "output": "/mnt/c/repo\n",
                 }
+            if command[-1] == "command -v setsid":
+                return {
+                    "command": command, "ok": True, "returncode": 0,
+                    "output": "/usr/bin/setsid\n",
+                }
             executable = command[-1].split()[-1]
             return {
                 "command": command, "ok": True, "returncode": 0,
@@ -63,39 +70,61 @@ class SoftwareImageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             cwd = root / "workdir" / "objects"
+            cwd.mkdir(parents=True)
             command = [
                 "/usr/bin/riscv64-unknown-elf-gcc",
                 f"-I{root / 'src' / 'sw' / 'include'}",
-                f"-Wl,-Map={root / 'workdir' / 'image.map'}",
                 str(root / "src" / "sw" / "main.c"),
             ]
             toolchain = {
                 "backend": "wsl",
                 "launcher": "C:\\Windows\\System32\\wsl.exe",
+                "setsid": "/usr/bin/setsid",
                 "wsl_root": "/mnt/c/repo",
             }
-            successful = {
-                "command": [], "ok": True, "returncode": 0, "output": "",
-            }
+            successful = {"command": [], "ok": True, "returncode": 0, "output": ""}
             with mock.patch.object(
-                software_image, "run", return_value=successful
+                software_image.process_runner, "run_command", return_value=successful
             ) as runner:
-                software_image._run_toolchain_command(
+                result = software_image._run_toolchain_command(
                     command, cwd, root, toolchain
                 )
-
-        runner.assert_called_once_with(
-            [
+            self.assertTrue(result["ok"])
+            called = runner.call_args.args[0]
+            self.assertEqual(called[:5], [
                 "C:\\Windows\\System32\\wsl.exe",
-                "--cd", "/mnt/c/repo/workdir/objects",
-                "--exec", "/usr/bin/riscv64-unknown-elf-gcc",
-                "-I/mnt/c/repo/src/sw/include",
-                "-Wl,-Map=/mnt/c/repo/workdir/image.map",
-                "/mnt/c/repo/src/sw/main.c",
-            ],
-            root,
-            timeout=120,
-        )
+                "--cd", "/mnt/c/repo/workdir/objects", "--exec", "/usr/bin/setsid",
+            ])
+            self.assertIn("/usr/bin/riscv64-unknown-elf-gcc", called)
+            self.assertIn("-I/mnt/c/repo/src/sw/include", called)
+            self.assertFalse(any(cwd.glob(".frog-wsl-*.pid")))
+
+    @unittest.skipUnless(os.name == "nt", "WSL timeout cleanup requires Windows")
+    def test_wsl_timeout_terminates_linux_descendant_before_late_artifact(self):
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as temporary:
+            root = Path(temporary).resolve()
+            toolchain = software_image.find_toolchain("wsl", root)
+            if toolchain is None:
+                self.skipTest("complete WSL RISC-V toolchain is unavailable")
+            late_artifact = root / "late-wsl-artifact.txt"
+            wsl_artifact = software_image._wslize_argument(
+                str(late_artifact), root, toolchain["wsl_root"]
+            )
+            result = software_image._run_toolchain_command(
+                [
+                    "/bin/sh", "-c",
+                    f"sleep 1; printf late > '{wsl_artifact}'",
+                ],
+                root,
+                root,
+                toolchain,
+                timeout=0.1,
+            )
+            self.assertFalse(result["ok"], result)
+            self.assertTrue(result["timed_out"], result)
+            self.assertTrue(result["cleanup_ok"], result)
+            time.sleep(1.2)
+            self.assertFalse(late_artifact.exists())
 
     def test_missing_wsl_toolchain_is_actionable(self):
         with tempfile.TemporaryDirectory() as temporary:

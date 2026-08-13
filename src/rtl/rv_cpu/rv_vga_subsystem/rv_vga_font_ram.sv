@@ -25,10 +25,34 @@ module rv_vga_font_ram
     output logic [7:0]                      pixel_font_row
 );
 
-    logic [7:0] font_mem [0:FROG_VGA_FONT_SIZE_BYTES-1];
     logic [FROG_VGA_BYTE_IDX_W-1:0] cpu_byte_addr_Q103H;
+    logic [RV_XLEN-1:0]             cpu_read_word_Q103H;
+    logic [7:0]                     pixel_read_byte;
 
     assign cpu_byte_addr_Q103H = {cpu_word_idx_Q103H, 2'b00};
+
+`ifdef FROG_QUARTUS
+    frog_quartus_vga_ram u_frog_quartus_vga_ram (
+        .clk                    (clk),
+        .clk_25MHz              (clk_25MHz),
+        .cpu_ready_Q103H        (ready_Q103H),
+        .cpu_byte_addr_Q103H    (cpu_byte_addr_Q103H),
+        .cpu_wr_en_Q103H        (cpu_wr_en_Q103H),
+        .cpu_lane_wr_en_Q103H   (cpu_lane_wr_en_Q103H),
+        .cpu_wr_word_Q103H      (cpu_wr_word_Q103H),
+        .pixel_byte_addr        (pixel_byte_addr),
+        .cpu_read_word_Q103H    (cpu_read_word_Q103H),
+        .pixel_read_byte        (pixel_read_byte)
+    );
+`else
+    logic [7:0] font_mem [0:FROG_VGA_FONT_SIZE_BYTES-1];
+
+    assign cpu_read_word_Q103H = {
+        font_mem[cpu_byte_addr_Q103H + 2'd3],
+        font_mem[cpu_byte_addr_Q103H + 2'd2],
+        font_mem[cpu_byte_addr_Q103H + 1'b1],
+        font_mem[cpu_byte_addr_Q103H]
+    };
 
     initial begin
         for (int i = 0; i < FROG_VGA_FONT_SIZE_BYTES; i++) begin
@@ -36,7 +60,6 @@ module rv_vga_font_ram
         end
     end
 
-    // Dual-clock memory-inference exception: CPU writes/readback use this port.
     always @(posedge clk) begin
         if (cpu_wr_en_Q103H) begin
             if (cpu_lane_wr_en_Q103H[0]) font_mem[cpu_byte_addr_Q103H] <= cpu_wr_word_Q103H[7:0];
@@ -44,23 +67,25 @@ module rv_vga_font_ram
             if (cpu_lane_wr_en_Q103H[2]) font_mem[cpu_byte_addr_Q103H + 2'd2] <= cpu_wr_word_Q103H[23:16];
             if (cpu_lane_wr_en_Q103H[3]) font_mem[cpu_byte_addr_Q103H + 2'd3] <= cpu_wr_word_Q103H[31:24];
         end
-
-        if (rst) begin
-            cpu_rd_word_Q104H <= '0;
-        end else if (ready_Q103H) begin
-            cpu_rd_word_Q104H <= {
-                font_mem[cpu_byte_addr_Q103H + 2'd3],
-                font_mem[cpu_byte_addr_Q103H + 2'd2],
-                font_mem[cpu_byte_addr_Q103H + 1'b1],
-                font_mem[cpu_byte_addr_Q103H]
-            };
-        end
     end
 
-    // Dual-clock memory-inference exception: scanout owns the read-only port.
     always @(posedge clk_25MHz) begin
-        if (rst_25MHz) pixel_font_row <= '0;
-        else           pixel_font_row <= font_mem[pixel_byte_addr];
+        pixel_read_byte <= font_mem[pixel_byte_addr];
+    end
+`endif
+
+`ifdef FROG_QUARTUS
+    assign cpu_rd_word_Q104H = rst ? '0 : cpu_read_word_Q103H;
+`else
+    always @(posedge clk) begin
+        if (rst)                   cpu_rd_word_Q104H <= '0;
+        else if (ready_Q103H)      cpu_rd_word_Q104H <= cpu_read_word_Q103H;
+    end
+`endif
+
+    always_comb begin
+        if (rst_25MHz) pixel_font_row = '0;
+        else           pixel_font_row = pixel_read_byte;
     end
 
     `FROG_ASSERT(vga_font_cpu_word_idx_in_range, clk, rst,

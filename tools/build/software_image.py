@@ -7,8 +7,11 @@ import json
 import re
 import shutil
 import subprocess
+import uuid
 from pathlib import Path
 from typing import Optional
+
+from tools.build import process_runner
 
 
 TOOL_PREFIXES = ("riscv64-unknown-elf-", "riscv32-unknown-elf-")
@@ -18,21 +21,7 @@ _DISCOVERED_TOOLS = (*_REQUIRED_TOOLS, "nm")
 
 
 def run(command: list[str], cwd: Path, timeout: int = 120) -> dict:
-    try:
-        completed = subprocess.run(
-            command,
-            cwd=str(cwd),
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            check=False,
-            timeout=timeout,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return {"command": command, "ok": False, "returncode": None,
-                "output": str(exc)}
-    return {"command": command, "ok": completed.returncode == 0,
-            "returncode": completed.returncode, "output": completed.stdout}
+    return process_runner.run_command(command, cwd, timeout)
 
 
 def find_toolchain(
@@ -64,6 +53,13 @@ def find_toolchain(
     wsl_root = root_result.get("output", "").strip()
     if not root_result.get("ok") or not wsl_root.startswith("/"):
         return None
+    setsid_result = run(
+        [launcher, "--exec", "sh", "-lc", "command -v setsid"], cwd
+    )
+    setsid_lines = setsid_result.get("output", "").strip().splitlines()
+    if not setsid_result.get("ok") or not setsid_lines:
+        return None
+    setsid = setsid_lines[-1]
 
     for prefix in TOOL_PREFIXES:
         tools = {}
@@ -85,6 +81,7 @@ def find_toolchain(
             return {
                 "backend": "wsl",
                 "launcher": launcher,
+                "setsid": setsid,
                 "wsl_root": wsl_root.rstrip("/"),
                 "prefix": prefix,
                 **tools,
@@ -113,17 +110,80 @@ def _run_toolchain_command(
         return run(command, cwd, timeout=timeout)
     wsl_root = toolchain["wsl_root"]
     wsl_cwd = _wslize_argument(str(cwd.resolve()), repo_root, wsl_root)
+    pid_path = cwd / f".frog-wsl-{uuid.uuid4().hex}.pid"
+    wsl_pid_path = _wslize_argument(str(pid_path.resolve()), repo_root, wsl_root)
     wsl_command = [
         toolchain["launcher"],
         "--cd",
         wsl_cwd,
         "--exec",
+        toolchain["setsid"],
+        "--fork",
+        "--wait",
+        "sh",
+        "-c",
+        'printf "%s\n" "$$" > "$1"; shift; exec "$@"',
+        "frog-wsl-tool",
+        wsl_pid_path,
         *[
             _wslize_argument(str(argument), repo_root, wsl_root)
             for argument in command
         ],
     ]
-    return run(wsl_command, repo_root, timeout=timeout)
+
+    def cleanup(process: subprocess.Popen) -> dict:
+        messages: list[str] = []
+        linux_ok = False
+        try:
+            pid = int(pid_path.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError) as exc:
+            messages.append(f"unable to identify WSL process group: {exc}")
+        else:
+            kill_result = subprocess.run(
+                [
+                    toolchain["launcher"], "--exec", "kill", "-KILL", "--",
+                    f"-{pid}",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            if kill_result.stdout:
+                messages.append(kill_result.stdout.strip())
+            probe = subprocess.run(
+                [
+                    toolchain["launcher"], "--exec", "sh", "-c",
+                    'kill -0 -- -"$1" 2>/dev/null', "frog-wsl-probe", str(pid),
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            linux_ok = probe.returncode != 0
+            if not linux_ok:
+                messages.append(f"WSL process group {pid} is still alive")
+        native = process_runner.terminate_process_tree(process)
+        if native.get("output"):
+            messages.append(native["output"])
+        # The WSL process group is verified independently above. If killing it
+        # caused the native wsl.exe launcher to exit before taskkill observed it,
+        # the native half of cleanup is complete despite taskkill's nonzero code.
+        native_ok = bool(native.get("ok")) or process.poll() is not None
+        return {
+            "ok": linux_ok and native_ok,
+            "output": "\n".join(messages),
+        }
+
+    try:
+        return process_runner.run_command(
+            wsl_command, repo_root, timeout, timeout_cleanup=cleanup
+        )
+    finally:
+        pid_path.unlink(missing_ok=True)
 
 
 def binary_to_mif(data: bytes, depth_words: int) -> str:

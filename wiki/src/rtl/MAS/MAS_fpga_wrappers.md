@@ -6,9 +6,11 @@ clock generation, and synchronized reset release around the FROG platform.
 ## Purpose
 
 This MAS owns the DE10-Lite integration modules
-`frog_cpu_de10_lite_top`, `frog_de10_25mhz_pll`, `frog_clock_divider`, and
-`rv_button_reset_sync`. It does not own CPU/platform internals, VGA timing,
-Quartus execution, MIF reload, or programming.
+`frog_cpu_de10_lite_top`, `frog_de10_25mhz_pll`, `frog_clock_divider`,
+`rv_button_reset_sync`, and the three board-only MAX 10 memory realizations
+`frog_quartus_imem`, `frog_quartus_dmem`, and `frog_quartus_vga_ram`. It does
+not own CPU/platform behavior, VGA raster timing, Quartus execution, MIF reload,
+or programming.
 
 ## Interface
 
@@ -40,6 +42,9 @@ rst)` provides asynchronous assertion and synchronous release.
 | `frog_clock_divider` | `count`, `clk_out` | Zero on reset; count and toggle at the configured half-period. |
 | `frog_de10_25mhz_pll` | `lock_meta`, `locked` | Zero on reset; lock becomes true after two clean reference edges. |
 | board top | none | Integration wiring only. |
+| `frog_quartus_imem` | MAX 10 M9K state | Falling-edge registered fetch output plus rising-edge debug/data port; preserves the architectural half-cycle fetch boundary. |
+| `frog_quartus_dmem` | MAX 10 M9K state | Rising-edge address/data/write capture with held Q104H output. |
+| `frog_quartus_vga_ram` | Four byte-lane M9Ks and pixel-lane selector | Rising-edge CPU word access plus synchronous 25 MHz byte scanout. |
 
 All three stateful helpers use direct `always_ff` exceptions. Reset
 synchronization requires an asynchronous sensitivity list, and generated-clock
@@ -65,8 +70,8 @@ testbench clocks; board pin and clock constraints are checked structurally.
 
 ## Known Deferrals
 
-- #32: builder-owned Quartus synthesis/full compile and optional vendor PLL
-  materialization behind the stable wrapper.
+- #32 owns the implemented builder-driven synthesis/full compile and the
+  board-only block-RAM realizations; a vendor PLL replacement remains optional.
 - #33: generated MIF binding/reload.
 - #34: safe board programming.
 - #47: physical board acceptance.

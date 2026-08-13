@@ -42,9 +42,15 @@ The checked-in QSF is never rewritten during materialization. The generated
 project preserves the checked-in `src/` layout so relative QSF and
 SystemVerilog-include paths remain valid.
 
-The checked-in QSF sets Quartus's constant-loop limit to 20,000 so elaboration
-can initialize the existing 16,384-word IMEM/DMEM arrays. This changes no
-memory depth or initialization semantics; a loop-limit error remains a failure.
+The checked-in QSF defines `FROG_QUARTUS` and disables simulation-only
+assertions. Under that board-only define, IMEM, DMEM, VGA text, and VGA font
+storage use explicit MAX 10 `altsyncram` wrappers from the board directory.
+Portable simulation keeps the vendor-neutral behavioral arrays. This boundary
+avoids elaborating the large memories into logic while preserving memory depth,
+byte enables, Q103H/Q104H holds, and the VGA dual-clock read contract. The IMEM
+fetch output is captured inside M9K on the falling edge, preserving the existing
+half-cycle from the Q100H address to the next rising-edge decode boundary.
+Issue #33 still owns binding the staged MIFs to physical memory nodes.
 
 The software backend defaults to `native`. On a Windows self-hosted machine,
 `-software_toolchain wsl` runs the complete RISC-V GCC/binutils image build in

@@ -82,12 +82,14 @@ and a new value may take up to one frame plus synchronization latency to show.
   Q104H read data; and
 - a pixel-domain byte read port.
 
-The shared byte array is a deliberate dual-clock RAM-inference exception to
-the ordinary flop macro rule. CPU/debug accesses must remain aligned and within
-the selected 4096-byte region. Concurrent read/write to the same byte across
-clock domains is intentionally device-dependent; software must update content
-without assuming a deterministic same-edge collision result. Stable stored
-bytes are visible to scanout without an additional coherency protocol.
+Portable simulation uses the shared byte-array dual-clock model. The Quartus
+board build selects `frog_quartus_vga_ram`, which maps each 32-bit CPU word to
+four byte-lane M9Ks and selects the addressed byte on the synchronous pixel
+port. CPU/debug accesses must remain aligned and within the selected 4096-byte
+region. Concurrent read/write to the same byte across clock domains is
+intentionally device-dependent; software must update content without assuming
+a deterministic same-edge collision result. Stable bytes remain visible to
+scanout without an additional coherency protocol.
 
 `t_vga_status` originates in the pixel domain. `rv_mmio` synchronizes all three
 level bits through two CPU-domain stages before exposing `VGA_STATUS`; no pulse

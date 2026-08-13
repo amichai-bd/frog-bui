@@ -8,13 +8,12 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
-import signal
 import shutil
-import subprocess
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
+
+from tools.build import process_runner
 
 
 BOARD_MANIFEST = Path("src/fpga/rv_cpu/de10_lite/build.yaml")
@@ -36,6 +35,23 @@ _QSF_SOURCE_RE = re.compile(
     r"^\s*set_global_assignment\s+-name\s+SYSTEMVERILOG_FILE\s+(.+?)\s*$"
 )
 _SV_INCLUDE_RE = re.compile(r'^\s*`include\s+"([^"]+)"')
+_FLOW_SUCCESS_PATTERN = re.compile(
+    r"^\s*(?:;\s*)?Flow Status\s*(?::|;)\s*Successful\b",
+    re.IGNORECASE | re.MULTILINE,
+)
+_TIMING_SUMMARY_PATTERN = re.compile(
+    r"\b(?:TimeQuest|Quartus Prime)?\s*Timing Analyzer (?:Summary|was successful)\b",
+    re.IGNORECASE,
+)
+_TIMING_SLACK_PATTERN = re.compile(
+    r"\bWorst-case\s+(setup|hold|recovery|removal|minimum pulse width)\s+slack\s+is\s+"
+    r"([+-]?(?:\d+(?:\.\d*)?|\.\d+))\b",
+    re.IGNORECASE,
+)
+_TIMING_UNCONSTRAINED_PATTERN = re.compile(
+    r"\bDesign is not fully constrained for (?:setup|hold) requirements\b",
+    re.IGNORECASE,
+)
 _TIMING_FAILURE_PATTERNS = (
     (
         "timing requirements not met",
@@ -51,20 +67,13 @@ _TIMING_FAILURE_PATTERNS = (
     (
         "negative named slack",
         re.compile(
-            r"^\s*(?:slack|worst-case\s+[a-z -]+\s+slack)\s*"
-            r"(?::|=|is)\s*-(?:\d|\.\d)",
-            re.IGNORECASE | re.MULTILINE,
-        ),
-    ),
-    (
-        "negative timing-summary slack",
-        re.compile(
-            r"^\s*(?:setup|hold|recovery|removal|minimum pulse width)\b"
-            r"[^\r\n]*\s-\d+(?:\.\d+)?\b",
+            r"(?:^\s*|;\s*)(?:slack|worst-case\s+[a-z -]+\s+slack)\s*"
+            r"(?::|=|is|;)\s*-(?:\d|\.\d)",
             re.IGNORECASE | re.MULTILINE,
         ),
     ),
 )
+
 
 
 class QuartusFlowError(ValueError):
@@ -387,7 +396,11 @@ def _software_summary(report: dict) -> dict:
 
 
 def _validate_generated_image(
-    repo_root: Path, selector: str, report: dict, memories: List[str]
+    repo_root: Path,
+    selector: str,
+    report: dict,
+    memories: List[str],
+    expected_backend: str,
 ) -> dict:
     artifacts = report.get("artifacts")
     if not isinstance(artifacts, dict):
@@ -412,6 +425,12 @@ def _validate_generated_image(
         raise QuartusFlowError(
             "generated software image status/selector does not match the request"
         )
+    generated_backend = generated.get("toolchain", {}).get("backend")
+    report_backend = report.get("toolchain_backend")
+    if generated_backend != expected_backend or report_backend != expected_backend:
+        raise QuartusFlowError(
+            "generated software image toolchain backend does not match the request"
+        )
     for memory in memories:
         key = f"{memory}_mif"
         value = artifacts.get(key)
@@ -431,7 +450,11 @@ def _materialize(repo_root: Path, plan: dict, software_report: dict) -> dict:
     manifest = plan["manifest"]
     memories = manifest["software_image"]["required_memories"]
     generated_image = _validate_generated_image(
-        repo_root, plan["selector"], software_report, memories
+        repo_root,
+        plan["selector"],
+        software_report,
+        memories,
+        software_report.get("toolchain_backend", "native"),
     )
     project_root = plan["project_root"]
     project_dir = plan["project_dir"]
@@ -503,91 +526,8 @@ def _materialize(repo_root: Path, plan: dict, software_report: dict) -> dict:
     return payload
 
 
-def _terminate_process_tree(process: subprocess.Popen) -> str:
-    """Terminate a timed-out vendor process and descendants without a shell."""
-    termination_output = ""
-    if os.name == "nt":
-        try:
-            result = subprocess.run(
-                ["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                timeout=30,
-                check=False,
-            )
-            termination_output = result.stdout or ""
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            termination_output = f"process-tree termination failed: {exc}"
-    else:
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        except OSError as exc:
-            termination_output = f"process-tree termination failed: {exc}"
-
-    if process.poll() is None:
-        process.kill()
-    try:
-        remaining_output, _ = process.communicate(timeout=30)
-    except subprocess.TimeoutExpired:
-        remaining_output = "process output pipe did not close after termination"
-    return "\n".join(
-        item for item in (termination_output.strip(), (remaining_output or "").strip())
-        if item
-    )
-
-
 def _run_command(command: List[str], cwd: Path, timeout: int) -> dict:
-    try:
-        popen_options = {
-            "cwd": cwd,
-            "stdout": subprocess.PIPE,
-            "stderr": subprocess.STDOUT,
-            "text": True,
-        }
-        if os.name == "nt":
-            popen_options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
-        else:
-            popen_options["start_new_session"] = True
-        process = subprocess.Popen(
-            command,
-            **popen_options,
-        )
-        output, _ = process.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired as exc:
-        partial_output = exc.output or ""
-        if isinstance(partial_output, bytes):
-            partial_output = partial_output.decode(errors="replace")
-        termination_output = _terminate_process_tree(process)
-        output = "\n".join(
-            item for item in (
-                f"command timed out after {timeout} seconds",
-                partial_output.strip(),
-                termination_output,
-            ) if item
-        )
-        return {
-            "command": command,
-            "ok": False,
-            "returncode": None,
-            "timed_out": True,
-            "output": output,
-        }
-    except OSError as exc:
-        return {
-            "command": command,
-            "ok": False,
-            "returncode": None,
-            "output": str(exc),
-        }
-    return {
-        "command": command,
-        "ok": process.returncode == 0,
-        "returncode": process.returncode,
-        "output": output,
-    }
+    return process_runner.run_command(command, cwd, timeout)
 
 
 def _invalidate_previous_output(plan: dict) -> bool:
@@ -609,6 +549,8 @@ def _timing_evidence(repo_root: Path, plan: dict, command_output: str) -> dict:
         "checked": False,
         "ok": None,
         "reports": [],
+        "slacks": {},
+        "warnings": [],
         "failures": [],
     }
     if not required:
@@ -640,6 +582,44 @@ def _timing_evidence(repo_root: Path, plan: dict, command_output: str) -> dict:
         evidence["failures"].append(
             "required timing and flow reports were not both available for inspection"
         )
+    source_text = {name: text for name, text in sources}
+    sta_name = _repo_relative(repo_root, plan["outputs"][report_names[0]])
+    flow_name = _repo_relative(repo_root, plan["outputs"][report_names[1]])
+    sta_text = source_text.get(sta_name, "")
+    flow_text = source_text.get(flow_name, "")
+    if evidence["checked"]:
+        if not _FLOW_SUCCESS_PATTERN.search(flow_text):
+            evidence["failures"].append(
+                f"{flow_name}: successful flow status was not found"
+            )
+        if not _TIMING_SUMMARY_PATTERN.search(sta_text):
+            evidence["failures"].append(
+                f"{sta_name}: timing analyzer summary was not found"
+            )
+        slack_matches = _TIMING_SLACK_PATTERN.findall(sta_text)
+        for name, value_text in slack_matches:
+            key = name.lower().replace(" ", "_")
+            value = float(value_text)
+            evidence["slacks"][key] = min(
+                value, evidence["slacks"].get(key, value)
+            )
+        required_slacks = {
+            "setup", "hold", "recovery", "removal", "minimum_pulse_width"
+        }
+        missing_slacks = sorted(required_slacks - set(evidence["slacks"]))
+        if missing_slacks:
+            evidence["failures"].append(
+                f"{sta_name}: authoritative worst-case slack values were missing: "
+                + ", ".join(missing_slacks)
+            )
+        elif any(value < 0 for value in evidence["slacks"].values()):
+            evidence["failures"].append(
+                f"{sta_name}: negative worst-case timing slack"
+            )
+        if _TIMING_UNCONSTRAINED_PATTERN.search(sta_text):
+            evidence["warnings"].append(
+                f"{sta_name}: external I/O paths are not fully constrained"
+            )
     for source_name, text in sources:
         for label, pattern in _TIMING_FAILURE_PATTERNS:
             if pattern.search(text):
@@ -732,6 +712,8 @@ def _base_report(
         },
         "missing_artifacts": [],
         "returncode": None,
+        "timed_out": False,
+        "cleanup_ok": None,
         "output_tail": "",
         "invalidated_previous_output": invalidated_previous_output,
         "timing": {
@@ -739,6 +721,8 @@ def _base_report(
             "checked": False,
             "ok": None,
             "reports": [],
+            "slacks": {},
+            "warnings": [],
             "failures": [],
         },
         "written": [],
@@ -893,6 +877,8 @@ def run(
     result = command_runner(command, plan["project_dir"], plan["timeout_seconds"])
     output = result.get("output") or ""
     report["returncode"] = result.get("returncode")
+    report["timed_out"] = bool(result.get("timed_out"))
+    report["cleanup_ok"] = result.get("cleanup_ok")
     report["output_tail"] = "\n".join(output.strip().splitlines()[-30:])
     report["artifacts"] = {
         name: {

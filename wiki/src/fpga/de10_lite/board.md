@@ -14,6 +14,7 @@ to physical DE10-Lite IO.
 | `frog_clock_divider.sv` | Portable divide-by-two implementation used until builder materialization can substitute vendor IP. |
 | `rv_button_reset_sync.sv` | Asynchronous assertion and two-flop synchronous reset release. |
 | `frog_cpu_de10_lite.qpf/.qsf/.sdc` | Quartus revision, device/source/pin assignments, and clock constraints. |
+| `frog_quartus_imem.sv`, `frog_quartus_dmem.sv`, `frog_quartus_vga_ram.sv` | MAX 10 block-RAM realizations selected only by the board QSF; portable simulation retains vendor-neutral arrays. |
 | `build.yaml` | Builder-facing project, clock/reset, software-image, and generated-output contract. |
 
 ## Top-Level IO Behavior
