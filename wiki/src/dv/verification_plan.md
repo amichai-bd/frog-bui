@@ -157,8 +157,9 @@ boundary, and partial-frame abandonment.
 
 The `-vga_smoke` test uses independent CPU and 25 MHz clocks and crosses the
 complete memory-subsystem VGA boundary. It checks full and partial text/font
-writes and reads, one foreground and one background glyph pixel, 800x525 sync
-timing and polarity, RGB blanking, and CPU-visible raster status after CDC
+writes and reads, an asymmetric bit-0-leftmost foreground pixel followed by a
+background pixel, 800x525 sync timing and polarity, RGB blanking, and
+CPU-visible raster status after CDC
 settling. Frame-image comparison and physical monitor acceptance remain gaps.
 
 ## Software And SoC Integration
@@ -274,4 +275,4 @@ coverage, and state the strongest evidence actually obtained.
 
 ## Issue #133 Structural And Storage Coverage
 
-Hosted `-rtl_compile` runs a token-aware structural check with positive and negative fixtures; it reports diagnostics rather than claiming simulation. Self-hosted `-regfile_smoke` directly covers all register-file structure and unknown-address behavior, while existing RV32I smoke covers producer distances. `-vga_smoke` first initializes every text/font location through its testbench-owned debug port, then checks font/text byte writes and a full known-output scan, so it no longer depends on RTL `initial` storage state. PS2, UART, and VGA status/color CDC behavior remains covered by their directed component tests. Quartus memory inference/resource confirmation is a #32 builder-flow blocker, not a simulation substitute.
+Hosted `-rtl_compile` runs a token-aware structural check with positive and negative fixtures; it reports diagnostics rather than claiming simulation. Self-hosted `-regfile_smoke` directly covers all register-file structure and unknown-address behavior, while existing RV32I smoke covers producer distances. `-vga_smoke` first initializes every text/font location through its testbench-owned debug port, then checks text/font full and partial byte writes plus a full known-output scan, so it no longer depends on RTL `initial` storage state. PS2, UART, and VGA status/color CDC behavior remains covered by their directed component tests. #32 supplies the implemented Quartus actions; only a real licensed-runner map/fit/timing report can close #133 memory-inference/resource evidence.

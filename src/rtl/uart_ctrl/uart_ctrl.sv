@@ -18,11 +18,11 @@ module uart_ctrl
 
     output uart_ctrl_pkg::t_uart_ctrl_mmio_req   mmio_req,
     output logic                  mmio_req_valid,
-    input  wire uart_ctrl_pkg::t_uart_ctrl_mmio_resp  mmio_resp,
+    input  uart_ctrl_pkg::t_uart_ctrl_mmio_resp  mmio_resp,
 
     output uart_ctrl_pkg::t_uart_ctrl_debug_req  debug_req,
     output logic                  debug_req_valid,
-    input  wire uart_ctrl_pkg::t_uart_ctrl_debug_resp debug_resp,
+    input  uart_ctrl_pkg::t_uart_ctrl_debug_resp debug_resp,
 
     output logic [15:0]           crc_error_count,
     output logic [15:0]           frame_error_count
@@ -46,14 +46,18 @@ module uart_ctrl
     uart_ctrl_pkg::t_uart_ctrl_resp packet_resp;
 
     function automatic logic opcode_is_debug(input uart_ctrl_pkg::t_uart_ctrl_opcode opcode);
-        return opcode inside {uart_ctrl_pkg::UART_CTRL_CMD_HALT, uart_ctrl_pkg::UART_CTRL_CMD_RESET_PC,
-                              uart_ctrl_pkg::UART_CTRL_CMD_RESUME, uart_ctrl_pkg::UART_CTRL_CMD_LOAD_IMAGE};
+        return opcode == uart_ctrl_pkg::UART_CTRL_CMD_HALT ||
+               opcode == uart_ctrl_pkg::UART_CTRL_CMD_RESET_PC ||
+               opcode == uart_ctrl_pkg::UART_CTRL_CMD_RESUME ||
+               opcode == uart_ctrl_pkg::UART_CTRL_CMD_LOAD_IMAGE;
     endfunction
 
     function automatic logic opcode_is_memory(input uart_ctrl_pkg::t_uart_ctrl_opcode opcode);
-        return opcode inside {uart_ctrl_pkg::UART_CTRL_CMD_READ, uart_ctrl_pkg::UART_CTRL_CMD_WRITE,
-                              uart_ctrl_pkg::UART_CTRL_CMD_READ_BURST, uart_ctrl_pkg::UART_CTRL_CMD_WRITE_BURST,
-                              uart_ctrl_pkg::UART_CTRL_CMD_LOAD_IMAGE};
+        return opcode == uart_ctrl_pkg::UART_CTRL_CMD_READ ||
+               opcode == uart_ctrl_pkg::UART_CTRL_CMD_WRITE ||
+               opcode == uart_ctrl_pkg::UART_CTRL_CMD_READ_BURST ||
+               opcode == uart_ctrl_pkg::UART_CTRL_CMD_WRITE_BURST ||
+               opcode == uart_ctrl_pkg::UART_CTRL_CMD_LOAD_IMAGE;
     endfunction
 
     always_comb begin
@@ -132,9 +136,10 @@ module uart_ctrl
         endcase
     end
 
-    assign mmio_req.opcode = active_cmd.opcode inside
-                             {uart_ctrl_pkg::UART_CTRL_CMD_WRITE, uart_ctrl_pkg::UART_CTRL_CMD_WRITE_BURST} ?
-                             uart_ctrl_pkg::UART_CTRL_MMIO_WRITE : uart_ctrl_pkg::UART_CTRL_MMIO_READ;
+    assign mmio_req.opcode =
+        (active_cmd.opcode == uart_ctrl_pkg::UART_CTRL_CMD_WRITE ||
+         active_cmd.opcode == uart_ctrl_pkg::UART_CTRL_CMD_WRITE_BURST) ?
+            uart_ctrl_pkg::UART_CTRL_MMIO_WRITE : uart_ctrl_pkg::UART_CTRL_MMIO_READ;
     assign mmio_req.address = active_cmd.address;
     assign mmio_req.wr_data = active_cmd.data;
     assign mmio_req.byte_en = active_cmd.byte_en;

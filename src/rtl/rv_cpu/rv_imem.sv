@@ -29,9 +29,10 @@ module rv_imem
     // Internal signals
     //----------------------------------------------------------
 
-    logic [rv_pkg::RV_INSN_W-1:0]            imem_rf [0:rv_pkg::FROG_IMEM_SIZE_WORDS-1];
     logic [rv_pkg::FROG_IMEM_WORD_IDX_W-1:0] fetch_word_idx_Q100H;
     logic [rv_pkg::FROG_IMEM_WORD_IDX_W-1:0] data_word_idx_Q103H;
+    logic [rv_pkg::RV_INSN_W-1:0]            fetch_read_word_Q101H;
+    logic [rv_pkg::RV_XLEN-1:0]              data_read_word_Q103H;
 
     assign fetch_word_idx_Q100H = imem_word_addr_Q100H[rv_pkg::FROG_IMEM_WORD_IDX_W-1:0];
     assign data_word_idx_Q103H  = req_Q103H.word_idx[rv_pkg::FROG_IMEM_WORD_IDX_W-1:0];
@@ -40,14 +41,36 @@ module rv_imem
     // Fetch read
     //----------------------------------------------------------
 
-    assign imem_instruction_Q101H = imem_rf[fetch_word_idx_Q100H];
+    assign imem_instruction_Q101H = fetch_read_word_Q101H;
 
     //----------------------------------------------------------
     // Storage array
     //----------------------------------------------------------
 
-    // FROG_RTL_EXCEPTION: ram - image/debug storage must retain its explicit
-    // write port and asynchronous fetch contract for synthesis inference.
+`ifdef FROG_QUARTUS
+    // Board synthesis uses an explicit initialized dual-port primitive.
+    frog_quartus_imem #(
+        .INIT_FILE  ("mif/frog_cpu_de10_lite.imem.mif")
+    ) u_frog_quartus_imem (
+        .clk                    (clk),
+        .fetch_word_idx_Q100H   (fetch_word_idx_Q100H),
+        .data_word_idx_Q103H    (data_word_idx_Q103H),
+        .data_ready_Q103H       (ready_Q103H),
+        .data_wr_en_Q103H       (req_Q103H.wr_en),
+        .data_lane_wr_en_Q103H  (req_Q103H.lane_wr_en),
+        .data_wr_word_Q103H     (req_Q103H.wr_word),
+        .fetch_read_word_Q101H  (fetch_read_word_Q101H),
+        .data_read_word_Q103H   (data_read_word_Q103H)
+    );
+`else
+    logic [rv_pkg::RV_INSN_W-1:0] imem_rf [0:rv_pkg::FROG_IMEM_SIZE_WORDS-1];
+
+    assign fetch_read_word_Q101H = imem_rf[fetch_word_idx_Q100H];
+    assign data_read_word_Q103H  = imem_rf[data_word_idx_Q103H];
+
+    // Behavioral memory used by portable simulation.
+    // FROG_RTL_EXCEPTION: ram - portable RAM write port retains the
+    // inference-visible byte-lane shape used by the shared contract.
     always_ff @(posedge clk) begin
         if (req_Q103H.wr_en) begin
             if (req_Q103H.lane_wr_en[0]) imem_rf[data_word_idx_Q103H][7:0]   <= req_Q103H.wr_word[7:0];
@@ -55,10 +78,20 @@ module rv_imem
             if (req_Q103H.lane_wr_en[2]) imem_rf[data_word_idx_Q103H][23:16] <= req_Q103H.wr_word[23:16];
             if (req_Q103H.lane_wr_en[3]) imem_rf[data_word_idx_Q103H][31:24] <= req_Q103H.wr_word[31:24];
         end
-
-        if (rst)              rd_word_Q104H <= '0;
-        else if (ready_Q103H) rd_word_Q104H <= imem_rf[data_word_idx_Q103H];
     end
+`endif
+
+`ifdef FROG_QUARTUS
+    // Port B captures Q103H at the rising edge and directly publishes Q104H.
+    assign rd_word_Q104H = rst ? '0 : data_read_word_Q103H;
+`else
+    // FROG_RTL_EXCEPTION: ram - registered response is part of the
+    // portable RAM read port and preserves its documented Q104H latency.
+    always_ff @(posedge clk) begin
+        if (rst)              rd_word_Q104H <= '0;
+        else if (ready_Q103H) rd_word_Q104H <= data_read_word_Q103H;
+    end
+`endif
 
     //----------------------------------------------------------
     // Assertions

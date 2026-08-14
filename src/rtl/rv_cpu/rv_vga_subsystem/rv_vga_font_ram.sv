@@ -24,13 +24,42 @@ module rv_vga_font_ram
     output logic [7:0]                      pixel_font_row
 );
 
-    logic [7:0] font_mem [0:rv_pkg::FROG_VGA_FONT_SIZE_BYTES-1];
     logic [rv_pkg::FROG_VGA_BYTE_IDX_W-1:0] cpu_byte_addr_Q103H;
+    logic [rv_pkg::RV_XLEN-1:0]             cpu_read_word_Q103H;
+    logic [7:0]                     pixel_read_byte;
 
     assign cpu_byte_addr_Q103H = {cpu_word_idx_Q103H, 2'b00};
 
-    // FROG_RTL_EXCEPTION: ram - dual-clock byte RAM CPU port; macro expansion
-    // would obscure the port shape Quartus needs for storage inference.
+`ifdef FROG_QUARTUS
+    frog_quartus_vga_ram #(
+        .INIT_FILE_0  ("mif/frog_cpu_de10_lite.vga_font.lane0.mif"),
+        .INIT_FILE_1  ("mif/frog_cpu_de10_lite.vga_font.lane1.mif"),
+        .INIT_FILE_2  ("mif/frog_cpu_de10_lite.vga_font.lane2.mif"),
+        .INIT_FILE_3  ("mif/frog_cpu_de10_lite.vga_font.lane3.mif")
+    ) u_frog_quartus_vga_ram (
+        .clk                    (clk),
+        .clk_25MHz              (clk_25MHz),
+        .cpu_ready_Q103H        (ready_Q103H),
+        .cpu_byte_addr_Q103H    (cpu_byte_addr_Q103H),
+        .cpu_wr_en_Q103H        (cpu_wr_en_Q103H),
+        .cpu_lane_wr_en_Q103H   (cpu_lane_wr_en_Q103H),
+        .cpu_wr_word_Q103H      (cpu_wr_word_Q103H),
+        .pixel_byte_addr        (pixel_byte_addr),
+        .cpu_read_word_Q103H    (cpu_read_word_Q103H),
+        .pixel_read_byte        (pixel_read_byte)
+    );
+`else
+    logic [7:0] font_mem [0:rv_pkg::FROG_VGA_FONT_SIZE_BYTES-1];
+
+    assign cpu_read_word_Q103H = {
+        font_mem[cpu_byte_addr_Q103H + 2'd3],
+        font_mem[cpu_byte_addr_Q103H + 2'd2],
+        font_mem[cpu_byte_addr_Q103H + 1'b1],
+        font_mem[cpu_byte_addr_Q103H]
+    };
+
+    // FROG_RTL_EXCEPTION: ram - portable dual-clock byte-RAM CPU port
+    // retains the explicit byte lanes and registered read timing.
     always_ff @(posedge clk) begin
         if (cpu_wr_en_Q103H) begin
             if (cpu_lane_wr_en_Q103H[0]) font_mem[cpu_byte_addr_Q103H] <= cpu_wr_word_Q103H[7:0];
@@ -38,24 +67,29 @@ module rv_vga_font_ram
             if (cpu_lane_wr_en_Q103H[2]) font_mem[cpu_byte_addr_Q103H + 2'd2] <= cpu_wr_word_Q103H[23:16];
             if (cpu_lane_wr_en_Q103H[3]) font_mem[cpu_byte_addr_Q103H + 2'd3] <= cpu_wr_word_Q103H[31:24];
         end
-
-        if (rst) begin
-            cpu_rd_word_Q104H <= '0;
-        end else if (ready_Q103H) begin
-            cpu_rd_word_Q104H <= {
-                font_mem[cpu_byte_addr_Q103H + 2'd3],
-                font_mem[cpu_byte_addr_Q103H + 2'd2],
-                font_mem[cpu_byte_addr_Q103H + 1'b1],
-                font_mem[cpu_byte_addr_Q103H]
-            };
-        end
     end
 
-    // FROG_RTL_EXCEPTION: ram - dual-clock byte RAM scanout port; retain the
-    // direct registered read so the inferred read latency stays explicit.
+    // FROG_RTL_EXCEPTION: ram - portable scanout port preserves the
+    // synchronous pixel read required by the dual-clock RAM contract.
     always_ff @(posedge clk_25MHz) begin
-        if (rst_25MHz) pixel_font_row <= '0;
-        else           pixel_font_row <= font_mem[pixel_byte_addr];
+        pixel_read_byte <= font_mem[pixel_byte_addr];
+    end
+`endif
+
+`ifdef FROG_QUARTUS
+    assign cpu_rd_word_Q104H = rst ? '0 : cpu_read_word_Q103H;
+`else
+    // FROG_RTL_EXCEPTION: ram - the response register is the CPU RAM read
+    // port and preserves the documented Q104H response hold behavior.
+    always_ff @(posedge clk) begin
+        if (rst)                   cpu_rd_word_Q104H <= '0;
+        else if (ready_Q103H)      cpu_rd_word_Q104H <= cpu_read_word_Q103H;
+    end
+`endif
+
+    always_comb begin
+        if (rst_25MHz) pixel_font_row = '0;
+        else           pixel_font_row = pixel_read_byte;
     end
 
     `FROG_ASSERT(vga_font_cpu_word_idx_in_range, clk, rst,

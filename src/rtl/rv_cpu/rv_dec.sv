@@ -1,8 +1,8 @@
-// Decode and register-read stage (Q101H to Q102H)
+// Decode and register-address stage (Q101H to Q102H)
 //----------------------------------------------------------
-// 1. Read source operands from the register file.
+// 1. Capture source-register addresses for the execute stage.
 // 2. Build the immediate value selected by decode control.
-// 3. Register decode payloads into the execute stage.
+// 3. Read source operands during the execute stage.
 //----------------------------------------------------------
 
 `include "../common/macros.svh"
@@ -28,8 +28,8 @@ module rv_dec
     // Internal signals
     //----------------------------------------------------------
 
-    logic [rv_pkg::RV_XLEN-1:0] rs1_data_Q101H;
-    logic [rv_pkg::RV_XLEN-1:0] rs2_data_Q101H;
+    logic [rv_pkg::RV_REG_IDX_W-1:0] rs1_addr_Q102H;
+    logic [rv_pkg::RV_REG_IDX_W-1:0] rs2_addr_Q102H;
     logic [rv_pkg::RV_XLEN-1:0] imm_Q101H;
 
     // Short alias keeps the immediate bit slicing below readable
@@ -61,11 +61,11 @@ module rv_dec
     rv_regfile u_rv_regfile (
         .clk              (clk),
         .rst              (rst),
-        .rs1_addr_Q101H   (ctrl.rs1),
-        .rs2_addr_Q101H   (ctrl.rs2),
+        .rs1_addr_Q102H   (rs1_addr_Q102H),
+        .rs2_addr_Q102H   (rs2_addr_Q102H),
         .wb2rf_req_Q104H  (wb2rf_req_Q104H),
-        .rs1_data_Q101H   (rs1_data_Q101H),
-        .rs2_data_Q101H   (rs2_data_Q101H)
+        .rs1_data_Q102H   (rs1_data_Q102H),
+        .rs2_data_Q102H   (rs2_data_Q102H)
     );
 
     //----------------------------------------------------------
@@ -75,8 +75,8 @@ module rv_dec
     // Q101H -> Q102H, held in place while rv_ctrl stalls this stage
     `DFF_RST_EN(pc_Q102H, pc_Q101H, clk, ready_Q101H, rst, '0)
     `DFF_RST_EN(instruction_Q102H, instruction_Q101H, clk, ready_Q101H, rst, '0)
-    `DFF_RST_EN(rs1_data_Q102H, rs1_data_Q101H, clk, ready_Q101H, rst, '0)
-    `DFF_RST_EN(rs2_data_Q102H, rs2_data_Q101H, clk, ready_Q101H, rst, '0)
+    `DFF_RST_EN(rs1_addr_Q102H, ctrl.rs1, clk, ready_Q101H, rst, '0)
+    `DFF_RST_EN(rs2_addr_Q102H, ctrl.rs2, clk, ready_Q101H, rst, '0)
     `DFF_RST_EN(imm_Q102H, imm_Q101H, clk, ready_Q101H, rst, '0)
 
     //----------------------------------------------------------
@@ -85,7 +85,7 @@ module rv_dec
 
     `FROG_ASSERT_KNOWN(decode_instruction_known, clk, rst, instruction_Q101H)
     `FROG_ASSERT_KNOWN(decode_imm_known, clk, rst, imm_Q101H)
-    `FROG_ASSERT_STABLE_WHEN(decode_payload_stable_when_held, clk, rst,
-                             !ready_Q101H, rs1_data_Q102H)
+    `FROG_ASSERT_STABLE_WHEN(decode_address_stable_when_held, clk, rst,
+                             !ready_Q101H, rs1_addr_Q102H)
 
 endmodule

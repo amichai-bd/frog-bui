@@ -48,6 +48,11 @@ jobs:
           for selector in c-smoke mmio-basic vga-pixel-smoke console-demo fpga-demo; do
             python3 tools/build/frog_builder.py -software_image -selector "$selector" -dry_run -json
           done
+      - name: Validate Quartus builder contracts
+        run: |
+          python3 -m unittest tools.build.test_quartus_flow -v
+          python3 tools/build/frog_builder.py -quartus_synth -selector c-smoke -dry_run -json
+          python3 tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -dry_run -json
       - name: Validate UART control CLI
         run: |
           python3 -m unittest tools.uart_ctrl.test_uart_ctrl -v

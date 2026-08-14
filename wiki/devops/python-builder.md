@@ -59,17 +59,20 @@ python tools/build/frog_builder.py <action> [flags]
 | `-csr_smoke` | self-hosted local | Compile and execute the focused CSR legality, trap/`mret`, reset, counter inhibit/rollover/stall/debug-hold, and LFSR test. |
 | `-ps2_smoke` | self-hosted local | Compile and execute asynchronous serialized PS2 receive, FIFO/MMIO counts/pop/clear priorities, error, disable, partial-write, and overflow coverage with a 120-second simulation timeout; `-dry_run` validates the contract without claiming simulation passed. Help is side-effect free and unknown flags are usage errors. |
 | `-uart_debug_smoke` | self-hosted local | Compile and execute UART packet monitor/checker and CPU debug-bridge coverage; `-dry_run` validates the contract without claiming simulation passed. |
-| `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM/VGA-text/VGA-font MIF, and manifest artifacts for a software selector. |
+| `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM/VGA-text/VGA-font MIF, and manifest artifacts for a software selector. `-software_toolchain wsl` explicitly selects the default WSL distribution on Windows. |
 | `-vga_smoke` | self-hosted simulator | Run the directed VGA text/font memory, glyph-pixel, raster-timing, and status simulation. |
 | `-regfile_smoke` | self-hosted simulator | Run focused x0, every-address, dual-read, Q104H bypass, reset, and unknown-address register-file simulation. |
 | `-software_image_sim` | self-hosted simulator | `mmio-basic` and `illegal-trap-runtime` build and run through SoC RTL; other selectors are contract-only. `-prebuilt` verifies manifest/source/artifact hashes. If the native compiler is absent, normal execution may use that verified prebuilt fallback; compile or source failures never do. |
+| `-quartus_synth` | self-hosted Quartus | Build the selected image natively or with explicit WSL, materialize the DE10-Lite project, and run native `quartus_map`; require the synthesis report. |
+| `-quartus_full_compile` | self-hosted Quartus | Build the selected image natively or with explicit WSL, materialize the DE10-Lite project, and run native `quartus_sh --flow compile`; require map/fit/timing/flow reports and the SOF. |
 | `-regression -level level0|level1` | self-hosted | Expand the checked-in platform manifest, run selected labels with per-test timeouts, and collect logs. |
 | `-stats_collection` | hosted | Normalize configured builder JSON into reviewer-facing JSON and Markdown CI statistics. |
 | `-wiki_generation` | hosted | Validate or generate the static wiki site from approved checked-in Markdown; requires Python 3.9+ and the pinned dependency in `tools/wiki_creator/requirements.txt`. |
 | `-list_targets` | hosted | List implemented and planned target families. |
 
 Common flags are `-tag <tag>`, `-json`, `-dry_run`, and `-h`/`--help` where
-the action supports them.
+the action supports them. Software-image and implemented FPGA actions also
+accept `-software_toolchain native|wsl`; `native` is the default.
 
 ## Friendly Command Mapping
 
@@ -82,7 +85,9 @@ mode. The complete compatibility table is
 Normal mode executes the resolved direct action. `-dry_run` prints the exact
 `python tools/build/frog_builder.py ...` command without running it; `-json`
 provides structured resolution output. FPGA mappings resolve only to the
-builder-owned planned targets and never call vendor tools directly.
+builder-owned targets and never call vendor tools directly. Synthesis and full
+compile are implemented; reload and programming remain planned until Issues #33
+and #34.
 
 The direct host-check command remains available for debugging:
 
@@ -92,8 +97,8 @@ python tools/ci_check/host_check.py -tag <tag>
 
 ## Build Graph Seed
 
-The issue #6 graph has three implemented hosted-safe targets and planned target
-families:
+The issue #6 graph now includes implemented hosted, simulator, software-image,
+and builder-owned Quartus targets plus planned later families:
 
 | Target | Family | Status | Runner |
 | --- | --- | --- | --- |
@@ -111,8 +116,8 @@ families:
 | `software_image_sim` | software-image simulation test | implemented executable `mmio-basic` and `illegal-trap-runtime` SoC tests plus explicit contract-only selectors | self-hosted |
 | `regression` | regression suite | implemented for platform level0/level1, including the focused register-file gate | self-hosted |
 | `isa_coverage_report` | ISA/coverage report | planned | hosted later |
-| `quartus_synth` | Quartus synthesis | planned | self-hosted later |
-| `quartus_full_compile` | Quartus full compile | planned | self-hosted later |
+| `quartus_synth` | Quartus synthesis | implemented project materialization, selected-image staging, `quartus_map`, and report checks | self-hosted |
+| `quartus_full_compile` | Quartus full compile | implemented project materialization, selected-image staging, complete flow, report checks, and SOF check | self-hosted |
 | `mif_reload` | MIF reload | planned | self-hosted later |
 | `safe_program` | safe programming | planned | self-hosted later |
 | `stats_collection` | stats collection | implemented JSON/Markdown CI report | hosted |
@@ -183,6 +188,60 @@ Focused unit tests that mock simulator commands also mock transcript attachment;
 synthetic command results must never replace reviewer-facing `*_latest.log`
 evidence from an executable simulator run.
 
+## Quartus Synthesis And Full Compile
+
+The direct commands are:
+
+```text
+python tools/build/frog_builder.py -quartus_synth -selector c-smoke
+python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo
+python tools/build/frog_builder.py -quartus_synth -selector c-smoke -software_toolchain wsl
+python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -software_toolchain wsl
+```
+
+Each action validates `src/fpga/rv_cpu/de10_lite/build.yaml`, checked-in
+QPF/QSF/SDC and source/include dependencies, and the selected software-image
+contract. A real run invalidates the exact selector/flow output before resolving
+the required Quartus executable, then compiles and hash-checks the image and
+materializes a source-tree mirror plus all four MIFs under:
+
+```text
+workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/
+```
+
+The optional WSL backend is a supported Windows split-host configuration. The
+builder invokes the complete RISC-V GCC/binutils set in the default WSL
+distribution and writes the normal artifacts into the mounted Windows
+worktree. It then verifies the successful generated manifest, selector, path
+containment, and MIF SHA-256 values before materialization. `quartus_map` or
+`quartus_sh` still runs natively on Windows from `PATH`. A missing tool, failed
+WSL command, incomplete manifest, or hash mismatch stops the action; there is no
+prebuilt fallback and no weakened PASS condition.
+
+`quartus_synth` runs `quartus_map` and requires the `.map.rpt`.
+`quartus_full_compile` runs `quartus_sh --flow compile` and requires `.map.rpt`,
+`.fit.rpt`, `.sta.rpt`, `.flow.rpt`, and `frog_cpu_de10_lite.sof`. A nonzero
+return code, a missing output, or explicit timing-failure/negative-slack evidence
+fails the action. The normalized JSON records the machine timing decision.
+
+Executed actions write `frog.quartus_flow.v1` JSON, Markdown, and the complete
+Quartus log below the flow's `reports/` directory, plus a
+`frog.quartus_materialization.v1` source/MIF hash record. Generated projects,
+MIFs, databases, reports, and SOFs remain ignored output. The detailed FPGA
+contract is in `wiki/src/fpga/quartus/`.
+
+Before every real action, the builder invalidates the prior exact selector/flow
+output. An early configuration, tool-resolution, or software-build failure
+cannot leave an older PASS report or SOF looking current.
+
+Direct `-dry_run` validates the entire path/selector/output/command contract
+without requiring Quartus or a compiler and without writing `workdir/`. Friendly
+`-dry_run` prints the resolved builder action and likewise performs no action.
+Direct `--help` is side-effect free; unknown flags and missing option values
+return usage exit code `2` without launching a licensed flow. Real flows require
+`runner:self-hosted`; a missing `quartus_map`/`quartus_sh` returns an actionable
+operational failure instead of a hosted pass.
+
 ## Host Dependency Check
 
 ### Report Fields
@@ -192,7 +251,7 @@ Each tool row reports:
 | Field | Meaning |
 | --- | --- |
 | name | Logical tool name. |
-| requirement | `now` (needed for current work and CI) or `later` (needed for full flows added by later issues). |
+| requirement | `now` (needed for hosted bootstrap) or `later` (optional there, but required when its owning self-hosted action is selected). |
 | path | Discovered executable path, or empty when missing. |
 | version | First line of the tool's version output when available. |
 | status | `ok`, `missing`, `missing (optional)`, or `outdated`. |
@@ -203,7 +262,7 @@ Each tool row reports:
 | Class | Examples | Failure Behavior |
 | --- | --- | --- |
 | `now` | `python` (>= 3.8), `git` | Missing or outdated fails the check (exit `1`). |
-| `later` | Questa `vsim`, Quartus `quartus_sh`/`quartus_pgm`, RISC-V `*-elf-gcc` | Missing is reported with remediation but does not fail the bootstrap check. |
+| `later` | Questa `vsim`, Quartus `quartus_sh`/`quartus_pgm`, RISC-V `*-elf-gcc` | Missing is reported but does not fail the hosted bootstrap check; an implemented action that owns the tool rejects a real run when it is absent. |
 
 ### Exit Codes
 
@@ -223,7 +282,9 @@ python3 tools/build/frog_builder.py -bootstrap -tag ci
 ```
 
 Hosted Linux provides the required-now tools, so the host-check step passes;
-required-later tools are reported as optional and do not fail hosted CI.
+required-later tools are reported as optional and do not fail hosted CI. This
+classification does not make them optional for an owning action: real Quartus
+runs fail before materialization when their executable is absent.
 Licensed/local tool presence (Questa, Quartus, board access) is validated only
 where those flows run, on `runner:self-hosted`, per `wiki/devops/BKM-gh.md`.
 
@@ -283,12 +344,20 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python -m unittest tools.build.test_frog_builder.RegressionRunnerTests -v` | Validates pass/failure summaries, log pointers, software-image/config context, next-debug guidance, and timeout diagnostics. |
 | `python -m unittest tools.build.test_frog_builder -v` | Proves timeout diagnostics use the configured timeout value. |
 | `python tools/build/frog_builder.py -software_image -selector <name>` | Also builds `illegal-trap-runtime` as `rv32i_zicsr`; fails actionably if the RISC-V toolchain is absent. |
+| `python tools/build/frog_builder.py -software_image -selector c-smoke -software_toolchain wsl -json` | On Windows, builds the real image with the default WSL distribution and records `toolchain_backend: wsl`; all required outputs and hashes remain mandatory. |
 | `python tools/build/frog_builder.py -software_image -selector <name> -dry_run` | Validates every manifest source, linker script, memory map, selector descriptor, and artifact plan without requiring the toolchain or writing output. |
-| `python -m unittest tools.build.test_software_image -v` | Checks little-endian MIF conversion, missing-toolchain diagnostics, and the `nm` to `objdump -t` fallback. |
+| `python -m unittest tools.build.test_software_image -v` | Checks little-endian MIF conversion, native/WSL discovery and path translation, missing-toolchain diagnostics, and the `nm` to `objdump -t` fallback. |
 | `python tools/build/frog_builder.py -software_image_sim -selector mmio-basic` | Builds the image, converts all four memory binaries, runs the SoC testbench, and requires retire-reference, signature, side-effect, summary, and PASS checks. |
 | `python tools/build/frog_builder.py -software_image_sim -selector illegal-trap-runtime` | Builds/runs all six CSR encodings and three recoverable illegal traps with independent retire, exact trap count, signature, and LEDR checks. |
 | `python tools/build/frog_builder.py -software_image_sim -selector mmio-basic -prebuilt` | Verifies the generated manifest plus current source/artifact SHA-256 values before split-host simulation; stale or escaping paths fail. |
 | `python tools/build/frog_builder.py -software_image_sim -selector <name> -dry_run -json` | Valid JSON with planned selector, source, testbench, and image dependency checks and no simulation claim. |
+| `python tools/build/frog_builder.py -quartus_synth -selector c-smoke -dry_run -json` | Write-free validation with `status: planned`, exact `quartus_map` command, generated path, and required synthesis report. |
+| `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -dry_run -json` | Write-free validation with exact full-compile command plus map/fit/timing/flow report and SOF paths. |
+| `python tools/build/frog_builder.py -quartus_synth -selector c-smoke` | On a licensed self-hosted machine, materializes the project, runs synthesis, and requires `frog_cpu_de10_lite.map.rpt`. |
+| `python tools/build/frog_builder.py -quartus_synth -selector c-smoke -software_toolchain wsl` | Builds the image with WSL GCC/binutils, verifies the handoff, runs native Windows Quartus synthesis, and requires the map report. |
+| `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo` | On a licensed self-hosted machine, runs the complete flow and requires all declared reports, accepted timing evidence, and `frog_cpu_de10_lite.sof`. |
+| `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -software_toolchain wsl` | Builds the image with WSL, runs native Windows full compile, and enforces return code, required reports, timing evidence, and SOF. |
+| `python -m unittest tools.build.test_quartus_flow -v` | Covers manifest/source validation, native/WSL backend forwarding, write-free dry-run, include/MIF materialization, strict direct CLI parsing, stale-output invalidation, commands, report/SOF/timing enforcement, and missing tools. |
 | `python -m unittest tools.stats.test_ci_stats -v` | Pass/fail/planned counting, missing-required-input, output, and dry-run contracts pass. |
 | `python tools/build/frog_builder.py -stats_collection -dry_run` | Configured report contract validates without reading inputs or writing output. |
 | `python tools/build/frog_builder.py -stats_collection` | Writes JSON and Markdown statistics from the configured builder reports; missing required inputs fail actionably. |
@@ -309,6 +378,7 @@ trees, and wiki specs. Generated output stays out of source control:
 
 - Issue: 05 - Add host dependency and wrapper bootstrap checks.
 - Issue: 06 - Introduce Python builder project bootstrap.
+- Issue: 32 - Add builder-owned Quartus synthesis and full-compile targets.
 - Implementation: `tools/build/frog_builder.py`, `tools/ci_check/host_check.py`,
   `cfg/bin/frog-build`, `cfg/bin/frog-build.cmd`, `.github/workflows/ci.yml`.
 - Future: later issues extend `tools/build/` and the `frog-build` actions

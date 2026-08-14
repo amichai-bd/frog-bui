@@ -23,8 +23,8 @@ module rv_dmem_ram
     // Internal signals
     //----------------------------------------------------------
 
-    logic [rv_pkg::RV_XLEN-1:0]              dmem_rf [0:rv_pkg::FROG_DMEM_SIZE_WORDS-1];
     logic [rv_pkg::FROG_DMEM_WORD_IDX_W-1:0] word_idx_Q103H;
+    logic [rv_pkg::RV_XLEN-1:0]              read_word_Q103H;
 
     assign word_idx_Q103H = req_Q103H.word_idx[rv_pkg::FROG_DMEM_WORD_IDX_W-1:0];
 
@@ -32,8 +32,27 @@ module rv_dmem_ram
     // Storage array
     //----------------------------------------------------------
 
-    // FROG_RTL_EXCEPTION: ram - byte-enabled storage and Q104H read are kept
-    // direct so synthesis sees the intended RAM port; contents are loader-owned.
+`ifdef FROG_QUARTUS
+    // Board synthesis uses an explicit initialized primitive.
+    frog_quartus_dmem #(
+        .INIT_FILE  ("mif/frog_cpu_de10_lite.dmem.mif")
+    ) u_frog_quartus_dmem (
+        .clk                 (clk),
+        .word_idx_Q103H      (word_idx_Q103H),
+        .ready_Q103H         (ready_Q103H),
+        .wr_en_Q103H         (req_Q103H.wr_en),
+        .lane_wr_en_Q103H    (req_Q103H.lane_wr_en),
+        .wr_word_Q103H       (req_Q103H.wr_word),
+        .read_word_Q103H     (read_word_Q103H)
+    );
+`else
+    logic [rv_pkg::RV_XLEN-1:0] dmem_rf [0:rv_pkg::FROG_DMEM_SIZE_WORDS-1];
+
+    assign read_word_Q103H = dmem_rf[word_idx_Q103H];
+
+    // Behavioral memory used by portable simulation.
+    // FROG_RTL_EXCEPTION: ram - portable RAM write port retains the
+    // inference-visible byte-lane shape used by the shared contract.
     always_ff @(posedge clk) begin
         if (req_Q103H.wr_en) begin
             if (req_Q103H.lane_wr_en[0]) dmem_rf[word_idx_Q103H][7:0]   <= req_Q103H.wr_word[7:0];
@@ -41,10 +60,20 @@ module rv_dmem_ram
             if (req_Q103H.lane_wr_en[2]) dmem_rf[word_idx_Q103H][23:16] <= req_Q103H.wr_word[23:16];
             if (req_Q103H.lane_wr_en[3]) dmem_rf[word_idx_Q103H][31:24] <= req_Q103H.wr_word[31:24];
         end
-
-        if (rst)             rd_word_Q104H <= '0;
-        else if (ready_Q103H) rd_word_Q104H <= dmem_rf[word_idx_Q103H];
     end
+`endif
+
+`ifdef FROG_QUARTUS
+    // The primitive captures Q103H at the rising edge and directly publishes Q104H.
+    assign rd_word_Q104H = rst ? '0 : read_word_Q103H;
+`else
+    // FROG_RTL_EXCEPTION: ram - registered response is part of the
+    // portable RAM read port and preserves its documented Q104H latency.
+    always_ff @(posedge clk) begin
+        if (rst)              rd_word_Q104H <= '0;
+        else if (ready_Q103H) rd_word_Q104H <= read_word_Q103H;
+    end
+`endif
 
     //----------------------------------------------------------
     // Assertions

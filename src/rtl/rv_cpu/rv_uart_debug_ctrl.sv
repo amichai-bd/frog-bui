@@ -8,12 +8,12 @@ module rv_uart_debug_ctrl
 (
     input  logic                  clk,
     input  logic                  rst,
-    input  wire uart_ctrl_pkg::t_uart_ctrl_debug_req  uart_req,
+    input  uart_ctrl_pkg::t_uart_ctrl_debug_req  uart_req,
     input  logic                  uart_req_valid,
     output uart_ctrl_pkg::t_uart_ctrl_debug_resp uart_resp,
     output rv_pkg::t_debug_mem_req        debug_mem_req,
     output logic                  debug_mem_req_valid,
-    input  wire rv_pkg::t_debug_mem_resp       debug_mem_resp,
+    input  rv_pkg::t_debug_mem_resp       debug_mem_resp,
     input  logic                  debug_halt_ack,
     output logic                  debug_halt_req,
     output logic                  debug_pc_rst
@@ -28,9 +28,11 @@ module rv_uart_debug_ctrl
     logic next_debug_pc_rst;
 
     function automatic logic opcode_needs_memory(input uart_ctrl_pkg::t_uart_ctrl_opcode opcode);
-        return opcode inside {uart_ctrl_pkg::UART_CTRL_CMD_READ, uart_ctrl_pkg::UART_CTRL_CMD_WRITE,
-                              uart_ctrl_pkg::UART_CTRL_CMD_READ_BURST, uart_ctrl_pkg::UART_CTRL_CMD_WRITE_BURST,
-                              uart_ctrl_pkg::UART_CTRL_CMD_LOAD_IMAGE};
+        return opcode == uart_ctrl_pkg::UART_CTRL_CMD_READ ||
+               opcode == uart_ctrl_pkg::UART_CTRL_CMD_WRITE ||
+               opcode == uart_ctrl_pkg::UART_CTRL_CMD_READ_BURST ||
+               opcode == uart_ctrl_pkg::UART_CTRL_CMD_WRITE_BURST ||
+               opcode == uart_ctrl_pkg::UART_CTRL_CMD_LOAD_IMAGE;
     endfunction
 
     always_comb begin
@@ -108,9 +110,10 @@ module rv_uart_debug_ctrl
     end
 
     assign debug_mem_req.cmd = !debug_mem_req_valid ? rv_pkg::MEM_CMD_NONE :
-                               active_req.opcode inside
-                               {uart_ctrl_pkg::UART_CTRL_CMD_WRITE, uart_ctrl_pkg::UART_CTRL_CMD_WRITE_BURST,
-                                uart_ctrl_pkg::UART_CTRL_CMD_LOAD_IMAGE} ? rv_pkg::MEM_CMD_WRITE : rv_pkg::MEM_CMD_READ;
+                               (active_req.opcode == uart_ctrl_pkg::UART_CTRL_CMD_WRITE ||
+                                active_req.opcode == uart_ctrl_pkg::UART_CTRL_CMD_WRITE_BURST ||
+                                active_req.opcode == uart_ctrl_pkg::UART_CTRL_CMD_LOAD_IMAGE) ?
+                                   rv_pkg::MEM_CMD_WRITE : rv_pkg::MEM_CMD_READ;
     assign debug_mem_req.address = active_req.address;
     assign debug_mem_req.wr_data = active_req.data;
     assign debug_mem_req.byte_en = active_req.byte_en;

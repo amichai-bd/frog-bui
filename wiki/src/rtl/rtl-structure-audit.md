@@ -2,7 +2,7 @@
 
 This audit freezes the behavior-preserving structural decisions for Issue #133.
 It covers every synthesizable SystemVerilog source under `src/rtl/` and
-`src/fpga/` at base commit `a75e0e5caf2d878cc80d41a02ba6821a821634c4`.
+`src/fpga/` after integrating `origin/main` commit `277fa8c56b910df1b554d4b45d510734683844e4`.
 The implementation must preserve pipeline depth, latency, reset polarity,
 memory-map values, MMIO behavior, external pins, and clock frequencies.
 
@@ -21,10 +21,10 @@ classified so examples do not become violations.
 
 | Baseline item | Count | Decision |
 | --- | ---: | --- |
-| Synthesizable modules | 35 | Keep the hierarchy; no split or merge has ownership, verification, or synthesis evidence. |
+| Synthesizable modules | 39 | Preserve the #32 board-memory hierarchy. The only #133 file split is the existing `frog_quartus_vga_lane` helper out of `frog_quartus_vga_ram.sv`, required for one-primary-module-per-file; it changes neither ports nor primitive behavior. |
 | Synthesizable packages | 2 | Keep `rv_pkg` and `uart_ctrl_pkg`; no new package or dependency edge is justified. |
 | Wildcard imports | 33 | Remove them from synthesizable modules and qualify public symbols at the use site. |
-| Storage owners / unpacked declarations | 6 / 8 | Keep their shapes and port timing; make every unpacked range explicit. |
+| Storage owners / unpacked declarations | 6 / 10 | Keep six physical portable storage owners and make all ten unpacked declarations explicit, including next-state and lane-response workspaces. |
 | Memory power-up `initial` blocks | 4 | Remove from IMEM, DMEM, VGA text RAM, and VGA font RAM; images/initial content are builder/MIF or testbench responsibilities. |
 | Other `initial` blocks | 1 | Keep only the divider's elaboration-time parameter guard as a tagged exception. |
 | Legacy `_P1`/`_P2` clusters | 3 | Rename PS2, VGA status, and VGA graphics values using the local-stage/CDC convention below. |
@@ -69,15 +69,19 @@ frog_cpu_de10_lite_top                         physical integration shell
 `-- rv_memory_subsystem                       platform-memory integration shell
     |-- rv_ls                                 address/region-decode owner
     |-- rv_imem                               instruction storage wrapper
+    |   `-- frog_quartus_imem (FROG_QUARTUS) board M9K realization
     |-- rv_dmem_ram                           data storage wrapper
+    |   `-- frog_quartus_dmem (FROG_QUARTUS) board M9K realization
     |-- rv_mmio                               MMIO register/address owner + CDC
     |-- ps2_keyboard                          PS2 FIFO/state owner
     |   `-- ps2_keyboard_rx                   PS2 pin CDC/frame owner
     `-- rv_vga_subsystem                      VGA integration shell
         |-- rv_vga_text_mem_wrap              text-port adapter
         |   `-- rv_vga_text_ram               dual-clock text storage
+        |       `-- frog_quartus_vga_ram (FROG_QUARTUS, four lane M9Ks)
         |-- rv_vga_font_mem_wrap              font-port adapter
         |   `-- rv_vga_font_ram               dual-clock font storage
+        |       `-- frog_quartus_vga_ram (FROG_QUARTUS, four lane M9Ks)
         |-- rv_vga_sync_gen                   raster state owner
         `-- rv_graphics_engine                pixel-pipeline transform/state + CDC
 
@@ -98,9 +102,11 @@ one parent contains multiple instances, a role suffix follows the complete
 module name, for example `u_rv_button_reset_sync_cpu` and
 `u_rv_button_reset_sync_pixel`. Generate blocks use a `gen_` role name.
 
-No module merge or split is approved. Current boundaries correspond to an
-integration, protocol, state, storage, CDC, datapath, or FPGA-wrapper owner and
-are independently useful for review, simulation, or inference.
+The #32 source initially placed the existing `frog_quartus_vga_lane` helper and
+`frog_quartus_vga_ram` wrapper in one file. #133 splits those two existing modules
+into matching file stems so the checker can enforce one primary module per file.
+The wrapper-to-lane hierarchy, parameters, ports, `altsyncram` settings, and
+four-lane behavior are unchanged. No other module merge or split is approved.
 
 ## Package Ownership And Dependency Map
 
@@ -158,12 +164,18 @@ structural checker requires the paired topology and rejects legacy `_P*` names.
 
 | Owner | Shape and ports | Read/write behavior | Initialization/reset/arbitration | Intended FPGA realization |
 | --- | --- | --- | --- | --- |
-| `rv_imem.imem_rf` | 16K x 32, explicit `[0:FROG_IMEM_SIZE_WORDS-1]`; combinational fetch read plus CPU/debug clocked word port | Fetch read is asynchronous by the fixed Q100H/Q101H contract; data read registers in Q104H; four byte write lanes; same-address read/write follows device inference | No RTL `initial` or array reset. Builder-selected IMEM image/debug load owns contents; only Q104H response resets. CPU/debug arbitration is upstream. | The asynchronous fetch contract may prevent M9K inference; Quartus must report the actual logic/MLAB/M9K cost and the exception is accepted only with that evidence. |
-| `rv_dmem_ram.dmem_rf` | 16K x 32, explicit `[0:FROG_DMEM_SIZE_WORDS-1]`; one clocked word port | Registered Q104H read and four byte writes; same-clock read-during-write is device/inference defined and not architecturally consumed as a deterministic collision | No RTL `initial` or array reset. Builder DMEM image/debug/software stores own contents; response resets. CPU/debug arbitration is upstream. | M9K block memory, subject to Quartus inference evidence. |
-| `rv_vga_text_ram.text_mem` | 4096 x 8, explicit byte range; CPU 32-bit/byte-enable port plus pixel byte-read port on another clock | CPU Q104H read holds when not ready; pixel read is synchronous; cross-domain same-byte collision is device-defined | No RTL `initial` or storage reset. Builder VGA-text MIF/testbench writes own contents; only port outputs reset. | True/simple dual-port M9K memory, subject to Quartus evidence. |
-| `rv_vga_font_ram.font_mem` | 4096 x 8, explicit byte range; CPU 32-bit/byte-enable port plus pixel byte-read port on another clock | Same contract as text RAM | No RTL `initial` or storage reset. Builder VGA-font MIF/testbench writes own contents; only port outputs reset. | True/simple dual-port M9K memory, subject to Quartus evidence. |
-| `rv_regfile.rf` | 32 x RV_XLEN, explicit `[0:RV_REG_COUNT-1]`; two asynchronous reads, one Q104H write | x0 returns zero; same-cycle Q104H-to-Q101H bypass wins; back-to-back writes update in order | Deterministic synchronous reset through `DFF_MEM_RST`; no external arbitration | Registers/ALMs (not block RAM) because two asynchronous reads and full architectural reset are intentional. |
-| `ps2_keyboard.fifo_mem` | 8 x `t_ps2_fifo_entry`, explicit `[0:PS2_FIFO_DEPTH-1]`; one CPU-clock state array and combinational oldest-entry read | A pop advances the read pointer; a receive writes the selected slot; a simultaneous full-FIFO pop/receive keeps the count full and accepts the replacement entry. No byte lanes. | `DFF_MEM_RST` resets and clear-FIFO zeroes the physical contents; `next_fifo_mem` is combinational next-state workspace, not a second resource. Pop/clear/receive arbitration is owned by `ps2_keyboard`. | Registers/ALMs (small resettable FIFO), not block RAM. |
+| `rv_imem.imem_rf` | Portable 16K x 32, explicit `[0:FROG_IMEM_SIZE_WORDS-1]`; fetch plus CPU/debug word port | Portable fetch is combinational into Q101H; data response is Q104H with four byte lanes. | No RTL `initial` or array reset; selected image/debug load owns contents and only response state resets. | Under `FROG_QUARTUS`, `frog_quartus_imem` is the explicit initialized MAX 10 M9K realization; a real map report must confirm it. |
+| `rv_dmem_ram.dmem_rf` | Portable 16K x 32, explicit `[0:FROG_DMEM_SIZE_WORDS-1]`; clocked word port | Registered Q104H read and four byte writes; collision result is device-defined. | No RTL `initial` or array reset; builder DMEM image/debug/software stores own contents. | Under `FROG_QUARTUS`, `frog_quartus_dmem` is the explicit initialized MAX 10 M9K realization; a real map report must confirm it. |
+| `rv_vga_text_ram.text_mem` | Portable 4096 x 8 explicit byte range; CPU word/byte-enable and pixel byte-read ports | CPU Q104H response holds while not ready; pixel read is synchronous; cross-domain same-byte collision is device-defined. | No RTL `initial` or storage reset; builder MIF/testbench writes own contents and port outputs reset independently. | Under `FROG_QUARTUS`, `frog_quartus_vga_ram` instantiates four initialized MAX 10 byte-lane M9Ks; a real map report must confirm all lanes. |
+| `rv_vga_font_ram.font_mem` | Portable 4096 x 8 explicit byte range; CPU word/byte-enable and pixel byte-read ports | Same contract as text RAM. | No RTL `initial` or storage reset; builder MIF/testbench writes own contents and port outputs reset independently. | Under `FROG_QUARTUS`, `frog_quartus_vga_ram` instantiates four initialized MAX 10 byte-lane M9Ks; a real map report must confirm all lanes. |
+| `rv_regfile.rf` | 32 x RV_XLEN, explicit `[0:RV_REG_COUNT-1]`; two asynchronous Q102H reads and one Q104H write | x0 is zero; same-cycle Q104H-to-Q102H bypass wins only for a known matching address; back-to-back writes update in order. | Deterministic synchronous reset through `DFF_MEM_RST`; no external arbitration. | Registers/ALMs, not block RAM, because two asynchronous reads and architectural reset are intentional. |
+| `ps2_keyboard.fifo_mem` | 8 x `t_ps2_fifo_entry`, explicit `[0:PS2_FIFO_DEPTH-1]`; CPU-clock storage with combinational oldest-entry read | Pop advances read pointer; receive writes selected slot; full-FIFO pop/receive keeps count full while accepting the replacement. | `DFF_MEM_RST` resets contents; `next_fifo_mem` is next-state workspace, not a second physical resource. | Registers/ALMs (small resettable FIFO), not block RAM. |
+
+The ten checker-visible unpacked declarations are the six state arrays above plus
+`next_rf_Q104H`, `next_fifo_mem`, and the `cpu_lane_read`/`pixel_lane_read`
+four-lane response workspaces in `frog_quartus_vga_ram`. The latter three are
+combinational/registered support vectors, not independent memories. The board
+RAM state itself is the documented `altsyncram` primitive hierarchy above.
 
 Static checks require each depth to be positive and a power of two where index
 slicing assumes it, `$clog2(depth)` to match the declared index width, and the
@@ -207,10 +219,11 @@ sequential block is legal only with a source comment beginning
 
 | Module | Direct block | Accepted reason |
 | --- | --- | --- |
-| `rv_imem` | CPU/debug memory port | Preserves inferred storage with byte writes and registered response while fetch remains combinational. |
-| `rv_dmem_ram` | memory port | Preserves block-memory inference with byte writes and registered response. |
-| `rv_vga_text_ram` | CPU port; pixel port | Two-clock inferred RAM template. Both output registers are part of the RAM ports. |
-| `rv_vga_font_ram` | CPU port; pixel port | Same two-clock inferred RAM template; this is the justified PR #113 macro exception. |
+| `rv_imem` | CPU/debug RAM port; response register | Preserves the portable memory model with byte writes and registered response. |
+| `rv_dmem_ram` | RAM port; response register | Preserves the portable memory model with byte writes and registered response. |
+| `rv_vga_text_ram` | CPU RAM port; pixel RAM port; response register | Three tagged blocks form the dual-clock portable RAM template. |
+| `rv_vga_font_ram` | CPU RAM port; pixel RAM port; response register | Three tagged blocks form the dual-clock portable RAM template; this is the justified PR #113 macro exception. |
+| `frog_quartus_imem`, `frog_quartus_dmem`, `frog_quartus_vga_lane` | explicit `altsyncram` primitive | Board-only vendor RAM realization selected by `FROG_QUARTUS`; it is a RAM/CDC exception, not an untagged direct sequential block. |
 | `ps2_keyboard_rx` | pin synchronizer | Metastability containment; no logic between meta/sync stages. Retained edge history uses a macro. |
 | `uart_ctrl_rx` | pin synchronizer | Metastability containment; protocol state uses macros. |
 | `rv_mmio` | VGA-status synchronizer | Pixel-domain levels cross to CPU domain; MMIO state uses macros. |
@@ -270,10 +283,10 @@ embeds the checker report.
 | Boundary | Before | After |
 | --- | --- | --- |
 | CPU stages | Q100H fetch through Q104H retire | Unchanged. |
-| IMEM fetch | Combinational read into Q101H | Unchanged; only initialization/declaration policy changes. |
-| Data-side memories | Q103H request, registered Q104H response, ready hold | Unchanged. |
-| VGA scanout | Two synchronous byte reads at 25 MHz | Unchanged; local stage names become explicit. |
-| Register file | Two async Q101H reads, Q104H write/bypass | Unchanged. |
+| IMEM fetch | Portable combinational read into Q101H | #32 board M9K captures the same address on the falling edge and exposes an unregistered word before the Q101H/Q102H boundary; architectural latency is preserved. |
+| Data-side memories | Q103H request, registered Q104H response, ready hold | Unchanged in the portable and `FROG_QUARTUS` realizations. |
+| VGA scanout | Two synchronous byte reads at 25 MHz | Unchanged; local stage names are explicit and the board realization selects explicit byte-lane M9Ks. |
+| Register file | Two async Q102H reads, Q104H write/bypass | Unchanged after #32 source-address staging; known-address case equality prevents an unknown write address from poisoning bypass data. |
 | Reset | Existing active-high domain resets and board async assertion | Unchanged. Large memory contents are no longer falsely reset/initialized by RTL. |
 | MMIO/address map | Existing package/config values and side effects | Unchanged. |
 | FPGA pins/clocks | Existing DE10-Lite ports, 50/25 MHz domains | Unchanged. |
@@ -286,12 +299,15 @@ tests, `-rtl_compile`, `-dv_compile`, relevant dry-runs, wiki validation, and
 register-file/VGA/PS2/UART/CSR/RV32I smoke, and level0/level1 regression on a
 ModelSim/Questa-capable runner.
 
-Quartus synthesis and full compile are not implemented on the Issue #133 base:
-the builder still marks the Issue #32 targets planned. Issue #133 must retain a
-review-visible blocker until builder-owned synthesis/full-compile reports prove
-the storage realization and show no unintended timing/resource regression.
-Dry-run target resolution is contract evidence only and must not be described
-as synthesis evidence.
+Issue #32 now implements the required builder-owned actions. On the integrated
+#133 worktree, real `-quartus_synth -selector fpga-demo` and
+`-quartus_full_compile -selector fpga-demo` both materialized their selected
+projects but correctly failed before execution because native `quartus_map` and
+`quartus_sh` are absent from this host's `PATH`. This is a licensed
+self-hosted-runner limitation, not a #32 implementation blocker. A licensed
+runner must retain the map/fit/timing/flow reports and SOF before #133 can claim
+RAM-resource, timing, or full-compile closure. Dry-run target resolution remains
+contract evidence only and must not be described as synthesis evidence.
 
 Generated simulator libraries/logs, Quartus databases/reports, MIF/SOF files,
 and audit scratch output remain ignored under `workdir/` or retained as CI

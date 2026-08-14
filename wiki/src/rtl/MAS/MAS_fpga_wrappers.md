@@ -6,9 +6,11 @@ clock generation, and synchronized reset release around the FROG platform.
 ## Purpose
 
 This MAS owns the DE10-Lite integration modules
-`frog_cpu_de10_lite_top`, `frog_de10_25mhz_pll`, `frog_clock_divider`, and
-`rv_button_reset_sync`. It does not own CPU/platform internals, VGA timing,
-Quartus execution, MIF reload, or programming.
+`frog_cpu_de10_lite_top`, `frog_de10_25mhz_pll`, `frog_clock_divider`,
+`rv_button_reset_sync`, and the board-only MAX 10 memory realizations
+`frog_quartus_imem`, `frog_quartus_dmem`, `frog_quartus_vga_ram`, and its
+internal `frog_quartus_vga_lane` helper. It does
+not own CPU/platform behavior, VGA raster timing, Quartus execution, post-fit MIF reload optimization, or programming.
 
 ## Interface
 
@@ -40,22 +42,29 @@ rst)` provides asynchronous assertion and synchronous release.
 | `frog_clock_divider` | `count`, `clk_out` | Zero on reset; count and toggle at the configured half-period. |
 | `frog_de10_25mhz_pll` | `lock_meta`, `locked` | Zero on reset; lock becomes true after two clean reference edges. |
 | board top | none | Integration wiring only. |
+| `frog_quartus_imem` | Initialized MAX 10 M9K state | `init_file` binds selected IMEM contents; the M9K captures the fetch address on the falling edge and exposes an unregistered output before the next rising-edge decode boundary. The rising-edge debug/data port remains independent. |
+| `frog_quartus_dmem` | Initialized MAX 10 M9K state | `init_file` binds selected DMEM contents; rising-edge address/data/write capture provides the held Q104H output. |
+| `frog_quartus_vga_lane` | One initialized 8-bit dual-port M9K | One derived byte-lane MIF supplies CPU and pixel access to the same lane. |
+| `frog_quartus_vga_ram` | Four initialized byte-lane M9Ks and pixel-lane selector | Rising-edge CPU word access and byte enables share storage with synchronous 25 MHz byte scanout; each lane has its own derived MIF. |
 
-All three stateful helpers use direct `always_ff` exceptions. Reset
+Only the clock/reset helpers use tagged direct `always_ff` exceptions: reset
 synchronization requires an asynchronous sensitivity list, and generated-clock
-state cannot use ordinary same-domain macros. No hidden board-top state exists.
+state cannot use ordinary same-domain macros. The board-memory helpers use
+explicit `altsyncram` RAM primitives instead; `frog_quartus_vga_ram` uses a
+shared `DFF` for its pixel-lane selector. No hidden board-top state exists.
 
 ## Assertions
 
 Portable project validation checks legal divider configuration, expected top
 ports, unique package pins, complete source references, and clock/reset
 constraints. Existing subsystem assertions remain active below the top.
-Quartus timing/clock checks become Issue #32 evidence.
+The implemented #32 builder flow must retain Quartus timing/clock reports; no source-level check claims that evidence without a real licensed-runner result.
 
 ## Package Dependencies
 
 The top imports `rv_pkg` and `uart_ctrl_pkg`; it does not define duplicate
-board or debug records. Helper modules have no package dependency.
+board or debug records. The three Quartus memory helpers consume `rv_pkg`
+widths; clock/reset helpers have no package dependency.
 
 ## DV Hooks
 
@@ -65,12 +74,12 @@ testbench clocks; board pin and clock constraints are checked structurally.
 
 ## Known Deferrals
 
-- #32: builder-owned Quartus synthesis/full compile and optional vendor PLL
-  materialization behind the stable wrapper.
-- #33: generated MIF binding/reload.
+- #32 implemented the builder-driven synthesis/full compile and board-only
+  block-RAM realizations; a vendor PLL replacement remains optional.
+- #33: post-fit memory-node discovery, MIF reload compatibility, and reload optimization.
 - #34: safe board programming.
 - #47: physical board acceptance.
 
 ## Issue #133 Direct Sequential Exceptions
 
-The FPGA wrappers retain only source-tagged direct sequential exceptions: `clock` for the portable divide-by-two/PLL wrapper, `cdc` for asynchronous assertion/synchronous reset release, and `elaboration` for the portable divider parameter-validation guard. These are listed in the structural audit and checked by `rtl_structure_check.py`; they do not authorize ordinary board state to bypass the shared macros.
+The FPGA wrappers retain source-tagged direct sequential exceptions only for `clock` (portable divider/PLL wrapper), `cdc` (asynchronous assertion/synchronous reset release), and `elaboration` (divider parameter guard). The #32 `altsyncram` helpers are the explicitly documented board-RAM exception, while the VGA lane selector uses `DFF`. These cases are listed in the structural audit and checked by `rtl_structure_check.py`; they do not authorize ordinary board state to bypass shared macros.

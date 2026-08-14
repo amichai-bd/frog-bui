@@ -32,8 +32,8 @@ aligned with the MAS files and implementation.
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | `rv_if` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_if_ctrl`, branch target, IMEM request/result, PC/instruction payloads. | none | Fetch PC, branch redirect consumption, and instruction observation; combinational IMEM read is architectural. |
-| `rv_dec` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_dec_ctrl`, `ready_Q101H`, `t_wb2rf_req`, PC/instruction input, operands/immediate output. | #15 | Register-file read and immediate construction. |
-| `rv_regfile` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | Two read addresses, `t_wb2rf_req`, and two read data outputs. | none | Register storage, x0 suppression, and Q104H-to-Q101H write-to-read bypass. |
+| `rv_dec` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_dec_ctrl`, `ready_Q101H`, `t_wb2rf_req`, PC/instruction input, Q102H operands/immediate output. | #15 | Source-address staging, register-file read, and immediate construction. |
+| `rv_regfile` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | Two Q102H read addresses, `t_wb2rf_req`, and two Q102H read data outputs. | none | Register storage, x0 suppression, and Q104H-to-Q102H write-to-read bypass. |
 | `rv_exe` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #12 | implemented | `t_exe_ctrl`, operand payloads, Q103H/Q104H forwarding data, CSR response, branch/ALU/store outputs. | #15 | Operand forwarding, ALU, branch decision, CSR write data, and execute result. |
 | `rv_ma` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #14 | implemented | `t_ma_ctrl`, memory request record, pre-writeback data, Q103H-to-Q104H staging. | #15 | Memory-access request construction and pre-writeback data. |
 | `rv_wb` | `wiki/src/rtl/MAS/MAS_cpu_datapath.md` | #13/#14 | implemented | `t_wb_ctrl`, final writeback request, `t_retire` including memory-effect fields, retire valid. | #15 | Writeback selection, x0 suppression, and committed retire record. |
@@ -42,7 +42,7 @@ aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rv_memory_subsystem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#24/#27 | implemented | IMEM, core memory + ready, debug memory, FPGA, VGA, and PS2 typed records, 25 MHz scanout clock. | #31/#32 | IMEM, DMEM, MMIO, VGA storage/scanout, PS2 receive/FIFO, and debug-memory integration; board clock/top wiring remains deferred. |
+| `rv_memory_subsystem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#24/#27 | implemented | IMEM, core memory + ready, debug memory, FPGA, VGA, and PS2 typed records, 25 MHz scanout clock. | #33 | IMEM, DMEM, MMIO, VGA storage/scanout, PS2 receive/FIFO, and debug-memory integration are complete; post-fit MIF reload remains deferred. |
 | `rv_imem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | Combinational fetch word plus Q103H word request/Q104H data response. | #19 | Instruction memory and debug/image-load access. |
 | `rv_dmem_ram` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | Word-address RAM with byte enables. | #15 | Data-memory storage array. |
 | `rv_ls` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#24 | implemented | `t_core2mem_req` fanout to IMEM/DMEM/MMIO/VGA regions with lane positioning. | None | Load/store region decode; folded former `rv_dmem_wrap` shaping. |
@@ -53,9 +53,9 @@ aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rv_vga_subsystem` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | CPU/debug text-font memory access plus VGA output/status records. | #31/#32 | VGA text/font memory integration and display scanout; board clock/top wiring deferred. |
+| `rv_vga_subsystem` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | CPU/debug text-font memory access plus VGA output/status records. | #33 | VGA text/font integration and display scanout are complete; post-fit MIF reload remains deferred. |
 | `rv_graphics_engine` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | VGA pixel clock, text/font read ports, color/status records. | #25/#26 | Text/font pixel generation implemented; software library/demo deferred. |
-| `rv_vga_sync_gen` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | Pixel clock/reset to sync, blanking, and coordinate counters. | #32 | 640x480 timing implemented; PLL integration deferred. |
+| `rv_vga_sync_gen` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | Pixel clock/reset to sync, blanking, and coordinate counters. | #47 | 640x480 timing and the portable 25 MHz board wrapper are implemented; physical display evidence remains deferred. |
 | `rv_vga_text_mem_wrap` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | CPU/debug text-memory access plus VGA read port. | None | CPU/debug/VGA text memory access wrapper. |
 | `rv_vga_text_ram` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | Dual-clock text RAM storage. | #33 | Storage array implemented; FPGA MIF reload flow deferred. |
 | `rv_vga_font_mem_wrap` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | CPU/debug font-memory access plus VGA read port. | None | CPU/debug/VGA font memory access wrapper. |
@@ -84,11 +84,11 @@ aligned with the MAS files and implementation.
 
 | Module | Owning Spec | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `frog_cpu_de10_lite_top` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | DE10-Lite board pins to CPU, memory subsystem, UART, PS2, and VGA records. | #32-#34 | Board integration wrapper; later issues own build, reload, and programming. |
-| `frog_clock_divider` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | Clock/reset to portable even-integer divided clock. | #32 | May remain the portable model when vendor PLL materialization is added. |
-| `frog_de10_25mhz_pll` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | Stable 50 MHz reference to 25 MHz VGA clock/lock wrapper. | #32 | Builder may materialize vendor implementation behind this interface. |
+| `frog_cpu_de10_lite_top` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | DE10-Lite board pins to CPU, memory subsystem, UART, PS2, and VGA records. | #33-#34 | Board integration and #32 build flow are complete; later issues own reload and programming. |
+| `frog_clock_divider` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | Clock/reset to portable even-integer divided clock. | None | Portable board clock contract is complete; vendor PLL replacement remains optional. |
+| `frog_de10_25mhz_pll` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | Stable 50 MHz reference to 25 MHz VGA clock/lock wrapper. | None | Portable board clock contract is complete; vendor PLL replacement remains optional. |
 | `rv_button_reset_sync` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #31 | implemented | Async assertion and two-flop synchronous reset release. | complete | DE10-Lite keys are board-debounced; release is synchronized per domain. |
-
-## Issue #133 Structural Ownership Closure
-
-Every active synthesized module is represented by the audit hierarchy and its owning MAS. `rv_cpu` and the DE10-Lite top remain integration shells; memory arrays are owned only by `rv_imem`, `rv_dmem_ram`, `rv_vga_text_ram`, `rv_vga_font_ram`, and `rv_regfile`; UART/PS2/VGA synchronizers remain at their crossing owners. The checker fails missing active-module ledger/MAS coverage.
+| `frog_quartus_imem` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #32 | implemented | MAX 10 dual-port instruction M9K, falling-edge address capture with unregistered fetch output, rising-edge debug/data port. | #33 | Quartus-only physical realization; base-SOF MIF binding is complete, while post-fit reload-node discovery remains deferred. |
+| `frog_quartus_dmem` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #32 | implemented | MAX 10 byte-enabled data M9K with Q103H/Q104H hold behavior. | #33 | Quartus-only physical realization; base-SOF MIF binding is complete, while post-fit reload-node discovery remains deferred. |
+| `frog_quartus_vga_lane` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #32 | implemented | Internal initialized 8-bit MAX 10 dual-clock M9K lane. | #33 | Four instances per VGA memory; post-fit reload-node discovery remains deferred. |
+| `frog_quartus_vga_ram` | `wiki/src/rtl/MAS/MAS_fpga_wrappers.md` | #32 | implemented | Four byte-lane MAX 10 dual-clock M9Ks for CPU word and pixel byte access. | #33 | Shared by text/font instances; base-SOF MIF binding is complete, while post-fit reload-node discovery remains deferred. |

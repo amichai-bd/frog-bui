@@ -74,6 +74,31 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     per-test logs. Preserve exact command, selector/software image, optional
     seed/config, reason, artifacts, and configuration-owned next-debug guidance;
     dry-run must remain write-free and CI artifacts must retain report pointers.
+17. Keep `-quartus_synth` and `-quartus_full_compile` implemented only through
+    `tools/build/`. They validate the board manifest and selected software image,
+    materialize a self-contained generated project, run `quartus_map` or
+    `quartus_sh --flow compile`, and fail when required reports/SOFs are absent.
+18. Quartus dry-run succeeds without licensed tools and writes nothing. Real
+    actions require `runner:self-hosted`, write normalized JSON/Markdown/log
+    evidence under `workdir/fpga/`, and return an actionable failure when the
+    required Quartus executable is missing. Direct action help is side-effect
+    free and unknown/malformed flags are usage errors.
+19. Before a real Quartus attempt, invalidate prior output for that exact
+    selector/flow. Full compile must reject machine-detectable timing failure
+    evidence even when Quartus returns zero and all expected files exist.
+    Hosted CI validates focused tests, config, and both direct dry-run contracts;
+    it must not relabel a planned flow as executed.
+20. Keep the software-image backend explicit: native is the default and
+    `-software_toolchain wsl` selects the default WSL distribution on Windows.
+    Translate repository-local paths only, record backend provenance, and
+    require a complete GCC/binutils build plus the existing generated-manifest
+    and MIF hash checks before native Quartus starts. Do not add prebuilt or
+    partial-output fallback behavior to Issue #32 flows.
+21. Issue #32 synthesis/full-compile actions enforce their timeouts on the
+    complete native Quartus process tree and, when selected, the WSL software
+    tool process group. Those timed-out descendants must not survive to create
+    late artifacts after the FPGA action returns failure. Simulator/regression
+    timeout ownership remains with its existing builder contracts.
 
 ## CI Expectations
 

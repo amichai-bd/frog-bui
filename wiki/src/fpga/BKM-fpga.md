@@ -35,6 +35,21 @@ level for each rung are defined in the runner responsibility matrix in
 `wiki/devops/gh-ci-and-runner.md`. Hosted GitHub runners never own these
 flows, and Pages or statistics publication must not depend on them.
 
+Implemented synthesis and full-compile commands are:
+
+| Flow | Friendly command | Direct builder action | Required executable |
+| --- | --- | --- | --- |
+| Analysis/synthesis | `frog-build -ip frog_cpu -fpga synth -test <selector>` | `python tools/build/frog_builder.py -quartus_synth -selector <selector>` | `quartus_map` |
+| Full compile | `frog-build -ip frog_cpu -fpga full -test <selector>` | `python tools/build/frog_builder.py -quartus_full_compile -selector <selector>` | `quartus_sh` |
+
+Add `-dry_run` to validate the checked-in project, software-image selector,
+generated layout, expected reports/SOF, and command without requiring Quartus or
+writing output. Real execution materializes below
+`workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/` and emits the normalized
+contract in `wiki/src/fpga/quartus/{synthesis,full-compile,artifacts}.md`.
+Hosted CI may validate the dry-run contract but cannot claim the licensed flow
+ran.
+
 ## Board Contracts
 
 Board-visible contracts include clocks, reset, pins, programming expectations,
@@ -71,6 +86,9 @@ copy vendor manuals into the wiki.
 | `wiki/src/fpga/de10_lite/pins.md` | Physical pin allocation and GPIO electrical safety. |
 | `wiki/src/fpga/de10_lite/clocks-and-reset.md` | 50/25 MHz domains, reset release, and CDC assumptions. |
 | `wiki/src/fpga/de10_lite/vga-display.md` | 25 MHz VGA scanout and text/font image handoff to the later board project. |
+| `wiki/src/fpga/quartus/synthesis.md` | Builder-owned analysis/synthesis command and evidence contract. |
+| `wiki/src/fpga/quartus/full-compile.md` | Builder-owned full-compile, timing-report, and SOF contract. |
+| `wiki/src/fpga/quartus/artifacts.md` | Generated materialization, report schema, naming, and retention contract. |
 | `src/fpga/rv_cpu/de10_lite/` | DE10-Lite board project sources. |
 | `tools/fpga/` | Builder-owned FPGA wrapper helpers. |
 
@@ -95,4 +113,4 @@ board, pin, timing, programming, or artifact details.
 
 ## Issue #133 Memory-Inference Evidence
 
-Before an Issue #133 change can claim FPGA closure, the builder-owned Quartus flow must retain the synthesis report and identify intended RAM/resource mapping for IMEM, DMEM, VGA text, VGA font, and the register-file implementation. The current source-level/static and ModelSim evidence is necessary but not a substitute. #32 owns implementing that flow; this issue records the exact pending evidence without adding a standalone Quartus entrypoint.
+Before an Issue #133 change can claim FPGA closure, the implemented #32 builder-owned Quartus flow must retain a real synthesis report and identify RAM/resource mapping for IMEM, DMEM, VGA text, VGA font, and the register-file implementation. Source-level/static and ModelSim evidence are necessary but not a substitute. #133 invokes `-quartus_synth` and `-quartus_full_compile` through that builder only; missing native Quartus tools are a self-hosted-runner limitation, never a passing substitute for map/fit/timing evidence.

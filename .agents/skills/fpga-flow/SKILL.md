@@ -49,6 +49,29 @@ Read before editing covered paths:
 7. Keep the DE10-Lite top ports, QSF pins, SDC clocks, and `build.yaml` aligned
    with `wiki/src/fpga/de10_lite/{board,pins,clocks-and-reset}.md`. UART and PS/2
    GPIO allocation is a board contract, not an ad hoc local wiring choice.
+8. Run analysis/synthesis as `frog-build -ip frog_cpu -fpga synth -test
+   <selector>` and full compile as `frog-build -ip frog_cpu -fpga full -test
+   <selector>`. Direct automation uses `-quartus_synth` and
+   `-quartus_full_compile`; never bypass those actions with an ad hoc vendor
+   command.
+9. Treat `workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/` as the generated
+   flow root. Review `materialization.json`, `reports/<flow>.{json,md,log}`,
+   vendor reports, and the full-compile SOF there; do not copy them into source.
+10. Before every real attempt, invalidate the exact selector/flow root so an
+    early failure cannot leave a previous PASS report or SOF as current evidence.
+    Full-compile success requires a successful command, every declared output,
+    and machine-checked timing evidence without an explicit timing failure or
+    negative slack.
+11. A dry-run is write-free contract evidence only. Real synthesis/full compile
+    needs `quartus_map`/`quartus_sh` on `runner:self-hosted`; missing tools fail
+    actionably. MIF staging belongs to Issue #32, including the per-instance
+    binding needed by the base SOF. Post-fit memory-node discovery and reload
+    compatibility remain Issue #33 scope.
+12. On Windows, an Issue #32 synthesis/full-compile action may explicitly use
+    `-software_toolchain wsl` for the complete RISC-V GCC/binutils image build;
+    Quartus remains native. Require the successful generated-image manifest and
+    matching MIF hashes at the handoff. Never treat WSL failure, partial output,
+    or an existing image as a fallback PASS.
 
 ## Conflict Handling
 

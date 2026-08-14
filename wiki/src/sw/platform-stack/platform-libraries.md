@@ -32,7 +32,7 @@ with CP437/ASCII space.
 `frog_vga_text_write_string` starts at one valid cell, copies bytes in row-major
 order, may continue onto the next row, and stops at either `NUL` or the end of
 the visible grid. It does not interpret newline, maintain a cursor, or scroll.
-Font row helpers use one byte per row, bit 7 first, as specified by
+Font row helpers use one byte per row, bit 0 first, as specified by
 `display.md`; the glyph writer copies exactly 16 caller-provided rows.
 
 ## Keyboard Translation

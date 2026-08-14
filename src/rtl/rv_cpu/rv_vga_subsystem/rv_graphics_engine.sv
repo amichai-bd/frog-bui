@@ -51,7 +51,7 @@ module rv_graphics_engine
                                text_color_sync_Q2H : active_color_Q3H;
     assign foreground_color = rv_pkg::vga_color_from_index(active_color_Q3H[7:4]);
     assign background_color = rv_pkg::vga_color_from_index(active_color_Q3H[3:0]);
-    assign font_pixel = font_row[7 - glyph_col_Q2H];
+    assign font_pixel = font_row[glyph_col_Q2H];
 
     assign vga_outputs.hs = rst ? 1'b1 : sync_outputs_Q2H.hs;
     assign vga_outputs.vs = rst ? 1'b1 : sync_outputs_Q2H.vs;

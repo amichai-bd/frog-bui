@@ -3,11 +3,11 @@
 module tb_regfile_smoke;
     logic clk = 1'b0;
     logic rst = 1'b1;
-    logic [rv_pkg::RV_REG_IDX_W-1:0] rs1_addr_Q101H = '0;
-    logic [rv_pkg::RV_REG_IDX_W-1:0] rs2_addr_Q101H = '0;
+    logic [rv_pkg::RV_REG_IDX_W-1:0] rs1_addr_Q102H = '0;
+    logic [rv_pkg::RV_REG_IDX_W-1:0] rs2_addr_Q102H = '0;
     rv_pkg::t_wb2rf_req wb2rf_req_Q104H = '0;
-    logic [rv_pkg::RV_XLEN-1:0] rs1_data_Q101H;
-    logic [rv_pkg::RV_XLEN-1:0] rs2_data_Q101H;
+    logic [rv_pkg::RV_XLEN-1:0] rs1_data_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] rs2_data_Q102H;
     int unsigned checks = 0;
 
     always #5 clk = ~clk;
@@ -42,11 +42,11 @@ module tb_regfile_smoke;
         input logic [rv_pkg::RV_XLEN-1:0] expected1,
         input logic [rv_pkg::RV_XLEN-1:0] expected2
     );
-        rs1_addr_Q101H = addr1;
-        rs2_addr_Q101H = addr2;
+        rs1_addr_Q102H = addr1;
+        rs2_addr_Q102H = addr2;
         #1;
-        expect_value({name, "-rs1"}, rs1_data_Q101H, expected1);
-        expect_value({name, "-rs2"}, rs2_data_Q101H, expected2);
+        expect_value({name, "-rs1"}, rs1_data_Q102H, expected1);
+        expect_value({name, "-rs2"}, rs2_data_Q102H, expected2);
     endtask
 
     initial begin

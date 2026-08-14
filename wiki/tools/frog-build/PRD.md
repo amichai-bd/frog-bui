@@ -19,8 +19,8 @@ own a second backend.
 
 - Reintroducing the legacy buildsim implementation.
 - Calling Quartus, Questa, GCC, programming tools, or hardware directly.
-- Claiming that a planned FPGA backend has executed merely because its friendly
-  selector resolved successfully.
+- Claiming that an FPGA flow executed merely because its friendly selector or
+  direct builder dry-run resolved successfully.
 - Creating separate Quartus or statistics entrypoints outside the builder.
 
 ## User Needs

@@ -20,7 +20,7 @@ cfg\bin\frog-build.cmd -ip frog_cpu -regress level1
 # Compile/lint the RTL
 cfg\bin\frog-build.cmd -ip frog_cpu -lint rtl
 
-# Preview the future FPGA synthesis command without running it
+# Preview FPGA synthesis without running Quartus or writing output
 cfg\bin\frog-build.cmd -ip frog_cpu -fpga synth -test c-smoke -dry_run
 
 # Collect project and CI statistics
@@ -42,7 +42,7 @@ cfg/bin/frog-build -ip frog_cpu -regress level1
 # Compile/lint the RTL
 cfg/bin/frog-build -ip frog_cpu -lint rtl
 
-# Preview the future FPGA synthesis command without running it
+# Preview FPGA synthesis without running Quartus or writing output
 cfg/bin/frog-build -ip frog_cpu -fpga synth -test c-smoke -dry_run
 
 # Collect project and CI statistics
@@ -75,6 +75,7 @@ without executing it.
 | `-label <label>` | Run one stable test label from the selected regression level. It requires `-regress`. |
 | `-lint [rtl\|dv]` | Compile/check RTL by default, or select the DV compile check. |
 | `-fpga synth\|full\|reload\|program` | Select a builder-owned FPGA operation. It requires `-test <image>`. |
+| `-software_toolchain native\|wsl` | For an FPGA action, build the selected software image on the native host (default) or in the default WSL distribution. |
 | `-stats` | Collect builder-owned project and CI statistics. |
 | `-dry_run` | Resolve and print the command without executing the selected action or touching tools/hardware. |
 | `-json` | Request machine-readable JSON where supported; JSON dry-run includes the resolved arguments and command. |
@@ -137,12 +138,20 @@ The authoritative membership and policy are in
 | `reload` | Refresh initialized memory content from the selected image through the MIF reload flow. | `-mif_reload -selector <image>` |
 | `program` | Safely program the FPGA using the builder-owned artifact and safety checks. | `-safe_program -selector <image>` |
 
-The friendly FPGA forms currently support command resolution and dry-run. The
-actual FPGA actions remain owned by later builder FPGA issues and are not yet
-implemented. Until then, normal execution returns the builder's clear
-`action ... is not implemented` usage error. A successful dry-run proves only
-that the command mapped correctly; it does not claim Quartus, programming, or
-board execution.
+Synthesis and full compile execute the implemented builder-owned actions in
+normal mode. They require `quartus_map` or `quartus_sh` on a licensed
+`runner:self-hosted` machine, build and hash-check the selected software image,
+materialize below `workdir/fpga/`, and enforce the reports/SOF documented in
+`wiki/src/fpga/quartus/`. On Windows, `-software_toolchain wsl` is an explicit
+split-host option: GCC/binutils run in the default WSL distribution, the normal
+manifest and MIF hashes are verified, and Quartus then runs natively on Windows.
+A WSL failure or incomplete output stops the FPGA action before Quartus. The
+flag is rejected outside FPGA friendly forms; direct `-software_image`,
+`-quartus_synth`, and `-quartus_full_compile` also accept it.
+Reload and program remain planned Issue #33/#34
+actions. Friendly `-dry_run` only prints the resolved direct command; direct
+action `-dry_run` validates the full contract without writing output. Neither
+form claims Quartus, programming, or board execution.
 
 ## Architecture Boundary
 
@@ -190,6 +199,7 @@ root.
 | `frog-build -ip frog_cpu -lint dv` | `-dv_compile` |
 | `frog-build -ip frog_cpu -fpga synth -test c-smoke` | `-quartus_synth -selector c-smoke` |
 | `frog-build -ip frog_cpu -fpga full -test fpga-demo` | `-quartus_full_compile -selector fpga-demo` |
+| `frog-build -ip frog_cpu -fpga full -test fpga-demo -software_toolchain wsl` | `-quartus_full_compile -selector fpga-demo -software_toolchain wsl` |
 | `frog-build -ip frog_cpu -fpga reload -test fpga-demo` | `-mif_reload -selector fpga-demo` |
 | `frog-build -ip frog_cpu -fpga program -test fpga-demo` | `-safe_program -selector fpga-demo` |
 | `frog-build -ip frog_cpu -stats` | `-stats_collection` |
@@ -207,8 +217,13 @@ executed action.
 - JSON dry-run reports `target`, `ok`, `dry_run`, `resolved_argv`, and `command`.
 - Exactly one primary mode is required: test, regression, lint, FPGA, or stats.
 - `-fpga` requires `-test <image-selector>`; `-label` requires `-regress`.
-- Unknown IPs, tests, levels, FPGA flows, flags, and conflicting modes return
-  exit code `2` with an actionable error.
+- `-software_toolchain` requires `-fpga` in friendly mode.
+- Unknown IPs, tests, levels, FPGA flows, flags, missing flag values, and
+  conflicting modes return exit code `2` with an actionable error. This applies
+  to direct `-quartus_synth`/`-quartus_full_compile` actions as well as friendly
+  forms.
+- Direct Quartus `-h`/`--help` prints action-specific help and performs no
+  validation, software build, output invalidation, or vendor execution.
 - A resolved action returns its existing builder exit code and output unchanged.
 
 Supported IP spellings are `frog_cpu` and the configuration-owned `rv_cpu`.

@@ -68,8 +68,8 @@ module rv_exe
     //----------------------------------------------------------
     // Forwarding unit
     //----------------------------------------------------------
-    // Operands were read in Q101H, so a producer still in Q103H/Q104H has not
-    // reached the register file yet.
+    // Operand addresses are captured at the Q101H/Q102H boundary. A producer
+    // still in Q103H/Q104H has not reached the register file yet.
 
     // Data hazard detection for the forwarding unit (exclude x0 - hardwired to zero)
     assign fwd_rs1_from_Q103H = ctrl.reg_write_en_Q103H && (ctrl.rd_Q103H == ctrl.rs1_Q102H) && (ctrl.rs1_Q102H != rv_pkg::RV_REG_ZERO);

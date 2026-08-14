@@ -82,6 +82,18 @@ class FriendlyBuilderCliTests(unittest.TestCase):
                     [action, "-selector", image],
                 )
 
+    def test_friendly_fpga_forwards_explicit_wsl_software_toolchain(self):
+        self.assertEqual(
+            self._resolve(
+                "-ip", "frog_cpu", "-fpga", "full", "-test", "fpga-demo",
+                "-software_toolchain", "wsl",
+            ),
+            [
+                "-quartus_full_compile", "-selector", "fpga-demo",
+                "-software_toolchain", "wsl",
+            ],
+        )
+
     def test_dry_run_prints_command_without_executing_action(self):
         with mock.patch.object(frog_builder, "run_mmio_smoke") as action, \
              mock.patch("sys.stdout", new_callable=io.StringIO) as output:
@@ -139,6 +151,8 @@ class FriendlyBuilderCliTests(unittest.TestCase):
             (["-ip", "frog_cpu", "-stats", "-lint"], "select exactly one"),
             (["-ip", "frog_cpu", "-stats", "-label", "x"],
              "-label requires -regress"),
+            (["-ip", "frog_cpu", "-stats", "-software_toolchain", "wsl"],
+             "-software_toolchain requires -fpga"),
         ]
         for arguments, marker in cases:
             with self.subTest(arguments=arguments), \
@@ -728,6 +742,8 @@ class RegressionRunnerTests(unittest.TestCase):
                 "signature": "0x46504741",
                 "markers": (
                     "frog_switches_read",
+                    "HILA AND KEREN PRESENT: FROG ",
+                    "frog_vga_text_color_write(0x0fu, 0x00u)",
                     "frog_keys_read",
                     "for (;;)",
                 ),
@@ -1412,13 +1428,15 @@ class RegressionRunnerTests(unittest.TestCase):
             expected_drawings = [
                 "".join(
                     "#" if row_byte & (1 << bit_index) else "."
-                    for bit_index in range(7, -1, -1)
+                    for bit_index in range(8)
                 )
                 for row_byte in packed_rows
             ]
             self.assertEqual(
                 drawn_rows, expected_drawings, f"glyph 0x{glyph_index:02X}"
             )
+            if glyph_index == ord("F"):
+                self.assertEqual(drawn_rows[4], ".#......")
 
     def test_timeout_diagnostic_uses_configured_timeout(self):
         configured_timeout = 17
