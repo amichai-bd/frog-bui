@@ -118,3 +118,7 @@ simulation. The stable level0 label is `ps2-keyboard-smoke`.
 - Issue #28 owns CPU/SoC software execution through the connected pin/MMIO path.
 - Later FPGA issues own DE10-Lite pin/clock integration and physical keyboards.
 - No transmit, command, interrupt, timeout, or hot-plug recovery policy exists.
+
+## Issue #133 CDC Structure
+
+`ps2_keyboard_rx` uses `ps2_clk_meta_Q1H`/`ps2_clk_sync_Q2H` and `ps2_data_meta_Q1H`/`ps2_data_sync_Q2H` as tagged ASYNC_REG two-flop input synchronizers. `ps2_clk_previous_Q3H` consumes only the synchronized clock. The direct sequential block is the documented CDC exception; all receiver/FIFO state remains macro-owned. The structural checker verifies the two-stage form and source exception tag, while `-ps2_smoke` supplies executable behavior coverage because ModelSim ASE does not evaluate the shared SVA macros.

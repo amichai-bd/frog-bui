@@ -16,3 +16,7 @@ This map is a quick interface index; behavioral and state ownership lives in
 uses `rst`, while pixel-domain VGA scanout uses `rst_25MHz`. Testbenches may
 drive both from one synchronous test reset; the board top supplies independent
 release synchronizers.
+
+## Issue #133 Public Interface Decision Record
+
+The audit records every module with twelve or more ports and whether a typed record is justified. Existing package-owned memory/control/VGA/PS2/UART payload records remain the protocol boundary; clocks, resets, asynchronous pins, RAM ports, and independent narrow controls remain explicit scalars. No interface latency or external port contract changes in this issue.

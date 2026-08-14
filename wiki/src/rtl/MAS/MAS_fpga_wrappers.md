@@ -47,21 +47,24 @@ rst)` provides asynchronous assertion and synchronous release.
 | `frog_quartus_vga_lane` | One initialized 8-bit dual-port M9K | One derived byte-lane MIF supplies CPU and pixel access to the same lane. |
 | `frog_quartus_vga_ram` | Four initialized byte-lane M9Ks and pixel-lane selector | Rising-edge CPU word access and byte enables share storage with synchronous 25 MHz byte scanout; each lane has its own derived MIF. |
 
-All three stateful helpers use direct `always_ff` exceptions. Reset
+Only the clock/reset helpers use tagged direct `always_ff` exceptions: reset
 synchronization requires an asynchronous sensitivity list, and generated-clock
-state cannot use ordinary same-domain macros. No hidden board-top state exists.
+state cannot use ordinary same-domain macros. The board-memory helpers use
+explicit `altsyncram` RAM primitives instead; `frog_quartus_vga_ram` uses a
+shared `DFF` for its pixel-lane selector. No hidden board-top state exists.
 
 ## Assertions
 
 Portable project validation checks legal divider configuration, expected top
 ports, unique package pins, complete source references, and clock/reset
 constraints. Existing subsystem assertions remain active below the top.
-Quartus timing/clock checks become Issue #32 evidence.
+The implemented #32 builder flow must retain Quartus timing/clock reports; no source-level check claims that evidence without a real licensed-runner result.
 
 ## Package Dependencies
 
 The top imports `rv_pkg` and `uart_ctrl_pkg`; it does not define duplicate
-board or debug records. Helper modules have no package dependency.
+board or debug records. The three Quartus memory helpers consume `rv_pkg`
+widths; clock/reset helpers have no package dependency.
 
 ## DV Hooks
 
@@ -71,8 +74,12 @@ testbench clocks; board pin and clock constraints are checked structurally.
 
 ## Known Deferrals
 
-- #32 owns the implemented builder-driven synthesis/full compile and the
-  board-only block-RAM realizations; a vendor PLL replacement remains optional.
+- #32 implemented the builder-driven synthesis/full compile and board-only
+  block-RAM realizations; a vendor PLL replacement remains optional.
 - #33: post-fit memory-node discovery, MIF reload compatibility, and reload optimization.
 - #34: safe board programming.
 - #47: physical board acceptance.
+
+## Issue #133 Direct Sequential Exceptions
+
+The FPGA wrappers retain source-tagged direct sequential exceptions only for `clock` (portable divider/PLL wrapper), `cdc` (asynchronous assertion/synchronous reset release), and `elaboration` (divider parameter guard). The #32 `altsyncram` helpers are the explicitly documented board-RAM exception, while the VGA lane selector uses `DFF`. These cases are listed in the structural audit and checked by `rtl_structure_check.py`; they do not authorize ordinary board state to bypass shared macros.

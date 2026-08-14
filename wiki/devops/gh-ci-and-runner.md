@@ -95,7 +95,7 @@ Rules that follow from this matrix:
   Missing tools, a failed WSL build, missing/hash-mismatched artifacts, or
   Quartus/report/timing failures remain hard failures.
 
-Hosted CI validates `cfg/ci/dv_regressions.json` through bootstrap config QA
+Hosted CI validates the RTL structural checker and `cfg/ci/dv_regressions.json` through bootstrap config QA
 and dry-runs both expanded levels on every PR.
 Level0 includes the builder-owned PS2 component smoke alongside UART, MMIO,
 VGA, and CPU simulation. Hosted jobs validate its exact command/markers as a
@@ -150,6 +150,7 @@ help review a failure or result.
 | Statistics label | Builder command | Owning runner / requirement | Expected report or log |
 | --- | --- | --- | --- |
 | `hosted-bootstrap` | `python tools/build/frog_builder.py -bootstrap -tag ci -json` | hosted / required | `workdir/reports/ci-input/bootstrap.json` |
+| `rtl-structure` | `python tools/build/frog_builder.py -rtl_compile -dry_run -json` plus checker fixtures | hosted / required | `workdir/reports/ci-input/rtl-structure.json` |
 | `cpu-level0-regression-contract` | `python tools/build/frog_builder.py -regression -level level0 -dry_run -json` | self-hosted simulation, produced as hosted dry-run / required contract | input JSON; real logs at `workdir/regression/level0/*.log` |
 | `cpu-level1-regression-contract` | `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | self-hosted simulation, produced as hosted dry-run / required contract | input JSON; real logs at `workdir/regression/level1/*.log` |
 | `c-smoke-software-image` | `python tools/build/frog_builder.py -software_image -selector c-smoke -json` | hosted / required | input JSON and `workdir/build/software_images/c-smoke/` |

@@ -8,19 +8,18 @@
 `include "../common/macros.svh"
 
 module rv_if
-    import rv_pkg::*;
 (
     input  logic                 clk,
     input  logic                 rst,
     input  logic                 debug_pc_rst,
-    input  t_if_ctrl             ctrl,
-    input  logic [RV_ADDR_W-1:0] branch_target_Q102H,
-    input  logic [RV_INSN_W-1:0] imem_instruction_Q101H,
+    input  rv_pkg::t_if_ctrl             ctrl,
+    input  logic [rv_pkg::RV_ADDR_W-1:0] branch_target_Q102H,
+    input  logic [rv_pkg::RV_INSN_W-1:0] imem_instruction_Q101H,
 
-    output logic [RV_ADDR_W-1:0] imem_word_addr_Q100H,
+    output logic [rv_pkg::RV_ADDR_W-1:0] imem_word_addr_Q100H,
     output logic                 imem_rd_en_Q100H,
-    output logic [RV_INSN_W-1:0] instruction_Q101H,
-    output logic [RV_ADDR_W-1:0] pc_Q101H,
+    output logic [rv_pkg::RV_INSN_W-1:0] instruction_Q101H,
+    output logic [rv_pkg::RV_ADDR_W-1:0] pc_Q101H,
     output logic                 instruction_valid_Q101H
 );
 
@@ -28,13 +27,13 @@ module rv_if
     // Internal signals
     //----------------------------------------------------------
 
-    localparam logic [RV_ADDR_W-1:0] PC_INCREMENT =
-        {{(RV_ADDR_W-3){1'b0}}, 3'b100};
+    localparam logic [rv_pkg::RV_ADDR_W-1:0] PC_INCREMENT =
+        {{(rv_pkg::RV_ADDR_W-3){1'b0}}, 3'b100};
 
-    logic [RV_ADDR_W-1:0] pc_Q100H;
-    logic [RV_ADDR_W-1:0] pc_plus4_Q100H;
-    logic [RV_ADDR_W-1:0] selected_next_pc_Q100H;
-    logic [RV_ADDR_W-1:0] next_pc_Q100H;
+    logic [rv_pkg::RV_ADDR_W-1:0] pc_Q100H;
+    logic [rv_pkg::RV_ADDR_W-1:0] pc_plus4_Q100H;
+    logic [rv_pkg::RV_ADDR_W-1:0] selected_next_pc_Q100H;
+    logic [rv_pkg::RV_ADDR_W-1:0] next_pc_Q100H;
     logic                 valid_Q100H;
     logic                 next_valid_Q100H;
     logic                 fetch_advance_Q100H;
@@ -56,7 +55,7 @@ module rv_if
     assign fetch_advance_Q100H = valid_Q100H && ctrl.ready_Q100H;
 
     // Mux for the next PC: debug reset, advance, or hold
-    assign next_pc_Q100H = debug_pc_rst        ? RV_RESET_PC :
+    assign next_pc_Q100H = debug_pc_rst        ? rv_pkg::RV_RESET_PC :
                            fetch_advance_Q100H ? selected_next_pc_Q100H :
                                                  pc_Q100H;
 
@@ -78,7 +77,7 @@ module rv_if
     // Pipeline registers
     //----------------------------------------------------------
 
-    `DFF_RST_VAL(pc_Q100H, next_pc_Q100H, clk, rst, RV_RESET_PC)
+    `DFF_RST_VAL(pc_Q100H, next_pc_Q100H, clk, rst, rv_pkg::RV_RESET_PC)
     `DFF_RST(valid_Q100H, next_valid_Q100H, clk, rst)
 
     //----------------------------------------------------------

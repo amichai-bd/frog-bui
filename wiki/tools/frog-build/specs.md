@@ -90,6 +90,7 @@ or `-stats`.
 | `uart-debug-smoke` | UART packet, burst, error, monitor/checker, and CPU debug-bridge behavior. | `-uart_debug_smoke` |
 | `mmio-register-smoke` | Focused board-register/MMIO reads, writes, masks, and side effects. | `-mmio_smoke` |
 | `ps2-keyboard-smoke` | Serialized PS/2 receive, FIFO/MMIO, pop, error, and overflow behavior. | `-ps2_smoke` |
+| `regfile-structure-smoke` | Focused x0, all-address, dual-read, Q104H bypass, reset, and unknown-address register-file behavior. | `-regfile_smoke` |
 | `vga-display-smoke` | VGA text/font memory, glyph pixels, raster timing, and synchronized status. | `-vga_smoke` |
 | `cpu-rv32i-smoke` | Real RV32I architectural CPU simulation with retire/reference checking. | `-rv32i_smoke` |
 | `cpu-dv-compile` | Compile the structured CPU DV testbench with the simulator toolchain. | `-dv_compile -simulator` |
@@ -109,11 +110,11 @@ cfg/bin/frog-build -ip frog_cpu -test mmio-register-smoke
 ## Choosing A Regression Level
 
 - `level0` is the fast architectural/component gate. It runs the registered
-  UART debug, MMIO register, CSR/trap, PS/2 keyboard, VGA display, and RV32I
-  CPU smoke simulations within an 840-second planning budget.
+  UART debug, MMIO register, CSR/trap, focused register-file, PS/2 keyboard, VGA
+  display, and RV32I CPU smoke simulations within a 960-second planning budget.
 - `level1` includes all of level0 and adds the structured CPU testbench compile,
   software-image contracts, and executable `mmio-basic` plus
-  `illegal-trap-runtime` SoC tests within an 1800-second planning budget.
+  `illegal-trap-runtime` SoC tests within a 1920-second planning budget.
 
 Both levels contain simulator-backed work and therefore require a local or
 self-hosted ModelSim/Questa environment for real execution. Use `-label` with a
@@ -177,6 +178,7 @@ root.
 | `frog-build -ip frog_cpu -test uart-debug-smoke` | `-uart_debug_smoke` |
 | `frog-build -ip frog_cpu -test mmio-register-smoke` | `-mmio_smoke` |
 | `frog-build -ip frog_cpu -test ps2-keyboard-smoke` | `-ps2_smoke` |
+| `frog-build -ip frog_cpu -test regfile-structure-smoke` | `-regfile_smoke` |
 | `frog-build -ip frog_cpu -test vga-display-smoke` | `-vga_smoke` |
 | `frog-build -ip frog_cpu -test cpu-rv32i-smoke` | `-rv32i_smoke` |
 | `frog-build -ip frog_cpu -test csr-trap-smoke` | `-csr_smoke` |
@@ -236,3 +238,10 @@ python tools/build/frog_builder.py --help
 python tools/build/frog_builder.py -ip frog_cpu -test mmio-basic -dry_run
 python tools/build/frog_builder.py -ip frog_cpu -fpga program -test fpga-demo -dry_run -json
 ```
+
+## Issue #133 RTL Structure Output
+
+`frog-build -ip frog_cpu -lint rtl` runs the builder's structural checker as
+part of `-rtl_compile`. JSON includes the stable structural report and geometry
+results. This portable source check is distinct from the self-hosted simulator
+and future builder-owned Quartus evidence; it never claims RAM inference.

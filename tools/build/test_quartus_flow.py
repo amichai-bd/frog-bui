@@ -247,8 +247,8 @@ generated_ignored:
         )
         self.assertNotIn("`DFF_RST_EN(rs1_data_Q102H", decode)
         self.assertNotIn("`DFF_RST_EN(rs2_data_Q102H", decode)
-        self.assertIn("input  logic [RV_REG_IDX_W-1:0] rs1_addr_Q102H", regfile)
-        self.assertIn("output logic [RV_XLEN-1:0]      rs1_data_Q102H", regfile)
+        self.assertIn("input  logic [rv_pkg::RV_REG_IDX_W-1:0] rs1_addr_Q102H", regfile)
+        self.assertIn("output logic [rv_pkg::RV_XLEN-1:0]      rs1_data_Q102H", regfile)
         self.assertNotIn("rs1_addr_Q101H", regfile)
         self.assertNotIn("rs1_data_Q101H", regfile)
 

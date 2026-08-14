@@ -12,23 +12,22 @@
 `include "../common/macros.svh"
 
 module rv_ctrl
-    import rv_pkg::*;
 (
     input  logic                 clk,
     input  logic                 rst,
     input  logic                 debug_halt_req,
     input  logic                 instruction_valid_Q101H,
-    input  logic [RV_INSN_W-1:0] instruction_Q101H,
+    input  logic [rv_pkg::RV_INSN_W-1:0] instruction_Q101H,
     input  logic                 branch_cond_met_Q102H,
-    input  t_csr_resp            csr_resp_Q102H,
+    input  rv_pkg::t_csr_resp            csr_resp_Q102H,
 
-    output t_dec_ctrl            dec_ctrl_Q101H,
+    output rv_pkg::t_dec_ctrl            dec_ctrl_Q101H,
     output logic                 ctrl_valid_Q101H,
     output logic                 ready_Q101H,
-    output t_if_ctrl             if_ctrl,
-    output t_exe_ctrl            exe_ctrl_Q102H,
-    output t_ma_ctrl             ma_ctrl_Q103H,
-    output t_wb_ctrl             wb_ctrl_Q104H,
+    output rv_pkg::t_if_ctrl             if_ctrl,
+    output rv_pkg::t_exe_ctrl            exe_ctrl_Q102H,
+    output rv_pkg::t_ma_ctrl             ma_ctrl_Q103H,
+    output rv_pkg::t_wb_ctrl             wb_ctrl_Q104H,
     output logic                 debug_halt_ack
 );
 
@@ -40,11 +39,11 @@ module rv_ctrl
     logic [2:0] funct3_Q101H;
     logic [6:0] funct7_Q101H;
 
-    t_opcode           opcode_Q101H;
-    t_alu_op           r_type_alu_op_Q101H;
-    t_alu_op           i_type_alu_op_Q101H;
-    t_branch_kind      branch_kind_Q101H;
-    t_mem_access_width mem_width_Q101H;
+    rv_pkg::t_opcode           opcode_Q101H;
+    rv_pkg::t_alu_op           r_type_alu_op_Q101H;
+    rv_pkg::t_alu_op           i_type_alu_op_Q101H;
+    rv_pkg::t_branch_kind      branch_kind_Q101H;
+    rv_pkg::t_mem_access_width mem_width_Q101H;
 
     logic is_r_type_Q101H;
     logic is_i_type_Q101H;
@@ -77,10 +76,10 @@ module rv_ctrl
     logic       dmem_sign_ext_Q103H;
 
     // The decode record staged down the pipe alongside the datapath payload
-    t_dec_ctrl next_dec_ctrl_Q102H;
-    t_dec_ctrl dec_ctrl_Q102H;
-    t_dec_ctrl dec_ctrl_Q103H;
-    t_dec_ctrl dec_ctrl_Q104H;
+    rv_pkg::t_dec_ctrl next_dec_ctrl_Q102H;
+    rv_pkg::t_dec_ctrl dec_ctrl_Q102H;
+    rv_pkg::t_dec_ctrl dec_ctrl_Q103H;
+    rv_pkg::t_dec_ctrl dec_ctrl_Q104H;
 
     logic next_ctrl_valid_Q102H;
     logic next_ctrl_valid_Q103H;
@@ -110,7 +109,7 @@ module rv_ctrl
     assign opcode_bits_Q101H = instruction_Q101H[6:0];
     assign funct3_Q101H      = instruction_Q101H[14:12];
     assign funct7_Q101H      = instruction_Q101H[31:25];
-    assign opcode_Q101H      = t_opcode'(opcode_bits_Q101H);
+    assign opcode_Q101H      = rv_pkg::t_opcode'(opcode_bits_Q101H);
 
     //----------------------------------------------------------
     // Funct3 classification and operation decode
@@ -119,14 +118,14 @@ module rv_ctrl
     // Legal funct3 encodings for R/I-type ALU ops
     always_comb begin
         unique case (funct3_Q101H)
-            RV_FUNCT3_ADD_SUB,
-            RV_FUNCT3_SLL,
-            RV_FUNCT3_SLT,
-            RV_FUNCT3_SLTU,
-            RV_FUNCT3_XOR,
-            RV_FUNCT3_SRL_SRA,
-            RV_FUNCT3_OR,
-            RV_FUNCT3_AND:     alu_funct3_supported_Q101H = 1'b1;
+            rv_pkg::RV_FUNCT3_ADD_SUB,
+            rv_pkg::RV_FUNCT3_SLL,
+            rv_pkg::RV_FUNCT3_SLT,
+            rv_pkg::RV_FUNCT3_SLTU,
+            rv_pkg::RV_FUNCT3_XOR,
+            rv_pkg::RV_FUNCT3_SRL_SRA,
+            rv_pkg::RV_FUNCT3_OR,
+            rv_pkg::RV_FUNCT3_AND:     alu_funct3_supported_Q101H = 1'b1;
             default:           alu_funct3_supported_Q101H = 1'b0;
         endcase
     end
@@ -134,12 +133,12 @@ module rv_ctrl
     // Legal funct3 encodings for branches (010 and 011 are reserved)
     always_comb begin
         unique case (funct3_Q101H)
-            RV_FUNCT3_BEQ,
-            RV_FUNCT3_BNE,
-            RV_FUNCT3_BLT,
-            RV_FUNCT3_BGE,
-            RV_FUNCT3_BLTU,
-            RV_FUNCT3_BGEU: branch_funct3_supported_Q101H = 1'b1;
+            rv_pkg::RV_FUNCT3_BEQ,
+            rv_pkg::RV_FUNCT3_BNE,
+            rv_pkg::RV_FUNCT3_BLT,
+            rv_pkg::RV_FUNCT3_BGE,
+            rv_pkg::RV_FUNCT3_BLTU,
+            rv_pkg::RV_FUNCT3_BGEU: branch_funct3_supported_Q101H = 1'b1;
             default:        branch_funct3_supported_Q101H = 1'b0;
         endcase
     end
@@ -147,55 +146,55 @@ module rv_ctrl
     // R-type ALU operation (funct7[5] picks SUB over ADD and SRA over SRL)
     always_comb begin
         unique case (funct3_Q101H)
-            RV_FUNCT3_ADD_SUB: r_type_alu_op_Q101H = funct7_Q101H[5] ? ALU_SUB : ALU_ADD;
-            RV_FUNCT3_SLL:     r_type_alu_op_Q101H = ALU_SLL;
-            RV_FUNCT3_SLT:     r_type_alu_op_Q101H = ALU_SLT;
-            RV_FUNCT3_SLTU:    r_type_alu_op_Q101H = ALU_SLTU;
-            RV_FUNCT3_XOR:     r_type_alu_op_Q101H = ALU_XOR;
-            RV_FUNCT3_SRL_SRA: r_type_alu_op_Q101H = funct7_Q101H[5] ? ALU_SRA : ALU_SRL;
-            RV_FUNCT3_OR:      r_type_alu_op_Q101H = ALU_OR;
-            RV_FUNCT3_AND:     r_type_alu_op_Q101H = ALU_AND;
-            default:           r_type_alu_op_Q101H = ALU_ADD;
+            rv_pkg::RV_FUNCT3_ADD_SUB: r_type_alu_op_Q101H = funct7_Q101H[5] ? rv_pkg::ALU_SUB : rv_pkg::ALU_ADD;
+            rv_pkg::RV_FUNCT3_SLL:     r_type_alu_op_Q101H = rv_pkg::ALU_SLL;
+            rv_pkg::RV_FUNCT3_SLT:     r_type_alu_op_Q101H = rv_pkg::ALU_SLT;
+            rv_pkg::RV_FUNCT3_SLTU:    r_type_alu_op_Q101H = rv_pkg::ALU_SLTU;
+            rv_pkg::RV_FUNCT3_XOR:     r_type_alu_op_Q101H = rv_pkg::ALU_XOR;
+            rv_pkg::RV_FUNCT3_SRL_SRA: r_type_alu_op_Q101H = funct7_Q101H[5] ? rv_pkg::ALU_SRA : rv_pkg::ALU_SRL;
+            rv_pkg::RV_FUNCT3_OR:      r_type_alu_op_Q101H = rv_pkg::ALU_OR;
+            rv_pkg::RV_FUNCT3_AND:     r_type_alu_op_Q101H = rv_pkg::ALU_AND;
+            default:           r_type_alu_op_Q101H = rv_pkg::ALU_ADD;
         endcase
     end
 
     // I-type ALU operation (no SUB, but SRAI still uses funct7[5])
     always_comb begin
         unique case (funct3_Q101H)
-            RV_FUNCT3_ADD_SUB: i_type_alu_op_Q101H = ALU_ADD;
-            RV_FUNCT3_SLL:     i_type_alu_op_Q101H = ALU_SLL;
-            RV_FUNCT3_SLT:     i_type_alu_op_Q101H = ALU_SLT;
-            RV_FUNCT3_SLTU:    i_type_alu_op_Q101H = ALU_SLTU;
-            RV_FUNCT3_XOR:     i_type_alu_op_Q101H = ALU_XOR;
-            RV_FUNCT3_SRL_SRA: i_type_alu_op_Q101H = funct7_Q101H[5] ? ALU_SRA : ALU_SRL;
-            RV_FUNCT3_OR:      i_type_alu_op_Q101H = ALU_OR;
-            RV_FUNCT3_AND:     i_type_alu_op_Q101H = ALU_AND;
-            default:           i_type_alu_op_Q101H = ALU_ADD;
+            rv_pkg::RV_FUNCT3_ADD_SUB: i_type_alu_op_Q101H = rv_pkg::ALU_ADD;
+            rv_pkg::RV_FUNCT3_SLL:     i_type_alu_op_Q101H = rv_pkg::ALU_SLL;
+            rv_pkg::RV_FUNCT3_SLT:     i_type_alu_op_Q101H = rv_pkg::ALU_SLT;
+            rv_pkg::RV_FUNCT3_SLTU:    i_type_alu_op_Q101H = rv_pkg::ALU_SLTU;
+            rv_pkg::RV_FUNCT3_XOR:     i_type_alu_op_Q101H = rv_pkg::ALU_XOR;
+            rv_pkg::RV_FUNCT3_SRL_SRA: i_type_alu_op_Q101H = funct7_Q101H[5] ? rv_pkg::ALU_SRA : rv_pkg::ALU_SRL;
+            rv_pkg::RV_FUNCT3_OR:      i_type_alu_op_Q101H = rv_pkg::ALU_OR;
+            rv_pkg::RV_FUNCT3_AND:     i_type_alu_op_Q101H = rv_pkg::ALU_AND;
+            default:           i_type_alu_op_Q101H = rv_pkg::ALU_ADD;
         endcase
     end
 
     // Load/store access width (the unsigned variants are load-only)
     always_comb begin
         unique case (funct3_Q101H)
-            RV_FUNCT3_MEM_BYTE:   mem_width_Q101H = MEM_ACCESS_BYTE;
-            RV_FUNCT3_MEM_HALF:   mem_width_Q101H = MEM_ACCESS_HALF;
-            RV_FUNCT3_MEM_WORD:   mem_width_Q101H = MEM_ACCESS_WORD;
-            RV_FUNCT3_MEM_BYTE_U: mem_width_Q101H = MEM_ACCESS_BYTE_U;
-            RV_FUNCT3_MEM_HALF_U: mem_width_Q101H = MEM_ACCESS_HALF_U;
-            default:              mem_width_Q101H = MEM_ACCESS_NONE;
+            rv_pkg::RV_FUNCT3_MEM_BYTE:   mem_width_Q101H = rv_pkg::MEM_ACCESS_BYTE;
+            rv_pkg::RV_FUNCT3_MEM_HALF:   mem_width_Q101H = rv_pkg::MEM_ACCESS_HALF;
+            rv_pkg::RV_FUNCT3_MEM_WORD:   mem_width_Q101H = rv_pkg::MEM_ACCESS_WORD;
+            rv_pkg::RV_FUNCT3_MEM_BYTE_U: mem_width_Q101H = rv_pkg::MEM_ACCESS_BYTE_U;
+            rv_pkg::RV_FUNCT3_MEM_HALF_U: mem_width_Q101H = rv_pkg::MEM_ACCESS_HALF_U;
+            default:              mem_width_Q101H = rv_pkg::MEM_ACCESS_NONE;
         endcase
     end
 
     // Branch kind for rv_exe to evaluate in Q102H (branch funct3, not ALU funct3)
     always_comb begin
         unique case (funct3_Q101H)
-            RV_FUNCT3_BEQ:  branch_kind_Q101H = BRANCH_BEQ;
-            RV_FUNCT3_BNE:  branch_kind_Q101H = BRANCH_BNE;
-            RV_FUNCT3_BLT:  branch_kind_Q101H = BRANCH_BLT;
-            RV_FUNCT3_BGE:  branch_kind_Q101H = BRANCH_BGE;
-            RV_FUNCT3_BLTU: branch_kind_Q101H = BRANCH_BLTU;
-            RV_FUNCT3_BGEU: branch_kind_Q101H = BRANCH_BGEU;
-            default:        branch_kind_Q101H = BRANCH_NONE;
+            rv_pkg::RV_FUNCT3_BEQ:  branch_kind_Q101H = rv_pkg::BRANCH_BEQ;
+            rv_pkg::RV_FUNCT3_BNE:  branch_kind_Q101H = rv_pkg::BRANCH_BNE;
+            rv_pkg::RV_FUNCT3_BLT:  branch_kind_Q101H = rv_pkg::BRANCH_BLT;
+            rv_pkg::RV_FUNCT3_BGE:  branch_kind_Q101H = rv_pkg::BRANCH_BGE;
+            rv_pkg::RV_FUNCT3_BLTU: branch_kind_Q101H = rv_pkg::BRANCH_BLTU;
+            rv_pkg::RV_FUNCT3_BGEU: branch_kind_Q101H = rv_pkg::BRANCH_BGEU;
+            default:        branch_kind_Q101H = rv_pkg::BRANCH_NONE;
         endcase
     end
 
@@ -204,26 +203,26 @@ module rv_ctrl
     //----------------------------------------------------------
 
     // RV32I decode plus the bounded machine CSR and mret subset.
-    assign is_r_type_Q101H = opcode_Q101H == OPCODE_R_OP;
-    assign is_i_type_Q101H = opcode_Q101H == OPCODE_I_OP;
-    assign is_lui_Q101H    = opcode_Q101H == OPCODE_LUI;
-    assign is_auipc_Q101H  = opcode_Q101H == OPCODE_AUIPC;
-    assign is_branch_Q101H = opcode_Q101H == OPCODE_BRANCH;
-    assign is_load_Q101H   = opcode_Q101H == OPCODE_LOAD;
-    assign is_store_Q101H  = opcode_Q101H == OPCODE_STORE;
-    assign is_jal_Q101H    = opcode_Q101H == OPCODE_JAL;
-    assign is_jalr_Q101H   = opcode_Q101H == OPCODE_JALR;
+    assign is_r_type_Q101H = opcode_Q101H == rv_pkg::OPCODE_R_OP;
+    assign is_i_type_Q101H = opcode_Q101H == rv_pkg::OPCODE_I_OP;
+    assign is_lui_Q101H    = opcode_Q101H == rv_pkg::OPCODE_LUI;
+    assign is_auipc_Q101H  = opcode_Q101H == rv_pkg::OPCODE_AUIPC;
+    assign is_branch_Q101H = opcode_Q101H == rv_pkg::OPCODE_BRANCH;
+    assign is_load_Q101H   = opcode_Q101H == rv_pkg::OPCODE_LOAD;
+    assign is_store_Q101H  = opcode_Q101H == rv_pkg::OPCODE_STORE;
+    assign is_jal_Q101H    = opcode_Q101H == rv_pkg::OPCODE_JAL;
+    assign is_jalr_Q101H   = opcode_Q101H == rv_pkg::OPCODE_JALR;
     assign is_jump_Q101H   = is_jal_Q101H || is_jalr_Q101H;
-    assign is_system_Q101H = opcode_Q101H == OPCODE_SYSTEM;
+    assign is_system_Q101H = opcode_Q101H == rv_pkg::OPCODE_SYSTEM;
     assign csr_funct3_supported_Q101H =
-        (funct3_Q101H == RV_FUNCT3_CSRRW)  ||
-        (funct3_Q101H == RV_FUNCT3_CSRRS)  ||
-        (funct3_Q101H == RV_FUNCT3_CSRRC)  ||
-        (funct3_Q101H == RV_FUNCT3_CSRRWI) ||
-        (funct3_Q101H == RV_FUNCT3_CSRRSI) ||
-        (funct3_Q101H == RV_FUNCT3_CSRRCI);
+        (funct3_Q101H == rv_pkg::RV_FUNCT3_CSRRW)  ||
+        (funct3_Q101H == rv_pkg::RV_FUNCT3_CSRRS)  ||
+        (funct3_Q101H == rv_pkg::RV_FUNCT3_CSRRC)  ||
+        (funct3_Q101H == rv_pkg::RV_FUNCT3_CSRRWI) ||
+        (funct3_Q101H == rv_pkg::RV_FUNCT3_CSRRSI) ||
+        (funct3_Q101H == rv_pkg::RV_FUNCT3_CSRRCI);
     assign is_csr_Q101H = is_system_Q101H && csr_funct3_supported_Q101H;
-    assign is_mret_Q101H = instruction_Q101H == RV_INSN_MRET;
+    assign is_mret_Q101H = instruction_Q101H == rv_pkg::RV_INSN_MRET;
 
 
     assign is_alu_class_Q101H =
@@ -238,22 +237,22 @@ module rv_ctrl
 
 
     assign r_funct7_supported_Q101H =
-        ((funct3_Q101H == RV_FUNCT3_ADD_SUB) ||
-         (funct3_Q101H == RV_FUNCT3_SRL_SRA))
+        ((funct3_Q101H == rv_pkg::RV_FUNCT3_ADD_SUB) ||
+         (funct3_Q101H == rv_pkg::RV_FUNCT3_SRL_SRA))
             ? ((funct7_Q101H == 7'b0000000) ||
                (funct7_Q101H == 7'b0100000))
             : (funct7_Q101H == 7'b0000000);
     assign i_encoding_supported_Q101H =
-        (funct3_Q101H == RV_FUNCT3_SLL)
+        (funct3_Q101H == rv_pkg::RV_FUNCT3_SLL)
             ? (funct7_Q101H == 7'b0000000)
-            : (funct3_Q101H == RV_FUNCT3_SRL_SRA)
+            : (funct3_Q101H == rv_pkg::RV_FUNCT3_SRL_SRA)
                 ? ((funct7_Q101H == 7'b0000000) ||
                    (funct7_Q101H == 7'b0100000)) : 1'b1;
     // Reserved load widths are 011/110/111; stores also reject the unsigned ones
-    assign load_funct3_supported_Q101H  = mem_width_Q101H != MEM_ACCESS_NONE;
-    assign store_funct3_supported_Q101H = (mem_width_Q101H == MEM_ACCESS_BYTE) ||
-                                          (mem_width_Q101H == MEM_ACCESS_HALF) ||
-                                          (mem_width_Q101H == MEM_ACCESS_WORD);
+    assign load_funct3_supported_Q101H  = mem_width_Q101H != rv_pkg::MEM_ACCESS_NONE;
+    assign store_funct3_supported_Q101H = (mem_width_Q101H == rv_pkg::MEM_ACCESS_BYTE) ||
+                                          (mem_width_Q101H == rv_pkg::MEM_ACCESS_HALF) ||
+                                          (mem_width_Q101H == rv_pkg::MEM_ACCESS_WORD);
     assign jalr_funct3_supported_Q101H  = funct3_Q101H == 3'b000;
 
     assign baseline_decode_legal_Q101H =
@@ -289,62 +288,62 @@ module rv_ctrl
         is_r_type_Q101H || is_branch_Q101H || is_store_Q101H;
 
     assign dec_ctrl_Q101H.imm_sel =
-        (is_i_type_Q101H || is_load_Q101H || is_jalr_Q101H) ? IMM_I_TYPE :
-        (is_lui_Q101H || is_auipc_Q101H)                   ? IMM_U_TYPE :
-        is_branch_Q101H                                    ? IMM_B_TYPE :
-        is_store_Q101H                                     ? IMM_S_TYPE :
-        is_jal_Q101H                                       ? IMM_J_TYPE :
-                                                             IMM_ZERO;
+        (is_i_type_Q101H || is_load_Q101H || is_jalr_Q101H) ? rv_pkg::IMM_I_TYPE :
+        (is_lui_Q101H || is_auipc_Q101H)                   ? rv_pkg::IMM_U_TYPE :
+        is_branch_Q101H                                    ? rv_pkg::IMM_B_TYPE :
+        is_store_Q101H                                     ? rv_pkg::IMM_S_TYPE :
+        is_jal_Q101H                                       ? rv_pkg::IMM_J_TYPE :
+                                                             rv_pkg::IMM_ZERO;
 
-    assign dec_ctrl_Q101H.decode_class = is_alu_class_Q101H ? CTRL_CLASS_ALU :
-                                         is_branch_Q101H    ? CTRL_CLASS_BRANCH :
-                                         is_jump_Q101H      ? CTRL_CLASS_JUMP :
-                                         is_load_Q101H      ? CTRL_CLASS_LOAD :
-                                         is_store_Q101H     ? CTRL_CLASS_STORE :
-                                         is_system_Q101H    ? CTRL_CLASS_SYSTEM :
-                                                              CTRL_CLASS_ILLEGAL;
+    assign dec_ctrl_Q101H.decode_class = is_alu_class_Q101H ? rv_pkg::CTRL_CLASS_ALU :
+                                         is_branch_Q101H    ? rv_pkg::CTRL_CLASS_BRANCH :
+                                         is_jump_Q101H      ? rv_pkg::CTRL_CLASS_JUMP :
+                                         is_load_Q101H      ? rv_pkg::CTRL_CLASS_LOAD :
+                                         is_store_Q101H     ? rv_pkg::CTRL_CLASS_STORE :
+                                         is_system_Q101H    ? rv_pkg::CTRL_CLASS_SYSTEM :
+                                                              rv_pkg::CTRL_CLASS_ILLEGAL;
 
     // LUI uses zero+imm, AUIPC/branch/JAL use PC+imm, JALR/ALU use rs1
-    assign dec_ctrl_Q101H.sel_alu_in1 = is_lui_Q101H            ? ALU_SEL_ZERO :
-                                        is_pc_relative_op_Q101H ? ALU_SEL_PC :
-                                                                  ALU_SEL_RS1;
-    assign dec_ctrl_Q101H.sel_alu_in2 = uses_imm_operand_Q101H ? ALU_SEL_IMM : ALU_SEL_RS2;
+    assign dec_ctrl_Q101H.sel_alu_in1 = is_lui_Q101H            ? rv_pkg::ALU_SEL_ZERO :
+                                        is_pc_relative_op_Q101H ? rv_pkg::ALU_SEL_PC :
+                                                                  rv_pkg::ALU_SEL_RS1;
+    assign dec_ctrl_Q101H.sel_alu_in2 = uses_imm_operand_Q101H ? rv_pkg::ALU_SEL_IMM : rv_pkg::ALU_SEL_RS2;
 
     assign dec_ctrl_Q101H.alu_op = is_r_type_Q101H ? r_type_alu_op_Q101H :
                                    is_i_type_Q101H ? i_type_alu_op_Q101H :
-                                   is_lui_Q101H    ? ALU_PASS_B :
-                                                     ALU_ADD;
+                                   is_lui_Q101H    ? rv_pkg::ALU_PASS_B :
+                                                     rv_pkg::ALU_ADD;
 
     assign dec_ctrl_Q101H.branch_kind = is_branch_Q101H ? branch_kind_Q101H :
-                                        is_jump_Q101H   ? BRANCH_ALWAYS :
-                                                          BRANCH_NONE;
+                                        is_jump_Q101H   ? rv_pkg::BRANCH_ALWAYS :
+                                                          rv_pkg::BRANCH_NONE;
 
     // The ALU computes rs1+imm as the access address for both directions
-    assign dec_ctrl_Q101H.mem_cmd   = is_load_Q101H  ? MEM_CMD_READ :
-                                      is_store_Q101H ? MEM_CMD_WRITE :
-                                                       MEM_CMD_NONE;
+    assign dec_ctrl_Q101H.mem_cmd   = is_load_Q101H  ? rv_pkg::MEM_CMD_READ :
+                                      is_store_Q101H ? rv_pkg::MEM_CMD_WRITE :
+                                                       rv_pkg::MEM_CMD_NONE;
     assign dec_ctrl_Q101H.mem_width = (is_load_Q101H || is_store_Q101H) ? mem_width_Q101H :
-                                                                          MEM_ACCESS_NONE;
+                                                                          rv_pkg::MEM_ACCESS_NONE;
 
-    assign dec_ctrl_Q101H.wb_sel = is_load_Q101H      ? WB_SEL_MEM :
-                                   is_jump_Q101H      ? WB_SEL_PC_PLUS4 :
-                                   is_csr_Q101H       ? WB_SEL_CSR :
-                                   is_alu_class_Q101H ? WB_SEL_ALU :
-                                                        WB_SEL_NONE;
-    assign dec_ctrl_Q101H.pc_sel = is_branch_Q101H ? PC_SEL_BRANCH :
-                                   is_jump_Q101H   ? PC_SEL_JUMP :
-                                   is_mret_Q101H   ? PC_SEL_MRET :
-                                                     PC_SEL_PLUS4;
+    assign dec_ctrl_Q101H.wb_sel = is_load_Q101H      ? rv_pkg::WB_SEL_MEM :
+                                   is_jump_Q101H      ? rv_pkg::WB_SEL_PC_PLUS4 :
+                                   is_csr_Q101H       ? rv_pkg::WB_SEL_CSR :
+                                   is_alu_class_Q101H ? rv_pkg::WB_SEL_ALU :
+                                                        rv_pkg::WB_SEL_NONE;
+    assign dec_ctrl_Q101H.pc_sel = is_branch_Q101H ? rv_pkg::PC_SEL_BRANCH :
+                                   is_jump_Q101H   ? rv_pkg::PC_SEL_JUMP :
+                                   is_mret_Q101H   ? rv_pkg::PC_SEL_MRET :
+                                                     rv_pkg::PC_SEL_PLUS4;
 
     assign dec_ctrl_Q101H.reg_write_en = is_writeback_op_Q101H;
     assign dec_ctrl_Q101H.csr_en       = is_csr_Q101H;
     assign dec_ctrl_Q101H.csr_op =
-        ((funct3_Q101H == RV_FUNCT3_CSRRW) ||
-         (funct3_Q101H == RV_FUNCT3_CSRRWI)) ? CSR_OP_WRITE :
-        ((funct3_Q101H == RV_FUNCT3_CSRRS) ||
-         (funct3_Q101H == RV_FUNCT3_CSRRSI)) ? CSR_OP_SET :
-        ((funct3_Q101H == RV_FUNCT3_CSRRC) ||
-         (funct3_Q101H == RV_FUNCT3_CSRRCI)) ? CSR_OP_CLEAR : CSR_OP_NONE;
+        ((funct3_Q101H == rv_pkg::RV_FUNCT3_CSRRW) ||
+         (funct3_Q101H == rv_pkg::RV_FUNCT3_CSRRWI)) ? rv_pkg::CSR_OP_WRITE :
+        ((funct3_Q101H == rv_pkg::RV_FUNCT3_CSRRS) ||
+         (funct3_Q101H == rv_pkg::RV_FUNCT3_CSRRSI)) ? rv_pkg::CSR_OP_SET :
+        ((funct3_Q101H == rv_pkg::RV_FUNCT3_CSRRC) ||
+         (funct3_Q101H == rv_pkg::RV_FUNCT3_CSRRCI)) ? rv_pkg::CSR_OP_CLEAR : rv_pkg::CSR_OP_NONE;
     assign dec_ctrl_Q101H.csr_addr     = instruction_Q101H[31:20];
     assign dec_ctrl_Q101H.csr_imm_en   = is_csr_Q101H && funct3_Q101H[2];
     assign dec_ctrl_Q101H.csr_imm      = instruction_Q101H[19:15];
@@ -361,20 +360,20 @@ module rv_ctrl
     // Stop fetch immediately, but let an older memory operation reach Q104H
     // before acknowledging the halt. Once acknowledged, every stage freezes.
     assign debug_memory_inflight =
-        (ctrl_valid_Q102H && (dec_ctrl_Q102H.mem_cmd != MEM_CMD_NONE)) ||
-        (ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd != MEM_CMD_NONE)) ||
-        (ctrl_valid_Q104H && (dec_ctrl_Q104H.mem_cmd != MEM_CMD_NONE));
+        (ctrl_valid_Q102H && (dec_ctrl_Q102H.mem_cmd != rv_pkg::MEM_CMD_NONE)) ||
+        (ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd != rv_pkg::MEM_CMD_NONE)) ||
+        (ctrl_valid_Q104H && (dec_ctrl_Q104H.mem_cmd != rv_pkg::MEM_CMD_NONE));
     assign debug_halt_ack = debug_halt_req && !debug_memory_inflight;
     assign pipe_hold = debug_halt_ack;
 
-    assign is_branch_Q102H = dec_ctrl_Q102H.decode_class == CTRL_CLASS_BRANCH;
-    assign is_jump_Q102H   = dec_ctrl_Q102H.decode_class == CTRL_CLASS_JUMP;
+    assign is_branch_Q102H = dec_ctrl_Q102H.decode_class == rv_pkg::CTRL_CLASS_BRANCH;
+    assign is_jump_Q102H   = dec_ctrl_Q102H.decode_class == rv_pkg::CTRL_CLASS_JUMP;
 
     // Load-use hazard: a Q103H load has no result to forward yet, so the Q102H
     // consumer must repeat Q102H once
     assign load_use_hazard_Q102H =
-        ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd == MEM_CMD_READ) &&
-        (dec_ctrl_Q103H.rd != RV_REG_ZERO) &&
+        ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd == rv_pkg::MEM_CMD_READ) &&
+        (dec_ctrl_Q103H.rd != rv_pkg::RV_REG_ZERO) &&
         ((dec_ctrl_Q102H.uses_rs1 && (dec_ctrl_Q102H.rs1 == dec_ctrl_Q103H.rd)) ||
          (dec_ctrl_Q102H.uses_rs2 && (dec_ctrl_Q102H.rs2 == dec_ctrl_Q103H.rd)));
 
@@ -456,7 +455,7 @@ module rv_ctrl
     // stall covers that case instead)
     assign exe_ctrl_Q102H.reg_write_en_Q103H =
         ctrl_valid_Q103H && !trap_Q103H && dec_ctrl_Q103H.reg_write_en &&
-        (dec_ctrl_Q103H.mem_cmd != MEM_CMD_READ);
+        (dec_ctrl_Q103H.mem_cmd != rv_pkg::MEM_CMD_READ);
     assign exe_ctrl_Q102H.reg_write_en_Q104H =
         ctrl_valid_Q104H && !trap_Q104H && dec_ctrl_Q104H.reg_write_en;
 
@@ -465,7 +464,7 @@ module rv_ctrl
     assign exe_ctrl_Q102H.alu_op_Q102H              = dec_ctrl_Q102H.alu_op;
     assign exe_ctrl_Q102H.branch_kind_Q102H         = dec_ctrl_Q102H.branch_kind;
     // JAL and JALR share PC_SEL_JUMP; only JALR forms the target from rs1+imm
-    assign exe_ctrl_Q102H.is_jalr_Q102H = dec_ctrl_Q102H.opcode == OPCODE_JALR;
+    assign exe_ctrl_Q102H.is_jalr_Q102H = dec_ctrl_Q102H.opcode == rv_pkg::OPCODE_JALR;
     assign exe_ctrl_Q102H.csr_en_Q102H              = dec_ctrl_Q102H.csr_en;
     assign exe_ctrl_Q102H.csr_op_Q102H              = dec_ctrl_Q102H.csr_op;
     assign exe_ctrl_Q102H.csr_addr_Q102H            = dec_ctrl_Q102H.csr_addr;
@@ -481,26 +480,26 @@ module rv_ctrl
     assign ma_ctrl_Q103H.ready_Q103H      = !pipe_hold;
     assign ma_ctrl_Q103H.sel_wb_Q103H     = dec_ctrl_Q103H.wb_sel;
     assign ma_ctrl_Q103H.dmem_rd_en_Q103H =
-        ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd == MEM_CMD_READ);
+        ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd == rv_pkg::MEM_CMD_READ);
     assign ma_ctrl_Q103H.dmem_wr_en_Q103H =
-        ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd == MEM_CMD_WRITE);
+        ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd == rv_pkg::MEM_CMD_WRITE);
 
     // Byte enables are width-relative; the memory side shifts them by the access
     // offset, so this stays a pure decode of `mem_width`
     always_comb begin
         unique case (dec_ctrl_Q103H.mem_width)
-            MEM_ACCESS_BYTE,
-            MEM_ACCESS_BYTE_U: dmem_byte_en_Q103H = MEM_BYTE_EN_BYTE;
-            MEM_ACCESS_HALF,
-            MEM_ACCESS_HALF_U: dmem_byte_en_Q103H = MEM_BYTE_EN_HALF;
-            MEM_ACCESS_WORD:   dmem_byte_en_Q103H = MEM_BYTE_EN_WORD;
-            default:           dmem_byte_en_Q103H = MEM_BYTE_EN_NONE;
+            rv_pkg::MEM_ACCESS_BYTE,
+            rv_pkg::MEM_ACCESS_BYTE_U: dmem_byte_en_Q103H = rv_pkg::MEM_BYTE_EN_BYTE;
+            rv_pkg::MEM_ACCESS_HALF,
+            rv_pkg::MEM_ACCESS_HALF_U: dmem_byte_en_Q103H = rv_pkg::MEM_BYTE_EN_HALF;
+            rv_pkg::MEM_ACCESS_WORD:   dmem_byte_en_Q103H = rv_pkg::MEM_BYTE_EN_WORD;
+            default:           dmem_byte_en_Q103H = rv_pkg::MEM_BYTE_EN_NONE;
         endcase
     end
 
     // Only the signed narrow widths sign extend the returned load data
-    assign dmem_sign_ext_Q103H = (dec_ctrl_Q103H.mem_width == MEM_ACCESS_BYTE) ||
-                                 (dec_ctrl_Q103H.mem_width == MEM_ACCESS_HALF);
+    assign dmem_sign_ext_Q103H = (dec_ctrl_Q103H.mem_width == rv_pkg::MEM_ACCESS_BYTE) ||
+                                 (dec_ctrl_Q103H.mem_width == rv_pkg::MEM_ACCESS_HALF);
 
     assign ma_ctrl_Q103H.dmem_byte_en_Q103H  = dmem_byte_en_Q103H;
     assign ma_ctrl_Q103H.dmem_sign_ext_Q103H = dmem_sign_ext_Q103H;
@@ -517,7 +516,7 @@ module rv_ctrl
                                                !trap_Q104H && dec_ctrl_Q104H.reg_write_en;
     assign wb_ctrl_Q104H.trap_Q104H = trap_Q104H;
     assign wb_ctrl_Q104H.trap_cause_Q104H = trap_Q104H
-        ? CSR_MCAUSE_ILLEGAL_INSTRUCTION : '0;
+        ? rv_pkg::CSR_MCAUSE_ILLEGAL_INSTRUCTION : '0;
     assign wb_ctrl_Q104H.retire_valid_Q104H = retire_valid_Q104H;
 
     //----------------------------------------------------------
@@ -553,11 +552,11 @@ module rv_ctrl
     `FROG_ASSERT(rv_ctrl_dmem_byte_en_legal, clk, rst,
                  (ma_ctrl_Q103H.dmem_rd_en_Q103H ||
                   ma_ctrl_Q103H.dmem_wr_en_Q103H) |->
-                     (dmem_byte_en_Q103H != MEM_BYTE_EN_NONE))
+                     (dmem_byte_en_Q103H != rv_pkg::MEM_BYTE_EN_NONE))
 
     // A store has no destination register.
     `FROG_ASSERT_NEVER(rv_ctrl_no_store_writeback, clk, rst,
-                       (dec_ctrl_Q104H.decode_class == CTRL_CLASS_STORE) &&
+                       (dec_ctrl_Q104H.decode_class == rv_pkg::CTRL_CLASS_STORE) &&
                        wb_ctrl_Q104H.reg_write_en_Q104H)
 
 endmodule

@@ -28,6 +28,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/uart_ctrl/uart_ctrl_
 # CPU and platform RTL
 set_global_assignment -name SYSTEMVERILOG_FILE frog_quartus_imem.sv
 set_global_assignment -name SYSTEMVERILOG_FILE frog_quartus_dmem.sv
+set_global_assignment -name SYSTEMVERILOG_FILE frog_quartus_vga_lane.sv
 set_global_assignment -name SYSTEMVERILOG_FILE frog_quartus_vga_ram.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_if.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_ctrl.sv

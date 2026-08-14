@@ -9,6 +9,7 @@ exist, and report the target taxonomy that later issues will fill in.
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -28,7 +29,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from tools.ci_check import host_check  # noqa: E402
+from tools.ci_check import host_check, rtl_structure_check  # noqa: E402
 from tools.build import software_image  # noqa: E402
 from tools.build import quartus_flow  # noqa: E402
 from tools.stats import ci_stats  # noqa: E402
@@ -57,6 +58,7 @@ FRIENDLY_TEST_ACTIONS = {
     "uart-debug-smoke": ["-uart_debug_smoke"],
     "mmio-register-smoke": ["-mmio_smoke"],
     "csr-trap-smoke": ["-csr_smoke"],
+    "regfile-structure-smoke": ["-regfile_smoke"],
     "ps2-keyboard-smoke": ["-ps2_smoke"],
     "vga-display-smoke": ["-vga_smoke"],
     "cpu-rv32i-smoke": ["-rv32i_smoke"],
@@ -551,7 +553,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_regfile.sv": [
         "module rv_regfile",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "t_wb2rf_req",
         "DFF_MEM_RST",
         "FROG_ASSERT",
@@ -560,7 +562,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_ctrl.sv": [
         "module rv_ctrl",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "t_dec_ctrl",
         "OPCODE_R_OP",
         "OPCODE_I_OP",
@@ -593,7 +595,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_csr.sv": [
         "module rv_csr",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "t_csr_req",
         "t_csr_trap_req",
         "t_csr_resp",
@@ -605,7 +607,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_if.sv": [
         "module rv_if",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "t_if_ctrl",
         "RV_RESET_PC",
         "imem_word_addr_Q100H",
@@ -614,7 +616,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_dec.sv": [
         "module rv_dec",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "rv_regfile",
         "IMM_I_TYPE",
         "IMM_B_TYPE",
@@ -626,7 +628,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_exe.sv": [
         "module rv_exe",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "t_exe_ctrl",
         "ALU_ADD",
         "BRANCH_BEQ",
@@ -639,7 +641,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_ma.sv": [
         "module rv_ma",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "t_ma_ctrl",
         "t_core2mem_req",
         "WB_SEL_ALU",
@@ -652,7 +654,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_wb.sv": [
         "module rv_wb",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "t_wb_ctrl",
         "t_wb2rf_req",
         "t_retire",
@@ -664,7 +666,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_imem.sv": [
         "module rv_imem",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "t_mem_word_req",
         "FROG_IMEM_SIZE_WORDS",
         "imem_instruction_Q101H",
@@ -672,7 +674,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_dmem_ram.sv": [
         "module rv_dmem_ram",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "t_mem_word_req",
         "FROG_DMEM_SIZE_WORDS",
         "lane_wr_en",
@@ -680,7 +682,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_mmio.sv": [
         "module rv_mmio",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "t_mem_word_req",
         "t_mmio_regs",
         "t_fpga_inputs",
@@ -696,7 +698,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/ps2_keyboard/ps2_keyboard_rx.sv": [
         "module ps2_keyboard_rx",
-        "ps2_clk_sync_P1",
+        "ps2_clk_meta_Q1H",
         "ps2_clk_falling",
         "scan_code_valid",
         "parity_error",
@@ -713,7 +715,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_ls.sv": [
         "module rv_ls",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "t_core2mem_req",
         "t_core2mem_resp",
         "t_mem_region",
@@ -727,7 +729,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_memory_subsystem.sv": [
         "module rv_memory_subsystem",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "rv_ls",
         "rv_imem",
         "rv_dmem_ram",
@@ -844,7 +846,7 @@ RTL_STATIC_REQUIREMENTS = {
     ],
     "src/rtl/rv_cpu/rv_cpu.sv": [
         "module rv_cpu",
-        "import rv_pkg::*;",
+        "rv_pkg::",
         "rv_if",
         "rv_ctrl",
         "rv_dec",
@@ -856,6 +858,270 @@ RTL_STATIC_REQUIREMENTS = {
         "retire_valid_Q104H",
     ],
 }
+
+def _evaluate_sv_int_parameters(text: str) -> Dict[str, int]:
+    """Evaluate the small integer-constant subset used by RTL geometry."""
+    parameters: Dict[str, int] = {}
+
+    def evaluate(node: ast.AST) -> int:
+        if isinstance(node, ast.Constant) and isinstance(node.value, int):
+            return node.value
+        if isinstance(node, ast.Name) and node.id in parameters:
+            return parameters[node.id]
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            value = evaluate(node.operand)
+            return value if isinstance(node.op, ast.UAdd) else -value
+        if isinstance(node, ast.BinOp):
+            left, right = evaluate(node.left), evaluate(node.right)
+            if isinstance(node.op, ast.Add):
+                return left + right
+            if isinstance(node.op, ast.Sub):
+                return left - right
+            if isinstance(node.op, ast.Mult):
+                return left * right
+            if isinstance(node.op, ast.FloorDiv):
+                if right == 0:
+                    raise ValueError("division by zero")
+                return left // right
+            if isinstance(node.op, ast.Mod):
+                if right == 0:
+                    raise ValueError("modulo by zero")
+                return left % right
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "clog2"
+            and len(node.args) == 1
+        ):
+            value = evaluate(node.args[0])
+            if value <= 0:
+                raise ValueError("$clog2 argument must be positive")
+            return (value - 1).bit_length()
+        raise ValueError(f"unsupported constant expression {ast.dump(node)}")
+
+    parameter_pattern = re.compile(
+        r"(?m)^\s*parameter\s+int\s+(\w+)\s*=\s*([^;]+);"
+    )
+    for match in parameter_pattern.finditer(text):
+        name, expression = match.groups()
+        expression = re.sub(
+            r"\b\d+'h([0-9a-fA-F_]+)",
+            lambda item: "0x" + item.group(1).replace("_", ""),
+            expression,
+        )
+        expression = re.sub(r"\s+", " ", expression)
+        expression = expression.replace("$clog2", "clog2").replace("/", "//")
+        try:
+            parameters[name] = evaluate(ast.parse(expression, mode="eval").body)
+        except (SyntaxError, ValueError) as error:
+            raise ValueError(f"{name}: {error}") from error
+    return parameters
+
+
+def _memory_geometry_semantic_errors(package_text: str, ps2_text: str) -> List[str]:
+    """Return semantic storage-geometry errors that marker checks cannot detect."""
+    try:
+        parameters = _evaluate_sv_int_parameters(package_text)
+    except ValueError as error:
+        return [f"could not evaluate rv_pkg geometry: {error}"]
+
+    errors: List[str] = []
+
+    def require_positive(name: str) -> int:
+        value = parameters.get(name)
+        if value is None:
+            errors.append(f"{name} is not an evaluable int parameter")
+            return 0
+        if value <= 0:
+            errors.append(f"{name} must be positive (got {value})")
+        return value
+
+    def require_power_of_two(name: str, value: int) -> None:
+        if value > 0 and value & (value - 1):
+            errors.append(f"{name} must be a power of two for sliced indexing (got {value})")
+
+    def require_clog2(width_name: str, depth_name: str, depth: int) -> None:
+        width = parameters.get(width_name)
+        expected = (depth - 1).bit_length() if depth > 0 else None
+        if width is None:
+            errors.append(f"{width_name} is not an evaluable int parameter")
+        elif expected is not None and width != expected:
+            errors.append(
+                f"{width_name} must equal $clog2({depth_name}) ({expected}, got {width})"
+            )
+
+    reg_depth = require_positive("RV_REG_COUNT")
+    imem_bytes = require_positive("FROG_IMEM_SIZE_BYTES")
+    dmem_bytes = require_positive("FROG_DMEM_SIZE_BYTES")
+    text_bytes = require_positive("FROG_VGA_TEXT_SIZE_BYTES")
+    font_bytes = require_positive("FROG_VGA_FONT_SIZE_BYTES")
+    ps2_depth = require_positive("PS2_FIFO_DEPTH")
+
+    for name, value in (
+        ("RV_REG_COUNT", reg_depth),
+        ("FROG_IMEM_SIZE_BYTES", imem_bytes),
+        ("FROG_DMEM_SIZE_BYTES", dmem_bytes),
+        ("FROG_VGA_TEXT_SIZE_BYTES", text_bytes),
+        ("FROG_VGA_FONT_SIZE_BYTES", font_bytes),
+    ):
+        require_power_of_two(name, value)
+
+    for name, byte_depth, word_name in (
+        ("FROG_IMEM_SIZE_BYTES", imem_bytes, "FROG_IMEM_SIZE_WORDS"),
+        ("FROG_DMEM_SIZE_BYTES", dmem_bytes, "FROG_DMEM_SIZE_WORDS"),
+        ("FROG_VGA_TEXT_SIZE_BYTES", text_bytes, "FROG_VGA_TEXT_SIZE_WORDS"),
+        ("FROG_VGA_FONT_SIZE_BYTES", font_bytes, "FROG_VGA_FONT_SIZE_WORDS"),
+    ):
+        if byte_depth % 4:
+            errors.append(f"{name} must be divisible by four for 32-bit word access")
+            continue
+        if parameters.get(word_name) != byte_depth // 4:
+            errors.append(
+                f"{word_name} must equal {name} / 4 ({byte_depth // 4}, got {parameters.get(word_name)})"
+            )
+
+    require_clog2("RV_REG_IDX_W", "RV_REG_COUNT", reg_depth)
+    require_clog2("FROG_IMEM_WORD_IDX_W", "FROG_IMEM_SIZE_WORDS",
+                  parameters.get("FROG_IMEM_SIZE_WORDS", 0))
+    require_clog2("FROG_DMEM_WORD_IDX_W", "FROG_DMEM_SIZE_WORDS",
+                  parameters.get("FROG_DMEM_SIZE_WORDS", 0))
+    require_clog2("FROG_VGA_BYTE_IDX_W", "FROG_VGA_TEXT_SIZE_BYTES", text_bytes)
+    require_clog2("FROG_VGA_WORD_IDX_W", "FROG_VGA_TEXT_SIZE_WORDS",
+                  parameters.get("FROG_VGA_TEXT_SIZE_WORDS", 0))
+    if text_bytes != font_bytes:
+        errors.append(
+            "FROG_VGA_TEXT_SIZE_BYTES and FROG_VGA_FONT_SIZE_BYTES must match "
+            "because they share VGA address widths"
+        )
+
+    pointer_match = re.search(
+        r"localparam\s+int\s+FIFO_PTR_W\s*=\s*\$clog2\(rv_pkg::PS2_FIFO_DEPTH\)\s*;",
+        ps2_text,
+    )
+    if not pointer_match:
+        errors.append("FIFO_PTR_W must derive from $clog2(rv_pkg::PS2_FIFO_DEPTH)")
+    elif ps2_depth > 0 and (ps2_depth - 1).bit_length() <= 0:
+        errors.append("PS2 FIFO pointer width must be positive")
+
+    count_widths = {
+        signal: int(msb) + 1
+        for msb, signal in re.findall(
+            r"logic\s+\[(\d+)\s*:\s*0\]\s+(fifo_count|next_fifo_count)\s*;",
+            ps2_text,
+        )
+    }
+    if set(count_widths) != {"fifo_count", "next_fifo_count"}:
+        errors.append("PS2 FIFO count state must declare fifo_count and next_fifo_count widths")
+    elif len(set(count_widths.values())) != 1:
+        errors.append("PS2 FIFO count state widths must match")
+    else:
+        count_width = count_widths["fifo_count"]
+        max_count = (1 << count_width) - 1
+        if ps2_depth > max_count:
+            errors.append(
+                f"PS2_FIFO_DEPTH must fit the {count_width}-bit fifo_count range "
+                f"(maximum {max_count}, got {ps2_depth})"
+            )
+
+    return errors
+
+
+def _memory_geometry_checks() -> List[dict]:
+    """Validate declared storage sizes, index widths, and address slices."""
+    contracts = {
+        "rv_pkg geometry": (
+            "src/rtl/rv_cpu/rv_pkg.sv",
+            [
+                "RV_REG_IDX_W=$clog2(RV_REG_COUNT)",
+                "FROG_IMEM_SIZE_WORDS=FROG_IMEM_SIZE_BYTES/4",
+                "FROG_DMEM_SIZE_WORDS=FROG_DMEM_SIZE_BYTES/4",
+                "FROG_IMEM_WORD_IDX_W=$clog2(FROG_IMEM_SIZE_WORDS)",
+                "FROG_DMEM_WORD_IDX_W=$clog2(FROG_DMEM_SIZE_WORDS)",
+                "FROG_VGA_TEXT_SIZE_WORDS=FROG_VGA_TEXT_SIZE_BYTES/4",
+                "FROG_VGA_FONT_SIZE_WORDS=FROG_VGA_FONT_SIZE_BYTES/4",
+                "FROG_VGA_BYTE_IDX_W=$clog2(FROG_VGA_TEXT_SIZE_BYTES)",
+                "FROG_VGA_WORD_IDX_W=$clog2(FROG_VGA_TEXT_SIZE_WORDS)",
+            ],
+        ),
+        "IMEM geometry": (
+            "src/rtl/rv_cpu/rv_imem.sv",
+            [
+                "imem_rf[0:rv_pkg::FROG_IMEM_SIZE_WORDS-1]",
+                "imem_word_addr_Q100H[rv_pkg::FROG_IMEM_WORD_IDX_W-1:0]",
+                "req_Q103H.word_idx[rv_pkg::FROG_IMEM_WORD_IDX_W-1:0]",
+            ],
+        ),
+        "DMEM geometry": (
+            "src/rtl/rv_cpu/rv_dmem_ram.sv",
+            [
+                "dmem_rf[0:rv_pkg::FROG_DMEM_SIZE_WORDS-1]",
+                "req_Q103H.word_idx[rv_pkg::FROG_DMEM_WORD_IDX_W-1:0]",
+            ],
+        ),
+        "VGA text geometry": (
+            "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv",
+            ["text_mem[0:rv_pkg::FROG_VGA_TEXT_SIZE_BYTES-1]"],
+        ),
+        "VGA font geometry": (
+            "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv",
+            ["font_mem[0:rv_pkg::FROG_VGA_FONT_SIZE_BYTES-1]"],
+        ),
+        "VGA word slicing": (
+            "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_mem_wrap.sv",
+            ["req_Q103H.word_idx[rv_pkg::FROG_VGA_WORD_IDX_W-1:0]"],
+        ),
+        "VGA font word slicing": (
+            "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_mem_wrap.sv",
+            ["req_Q103H.word_idx[rv_pkg::FROG_VGA_WORD_IDX_W-1:0]"],
+        ),
+        "register-file geometry": (
+            "src/rtl/rv_cpu/rv_regfile.sv",
+            [
+                "rf[0:rv_pkg::RV_REG_COUNT-1]",
+                "next_rf_Q104H[0:rv_pkg::RV_REG_COUNT-1]",
+                "rf[rs1_addr_Q102H]",
+                "rf[rs2_addr_Q102H]",
+            ],
+        ),
+        "PS/2 FIFO geometry": (
+            "src/rtl/ps2_keyboard/ps2_keyboard.sv",
+            [
+                "FIFO_PTR_W=$clog2(rv_pkg::PS2_FIFO_DEPTH)",
+                "fifo_mem[0:rv_pkg::PS2_FIFO_DEPTH-1]",
+                "next_fifo_mem[0:rv_pkg::PS2_FIFO_DEPTH-1]",
+                "logic[3:0]fifo_count",
+                "logic[3:0]next_fifo_count",
+                "fifo_mem[read_ptr]",
+                "next_fifo_mem[write_ptr]",
+            ],
+        ),
+    }
+    checks = []
+    for label, (relative_path, fragments) in contracts.items():
+        path = REPO_ROOT / relative_path
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        normalized = re.sub(r"\s+", "", text)
+        missing = [fragment for fragment in fragments if fragment not in normalized]
+        checks.append({
+            "path": f"memory geometry: {label} ({relative_path})",
+            "ok": not missing,
+            "missing": missing,
+            "notes": [
+                "depth, index width, and address-slice contract checked"
+            ],
+        })
+    package_text = (REPO_ROOT / "src/rtl/rv_cpu/rv_pkg.sv").read_text(encoding="utf-8")
+    ps2_text = (REPO_ROOT / "src/rtl/ps2_keyboard/ps2_keyboard.sv").read_text(encoding="utf-8")
+    semantic_errors = _memory_geometry_semantic_errors(package_text, ps2_text)
+    checks.append({
+        "path": "memory geometry semantics (rv_pkg.sv, ps2_keyboard.sv)",
+        "ok": not semantic_errors,
+        "missing": semantic_errors,
+        "notes": [
+            "configured depths, $clog2 widths, byte/word ratios, and sliced-index assumptions checked"
+        ],
+    })
+    return checks
 
 def _demo_software_image_selector(selector: str, program_source: str) -> dict:
     return {
@@ -1187,7 +1453,6 @@ def _run_optional_rtl_simulator_compile() -> dict:
     smoke_path = build_dir / "rtl_compile_smoke.sv"
     smoke_path.write_text(
         """module rtl_compile_smoke
-    import rv_pkg::*;
 (
     input logic clk,
     input logic rst
@@ -1196,21 +1461,21 @@ def _run_optional_rtl_simulator_compile() -> dict:
     logic clk_25MHz;
     logic debug_pc_rst;
     logic debug_halt_ack;
-    logic [RV_INSN_W-1:0] imem_instruction_Q101H;
-    logic [RV_XLEN-1:0] dmem_rd_data_Q104H;
-    logic [RV_ADDR_W-1:0] imem_word_addr_Q100H;
+    logic [rv_pkg::RV_INSN_W-1:0] imem_instruction_Q101H;
+    logic [rv_pkg::RV_XLEN-1:0] dmem_rd_data_Q104H;
+    logic [rv_pkg::RV_ADDR_W-1:0] imem_word_addr_Q100H;
     logic imem_rd_en_Q100H;
-    t_core2mem_req core2dmem_req_Q103H;
+    rv_pkg::t_core2mem_req core2dmem_req_Q103H;
     logic core2dmem_req_valid_Q103H;
     logic core2dmem_ready_Q103H;
-    t_debug_mem_req debug_mem_req;
-    t_debug_mem_resp debug_mem_resp;
-    t_fpga_inputs fpga_inputs;
-    t_fpga_outputs fpga_outputs;
-    t_mmio_regs mmio_regs;
-    t_vga_outputs vga_outputs;
-    t_vga_status vga_status;
-    t_retire retire_Q104H;
+    rv_pkg::t_debug_mem_req debug_mem_req;
+    rv_pkg::t_debug_mem_resp debug_mem_resp;
+    rv_pkg::t_fpga_inputs fpga_inputs;
+    rv_pkg::t_fpga_outputs fpga_outputs;
+    rv_pkg::t_mmio_regs mmio_regs;
+    rv_pkg::t_vga_outputs vga_outputs;
+    rv_pkg::t_vga_status vga_status;
+    rv_pkg::t_retire retire_Q104H;
     logic retire_valid_Q104H;
 
     assign debug_halt_req = 1'b0;
@@ -1330,6 +1595,18 @@ def run_rtl_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
             item["notes"].append("forbidden wiki/workshop reference")
         checks.append(item)
 
+    checks.extend(_memory_geometry_checks())
+    structure_check = rtl_structure_check.run_check(REPO_ROOT)
+    checks.append({
+        "path": "tools/ci_check/rtl_structure_check.py",
+        "ok": structure_check["ok"],
+        "missing": [],
+        "notes": [
+            f"{item['rule']}: {item['path']}:{item['line']}: {item['message']}"
+            for item in structure_check["diagnostics"][:20]
+        ],
+        "diagnostic_count": structure_check["summary"]["diagnostics"],
+    })
     static_ok = all(check["ok"] for check in checks)
     if dry_run:
         simulator_compile = {
@@ -1383,6 +1660,7 @@ def run_rtl_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         "mode": "bootstrap",
         "ok": static_ok and simulator_compile["ok"],
         "checks": checks,
+        "structure_check": structure_check,
         "simulator_compile": simulator_compile,
     }
 
@@ -2346,6 +2624,140 @@ def run_csr_smoke(dry_run: bool = False) -> dict:
     return report
 
 
+def run_regfile_smoke(dry_run: bool = False) -> dict:
+    """Run focused x0, bypass, reset, and unknown-address register-file coverage."""
+    smoke_root = REPO_ROOT / "src" / "dv" / "rv_cpu" / "smoke"
+    tb_path = smoke_root / "tb_regfile_smoke.sv"
+    descriptor = smoke_root / "regfile-structure-smoke.dv.json"
+    rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
+    pkg_path = rtl_cpu / "rv_pkg.sv"
+    regfile_path = rtl_cpu / "rv_regfile.sv"
+
+    checks = [
+        _check_file_markers(
+            _repo_relative(tb_path),
+            [
+                "module tb_regfile_smoke",
+                "all-addresses-bypass",
+                "collision-bypass",
+                "back-to-back",
+                "reset-write-suppression",
+                "x-address-no-mutation",
+                "Regfile TB summary:",
+                "RESULT: PASS",
+            ],
+        ),
+        _check_file_markers(
+            _repo_relative(descriptor),
+            [
+                '"selector": "regfile-structure-smoke"',
+                '"builder_action": "-regfile_smoke"',
+                '"testbench": "src/dv/rv_cpu/smoke/tb_regfile_smoke.sv"',
+                '"result": "planned"',
+                '"simulation": "not-run"',
+            ],
+        ),
+        _check_file_markers(
+            _repo_relative(regfile_path),
+            ["module rv_regfile", "DFF_MEM_RST", "=== REG_ADDR", "regfile_x0_zero"],
+        ),
+    ]
+    static_ok = all(check["ok"] for check in checks)
+    report: dict = {
+        "target": "regfile_smoke",
+        "selector": "regfile-structure-smoke",
+        "dry_run": dry_run,
+        "checks": checks,
+        "ok": static_ok,
+        "simulator": "not-run",
+        "result": "not-run",
+        "reason": "",
+        "workdir": "",
+        "commands": [],
+    }
+
+    if dry_run or not static_ok:
+        report["result"] = "planned" if dry_run and static_ok else "FAIL"
+        report["reason"] = (
+            "dry-run validated register-file sources and command contract; simulation did not run"
+            if dry_run
+            else "static register-file smoke sources failed marker checks"
+        )
+        report["ok"] = static_ok and dry_run
+        return report
+
+    vlib = shutil.which("vlib")
+    vlog = shutil.which("vlog")
+    vsim = shutil.which("vsim")
+    if not vlib or not vlog or not vsim:
+        report["ok"] = False
+        report["result"] = "FAIL"
+        report["reason"] = (
+            "ModelSim/Questa tools vlib/vlog/vsim not found on PATH; "
+            "run -regfile_smoke on a local or self-hosted simulator runner"
+        )
+        return report
+
+    work_root = REPO_ROOT / "workdir" / "regfile-smoke"
+    work_root.mkdir(parents=True, exist_ok=True)
+    work_lib = work_root / "work"
+    if work_lib.exists():
+        shutil.rmtree(work_lib)
+
+    commands = [
+        [vlib, str(work_lib)],
+        [
+            vlog,
+            "-sv",
+            "-work",
+            str(work_lib),
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl'}",
+            f"+incdir+{REPO_ROOT / 'src' / 'rtl' / 'common'}",
+            str(pkg_path),
+            str(regfile_path),
+            str(tb_path),
+        ],
+        [
+            vsim,
+            "-c",
+            "-quiet",
+            "-work",
+            str(work_lib),
+            "tb_regfile_smoke",
+            "-do",
+            "run -all; quit -f",
+        ],
+    ]
+    sim_ok = True
+    sim_output = ""
+    for index, command in enumerate(commands):
+        result = _run_command(command, REPO_ROOT, timeout=120 if index == 2 else 60)
+        report["commands"].append(result)
+        sim_output += result.get("output", "")
+        if not result["ok"]:
+            sim_ok = False
+            break
+
+    report["workdir"] = _repo_relative(work_root)
+    report["simulator"] = "modelsim"
+    passed = (
+        sim_ok
+        and "Regfile TB summary:" in sim_output
+        and "RESULT: PASS" in sim_output
+        and "RESULT: FAIL" not in sim_output
+    )
+    report["ok"] = passed
+    report["result"] = "PASS" if passed else "FAIL"
+    report["reason"] = (
+        "directed tb_regfile_smoke completed"
+        if passed
+        else "register-file simulation failed or required PASS markers were missing"
+    )
+    report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
+    _attach_sim_log(report, "regfile_smoke")
+    return report
+
+
 def run_ps2_smoke(dry_run: bool = False) -> dict:
     """Run the committed PS/2 serial, FIFO, MMIO, and error smoke."""
     dv_root = REPO_ROOT / "src" / "dv" / "ps2_keyboard"
@@ -2809,6 +3221,7 @@ REGRESSION_ACTIONS = {
     "-dv_compile",
     "-mmio_smoke",
     "-csr_smoke",
+    "-regfile_smoke",
     "-ps2_smoke",
     "-vga_smoke",
     "-uart_debug_smoke",
@@ -3540,6 +3953,10 @@ def _render_csr_smoke_text(report: dict) -> str:
     return _render_sim_smoke_text("FROG CSR/trap directed smoke", report)
 
 
+def _render_regfile_smoke_text(report: dict) -> str:
+    return _render_sim_smoke_text("FROG register-file directed smoke", report)
+
+
 def _render_ps2_smoke_text(report: dict) -> str:
     return _render_sim_smoke_text("FROG PS/2 directed smoke", report)
 
@@ -3668,6 +4085,14 @@ def _render_rtl_compile_text(report: dict) -> str:
         _paint("-" * 48, _ANSI_DIM),
     ]
     _append_static_summary(lines, report.get("checks") or [])
+    structure = report.get("structure_check")
+    if structure:
+        summary = structure["summary"]
+        lines.append(
+            "structure check: " + _status_ok(structure["ok"]) +
+            f" (files={summary['files']} modules={summary['modules']} "
+            f"arrays={summary['arrays']} diagnostics={summary['diagnostics']})"
+        )
 
     sim = report["simulator_compile"]
     lines.append("")
@@ -4008,6 +4433,7 @@ def _usage() -> str:
         "  -rv32i_smoke     run directed RV32I arith/branch/jump/load-store smoke\n"
         "  -mmio_smoke      run directed MMIO register smoke with ModelSim/Questa\n"
         "  -csr_smoke       run directed machine CSR, illegal-trap, and mret smoke\n"
+        "  -regfile_smoke   run directed register-file structural smoke\n"
         "  -ps2_smoke       run PS/2 frame, FIFO, MMIO, and error smoke\n"
         "  -vga_smoke       run VGA text/font memory, pixel, and timing smoke\n"
         "  -uart_debug_smoke run directed UART/debug packet smoke with ModelSim/Questa\n"
@@ -4112,6 +4538,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             _safe_print(_render_csr_smoke_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-regfile_smoke", "--regfile-smoke"):
+        as_json = "-json" in rest or "--json" in rest
+        dry_run = "-dry_run" in rest or "--dry-run" in rest
+        report = run_regfile_smoke(dry_run=dry_run)
+        if as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            _safe_print(_render_regfile_smoke_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-ps2_smoke", "--ps2-smoke"):

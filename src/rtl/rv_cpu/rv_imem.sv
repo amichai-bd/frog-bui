@@ -12,31 +12,30 @@
 `include "../common/macros.svh"
 
 module rv_imem
-    import rv_pkg::*;
 (
     input  logic                 clk,
     input  logic                 rst,
 
     input  logic                 ready_Q103H,  // response advance enable
-    input  logic [RV_ADDR_W-1:0] imem_word_addr_Q100H,
+    input  logic [rv_pkg::RV_ADDR_W-1:0] imem_word_addr_Q100H,
     input  logic                 imem_rd_en_Q100H,
-    input  t_mem_word_req        req_Q103H,
+    input  rv_pkg::t_mem_word_req        req_Q103H,
 
-    output logic [RV_INSN_W-1:0] imem_instruction_Q101H,
-    output logic [RV_XLEN-1:0]   rd_word_Q104H
+    output logic [rv_pkg::RV_INSN_W-1:0] imem_instruction_Q101H,
+    output logic [rv_pkg::RV_XLEN-1:0]   rd_word_Q104H
 );
 
     //----------------------------------------------------------
     // Internal signals
     //----------------------------------------------------------
 
-    logic [FROG_IMEM_WORD_IDX_W-1:0] fetch_word_idx_Q100H;
-    logic [FROG_IMEM_WORD_IDX_W-1:0] data_word_idx_Q103H;
-    logic [RV_INSN_W-1:0]            fetch_read_word_Q101H;
-    logic [RV_XLEN-1:0]              data_read_word_Q103H;
+    logic [rv_pkg::FROG_IMEM_WORD_IDX_W-1:0] fetch_word_idx_Q100H;
+    logic [rv_pkg::FROG_IMEM_WORD_IDX_W-1:0] data_word_idx_Q103H;
+    logic [rv_pkg::RV_INSN_W-1:0]            fetch_read_word_Q101H;
+    logic [rv_pkg::RV_XLEN-1:0]              data_read_word_Q103H;
 
-    assign fetch_word_idx_Q100H = imem_word_addr_Q100H[FROG_IMEM_WORD_IDX_W-1:0];
-    assign data_word_idx_Q103H  = req_Q103H.word_idx[FROG_IMEM_WORD_IDX_W-1:0];
+    assign fetch_word_idx_Q100H = imem_word_addr_Q100H[rv_pkg::FROG_IMEM_WORD_IDX_W-1:0];
+    assign data_word_idx_Q103H  = req_Q103H.word_idx[rv_pkg::FROG_IMEM_WORD_IDX_W-1:0];
 
     //----------------------------------------------------------
     // Fetch read
@@ -64,19 +63,15 @@ module rv_imem
         .data_read_word_Q103H   (data_read_word_Q103H)
     );
 `else
-    logic [RV_INSN_W-1:0] imem_rf [FROG_IMEM_SIZE_WORDS];
+    logic [rv_pkg::RV_INSN_W-1:0] imem_rf [0:rv_pkg::FROG_IMEM_SIZE_WORDS-1];
 
     assign fetch_read_word_Q101H = imem_rf[fetch_word_idx_Q100H];
     assign data_read_word_Q103H  = imem_rf[data_word_idx_Q103H];
 
-    initial begin
-        for (int i = 0; i < FROG_IMEM_SIZE_WORDS; i++) begin
-            imem_rf[i] = '0;
-        end
-    end
-
     // Behavioral memory used by portable simulation.
-    always @(posedge clk) begin
+    // FROG_RTL_EXCEPTION: ram - portable RAM write port retains the
+    // inference-visible byte-lane shape used by the shared contract.
+    always_ff @(posedge clk) begin
         if (req_Q103H.wr_en) begin
             if (req_Q103H.lane_wr_en[0]) imem_rf[data_word_idx_Q103H][7:0]   <= req_Q103H.wr_word[7:0];
             if (req_Q103H.lane_wr_en[1]) imem_rf[data_word_idx_Q103H][15:8]  <= req_Q103H.wr_word[15:8];
@@ -90,7 +85,9 @@ module rv_imem
     // Port B captures Q103H at the rising edge and directly publishes Q104H.
     assign rd_word_Q104H = rst ? '0 : data_read_word_Q103H;
 `else
-    always @(posedge clk) begin
+    // FROG_RTL_EXCEPTION: ram - registered response is part of the
+    // portable RAM read port and preserves its documented Q104H latency.
+    always_ff @(posedge clk) begin
         if (rst)              rd_word_Q104H <= '0;
         else if (ready_Q103H) rd_word_Q104H <= data_read_word_Q103H;
     end
@@ -103,10 +100,10 @@ module rv_imem
     `FROG_ASSERT_KNOWN(imem_instruction_known, clk, rst, imem_instruction_Q101H)
 
     `FROG_ASSERT(imem_fetch_word_addr_in_range, clk, rst,
-                 imem_rd_en_Q100H |-> (imem_word_addr_Q100H < FROG_IMEM_SIZE_WORDS))
+                 imem_rd_en_Q100H |-> (imem_word_addr_Q100H < rv_pkg::FROG_IMEM_SIZE_WORDS))
 
     `FROG_ASSERT(imem_data_word_idx_in_range, clk, rst,
                  (req_Q103H.rd_en || req_Q103H.wr_en) |->
-                     (req_Q103H.word_idx < FROG_IMEM_SIZE_WORDS))
+                     (req_Q103H.word_idx < rv_pkg::FROG_IMEM_SIZE_WORDS))
 
 endmodule

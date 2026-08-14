@@ -4,7 +4,6 @@
 // It accepts data only while tx_ready, holds start/data/stop bits for
 // CLKS_PER_BIT clocks, sends data LSB first, and returns TX high after reset.
 module uart_ctrl_tx
-    import uart_ctrl_pkg::*;
 #(
     parameter int CLKS_PER_BIT = 217
 ) (
@@ -18,8 +17,8 @@ module uart_ctrl_tx
 );
 
     localparam int CLOCK_COUNT_W = $clog2(CLKS_PER_BIT + 1);
-    t_uart_ctrl_tx_state state;
-    t_uart_ctrl_tx_state next_state;
+    uart_ctrl_pkg::t_uart_ctrl_tx_state state;
+    uart_ctrl_pkg::t_uart_ctrl_tx_state next_state;
     logic [CLOCK_COUNT_W-1:0] clock_count;
     logic [CLOCK_COUNT_W-1:0] next_clock_count;
     logic [2:0] bit_count;
@@ -33,42 +32,42 @@ module uart_ctrl_tx
         next_bit_count = bit_count;
         next_data_shift = data_shift;
         case (state)
-            UART_CTRL_TX_IDLE: begin
+            uart_ctrl_pkg::UART_CTRL_TX_IDLE: begin
                 next_clock_count = '0;
                 next_bit_count = '0;
                 if (tx_valid) begin
                     next_data_shift = tx_data;
-                    next_state = UART_CTRL_TX_START;
+                    next_state = uart_ctrl_pkg::UART_CTRL_TX_START;
                 end
             end
-            UART_CTRL_TX_START: begin
+            uart_ctrl_pkg::UART_CTRL_TX_START: begin
                 if (clock_count == CLKS_PER_BIT - 1) begin
                     next_clock_count = '0;
-                    next_state = UART_CTRL_TX_DATA;
+                    next_state = uart_ctrl_pkg::UART_CTRL_TX_DATA;
                 end else next_clock_count = clock_count + 1'b1;
             end
-            UART_CTRL_TX_DATA: begin
+            uart_ctrl_pkg::UART_CTRL_TX_DATA: begin
                 if (clock_count == CLKS_PER_BIT - 1) begin
                     next_clock_count = '0;
-                    if (bit_count == 3'd7) next_state = UART_CTRL_TX_STOP;
+                    if (bit_count == 3'd7) next_state = uart_ctrl_pkg::UART_CTRL_TX_STOP;
                     else next_bit_count = bit_count + 1'b1;
                 end else next_clock_count = clock_count + 1'b1;
             end
-            UART_CTRL_TX_STOP: begin
+            uart_ctrl_pkg::UART_CTRL_TX_STOP: begin
                 if (clock_count == CLKS_PER_BIT - 1) begin
                     next_clock_count = '0;
-                    next_state = UART_CTRL_TX_IDLE;
+                    next_state = uart_ctrl_pkg::UART_CTRL_TX_IDLE;
                 end else next_clock_count = clock_count + 1'b1;
             end
-            default: next_state = UART_CTRL_TX_IDLE;
+            default: next_state = uart_ctrl_pkg::UART_CTRL_TX_IDLE;
         endcase
     end
 
-    assign tx_ready = state == UART_CTRL_TX_IDLE;
-    assign uart_tx = state == UART_CTRL_TX_START ? 1'b0 :
-                     state == UART_CTRL_TX_DATA  ? data_shift[bit_count] : 1'b1;
+    assign tx_ready = state == uart_ctrl_pkg::UART_CTRL_TX_IDLE;
+    assign uart_tx = state == uart_ctrl_pkg::UART_CTRL_TX_START ? 1'b0 :
+                     state == uart_ctrl_pkg::UART_CTRL_TX_DATA  ? data_shift[bit_count] : 1'b1;
 
-    `DFF_RST_VAL(state, next_state, clk, rst, UART_CTRL_TX_IDLE)
+    `DFF_RST_VAL(state, next_state, clk, rst, uart_ctrl_pkg::UART_CTRL_TX_IDLE)
     `DFF_RST(clock_count, next_clock_count, clk, rst)
     `DFF_RST(bit_count, next_bit_count, clk, rst)
     `DFF_RST(data_shift, next_data_shift, clk, rst)

@@ -34,3 +34,11 @@ contract. It maps builder JSON reports to stable compile/test/regression labels,
 runner ownership, execution mode, report/log paths, and triage notes. The
 builder writes normalized JSON and Markdown below `workdir/reports/ci-stats/`;
 hosted CI retains them as `ci-stats-<run-id>` for 14 days.
+
+## RTL Structure Report
+
+Hosted CI runs `python -m unittest tools.ci_check.test_rtl_structure_check -v`
+and records `frog.rtl_structure_report.v1` through
+`frog_builder.py -rtl_compile -dry_run -json`. The report is an ignored CI input
+for statistics/artifacts, not source. It covers synthesized RTL and FPGA wrapper
+structure; self-hosted simulator and Quartus evidence retain their own rungs.

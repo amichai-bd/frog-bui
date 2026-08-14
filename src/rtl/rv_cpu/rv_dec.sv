@@ -8,33 +8,32 @@
 `include "../common/macros.svh"
 
 module rv_dec
-    import rv_pkg::*;
 (
     input  logic                 clk,
     input  logic                 rst,
-    input  t_dec_ctrl            ctrl,
+    input  rv_pkg::t_dec_ctrl            ctrl,
     input  logic                 ready_Q101H,  // stage advance enable from rv_ctrl
-    input  logic [RV_ADDR_W-1:0] pc_Q101H,
-    input  logic [RV_INSN_W-1:0] instruction_Q101H,
-    input  t_wb2rf_req           wb2rf_req_Q104H,
+    input  logic [rv_pkg::RV_ADDR_W-1:0] pc_Q101H,
+    input  logic [rv_pkg::RV_INSN_W-1:0] instruction_Q101H,
+    input  rv_pkg::t_wb2rf_req           wb2rf_req_Q104H,
 
-    output logic [RV_ADDR_W-1:0] pc_Q102H,
-    output logic [RV_INSN_W-1:0] instruction_Q102H,
-    output logic [RV_XLEN-1:0]   rs1_data_Q102H,
-    output logic [RV_XLEN-1:0]   rs2_data_Q102H,
-    output logic [RV_XLEN-1:0]   imm_Q102H
+    output logic [rv_pkg::RV_ADDR_W-1:0] pc_Q102H,
+    output logic [rv_pkg::RV_INSN_W-1:0] instruction_Q102H,
+    output logic [rv_pkg::RV_XLEN-1:0]   rs1_data_Q102H,
+    output logic [rv_pkg::RV_XLEN-1:0]   rs2_data_Q102H,
+    output logic [rv_pkg::RV_XLEN-1:0]   imm_Q102H
 );
 
     //----------------------------------------------------------
     // Internal signals
     //----------------------------------------------------------
 
-    logic [RV_REG_IDX_W-1:0] rs1_addr_Q102H;
-    logic [RV_REG_IDX_W-1:0] rs2_addr_Q102H;
-    logic [RV_XLEN-1:0] imm_Q101H;
+    logic [rv_pkg::RV_REG_IDX_W-1:0] rs1_addr_Q102H;
+    logic [rv_pkg::RV_REG_IDX_W-1:0] rs2_addr_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] imm_Q101H;
 
     // Short alias keeps the immediate bit slicing below readable
-    logic [RV_INSN_W-1:0] insn_Q101H;
+    logic [rv_pkg::RV_INSN_W-1:0] insn_Q101H;
 
     //----------------------------------------------------------
     // Immediate generator
@@ -46,11 +45,11 @@ module rv_dec
     // bit 0 because their targets are always 2-byte aligned
     always_comb begin
         unique case (ctrl.imm_sel)
-            IMM_I_TYPE: imm_Q101H = {{20{insn_Q101H[31]}}, insn_Q101H[31:20]};
-            IMM_S_TYPE: imm_Q101H = {{20{insn_Q101H[31]}}, insn_Q101H[31:25], insn_Q101H[11:7]};
-            IMM_B_TYPE: imm_Q101H = {{19{insn_Q101H[31]}}, insn_Q101H[31], insn_Q101H[7], insn_Q101H[30:25], insn_Q101H[11:8], 1'b0};
-            IMM_U_TYPE: imm_Q101H = {insn_Q101H[31:12], 12'b0};
-            IMM_J_TYPE: imm_Q101H = {{11{insn_Q101H[31]}}, insn_Q101H[31], insn_Q101H[19:12], insn_Q101H[20], insn_Q101H[30:21], 1'b0};
+            rv_pkg::IMM_I_TYPE: imm_Q101H = {{20{insn_Q101H[31]}}, insn_Q101H[31:20]};
+            rv_pkg::IMM_S_TYPE: imm_Q101H = {{20{insn_Q101H[31]}}, insn_Q101H[31:25], insn_Q101H[11:7]};
+            rv_pkg::IMM_B_TYPE: imm_Q101H = {{19{insn_Q101H[31]}}, insn_Q101H[31], insn_Q101H[7], insn_Q101H[30:25], insn_Q101H[11:8], 1'b0};
+            rv_pkg::IMM_U_TYPE: imm_Q101H = {insn_Q101H[31:12], 12'b0};
+            rv_pkg::IMM_J_TYPE: imm_Q101H = {{11{insn_Q101H[31]}}, insn_Q101H[31], insn_Q101H[19:12], insn_Q101H[20], insn_Q101H[30:21], 1'b0};
             default:    imm_Q101H = '0;
         endcase
     end

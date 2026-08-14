@@ -264,3 +264,12 @@ compilation when invoked with `-simulator` in an environment that provides the
 required tools. Subsystem behavior is additionally owned by the corresponding
 CPU, UART/debug, VGA, PS/2, MMIO, regression, and FPGA validation specifications.
 Passing ModelSim ASE compilation is not assertion-execution evidence.
+
+## Issue #133 Structural Preservation Boundary
+
+The Issue #133 migration is structural only: explicit package qualification,
+local-stage names, RAM/CDC exception visibility, and source checks do not
+change the CPU Q100H-Q104H latency, MMIO map, reset polarity, IMEM fetch timing,
+UART/PS2 behavior, or FPGA pin/clock contracts. `rtl-structure-audit.md`
+records the before/after hierarchy, package map, interface decisions, storage
+contracts, assertion closure, and accepted exceptions.

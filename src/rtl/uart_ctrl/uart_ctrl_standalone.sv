@@ -2,7 +2,6 @@
 // It receives UART packets and switches, produces UART responses and LEDR/HEX
 // outputs, and intentionally rejects CPU-debug-only commands in this wrapper.
 module uart_ctrl_standalone
-    import uart_ctrl_pkg::*;
 #(
     parameter int CLKS_PER_BIT = 217
 ) (
@@ -20,17 +19,17 @@ module uart_ctrl_standalone
     output logic [7:0] hex5
 );
 
-    t_uart_ctrl_mmio_req mmio_req;
-    t_uart_ctrl_mmio_resp mmio_resp;
-    t_uart_ctrl_debug_req debug_req;
-    t_uart_ctrl_debug_resp debug_resp;
+    uart_ctrl_pkg::t_uart_ctrl_mmio_req mmio_req;
+    uart_ctrl_pkg::t_uart_ctrl_mmio_resp mmio_resp;
+    uart_ctrl_pkg::t_uart_ctrl_debug_req debug_req;
+    uart_ctrl_pkg::t_uart_ctrl_debug_resp debug_resp;
     logic mmio_req_valid;
     logic debug_req_valid;
     logic [15:0] crc_error_count;
     logic [15:0] frame_error_count;
 
     assign debug_resp.ready = debug_req_valid;
-    assign debug_resp.status = UART_CTRL_STATUS_UNKNOWN_OPCODE;
+    assign debug_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;
     assign debug_resp.data = '0;
 
     uart_ctrl #(

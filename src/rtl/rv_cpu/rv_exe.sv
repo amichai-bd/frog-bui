@@ -9,62 +9,61 @@
 `include "../common/macros.svh"
 
 module rv_exe
-    import rv_pkg::*;
 (
     input  logic                 clk,
     input  logic                 rst,
-    input  t_exe_ctrl            ctrl,
-    input  logic [RV_ADDR_W-1:0] pc_Q102H,
-    input  logic [RV_XLEN-1:0]   rs1_data_Q102H,
-    input  logic [RV_XLEN-1:0]   rs2_data_Q102H,
-    input  logic [RV_XLEN-1:0]   imm_Q102H,
-    input  logic [RV_INSN_W-1:0] instruction_Q102H,
-    input  logic [RV_XLEN-1:0]   wb_data_Q103H,
-    input  logic [RV_XLEN-1:0]   wb_data_Q104H,
-    input  t_csr_resp            csr_resp_Q102H,
+    input  rv_pkg::t_exe_ctrl            ctrl,
+    input  logic [rv_pkg::RV_ADDR_W-1:0] pc_Q102H,
+    input  logic [rv_pkg::RV_XLEN-1:0]   rs1_data_Q102H,
+    input  logic [rv_pkg::RV_XLEN-1:0]   rs2_data_Q102H,
+    input  logic [rv_pkg::RV_XLEN-1:0]   imm_Q102H,
+    input  logic [rv_pkg::RV_INSN_W-1:0] instruction_Q102H,
+    input  logic [rv_pkg::RV_XLEN-1:0]   wb_data_Q103H,
+    input  logic [rv_pkg::RV_XLEN-1:0]   wb_data_Q104H,
+    input  rv_pkg::t_csr_resp            csr_resp_Q102H,
 
     output logic                 branch_cond_met_Q102H,
-    output logic [RV_ADDR_W-1:0] branch_target_Q102H,
-    output logic [RV_ADDR_W-1:0] pc_Q103H,
-    output logic [RV_INSN_W-1:0] instruction_Q103H,
-    output logic [RV_ADDR_W-1:0] pc_plus4_Q103H,
-    output logic [RV_XLEN-1:0]   alu_out_Q103H,
-    output t_csr_req            csr_req_Q102H,
-    output t_csr_trap_req       csr_trap_req_Q102H,
-    output logic [RV_XLEN-1:0]   csr_wr_data_Q102H,
-    output t_csr_trace          csr_trace_Q103H,
-    output logic [RV_XLEN-1:0]   csr_rd_data_Q103H,
-    output logic [RV_XLEN-1:0]   dmem_wr_data_Q103H
+    output logic [rv_pkg::RV_ADDR_W-1:0] branch_target_Q102H,
+    output logic [rv_pkg::RV_ADDR_W-1:0] pc_Q103H,
+    output logic [rv_pkg::RV_INSN_W-1:0] instruction_Q103H,
+    output logic [rv_pkg::RV_ADDR_W-1:0] pc_plus4_Q103H,
+    output logic [rv_pkg::RV_XLEN-1:0]   alu_out_Q103H,
+    output rv_pkg::t_csr_req            csr_req_Q102H,
+    output rv_pkg::t_csr_trap_req       csr_trap_req_Q102H,
+    output logic [rv_pkg::RV_XLEN-1:0]   csr_wr_data_Q102H,
+    output rv_pkg::t_csr_trace          csr_trace_Q103H,
+    output logic [rv_pkg::RV_XLEN-1:0]   csr_rd_data_Q103H,
+    output logic [rv_pkg::RV_XLEN-1:0]   dmem_wr_data_Q103H
 );
 
     //----------------------------------------------------------
     // Internal signals
     //----------------------------------------------------------
 
-    localparam logic [RV_ADDR_W-1:0] PC_INCREMENT =
-        {{(RV_ADDR_W-3){1'b0}}, 3'b100};
-    localparam logic [RV_XLEN-1:0] ALU_TRUE_VALUE =
-        {{(RV_XLEN-1){1'b0}}, 1'b1};
+    localparam logic [rv_pkg::RV_ADDR_W-1:0] PC_INCREMENT =
+        {{(rv_pkg::RV_ADDR_W-3){1'b0}}, 3'b100};
+    localparam logic [rv_pkg::RV_XLEN-1:0] ALU_TRUE_VALUE =
+        {{(rv_pkg::RV_XLEN-1){1'b0}}, 1'b1};
 
-    logic [RV_XLEN-1:0]   alu_in1_Q102H;
-    logic [RV_XLEN-1:0]   alu_in2_Q102H;
-    logic [RV_XLEN-1:0]   alu_out_Q102H;
-    logic [RV_ADDR_W-1:0] pc_plus4_Q102H;
-    logic [RV_XLEN-1:0]   csr_imm_data_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0]   alu_in1_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0]   alu_in2_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0]   alu_out_Q102H;
+    logic [rv_pkg::RV_ADDR_W-1:0] pc_plus4_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0]   csr_imm_data_Q102H;
 
     logic               fwd_rs1_from_Q103H;
-    t_csr_trace              csr_trace_Q102H;
+    rv_pkg::t_csr_trace              csr_trace_Q102H;
     logic               fwd_rs1_from_Q104H;
     logic               fwd_rs2_from_Q103H;
     logic               fwd_rs2_from_Q104H;
-    logic [RV_XLEN-1:0] fwd_rs1_data_Q102H;
-    logic [RV_XLEN-1:0] fwd_rs2_data_Q102H;
-    logic [RV_XLEN-1:0] held_rs1_data_Q102H;
-    logic [RV_XLEN-1:0] held_rs2_data_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] fwd_rs1_data_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] fwd_rs2_data_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] held_rs1_data_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] held_rs2_data_Q102H;
     logic               held_operand_valid_Q102H;
     logic               next_held_operand_valid_Q102H;
-    logic [RV_XLEN-1:0] base_rs1_data_Q102H;
-    logic [RV_XLEN-1:0] base_rs2_data_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] base_rs1_data_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] base_rs2_data_Q102H;
 
     //----------------------------------------------------------
     // Forwarding unit
@@ -73,10 +72,10 @@ module rv_exe
     // still in Q103H/Q104H has not reached the register file yet.
 
     // Data hazard detection for the forwarding unit (exclude x0 - hardwired to zero)
-    assign fwd_rs1_from_Q103H = ctrl.reg_write_en_Q103H && (ctrl.rd_Q103H == ctrl.rs1_Q102H) && (ctrl.rs1_Q102H != RV_REG_ZERO);
-    assign fwd_rs1_from_Q104H = ctrl.reg_write_en_Q104H && (ctrl.rd_Q104H == ctrl.rs1_Q102H) && (ctrl.rs1_Q102H != RV_REG_ZERO);
-    assign fwd_rs2_from_Q103H = ctrl.reg_write_en_Q103H && (ctrl.rd_Q103H == ctrl.rs2_Q102H) && (ctrl.rs2_Q102H != RV_REG_ZERO);
-    assign fwd_rs2_from_Q104H = ctrl.reg_write_en_Q104H && (ctrl.rd_Q104H == ctrl.rs2_Q102H) && (ctrl.rs2_Q102H != RV_REG_ZERO);
+    assign fwd_rs1_from_Q103H = ctrl.reg_write_en_Q103H && (ctrl.rd_Q103H == ctrl.rs1_Q102H) && (ctrl.rs1_Q102H != rv_pkg::RV_REG_ZERO);
+    assign fwd_rs1_from_Q104H = ctrl.reg_write_en_Q104H && (ctrl.rd_Q104H == ctrl.rs1_Q102H) && (ctrl.rs1_Q102H != rv_pkg::RV_REG_ZERO);
+    assign fwd_rs2_from_Q103H = ctrl.reg_write_en_Q103H && (ctrl.rd_Q103H == ctrl.rs2_Q102H) && (ctrl.rs2_Q102H != rv_pkg::RV_REG_ZERO);
+    assign fwd_rs2_from_Q104H = ctrl.reg_write_en_Q104H && (ctrl.rd_Q104H == ctrl.rs2_Q102H) && (ctrl.rs2_Q102H != rv_pkg::RV_REG_ZERO);
 
     // Mux for the forwarding unit in-case of DATA HAZARD (Q103H is the newer producer, so it wins)
     assign base_rs1_data_Q102H = held_operand_valid_Q102H
@@ -110,29 +109,29 @@ module rv_exe
     //----------------------------------------------------------
 
     // Mux for the ALU inputs
-    assign alu_in1_Q102H = (ctrl.sel_alu_in1_Q102H == ALU_SEL_PC)   ? pc_Q102H :
-                           (ctrl.sel_alu_in1_Q102H == ALU_SEL_ZERO) ? '0 :
+    assign alu_in1_Q102H = (ctrl.sel_alu_in1_Q102H == rv_pkg::ALU_SEL_PC)   ? pc_Q102H :
+                           (ctrl.sel_alu_in1_Q102H == rv_pkg::ALU_SEL_ZERO) ? '0 :
                                                                       fwd_rs1_data_Q102H;
 
-    assign alu_in2_Q102H = (ctrl.sel_alu_in2_Q102H == ALU_SEL_IMM)  ? imm_Q102H :
-                           (ctrl.sel_alu_in2_Q102H == ALU_SEL_ZERO) ? '0 :
+    assign alu_in2_Q102H = (ctrl.sel_alu_in2_Q102H == rv_pkg::ALU_SEL_IMM)  ? imm_Q102H :
+                           (ctrl.sel_alu_in2_Q102H == rv_pkg::ALU_SEL_ZERO) ? '0 :
                                                                       fwd_rs2_data_Q102H;
 
     // ALU operation
     always_comb begin
         unique case (ctrl.alu_op_Q102H)
-            ALU_ADD:    alu_out_Q102H = alu_in1_Q102H + alu_in2_Q102H;
-            ALU_SUB:    alu_out_Q102H = alu_in1_Q102H - alu_in2_Q102H;
-            ALU_SLL:    alu_out_Q102H = alu_in1_Q102H << alu_in2_Q102H[4:0];
-            ALU_SLT:    alu_out_Q102H = ($signed(alu_in1_Q102H) < $signed(alu_in2_Q102H)) ? ALU_TRUE_VALUE : '0;
-            ALU_SLTU:   alu_out_Q102H = (alu_in1_Q102H < alu_in2_Q102H) ? ALU_TRUE_VALUE : '0;
-            ALU_XOR:    alu_out_Q102H = alu_in1_Q102H ^ alu_in2_Q102H;
-            ALU_SRL:    alu_out_Q102H = alu_in1_Q102H >> alu_in2_Q102H[4:0];
-            ALU_SRA:    alu_out_Q102H = $signed(alu_in1_Q102H) >>> alu_in2_Q102H[4:0];
-            ALU_OR:     alu_out_Q102H = alu_in1_Q102H | alu_in2_Q102H;
-            ALU_AND:    alu_out_Q102H = alu_in1_Q102H & alu_in2_Q102H;
-            ALU_PASS_A: alu_out_Q102H = alu_in1_Q102H;
-            ALU_PASS_B: alu_out_Q102H = alu_in2_Q102H;
+            rv_pkg::ALU_ADD:    alu_out_Q102H = alu_in1_Q102H + alu_in2_Q102H;
+            rv_pkg::ALU_SUB:    alu_out_Q102H = alu_in1_Q102H - alu_in2_Q102H;
+            rv_pkg::ALU_SLL:    alu_out_Q102H = alu_in1_Q102H << alu_in2_Q102H[4:0];
+            rv_pkg::ALU_SLT:    alu_out_Q102H = ($signed(alu_in1_Q102H) < $signed(alu_in2_Q102H)) ? ALU_TRUE_VALUE : '0;
+            rv_pkg::ALU_SLTU:   alu_out_Q102H = (alu_in1_Q102H < alu_in2_Q102H) ? ALU_TRUE_VALUE : '0;
+            rv_pkg::ALU_XOR:    alu_out_Q102H = alu_in1_Q102H ^ alu_in2_Q102H;
+            rv_pkg::ALU_SRL:    alu_out_Q102H = alu_in1_Q102H >> alu_in2_Q102H[4:0];
+            rv_pkg::ALU_SRA:    alu_out_Q102H = $signed(alu_in1_Q102H) >>> alu_in2_Q102H[4:0];
+            rv_pkg::ALU_OR:     alu_out_Q102H = alu_in1_Q102H | alu_in2_Q102H;
+            rv_pkg::ALU_AND:    alu_out_Q102H = alu_in1_Q102H & alu_in2_Q102H;
+            rv_pkg::ALU_PASS_A: alu_out_Q102H = alu_in1_Q102H;
+            rv_pkg::ALU_PASS_B: alu_out_Q102H = alu_in2_Q102H;
             default:    alu_out_Q102H = alu_in1_Q102H + alu_in2_Q102H;
         endcase
     end
@@ -144,34 +143,34 @@ module rv_exe
     // Branch condition
     always_comb begin
         unique case (ctrl.branch_kind_Q102H)
-            BRANCH_BEQ:    branch_cond_met_Q102H = (fwd_rs1_data_Q102H == fwd_rs2_data_Q102H);
-            BRANCH_BNE:    branch_cond_met_Q102H = (fwd_rs1_data_Q102H != fwd_rs2_data_Q102H);
-            BRANCH_BLT:    branch_cond_met_Q102H = ($signed(fwd_rs1_data_Q102H) < $signed(fwd_rs2_data_Q102H));
-            BRANCH_BGE:    branch_cond_met_Q102H = ($signed(fwd_rs1_data_Q102H) >= $signed(fwd_rs2_data_Q102H));
-            BRANCH_BLTU:   branch_cond_met_Q102H = (fwd_rs1_data_Q102H < fwd_rs2_data_Q102H);
-            BRANCH_BGEU:   branch_cond_met_Q102H = (fwd_rs1_data_Q102H >= fwd_rs2_data_Q102H);
-            BRANCH_ALWAYS: branch_cond_met_Q102H = 1'b1;  // JAL/JALR - always taken
+            rv_pkg::BRANCH_BEQ:    branch_cond_met_Q102H = (fwd_rs1_data_Q102H == fwd_rs2_data_Q102H);
+            rv_pkg::BRANCH_BNE:    branch_cond_met_Q102H = (fwd_rs1_data_Q102H != fwd_rs2_data_Q102H);
+            rv_pkg::BRANCH_BLT:    branch_cond_met_Q102H = ($signed(fwd_rs1_data_Q102H) < $signed(fwd_rs2_data_Q102H));
+            rv_pkg::BRANCH_BGE:    branch_cond_met_Q102H = ($signed(fwd_rs1_data_Q102H) >= $signed(fwd_rs2_data_Q102H));
+            rv_pkg::BRANCH_BLTU:   branch_cond_met_Q102H = (fwd_rs1_data_Q102H < fwd_rs2_data_Q102H);
+            rv_pkg::BRANCH_BGEU:   branch_cond_met_Q102H = (fwd_rs1_data_Q102H >= fwd_rs2_data_Q102H);
+            rv_pkg::BRANCH_ALWAYS: branch_cond_met_Q102H = 1'b1;  // JAL/JALR - always taken
             default:       branch_cond_met_Q102H = 1'b0;  // no branch
         endcase
     end
 
     // Branch/JAL use PC+imm; JALR uses (rs1+imm) with bit0 cleared per the ISA
     assign branch_target_Q102H = ctrl.is_jalr_Q102H
-        ? ((fwd_rs1_data_Q102H + imm_Q102H) & {{(RV_ADDR_W-1){1'b1}}, 1'b0})
+        ? ((fwd_rs1_data_Q102H + imm_Q102H) & {{(rv_pkg::RV_ADDR_W-1){1'b1}}, 1'b0})
         : (pc_Q102H + imm_Q102H);
     assign pc_plus4_Q102H      = pc_Q102H + PC_INCREMENT;
 
     // CSR request data uses the forwarded register value or zero-extended
     // immediate. SET/CLEAR with a zero source is a read with no write effect.
-    assign csr_imm_data_Q102H = {{(RV_XLEN-5){1'b0}}, ctrl.csr_imm_Q102H};
+    assign csr_imm_data_Q102H = {{(rv_pkg::RV_XLEN-5){1'b0}}, ctrl.csr_imm_Q102H};
     assign csr_wr_data_Q102H  = ctrl.csr_imm_en_Q102H ? csr_imm_data_Q102H : fwd_rs1_data_Q102H;
     assign csr_req_Q102H.op = ctrl.csr_op_Q102H;
     assign csr_req_Q102H.addr = ctrl.csr_addr_Q102H;
     assign csr_req_Q102H.wr_data = csr_wr_data_Q102H;
     assign csr_req_Q102H.write_en = ctrl.csr_en_Q102H &&
-        ((ctrl.csr_op_Q102H == CSR_OP_WRITE) ||
+        ((ctrl.csr_op_Q102H == rv_pkg::CSR_OP_WRITE) ||
          (ctrl.csr_imm_en_Q102H ? (ctrl.csr_imm_Q102H != '0) :
-                                  (ctrl.rs1_Q102H != RV_REG_ZERO)));
+                                  (ctrl.rs1_Q102H != rv_pkg::RV_REG_ZERO)));
 
     assign csr_trap_req_Q102H.illegal_instruction =
         ctrl.valid_Q102H && ctrl.ready_Q102H &&
@@ -215,7 +214,7 @@ module rv_exe
     // The adder is shared, so the target is only an address for branch/jump
     // classes; for ALU classes `imm_Q102H` makes the sum meaningless.
     `FROG_ASSERT(exe_branch_target_aligned, clk, rst,
-                 (ctrl.branch_kind_Q102H != BRANCH_NONE) |->
+                 (ctrl.branch_kind_Q102H != rv_pkg::BRANCH_NONE) |->
                      (branch_target_Q102H[1:0] == 2'b00))
 
 endmodule

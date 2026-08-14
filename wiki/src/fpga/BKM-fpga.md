@@ -110,3 +110,7 @@ board, pin, timing, programming, or artifact details.
 | Is the selected software image explicit? | Yes, when the FPGA target embeds or reloads software. |
 | Is simulation used first where practical? | Yes, unless the issue is board-specific. |
 | Are board safety and programming assumptions documented? | Yes, under the FPGA specs. |
+
+## Issue #133 Memory-Inference Evidence
+
+Before an Issue #133 change can claim FPGA closure, the implemented #32 builder-owned Quartus flow must retain a real synthesis report and identify RAM/resource mapping for IMEM, DMEM, VGA text, VGA font, and the register-file implementation. Source-level/static and ModelSim evidence are necessary but not a substitute. #133 invokes `-quartus_synth` and `-quartus_full_compile` through that builder only; missing native Quartus tools are a self-hosted-runner limitation, never a passing substitute for map/fit/timing evidence.

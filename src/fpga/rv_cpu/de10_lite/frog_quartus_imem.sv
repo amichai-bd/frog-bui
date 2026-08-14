@@ -1,31 +1,30 @@
 // MAX 10 instruction-memory primitive used only by the Quartus board build.
 
 module frog_quartus_imem
-    import rv_pkg::*;
 #(
     parameter string INIT_FILE = "UNUSED"
 ) (
     input  logic                              clk,
-    input  logic [FROG_IMEM_WORD_IDX_W-1:0]  fetch_word_idx_Q100H,
-    input  logic [FROG_IMEM_WORD_IDX_W-1:0]  data_word_idx_Q103H,
+    input  logic [rv_pkg::FROG_IMEM_WORD_IDX_W-1:0]  fetch_word_idx_Q100H,
+    input  logic [rv_pkg::FROG_IMEM_WORD_IDX_W-1:0]  data_word_idx_Q103H,
     input  logic                              data_ready_Q103H,
     input  logic                              data_wr_en_Q103H,
     input  logic [3:0]                        data_lane_wr_en_Q103H,
-    input  logic [RV_XLEN-1:0]                data_wr_word_Q103H,
-    output logic [RV_INSN_W-1:0]              fetch_read_word_Q101H,
-    output logic [RV_XLEN-1:0]                data_read_word_Q103H
+    input  logic [rv_pkg::RV_XLEN-1:0]                data_wr_word_Q103H,
+    output logic [rv_pkg::RV_INSN_W-1:0]              fetch_read_word_Q101H,
+    output logic [rv_pkg::RV_XLEN-1:0]                data_read_word_Q103H
 );
 
     altsyncram #(
         .operation_mode                       ("BIDIR_DUAL_PORT"),
         .intended_device_family               ("MAX 10"),
-        .width_a                              (RV_INSN_W),
-        .widthad_a                            (FROG_IMEM_WORD_IDX_W),
-        .numwords_a                           (FROG_IMEM_SIZE_WORDS),
+        .width_a                              (rv_pkg::RV_INSN_W),
+        .widthad_a                            (rv_pkg::FROG_IMEM_WORD_IDX_W),
+        .numwords_a                           (rv_pkg::FROG_IMEM_SIZE_WORDS),
         .width_byteena_a                      (4),
-        .width_b                              (RV_XLEN),
-        .widthad_b                            (FROG_IMEM_WORD_IDX_W),
-        .numwords_b                           (FROG_IMEM_SIZE_WORDS),
+        .width_b                              (rv_pkg::RV_XLEN),
+        .widthad_b                            (rv_pkg::FROG_IMEM_WORD_IDX_W),
+        .numwords_b                           (rv_pkg::FROG_IMEM_SIZE_WORDS),
         .width_byteena_b                      (4),
         .address_reg_b                        ("CLOCK1"),
         .byteena_reg_b                        ("CLOCK1"),
@@ -43,7 +42,7 @@ module frog_quartus_imem
         .clock1          (clk),
         .address_a       (fetch_word_idx_Q100H),
         .address_b       (data_word_idx_Q103H),
-        .data_a          ({RV_INSN_W{1'b0}}),
+        .data_a          ({rv_pkg::RV_INSN_W{1'b0}}),
         .data_b          (data_wr_word_Q103H),
         .wren_a          (1'b0),
         .wren_b          (data_wr_en_Q103H),

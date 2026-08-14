@@ -10,24 +10,23 @@
 `include "../common/macros.svh"
 
 module rv_dmem_ram
-    import rv_pkg::*;
 (
     input  logic               clk,
     input  logic               rst,
     input  logic               ready_Q103H,  // response advance enable
-    input  t_mem_word_req      req_Q103H,
+    input  rv_pkg::t_mem_word_req      req_Q103H,
 
-    output logic [RV_XLEN-1:0] rd_word_Q104H
+    output logic [rv_pkg::RV_XLEN-1:0] rd_word_Q104H
 );
 
     //----------------------------------------------------------
     // Internal signals
     //----------------------------------------------------------
 
-    logic [FROG_DMEM_WORD_IDX_W-1:0] word_idx_Q103H;
-    logic [RV_XLEN-1:0]              read_word_Q103H;
+    logic [rv_pkg::FROG_DMEM_WORD_IDX_W-1:0] word_idx_Q103H;
+    logic [rv_pkg::RV_XLEN-1:0]              read_word_Q103H;
 
-    assign word_idx_Q103H = req_Q103H.word_idx[FROG_DMEM_WORD_IDX_W-1:0];
+    assign word_idx_Q103H = req_Q103H.word_idx[rv_pkg::FROG_DMEM_WORD_IDX_W-1:0];
 
     //----------------------------------------------------------
     // Storage array
@@ -47,18 +46,14 @@ module rv_dmem_ram
         .read_word_Q103H     (read_word_Q103H)
     );
 `else
-    logic [RV_XLEN-1:0] dmem_rf [FROG_DMEM_SIZE_WORDS];
+    logic [rv_pkg::RV_XLEN-1:0] dmem_rf [0:rv_pkg::FROG_DMEM_SIZE_WORDS-1];
 
     assign read_word_Q103H = dmem_rf[word_idx_Q103H];
 
-    initial begin
-        for (int i = 0; i < FROG_DMEM_SIZE_WORDS; i++) begin
-            dmem_rf[i] = '0;
-        end
-    end
-
     // Behavioral memory used by portable simulation.
-    always @(posedge clk) begin
+    // FROG_RTL_EXCEPTION: ram - portable RAM write port retains the
+    // inference-visible byte-lane shape used by the shared contract.
+    always_ff @(posedge clk) begin
         if (req_Q103H.wr_en) begin
             if (req_Q103H.lane_wr_en[0]) dmem_rf[word_idx_Q103H][7:0]   <= req_Q103H.wr_word[7:0];
             if (req_Q103H.lane_wr_en[1]) dmem_rf[word_idx_Q103H][15:8]  <= req_Q103H.wr_word[15:8];
@@ -72,7 +67,9 @@ module rv_dmem_ram
     // The primitive captures Q103H at the rising edge and directly publishes Q104H.
     assign rd_word_Q104H = rst ? '0 : read_word_Q103H;
 `else
-    always @(posedge clk) begin
+    // FROG_RTL_EXCEPTION: ram - registered response is part of the
+    // portable RAM read port and preserves its documented Q104H latency.
+    always_ff @(posedge clk) begin
         if (rst)              rd_word_Q104H <= '0;
         else if (ready_Q103H) rd_word_Q104H <= read_word_Q103H;
     end
@@ -87,9 +84,9 @@ module rv_dmem_ram
     // A request must land inside the array the memory map declares.
     `FROG_ASSERT(dmem_ram_word_idx_in_range, clk, rst,
                  (req_Q103H.rd_en || req_Q103H.wr_en) |->
-                     (req_Q103H.word_idx < FROG_DMEM_SIZE_WORDS))
+                     (req_Q103H.word_idx < rv_pkg::FROG_DMEM_SIZE_WORDS))
 
     `FROG_ASSERT_NEVER(dmem_ram_write_without_lanes, clk, rst,
-                       req_Q103H.wr_en && (req_Q103H.lane_wr_en == MEM_BYTE_EN_NONE))
+                       req_Q103H.wr_en && (req_Q103H.lane_wr_en == rv_pkg::MEM_BYTE_EN_NONE))
 
 endmodule

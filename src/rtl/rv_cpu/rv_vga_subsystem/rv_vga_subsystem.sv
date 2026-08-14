@@ -6,31 +6,30 @@
 `include "../../common/macros.svh"
 
 module rv_vga_subsystem
-    import rv_pkg::*;
 (
     input  logic               clk,
     input  logic               clk_25MHz,
     input  logic               rst,
     input  logic               rst_25MHz,
     input  logic               ready_Q103H,
-    input  t_mem_word_req      text_req_Q103H,
-    input  t_mem_word_req      font_req_Q103H,
+    input  rv_pkg::t_mem_word_req      text_req_Q103H,
+    input  rv_pkg::t_mem_word_req      font_req_Q103H,
     input  logic [7:0]         text_color,
 
-    output logic [RV_XLEN-1:0] text_rd_word_Q104H,
-    output logic [RV_XLEN-1:0] font_rd_word_Q104H,
-    output t_vga_outputs       vga_outputs,
-    output t_vga_status        vga_status
+    output logic [rv_pkg::RV_XLEN-1:0] text_rd_word_Q104H,
+    output logic [rv_pkg::RV_XLEN-1:0] font_rd_word_Q104H,
+    output rv_pkg::t_vga_outputs       vga_outputs,
+    output rv_pkg::t_vga_status        vga_status
 );
 
     logic [9:0] pixel_x;
     logic [9:0] pixel_y;
-    logic [FROG_VGA_BYTE_IDX_W-1:0] text_byte_addr;
-    logic [FROG_VGA_BYTE_IDX_W-1:0] font_byte_addr;
+    logic [rv_pkg::FROG_VGA_BYTE_IDX_W-1:0] text_byte_addr;
+    logic [rv_pkg::FROG_VGA_BYTE_IDX_W-1:0] font_byte_addr;
     logic [7:0] text_char_code;
     logic [7:0] font_row;
-    t_vga_outputs sync_outputs;
-    t_vga_status  sync_status;
+    rv_pkg::t_vga_outputs sync_outputs;
+    rv_pkg::t_vga_status  sync_status;
 
     rv_vga_text_mem_wrap u_rv_vga_text_mem_wrap (
         .clk                (clk),

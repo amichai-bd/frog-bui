@@ -8,7 +8,7 @@ package rv_pkg;
     parameter int RV_INSN_W = 32;
     parameter int RV_ADDR_W = 32;
     parameter int RV_REG_COUNT = 32;
-    parameter int RV_REG_IDX_W = 5;
+    parameter int RV_REG_IDX_W = $clog2(RV_REG_COUNT);
 
     // Register x0 is hardwired to zero by the register-file baseline.
     parameter logic [RV_REG_IDX_W-1:0] RV_REG_ZERO = '0;

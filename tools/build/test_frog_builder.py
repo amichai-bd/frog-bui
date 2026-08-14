@@ -403,6 +403,89 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(len(mmio), 1)
         self.assertEqual(mmio[0]["builder_action"], "-mmio_smoke")
 
+    def test_rtl_compile_runs_the_structural_checker(self):
+        report = frog_builder.run_rtl_compile(dry_run=True)
+
+        self.assertTrue(report["ok"])
+        self.assertTrue(report["structure_check"]["ok"])
+        self.assertEqual(report["structure_check"]["summary"]["diagnostics"], 0)
+
+    def test_memory_geometry_rejects_invalid_depths(self):
+        package_text = (frog_builder.REPO_ROOT / "src" / "rtl" / "rv_cpu" / "rv_pkg.sv").read_text(
+            encoding="utf-8"
+        )
+        ps2_text = (frog_builder.REPO_ROOT / "src" / "rtl" / "ps2_keyboard" / "ps2_keyboard.sv").read_text(
+            encoding="utf-8"
+        )
+        bad_vga_text = package_text.replace(
+            "FROG_VGA_TEXT_SIZE_BYTES = 32'h0000_1000",
+            "FROG_VGA_TEXT_SIZE_BYTES = 32'h0000_0fff",
+            1,
+        )
+        bad_ps2_depth = package_text.replace(
+            "PS2_FIFO_DEPTH = 8", "PS2_FIFO_DEPTH = 1", 1
+        )
+        overflowing_ps2_depth = package_text.replace(
+            "PS2_FIFO_DEPTH = 8", "PS2_FIFO_DEPTH = 16", 1
+        )
+
+        vga_errors = frog_builder._memory_geometry_semantic_errors(
+            bad_vga_text, ps2_text
+        )
+        ps2_errors = frog_builder._memory_geometry_semantic_errors(
+            bad_ps2_depth, ps2_text
+        )
+        overflowing_ps2_errors = frog_builder._memory_geometry_semantic_errors(
+            overflowing_ps2_depth, ps2_text
+        )
+
+        self.assertTrue(
+            any("FROG_VGA_TEXT_SIZE_BYTES must be a power of two" in error
+                for error in vga_errors),
+            vga_errors,
+        )
+        self.assertTrue(
+            any("PS2 FIFO pointer width must be positive" in error
+                for error in ps2_errors),
+            ps2_errors,
+        )
+        self.assertTrue(
+            any("PS2_FIFO_DEPTH must fit the 4-bit fifo_count range" in error
+                for error in overflowing_ps2_errors),
+            overflowing_ps2_errors,
+        )
+
+    def test_regfile_smoke_dry_run_is_planned_not_executed(self):
+        report = frog_builder.run_regfile_smoke(dry_run=True)
+
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["result"], "planned")
+        self.assertEqual(report["simulator"], "not-run")
+        self.assertIn("simulation did not run", report["reason"])
+
+    def test_regfile_smoke_is_registered_for_regression(self):
+        manifest = frog_builder._load_regression_manifest()
+        tests = frog_builder._regression_tests_for_level(manifest, "level0")
+        regfile = [test for test in tests if test["label"] == "regfile-structure-smoke"]
+
+        self.assertEqual(len(regfile), 1)
+        self.assertEqual(regfile[0]["builder_action"], "-regfile_smoke")
+
+    @mock.patch.object(frog_builder.shutil, "which", side_effect=lambda name: name)
+    @mock.patch.object(frog_builder, "_run_command")
+    def test_regfile_smoke_compiles_the_focused_sources(self, run_command, _which):
+        run_command.return_value = {
+            "ok": True, "returncode": 0, "timeout": False,
+            "output": "Regfile TB summary:\nRESULT: PASS\n",
+        }
+        report = frog_builder.run_regfile_smoke()
+        self.assertTrue(report["ok"])
+        compile_command = run_command.call_args_list[1].args[0]
+
+        for source in ("rv_pkg.sv", "rv_regfile.sv", "tb_regfile_smoke.sv"):
+            self.assertTrue(any(str(item).endswith(source)
+                                for item in compile_command), source)
+
     def test_ps2_smoke_dry_run_is_planned_not_executed(self):
         report = frog_builder.run_ps2_smoke(dry_run=True)
 

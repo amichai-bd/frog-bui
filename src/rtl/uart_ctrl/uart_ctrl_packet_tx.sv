@@ -4,21 +4,20 @@
 // It lays out response fields in little-endian byte order, calculates CRC over
 // bytes 0-13, and feeds each byte to uart_ctrl_tx while reporting packet busy.
 module uart_ctrl_packet_tx
-    import uart_ctrl_pkg::*;
 #(
     parameter int CLKS_PER_BIT = 217
 ) (
     input  logic        clk,
     input  logic        rst,
     input  logic        start,
-    input  t_uart_ctrl_resp resp,
+    input  uart_ctrl_pkg::t_uart_ctrl_resp resp,
 
     output logic        busy,
     output logic        uart_tx
 );
 
-    logic [UART_CTRL_PACKET_BYTES-1:0][7:0] packet_bytes;
-    logic [UART_CTRL_CRC_BYTES-1:0][7:0] header_bytes;
+    logic [uart_ctrl_pkg::UART_CTRL_PACKET_BYTES-1:0][7:0] packet_bytes;
+    logic [uart_ctrl_pkg::UART_CTRL_CRC_BYTES-1:0][7:0] header_bytes;
     logic [3:0] byte_count;
     logic [3:0] next_byte_count;
     logic sending;
@@ -29,8 +28,8 @@ module uart_ctrl_packet_tx
 
     always_comb begin
         header_bytes = '0;
-        header_bytes[0] = UART_CTRL_RESP_SOF;
-        header_bytes[1] = UART_CTRL_VERSION;
+        header_bytes[0] = uart_ctrl_pkg::UART_CTRL_RESP_SOF;
+        header_bytes[1] = uart_ctrl_pkg::UART_CTRL_VERSION;
         header_bytes[2] = resp.status;
         header_bytes[3] = resp.seq;
         header_bytes[4] = resp.address[7:0];
@@ -47,16 +46,16 @@ module uart_ctrl_packet_tx
 
     always_comb begin
         packet_bytes = '0;
-        for (int byte_idx = 0; byte_idx < UART_CTRL_CRC_BYTES; byte_idx++)
+        for (int byte_idx = 0; byte_idx < uart_ctrl_pkg::UART_CTRL_CRC_BYTES; byte_idx++)
             packet_bytes[byte_idx] = header_bytes[byte_idx];
         packet_bytes[14] = response_crc[7:0];
         packet_bytes[15] = response_crc[15:8];
     end
 
     always_comb begin
-        response_crc = UART_CTRL_CRC16_INIT;
-        for (int byte_idx = 0; byte_idx < UART_CTRL_CRC_BYTES; byte_idx++)
-            response_crc = uart_ctrl_crc16_byte(response_crc, header_bytes[byte_idx]);
+        response_crc = uart_ctrl_pkg::UART_CTRL_CRC16_INIT;
+        for (int byte_idx = 0; byte_idx < uart_ctrl_pkg::UART_CTRL_CRC_BYTES; byte_idx++)
+            response_crc = uart_ctrl_pkg::uart_ctrl_crc16_byte(response_crc, header_bytes[byte_idx]);
     end
 
     always_comb begin
@@ -66,7 +65,7 @@ module uart_ctrl_packet_tx
             next_sending = 1'b1;
             next_byte_count = '0;
         end else if (sending && tx_ready) begin
-            if (byte_count == UART_CTRL_PACKET_BYTES - 1) begin
+            if (byte_count == uart_ctrl_pkg::UART_CTRL_PACKET_BYTES - 1) begin
                 next_sending = 1'b0;
                 next_byte_count = '0;
             end else begin

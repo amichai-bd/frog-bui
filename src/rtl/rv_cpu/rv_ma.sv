@@ -11,28 +11,27 @@
 `include "../common/macros.svh"
 
 module rv_ma
-    import rv_pkg::*;
 (
     input  logic                 clk,
     input  logic                 rst,
-    input  t_ma_ctrl             ctrl,
-    input  logic [RV_ADDR_W-1:0] pc_Q103H,
-    input  logic [RV_INSN_W-1:0] instruction_Q103H,
-    input  logic [RV_ADDR_W-1:0] pc_plus4_Q103H,
-    input  logic [RV_XLEN-1:0]   alu_out_Q103H,
-    input  t_csr_trace          csr_trace_Q103H,
-    input  logic [RV_XLEN-1:0]   csr_rd_data_Q103H,
-    input  logic [RV_XLEN-1:0]   dmem_wr_data_Q103H,
+    input  rv_pkg::t_ma_ctrl             ctrl,
+    input  logic [rv_pkg::RV_ADDR_W-1:0] pc_Q103H,
+    input  logic [rv_pkg::RV_INSN_W-1:0] instruction_Q103H,
+    input  logic [rv_pkg::RV_ADDR_W-1:0] pc_plus4_Q103H,
+    input  logic [rv_pkg::RV_XLEN-1:0]   alu_out_Q103H,
+    input  rv_pkg::t_csr_trace          csr_trace_Q103H,
+    input  logic [rv_pkg::RV_XLEN-1:0]   csr_rd_data_Q103H,
+    input  logic [rv_pkg::RV_XLEN-1:0]   dmem_wr_data_Q103H,
 
-    output t_core2mem_req        core2dmem_req_Q103H,
+    output rv_pkg::t_core2mem_req        core2dmem_req_Q103H,
     output logic                 core2dmem_req_valid_Q103H,
-    output logic [RV_XLEN-1:0]   wb_data_Q103H,
+    output logic [rv_pkg::RV_XLEN-1:0]   wb_data_Q103H,
 
-    output logic [RV_ADDR_W-1:0] pc_Q104H,
-    output logic [RV_INSN_W-1:0] instruction_Q104H,
-    output logic [RV_XLEN-1:0]   pre_wb_data_Q104H,
-    output t_core2mem_req        core2dmem_req_Q104H,
-    output t_csr_trace          csr_trace_Q104H,
+    output logic [rv_pkg::RV_ADDR_W-1:0] pc_Q104H,
+    output logic [rv_pkg::RV_INSN_W-1:0] instruction_Q104H,
+    output logic [rv_pkg::RV_XLEN-1:0]   pre_wb_data_Q104H,
+    output rv_pkg::t_core2mem_req        core2dmem_req_Q104H,
+    output rv_pkg::t_csr_trace          csr_trace_Q104H,
     output logic                 core2dmem_req_valid_Q104H
 );
 
@@ -50,9 +49,9 @@ module rv_ma
     assign core2dmem_req_valid_Q103H =
         ctrl.dmem_rd_en_Q103H || ctrl.dmem_wr_en_Q103H;
 
-    assign core2dmem_req_Q103H.cmd       = ctrl.dmem_wr_en_Q103H ? MEM_CMD_WRITE :
-                                           ctrl.dmem_rd_en_Q103H ? MEM_CMD_READ :
-                                                                   MEM_CMD_NONE;
+    assign core2dmem_req_Q103H.cmd       = ctrl.dmem_wr_en_Q103H ? rv_pkg::MEM_CMD_WRITE :
+                                           ctrl.dmem_rd_en_Q103H ? rv_pkg::MEM_CMD_READ :
+                                                                   rv_pkg::MEM_CMD_NONE;
     assign core2dmem_req_Q103H.address   = alu_out_Q103H;
     assign core2dmem_req_Q103H.wr_data   = dmem_wr_data_Q103H;
     assign core2dmem_req_Q103H.byte_en   = ctrl.dmem_byte_en_Q103H;
@@ -66,9 +65,9 @@ module rv_ma
     // load-use stall covers a consumer that needs the load result from here.
     always_comb begin
         unique case (ctrl.sel_wb_Q103H)
-            WB_SEL_ALU:      wb_data_Q103H = alu_out_Q103H;
-            WB_SEL_PC_PLUS4: wb_data_Q103H = pc_plus4_Q103H;
-            WB_SEL_CSR:      wb_data_Q103H = csr_rd_data_Q103H;
+            rv_pkg::WB_SEL_ALU:      wb_data_Q103H = alu_out_Q103H;
+            rv_pkg::WB_SEL_PC_PLUS4: wb_data_Q103H = pc_plus4_Q103H;
+            rv_pkg::WB_SEL_CSR:      wb_data_Q103H = csr_rd_data_Q103H;
             default:         wb_data_Q103H = '0;  // WB_SEL_NONE and WB_SEL_MEM
         endcase
     end
@@ -81,8 +80,8 @@ module rv_ma
     assign dmem_addr_offset_Q103H = core2dmem_req_Q103H.address[1:0];
 
     assign dmem_addr_aligned_Q103H =
-        (ctrl.dmem_byte_en_Q103H == MEM_BYTE_EN_WORD) ? (dmem_addr_offset_Q103H == 2'b00) :
-        (ctrl.dmem_byte_en_Q103H == MEM_BYTE_EN_HALF) ? (dmem_addr_offset_Q103H[0] == 1'b0) :
+        (ctrl.dmem_byte_en_Q103H == rv_pkg::MEM_BYTE_EN_WORD) ? (dmem_addr_offset_Q103H == 2'b00) :
+        (ctrl.dmem_byte_en_Q103H == rv_pkg::MEM_BYTE_EN_HALF) ? (dmem_addr_offset_Q103H[0] == 1'b0) :
                                                         1'b1;
 
     //----------------------------------------------------------
@@ -109,7 +108,7 @@ module rv_ma
     // Only a real access may name a command, and only a command may be an access.
     `FROG_ASSERT(ma_req_cmd_matches_valid, clk, rst,
                  core2dmem_req_valid_Q103H ==
-                     (core2dmem_req_Q103H.cmd != MEM_CMD_NONE))
+                     (core2dmem_req_Q103H.cmd != rv_pkg::MEM_CMD_NONE))
 
     `FROG_ASSERT(ma_req_known_when_valid, clk, rst,
                  core2dmem_req_valid_Q103H |-> !$isunknown(core2dmem_req_Q103H))
