@@ -10,7 +10,7 @@ module uart_ctrl_packet_tx
     input  logic        clk,
     input  logic        rst,
     input  logic        start,
-    input  wire uart_ctrl_pkg::t_uart_ctrl_resp resp,
+    input  uart_ctrl_pkg::t_uart_ctrl_resp resp,
 
     output logic        busy,
     output logic        uart_tx

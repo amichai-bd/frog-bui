@@ -299,15 +299,28 @@ tests, `-rtl_compile`, `-dv_compile`, relevant dry-runs, wiki validation, and
 register-file/VGA/PS2/UART/CSR/RV32I smoke, and level0/level1 regression on a
 ModelSim/Questa-capable runner.
 
-Issue #32 now implements the required builder-owned actions. On the integrated
-#133 worktree, real `-quartus_synth -selector fpga-demo` and
-`-quartus_full_compile -selector fpga-demo` both materialized their selected
-projects but correctly failed before execution because native `quartus_map` and
-`quartus_sh` are absent from this host's `PATH`. This is a licensed
-self-hosted-runner limitation, not a #32 implementation blocker. A licensed
-runner must retain the map/fit/timing/flow reports and SOF before #133 can claim
-RAM-resource, timing, or full-compile closure. Dry-run target resolution remains
-contract evidence only and must not be described as synthesis evidence.
+On 2026-08-14, the integrated #133 worktree ran the implemented #32
+builder-owned actions with Windows Quartus Prime Lite 25.1std and WSL
+`riscv64-unknown-elf-gcc`:
+
+- `-quartus_synth -selector fpga-demo -software_toolchain wsl` passed. The map
+  report verified one initialized RAM instance each for IMEM and DMEM, plus four
+  initialized true-dual-port M9K byte lanes for each VGA text and VGA font RAM.
+- `-quartus_full_compile -selector fpga-demo -software_toolchain wsl` passed
+  and retained map, fit, STA, flow, and SOF outputs. Required timing slacks are
+  positive: setup 0.561 ns, hold 0.097 ns, recovery 14.314 ns, removal 0.609 ns,
+  and minimum pulse width 9.264 ns. The report retains the pre-existing warning
+  that external I/O paths are not fully constrained; it does not invalidate the
+  checked internal timing paths.
+
+The final implementation uses 7,295 logic elements, 2,599 registers, and
+1,114,112 memory bits. `rv_regfile` intentionally maps to 992 dedicated logic
+registers and zero memory bits, consistent with its resettable two-asynchronous-
+read contract. A detached `origin/main` build using the same tool versions and
+selected image matched all resource totals, five reported timing slacks, and
+IMEM/DMEM/VGA binding counts exactly, so the #133 migration introduced no
+resource, timing, or RAM-inference regression. Dry-run target resolution remains
+contract evidence only and is not described as synthesis evidence.
 
 Generated simulator libraries/logs, Quartus databases/reports, MIF/SOF files,
 and audit scratch output remain ignored under `workdir/` or retained as CI
