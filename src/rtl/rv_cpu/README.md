@@ -9,7 +9,7 @@ Module ownership:
 - `rv_if.sv` owns the fetch PC, branch-target redirect, and fetch validity.
 - `rv_ctrl.sv` owns instruction classification, the Q101H-to-Q104H control
   pipeline, branch redirect, flush, stall, debug hold, and retire qualification.
-- `rv_regfile.sv` owns register storage, x0 suppression, and the Q104H-to-Q101H
+- `rv_regfile.sv` owns register storage, x0 suppression, and the Q104H-to-Q102H
   write-to-read bypass.
 - `rv_dec.sv` owns immediate construction and register operand staging.
 - `rv_exe.sv` owns operand forwarding, the ALU, and branch decision/target.

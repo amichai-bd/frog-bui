@@ -76,7 +76,7 @@ Read before editing covered paths:
     `t_wb_ctrl.ready_Q104H`) and gate their payload flops with `DFF_RST_EN`.
 14. Read-after-write coverage is split by producer distance and must stay
     complete: `rv_exe` forwards from `_Q103H` and `_Q104H`, and `rv_regfile`
-    bypasses the `_Q104H` write into the same-cycle `_Q101H` read. When a new
+    bypasses the `_Q104H` write into the same-cycle `_Q102H` read. When a new
     result source is added, forward it from the *final* selected writeback value,
     not from an intermediate stage result.
 15. Qualify an assertion whose property is only meaningful for some instruction

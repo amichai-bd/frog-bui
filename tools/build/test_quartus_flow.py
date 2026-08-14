@@ -22,17 +22,33 @@ def _sha256(path: Path) -> str:
 class QuartusFlowTests(unittest.TestCase):
     @staticmethod
     def _ram_summary():
-        paths = [
-            "mif/frog_cpu_de10_lite.imem.mif",
-            "mif/frog_cpu_de10_lite.dmem.mif",
+        bindings = [
+            (
+                "rv_imem:u_rv_imem|frog_quartus_imem:u_frog_quartus_imem|"
+                "altsyncram:u_altsyncram|",
+                "mif/frog_cpu_de10_lite.imem.mif",
+            ),
+            (
+                "rv_dmem_ram:u_rv_dmem_ram|frog_quartus_dmem:u_frog_quartus_dmem|"
+                "altsyncram:u_altsyncram|",
+                "mif/frog_cpu_de10_lite.dmem.mif",
+            ),
         ]
-        paths.extend(
-            f"mif/frog_cpu_de10_lite.{memory}.lane{lane}.mif"
+        bindings.extend(
+            (
+                f"rv_{memory}_mem_wrap:u_rv_{memory}_mem_wrap|"
+                f"rv_{memory}_ram:u_rv_{memory}_ram|"
+                "frog_quartus_vga_ram:u_frog_quartus_vga_ram|"
+                f"frog_quartus_vga_lane:u_lane{lane}|"
+                "altsyncram:u_altsyncram|",
+                f"mif/frog_cpu_de10_lite.{memory}.lane{lane}.mif",
+            )
             for memory in ("vga_text", "vga_font")
             for lane in range(4)
         )
         return "\n".join(
-            f"; hierarchy|ALTSYNCRAM ; {path} ;" for path in paths
+            f"; {hierarchy}generated:auto_generated|ALTSYNCRAM ; AUTO ; {path} ;"
+            for hierarchy, path in bindings
         ) + "\n"
 
     def setUp(self):
@@ -107,20 +123,24 @@ software_image:
       source: src/rtl/rv_imem.sv
       primitive: frog_quartus_imem
       init_file: mif/frog_cpu_de10_lite.imem.mif
+      ram_summary_hierarchies: [rv_imem:u_rv_imem|frog_quartus_imem:u_frog_quartus_imem|altsyncram:u_altsyncram|]
     dmem:
       source: src/rtl/rv_dmem_ram.sv
       primitive: frog_quartus_dmem
       init_file: mif/frog_cpu_de10_lite.dmem.mif
+      ram_summary_hierarchies: [rv_dmem_ram:u_rv_dmem_ram|frog_quartus_dmem:u_frog_quartus_dmem|altsyncram:u_altsyncram|]
     vga_text:
       source: src/rtl/rv_vga_text_ram.sv
       primitive: frog_quartus_vga_ram
       init_file: mif/frog_cpu_de10_lite.vga_text.mif
       lane_init_files: [mif/frog_cpu_de10_lite.vga_text.lane0.mif, mif/frog_cpu_de10_lite.vga_text.lane1.mif, mif/frog_cpu_de10_lite.vga_text.lane2.mif, mif/frog_cpu_de10_lite.vga_text.lane3.mif]
+      ram_summary_hierarchies: [rv_vga_text_mem_wrap:u_rv_vga_text_mem_wrap|rv_vga_text_ram:u_rv_vga_text_ram|frog_quartus_vga_ram:u_frog_quartus_vga_ram|frog_quartus_vga_lane:u_lane0|altsyncram:u_altsyncram|, rv_vga_text_mem_wrap:u_rv_vga_text_mem_wrap|rv_vga_text_ram:u_rv_vga_text_ram|frog_quartus_vga_ram:u_frog_quartus_vga_ram|frog_quartus_vga_lane:u_lane1|altsyncram:u_altsyncram|, rv_vga_text_mem_wrap:u_rv_vga_text_mem_wrap|rv_vga_text_ram:u_rv_vga_text_ram|frog_quartus_vga_ram:u_frog_quartus_vga_ram|frog_quartus_vga_lane:u_lane2|altsyncram:u_altsyncram|, rv_vga_text_mem_wrap:u_rv_vga_text_mem_wrap|rv_vga_text_ram:u_rv_vga_text_ram|frog_quartus_vga_ram:u_frog_quartus_vga_ram|frog_quartus_vga_lane:u_lane3|altsyncram:u_altsyncram|]
     vga_font:
       source: src/rtl/rv_vga_font_ram.sv
       primitive: frog_quartus_vga_ram
       init_file: mif/frog_cpu_de10_lite.vga_font.mif
       lane_init_files: [mif/frog_cpu_de10_lite.vga_font.lane0.mif, mif/frog_cpu_de10_lite.vga_font.lane1.mif, mif/frog_cpu_de10_lite.vga_font.lane2.mif, mif/frog_cpu_de10_lite.vga_font.lane3.mif]
+      ram_summary_hierarchies: [rv_vga_font_mem_wrap:u_rv_vga_font_mem_wrap|rv_vga_font_ram:u_rv_vga_font_ram|frog_quartus_vga_ram:u_frog_quartus_vga_ram|frog_quartus_vga_lane:u_lane0|altsyncram:u_altsyncram|, rv_vga_font_mem_wrap:u_rv_vga_font_mem_wrap|rv_vga_font_ram:u_rv_vga_font_ram|frog_quartus_vga_ram:u_frog_quartus_vga_ram|frog_quartus_vga_lane:u_lane1|altsyncram:u_altsyncram|, rv_vga_font_mem_wrap:u_rv_vga_font_mem_wrap|rv_vga_font_ram:u_rv_vga_font_ram|frog_quartus_vga_ram:u_frog_quartus_vga_ram|frog_quartus_vga_lane:u_lane2|altsyncram:u_altsyncram|, rv_vga_font_mem_wrap:u_rv_vga_font_mem_wrap|rv_vga_font_ram:u_rv_vga_font_ram|frog_quartus_vga_ram:u_frog_quartus_vga_ram|frog_quartus_vga_lane:u_lane3|altsyncram:u_altsyncram|]
 flows:
   quartus_synth:
     tool: quartus_map
@@ -413,10 +433,10 @@ generated_ignored:
         def partial_runner(command, cwd, timeout):
             output = cwd / "output_files"
             output.mkdir(parents=True)
-            summary = self._ram_summary().replace(
-                "; hierarchy|ALTSYNCRAM ; mif/frog_cpu_de10_lite.vga_font.lane3.mif ;\n",
-                "",
-            )
+            summary = "\n".join(
+                line for line in self._ram_summary().splitlines()
+                if "vga_font.lane3.mif" not in line
+            ) + "\n"
             (output / "frog_cpu_de10_lite.map.rpt").write_text(summary, encoding="utf-8")
             return {"command": command, "ok": True, "returncode": 0, "output": "done\n"}
 
@@ -426,6 +446,43 @@ generated_ignored:
         )
         self.assertFalse(report["ok"], report)
         self.assertIn("vga_font.lane3.mif", report["reason"])
+
+    def test_successful_quartus_with_wrong_or_crossed_ram_hierarchy_fails(self):
+        wrong_hierarchy = self._ram_summary().replace(
+            "rv_imem:u_rv_imem|frog_quartus_imem:u_frog_quartus_imem|",
+            "rv_dmem_ram:u_rv_dmem_ram|frog_quartus_dmem:u_frog_quartus_dmem|",
+        )
+        crossed = self._ram_summary()
+        crossed = crossed.replace(
+            "frog_cpu_de10_lite.imem.mif", "frog_cpu_de10_lite.swap.mif"
+        ).replace(
+            "frog_cpu_de10_lite.dmem.mif", "frog_cpu_de10_lite.imem.mif"
+        ).replace(
+            "frog_cpu_de10_lite.swap.mif", "frog_cpu_de10_lite.dmem.mif"
+        )
+        cases = {
+            "wrong hierarchy": wrong_hierarchy,
+            "crossed bindings": crossed,
+        }
+        for name, summary in cases.items():
+            with self.subTest(name=name):
+                def runner(command, cwd, timeout, report_text=summary):
+                    output = cwd / "output_files"
+                    output.mkdir(parents=True)
+                    (output / "frog_cpu_de10_lite.map.rpt").write_text(
+                        report_text, encoding="utf-8"
+                    )
+                    return {
+                        "command": command, "ok": True,
+                        "returncode": 0, "output": "done\n",
+                    }
+
+                report = quartus_flow.run(
+                    self.repo, "fpga-demo", "quartus_synth", self._software_image,
+                    tool_resolver=lambda _name: "quartus_map", command_runner=runner,
+                )
+                self.assertFalse(report["ok"], report)
+                self.assertIn("under expected hierarchy", report["reason"])
 
     def test_successful_quartus_with_mif_width_truncation_warning_fails(self):
         def truncating_runner(command, cwd, timeout):

@@ -295,6 +295,19 @@ def validate_board_manifest(repo_root: Path, manifest: dict) -> dict:
                     f"software_image.init_bindings.{memory}.lane_init_files is not allowed"
                 )
             markers = [f'.INIT_FILE  ("{init_file}")']
+        ram_summary_hierarchies = binding.get("ram_summary_hierarchies")
+        if (
+            not isinstance(ram_summary_hierarchies, list)
+            or len(ram_summary_hierarchies) != len(markers)
+            or any(
+                not isinstance(hierarchy, str) or not hierarchy.strip()
+                for hierarchy in ram_summary_hierarchies
+            )
+        ):
+            raise QuartusFlowError(
+                f"software_image.init_bindings.{memory}.ram_summary_hierarchies "
+                "must name one non-empty hierarchy per bound MIF"
+            )
         if any(marker not in source_text for marker in markers):
             raise QuartusFlowError(
                 f"memory binding source does not bind every {memory} RAM lane: {source_value}"
@@ -673,6 +686,23 @@ def _run_command(command: List[str], cwd: Path, timeout: int) -> dict:
     return process_runner.run_command(command, cwd, timeout)
 
 
+def _ram_summary_rows(lines: List[str]) -> List[dict]:
+    rows = []
+    for line in lines:
+        columns = [column.strip() for column in line.split(";")]
+        if len(columns) < 4:
+            continue
+        hierarchy = columns[1]
+        if not hierarchy.endswith("|ALTSYNCRAM"):
+            continue
+        rows.append({
+            "hierarchy": hierarchy,
+            "init_file": columns[-2],
+            "line": line.strip(),
+        })
+    return rows
+
+
 def _memory_initialization_evidence(repo_root: Path, plan: dict) -> dict:
     report_path = plan["outputs"].get(f"{plan['project']}.map.rpt")
     evidence = {
@@ -691,6 +721,7 @@ def _memory_initialization_evidence(repo_root: Path, plan: dict) -> dict:
     width_warnings = [
         line.strip() for line in lines if "Warning (113018)" in line
     ]
+    rows = _ram_summary_rows(lines)
     if width_warnings:
         evidence["failures"].append(
             "Quartus truncated initialization data because a MIF width did not match RAM width"
@@ -698,17 +729,26 @@ def _memory_initialization_evidence(repo_root: Path, plan: dict) -> dict:
     for memory, destinations in plan["bound_mifs"].items():
         files = []
         summary_lines = []
-        for destination in destinations:
+        hierarchies = plan["manifest"]["software_image"]["init_bindings"][memory][
+            "ram_summary_hierarchies"
+        ]
+        for destination, expected_hierarchy in zip(destinations, hierarchies):
             expected = destination.relative_to(plan["project_dir"]).as_posix()
             mappings = [
-                line.strip() for line in lines
-                if "|ALTSYNCRAM" in line and expected in line
+                row["line"] for row in rows
+                if row["init_file"] == expected
+                and expected_hierarchy in row["hierarchy"]
             ]
-            files.append({"init_file": expected, "mapped_instances": len(mappings)})
+            files.append({
+                "init_file": expected,
+                "expected_hierarchy": expected_hierarchy,
+                "mapped_instances": len(mappings),
+            })
             summary_lines.extend(mappings)
             if not mappings:
                 evidence["failures"].append(
-                    f"analysis/synthesis RAM summary does not bind {memory} to {expected}"
+                    f"analysis/synthesis RAM summary does not bind {memory} to {expected} "
+                    f"under expected hierarchy {expected_hierarchy}"
                 )
         evidence["bindings"][memory] = {
             "init_files": files,

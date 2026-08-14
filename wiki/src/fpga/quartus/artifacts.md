@@ -46,12 +46,14 @@ manifest whose selector matches the request. Every staged source MIF path and
 SHA-256 must match that manifest. The builder then derives four deterministic
 little-endian byte-lane MIFs from each 32-bit VGA text/font MIF. The generated
 QSF names the two word-wide and eight byte-lane files actually bound to RAM; the
-checked-in QSF remains unchanged. Checked-in board-manifest entries map those
-filenames to concrete wrapper instantiations, and each wrapper forwards its
-filename to `altsyncram.init_file` with initialized power-up enabled. The
+checked-in QSF remains unchanged. Checked-in board-manifest entries pair those
+filenames with concrete wrapper hierarchy fragments, and each wrapper forwards
+its filename to `altsyncram.init_file` with initialized power-up enabled. The
 materialization manifest hashes every bound file. A base SOF is not accepted as
-selected-image evidence unless the synthesis RAM Summary names all ten bindings
-without a MIF-width truncation warning.
+selected-image evidence unless the synthesis RAM Summary names all ten files
+under their configured hierarchies without a MIF-width truncation warning. A
+filename reported under a dummy, wrong, or crossed RAM instance is a hard
+failure.
 
 The software-image manifest also records whether GCC/binutils ran natively or
 through explicitly selected WSL. The final handoff independently compares that
@@ -78,8 +80,9 @@ return code, output tail, prior-output invalidation state, timing evidence, and
 written paths. Executed-command reports also name the complete log path. The
 timing object records whether evidence is required, was checked, passed, which
 reports were inspected, and any machine-detected failure signatures. The
-`memory_initialization` object records every bound MIF, mapped-instance count,
-supporting RAM Summary lines, and any missing or width-truncated binding.
+`memory_initialization` object records every bound MIF, expected hierarchy,
+mapped-instance count, supporting lines, and any missing, mis-hierarchied, or
+width-truncated binding.
 
 Reports are written for executed Quartus commands, including command, artifact,
 or timing failures. After stale-output invalidation, pre-execution failures such

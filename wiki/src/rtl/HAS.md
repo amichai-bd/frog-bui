@@ -75,8 +75,8 @@ contract:
 | Stage | Suffix | Primary responsibility |
 | --- | --- | --- |
 | Fetch | `_Q100H` | Present the instruction-memory word address. |
-| Decode | `_Q101H` | Observe the fetched instruction, decode it, and read operands. |
-| Execute | `_Q102H` | Perform ALU/branch/CSR decisions and resolve redirects. |
+| Decode | `_Q101H` | Observe the fetched instruction, decode it, and capture source addresses. |
+| Execute | `_Q102H` | Read operands, perform ALU/branch/CSR decisions, and resolve redirects. |
 | Memory | `_Q103H` | Construct and issue memory or MMIO requests. |
 | Writeback | `_Q104H` | Select the architectural result and publish retirement. |
 
