@@ -157,8 +157,9 @@ boundary, and partial-frame abandonment.
 
 The `-vga_smoke` test uses independent CPU and 25 MHz clocks and crosses the
 complete memory-subsystem VGA boundary. It checks full and partial text/font
-writes and reads, one foreground and one background glyph pixel, 800x525 sync
-timing and polarity, RGB blanking, and CPU-visible raster status after CDC
+writes and reads, an asymmetric bit-0-leftmost foreground pixel followed by a
+background pixel, 800x525 sync timing and polarity, RGB blanking, and
+CPU-visible raster status after CDC
 settling. Frame-image comparison and physical monitor acceptance remain gaps.
 
 ## Software And SoC Integration

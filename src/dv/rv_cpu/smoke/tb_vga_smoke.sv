@@ -191,12 +191,12 @@ module tb_vga_smoke;
         debug_read(FROG_VGA_FONT_BASE_ADDR + FROG_VGA_FONT_SIZE_BYTES - 4,
                    32'h0123_4567);
 
-        // Cell zero contains 'A'; row zero has only the leftmost pixel set.
+        // Cell zero contains 'A'; bit 0 sets only the leftmost pixel.
         debug_write(FROG_VGA_TEXT_BASE_ADDR, 32'h0000_0041, MEM_BYTE_EN_WORD);
         debug_write(FROG_VGA_FONT_BASE_ADDR + (8'h41 * FROG_VGA_GLYPH_HEIGHT),
-                    32'h0000_0080, MEM_BYTE_EN_WORD);
+                    32'h0000_0001, MEM_BYTE_EN_WORD);
         debug_read(FROG_VGA_FONT_BASE_ADDR + (8'h41 * FROG_VGA_GLYPH_HEIGHT),
-                   32'h0000_0080);
+                   32'h0000_0001);
 
         check_pixel_pipeline();
         check_timing();

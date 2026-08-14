@@ -31,8 +31,8 @@ static uint8_t frog_fpga_demo_hex_character(uint32_t value)
 static void frog_fpga_demo_initialize(void)
 {
     frog_vga_text_clear();
-    frog_vga_text_color_write(0x0fu, 0x04u);
-    (void)frog_vga_text_write_string(0u, 0u, "FROG FPGA DEMO");
+    frog_vga_text_color_write(0x0fu, 0x00u);
+    (void)frog_vga_text_write_string(0u, 0u, "HILA AND KEREN PRESENT: FROG ");
     (void)frog_vga_text_write_string(2u, 0u, "SW=000 KEY=0");
     frog_demo_signature = FROG_FPGA_DEMO_READY;
 }

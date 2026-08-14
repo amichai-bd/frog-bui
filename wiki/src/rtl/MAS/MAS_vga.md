@@ -51,8 +51,8 @@ uses a two-read pipeline:
    request one text byte.
 2. Combine that character with `glyph_row = y[3:0]` and request font byte
    `character * 16 + glyph_row`.
-3. Select bit `7 - x[2:0]` from the returned font row, then select the global
-   foreground or background color.
+3. Select bit `x[2:0]` from the returned bit-0-leftmost font row, then select
+   the global foreground or background color.
 
 Coordinates, visibility, and sync are delayed with the memory requests so the
 emitted pixel and timing signals describe the same raster position.
@@ -124,7 +124,7 @@ At `MMIO_VGA_STATUS_OFFSET`, reserved bits read zero and writes are ignored:
 Builder action `-vga_smoke` compiles `tb_vga_smoke.sv` and must prove:
 
 - full-word and partial-byte text/font writes read back correctly;
-- one set glyph pixel uses foreground and one clear glyph pixel uses
+- a bit-0-leftmost asymmetric row uses foreground and its next clear pixel uses
   background;
 - horizontal and vertical sync transition at their specified intervals; and
 - raster status reaches the CPU-domain MMIO register after synchronization.

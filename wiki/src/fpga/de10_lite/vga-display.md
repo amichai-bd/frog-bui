@@ -46,9 +46,10 @@ owned by Issue #33 and stays behind the Python builder.
 ## Issue #26 Demo Image Handoff
 
 `fpga-demo` is the board-visible software selector reserved for the later
-DE10-Lite flow. After initialization it displays `FROG FPGA DEMO`, mirrors the
-ten switches to LEDR, shows switch/key nibbles on HEX, and updates the VGA
-`SW`/`KEY` fields. Its `frog_demo_signature` value `0x46504741` means the live
+DE10-Lite flow. After initialization it displays the white-on-black banner
+`HILA AND KEREN PRESENT: FROG `, mirrors the ten switches to LEDR, shows
+switch/key nibbles on HEX, and updates the VGA `SW`/`KEY` fields. Its
+`frog_demo_signature` value `0x46504741` means the live
 loop initialized; it is not physical-board pass evidence.
 
 The standard builder also produces `mmio-basic`, `vga-pixel-smoke`, and

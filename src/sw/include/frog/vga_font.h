@@ -23,7 +23,7 @@ static inline uintptr_t frog_vga_font_row_address(size_t codepoint, size_t row)
 bool frog_vga_font_read_row(size_t codepoint, size_t row, uint8_t *pixels);
 bool frog_vga_font_write_row(size_t codepoint, size_t row, uint8_t pixels);
 
-// Copy all 16 left-to-right bit rows into one valid codepoint slot.
+// Copy 16 rows into one valid codepoint slot; bit 0 is the leftmost pixel.
 bool frog_vga_font_write_glyph(
     size_t codepoint,
     const uint8_t rows[FROG_VGA_GLYPH_HEIGHT]

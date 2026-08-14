@@ -9,7 +9,7 @@ initial bytes; later code may update either region directly.
 | Region | Address | Layout |
 | --- | --- | --- |
 | VGA text | `FROG_VGA_TEXT_BASE` | One character-code byte per cell, row-major, 80 columns x 30 rows; bytes 2400-4095 are unused by scanout. |
-| VGA font | `FROG_VGA_FONT_BASE` | `character_code * 16 + glyph_row`; each byte is one left-to-right row, bit 7 first. |
+| VGA font | `FROG_VGA_FONT_BASE` | `character_code * 16 + glyph_row`; each byte is one left-to-right row, bit 0 first. |
 
 Public headers `frog/vga_text.h` and `frog/vga_font.h` own the dimensions and
 address helpers. Their runtime functions validate row/column/glyph bounds

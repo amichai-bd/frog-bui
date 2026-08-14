@@ -659,6 +659,8 @@ class RegressionRunnerTests(unittest.TestCase):
                 "signature": "0x46504741",
                 "markers": (
                     "frog_switches_read",
+                    "HILA AND KEREN PRESENT: FROG ",
+                    "frog_vga_text_color_write(0x0fu, 0x00u)",
                     "frog_keys_read",
                     "for (;;)",
                 ),
@@ -1343,13 +1345,15 @@ class RegressionRunnerTests(unittest.TestCase):
             expected_drawings = [
                 "".join(
                     "#" if row_byte & (1 << bit_index) else "."
-                    for bit_index in range(7, -1, -1)
+                    for bit_index in range(8)
                 )
                 for row_byte in packed_rows
             ]
             self.assertEqual(
                 drawn_rows, expected_drawings, f"glyph 0x{glyph_index:02X}"
             )
+            if glyph_index == ord("F"):
+                self.assertEqual(drawn_rows[4], ".#......")
 
     def test_timeout_diagnostic_uses_configured_timeout(self):
         configured_timeout = 17

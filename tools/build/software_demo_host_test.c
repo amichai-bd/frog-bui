@@ -200,7 +200,7 @@ static bool test_console_demo(void)
 
 static bool test_fpga_demo_step(void)
 {
-    static const char banner[] = "FROG FPGA DEMO";
+    static const char banner[] = "HILA AND KEREN PRESENT: FROG ";
     static const char status[] = "SW=2AB KEY=3";
     uint8_t expected_text[FROG_VGA_TEXT_VISIBLE_BYTES];
 
@@ -219,7 +219,7 @@ static bool test_fpga_demo_step(void)
     CHECK(MMIO_WORD(FROG_MMIO_HEX1_OFFSET) == 0x77u);
     CHECK(MMIO_WORD(FROG_MMIO_HEX2_OFFSET) == 0x5bu);
     CHECK(MMIO_WORD(FROG_MMIO_HEX5_OFFSET) == 0x4fu);
-    CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0xf4u);
+    CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0xf0u);
 
     memset(expected_text, (uint8_t)' ', sizeof(expected_text));
     memcpy(expected_text, banner, sizeof(banner) - 1u);
