@@ -19,11 +19,11 @@ module uart_ctrl
 
     output t_uart_ctrl_mmio_req   mmio_req,
     output logic                  mmio_req_valid,
-    input  wire t_uart_ctrl_mmio_resp  mmio_resp,
+    input  t_uart_ctrl_mmio_resp  mmio_resp,
 
     output t_uart_ctrl_debug_req  debug_req,
     output logic                  debug_req_valid,
-    input  wire t_uart_ctrl_debug_resp debug_resp,
+    input  t_uart_ctrl_debug_resp debug_resp,
 
     output logic [15:0]           crc_error_count,
     output logic [15:0]           frame_error_count
@@ -47,14 +47,18 @@ module uart_ctrl
     t_uart_ctrl_resp packet_resp;
 
     function automatic logic opcode_is_debug(input t_uart_ctrl_opcode opcode);
-        return opcode inside {UART_CTRL_CMD_HALT, UART_CTRL_CMD_RESET_PC,
-                              UART_CTRL_CMD_RESUME, UART_CTRL_CMD_LOAD_IMAGE};
+        return opcode == UART_CTRL_CMD_HALT ||
+               opcode == UART_CTRL_CMD_RESET_PC ||
+               opcode == UART_CTRL_CMD_RESUME ||
+               opcode == UART_CTRL_CMD_LOAD_IMAGE;
     endfunction
 
     function automatic logic opcode_is_memory(input t_uart_ctrl_opcode opcode);
-        return opcode inside {UART_CTRL_CMD_READ, UART_CTRL_CMD_WRITE,
-                              UART_CTRL_CMD_READ_BURST, UART_CTRL_CMD_WRITE_BURST,
-                              UART_CTRL_CMD_LOAD_IMAGE};
+        return opcode == UART_CTRL_CMD_READ ||
+               opcode == UART_CTRL_CMD_WRITE ||
+               opcode == UART_CTRL_CMD_READ_BURST ||
+               opcode == UART_CTRL_CMD_WRITE_BURST ||
+               opcode == UART_CTRL_CMD_LOAD_IMAGE;
     endfunction
 
     always_comb begin
@@ -133,9 +137,10 @@ module uart_ctrl
         endcase
     end
 
-    assign mmio_req.opcode = active_cmd.opcode inside
-                             {UART_CTRL_CMD_WRITE, UART_CTRL_CMD_WRITE_BURST} ?
-                             UART_CTRL_MMIO_WRITE : UART_CTRL_MMIO_READ;
+    assign mmio_req.opcode =
+        (active_cmd.opcode == UART_CTRL_CMD_WRITE ||
+         active_cmd.opcode == UART_CTRL_CMD_WRITE_BURST) ?
+            UART_CTRL_MMIO_WRITE : UART_CTRL_MMIO_READ;
     assign mmio_req.address = active_cmd.address;
     assign mmio_req.wr_data = active_cmd.data;
     assign mmio_req.byte_en = active_cmd.byte_en;

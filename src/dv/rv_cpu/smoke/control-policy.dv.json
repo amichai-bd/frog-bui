@@ -36,7 +36,7 @@
     },
     {
       "name": "raw-regfile-bypass",
-      "checks": "A consumer three instructions behind its producer reads the Q104H write bypassed into the same-cycle Q101H register read."
+      "checks": "A consumer three instructions behind its producer reads the committed value from the Q102H register-file port."
     },
     {
       "name": "branch-taken-redirect",

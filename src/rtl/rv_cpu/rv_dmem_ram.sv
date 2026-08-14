@@ -24,8 +24,8 @@ module rv_dmem_ram
     // Internal signals
     //----------------------------------------------------------
 
-    logic [RV_XLEN-1:0]              dmem_rf [FROG_DMEM_SIZE_WORDS];
     logic [FROG_DMEM_WORD_IDX_W-1:0] word_idx_Q103H;
+    logic [RV_XLEN-1:0]              read_word_Q103H;
 
     assign word_idx_Q103H = req_Q103H.word_idx[FROG_DMEM_WORD_IDX_W-1:0];
 
@@ -33,18 +33,31 @@ module rv_dmem_ram
     // Storage array
     //----------------------------------------------------------
 
-    // Power-up state, so a load from a never-written word is a known zero rather
-    // than X until issue #19 loads a software image
+`ifdef FROG_QUARTUS
+    // Board synthesis uses an explicit initialized primitive.
+    frog_quartus_dmem #(
+        .INIT_FILE  ("mif/frog_cpu_de10_lite.dmem.mif")
+    ) u_frog_quartus_dmem (
+        .clk                 (clk),
+        .word_idx_Q103H      (word_idx_Q103H),
+        .ready_Q103H         (ready_Q103H),
+        .wr_en_Q103H         (req_Q103H.wr_en),
+        .lane_wr_en_Q103H    (req_Q103H.lane_wr_en),
+        .wr_word_Q103H       (req_Q103H.wr_word),
+        .read_word_Q103H     (read_word_Q103H)
+    );
+`else
+    logic [RV_XLEN-1:0] dmem_rf [FROG_DMEM_SIZE_WORDS];
+
+    assign read_word_Q103H = dmem_rf[word_idx_Q103H];
+
     initial begin
         for (int i = 0; i < FROG_DMEM_SIZE_WORDS; i++) begin
             dmem_rf[i] = '0;
         end
     end
 
-    // Memory-inference exception to the macro rule: the array is too large for
-    // `DFF_MEM_RST`, and the read is registered so the response lands in Q104H.
-    // Plain `always` because the power-up state above also drives the array.
-    // A held stage repeats the same write, which merges to the same word
+    // Behavioral memory used by portable simulation.
     always @(posedge clk) begin
         if (req_Q103H.wr_en) begin
             if (req_Q103H.lane_wr_en[0]) dmem_rf[word_idx_Q103H][7:0]   <= req_Q103H.wr_word[7:0];
@@ -52,10 +65,18 @@ module rv_dmem_ram
             if (req_Q103H.lane_wr_en[2]) dmem_rf[word_idx_Q103H][23:16] <= req_Q103H.wr_word[23:16];
             if (req_Q103H.lane_wr_en[3]) dmem_rf[word_idx_Q103H][31:24] <= req_Q103H.wr_word[31:24];
         end
-
-        if (rst)             rd_word_Q104H <= '0;
-        else if (ready_Q103H) rd_word_Q104H <= dmem_rf[word_idx_Q103H];
     end
+`endif
+
+`ifdef FROG_QUARTUS
+    // The primitive captures Q103H at the rising edge and directly publishes Q104H.
+    assign rd_word_Q104H = rst ? '0 : read_word_Q103H;
+`else
+    always @(posedge clk) begin
+        if (rst)              rd_word_Q104H <= '0;
+        else if (ready_Q103H) rd_word_Q104H <= read_word_Q103H;
+    end
+`endif
 
     //----------------------------------------------------------
     // Assertions

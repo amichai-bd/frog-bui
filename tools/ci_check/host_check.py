@@ -60,7 +60,8 @@ TOOLS = [
         "requirement": "later",
         "candidates": ["quartus_sh"],
         "version_arg": ["--version"],
-        "purpose": "FPGA synthesis and full compile (added by later FPGA issues).",
+        "purpose": "Builder-owned FPGA synthesis and full compile on "
+        "self-hosted runners.",
         "remediation": "Install Intel Quartus and expose 'quartus_sh' on PATH, "
         "or run FPGA flows on a runner:self-hosted machine.",
     },

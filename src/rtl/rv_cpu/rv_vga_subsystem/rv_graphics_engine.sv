@@ -52,7 +52,7 @@ module rv_graphics_engine
                                color_sync_P2 : active_color;
     assign foreground_color = vga_color_from_index(active_color[7:4]);
     assign background_color = vga_color_from_index(active_color[3:0]);
-    assign font_pixel = font_row[7 - glyph_col_P2];
+    assign font_pixel = font_row[glyph_col_P2];
 
     assign vga_outputs.hs = rst ? 1'b1 : sync_outputs_P2.hs;
     assign vga_outputs.vs = rst ? 1'b1 : sync_outputs_P2.vs;

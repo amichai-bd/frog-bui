@@ -168,8 +168,13 @@ package uart_ctrl_pkg;
     endfunction
 
     function automatic logic uart_ctrl_byte_en_legal(input logic [3:0] byte_en);
-        return byte_en inside {4'b0001, 4'b0010, 4'b0100, 4'b1000,
-                               4'b0011, 4'b1100, 4'b1111};
+        return byte_en == 4'b0001 ||
+               byte_en == 4'b0010 ||
+               byte_en == 4'b0100 ||
+               byte_en == 4'b1000 ||
+               byte_en == 4'b0011 ||
+               byte_en == 4'b1100 ||
+               byte_en == 4'b1111;
     endfunction
 
     function automatic logic [31:0] uart_ctrl_merge_word(

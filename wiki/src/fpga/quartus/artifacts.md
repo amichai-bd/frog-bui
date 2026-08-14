@@ -1,0 +1,97 @@
+# Quartus Materialization And Artifact Contract
+
+All Quartus projects, databases, reports, logs, staged MIFs, and SOFs are
+generated output. Checked-in source remains under `src/`, `cfg/`, `tools/`, and
+`wiki/`; nothing under `workdir/` is source of truth.
+
+## Generated Layout
+
+For selector `<image>` and action `<flow>`, the stable root is:
+
+```text
+workdir/fpga/rv_cpu/de10_lite/<image>/<flow>/
+```
+
+The current flows are `quartus_synth` and `quartus_full_compile`.
+
+| Generated path | Contract |
+| --- | --- |
+| `materialization.json` | `frog.quartus_materialization.v1` record of flow, selector, copied source hashes, software-image manifest hash, staged source MIF paths, and bound MIF paths/hashes. |
+| `project/src/fpga/rv_cpu/de10_lite/` | Quartus working directory containing copied QPF/QSF/SDC/board sources. |
+| `project/src/rtl/` | Mirrored QSF RTL sources and recursive include dependencies. |
+| `project/src/fpga/rv_cpu/de10_lite/mif/` | Four selected source MIFs plus four byte-lane files derived from each word-wide VGA text/font MIF. |
+| `project/src/fpga/rv_cpu/de10_lite/output_files/` | Quartus reports and, for full compile, `frog_cpu_de10_lite.sof`. |
+| `reports/<flow>.json` | Normalized `frog.quartus_flow.v1` machine report. |
+| `reports/<flow>.md` | Reviewer-facing result, command, and artifact table. |
+| `reports/<flow>.log` | Complete captured Quartus stdout/stderr. |
+
+Every real attempt deletes and recreates the selected selector/flow root before
+tool resolution. Before recursive deletion, the builder rejects any symlink or
+Windows reparse point at or above that flow root and verifies that the resolved
+target remains under the repository's declared generated root. Synthesis and
+full compile use separate roots, so one action cannot silently satisfy another
+action from stale outputs. An early failure may leave that root absent, but
+cannot leave previous PASS evidence current. Dry-run does not invalidate or
+create generated output.
+
+## Software-Image Boundary
+
+`src/fpga/rv_cpu/de10_lite/build.yaml` declares `fpga-demo` as the deterministic
+default. A direct Quartus action without `-selector` uses that image;
+`-selector <image>` overrides it. The friendly `frog-build -fpga ...` form
+requires `-test <image>` and maps that selection unchanged to the direct action.
+
+The action accepts only a successful `frog.generated_software_image.v1`
+manifest whose selector matches the request. Every staged source MIF path and
+SHA-256 must match that manifest. The builder then derives four deterministic
+little-endian byte-lane MIFs from each 32-bit VGA text/font MIF. The generated
+QSF names the two word-wide and eight byte-lane files actually bound to RAM; the
+checked-in QSF remains unchanged. Checked-in board-manifest entries pair those
+filenames with concrete wrapper hierarchy fragments, and each wrapper forwards
+its filename to `altsyncram.init_file` with initialized power-up enabled. The
+materialization manifest hashes every bound file. A base SOF is not accepted as
+selected-image evidence unless the synthesis RAM Summary names all ten files
+under their configured hierarchies without a MIF-width truncation warning. A
+filename reported under a dummy, wrong, or crossed RAM instance is a hard
+failure.
+
+The software-image manifest also records whether GCC/binutils ran natively or
+through explicitly selected WSL. The final handoff independently compares that
+manifest provenance and the software report against the backend selected by the
+top-level Quartus action; agreement between two stale or substituted records is
+not enough. The builder also requires `status: success`, repository-contained
+paths, and matching hashes before copying any MIF. Quartus itself remains a
+native host process. Failure in either side of this split-host boundary fails
+the action and cannot be converted to success by existing files.
+
+Issue #32 establishes reproducible selection, materialization, and the base-SOF
+instance bindings required to boot the selected image. Issue #33 owns stable
+post-fit memory-node discovery, base-SOF compatibility for reload, and reload
+optimization. Base-SOF initialization does not by itself claim that a later
+reload is compatible.
+
+## Normalized Report Fields
+
+A validated plan or executed-flow JSON report names at least: schema,
+target/flow, selector, project, runner, dry-run/status/ok, reason, resolved tool
+and command, timeout, generated project and materialization paths,
+software-image summary, required artifact paths/presence, missing artifacts,
+return code, output tail, prior-output invalidation state, timing evidence, and
+written paths. Executed-command reports also name the complete log path. The
+timing object records whether evidence is required, was checked, passed, which
+reports were inspected, and any machine-detected failure signatures. The
+`memory_initialization` object records every bound MIF, expected hierarchy,
+mapped-instance count, supporting lines, and any missing, mis-hierarchied, or
+width-truncated binding.
+
+Reports are written for executed Quartus commands, including command, artifact,
+or timing failures. After stale-output invalidation, pre-execution failures such
+as a missing licensed tool are returned directly without replacement generated
+output. Dry-run writes nothing.
+
+## Source-Control And Retention Policy
+
+`workdir/`, `db/`, `incremental_db/`, `output_files/`, `*.mif`, `*.sof`, and
+Quartus local state remain ignored. A self-hosted workflow may retain the
+normalized reports, log, vendor reports, materialization manifest, and SOF as
+review artifacts according to runner policy, but they are never committed.

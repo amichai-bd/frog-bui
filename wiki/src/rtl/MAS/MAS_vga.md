@@ -51,8 +51,8 @@ uses a two-read pipeline:
    request one text byte.
 2. Combine that character with `glyph_row = y[3:0]` and request font byte
    `character * 16 + glyph_row`.
-3. Select bit `7 - x[2:0]` from the returned font row, then select the global
-   foreground or background color.
+3. Select bit `x[2:0]` from the returned bit-0-leftmost font row, then select
+   the global foreground or background color.
 
 Coordinates, visibility, and sync are delayed with the memory requests so the
 emitted pixel and timing signals describe the same raster position.
@@ -82,12 +82,14 @@ and a new value may take up to one frame plus synchronization latency to show.
   Q104H read data; and
 - a pixel-domain byte read port.
 
-The shared byte array is a deliberate dual-clock RAM-inference exception to
-the ordinary flop macro rule. CPU/debug accesses must remain aligned and within
-the selected 4096-byte region. Concurrent read/write to the same byte across
-clock domains is intentionally device-dependent; software must update content
-without assuming a deterministic same-edge collision result. Stable stored
-bytes are visible to scanout without an additional coherency protocol.
+Portable simulation uses the shared byte-array dual-clock model. The Quartus
+board build selects `frog_quartus_vga_ram`, which maps each 32-bit CPU word to
+four byte-lane M9Ks and selects the addressed byte on the synchronous pixel
+port. CPU/debug accesses must remain aligned and within the selected 4096-byte
+region. Concurrent read/write to the same byte across clock domains is
+intentionally device-dependent; software must update content without assuming
+a deterministic same-edge collision result. Stable bytes remain visible to
+scanout without an additional coherency protocol.
 
 `t_vga_status` originates in the pixel domain. `rv_mmio` synchronizes all three
 level bits through two CPU-domain stages before exposing `VGA_STATUS`; no pulse
@@ -122,7 +124,7 @@ At `MMIO_VGA_STATUS_OFFSET`, reserved bits read zero and writes are ignored:
 Builder action `-vga_smoke` compiles `tb_vga_smoke.sv` and must prove:
 
 - full-word and partial-byte text/font writes read back correctly;
-- one set glyph pixel uses foreground and one clear glyph pixel uses
+- a bit-0-leftmost asymmetric row uses foreground and its next clear pixel uses
   background;
 - horizontal and vertical sync transition at their specified intervals; and
 - raster status reaches the CPU-domain MMIO register after synchronization.

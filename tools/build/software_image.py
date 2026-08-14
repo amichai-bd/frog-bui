@@ -6,42 +6,256 @@ import hashlib
 import json
 import re
 import shutil
-import subprocess
 from pathlib import Path
 from typing import Optional
 
+from tools.build import process_runner
+
 
 TOOL_PREFIXES = ("riscv64-unknown-elf-", "riscv32-unknown-elf-")
-
-
-def find_toolchain() -> Optional[dict[str, str]]:
-    """Return one complete bare-metal GCC toolchain from PATH."""
-    for prefix in TOOL_PREFIXES:
-        tools = {
-            name: shutil.which(prefix + name)
-            for name in ("gcc", "objcopy", "objdump", "size", "nm")
-        }
-        if all(tools[name] for name in ("gcc", "objcopy", "objdump", "size")):
-            return {"prefix": prefix, **tools}
-    return None
+TOOLCHAIN_BACKENDS = ("native", "wsl")
+_REQUIRED_TOOLS = ("gcc", "objcopy", "objdump", "size")
+_DISCOVERED_TOOLS = (*_REQUIRED_TOOLS, "nm")
 
 
 def run(command: list[str], cwd: Path, timeout: int = 120) -> dict:
-    try:
-        completed = subprocess.run(
-            command,
-            cwd=str(cwd),
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            check=False,
-            timeout=timeout,
+    return process_runner.run_command(command, cwd, timeout)
+
+
+def find_toolchain(
+    backend: str = "native", repo_root: Optional[Path] = None
+) -> Optional[dict[str, str]]:
+    """Return one complete native or default-distribution WSL toolchain."""
+    if backend not in TOOLCHAIN_BACKENDS:
+        raise ValueError(
+            f"unsupported software toolchain backend '{backend}'; supported: "
+            + ", ".join(TOOLCHAIN_BACKENDS)
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return {"command": command, "ok": False, "returncode": None,
-                "output": str(exc)}
-    return {"command": command, "ok": completed.returncode == 0,
-            "returncode": completed.returncode, "output": completed.stdout}
+    if backend == "native":
+        for prefix in TOOL_PREFIXES:
+            tools = {
+                name: shutil.which(prefix + name)
+                for name in _DISCOVERED_TOOLS
+            }
+            if all(tools[name] for name in _REQUIRED_TOOLS):
+                return {"backend": "native", "prefix": prefix, **tools}
+        return None
+
+    launcher = shutil.which("wsl.exe") or shutil.which("wsl")
+    if launcher is None:
+        return None
+    cwd = (repo_root or Path.cwd()).resolve()
+    root_result = run(
+        [launcher, "--exec", "wslpath", "-a", str(cwd)], cwd
+    )
+    wsl_root = root_result.get("output", "").strip()
+    if not root_result.get("ok") or not wsl_root.startswith("/"):
+        return None
+    setsid_result = run(
+        [launcher, "--exec", "sh", "-lc", "command -v setsid"], cwd
+    )
+    setsid_lines = setsid_result.get("output", "").strip().splitlines()
+    if not setsid_result.get("ok") or not setsid_lines:
+        return None
+    setsid = setsid_lines[-1]
+    timeout_result = run(
+        [launcher, "--exec", "sh", "-lc", "command -v timeout"], cwd
+    )
+    timeout_lines = timeout_result.get("output", "").strip().splitlines()
+    if not timeout_result.get("ok") or not timeout_lines:
+        return None
+    timeout_tool = timeout_lines[-1]
+    kill_result = run(
+        [
+            launcher,
+            "--exec",
+            "sh",
+            "-lc",
+            'IFS=:; for directory in $PATH; do '
+            'test -n "$directory" || directory=.; '
+            'if test -x "$directory/kill"; then '
+            'printf "%s\n" "$directory/kill"; exit 0; fi; '
+            'done; exit 1',
+        ],
+        cwd,
+    )
+    kill_lines = kill_result.get("output", "").strip().splitlines()
+    if not kill_result.get("ok") or not kill_lines:
+        return None
+    kill_tool = kill_lines[-1]
+
+    for prefix in TOOL_PREFIXES:
+        tools = {}
+        for name in _DISCOVERED_TOOLS:
+            executable = prefix + name
+            result = run(
+                [
+                    launcher,
+                    "--exec",
+                    "sh",
+                    "-lc",
+                    f"command -v {executable}",
+                ],
+                cwd,
+            )
+            value = result.get("output", "").strip().splitlines()
+            tools[name] = value[-1] if result.get("ok") and value else None
+        if all(tools[name] for name in _REQUIRED_TOOLS):
+            return {
+                "backend": "wsl",
+                "launcher": launcher,
+                "setsid": setsid,
+                "timeout": timeout_tool,
+                "kill": kill_tool,
+                "wsl_root": wsl_root.rstrip("/"),
+                "prefix": prefix,
+                **tools,
+            }
+    return None
+
+
+def _wslize_argument(argument: str, repo_root: Path, wsl_root: str) -> str:
+    """Translate an embedded repository-local Windows path for a WSL command."""
+    native_root = str(repo_root.resolve())
+    index = argument.lower().find(native_root.lower())
+    if index < 0:
+        return argument
+    suffix = argument[index + len(native_root):].replace("\\", "/")
+    return argument[:index] + wsl_root + suffix
+
+
+def _run_toolchain_command(
+    command: list[str],
+    cwd: Path,
+    repo_root: Path,
+    toolchain: dict[str, str],
+    timeout: int = 120,
+) -> dict:
+    if toolchain.get("backend", "native") != "wsl":
+        return run(command, cwd, timeout=timeout)
+    wsl_root = toolchain["wsl_root"]
+    wsl_cwd = _wslize_argument(str(cwd.resolve()), repo_root, wsl_root)
+    # The worker enters its own Linux session, writes that stable process-
+    # group id before exec, and runs GNU timeout in foreground mode. The outer
+    # shell always kills and verifies the complete group after the direct tool
+    # returns, including the parent-exits-first/background-child case.
+    linux_timeout = f"{timeout}s"
+    watchdog_script = r"""
+duration=$1
+timeout_tool=$2
+setsid_tool=$3
+kill_tool=$4
+shift 4
+pgid_file="${TMPDIR:-/tmp}/frog-wsl-pgid-$$"
+worker_pgid=
+
+cleanup_file() {
+    rm -f "$pgid_file"
+}
+
+cleanup_group() {
+    if test -z "$worker_pgid"; then
+        return 1
+    fi
+    "$kill_tool" -KILL -- "-$worker_pgid" 2>/dev/null || :
+    attempts=0
+    while "$kill_tool" -0 -- "-$worker_pgid" 2>/dev/null; do
+        attempts=$((attempts + 1))
+        if test "$attempts" -ge 100; then
+            return 1
+        fi
+        sleep 0.01
+    done
+    return 0
+}
+
+abort_cleanup() {
+    cleanup_group || :
+    cleanup_file
+    exit 125
+}
+trap abort_cleanup HUP INT TERM
+
+"$setsid_tool" --fork --wait sh -c '
+pgid_file=$1
+duration=$2
+timeout_tool=$3
+shift 3
+printf "%s\n" "$$" > "$pgid_file" || exit 125
+exec "$timeout_tool" --foreground --signal=KILL --kill-after=1s "$duration" "$@"
+' frog-wsl-command "$pgid_file" "$duration" "$timeout_tool" "$@" &
+supervisor=$!
+
+while ! test -s "$pgid_file"; do
+    if ! kill -0 "$supervisor" 2>/dev/null; then
+        break
+    fi
+    sleep 0.01
+done
+wait "$supervisor"
+status=$?
+
+if test -s "$pgid_file"; then
+    IFS= read -r worker_pgid < "$pgid_file"
+fi
+if cleanup_group; then
+    cleanup_status=0
+else
+    cleanup_status=1
+fi
+cleanup_file
+trap - HUP INT TERM
+printf "FROG_TIMEOUT_STATUS:%s\n" "$status"
+printf "FROG_CLEANUP_STATUS:%s\n" "$cleanup_status"
+if test "$cleanup_status" -ne 0; then
+    exit 125
+fi
+exit "$status"
+"""
+    wsl_command = [
+        toolchain["launcher"],
+        "--cd",
+        wsl_cwd,
+        "--exec",
+        "sh",
+        "-c",
+        watchdog_script,
+        "frog-wsl-watchdog",
+        linux_timeout,
+        toolchain["timeout"],
+        toolchain["setsid"],
+        toolchain["kill"],
+        *[
+            _wslize_argument(str(argument), repo_root, wsl_root)
+            for argument in command
+        ],
+    ]
+    # Give Linux group cleanup a small opportunity to publish both markers
+    # before the native Job Object enforces the outer deadline.
+    result = process_runner.run_command(wsl_command, repo_root, timeout + 2)
+    output = result.get("output", "")
+    status_match = re.search(r"FROG_TIMEOUT_STATUS:(\d+)", output)
+    cleanup_match = re.search(r"FROG_CLEANUP_STATUS:(\d+)", output)
+    cleanup_ok = bool(cleanup_match and int(cleanup_match.group(1)) == 0)
+    result["cleanup_ok"] = cleanup_ok
+    if not cleanup_ok:
+        result["ok"] = False
+        result["output"] = "\n".join(
+            item for item in (
+                output.strip(),
+                "WSL process-group cleanup could not be verified",
+            ) if item
+        )
+    if status_match and int(status_match.group(1)) in (124, 137):
+        result["timed_out"] = True
+        result["ok"] = False
+        result["output"] = "\n".join(
+            item for item in (
+                f"command timed out after {timeout} seconds",
+                result.get("output", "").strip(),
+            ) if item
+        )
+    return result
 
 
 def binary_to_mif(data: bytes, depth_words: int) -> str:
@@ -134,8 +348,17 @@ def clear_declared_outputs(output_dir: Path, selector: str) -> None:
         path.unlink(missing_ok=True)
 
 
-def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
+def build(
+    repo_root: Path,
+    manifest_path: Path,
+    output_dir: Path,
+    toolchain_backend: str = "native",
+) -> dict:
     """Build one checked-in selector manifest into the declared artifact set."""
+    if toolchain_backend not in TOOLCHAIN_BACKENDS:
+        raise ValueError(
+            f"unsupported software toolchain backend '{toolchain_backend}'"
+        )
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     selector = manifest["selector"]
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -147,19 +370,30 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         return {
             "ok": False,
             "compiler": "not-run",
+            "toolchain_backend": toolchain_backend,
             "reason": "missing required software-image input: " + ", ".join(missing_inputs),
             "commands": [],
             "written": [],
         }
-    toolchain = find_toolchain()
+    toolchain = find_toolchain(toolchain_backend, repo_root)
     if toolchain is None:
+        reason = (
+            "RISC-V bare-metal GCC toolchain not found on PATH; install "
+            "riscv64-unknown-elf or riscv32-unknown-elf tools"
+            if toolchain_backend == "native"
+            else "complete RISC-V bare-metal GCC toolchain not found in the "
+            "default WSL distribution; verify wsl.exe and the "
+            "riscv64-unknown-elf or riscv32-unknown-elf GCC/binutils tools"
+        )
         return {
             "ok": False,
             "compiler": "not-found",
-            "reason": "RISC-V bare-metal GCC toolchain not found on PATH; install riscv64-unknown-elf or riscv32-unknown-elf tools",
+            "toolchain_backend": toolchain_backend,
+            "reason": reason,
             "commands": [],
             "written": [],
         }
+    compiler = toolchain["prefix"] + "gcc"
 
     # Discovery failures are not rebuild attempts: preserve a previously
     # generated image so a second host can hash-verify and simulate it. Once a
@@ -182,9 +416,12 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         objects.append(object_name)
         command = [toolchain["gcc"], *compile_flags, "-c", str(repo_root / source),
                    "-o", object_name]
-        commands.append(run(command, scratch_dir))
+        commands.append(
+            _run_toolchain_command(command, scratch_dir, repo_root, toolchain)
+        )
         if not commands[-1]["ok"]:
-            return {"ok": False, "compiler": toolchain["prefix"] + "gcc",
+            return {"ok": False, "compiler": compiler,
+                    "toolchain_backend": toolchain_backend,
                     "reason": f"compile failed for {source}", "commands": commands,
                     "written": []}
 
@@ -195,9 +432,12 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         f"-T{repo_root / manifest['linker_script']}",
     ]
     gcc_command = [toolchain["gcc"], *link_flags, "-o", str(paths["elf"]), *objects]
-    commands.append(run(gcc_command, scratch_dir))
+    commands.append(
+        _run_toolchain_command(gcc_command, scratch_dir, repo_root, toolchain)
+    )
     if not commands[-1]["ok"]:
-        return {"ok": False, "compiler": toolchain["prefix"] + "gcc",
+        return {"ok": False, "compiler": compiler,
+                "toolchain_backend": toolchain_backend,
                 "reason": "compile/link failed", "commands": commands, "written": []}
 
     command_specs = [
@@ -212,37 +452,62 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         ([toolchain["objdump"], "-f", "-h", str(paths["elf"])], None),
     ]
     for command, output_path in command_specs:
-        result = run(command, repo_root)
+        result = _run_toolchain_command(command, repo_root, repo_root, toolchain)
         commands.append(result)
         if output_path is not None:
             _write_command_output(result, output_path)
         if not result["ok"]:
-            return {"ok": False, "compiler": toolchain["prefix"] + "gcc",
+            return {"ok": False, "compiler": compiler,
+                    "toolchain_backend": toolchain_backend,
                     "reason": "required artifact command failed", "commands": commands,
                     "written": []}
     metadata_result = commands[-1]
     try:
         entry_address, sections = _parse_objdump_metadata(metadata_result["output"])
     except ValueError as exc:
-        return {"ok": False, "compiler": toolchain["prefix"] + "gcc",
+        return {"ok": False, "compiler": compiler,
+                "toolchain_backend": toolchain_backend,
                 "reason": str(exc), "commands": commands, "written": []}
 
     symbol_note = "symbols extracted with nm"
     if toolchain.get("nm"):
-        symbol_result = run([toolchain["nm"], "-n", str(paths["elf"])], repo_root)
+        symbol_result = _run_toolchain_command(
+            [toolchain["nm"], "-n", str(paths["elf"])],
+            repo_root,
+            repo_root,
+            toolchain,
+        )
     else:
         symbol_result = {"ok": False, "output": "nm is unavailable", "command": []}
     commands.append(symbol_result)
+    if symbol_result.get("cleanup_ok") is False:
+        return {
+            "ok": False,
+            "compiler": compiler,
+            "toolchain_backend": toolchain_backend,
+            "reason": "symbol extraction process cleanup failed",
+            "commands": commands,
+            "written": [],
+        }
     if symbol_result["ok"]:
         paths["symbols"].write_text(symbol_result["output"], encoding="utf-8")
     else:
-        fallback = run([toolchain["objdump"], "-t", str(paths["elf"])], repo_root)
+        fallback = _run_toolchain_command(
+            [toolchain["objdump"], "-t", str(paths["elf"])],
+            repo_root,
+            repo_root,
+            toolchain,
+        )
         commands.append(fallback)
         if not fallback["ok"]:
-            symbol_note = "nm failed or was blocked; objdump -t fallback also failed"
-            paths["symbols"].write_text(
-                symbol_note + "\n" + fallback.get("output", ""), encoding="utf-8"
-            )
+            return {
+                "ok": False,
+                "compiler": compiler,
+                "toolchain_backend": toolchain_backend,
+                "reason": "required symbols extraction failed",
+                "commands": commands,
+                "written": [],
+            }
         else:
             symbol_note = "nm failed or was blocked; symbols extracted with objdump -t"
             paths["symbols"].write_text(symbol_note + "\n\n" + fallback["output"], encoding="utf-8")
@@ -271,8 +536,19 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
     generated = {name: {"path": path.relative_to(repo_root).as_posix(),
                         "bytes": path.stat().st_size, "sha256": _sha256(path)}
                  for name, path in paths.items() if name != "manifest" and path.exists()}
-    version_result = run([toolchain["gcc"], "--version"], repo_root)
+    version_result = _run_toolchain_command(
+        [toolchain["gcc"], "--version"], repo_root, repo_root, toolchain
+    )
     commands.append(version_result)
+    if version_result.get("cleanup_ok") is False:
+        return {
+            "ok": False,
+            "compiler": compiler,
+            "toolchain_backend": toolchain_backend,
+            "reason": "compiler version process cleanup failed",
+            "commands": commands,
+            "written": [],
+        }
     compiler_version = version_result["output"].splitlines()[0] if version_result["ok"] else "unavailable"
     source_inputs = [
         {"path": source, "bytes": (repo_root / source).stat().st_size,
@@ -296,7 +572,8 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         "entry": manifest["entry"],
         "entry_address": entry_address,
         "toolchain": {
-            "compiler": toolchain["prefix"] + "gcc",
+            "backend": toolchain_backend,
+            "compiler": compiler,
             "version": compiler_version,
             "compile_flags": compile_flags,
             "link_flags": link_flags,
@@ -316,6 +593,7 @@ def build(repo_root: Path, manifest_path: Path, output_dir: Path) -> dict:
         "artifacts": generated,
     }
     paths["manifest"].write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return {"ok": True, "compiler": payload["toolchain"]["compiler"], "reason": "software image built",
+    return {"ok": True, "compiler": payload["toolchain"]["compiler"],
+            "toolchain_backend": toolchain_backend, "reason": "software image built",
             "commands": commands,
             "written": [path.relative_to(repo_root).as_posix() for path in paths.values()]}

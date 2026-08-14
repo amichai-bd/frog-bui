@@ -65,8 +65,8 @@ Gating levels:
 | Level1 regression | DV | `runner:self-hosted` | scheduled, hardware-licensed-only | Broader nightly/pre-merge regression. |
 | Level2 regression | DV | `runner:self-hosted` | scheduled, hardware-licensed-only | Full regression; scheduled or manual. |
 | CI statistics | Tools | `runner:hosted` | required-pr | Normalizes available builder reports; hosted regression inputs remain dry-run contracts. |
-| Quartus synthesis | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Builder-owned analysis/synthesis on a licensed Quartus host. |
-| Full FPGA compile | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Produces the SOF from the pin-assigned board project. |
+| Quartus synthesis | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-quartus_synth -selector <image>` materializes the project, runs `quartus_map`, and retains the map report plus normalized evidence. |
+| Full FPGA compile | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-quartus_full_compile -selector <image>` runs the complete flow and retains map/fit/timing/flow reports plus the SOF. |
 | MIF reload | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Software-image refresh through the declared reload path. |
 | Safe programming | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Board programming via builder/wrapper targets only. |
 | Board/UART validation | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Requires physical board and UART access. |
@@ -84,6 +84,16 @@ Rules that follow from this matrix:
   they remain `hardware-licensed-only` and are gated behind a registered
   runner; until one exists they are documented as manual/scheduled rather than
   blocking hosted PRs.
+- Quartus dry-runs are portable, write-free contract validation and may run on a
+  hosted machine, but their result remains `planned`. Only a real self-hosted
+  report with the required vendor outputs may claim synthesis or full-compile
+  success.
+- A Windows self-hosted Quartus runner may explicitly select
+  `-software_toolchain wsl`. Only the RISC-V GCC/binutils image build crosses
+  into the default WSL distribution; native Windows Quartus consumes the
+  generated MIFs after the builder verifies the successful manifest and hashes.
+  Missing tools, a failed WSL build, missing/hash-mismatched artifacts, or
+  Quartus/report/timing failures remain hard failures.
 
 Hosted CI validates `cfg/ci/dv_regressions.json` through bootstrap config QA
 and dry-runs both expanded levels on every PR.
@@ -127,6 +137,9 @@ structured failure contract is defined in
 | `cfg/ci/stats_collection.json` | Statistics input, runner, mode, retention, and triage contract. |
 | `workdir/reports/ci-stats/` | Generated `ci-stats.json` and `ci-stats.md` staging directory. |
 | `workdir/regression/<level>/summary.{json,md}` | Stable executed-regression result and first-failure diagnostics. |
+| `workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/materialization.json` | Hash-traceable generated Quartus project and selected-MIF record. |
+| `workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/reports/` | Normalized JSON/Markdown/log evidence retained with vendor reports when a self-hosted flow runs. |
+| `workdir/fpga/rv_cpu/de10_lite/<selector>/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.sof` | Builder-declared full-compile SOF consumed by later safe programming. |
 
 Generated logs, MIFs, SOFs, simulator databases, Quartus output directories, and
 builder scratch files are not source. CI may retain them as artifacts when they
@@ -185,6 +198,10 @@ assign different runner or log contracts.
 - Required-later tools may be reported as optional in hosted bootstrap checks.
 - Licensed simulator, FPGA, programming, and board checks belong on
   `runner:self-hosted` once their builder targets exist.
+- Direct Quartus dry-runs validate board sources, selected software-image inputs,
+  generated paths, command shape, and required artifacts without writing output.
+  Real actions fail clearly when the licensed executable is absent and never
+  fall back to a hosted success.
 - CI steps call repo-local builder wrappers or `tools/build/frog_builder.py`;
   they do not call vendor tools directly.
 
@@ -195,6 +212,8 @@ assign different runner or log contracts.
 | `python tools/build/frog_builder.py -bootstrap -tag ci` | Hosted-safe bootstrap succeeds with required-now tools. |
 | `python tools/build/frog_builder.py -bootstrap -tag ci -json` | JSON includes target, steps, host, and ok fields. |
 | `python -m unittest tools.wiki_creator.test_wiki_creator -v` | Generator discovery, navigation, rendering, asset, and failure-mode contracts pass. |
+| `python tools/build/frog_builder.py -quartus_synth -selector c-smoke -dry_run -json` | Hosted-safe contract result is `planned`; no project or artifact is written. |
+| `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -dry_run -json` | Hosted-safe full-flow plan names every required report and SOF without running Quartus. |
 | `python tools/build/frog_builder.py -wiki_generation -dry_run -json` | Approved inputs, internal links/assets, navigation, rendering, and output IDs validate without writing output. |
 | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` | Hosted-safe generated wiki artifact is written under ignored `workdir/`. |
 | `python tools/build/frog_builder.py -list_targets` | Lists implemented hosted targets and planned later targets. |
