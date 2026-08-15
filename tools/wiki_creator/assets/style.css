@@ -68,3 +68,26 @@ figcaption { color: var(--muted); font-size: .9rem; text-align: center; }
   .article-shell { padding: var(--space-6) var(--space-4); }
 }
 @media print { .site-header, #sidebar, .sidebar-toggle, .breadcrumbs { display: none !important; } .site-layout { display: block; } .article-shell { max-width: none; padding: 0; } a { color: inherit; text-decoration: underline; } }
+
+.execution-atlas-embed {
+  margin-block: 1.5rem;
+}
+
+.execution-atlas-frame {
+  display: block;
+  width: 100%;
+  min-height: 52rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.execution-atlas-embed > p {
+  margin-block: 0.5rem 0;
+}
+
+@media (max-width: 48rem) {
+  .execution-atlas-frame {
+    min-height: 44rem;
+  }
+}

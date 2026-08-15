@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 import json
 import tempfile
 import unittest
@@ -19,6 +20,46 @@ class WikiCreatorTests(unittest.TestCase):
         self.assertFalse(any(path.startswith(".agents/skills/") for path in rels))
         for root in ("wiki/project/", "wiki/cfg/", "wiki/src/", "wiki/tools/", "wiki/devops/", "wiki/issues/"):
             self.assertTrue(any(path.startswith(root) for path in rels))
+
+    def test_html_sources_are_discovered_and_published_with_diffable_assets(self) -> None:
+        extra = {
+            "wiki/src/interactive/atlas.html": (
+                "<!doctype html><html><head><title>Interactive Atlas</title>"
+                '<link rel="stylesheet" href="atlas.css"></head><body>'
+                '<a href="../base.md">Source</a>'
+                '<img src="diagram.svg" alt="Diagram"><script>window.ready = true;</script>'
+                '<h1 id="atlas">Atlas</h1></body></html>'
+            ),
+            "wiki/src/interactive/atlas.css": "body { color: #123; }\n",
+            "wiki/src/interactive/diagram.svg": '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n',
+        }
+        with self.fixture_repo(extra) as root:
+            pages, warnings = wc.collect_pages()
+            atlas = next(page for page in pages if page.source and page.source.name == "atlas.html")
+            self.assertEqual(atlas.title, "Interactive Atlas")
+            self.assertEqual(atlas.output_name, "wiki/src/interactive/atlas.html")
+            self.assertIn("atlas", atlas.anchors)
+            source_to_output = {page.source: page.output_name for page in pages if page.source}
+            errors, assets = wc.validate_html_sources(root, source_to_output)
+            self.assertEqual(errors, [])
+            self.assertEqual(
+                set(assets.values()),
+                {"wiki/src/interactive/atlas.css", "wiki/src/interactive/diagram.svg"},
+            )
+            rendered = wc.render_html_source(atlas.source, atlas.output_name, source_to_output)
+            self.assertIn('href="../../../wiki-src-base.html"', rendered)
+            self.assertIn("window.ready = true", rendered)
+
+    def test_html_sources_reject_raster_or_missing_assets(self) -> None:
+        with self.fixture_repo({
+            "wiki/src/bad.html": '<title>Bad</title><img src="snapshot.png"><script src="missing.js"></script>',
+            "wiki/src/snapshot.png": "not-a-text-source",
+        }) as root:
+            pages, _ = wc.collect_pages()
+            source_to_output = {page.source: page.output_name for page in pages if page.source}
+            errors, _ = wc.validate_html_sources(root, source_to_output)
+            self.assertTrue(any("non-diffable HTML asset" in error for error in errors))
+            self.assertTrue(any("broken HTML reference" in error for error in errors))
 
     def test_published_pages_use_introductory_prose_without_tldr_headings(self) -> None:
         published = wc.markdown_inputs()
@@ -82,6 +123,8 @@ class WikiCreatorTests(unittest.TestCase):
             report = wc.build_site(Path(temp), dry_run=True)
         self.assertTrue(report["ok"], report["errors"])
         self.assertEqual(report["excluded_inputs"], ["README.md", ".agents/skills/**/SKILL.md"])
+        self.assertEqual(report["generated_assets"], ["frog-execution-atlas.html"])
+        self.assertGreaterEqual(len(report["execution_atlas_sources"]), 60)
         for section in ("project", "src", "devops", "issues"):
             self.assertFalse(any(
                 f"wiki/{section}/README.md" in item for item in report["warnings"]
@@ -93,6 +136,7 @@ class WikiCreatorTests(unittest.TestCase):
             report = wc.build_site(output, dry_run=False)
             self.assertTrue(report["ok"], report["errors"])
             landing = (output / "index.html").read_text(encoding="utf-8")
+            atlas = (output / "frog-execution-atlas.html").read_text(encoding="utf-8")
             architecture = (output / "wiki-project-system-architecture.html").read_text(encoding="utf-8")
             rtl_has = (output / "wiki-src-rtl-has.html").read_text(encoding="utf-8")
             devops_bkm = (output / "wiki-devops-bkm-gh.html").read_text(encoding="utf-8")
@@ -116,6 +160,14 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn('href="wiki-project-readme.html">Project</a>', landing)
             self.assertIn('href="wiki-src-readme.html">Source</a>', landing)
             self.assertIn("<table>", landing)
+            self.assertIn('class="execution-atlas-frame"', landing)
+            self.assertIn('src="frog-execution-atlas.html"', landing)
+            self.assertNotIn("FROG_CODE_TEMPLATES", atlas)
+            self.assertIn('data-file="tools/build/memory_map.py"', atlas)
+            self.assertIn('data-file="src/rtl/rv_cpu/rv_uart_debug_ctrl.sv"', atlas)
+            self.assertIn('data-file="src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv"', atlas)
+            current_memory_map = (wc.REPO_ROOT / "tools/build/memory_map.py").read_text(encoding="utf-8")
+            self.assertIn(html.escape(current_memory_map, quote=False), atlas)
 
             for pilot in (architecture, rtl_has, devops_bkm):
                 self.assertIn('<div class="site-layout with-sidebar">', pilot)
