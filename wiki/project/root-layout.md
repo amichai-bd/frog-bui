@@ -65,6 +65,7 @@ families for synth, program, or stats.
 | --- | --- |
 | `wiki/cfg/` | Canonical configuration schema/workflow documentation. |
 | `wiki/project/` | PRD, project BKM, architecture, and root layout. |
+| `wiki/presentations/` | Diffable HTML/CSS presentations and their Wiki hub. |
 | `wiki/devops/` | GitHub, CI, builder, and runner specs. |
 | `wiki/issues/` | Issue outline, capabilities contract, and issue BKM. |
 | `wiki/src/rtl/` | RTL BKM, HAS, MAS methodology, MAS files, and module ledger. |

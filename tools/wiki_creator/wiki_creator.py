@@ -43,12 +43,13 @@ COMPATIBILITY_ROUTES = {"wiki-readme.html": "index.html"}
 APPROVED_ROOTS = {
     "Project": REPO_ROOT / "wiki" / "project",
     "Configuration": REPO_ROOT / "wiki" / "cfg",
+    "Presentations": REPO_ROOT / "wiki" / "presentations",
     "Source": REPO_ROOT / "wiki" / "src",
     "Tools": REPO_ROOT / "wiki" / "tools",
     "DevOps": REPO_ROOT / "wiki" / "devops",
     "Git Issues": REPO_ROOT / "wiki" / "issues",
 }
-TOP_NAV = ("F.R.O.G Overview", "Execution Atlas", "Project", "Source", "Tools", "Agents", "GitHub")
+TOP_NAV = ("F.R.O.G Overview", "Execution Atlas", "Presentations", "Project", "Source", "Tools", "Agents", "GitHub")
 REQUIRED_INPUTS = [REPO_ROOT / "wiki" / "README.md", REPO_ROOT / "AGENTS.md", *APPROVED_ROOTS.values()]
 ASSET_SUFFIXES = {".svg", ".png", ".jpg", ".jpeg", ".webp"}
 MARKDOWN_EXTENSIONS = ["extra", "sane_lists", "toc", "attr_list"]
@@ -56,6 +57,7 @@ LINK_PATTERN = re.compile(r"(?P<image>!)?\[(?P<label>[^]]*)\]\((?P<target>[^)]+)
 HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.+?)\s*$", re.MULTILINE)
 EXECUTION_ATLAS_TEMPLATE = TOOL_ROOT / "templates" / "frog-execution-atlas.html"
 EXECUTION_ATLAS_PAGE_OUTPUT = "execution-atlas.html"
+PRESENTATIONS_DIRECTIVE = "[[frog-presentations-poc]]"
 
 
 @dataclass
@@ -163,6 +165,7 @@ def markdown_inputs(repo_root: Optional[Path] = None) -> list[Path]:
     roots = {
         "Project": repo_root / "wiki" / "project",
         "Configuration": repo_root / "wiki" / "cfg",
+        "Presentations": repo_root / "wiki" / "presentations",
         "Source": repo_root / "wiki" / "src",
         "Tools": repo_root / "wiki" / "tools",
         "DevOps": repo_root / "wiki" / "devops",
@@ -216,7 +219,7 @@ def _presentation_label(value: str) -> str:
 
 
 def _introduction_for(group: str, directory: Path, is_root: bool) -> tuple[Optional[Path], Optional[str]]:
-    if group in {"Project", "DevOps", "Git Issues"}:
+    if group in {"Project", "Presentations", "DevOps", "Git Issues"}:
         candidate = directory / "README.md"
         return (candidate.resolve(), None) if candidate.is_file() else (None, None)
     if group == "Source" and is_root:
@@ -397,6 +400,29 @@ def render_markdown(page: Page, page_by_source: dict[Path, Page], assets: dict[P
     )
     body = re.sub(r"<li>\[ \]\s*", '<li class="task-list-item"><input type="checkbox" disabled> ', body)
     body = re.sub(r"<li>\[[xX]\]\s*", '<li class="task-list-item"><input type="checkbox" checked disabled> ', body)
+    if page.source == (REPO_ROOT / "wiki" / "presentations" / "README.md").resolve():
+        presentation_source = (REPO_ROOT / "wiki" / "presentations" / "frog-platform-poc.html").resolve()
+        presentation_output = page_by_source[presentation_source].output_name
+        body = body.replace(
+            f"<p>{PRESENTATIONS_DIRECTIVE}</p>",
+            '<section class="presentation-gallery" aria-label="F.R.O.G presentations">'
+            '<article class="presentation-feature">'
+            '<div class="presentation-copy">'
+            '<p class="presentation-label">Proof of concept</p>'
+            '<h2>F.R.O.G — From Source To FPGA</h2>'
+            '<p>A short, code-maintained introduction to the software, build, and RTL stack.</p>'
+            f'<a class="presentation-link" href="{presentation_output}">Open the full presentation</a>'
+            '</div>'
+            f'<iframe class="presentation-frame" src="{presentation_output}" '
+            'title="F.R.O.G from source to FPGA presentation"></iframe>'
+            '</article>'
+            '<article class="presentation-placeholder" aria-label="Future presentation placeholder">'
+            '<p class="presentation-label">Coming next</p>'
+            '<h2>FPGA Bring-up Deep Dive</h2>'
+            '<p>This reserved slot demonstrates how another maintained HTML deck will appear.</p>'
+            '</article>'
+            '</section>',
+        )
     return body
 
 
@@ -454,7 +480,7 @@ def _tree_html(node: TreeNode, active: Page, root: bool = False) -> str:
 
 
 def sidebar_html(page: Page, trees: dict[str, TreeNode]) -> str:
-    if page.section in {"F.R.O.G Overview", "Execution Atlas"}:
+    if page.section in {"F.R.O.G Overview", "Execution Atlas", "Presentations"}:
         return ""
     if page.section == "Agents":
         groups = []
@@ -496,7 +522,7 @@ def top_nav_html(page: Page, pages: list[Page], trees: dict[str, TreeNode]) -> s
 
 
 def breadcrumbs_html(page: Page, pages: list[Page], trees: dict[str, TreeNode]) -> str:
-    if page.section in {"F.R.O.G Overview", "Execution Atlas"}:
+    if page.section in {"F.R.O.G Overview", "Execution Atlas", "Presentations"}:
         return ""
     crumbs = [('<a href="index.html">F.R.O.G Overview</a>')]
     if page.section == "Agents":
@@ -535,7 +561,11 @@ def render_shell(page: Page, pages: list[Page], trees: dict[str, TreeNode], body
         sidebar=sidebar_block,
         layout_class=" with-sidebar" if sidebar else "",
         breadcrumbs=breadcrumbs_html(page, pages, trees),
-        article_class=" atlas-article" if page.section == "Execution Atlas" else "",
+        article_class=(
+            " atlas-article" if page.section == "Execution Atlas"
+            else " presentations-article" if page.section == "Presentations"
+            else ""
+        ),
         body=body,
     )
 

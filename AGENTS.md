@@ -52,6 +52,7 @@ Top-level source areas:
 `-- wiki/
     |-- cfg/
     |-- project/
+    |-- presentations/
     |-- devops/
     |-- issues/
     |-- src/
