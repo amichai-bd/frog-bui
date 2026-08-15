@@ -73,11 +73,12 @@ missing files, and missing anchors are validation errors.
 The navbar is exactly:
 
 1. F.R.O.G Overview
-2. Project
-3. Source
-4. Tools
-5. Agents
-6. GitHub (`https://github.com/amichai-bd/frog-bui`)
+2. Execution Atlas
+3. Project
+4. Source
+5. Tools
+6. Agents
+7. GitHub (`https://github.com/amichai-bd/frog-bui`)
 
 F.R.O.G Overview is visually emphasized. The current section and page are
 marked active. GitHub has no internal page or sidebar.
@@ -137,7 +138,7 @@ Referenced SVG, PNG, JPG/JPEG, and WebP assets from Markdown are copied to
 warns; missing or unsupported images fail. An image title is converted to a
 `figure` caption.
 
-The exact standalone directive `[[frog-execution-atlas]]` is generator-owned and renders as a responsive iframe plus a full-page link to `frog-execution-atlas.html`. `tools/wiki_creator/templates/frog-execution-atlas.html` is permanent presentation source. Every clickable file block declares a repository-relative `data-file`; dry-run and full generation reject missing, unsafe, or duplicate-node declarations and inject HTML-escaped complete file contents from the current checkout. The generated atlas and its code snapshots are disposable output, not checked-in mirrors.
+The generator creates `execution-atlas.html` as a dedicated top-level Wiki tab and wrapper around `frog-execution-atlas.html`; the Overview contains no atlas iframe. The wrapper offers normal embedded viewing plus an in-page expanded mode implemented with a fixed CSS overlay, scroll locking, an Exit button, Escape handling, and focus restoration. It does not call the browser Fullscreen API. `tools/wiki_creator/templates/frog-execution-atlas.html` is permanent presentation source. Every clickable file block declares a repository-relative `data-file`; dry-run and full generation reject missing, unsafe, or duplicate-node declarations and inject HTML-escaped complete file contents from the current checkout. The generated atlas and its code snapshots are disposable output, not checked-in mirrors.
 
 Atlas presentation source is restricted to diffable text formats: Markdown, HTML, CSS, JavaScript, and XML-based SVG. SVG may be inline or repository-owned; raster references such as PNG, JPEG, WebP, GIF, BMP, and TIFF are rejected while rendering the atlas. This atlas-specific rule does not remove the general wiki renderer's existing support for raster images in unrelated Markdown pages.
 
@@ -194,7 +195,7 @@ python tools/build/frog_builder.py -wiki_generation -dry_run -json
 python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site
 ```
 
-Dry-run reports `execution_atlas_sources` and the generated asset name without writing output. Full generation writes the atlas beside `index.html`, so normal generated-reference validation covers both the Overview iframe and its full-page link.
+Dry-run reports `execution_atlas_sources` and the generated asset name without writing output. Full generation writes the standalone atlas and its dedicated `execution-atlas.html` wrapper beside `index.html`, so generated-reference validation covers the wrapper iframe and the top-level tab.
 
 Pull-request CI runs all four stages on `ubuntu-latest`. Pages installs the same
 pinned dependency, invokes the same full-generation command, uploads

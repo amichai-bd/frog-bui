@@ -69,25 +69,19 @@ figcaption { color: var(--muted); font-size: .9rem; text-align: center; }
 }
 @media print { .site-header, #sidebar, .sidebar-toggle, .breadcrumbs { display: none !important; } .site-layout { display: block; } .article-shell { max-width: none; padding: 0; } a { color: inherit; text-decoration: underline; } }
 
-.execution-atlas-embed {
-  margin-block: 1.5rem;
-}
-
-.execution-atlas-frame {
-  display: block;
-  width: 100%;
-  min-height: 52rem;
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  background: var(--surface);
-}
-
-.execution-atlas-embed > p {
-  margin-block: 0.5rem 0;
-}
+.article.atlas-article { max-width: none; }
+.atlas-page-heading { margin: 0 auto var(--space-6); max-width: 75rem; }
+.atlas-page-heading p { max-width: 75ch; }
+.atlas-view-button { border: 1px solid var(--border); border-radius: var(--radius); background: var(--accent); color: var(--surface); padding: var(--space-2) var(--space-4); cursor: pointer; font: inherit; font-weight: 700; }
+.atlas-viewer { width: 100%; min-height: 42rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--surface); overflow: hidden; }
+.atlas-expanded-bar { display: none; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); background: var(--surface-alt); }
+.execution-atlas-frame { display: block; width: 100%; min-height: 52rem; border: 0; background: var(--surface); }
+.atlas-viewer.is-expanded { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 100vh; border: 0; border-radius: 0; }
+.atlas-viewer.is-expanded .atlas-expanded-bar { display: flex; }
+.atlas-viewer.is-expanded .execution-atlas-frame { min-height: 0; height: 100%; }
+body.atlas-view-open { overflow: hidden; }
 
 @media (max-width: 48rem) {
-  .execution-atlas-frame {
-    min-height: 44rem;
-  }
+  .execution-atlas-frame { min-height: 44rem; }
+  .atlas-viewer { min-height: 36rem; }
 }

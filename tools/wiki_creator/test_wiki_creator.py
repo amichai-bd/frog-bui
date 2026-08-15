@@ -137,6 +137,7 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertTrue(report["ok"], report["errors"])
             landing = (output / "index.html").read_text(encoding="utf-8")
             atlas = (output / "frog-execution-atlas.html").read_text(encoding="utf-8")
+            atlas_page = (output / "execution-atlas.html").read_text(encoding="utf-8")
             architecture = (output / "wiki-project-system-architecture.html").read_text(encoding="utf-8")
             rtl_has = (output / "wiki-src-rtl-has.html").read_text(encoding="utf-8")
             devops_bkm = (output / "wiki-devops-bkm-gh.html").read_text(encoding="utf-8")
@@ -147,7 +148,7 @@ class WikiCreatorTests(unittest.TestCase):
             devops_intro = (output / "wiki-devops-readme.html").read_text(encoding="utf-8")
             issues_intro = (output / "wiki-issues-readme.html").read_text(encoding="utf-8")
             redirect = (output / "wiki-readme.html").read_text(encoding="utf-8")
-            expected = ["F.R.O.G Overview", "Project", "Source", "Tools", "Agents", "GitHub"]
+            expected = ["F.R.O.G Overview", "Execution Atlas", "Project", "Source", "Tools", "Agents", "GitHub"]
             positions = [landing.index(f">{label}<") for label in expected]
             self.assertEqual(positions, sorted(positions))
             self.assertNotIn('id="sidebar"', landing)
@@ -160,8 +161,13 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn('href="wiki-project-readme.html">Project</a>', landing)
             self.assertIn('href="wiki-src-readme.html">Source</a>', landing)
             self.assertIn("<table>", landing)
-            self.assertIn('class="execution-atlas-frame"', landing)
-            self.assertIn('src="frog-execution-atlas.html"', landing)
+            self.assertNotIn('class="execution-atlas-frame"', landing)
+            self.assertNotIn('src="frog-execution-atlas.html"', landing)
+            self.assertIn('href="execution-atlas.html">Execution Atlas</a>', landing)
+            self.assertIn('id="atlas-expand"', atlas_page)
+            self.assertIn('id="atlas-viewer"', atlas_page)
+            self.assertIn('id="atlas-exit"', atlas_page)
+            self.assertIn('src="frog-execution-atlas.html"', atlas_page)
             self.assertNotIn("FROG_CODE_TEMPLATES", atlas)
             self.assertIn('data-file="tools/build/memory_map.py"', atlas)
             self.assertIn('data-file="src/rtl/rv_cpu/rv_uart_debug_ctrl.sv"', atlas)
@@ -189,6 +195,10 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn("@media (max-width: 48rem)", generated_css)
             self.assertIn("#sidebar.open { display: block; }", generated_css)
             self.assertIn('sidebarButton.setAttribute("aria-expanded", String(open))', generated_js)
+            self.assertIn('atlasViewer.classList.toggle("is-expanded", expanded)', generated_js)
+            self.assertIn('event.key === "Escape"', generated_js)
+            self.assertNotIn("requestFullscreen", generated_js)
+            self.assertNotIn("exitFullscreen", generated_js)
             self.assertIn("<strong>", agents)
             self.assertIn("DevOps", agents)
             self.assertIn("Git Issues", agents)
@@ -206,7 +216,7 @@ class WikiCreatorTests(unittest.TestCase):
                 article = rendered.split('<article class="article">', 1)[1].split("</article>", 1)[0]
                 self.assertIn(f">{heading}</h1>", article)
                 self.assertNotIn(">README.md<", rendered)
-            page_sources = {page["source"] for page in report["pages"]}
+            page_sources = {page["source"] for page in report["pages"] if page["source"]}
             expected_sources = {
                 path.relative_to(wc.REPO_ROOT).as_posix()
                 for path in wc.markdown_inputs()
