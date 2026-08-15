@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the F.R.O.G static documentation site from approved Markdown."""
+"""Generate the F.R.O.G static documentation site from approved Markdown and HTML."""
 
 from __future__ import annotations
 
@@ -24,6 +24,15 @@ except ImportError as exc:  # pragma: no cover - exercised by the CLI environmen
         "run 'python -m pip install -r tools/wiki_creator/requirements.txt'"
     ) from exc
 
+try:
+    from .execution_atlas import OUTPUT_NAME as EXECUTION_ATLAS_OUTPUT
+    from .execution_atlas import render_execution_atlas
+    from .html_source import inspect_html, render_html_source, validate_html_sources
+except ImportError:  # pragma: no cover - direct-script execution
+    from execution_atlas import OUTPUT_NAME as EXECUTION_ATLAS_OUTPUT
+    from execution_atlas import render_execution_atlas
+    from html_source import inspect_html, render_html_source, validate_html_sources
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOL_ROOT = Path(__file__).resolve().parent
 DEFAULT_OUTPUT = REPO_ROOT / "workdir" / "wiki_site"
@@ -45,6 +54,8 @@ ASSET_SUFFIXES = {".svg", ".png", ".jpg", ".jpeg", ".webp"}
 MARKDOWN_EXTENSIONS = ["extra", "sane_lists", "toc", "attr_list"]
 LINK_PATTERN = re.compile(r"(?P<image>!)?\[(?P<label>[^]]*)\]\((?P<target>[^)]+)\)")
 HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.+?)\s*$", re.MULTILINE)
+EXECUTION_ATLAS_DIRECTIVE = "[[frog-execution-atlas]]"
+EXECUTION_ATLAS_TEMPLATE = TOOL_ROOT / "templates" / "frog-execution-atlas.html"
 
 
 @dataclass
@@ -106,6 +117,13 @@ def _readable_filename(path: Path) -> str:
 
 
 def _title_and_warning(path: Path) -> tuple[str, Optional[str]]:
+    if path.suffix.lower() == ".html":
+        document, _ = inspect_html(path)
+        title = document.title or document.h1
+        if title:
+            return title, None
+        derived = _readable_filename(path)
+        return derived, f"{_rel(path)} has no HTML title or H1; using derived title '{derived}'"
     match = re.search(r"^#\s+(.+?)\s*$", _read(path), re.MULTILINE)
     if match:
         return re.sub(r"\s+#+$", "", match.group(1)).strip(), None
@@ -114,6 +132,9 @@ def _title_and_warning(path: Path) -> tuple[str, Optional[str]]:
 
 
 def _anchors(path: Path) -> frozenset[str]:
+    if path.suffix.lower() == ".html":
+        document, _ = inspect_html(path)
+        return document.anchors
     return frozenset(filter(None, (_slug(match.group(2)) for match in HEADING_PATTERN.finditer(_read(path)))))
 
 
@@ -134,7 +155,7 @@ def _section_for(path: Path) -> tuple[str, Optional[str], tuple[str, ...]]:
         else:
             section = group
         return section, group, parts
-    raise ValueError(f"unsupported public Markdown input: {_rel(path)}")
+    raise ValueError(f"unsupported public documentation input: {_rel(path)}")
 
 
 def markdown_inputs(repo_root: Optional[Path] = None) -> list[Path]:
@@ -149,7 +170,7 @@ def markdown_inputs(repo_root: Optional[Path] = None) -> list[Path]:
     }
     paths = [repo_root / "wiki" / "README.md", repo_root / "AGENTS.md"]
     for root in roots.values():
-        paths.extend(sorted(root.rglob("*.md"), key=lambda item: item.as_posix().lower()))
+        paths.extend(sorted((*root.rglob("*.md"), *root.rglob("*.html")), key=lambda item: item.as_posix().lower()))
     return [path.resolve() for path in paths]
 
 
@@ -162,7 +183,7 @@ def collect_pages() -> tuple[list[Page], list[str]]:
         if warning:
             warnings.append(warning)
         page_id = _page_id(path)
-        output_name = "index.html" if page_id == "index" else f"{page_id}.html"
+        output_name = _rel(path) if path.suffix.lower() == ".html" else ("index.html" if page_id == "index" else f"{page_id}.html")
         if output_name.lower() in outputs:
             raise ValueError(f"duplicate generated output '{output_name}' for {_rel(outputs[output_name.lower()])} and {_rel(path)}")
         outputs[output_name.lower()] = path
@@ -275,7 +296,7 @@ def _assign_nested_introductions(node: TreeNode, directory: Path, group: str, by
 def references(pages: Iterable[Page]) -> list[Reference]:
     found: list[Reference] = []
     for page in pages:
-        if not page.source:
+        if not page.source or page.source.suffix.lower() != ".md":
             continue
         fenced = False
         for number, line in enumerate(_read(page.source).splitlines(), 1):
@@ -376,7 +397,23 @@ def render_markdown(page: Page, page_by_source: dict[Path, Page], assets: dict[P
     )
     body = re.sub(r"<li>\[ \]\s*", '<li class="task-list-item"><input type="checkbox" disabled> ', body)
     body = re.sub(r"<li>\[[xX]\]\s*", '<li class="task-list-item"><input type="checkbox" checked disabled> ', body)
+    body = body.replace(
+        f"<p>{EXECUTION_ATLAS_DIRECTIVE}</p>",
+        '<section class="execution-atlas-embed" aria-label="Interactive source-to-FPGA execution atlas">'
+        f'<iframe class="execution-atlas-frame" src="{EXECUTION_ATLAS_OUTPUT}" '
+        'title="Interactive FROG source-to-FPGA execution atlas" loading="lazy"></iframe>'
+        f'<p><a href="{EXECUTION_ATLAS_OUTPUT}">Open the execution atlas in a full page</a></p>'
+        '</section>',
+    )
     return body
+
+
+def render_page(page: Page, pages: list[Page], trees: dict[str, TreeNode], assets: dict[Path, str]) -> str:
+    page_by_source = {item.source: item for item in pages if item.source}
+    if page.source and page.source.suffix.lower() == ".html":
+        source_to_output = {source: item.output_name for source, item in page_by_source.items()}
+        return render_html_source(page.source, page.output_name, source_to_output)
+    return render_shell(page, pages, trees, render_markdown(page, page_by_source, assets))
 
 
 def _contains(node: TreeNode, page: Page) -> bool:
@@ -489,7 +526,12 @@ def validate_inputs() -> list[str]:
     for path in REQUIRED_INPUTS:
         if not path.exists():
             errors.append(f"missing required input: {_rel(path)}")
-    for path in (TOOL_ROOT / "templates" / "page.html", TOOL_ROOT / "assets" / "style.css", TOOL_ROOT / "assets" / "site.js"):
+    for path in (
+        TOOL_ROOT / "templates" / "page.html",
+        EXECUTION_ATLAS_TEMPLATE,
+        TOOL_ROOT / "assets" / "style.css",
+        TOOL_ROOT / "assets" / "site.js",
+    ):
         if not path.is_file():
             errors.append(f"missing required generator asset: {_rel(path)}")
     return errors
@@ -547,7 +589,7 @@ class _GeneratedReferenceParser(HTMLParser):
         self.targets: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, Optional[str]]]) -> None:
-        attribute = "href" if tag == "a" else "src" if tag in {"img", "script"} else None
+        attribute = "href" if tag in {"a", "link"} else "src" if tag in {"img", "script", "iframe"} else None
         if attribute:
             value = dict(attrs).get(attribute)
             if value:
@@ -557,15 +599,15 @@ class _GeneratedReferenceParser(HTMLParser):
 def validate_generated_site(output: Path) -> list[str]:
     """Verify every local navigation/asset reference resolves in the artifact."""
     errors: list[str] = []
-    for page in sorted(output.glob("*.html")):
+    for page in sorted(output.rglob("*.html")):
         parser = _GeneratedReferenceParser()
         parser.feed(page.read_text(encoding="utf-8"))
         for target in parser.targets:
             if _external(target) or target.startswith("#"):
                 continue
             path_part = unquote(target.partition("#")[0])
-            if path_part and not (output / path_part).is_file():
-                errors.append(f"generated reference in {page.name} points to missing '{path_part}'")
+            if path_part and not (page.parent / path_part).resolve().is_file():
+                errors.append(f"generated reference in {page.relative_to(output).as_posix()} points to missing '{path_part}'")
     return errors
 
 
@@ -575,8 +617,13 @@ def build_site(output: Path, dry_run: bool) -> dict:
     pages: list[Page] = []
     trees: dict[str, TreeNode] = {}
     assets: dict[Path, str] = {}
+    execution_atlas_html = ""
+    execution_atlas_sources: list[str] = []
     if not errors:
         try:
+            execution_atlas_html, execution_atlas_sources = render_execution_atlas(
+                REPO_ROOT, EXECUTION_ATLAS_TEMPLATE
+            )
             pages, title_warnings = collect_pages()
             warnings.extend(title_warnings)
             trees, virtual, tree_warnings, tree_errors = build_trees(pages)
@@ -586,10 +633,13 @@ def build_site(output: Path, dry_run: bool) -> dict:
             ref_errors, ref_warnings, assets = validate_references([page for page in pages if page.source])
             errors.extend(ref_errors)
             warnings.extend(ref_warnings)
+            source_to_output = {page.source: page.output_name for page in pages if page.source}
+            html_errors, html_assets = validate_html_sources(REPO_ROOT, source_to_output)
+            errors.extend(html_errors)
+            assets.update(html_assets)
             if not errors:
-                page_by_source = {page.source: page for page in pages if page.source}
                 for page in pages:
-                    render_markdown(page, page_by_source, assets)
+                    render_page(page, pages, trees, assets)
                     top_nav_html(page, pages, trees)
         except (KeyError, ValueError, OSError) as exc:
             errors.append(str(exc))
@@ -601,6 +651,8 @@ def build_site(output: Path, dry_run: bool) -> dict:
         "page_url": GITHUB_PAGES_URL,
         "pages": [{"source": _rel(page.source) if page.source else None, "output": page.output_name, "title": page.title, "section": page.section} for page in pages],
         "assets": sorted(assets.values()),
+        "generated_assets": [EXECUTION_ATLAS_OUTPUT] if execution_atlas_html else [],
+        "execution_atlas_sources": execution_atlas_sources,
         "compatibility_routes": [
             {"output": output_name, "target": target}
             for output_name, target in COMPATIBILITY_ROUTES.items()
@@ -614,15 +666,15 @@ def build_site(output: Path, dry_run: bool) -> dict:
     _assert_output_location(output)
     _replace_output(output)
     _copy_assets(output, assets)
-    page_by_source = {page.source: page for page in pages if page.source}
     for page in pages:
-        body = render_markdown(page, page_by_source, assets)
         destination = output / page.output_name
         if destination.exists():
             raise ValueError(f"duplicate generated output path: {page.output_name}")
-        destination.write_text(render_shell(page, pages, trees, body), encoding="utf-8")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(render_page(page, pages, trees, assets), encoding="utf-8")
     for output_name, target in COMPATIBILITY_ROUTES.items():
         (output / output_name).write_text(compatibility_redirect_html(target), encoding="utf-8")
+    (output / EXECUTION_ATLAS_OUTPUT).write_text(execution_atlas_html, encoding="utf-8")
     (output / ".nojekyll").write_text("", encoding="utf-8")
     generated_errors = validate_generated_site(output)
     if generated_errors:
@@ -632,7 +684,7 @@ def build_site(output: Path, dry_run: bool) -> dict:
 
 
 def render_report(report: dict) -> str:
-    lines = ["FROG wiki generation", f"output: {report['output']}", f"page_url: {report['page_url']}", f"pages: {len(report['pages'])}", f"assets: {len(report['assets'])}"]
+    lines = ["FROG wiki generation", f"output: {report['output']}", f"page_url: {report['page_url']}", f"pages: {len(report['pages'])}", f"assets: {len(report['assets'])}", f"generated assets: {len(report['generated_assets'])}"]
     if report["dry_run"]:
         lines.append("dry-run: no files written")
     lines.extend(f"WARNING: {warning}" for warning in report["warnings"])
@@ -642,7 +694,7 @@ def render_report(report: dict) -> str:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="wiki_generation", description="Generate the F.R.O.G static site from approved Markdown sources.")
+    parser = argparse.ArgumentParser(prog="wiki_generation", description="Generate the F.R.O.G static site from approved Markdown and HTML sources.")
     parser.add_argument("-output", "--output", default=str(DEFAULT_OUTPUT), help="Output directory under workdir/ (default: workdir/wiki_site).")
     parser.add_argument("-json", "--json", action="store_true", dest="as_json", help="Emit machine-readable JSON.")
     parser.add_argument("-dry_run", "--dry-run", action="store_true", dest="dry_run", help="Validate and report without writing output.")
@@ -655,7 +707,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         _assert_output_location(Path(args.output))
         report = build_site(Path(args.output), args.dry_run)
     except Exception as exc:  # pragma: no cover - final CLI guard
-        report = {"ok": False, "input_roots": [], "excluded_inputs": [], "output": args.output, "page_url": GITHUB_PAGES_URL, "pages": [], "assets": [], "compatibility_routes": [], "warnings": [], "errors": [str(exc)], "dry_run": args.dry_run}
+        report = {"ok": False, "input_roots": [], "excluded_inputs": [], "output": args.output, "page_url": GITHUB_PAGES_URL, "pages": [], "assets": [], "generated_assets": [], "execution_atlas_sources": [], "compatibility_routes": [], "warnings": [], "errors": [str(exc)], "dry_run": args.dry_run}
     print(json.dumps(report, indent=2) if args.as_json else render_report(report))
     return 0 if report["ok"] else 1
 

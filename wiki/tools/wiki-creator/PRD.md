@@ -23,13 +23,14 @@ roots.
   responsive light or dark interface.
 - Receive actionable validation errors before a broken site is published.
 - Keep generated HTML, CSS, JavaScript, and copied assets as disposable output.
+- Explore a maintained interactive source-to-FPGA atlas whose clickable code always matches the repository revision used for Wiki generation.
 
 ## Public Content Model
 
-The public inputs are `wiki/README.md`, `AGENTS.md`, and recursive Markdown under
+The public inputs are `wiki/README.md`, `AGENTS.md`, and recursive Markdown or standalone HTML under
 `wiki/project/`, `wiki/cfg/`, `wiki/src/`, `wiki/tools/`, `wiki/devops/`, and `wiki/issues/`.
 Root `README.md` and `.agents/skills/**/SKILL.md` are deliberately excluded.
-New Markdown under an approved tree is discovered automatically and inherits its
+New Markdown or HTML under an approved tree is discovered automatically and inherits its
 section; discovery never creates a top-navbar entry.
 
 ## Navigation Experience
@@ -69,7 +70,9 @@ without requiring presentation-only file or directory renames.
 
 ## Rendering And Assets
 
-The renderer supports headings, emphasis, inline and fenced code, language
+Checked-in `.html` files beneath approved Wiki roots are trusted, diffable standalone pages. They are discovered automatically, retain their scripts and styles, appear in the relevant navigation tree, and publish at their repository-relative path. Their local page links are rewritten deterministically; referenced local assets must be diffable text such as CSS, JavaScript, JSON, XML, or SVG.
+
+The Markdown renderer supports headings, emphasis, inline and fenced code, language
 classes, lists, links, images, tables, blockquotes, horizontal rules, and common
 extended Markdown. Repository-owned SVG, PNG, JPEG, and WebP images referenced by
 public Markdown are validated and copied; unrelated files are not copied. An
@@ -88,6 +91,10 @@ factual diagrams through a pinned static-site integration.
 - Missing introductions and H1 headings warn; broken internal links, missing
   images/assets, ambiguous introductions, duplicate outputs, conversion failure,
   missing generator resources, and unsafe output locations fail.
+
+The Overview embeds a generator-owned execution-atlas directive. Its version-controlled HTML template owns layout, stage narratives, selected file paths, and hover summaries; generation validates those paths and injects the complete current file contents into the disposable atlas output. Updating the selected file list remains an intentional template change, while ordinary source edits require no atlas snapshot update.
+
+The execution atlas must remain reviewable as text. Its permanent sources are Markdown, HTML, CSS, JavaScript, and, when a drawn image is useful, XML-based SVG. Static PNG, JPEG, WebP, or other raster snapshots are not atlas source and must not be required to understand, review, or maintain it.
 
 Full content rewriting, search, previous/next navigation, mandatory front matter,
 and final visual acceptance remain outside this infrastructure issue.

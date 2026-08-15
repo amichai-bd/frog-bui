@@ -1,0 +1,2289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; style-src 'unsafe-inline' blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; img-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; font-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; media-src blob: data: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://esm.sh https://fonts.bunny.net https://fonts.googleapis.com https://fonts.gstatic.com https://unpkg.com; worker-src blob:; connect-src blob: data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>FROG Source-to-FPGA Execution Atlas</title>
+<style>:root {
+  color-scheme: light dark;
+  background-color: var(
+    --background,
+    var(--color-background-primary, light-dark(rgb(255 255 255), rgb(24 24 24)))
+  ) !important;
+
+  /* Agent-facing contract; keep in sync with SKILL.md. */
+  --background: var(
+    --color-background-primary,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --card: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  --card-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --popover: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255), rgb(45 45 45))
+  );
+  --popover-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --primary: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --primary-foreground: var(
+    --color-text-inverse,
+    light-dark(rgb(255 255 255), rgb(13 13 13))
+  );
+  --secondary: var(
+    --color-background-secondary,
+    light-dark(rgb(255 255 255 / 96%), rgb(54 54 54 / 96%))
+  );
+  --secondary-foreground: var(
+    --color-text-primary,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --muted: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --muted-foreground: var(
+    --color-text-secondary,
+    light-dark(rgb(26 28 31 / 49.4%), rgb(255 255 255 / 49.8%))
+  );
+  --accent: var(
+    --color-background-info,
+    light-dark(rgb(229 242 255), rgb(13 39 63))
+  );
+  --accent-foreground: var(
+    --color-text-info,
+    light-dark(rgb(51 156 255), rgb(131 195 255))
+  );
+  --destructive: var(
+    --color-text-warning,
+    light-dark(rgb(226 85 7), rgb(255 133 73))
+  );
+  --border: var(
+    --color-border-secondary,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+  --input: var(
+    --color-border-primary,
+    light-dark(
+      rgb(26 28 31 / 11.8%),
+      color-mix(in oklab, rgb(0 0 0) 10%, transparent)
+    )
+  );
+  --ring: var(
+    --color-ring-primary,
+    light-dark(rgb(51 156 255), rgb(131 195 255 / 76%))
+  );
+  --font-size-base: var(--font-text-md-size, 14px);
+  --blue: light-dark(rgb(51 156 255), rgb(51 156 255));
+  --orange: light-dark(rgb(226 85 7), rgb(251 106 34));
+  --green: light-dark(rgb(0 162 64), rgb(64 201 119));
+  --red: light-dark(rgb(224 46 42), rgb(255 103 100));
+  --purple: light-dark(rgb(146 79 247), rgb(173 123 249));
+  --yellow: light-dark(rgb(255 195 0), rgb(255 210 64));
+  --viz-series-1: var(--primary);
+  --viz-series-2: light-dark(rgb(243 136 59), rgb(245 154 86));
+  --viz-series-3: light-dark(rgb(93 201 119), rgb(116 213 139));
+  --viz-series-4: light-dark(rgb(235 119 177), rgb(240 143 192));
+  --viz-series-5: light-dark(rgb(155 121 236), rgb(170 145 239));
+  --viz-series-6: light-dark(rgb(58 185 177), rgb(90 203 194));
+
+  /* Internal implementation variables; not part of the agent contract. */
+  --font-sans: -apple-system, system-ui, "Segoe UI", sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono",
+    monospace;
+  --font-size-normal: max(11px, var(--font-size-base));
+  --font-size-tooltip: calc(var(--font-size-base) - 1px);
+  --font-size-small: max(11px, calc(var(--font-size-base) - 2px));
+  --font-size-h1: calc(var(--font-size-normal) * 1.7142857143);
+  --font-size-h2: calc(var(--font-size-normal) * 1.4285714286);
+  --font-size-h3: calc(var(--font-size-normal) * 1.2857142857);
+  --font-weight-normal: 430;
+  --font-weight-medium: 500;
+  --line-height-normal: calc(var(--font-size-normal) * 1.5);
+  --line-height-tooltip: calc(var(--font-size-tooltip) * 1.4285714286);
+  --line-height-small: calc(var(--font-size-small) + 4px);
+  --radius: var(--border-radius-lg, 12.5px);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-2xl: calc(var(--radius) * 1.6);
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px -1px rgb(0 0 0 / 8%);
+  --checkmark-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M12.8961 3.64101C13.1297 3.41418 13.4984 3.37523 13.7779 3.56581C14.0571 3.75635 14.1554 4.11331 14.0299 4.41347L13.9615 4.53847L7.71151 13.7045C7.59411 13.8767 7.4063 13.9877 7.19881 14.0072C6.99136 14.0267 6.78564 13.9533 6.63826 13.806L2.88826 10.056L2.79842 9.9457C2.6192 9.67407 2.64927 9.30496 2.88826 9.06581C3.12738 8.82669 3.49647 8.79676 3.76815 8.97597L3.8785 9.06581L7.03084 12.2182L12.8053 3.74941L12.8961 3.64101Z'/%3E%3C/svg%3E");
+
+  /* Legacy aliases; not part of the current agent contract. */
+  --viz-bg: transparent;
+  --viz-panel: var(--card);
+  --viz-border: var(--border);
+  --viz-text: var(--foreground);
+  --viz-muted: var(--muted-foreground);
+  --viz-accent: var(--primary);
+  --viz-accent-text: var(--primary-foreground);
+  --viz-accent-bg: var(--accent);
+  --viz-font-size: var(--font-size-base);
+  --viz-warning: var(--destructive);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html > body {
+  /* Preserve MCP aliases for older inline renderers without creating :root cycles. */
+  --color-background-primary: var(
+    --background,
+    light-dark(rgb(255 255 255), rgb(24 24 24))
+  );
+  --color-text-primary: var(
+    --foreground,
+    light-dark(rgb(26 28 31), rgb(255 255 255))
+  );
+  --color-border-secondary: var(
+    --border,
+    light-dark(rgb(26 28 31 / 8%), rgb(255 255 255 / 8.2%))
+  );
+
+  margin: 0;
+  padding: 5px;
+  color: var(--foreground);
+  background: transparent !important;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-normal);
+  font-weight: var(--font-weight-normal);
+  line-height: var(--line-height-normal);
+}
+
+a {
+  color: color-mix(in srgb, var(--viz-accent) 80%, var(--viz-text) 20%);
+  cursor: pointer;
+  font-weight: var(--font-weight-medium, 500);
+  text-decoration: none;
+  text-underline-offset: 2px;
+}
+
+a:is(:hover, :focus-visible) {
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 0.5px;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin-block: 0;
+}
+
+h1 {
+  font-size: var(--font-size-h1);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+h3,
+h4,
+h5,
+h6 {
+  font-size: var(--font-size-h3);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.3;
+}
+
+b,
+strong,
+th {
+  font-weight: var(--font-weight-medium);
+}
+
+code:not(pre code) {
+  display: inline;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  corner-shape: superellipse(1.5);
+  background: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  word-break: break-word;
+}
+
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+}
+
+.table :is(th, td) {
+  padding-block: 10px;
+  padding-inline: 0 24px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.table-responsive > .table :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+.table :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.table :is(caption, thead th) {
+  font-weight: 600;
+}
+
+.table thead th {
+  padding-block: 8px;
+  border-bottom-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+.table tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+.table.table-sm :is(th, td) {
+  padding-block: 6px;
+}
+
+.table.table-sm :is(th, td):not(:last-child) {
+  padding-inline-end: 16px;
+}
+
+.table :is(.text-end, [align="right"]) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is(.text-center, [align="center"]) {
+  text-align: center;
+}
+
+.table .text-nowrap {
+  white-space: nowrap;
+}
+
+#widget {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  background: transparent !important;
+}
+
+.card {
+  min-width: 0;
+  padding: 12px;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  border-radius: var(--radius-2xl);
+  corner-shape: superellipse(1.5);
+  color: var(--card-foreground);
+  background: var(--card);
+}
+
+#widget > :not(.card, .progress) {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 50;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(
+    20rem,
+    var(--tooltip-available-width, calc(100vw - 10px)),
+    calc(100vw - 10px)
+  );
+  max-height: min(
+    var(--tooltip-available-height, calc(100vh - 10px)),
+    calc(100vh - 10px)
+  );
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--popover-foreground);
+  background: var(--popover);
+  box-shadow: none;
+  font-size: var(--font-size-tooltip);
+  line-height: var(--line-height-tooltip);
+  overflow-wrap: break-word;
+  white-space: normal;
+  pointer-events: none;
+  user-select: none;
+}
+
+.viz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(180px, 24%), 1fr));
+  gap: 10px;
+}
+
+.viz-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.viz-stat-value {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.25;
+}
+
+.viz-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.progress {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+}
+
+.progress-bar {
+  height: 100%;
+  flex-shrink: 0;
+  border: 0;
+  background: var(--viz-series-1);
+}
+
+.viz-badge {
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  color: var(--accent-foreground);
+  background: var(--accent);
+  font-weight: var(--font-weight-medium);
+}
+
+small,
+.text-small,
+.viz-badge {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+}
+
+.text-muted {
+  color: var(--muted-foreground);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.viz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.viz-controls > .form-label {
+  display: grid;
+  min-width: min(100%, 260px);
+  flex: 1 1 280px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-bottom: 0;
+}
+
+.viz-controls > .form-label > :is(.form-control, .form-range, .form-select) {
+  grid-column: 1 / -1;
+}
+
+.btn,
+.form-check-input,
+.form-control,
+.form-range,
+.form-select {
+  font: inherit;
+}
+
+.btn {
+  appearance: button;
+  display: inline-flex;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0 8px;
+  -webkit-app-region: no-drag;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: var(--cursor-interaction, pointer);
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.btn:is(.btn-block, .viz-tile) {
+  inline-size: 100%;
+}
+
+.btn.viz-tile {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+a.btn {
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.btn-primary {
+  border-color: transparent;
+  color: var(--primary-foreground);
+  background: var(--foreground);
+  background-clip: padding-box;
+}
+
+.btn-primary .text-muted {
+  color: color-mix(in srgb, var(--primary-foreground) 50%, transparent);
+}
+
+.btn-primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--foreground) 80%, transparent);
+  background-clip: padding-box;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  color: var(--muted-foreground);
+  background: transparent;
+}
+
+.btn-ghost:not(:disabled):hover {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+[data-lucide] {
+  stroke-width: 1.6;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--foreground);
+}
+
+.form-control {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--foreground);
+  background: var(--secondary);
+}
+
+.form-control::placeholder {
+  color: var(--muted-foreground);
+}
+
+.form-control[type="file"] {
+  padding: 0;
+  overflow: hidden;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control[type="file"]::file-selector-button {
+  min-height: 26px;
+  margin-right: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-right: 1px solid var(--input);
+  color: var(--secondary-foreground);
+  background: var(--secondary);
+  cursor: inherit;
+  font: inherit;
+}
+
+.form-control[type="file"]:not(:disabled):hover::file-selector-button {
+  background: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-control-color[type="color"] {
+  width: 40px;
+  height: 28px;
+  padding: 3px;
+  cursor: var(--cursor-interaction, pointer);
+}
+
+.form-control-color[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.form-control-color[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: calc(var(--radius-lg) - 4px);
+  corner-shape: superellipse(1.5);
+}
+
+textarea.form-control {
+  height: auto;
+  min-height: 72px;
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+.form-control:focus-visible {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-control:disabled,
+.form-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.form-select {
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 32px 0 8px;
+  outline: none;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  corner-shape: superellipse(1.5);
+  color: var(--foreground);
+  background-color: var(--secondary);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted-foreground) 50%),
+    linear-gradient(135deg, var(--muted-foreground) 50%, transparent 50%);
+  background-position:
+    calc(100% - 14px) 50%,
+    calc(100% - 10px) 50%;
+  background-repeat: no-repeat;
+  background-size: 4px 4px;
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-select:not(:disabled):hover {
+  background-color: color-mix(in srgb, var(--foreground) 6%, var(--secondary));
+}
+
+.form-select:focus-visible {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-check {
+  display: flex;
+  min-height: 20px;
+  align-items: center;
+  gap: 6px;
+}
+
+.form-check-input {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  margin: 0;
+  border: 1px solid var(--input);
+  color: var(--primary-foreground);
+  background-color: transparent;
+  cursor: var(--cursor-interaction, default);
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+
+.form-check:not(.form-switch) .form-check-input[type="checkbox"] {
+  border-color: var(--input);
+  border-radius: var(--radius-sm);
+  corner-shape: superellipse(1.5);
+  background-color: var(--secondary);
+  box-shadow: var(--shadow-sm);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input:not(:disabled):not(:checked):hover {
+  background-color: var(--card);
+}
+
+.form-check:not(.form-switch) .form-check-input[type="checkbox"]:checked {
+  border-color: var(--primary);
+  background-color: var(--primary);
+}
+
+.form-check:not(.form-switch)
+  .form-check-input[type="checkbox"]:checked::before {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary-foreground);
+  content: "";
+  mask: var(--checkmark-image) center / 12px 12px no-repeat;
+}
+
+.form-check-input[type="radio"] {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+}
+
+.form-check-input[type="radio"]:checked {
+  border: 2px solid var(--primary);
+  background:
+    radial-gradient(circle, var(--primary-foreground) 0 2.5px, transparent 3px),
+    var(--primary);
+}
+
+.form-check:not(.form-switch) .form-check-input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled {
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.form-check:not(.form-switch) .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+}
+
+.form-switch .form-check-input:disabled,
+.form-switch .form-check-input:disabled + .form-check-label {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.form-check-label {
+  color: var(--foreground);
+  cursor: var(--cursor-interaction, default);
+}
+
+.form-switch .form-check-input {
+  position: relative;
+  width: 32px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  box-shadow: none;
+  transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1px solid light-dark(var(--primary-foreground), var(--foreground));
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+  box-shadow: var(--shadow-sm);
+  content: "";
+  transform: translate(2px, -50%);
+  transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
+}
+
+.form-switch .form-check-input:checked {
+  background: var(--primary);
+}
+
+.form-switch .form-check-input:checked::before {
+  transform: translate(14px, -50%);
+}
+
+.form-switch .form-check-input:focus-visible {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.form-range {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  outline: none;
+  border: 0;
+  accent-color: var(--primary);
+  background: linear-gradient(
+      color-mix(in srgb, var(--foreground) 7%, transparent),
+      color-mix(in srgb, var(--foreground) 7%, transparent)
+    )
+    center / 100% 2px no-repeat;
+}
+
+.form-range::-webkit-slider-runnable-track {
+  height: 28px;
+  background: transparent;
+}
+
+.form-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+}
+
+.form-range:focus-visible::-webkit-slider-thumb {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-range::-moz-range-track {
+  height: 28px;
+  background: transparent;
+}
+
+.form-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: light-dark(var(--primary-foreground), var(--foreground));
+}
+
+.form-range:focus-visible::-moz-range-thumb {
+  border-color: var(--ring);
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+.form-range:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.btn:not(.btn-primary, .viz-tile):is(
+  [aria-pressed="true"],
+  [aria-selected="true"],
+  .is-selected
+) {
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+.btn.viz-tile:is([aria-pressed="true"], [aria-selected="true"], .is-selected) {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+#widget > svg {
+  width: 100%;
+}
+
+/* Model-authored chart rules can otherwise stretch icons after these styles load. */
+svg.lucide {
+  display: block;
+  width: 16px !important;
+  height: 16px !important;
+  flex: none;
+  margin: 0 !important;
+  stroke-width: 1.6;
+}
+
+.text-warning,
+.text-destructive {
+  color: var(--destructive);
+}
+
+html>body{padding:0}</style>
+</head>
+<body>
+<div id="frog-hello-architecture">
+  <style>
+    #frog-hello-architecture {
+      --frog-sw: var(--blue);
+      --frog-build: var(--purple);
+      --frog-contract: var(--orange);
+      --frog-rtl: var(--green);
+      --frog-display: var(--yellow);
+      --frog-sim: var(--purple);
+      --frog-fpga: var(--orange);
+      --frog-debug: var(--red);
+      --frog-active: var(--viz-series-1);
+      position: relative;
+      width: 100%;
+      color: var(--foreground);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    #frog-hello-architecture * { box-sizing: border-box; }
+
+    #frog-hello-architecture .frog-heading {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+
+    #frog-hello-architecture .frog-heading h1 { margin: 0; }
+    #frog-hello-architecture .frog-kicker {
+      color: var(--muted-foreground);
+      margin-top: 3px;
+    }
+
+    #frog-hello-architecture .flow-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      color: var(--primary-foreground);
+      background: var(--primary);
+      border-radius: 999px;
+      padding: 7px 11px;
+      font-weight: 500;
+    }
+
+    #frog-hello-architecture .flow-chip code { color: inherit; }
+
+    #frog-hello-architecture .view-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #frog-hello-architecture .step-rail {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(82px, 1fr));
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    #frog-hello-architecture .story-step {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 7px;
+      text-align: left;
+      min-width: 0;
+    }
+
+    #frog-hello-architecture .step-number {
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: color-mix(in srgb, currentColor 12%, transparent);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+
+    #frog-hello-architecture .step-copy {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #frog-hello-architecture .step-detail {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 38px;
+      margin-bottom: 14px;
+      padding: 8px 10px;
+      color: var(--accent-foreground);
+      background: var(--accent);
+      border-radius: 10px;
+    }
+
+    #frog-hello-architecture .step-detail i { flex: 0 0 auto; }
+    #frog-hello-architecture .step-detail-copy { display: grid; gap: 3px; min-width: 0; }
+    #frog-hello-architecture .step-detail-title { font-weight: 500; }
+    #frog-hello-architecture .step-output { color: var(--muted-foreground); }
+
+    #frog-hello-architecture .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-left: auto;
+      color: var(--muted-foreground);
+    }
+
+    #frog-hello-architecture .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    #frog-hello-architecture .legend-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--frog-active); }
+    #frog-hello-architecture .legend-dot.muted { background: var(--muted-foreground); opacity: .35; }
+
+    #frog-hello-architecture .architecture {
+      position: relative;
+      isolation: isolate;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+    }
+
+    #frog-hello-architecture .rtl-lane { order: 1; }
+    #frog-hello-architecture .sw-lane { order: 2; }
+    #frog-hello-architecture .tool-lane { order: 3; }
+
+    #frog-hello-architecture .connections {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    #frog-hello-architecture .relation-path {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 1.4;
+      opacity: .13;
+      transition: opacity 180ms ease, stroke 180ms ease, stroke-width 180ms ease;
+    }
+
+    #frog-hello-architecture .relation-path.is-active {
+      stroke: var(--frog-active);
+      stroke-width: 2.2;
+      opacity: .92;
+    }
+
+    #frog-hello-architecture .relation-label {
+      position: absolute;
+      z-index: 4;
+      transform: translate(-50%, -50%);
+      opacity: 0;
+      pointer-events: none;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in srgb, var(--frog-active) 42%, var(--border));
+      color: var(--foreground);
+      background: var(--popover);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: calc(var(--font-size-base) * .70);
+      white-space: nowrap;
+      transition: opacity 180ms ease;
+    }
+
+    #frog-hello-architecture .relation-label.is-active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #frog-hello-architecture .lane {
+      position: relative;
+      z-index: 2;
+      min-width: 0;
+    }
+
+    #frog-hello-architecture .lane-heading {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 9px;
+      color: var(--muted-foreground);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      font-weight: 500;
+    }
+
+    #frog-hello-architecture .lane-heading::after {
+      content: "";
+      height: 1px;
+      flex: 1;
+      background: var(--border);
+    }
+
+    #frog-hello-architecture .sw-stack {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      align-content: start;
+    }
+
+    #frog-hello-architecture .span-2 { grid-column: 1 / -1; }
+
+    #frog-hello-architecture .stack-band,
+    #frog-hello-architecture .rtl-shell,
+    #frog-hello-architecture .rtl-group,
+    #frog-hello-architecture .vga-group,
+    #frog-hello-architecture .uart-debug-group,
+    #frog-hello-architecture .uart-group {
+      position: relative;
+      border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+      background: color-mix(in srgb, var(--card) 46%, transparent);
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    #frog-hello-architecture .stack-band {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    #frog-hello-architecture .band-title {
+      grid-column: 1 / -1;
+      color: var(--muted-foreground);
+      font-size: calc(var(--font-size-base) * .72);
+      text-transform: uppercase;
+      letter-spacing: .07em;
+    }
+
+    #frog-hello-architecture .file-node {
+      --node-color: var(--frog-sw);
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 0;
+      width: 100%;
+      padding: 9px 10px;
+      text-align: left;
+      color: var(--card-foreground);
+      background: color-mix(in srgb, var(--node-color) 13%, var(--card));
+      border: 1px solid color-mix(in srgb, var(--node-color) 34%, var(--border));
+      border-radius: 10px;
+      opacity: .27;
+      cursor: pointer;
+      transition: opacity 180ms ease, transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
+    }
+
+    #frog-hello-architecture .file-node:hover { transform: translateY(-1px); opacity: .72; }
+    #frog-hello-architecture .file-node.is-active {
+      opacity: 1;
+      background: color-mix(in srgb, var(--node-color) 24%, var(--card));
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--node-color) 42%, transparent), 0 8px 20px color-mix(in srgb, var(--node-color) 14%, transparent);
+    }
+
+    #frog-hello-architecture .file-node:focus-visible { opacity: 1; }
+    #frog-hello-architecture .file-node[data-kind="build"] { --node-color: var(--frog-build); }
+    #frog-hello-architecture .file-node[data-kind="contract"] { --node-color: var(--frog-contract); }
+    #frog-hello-architecture .file-node[data-kind="rtl"] { --node-color: var(--frog-rtl); }
+    #frog-hello-architecture .file-node[data-kind="display"] { --node-color: var(--frog-display); }
+    #frog-hello-architecture .file-node[data-kind="sim"] { --node-color: var(--frog-sim); }
+    #frog-hello-architecture .file-node[data-kind="fpga"] { --node-color: var(--frog-fpga); }
+    #frog-hello-architecture .file-node[data-kind="debug"] { --node-color: var(--frog-debug); }
+
+    #frog-hello-architecture .file-node i { flex: 0 0 auto; margin-top: 2px; }
+    #frog-hello-architecture .node-copy { min-width: 0; }
+    #frog-hello-architecture .node-name {
+      display: block;
+      overflow: hidden;
+      color: inherit;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-weight: 500;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #frog-hello-architecture .node-role {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted-foreground);
+      font-size: calc(var(--font-size-base) * .72);
+    }
+
+    #frog-hello-architecture .app-note {
+      grid-column: 1 / -1;
+      margin-top: -2px;
+      color: var(--muted-foreground);
+      font-size: calc(var(--font-size-base) * .72);
+    }
+
+    #frog-hello-architecture .rtl-shell { padding: 12px; }
+    #frog-hello-architecture .shell-label {
+      position: relative;
+      top: auto;
+      left: auto;
+      width: 100%;
+      margin-bottom: 12px;
+    }
+
+    #frog-hello-architecture .rtl-columns {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    #frog-hello-architecture .rtl-group { padding: 12px; }
+    #frog-hello-architecture .rtl-group > .group-label,
+    #frog-hello-architecture .vga-group > .group-label,
+    #frog-hello-architecture .uart-group > .group-label {
+      position: relative;
+      top: auto;
+      left: auto;
+      width: 100%;
+      margin-bottom: 10px;
+    }
+
+    #frog-hello-architecture .pipeline {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    #frog-hello-architecture .pipeline .file-node[data-node="ctrl"] {
+      grid-column: 1 / -1;
+      order: 0;
+      justify-content: center;
+    }
+
+    #frog-hello-architecture .pipeline .file-node[data-node="if"] { order: 1; }
+    #frog-hello-architecture .pipeline .file-node[data-node="dec"] { order: 2; }
+    #frog-hello-architecture .pipeline .file-node[data-node="exe"] { order: 3; }
+    #frog-hello-architecture .pipeline .file-node[data-node="csr"] { order: 4; }
+    #frog-hello-architecture .pipeline .file-node[data-node="ma"] { order: 5; }
+    #frog-hello-architecture .pipeline .file-node[data-node="wb"] {
+      grid-column: auto;
+      order: 6;
+    }
+
+    #frog-hello-architecture .pipeline .file-node,
+    #frog-hello-architecture .mem-grid .file-node,
+    #frog-hello-architecture .vga-grid .file-node,
+    #frog-hello-architecture .uart-grid .file-node {
+      padding: 7px 8px;
+    }
+
+    #frog-hello-architecture .pipeline .node-role,
+    #frog-hello-architecture .mem-grid .node-role,
+    #frog-hello-architecture .vga-grid .node-role,
+    #frog-hello-architecture .uart-grid .node-role { display: none; }
+
+    #frog-hello-architecture .mem-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    #frog-hello-architecture .vga-group {
+      grid-column: 1 / -1;
+      padding: 12px;
+      background: color-mix(in srgb, var(--frog-display) 6%, transparent);
+    }
+
+    #frog-hello-architecture .vga-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    #frog-hello-architecture .uart-debug-group {
+      margin-top: 12px;
+      padding: 12px;
+      background: color-mix(in srgb, var(--frog-debug) 6%, transparent);
+    }
+
+    #frog-hello-architecture .uart-debug-grid {
+      display: grid;
+      grid-template-columns: minmax(220px, .7fr) minmax(0, 1.7fr);
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    #frog-hello-architecture .uart-group {
+      padding: 10px;
+      background: color-mix(in srgb, var(--frog-rtl) 5%, transparent);
+    }
+
+    #frog-hello-architecture .uart-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    #frog-hello-architecture .output-port {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 9px;
+      color: var(--accent-foreground);
+      background: var(--accent);
+      border-radius: 999px;
+      opacity: .28;
+      transition: opacity 180ms ease, box-shadow 180ms ease;
+    }
+
+    #frog-hello-architecture .output-port.is-active {
+      opacity: 1;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--frog-display) 45%, transparent);
+    }
+
+    #frog-hello-architecture .tool-ecosystem {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    #frog-hello-architecture .tool-stage {
+      display: grid;
+      align-content: start;
+      gap: 8px;
+      min-width: 0;
+      padding: 12px;
+      border-top: 3px solid color-mix(in srgb, var(--stage-color) 56%, var(--border));
+      background: color-mix(in srgb, var(--stage-color) 6%, transparent);
+    }
+
+    #frog-hello-architecture .tool-stage[data-stage="build"] { --stage-color: var(--frog-build); }
+    #frog-hello-architecture .tool-stage[data-stage="sim"] { --stage-color: var(--frog-sim); }
+    #frog-hello-architecture .tool-stage[data-stage="fpga"] { --stage-color: var(--frog-fpga); }
+    #frog-hello-architecture .tool-stage[data-stage="debug"] { --stage-color: var(--frog-debug); }
+
+    #frog-hello-architecture .tool-stage-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--foreground);
+      font-weight: 500;
+    }
+
+    #frog-hello-architecture .tool-stage-note {
+      min-height: 34px;
+      color: var(--muted-foreground);
+      font-size: calc(var(--font-size-base) * .72);
+    }
+
+    #frog-hello-architecture .selector-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    #frog-hello-architecture .selector-grid .file-node { padding: 7px 8px; }
+    #frog-hello-architecture .selector-grid .node-role { display: none; }
+
+    #frog-hello-architecture .ide-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: color-mix(in srgb, var(--background) 86%, transparent);
+      backdrop-filter: blur(8px);
+    }
+
+    #frog-hello-architecture .ide-overlay[hidden] { display: none; }
+    #frog-hello-architecture .ide-window {
+      display: flex;
+      flex-direction: column;
+      width: min(920px, 100%);
+      max-height: 720px;
+      overflow: hidden;
+      color: var(--card-foreground);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 24px 70px color-mix(in srgb, var(--foreground) 20%, transparent);
+    }
+
+    #frog-hello-architecture .ide-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    #frog-hello-architecture .ide-path {
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #frog-hello-architecture .ide-meta { color: var(--muted-foreground); white-space: nowrap; }
+    #frog-hello-architecture .ide-code {
+      margin: 0;
+      padding: 12px 0 18px;
+      overflow: auto;
+      background: color-mix(in srgb, var(--card) 86%, var(--background));
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      tab-size: 4;
+    }
+
+    #frog-hello-architecture .code-line { display: grid; grid-template-columns: 48px minmax(max-content, 1fr); min-height: 20px; }
+    #frog-hello-architecture .code-line:hover { background: color-mix(in srgb, var(--accent) 52%, transparent); }
+    #frog-hello-architecture .line-number { padding-right: 12px; color: var(--muted-foreground); text-align: right; user-select: none; }
+    #frog-hello-architecture .line-source { padding-right: 18px; white-space: pre; }
+    #frog-hello-architecture .tok-comment { color: var(--green); }
+    #frog-hello-architecture .tok-string { color: var(--orange); }
+    #frog-hello-architecture .tok-keyword { color: var(--purple); }
+    #frog-hello-architecture .tok-number { color: var(--blue); }
+
+    #frog-hello-architecture .code-bank { display: none; }
+
+    @media (max-width: 900px) {
+      #frog-hello-architecture .step-rail { grid-template-columns: repeat(4, minmax(100px, 1fr)); }
+      #frog-hello-architecture .architecture { grid-template-columns: 1fr; gap: 18px; }
+      #frog-hello-architecture .rtl-columns { grid-template-columns: 1fr; }
+      #frog-hello-architecture .pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      #frog-hello-architecture .mem-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #frog-hello-architecture .uart-debug-grid { grid-template-columns: 1fr; }
+      #frog-hello-architecture .uart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #frog-hello-architecture .tool-ecosystem { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 620px) {
+      #frog-hello-architecture .frog-heading { flex-direction: column; }
+      #frog-hello-architecture .step-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #frog-hello-architecture .step-detail { align-items: flex-start; }
+      #frog-hello-architecture .legend { display: none; }
+      #frog-hello-architecture .rtl-columns { grid-template-columns: 1fr; }
+      #frog-hello-architecture .pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #frog-hello-architecture .mem-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #frog-hello-architecture .uart-debug-grid,
+      #frog-hello-architecture .uart-grid { grid-template-columns: 1fr; }
+      #frog-hello-architecture .tool-ecosystem { grid-template-columns: 1fr; }
+      #frog-hello-architecture .sw-stack { grid-template-columns: 1fr; }
+      #frog-hello-architecture .span-2, #frog-hello-architecture .app-note { grid-column: auto; }
+      #frog-hello-architecture .stack-band { grid-template-columns: 1fr; }
+      #frog-hello-architecture .band-title { grid-column: auto; }
+      #frog-hello-architecture .ide-overlay { padding: 6px; }
+      #frog-hello-architecture .ide-meta { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #frog-hello-architecture .file-node,
+      #frog-hello-architecture .relation-path,
+      #frog-hello-architecture .relation-label { transition: none; }
+    }
+  </style>
+
+  <div class="frog-heading">
+    <div>
+      <h1>FROG execution atlas</h1>
+      <div class="frog-kicker">Trace one checked-in program from source composition through build, verification, FPGA loading, and visible execution.</div>
+    </div>
+    <div class="view-actions">
+      <div class="flow-chip" aria-label="Selected flow: Hello World to VGA">
+        <i data-lucide="route" aria-hidden="true"></i>
+        <span>Flow 01 · <code>Hello World → VGA</code></span>
+      </div>
+      <button type="button" class="btn" id="frog-overview-toggle" aria-pressed="false" data-tooltip="Show every file at full emphasis and hide all relationship arrows.">
+        <i data-lucide="layout-grid" aria-hidden="true"></i>
+        <span id="frog-overview-label">Show all blocks</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="step-rail" role="group" aria-label="Source-to-FPGA program flow">
+    <button type="button" class="btn story-step" data-step="1" aria-pressed="true"><span class="step-number">01</span><span class="step-copy">Choose program</span></button>
+    <button type="button" class="btn story-step" data-step="2" aria-pressed="false"><span class="step-number">02</span><span class="step-copy">Compose sources</span></button>
+    <button type="button" class="btn story-step" data-step="3" aria-pressed="false"><span class="step-number">03</span><span class="step-copy">Cross-compile</span></button>
+    <button type="button" class="btn story-step" data-step="4" aria-pressed="false"><span class="step-number">04</span><span class="step-copy">Link + extract</span></button>
+    <button type="button" class="btn story-step" data-step="5" aria-pressed="false"><span class="step-number">05</span><span class="step-copy">Verify in sim</span></button>
+    <button type="button" class="btn story-step" data-step="6" aria-pressed="false"><span class="step-number">06</span><span class="step-copy">Bind FPGA build</span></button>
+    <button type="button" class="btn story-step" data-step="7" aria-pressed="false"><span class="step-number">07</span><span class="step-copy">Load FPGA</span></button>
+    <button type="button" class="btn story-step" data-step="8" aria-pressed="false"><span class="step-number">08</span><span class="step-copy">Boot program</span></button>
+  </div>
+
+  <div class="step-detail" aria-live="polite">
+    <i data-lucide="info" aria-hidden="true"></i>
+    <span class="step-detail-copy">
+      <strong class="step-detail-title" id="frog-step-title"></strong>
+      <span id="frog-step-description"></span>
+      <span class="step-output" id="frog-step-output"></span>
+    </span>
+    <span class="legend" aria-label="Highlight legend">
+      <span class="legend-item"><span class="legend-dot"></span> active now</span>
+      <span class="legend-item"><span class="legend-dot muted"></span> system context</span>
+    </span>
+  </div>
+
+  <div class="architecture" id="frog-diagram">
+    <svg class="connections" id="frog-connections" aria-label="Active file and hardware relationships" role="img"></svg>
+    <div id="frog-relation-labels"></div>
+
+    <section class="lane sw-lane" aria-labelledby="frog-sw-heading">
+      <h2 class="lane-heading" id="frog-sw-heading">Software composition</h2>
+      <div class="sw-stack">
+        <div class="stack-band span-2">
+          <span class="band-title">Link + address contract</span>
+          <button type="button" class="file-node" data-kind="contract" data-node="linker" data-file="src/sw/frog.ld" data-lang="ld" data-tooltip="TL;DR — Places .text in IMEM, .data/.bss in DMEM, and display seed assets directly in VGA text/font windows.">
+            <i data-lucide="map" aria-hidden="true"></i><span class="node-copy"><span class="node-name">frog.ld</span><span class="node-role">section placement</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="contract" data-node="mapyaml" data-file="cfg/memory_map.yaml" data-lang="yaml" data-tooltip="TL;DR — Authoritative addresses shared by builder, software, RTL, DV, and FPGA integration.">
+            <i data-lucide="landmark" aria-hidden="true"></i><span class="node-copy"><span class="node-name">memory_map.yaml</span><span class="node-role">cross-domain address contract</span></span>
+          </button>
+        </div>
+
+        <button type="button" class="file-node span-2" data-node="app" data-file="src/sw/runtime/fpga_demo.c" data-lang="c" data-tooltip="TL;DR — The checked-in hello-style workload: clears VGA text, selects colors, and writes the board-visible FROG FPGA DEMO banner.">
+          <i data-lucide="file-code-2" aria-hidden="true"></i><span class="node-copy"><span class="node-name">fpga_demo.c</span><span class="node-role">main() + “FROG FPGA DEMO”</span></span>
+        </button>
+        <div class="app-note">The first story uses the real board demo as today’s hello-world program; no synthetic source file is invented.</div>
+
+        <div class="stack-band span-2">
+          <span class="band-title">Startup and platform library</span>
+          <button type="button" class="file-node" data-node="crt0" data-file="src/sw/crt0.S" data-lang="asm" data-tooltip="TL;DR — Reset entry initializes SP, clears BSS, installs mtvec, calls main, and then enters a deterministic halt loop.">
+            <i data-lucide="play" aria-hidden="true"></i><span class="node-copy"><span class="node-name">crt0.S</span><span class="node-role">_start → main</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="contract" data-node="memmaph" data-file="src/sw/include/frog/memory_map.h" data-lang="c" data-tooltip="TL;DR — Software mirror of the checked-in memory regions, including VGA text at 0x20001000 and VGA font at 0x20002000.">
+            <i data-lucide="braces" aria-hidden="true"></i><span class="node-copy"><span class="node-name">memory_map.h</span><span class="node-role">software-visible bases</span></span>
+          </button>
+          <button type="button" class="file-node" data-node="vgah" data-file="src/sw/include/frog/vga_text.h" data-lang="c" data-tooltip="TL;DR — Public 80×30 text API and row-major cell address contract.">
+            <i data-lucide="library" aria-hidden="true"></i><span class="node-copy"><span class="node-name">vga_text.h</span><span class="node-role">display API</span></span>
+          </button>
+          <button type="button" class="file-node" data-node="vgac" data-file="src/sw/runtime/vga_text.c" data-lang="c" data-tooltip="TL;DR — Bounds-safe byte stores into the VGA text memory window; write_string walks the visible grid in row-major order.">
+            <i data-lucide="text-cursor-input" aria-hidden="true"></i><span class="node-copy"><span class="node-name">vga_text.c</span><span class="node-role">volatile text writes</span></span>
+          </button>
+          <button type="button" class="file-node span-2" data-node="mmioh" data-file="src/sw/include/frog/mmio.h" data-lang="c" data-tooltip="TL;DR — Typed volatile MMIO helpers; the hello-world path uses the VGA color register while text bytes use their dedicated memory window.">
+            <i data-lucide="unplug" aria-hidden="true"></i><span class="node-copy"><span class="node-name">mmio.h</span><span class="node-role">VGA color register write</span></span>
+          </button>
+          <button type="button" class="file-node" data-node="runtimec" data-file="src/sw/runtime/runtime.c" data-lang="c" data-tooltip="TL;DR — Tiny freestanding memset and memcpy implementations used when compiler-generated code needs them; there is no operating system or libc underneath this image.">
+            <i data-lucide="package-minus" aria-hidden="true"></i><span class="node-copy"><span class="node-name">runtime.c</span><span class="node-role">freestanding memory helpers</span></span>
+          </button>
+          <button type="button" class="file-node" data-node="fonthead" data-file="src/sw/include/frog/vga_font.h" data-lang="c" data-tooltip="TL;DR — Public glyph geometry and font-memory API, including the dedicated .vga_font linker-section contract.">
+            <i data-lucide="scan-text" aria-hidden="true"></i><span class="node-copy"><span class="node-name">vga_font.h</span><span class="node-role">8×16 glyph API</span></span>
+          </button>
+          <button type="button" class="file-node span-2" data-node="fontc" data-file="src/sw/runtime/vga_font.c" data-lang="c" data-tooltip="TL;DR — Bounds-checks glyph row accesses and performs volatile reads or writes in the mapped VGA font window.">
+            <i data-lucide="pencil-ruler" aria-hidden="true"></i><span class="node-copy"><span class="node-name">vga_font.c</span><span class="node-role">runtime glyph access</span></span>
+          </button>
+        </div>
+        <div class="stack-band span-2">
+          <span class="band-title">Display image assets</span>
+          <button type="button" class="file-node" data-node="textseed" data-file="src/sw/assets/frog_vga_text_seed.c" data-lang="c" data-tooltip="TL;DR — Keeps the .vga_text section present so the builder emits a deterministic 4 KiB text-memory initialization image.">
+            <i data-lucide="file-input" aria-hidden="true"></i><span class="node-copy"><span class="node-name">frog_vga_text_seed.c</span><span class="node-role">initial text-memory section</span></span>
+          </button>
+          <button type="button" class="file-node" data-node="fontasset" data-file="src/sw/assets/frog_font_cp437.c" data-lang="c" data-tooltip="TL;DR — The complete checked-in CP437 8×16 font, linked into .vga_font and extracted as the font RAM initialization image.">
+            <i data-lucide="case-sensitive" aria-hidden="true"></i><span class="node-copy"><span class="node-name">frog_font_cp437.c</span><span class="node-role">complete CP437 glyph table</span></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="lane rtl-lane" aria-labelledby="frog-rtl-heading">
+      <h2 class="lane-heading" id="frog-rtl-heading">RTL instance hierarchy</h2>
+      <div class="rtl-shell">
+        <button type="button" class="file-node shell-label" data-kind="rtl" data-node="board" data-file="src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv" data-lang="sv" data-tooltip="TL;DR — Physical SoC boundary: instantiates the CPU, memory subsystem, UART packet engine, halt-qualified debug bridge, clocks/reset, and DE10-Lite outputs.">
+          <i data-lucide="microchip" aria-hidden="true"></i><span class="node-copy"><span class="node-name">frog_cpu_de10_lite_top.sv</span><span class="node-role">board-level SoC</span></span>
+        </button>
+
+        <div class="rtl-columns">
+          <div class="rtl-group">
+            <button type="button" class="file-node group-label" data-kind="rtl" data-node="cpu" data-file="src/rtl/rv_cpu/rv_cpu.sv" data-lang="sv" data-tooltip="TL;DR — Integration shell for fetch, control, decode/register read, execute, CSR, memory access, writeback, and retire observation.">
+              <i data-lucide="cpu" aria-hidden="true"></i><span class="node-copy"><span class="node-name">rv_cpu.sv</span><span class="node-role">RV32I pipeline shell</span></span>
+            </button>
+            <div class="pipeline">
+              <button type="button" class="file-node" data-kind="rtl" data-node="if" data-file="src/rtl/rv_cpu/rv_if.sv" data-lang="sv" data-tooltip="TL;DR — Q100H instruction fetch: owns the PC, selects PC+4/redirect, and presents IMEM words to Q101H."><span class="node-copy"><span class="node-name">rv_if.sv</span><span class="node-role">fetch</span></span></button>
+              <button type="button" class="file-node" data-kind="rtl" data-node="ctrl" data-file="src/rtl/rv_cpu/rv_ctrl.sv" data-lang="sv" data-tooltip="TL;DR — Decodes instruction class and owns all valid, stall, flush, redirect, and commit qualification."><span class="node-copy"><span class="node-name">rv_ctrl.sv</span><span class="node-role">control</span></span></button>
+              <button type="button" class="file-node" data-kind="rtl" data-node="dec" data-file="src/rtl/rv_cpu/rv_dec.sv" data-lang="sv" data-tooltip="TL;DR — Reads register operands, constructs immediates, and advances the payload into Q102H."><span class="node-copy"><span class="node-name">rv_dec.sv</span><span class="node-role">decode</span></span></button>
+              <button type="button" class="file-node" data-kind="rtl" data-node="exe" data-file="src/rtl/rv_cpu/rv_exe.sv" data-lang="sv" data-tooltip="TL;DR — Applies forwarding, computes ALU results and branch conditions, and forms store data."><span class="node-copy"><span class="node-name">rv_exe.sv</span><span class="node-role">execute</span></span></button>
+              <button type="button" class="file-node" data-kind="rtl" data-node="csr" data-file="src/rtl/rv_cpu/rv_csr.sv" data-lang="sv" data-tooltip="TL;DR — Owns machine CSRs, trap context, counters, and direct mtvec/mepc redirects."><span class="node-copy"><span class="node-name">rv_csr.sv</span><span class="node-role">CSR</span></span></button>
+              <button type="button" class="file-node" data-kind="rtl" data-node="ma" data-file="src/rtl/rv_cpu/rv_ma.sv" data-lang="sv" data-tooltip="TL;DR — Builds Q103H load/store requests from the ALU address and carries their memory effect to Q104H."><span class="node-copy"><span class="node-name">rv_ma.sv</span><span class="node-role">memory access</span></span></button>
+              <button type="button" class="file-node span-2" data-kind="rtl" data-node="wb" data-file="src/rtl/rv_cpu/rv_wb.sv" data-lang="sv" data-tooltip="TL;DR — Selects final writeback data and publishes the committed retire record used by DV."><span class="node-copy"><span class="node-name">rv_wb.sv</span><span class="node-role">writeback / retire</span></span></button>
+            </div>
+          </div>
+
+          <div class="rtl-group">
+            <button type="button" class="file-node group-label" data-kind="rtl" data-node="memsub" data-file="src/rtl/rv_cpu/rv_memory_subsystem.sv" data-lang="sv" data-tooltip="TL;DR — Arbitrates core versus halted debug traffic, then fans one shaped request path to IMEM, DMEM, MMIO, and VGA windows.">
+              <i data-lucide="network" aria-hidden="true"></i><span class="node-copy"><span class="node-name">rv_memory_subsystem.sv</span><span class="node-role">memory + MMIO fabric</span></span>
+            </button>
+            <div class="mem-grid">
+              <button type="button" class="file-node" data-kind="rtl" data-node="ls" data-file="src/rtl/rv_cpu/rv_ls.sv" data-lang="sv" data-tooltip="TL;DR — Decodes the address region, shapes byte lanes, fans the request to exactly one target, and selects the returning read word."><span class="node-copy"><span class="node-name">rv_ls.sv</span><span class="node-role">decode/fanout</span></span></button>
+              <button type="button" class="file-node" data-kind="rtl" data-node="imem" data-file="src/rtl/rv_cpu/rv_imem.sv" data-lang="sv" data-tooltip="TL;DR — Stores executable words. Fetch is combinational for Q100H→Q101H; halted debug loading may write the same array."><span class="node-copy"><span class="node-name">rv_imem.sv</span><span class="node-role">instructions</span></span></button>
+              <button type="button" class="file-node" data-kind="rtl" data-node="dmem" data-file="src/rtl/rv_cpu/rv_dmem_ram.sv" data-lang="sv" data-tooltip="TL;DR — Stores initialized data, BSS, signature, and stack with byte-lane writes and a registered Q104H read."><span class="node-copy"><span class="node-name">rv_dmem_ram.sv</span><span class="node-role">data + stack</span></span></button>
+              <button type="button" class="file-node" data-kind="rtl" data-node="mmio" data-file="src/rtl/rv_cpu/rv_mmio.sv" data-lang="sv" data-tooltip="TL;DR — Holds board-visible registers. The display flow uses VGA_TEXT_COLOR; VGA text/font payloads bypass this register block into dedicated windows."><span class="node-copy"><span class="node-name">rv_mmio.sv</span><span class="node-role">control registers</span></span></button>
+
+              <div class="vga-group">
+                <button type="button" class="file-node group-label" data-kind="display" data-node="vga" data-file="src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv" data-lang="sv" data-tooltip="TL;DR — Dual-clock display subsystem integrating text/font memories, raster timing, and the two-read graphics pipeline.">
+                  <i data-lucide="monitor" aria-hidden="true"></i><span class="node-copy"><span class="node-name">rv_vga_subsystem.sv</span><span class="node-role">80×30 text → 640×480</span></span>
+                </button>
+                <div class="vga-grid">
+                  <button type="button" class="file-node" data-kind="display" data-node="textmem" data-file="src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_mem_wrap.sv" data-lang="sv" data-tooltip="TL;DR — Adapts CPU/debug word requests to the byte-wide scanout port of rv_vga_text_ram."><span class="node-copy"><span class="node-name">text_mem_wrap.sv</span><span class="node-role">character RAM</span></span></button>
+                  <button type="button" class="file-node" data-kind="display" data-node="fontmem" data-file="src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_mem_wrap.sv" data-lang="sv" data-tooltip="TL;DR — Adapts CPU/debug word requests to the glyph-row scanout port of rv_vga_font_ram."><span class="node-copy"><span class="node-name">font_mem_wrap.sv</span><span class="node-role">glyph RAM</span></span></button>
+                  <button type="button" class="file-node" data-kind="display" data-node="sync" data-file="src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv" data-lang="sv" data-tooltip="TL;DR — Generates 800×525 timing around a 640×480 visible raster with active-low HS/VS at 25 MHz."><span class="node-copy"><span class="node-name">rv_vga_sync_gen.sv</span><span class="node-role">pixel timing</span></span></button>
+                  <button type="button" class="file-node" data-kind="display" data-node="gfx" data-file="src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv" data-lang="sv" data-tooltip="TL;DR — Maps coordinates to text cells, uses each character to index a font row, selects one bit, and emits foreground/background IRGB."><span class="node-copy"><span class="node-name">rv_graphics_engine.sv</span><span class="node-role">glyph → RGB</span></span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="uart-debug-group">
+          <span class="band-title">Board-level UART / debug hierarchy</span>
+          <div class="uart-debug-grid">
+            <button type="button" class="file-node" data-kind="rtl" data-node="uartbridge" data-file="src/rtl/rv_cpu/rv_uart_debug_ctrl.sv" data-lang="sv" data-tooltip="TL;DR — Halt-qualified bridge that translates typed UART requests into CPU halt/reset control and one checked debug-memory transaction at a time.">
+              <i data-lucide="git-merge" aria-hidden="true"></i><span class="node-copy"><span class="node-name">rv_uart_debug_ctrl.sv</span><span class="node-role">UART command → halted CPU/debug memory</span></span>
+            </button>
+            <div class="uart-group">
+              <button type="button" class="file-node group-label" data-kind="rtl" data-node="uartctrl" data-file="src/rtl/uart_ctrl/uart_ctrl.sv" data-lang="sv" data-tooltip="TL;DR — Board-top UART packet engine: validates commands, chooses debug or MMIO requests, sequences bursts, and returns one checked response packet.">
+                <i data-lucide="radio-tower" aria-hidden="true"></i><span class="node-copy"><span class="node-name">uart_ctrl.sv</span><span class="node-role">serial packet + command engine</span></span>
+              </button>
+              <div class="uart-grid">
+                <button type="button" class="file-node" data-kind="rtl" data-node="uartrx" data-file="src/rtl/uart_ctrl/uart_ctrl_rx.sv" data-lang="sv" data-tooltip="TL;DR — Samples asynchronous UART RX at CLKS_PER_BIT timing and produces validated receive bytes plus framing errors."><span class="node-copy"><span class="node-name">uart_ctrl_rx.sv</span><span class="node-role">serial RX</span></span></button>
+                <button type="button" class="file-node" data-kind="rtl" data-node="uartpacketrx" data-file="src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv" data-lang="sv" data-tooltip="TL;DR — Collects receive bytes into the fixed request packet, validates framing/CRC/timeout, and emits one typed command."><span class="node-copy"><span class="node-name">uart_ctrl_packet_rx.sv</span><span class="node-role">request decoder</span></span></button>
+                <button type="button" class="file-node" data-kind="rtl" data-node="uartpackettx" data-file="src/rtl/uart_ctrl/uart_ctrl_packet_tx.sv" data-lang="sv" data-tooltip="TL;DR — Serializes one typed response into the fixed response packet and coordinates byte transmission."><span class="node-copy"><span class="node-name">uart_ctrl_packet_tx.sv</span><span class="node-role">response encoder</span></span></button>
+                <button type="button" class="file-node" data-kind="rtl" data-node="uarttx" data-file="src/rtl/uart_ctrl/uart_ctrl_tx.sv" data-lang="sv" data-tooltip="TL;DR — Drives start, data, and stop bits onto UART TX with the configured clocks-per-bit timing."><span class="node-copy"><span class="node-name">uart_ctrl_tx.sv</span><span class="node-role">serial TX</span></span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="output-port" id="vga-output" data-tooltip="DE10-Lite VGA_R/G/B plus active-low VGA_HS and VGA_VS pins.">
+        <i data-lucide="monitor-dot" aria-hidden="true"></i><span>VGA pins · 640×480 text display</span>
+      </div>
+    </section>
+
+    <section class="lane tool-lane" aria-labelledby="frog-tools-heading">
+      <h2 class="lane-heading" id="frog-tools-heading">Build, simulation &amp; live-control ecosystem</h2>
+      <div class="tool-ecosystem">
+        <div class="tool-stage" data-stage="build">
+          <div class="tool-stage-title"><i data-lucide="hammer" aria-hidden="true"></i> Build + software images</div>
+          <div class="tool-stage-note">A thin command shim reaches the orchestrator; manifests select inputs; the image builder compiles, links, extracts, and validates deterministic outputs.</div>
+          <button type="button" class="file-node" data-kind="build" data-node="build-shim" data-file="cfg/bin/frog-build" data-lang="sh" data-tooltip="TL;DR — Portable repository command that locates Python and launches the canonical FROG builder from any working directory.">
+            <i data-lucide="terminal-square" aria-hidden="true"></i><span class="node-copy"><span class="node-name">frog-build</span><span class="node-role">human-facing command shim</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="build" data-node="frog-builder" data-file="tools/build/frog_builder.py" data-lang="python" data-tooltip="TL;DR — Human/CI entrypoint that maps friendly actions to software-image, ModelSim/Questa, regression, and builder-owned FPGA flows.">
+            <i data-lucide="workflow" aria-hidden="true"></i><span class="node-copy"><span class="node-name">frog_builder.py</span><span class="node-role">orchestration entrypoint</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="build" data-node="builder" data-file="tools/build/software_image.py" data-lang="python" data-tooltip="TL;DR — Cross-compiles manifest sources, links the ELF, extracts four sections, and emits BIN/MIF/image-manifest artifacts.">
+            <i data-lucide="binary" aria-hidden="true"></i><span class="node-copy"><span class="node-name">software_image.py</span><span class="node-role">RV32I compiler + image extraction</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="build" data-node="memory-map-tool" data-file="tools/build/memory_map.py" data-lang="python" data-tooltip="TL;DR — Canonical schema-backed memory-map loader used by software images, FPGA flows, and other tools instead of ad hoc YAML parsing.">
+            <i data-lucide="map-pinned" aria-hidden="true"></i><span class="node-copy"><span class="node-name">memory_map.py</span><span class="node-role">canonical region contract loader</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="build" data-node="process-runner" data-file="tools/build/process_runner.py" data-lang="python" data-tooltip="TL;DR — Central subprocess/logging boundary that gives builder actions consistent commands, transcripts, dry-run behavior, and actionable failures.">
+            <i data-lucide="scroll-text" aria-hidden="true"></i><span class="node-copy"><span class="node-name">process_runner.py</span><span class="node-role">commands + logs + failure surface</span></span>
+          </button>
+          <div class="selector-grid">
+            <button type="button" class="file-node" data-kind="build" data-node="manifest" data-file="src/sw/assets/software_images/fpga-demo.manifest.json" data-lang="json" data-tooltip="TL;DR — Board-visible selector used by the current hello-world-to-VGA story."><span class="node-copy"><span class="node-name">fpga-demo</span><span class="node-role">selector</span></span></button>
+            <button type="button" class="file-node" data-kind="build" data-node="cmanifest" data-file="src/sw/assets/software_images/c-smoke.manifest.json" data-lang="json" data-tooltip="TL;DR — Platform-library self-check selector covering MMIO, VGA, keyboard, and console APIs."><span class="node-copy"><span class="node-name">c-smoke</span><span class="node-role">selector</span></span></button>
+            <button type="button" class="file-node" data-kind="build" data-node="mmiomanifest" data-file="src/sw/assets/software_images/mmio-basic.manifest.json" data-lang="json" data-tooltip="TL;DR — Deterministic board-register write/readback selector with a known signature."><span class="node-copy"><span class="node-name">mmio-basic</span><span class="node-role">selector</span></span></button>
+            <button type="button" class="file-node" data-kind="build" data-node="vgamanifest" data-file="src/sw/assets/software_images/vga-pixel-smoke.manifest.json" data-lang="json" data-tooltip="TL;DR — VGA text, custom-glyph, font, and pixel-path selector."><span class="node-copy"><span class="node-name">vga-pixel-smoke</span><span class="node-role">selector</span></span></button>
+            <button type="button" class="file-node" data-kind="build" data-node="consolemanifest" data-file="src/sw/assets/software_images/console-demo.manifest.json" data-lang="json" data-tooltip="TL;DR — Deterministic Set-2 keyboard translation and console-to-VGA selector."><span class="node-copy"><span class="node-name">console-demo</span><span class="node-role">selector</span></span></button>
+          </div>
+          <button type="button" class="file-node" data-kind="build" data-node="image-tests" data-file="tools/build/test_software_image.py" data-lang="python" data-tooltip="TL;DR — Executable specification for manifest parsing, toolchain commands, ELF section extraction, MIF formatting, and deterministic image metadata.">
+            <i data-lucide="shield-check" aria-hidden="true"></i><span class="node-copy"><span class="node-name">test_software_image.py</span><span class="node-role">image-builder executable contract</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="build" data-node="orchestrator-tests" data-file="tools/build/test_frog_builder.py" data-lang="python" data-tooltip="TL;DR — Executable specification for CLI actions, simulation dispatch, FPGA ownership, dry-run behavior, and failure propagation.">
+            <i data-lucide="route" aria-hidden="true"></i><span class="node-copy"><span class="node-name">test_frog_builder.py</span><span class="node-role">orchestrator executable contract</span></span>
+          </button>
+        </div>
+
+        <div class="tool-stage" data-stage="sim">
+          <div class="tool-stage-title"><i data-lucide="flask-conical" aria-hidden="true"></i> RTL + software simulation</div>
+          <div class="tool-stage-note">Regression policy selects builder actions; software descriptors bind a workload manifest to an executable SoC test contract.</div>
+          <button type="button" class="file-node" data-kind="sim" data-node="regressions" data-file="cfg/ci/dv_regressions.json" data-lang="json" data-tooltip="TL;DR — Defines level0/level1 suites, runner class, timeout, builder action, required log markers, and failure triage.">
+            <i data-lucide="list-checks" aria-hidden="true"></i><span class="node-copy"><span class="node-name">dv_regressions.json</span><span class="node-role">suite + gating policy</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="sim" data-node="dvmanifest" data-file="src/dv/rv_cpu/smoke/c-smoke.dv.json" data-lang="json" data-tooltip="TL;DR — Binds the c-smoke software image into the DV selector and states what the smoke does and does not prove.">
+            <i data-lucide="test-tube-2" aria-hidden="true"></i><span class="node-copy"><span class="node-name">c-smoke.dv.json</span><span class="node-role">SW ↔ SoC simulation binding</span></span>
+          </button>
+        </div>
+
+        <div class="tool-stage" data-stage="fpga">
+          <div class="tool-stage-title"><i data-lucide="circuit-board" aria-hidden="true"></i> FPGA realization</div>
+          <div class="tool-stage-note">The board manifest binds the RTL top, Quartus project, clocks/reset, and the generated four-memory software image.</div>
+          <button type="button" class="file-node" data-kind="fpga" data-node="fpga-build" data-file="src/fpga/rv_cpu/de10_lite/build.yaml" data-lang="yaml" data-tooltip="TL;DR — Builder-facing DE10-Lite project manifest: device/top/QPF/QSF/SDC, clocks/reset, default software selector, and ignored outputs.">
+            <i data-lucide="cpu" aria-hidden="true"></i><span class="node-copy"><span class="node-name">build.yaml</span><span class="node-role">Quartus + software-image contract</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="fpga" data-node="quartus-flow" data-file="tools/build/quartus_flow.py" data-lang="python" data-tooltip="TL;DR — Builder-owned Quartus implementation for synthesis, full compile, programming, MIF reload, reports, artifact checks, and dry-run planning.">
+            <i data-lucide="factory" aria-hidden="true"></i><span class="node-copy"><span class="node-name">quartus_flow.py</span><span class="node-role">materialize + compile + program</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="fpga" data-node="ipcfg" data-file="cfg/ip.yaml" data-lang="yaml" data-tooltip="TL;DR — Project IP registry that names RTL, DV, FPGA, and software roots so automation can reason about one shared source tree.">
+            <i data-lucide="boxes" aria-hidden="true"></i><span class="node-copy"><span class="node-name">ip.yaml</span><span class="node-role">project composition registry</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="fpga" data-node="qsf" data-file="src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.qsf" data-lang="text" data-tooltip="TL;DR — Quartus assignment file: target device, source-file set, top entity, physical pins, voltage standards, and memory initialization inputs.">
+            <i data-lucide="microchip" aria-hidden="true"></i><span class="node-copy"><span class="node-name">frog_cpu_de10_lite.qsf</span><span class="node-role">device + files + physical pins</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="fpga" data-node="sdc" data-file="src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.sdc" data-lang="text" data-tooltip="TL;DR — Timing contract that declares the board clock and the constraints Quartus uses to prove the design meets timing.">
+            <i data-lucide="timer" aria-hidden="true"></i><span class="node-copy"><span class="node-name">frog_cpu_de10_lite.sdc</span><span class="node-role">clock + timing constraints</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="fpga" data-node="fpga-tests" data-file="tools/fpga/test_de10_lite_project.py" data-lang="python" data-tooltip="TL;DR — Fast project-structure checks that keep the board manifest, Quartus files, source list, and generated-output policy consistent.">
+            <i data-lucide="badge-check" aria-hidden="true"></i><span class="node-copy"><span class="node-name">test_de10_lite_project.py</span><span class="node-role">FPGA integration contract</span></span>
+          </button>
+        </div>
+
+        <div class="tool-stage" data-stage="debug">
+          <div class="tool-stage-title"><i data-lucide="plug-zap" aria-hidden="true"></i> UART live control</div>
+          <div class="tool-stage-note">Python owns files, retries, and serial transport; the shared packet contract drives RTL halt/load/reset/resume operations.</div>
+          <button type="button" class="file-node" data-kind="debug" data-node="uart-cli" data-file="tools/uart_ctrl/uart_ctrl.py" data-lang="python" data-tooltip="TL;DR — Host CLI for ping, memory access, halt, image load, reset-PC, and resume over a serial port.">
+            <i data-lucide="terminal" aria-hidden="true"></i><span class="node-copy"><span class="node-name">uart_ctrl.py</span><span class="node-role">interactive host CLI</span></span>
+          </button>
+          <button type="button" class="file-node" data-kind="debug" data-node="uart-protocol" data-file="tools/uart_ctrl/protocol.py" data-lang="python" data-tooltip="TL;DR — Dependency-free 16-byte packet codec with opcodes, status codes, CRC-16, and request/response validation.">
+            <i data-lucide="braces" aria-hidden="true"></i><span class="node-copy"><span class="node-name">protocol.py</span><span class="node-role">wire-format model</span></span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="ide-overlay" id="frog-ide" hidden>
+    <section class="ide-window" role="dialog" aria-modal="true" aria-labelledby="frog-ide-path">
+      <div class="ide-bar">
+        <i data-lucide="file-code-2" aria-hidden="true"></i>
+        <strong class="ide-path" id="frog-ide-path"></strong>
+        <span class="ide-meta" id="frog-ide-meta">full checked-in source</span>
+        <button type="button" class="btn btn-ghost" id="frog-ide-close" aria-label="Close code viewer"><i data-lucide="x" aria-hidden="true"></i> Close</button>
+      </div>
+      <pre class="ide-code" id="frog-ide-code"><code></code></pre>
+    </section>
+  </div>
+
+  <div class="code-bank" aria-hidden="true">
+  <!-- FROG_CODE_TEMPLATES -->
+</div>
+
+<script>
+    (() => {
+      const root = document.getElementById('frog-hello-architecture');
+      const diagram = document.getElementById('frog-diagram');
+      const svg = document.getElementById('frog-connections');
+      const labels = document.getElementById('frog-relation-labels');
+      const stepTitle = document.getElementById('frog-step-title');
+      const description = document.getElementById('frog-step-description');
+      const stepOutput = document.getElementById('frog-step-output');
+      const ide = document.getElementById('frog-ide');
+      const idePath = document.getElementById('frog-ide-path');
+      const ideMeta = document.getElementById('frog-ide-meta');
+      const ideCode = document.querySelector('#frog-ide-code code');
+      const closeButton = document.getElementById('frog-ide-close');
+      const overviewButton = document.getElementById('frog-overview-toggle');
+      const overviewLabel = document.getElementById('frog-overview-label');
+      let activeStep = 1;
+      let overviewMode = false;
+      let lastTrigger = null;
+
+      const steps = {
+        1: {
+          title: '1 · Choose one reproducible program recipe',
+          description: 'cfg/bin/frog-build is the human entrypoint. frog_builder.py selects the software-image action, and fpga-demo.manifest.json names the application, startup file, platform sources, assets, linker script, entry symbol, and output regions.',
+          output: 'Output → one deterministic manifest-backed build request',
+          nodes: ['build-shim','frog-builder','manifest','builder','app','crt0','linker','mapyaml'],
+          edges: ['shim-orchestrator','frog-builder-image','manifest-builder','app-builder','crt0-builder','linker-builder','map-builder']
+        },
+        2: {
+          title: '2 · Compose the complete freestanding software image',
+          description: 'The manifest collects project-owned startup, application, runtime helpers, VGA text/font libraries, and initial display assets. This is the software equivalent of dependency composition—there is no hidden OS or libc.',
+          output: 'Output → the exact C, assembly, header, asset, and contract set',
+          nodes: ['manifest','app','crt0','runtimec','vgah','vgac','fonthead','fontc','mmioh','textseed','fontasset','builder'],
+          edges: ['manifest-builder','app-builder','crt0-builder','runtime-builder','vgac-builder','fontc-builder','textseed-builder','fontasset-builder','app-vgah','vgah-vgac','fonthead-fontc']
+        },
+        3: {
+          title: '3 · Cross-compile each selected source for RV32I',
+          description: 'software_image.py resolves the RISC-V tools and compiles every C/assembly unit for rv32i/ilp32 with freestanding flags. process_runner.py is the shared command/logging boundary, while the test file captures the exact commands, validation rules, and failure behavior expected from this AI-generated builder.',
+          output: 'Output → deterministic RV32I object files (.o) + stable command transcripts',
+          nodes: ['builder','process-runner','manifest','app','crt0','runtimec','vgac','fontc','image-tests'],
+          edges: ['runner-builder','manifest-builder','app-builder','crt0-builder','runtime-builder','vgac-builder','fontc-builder','image-tests-builder']
+        },
+        4: {
+          title: '4 · Link address regions and extract loadable memories',
+          description: 'memory_map.py validates the canonical YAML/schema/hash contract. frog.ld places code/rodata in IMEM, data/BSS/stack in DMEM, and seed/font assets in mapped VGA windows; software_image.py then links, extracts, pads, and records all four images.',
+          output: 'Output → ELF + IMEM.mif + DMEM.mif + VGA text/font MIFs + manifest',
+          nodes: ['memory-map-tool','builder','linker','mapyaml','manifest','textseed','fontasset','image-tests'],
+          edges: ['memory-map-builder','linker-builder','map-builder','manifest-builder','textseed-linker','fontasset-linker','image-tests-builder']
+        },
+        5: {
+          title: '5 · Verify the same software image in simulation',
+          description: 'dv_regressions.json chooses the builder action and gating policy; c-smoke.dv.json binds a software selector to a SoC-level test contract. The orchestrator tests document dry-run, dispatch, log-marker, timeout, and failure-propagation expectations.',
+          output: 'Output → a repeatable pass/fail result before touching the board',
+          nodes: ['frog-builder','orchestrator-tests','regressions','dvmanifest','cmanifest','builder','image-tests'],
+          edges: ['regressions-frog-builder','dvmanifest-cmanifest','cmanifest-builder','orchestrator-tests-frog-builder','image-tests-builder']
+        },
+        6: {
+          title: '6 · Bind software memories into the DE10-Lite FPGA project',
+          description: 'build.yaml is the board contract; quartus_flow.py materializes and validates that contract through the shared process runner. ip.yaml explains composition, the QSF selects device/sources/pins/memories, the SDC defines timing, and fast tests keep these files aligned.',
+          output: 'Output → a validated, reproducible Quartus plan with current software memories',
+          nodes: ['frog-builder','builder','process-runner','manifest','fpga-build','quartus-flow','ipcfg','qsf','sdc','fpga-tests'],
+          edges: ['builder-fpga','frog-builder-quartus','quartus-runner','fpga-build-quartus','fpga-build-ipcfg','fpga-build-qsf','fpga-build-sdc','fpga-tests-build']
+        },
+        7: {
+          title: '7 · Program the FPGA—or replace software through live control',
+          description: 'quartus_flow.py keeps compile/program/MIF-reload actions builder-owned and artifact-checked. For faster software iteration, uart_ctrl.py can halt the CPU, load an image through the checked packet protocol, reset the PC, and resume without rebuilding RTL.',
+          output: 'Output → configured FPGA with the selected program ready at reset PC',
+          nodes: ['frog-builder','quartus-flow','process-runner','fpga-build','uart-cli','uart-protocol','uartctrl','uartbridge','orchestrator-tests'],
+          edges: ['frog-builder-quartus','quartus-runner','fpga-build-quartus','uart-cli-protocol','protocol-uart','orchestrator-tests-frog-builder']
+        },
+        8: {
+          title: '8 · Startup calls main; the application uses FROG platform APIs',
+          description: 'crt0.S sets the stack, clears BSS, installs mtvec, and calls main. fpga_demo.c uses the project VGA/MMIO APIs instead of printf: it prints the banner, reads switches/keys, and continuously updates LEDs, seven-segment digits, and mapped VGA text.',
+          output: 'Output → the running “FROG FPGA DEMO” program and visible pixels',
+          nodes: ['crt0','app','vgah','vgac','mmioh','memmaph','textmem','fontmem'],
+          edges: ['linker-crt0','crt0-app','app-vgah','vgah-vgac','app-mmioh','memmap-vgac']
+        }
+      };
+
+      const relations = [
+        {id:'frog-builder-image', from:'frog-builder', to:'builder', label:'-software_image', tip:'frog_builder.py dispatches the selected software-image action into software_image.py.'},
+        {id:'memory-map-builder', from:'memory-map-tool', to:'builder', label:'validated regions', tip:'software_image.py consumes the canonical schema-validated memory-map API instead of parsing YAML independently.'},
+        {id:'runner-builder', from:'process-runner', to:'builder', label:'runs tools', tip:'The shared runner owns command execution, dry-run planning, stable transcripts, and concise failures.'},
+        {id:'frog-builder-quartus', from:'frog-builder', to:'quartus-flow', label:'FPGA action', tip:'The CLI dispatches synthesis, compile, programming, reload, and reporting into the builder-owned Quartus flow.'},
+        {id:'quartus-runner', from:'quartus-flow', to:'process-runner', label:'executes commands', tip:'Quartus actions use the same checked subprocess and transcript boundary as the other builder actions.'},
+        {id:'fpga-build-quartus', from:'fpga-build', to:'quartus-flow', label:'board contract', tip:'quartus_flow.py validates and materializes the device, project, timing, memory, and artifact fields from build.yaml.'},
+        {id:'shim-orchestrator', from:'build-shim', to:'frog-builder', label:'launches', tip:'The repository command shim resolves Python and executes the canonical builder entrypoint.'},
+        {id:'image-tests-builder', from:'image-tests', to:'builder', label:'specifies behavior', tip:'The tests make manifest, command, extraction, padding, metadata, and failure contracts executable.'},
+        {id:'orchestrator-tests-frog-builder', from:'orchestrator-tests', to:'frog-builder', label:'specifies actions', tip:'The orchestration tests capture dispatch, dry-run, simulator, FPGA ownership, and error contracts.'},
+        {id:'fpga-build-ipcfg', from:'ipcfg', to:'fpga-build', label:'project roots', tip:'The IP registry locates the project disciplines consumed by build and validation automation.'},
+        {id:'fpga-build-qsf', from:'fpga-build', to:'qsf', label:'selects QSF', tip:'build.yaml names the Quartus assignment file that owns device, files, pins, and memory initialization.'},
+        {id:'fpga-build-sdc', from:'fpga-build', to:'sdc', label:'selects SDC', tip:'build.yaml names the timing constraint file used by Quartus analysis.'},
+        {id:'fpga-tests-build', from:'fpga-tests', to:'fpga-build', label:'checks contract', tip:'Fast tests verify that the board manifest and Quartus project remain mutually consistent.'},
+        {id:'manifest-builder', from:'manifest', to:'builder', label:'declares inputs', tip:'The selector manifest is the builder’s checked-in source-of-truth for compilation inputs and output regions.'},
+        {id:'cmanifest-builder', from:'cmanifest', to:'builder', label:'c-smoke selector', tip:'The same image builder consumes the larger platform-library self-check manifest.'},
+        {id:'regressions-frog-builder', from:'regressions', to:'frog-builder', label:'selects action', tip:'The regression policy invokes a named builder action with runner, timeout, marker, and triage expectations.'},
+        {id:'dvmanifest-cmanifest', from:'dvmanifest', to:'cmanifest', label:'binds software', tip:'The DV descriptor selects the c-smoke software image as the executable payload for this SoC test.'},
+        {id:'protocol-uart', from:'uart-protocol', to:'uartctrl', label:'shared packet contract', tip:'The Python codec and RTL engine implement the same opcode, length, CRC, status, and response rules.'},
+        {id:'mmiomanifest-builder', from:'mmiomanifest', to:'builder', label:'MMIO selector', tip:'mmio-basic selects a deterministic board-register program and expected signature.'},
+        {id:'vgamanifest-builder', from:'vgamanifest', to:'builder', label:'VGA selector', tip:'vga-pixel-smoke selects display runtime plus a custom glyph workload.'},
+        {id:'consolemanifest-builder', from:'consolemanifest', to:'builder', label:'console selector', tip:'console-demo selects keyboard, console-input, and VGA runtime sources.'},
+        {id:'app-builder', from:'app', to:'builder', label:'compile', tip:'fpga_demo.c is compiled freestanding for rv32i/ilp32.'},
+        {id:'crt0-builder', from:'crt0', to:'builder', label:'entry object', tip:'crt0.S contributes _start, the ELF entry named by the manifest.'},
+        {id:'linker-builder', from:'linker', to:'builder', label:'link layout', tip:'frog.ld assigns sections to the four physical regions.'},
+        {id:'map-builder', from:'mapyaml', to:'builder', label:'region sizes', tip:'The builder sizes BIN/MIF outputs from cfg/memory_map.yaml.'},
+        {id:'runtime-builder', from:'runtimec', to:'builder', label:'compile helper', tip:'The builder compiles the project-owned freestanding memset and memcpy implementation; no host libc is linked.'},
+        {id:'vgac-builder', from:'vgac', to:'builder', label:'compile display API', tip:'The VGA text implementation is one of the runtime sources selected by fpga-demo.manifest.json.'},
+        {id:'fontc-builder', from:'fontc', to:'builder', label:'compile font API', tip:'The optional runtime glyph-access implementation is compiled into the platform image.'},
+        {id:'textseed-builder', from:'textseed', to:'builder', label:'compile text seed', tip:'The seed object guarantees a .vga_text section that the image builder can extract.'},
+        {id:'fontasset-builder', from:'fontasset', to:'builder', label:'compile font table', tip:'The maintained CP437 table becomes the .vga_font section in the linked ELF.'},
+        {id:'fonthead-fontc', from:'fonthead', to:'fontc', label:'declares API', tip:'vga_font.c implements the bounds-checked glyph row and glyph write interface.'},
+        {id:'textseed-linker', from:'textseed', to:'linker', label:'.vga_text', tip:'The section attribute places the seed directly in the mapped VGA text region.'},
+        {id:'fontasset-linker', from:'fontasset', to:'linker', label:'.vga_font', tip:'FROG_VGA_FONT_SECTION places all 4096 font bytes directly in the mapped VGA font region.'},
+        {id:'crt0-app', from:'crt0', to:'app', label:'call main', tip:'After platform initialization, _start transfers control to the application main function.'},
+        {id:'builder-imem', from:'builder', to:'imem', label:'.text → IMEM', tip:'The extracted .text image is loaded into rv_imem before execution.'},
+        {id:'builder-dmem', from:'builder', to:'dmem', label:'.data → DMEM', tip:'Initialized data and the program signature are loaded into rv_dmem_ram.'},
+        {id:'builder-text', from:'builder', to:'textmem', label:'.vga_text', tip:'The VGA text seed is emitted as an independent memory image.'},
+        {id:'builder-font', from:'builder', to:'fontmem', label:'.vga_font', tip:'The CP437 font asset is emitted as its own 4 KiB memory image.'},
+        {id:'linker-crt0', from:'linker', to:'crt0', label:'ENTRY(_start)', tip:'The linker fixes _start at the beginning of IMEM and exports stack/BSS symbols consumed by crt0.'},
+        {id:'imem-if', from:'imem', to:'if', label:'instruction Q101H', tip:'rv_if supplies the word address; rv_imem responds combinationally in the same cycle.'},
+        {id:'if-ctrl', from:'if', to:'ctrl', label:'valid instruction', tip:'Fetch publishes instruction, PC, and validity into Q101H; control owns whether it advances.'},
+        {id:'ctrl-dec', from:'ctrl', to:'dec', label:'decode control', tip:'rv_ctrl classifies the instruction and provides immediate/register-read control to rv_dec.'},
+        {id:'dec-exe', from:'dec', to:'exe', label:'Q102H operands', tip:'Decoded register values and immediate advance into execute.'},
+        {id:'exe-ma', from:'exe', to:'ma', label:'address + store data', tip:'The ALU produces the byte address; forwarding produces the store payload.'},
+        {id:'ma-wb', from:'ma', to:'wb', label:'Q104H payload', tip:'rv_ma carries the instruction and memory effect into the writeback/retire boundary.'},
+        {id:'crt0-cpu', from:'crt0', to:'cpu', label:'executes from IMEM', tip:'crt0 is source code, but after linking/loading its machine words execute in the CPU pipeline.'},
+        {id:'cpu-memsub', from:'cpu', to:'memsub', label:'fetch + data ports', tip:'The CPU publishes one instruction address and one shaped core data request to the memory subsystem.'},
+        {id:'app-vgah', from:'app', to:'vgah', label:'calls API', tip:'main calls frog_vga_text_clear and frog_vga_text_write_string through the public header.'},
+        {id:'vgah-vgac', from:'vgah', to:'vgac', label:'implements', tip:'vga_text.c implements the declarations and layout contract from vga_text.h.'},
+        {id:'app-mmioh', from:'app', to:'mmioh', label:'sets IRGB', tip:'The application uses frog_vga_text_color_write for the global foreground/background pair.'},
+        {id:'memmap-vgac', from:'memmaph', to:'vgac', label:'0x2000_1000', tip:'The library casts FROG_VGA_TEXT_BASE to a volatile byte pointer.'},
+        {id:'ma-ls', from:'ma', to:'ls', label:'Q103H request', tip:'rv_ma presents command, byte address, store data, width, and signedness to the common load/store path.'},
+        {id:'map-ls', from:'mapyaml', to:'ls', label:'decode contract', tip:'The RTL package mirrors these region bases so rv_ls can select exactly one target.'},
+        {id:'ls-dmem', from:'ls', to:'dmem', label:'stack / data', tip:'DMEM accesses carry startup BSS clears, local variables, stack traffic, and signatures.'},
+        {id:'ls-mmio', from:'ls', to:'mmio', label:'color register', tip:'Address 0x2000_0044 selects MMIO_VGA_TEXT_COLOR.'},
+        {id:'ls-text', from:'ls', to:'textmem', label:'character bytes', tip:'Addresses in 0x2000_1000–0x2000_1fff select the VGA text memory window before generic MMIO.'},
+        {id:'mmio-vga', from:'mmio', to:'vga', label:'8-bit IRGB pair', tip:'The global text color crosses into the pixel domain and becomes active at a frame boundary.'},
+        {id:'text-gfx', from:'textmem', to:'gfx', label:'character code', tip:'The current pixel’s 8×16 cell indexes one character byte.'},
+        {id:'font-gfx', from:'fontmem', to:'gfx', label:'glyph row', tip:'Character code concatenated with y[3:0] selects one of sixteen font-row bytes.'},
+        {id:'sync-gfx', from:'sync', to:'gfx', label:'x / y / sync', tip:'Raster position and raw sync/status are pipelined alongside the two synchronous memory reads.'},
+        {id:'map-vga', from:'mapyaml', to:'vga', label:'80×30 · 8×16', tip:'The canonical map owns text dimensions, glyph geometry, and 640×480 timing.'},
+        {id:'gfx-output', from:'gfx', to:'output', label:'RGB + HS/VS', tip:'The graphics engine blanks outside visible pixels and emits aligned color and sync.'},
+        {id:'vga-board', from:'vga', to:'board', label:'t_vga_outputs', tip:'The subsystem record is wired through the board top to the physical VGA pins.'},
+        {id:'frog-builder-regression', from:'frog-builder', to:'regressions', label:'-regression', tip:'The builder reads the regression policy and dispatches each named action with its timeout and runner contract.'},
+        {id:'regression-dv', from:'regressions', to:'dvmanifest', label:'selects test', tip:'A suite entry chooses a software-image smoke descriptor or a directed RTL action.'},
+        {id:'dv-cmanifest', from:'dvmanifest', to:'cmanifest', label:'binds image', tip:'c-smoke.dv.json names the exact c-smoke software image manifest used by DV.'},
+        {id:'frog-builder-fpga', from:'frog-builder', to:'fpga-build', label:'synth / compile', tip:'Friendly FPGA actions remain builder-owned and consume the board manifest.'},
+        {id:'builder-fpga', from:'builder', to:'fpga-build', label:'four memories', tip:'The generated image manifest supplies IMEM, DMEM, VGA text, and VGA font artifacts to the board flow.'},
+        {id:'uart-cli-protocol', from:'uart-cli', to:'uart-protocol', label:'encodes packets', tip:'The CLI uses the dependency-free protocol model for 16-byte requests, responses, and CRC checks.'},
+        {id:'uart-protocol-rtl', from:'uart-protocol', to:'uartctrl', label:'same wire contract', tip:'Python and SystemVerilog share opcodes, status values, little-endian fields, and CRC-16 semantics.'},
+        {id:'builder-uart', from:'builder', to:'uart-cli', label:'image manifest', tip:'The CLI can load the builder-generated memory image over the live UART/debug transport.'}
+      ];
+
+      const escapeHtml = (value) => value.replace(/[&<>]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+
+      function highlight(raw) {
+        const tokens = [];
+        let code = raw.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*|^\s*#[^\n]*/gm, match => {
+          const type = match.trim().startsWith('//') || match.trim().startsWith('/*') || match.trim().startsWith('#') ? 'comment' : 'string';
+          const key = `\u0000${tokens.length}\u0000`;
+          tokens.push(`<span class="tok-${type}">${escapeHtml(match)}</span>`);
+          return key;
+        });
+        code = escapeHtml(code)
+          .replace(/\b(module|endmodule|input|output|logic|assign|always_comb|always_ff|begin|end|if|else|case|endcase|unique|localparam|typedef|struct|static|inline|volatile|void|int|uint8_t|uint32_t|size_t|return|for|while|def|for|in|None|True|False)\b/g, '<span class="tok-keyword">$1</span>')
+          .replace(/\b(0x[0-9a-fA-F]+u?|\d+'[bdh][0-9a-fA-F_xz]+|\d+u?)\b/g, '<span class="tok-number">$1</span>');
+        tokens.forEach((token, index) => { code = code.replace(`\u0000${index}\u0000`, token); });
+        return code;
+      }
+
+      function openFile(button) {
+        const node = button.dataset.node;
+        const template = root.querySelector(`template[data-code-for="${node}"]`);
+        if (!template) return;
+        const raw = template.content.textContent.replace(/^\n|\n\s*$/g, '');
+        const lines = highlight(raw).split('\n');
+        idePath.textContent = button.dataset.file;
+        ideMeta.textContent = `${lines.length} lines · full checked-in file`;
+        ideCode.innerHTML = lines.map((line, index) =>
+          `<span class="code-line"><span class="line-number">${index + 1}</span><span class="line-source">${line || ' '}</span></span>`
+        ).join('');
+        lastTrigger = button;
+        ide.hidden = false;
+        closeButton.focus();
+      }
+
+      function closeIde() {
+        ide.hidden = true;
+        ideCode.textContent = '';
+        if (lastTrigger) lastTrigger.focus();
+      }
+
+      function elementFor(id) {
+        if (id === 'output') return document.getElementById('vga-output');
+        return root.querySelector(`[data-node="${id}"]`);
+      }
+
+      function drawRelations() {
+        const base = diagram.getBoundingClientRect();
+        const width = Math.max(1, base.width);
+        const height = Math.max(1, base.height);
+        svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+        labels.innerHTML = '';
+        if (overviewMode) {
+          svg.innerHTML = '';
+          return;
+        }
+        svg.innerHTML = `<defs><marker id="frog-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"></path></marker></defs>`;
+        const activeEdges = new Set(steps[activeStep].edges);
+
+        relations.forEach(rel => {
+          const fromEl = elementFor(rel.from);
+          const toEl = elementFor(rel.to);
+          if (!fromEl || !toEl) return;
+          // RTL is a clean hierarchy view: story arrows belong only to SW/build/tool layers.
+          if (fromEl.closest('.rtl-lane') || toEl.closest('.rtl-lane')) return;
+          const a = fromEl.getBoundingClientRect();
+          const b = toEl.getBoundingClientRect();
+          const aCenter = {x: a.left - base.left + a.width / 2, y: a.top - base.top + a.height / 2};
+          const bCenter = {x: b.left - base.left + b.width / 2, y: b.top - base.top + b.height / 2};
+          const horizontal = Math.abs(bCenter.x - aCenter.x) > Math.abs(bCenter.y - aCenter.y);
+          let start, end;
+          if (horizontal) {
+            const dir = bCenter.x > aCenter.x ? 1 : -1;
+            start = {x: aCenter.x + dir * a.width / 2, y: aCenter.y};
+            end = {x: bCenter.x - dir * b.width / 2, y: bCenter.y};
+          } else {
+            const dir = bCenter.y > aCenter.y ? 1 : -1;
+            start = {x: aCenter.x, y: aCenter.y + dir * a.height / 2};
+            end = {x: bCenter.x, y: bCenter.y - dir * b.height / 2};
+          }
+          const dx = end.x - start.x;
+          const dy = end.y - start.y;
+          const d = horizontal
+            ? `M ${start.x} ${start.y} C ${start.x + dx * .42} ${start.y}, ${end.x - dx * .42} ${end.y}, ${end.x} ${end.y}`
+            : `M ${start.x} ${start.y} C ${start.x} ${start.y + dy * .42}, ${end.x} ${end.y - dy * .42}, ${end.x} ${end.y}`;
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', d);
+          path.setAttribute('marker-end', 'url(#frog-arrow)');
+          path.setAttribute('class', `relation-path${activeEdges.has(rel.id) ? ' is-active' : ''}`);
+          svg.appendChild(path);
+
+          const label = document.createElement('button');
+          label.type = 'button';
+          label.className = `relation-label${activeEdges.has(rel.id) ? ' is-active' : ''}`;
+          label.textContent = rel.label;
+          label.setAttribute('data-tooltip', rel.tip);
+          label.setAttribute('aria-label', `${rel.label}: ${rel.tip}`);
+          label.style.left = `${start.x + dx * .5}px`;
+          label.style.top = `${start.y + dy * .5}px`;
+          labels.appendChild(label);
+        });
+      }
+
+      function setStep(step) {
+        overviewMode = false;
+        activeStep = step;
+        overviewButton.setAttribute('aria-pressed', 'false');
+        overviewButton.classList.remove('btn-primary');
+        overviewLabel.textContent = 'Show all blocks';
+        const state = steps[step];
+        const activeNodes = new Set(state.nodes);
+        root.querySelectorAll('.story-step').forEach(button => {
+          const selected = Number(button.dataset.step) === step;
+          button.setAttribute('aria-pressed', String(selected));
+          button.classList.toggle('btn-primary', selected);
+        });
+        root.querySelectorAll('.file-node').forEach(node => {
+          node.classList.toggle('is-active', activeNodes.has(node.dataset.node));
+        });
+        document.getElementById('vga-output').classList.toggle('is-active', activeNodes.has('output'));
+        stepTitle.textContent = state.title;
+        description.textContent = state.description;
+        stepOutput.textContent = state.output;
+        requestAnimationFrame(drawRelations);
+      }
+
+      function setOverview(enabled) {
+        overviewMode = enabled;
+        overviewButton.setAttribute('aria-pressed', String(enabled));
+        overviewButton.classList.toggle('btn-primary', enabled);
+        overviewLabel.textContent = enabled ? 'Return to trace' : 'Show all blocks';
+        if (!enabled) {
+          setStep(activeStep);
+          return;
+        }
+        root.querySelectorAll('.story-step').forEach(button => {
+          button.setAttribute('aria-pressed', 'false');
+          button.classList.remove('btn-primary');
+        });
+        root.querySelectorAll('.file-node').forEach(node => node.classList.add('is-active'));
+        document.getElementById('vga-output').classList.add('is-active');
+        stepTitle.textContent = 'All checked-in educational files';
+        description.textContent = 'Every block is shown at full emphasis. Relationship arrows are hidden; hover for a TL;DR or click any block to inspect its complete checked-in file.';
+        stepOutput.textContent = 'Choose any stage above to return to the guided source-to-FPGA flow.';
+        requestAnimationFrame(drawRelations);
+      }
+
+      overviewButton.addEventListener('click', () => setOverview(!overviewMode));
+      root.querySelectorAll('.story-step').forEach(button => {
+        button.addEventListener('click', () => setStep(Number(button.dataset.step)));
+      });
+      root.querySelectorAll('.file-node').forEach(button => {
+        button.addEventListener('click', () => openFile(button));
+      });
+      closeButton.addEventListener('click', closeIde);
+      ide.addEventListener('click', event => { if (event.target === ide) closeIde(); });
+      root.addEventListener('keydown', event => { if (event.key === 'Escape' && !ide.hidden) closeIde(); });
+
+      const observer = new ResizeObserver(() => requestAnimationFrame(drawRelations));
+      observer.observe(diagram);
+      setStep(1);
+    })();
+  </script>
+</div>
+<script src="https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js"></script>
+<script src="https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js"></script>
+<script>
+(() => {
+  if (window.FloatingUIDOM == null) {
+    return;
+  }
+  const { autoUpdate, computePosition, flip, offset, shift, size } =
+    window.FloatingUIDOM;
+  const tooltipPlacements = new Set(["top", "right", "bottom", "left"]);
+  const tooltipId = `codex-visualization-tooltip-${
+    window.crypto?.randomUUID?.() ?? Date.now().toString(36)
+  }`;
+  const tooltipGap = 5;
+  const hoverDelay = 700;
+  const skipDelay = 300;
+  let activeTrigger = null;
+  let pendingTrigger = null;
+  let tooltip = null;
+  let openTimeout = null;
+  let autoUpdateCleanup = null;
+  let positionRequest = 0;
+  let skipDelayUntil = 0;
+
+  const getTrigger = (target) =>
+    target?.nodeType === Node.ELEMENT_NODE
+      ? target.closest("[data-tooltip]")
+      : null;
+  const containsTarget = (trigger, target) =>
+    target?.nodeType != null && trigger.contains(target);
+  const getContent = (trigger) =>
+    trigger.getAttribute("data-tooltip")?.trim() ?? "";
+  const getPlacement = (trigger) => {
+    const placement = trigger.getAttribute("data-tooltip-placement");
+    return tooltipPlacements.has(placement) ? placement : "top";
+  };
+  const getTooltip = () => {
+    if (tooltip == null) {
+      tooltip = document.createElement("div");
+      tooltip.id = tooltipId;
+      tooltip.className = "tooltip";
+      tooltip.setAttribute("role", "tooltip");
+    }
+    return tooltip;
+  };
+  const setDescribedBy = (trigger, described) => {
+    const ids = new Set(
+      (trigger.getAttribute("aria-describedby") ?? "")
+        .split(/\s+/)
+        .filter(Boolean),
+    );
+    if (described) {
+      ids.add(tooltipId);
+    } else {
+      ids.delete(tooltipId);
+    }
+    if (ids.size === 0) {
+      trigger.removeAttribute("aria-describedby");
+    } else {
+      trigger.setAttribute("aria-describedby", [...ids].join(" "));
+    }
+  };
+  const clearOpenTimeout = () => {
+    if (openTimeout != null) {
+      window.clearTimeout(openTimeout);
+      openTimeout = null;
+    }
+    pendingTrigger = null;
+  };
+  const closeTooltip = (activateSkipDelay = true) => {
+    clearOpenTimeout();
+    positionRequest += 1;
+    autoUpdateCleanup?.();
+    autoUpdateCleanup = null;
+    if (activeTrigger == null) {
+      return;
+    }
+    setDescribedBy(activeTrigger, false);
+    activeTrigger = null;
+    tooltip?.remove();
+    if (activateSkipDelay) {
+      skipDelayUntil = Date.now() + skipDelay;
+    }
+  };
+  const updatePosition = (trigger, floating) => {
+    const request = ++positionRequest;
+    void computePosition(trigger, floating, {
+      middleware: [
+        offset(tooltipGap),
+        flip({ padding: tooltipGap }),
+        shift({ padding: tooltipGap }),
+        size({
+          padding: tooltipGap,
+          apply({ availableHeight, availableWidth, elements }) {
+            elements.floating.style.setProperty(
+              "--tooltip-available-width",
+              `${Math.max(0, availableWidth)}px`,
+            );
+            elements.floating.style.setProperty(
+              "--tooltip-available-height",
+              `${Math.max(0, availableHeight)}px`,
+            );
+          },
+        }),
+      ],
+      placement: getPlacement(trigger),
+      strategy: "fixed",
+    })
+      .then(({ x, y }) => {
+        if (activeTrigger !== trigger || request !== positionRequest) {
+          return;
+        }
+        const scale = window.devicePixelRatio || 1;
+        floating.style.transform = `translate(${Math.round(x * scale) / scale}px, ${Math.round(y * scale) / scale}px)`;
+        floating.style.visibility = "visible";
+      })
+      .catch(() => {
+        if (activeTrigger === trigger && request === positionRequest) {
+          closeTooltip(false);
+        }
+      });
+  };
+  const openTooltip = (trigger) => {
+    const content = getContent(trigger);
+    if (!trigger.isConnected || content.length === 0) {
+      return;
+    }
+    clearOpenTimeout();
+    if (activeTrigger === trigger) {
+      return;
+    }
+    closeTooltip();
+    const floating = getTooltip();
+    floating.textContent = content;
+    floating.style.visibility = "hidden";
+    floating.style.transform = "translate(0, 0)";
+    document.body.appendChild(floating);
+    activeTrigger = trigger;
+    setDescribedBy(trigger, true);
+    autoUpdateCleanup = autoUpdate(trigger, floating, () => {
+      updatePosition(trigger, floating);
+    });
+  };
+  const requestOpen = (trigger, immediate = false) => {
+    if (
+      getContent(trigger).length === 0 ||
+      activeTrigger === trigger ||
+      pendingTrigger === trigger
+    ) {
+      return;
+    }
+    clearOpenTimeout();
+    pendingTrigger = trigger;
+    const delay =
+      immediate || activeTrigger != null || Date.now() < skipDelayUntil
+        ? 0
+        : hoverDelay;
+    if (delay === 0) {
+      openTooltip(trigger);
+      return;
+    }
+    openTimeout = window.setTimeout(() => {
+      openTimeout = null;
+      pendingTrigger = null;
+      openTooltip(trigger);
+    }, delay);
+  };
+  const handlePointerOpen = (event) => {
+    if (event.pointerType === "touch") {
+      return;
+    }
+    const trigger = getTrigger(event.target);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    requestOpen(trigger);
+  };
+  const handleLeave = (event) => {
+    const trigger = getTrigger(event.target);
+    if (trigger == null || containsTarget(trigger, event.relatedTarget)) {
+      return;
+    }
+    if (activeTrigger === trigger || pendingTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const handleFocusIn = (event) => {
+    const trigger = getTrigger(event.target);
+    if (trigger?.matches(":focus-visible")) {
+      requestOpen(trigger, true);
+    }
+  };
+  const handleKeyDown = (event) => {
+    if (event.key === "Escape") {
+      closeTooltip();
+    }
+  };
+  const handleContextMenu = (event) => {
+    const trigger = getTrigger(event.target);
+    if (activeTrigger === trigger || pendingTrigger === trigger) {
+      closeTooltip();
+    }
+  };
+  const destroy = () => {
+    closeTooltip(false);
+    document.removeEventListener("pointerover", handlePointerOpen);
+    document.removeEventListener("pointerout", handleLeave);
+    document.removeEventListener("focusin", handleFocusIn);
+    document.removeEventListener("focusout", handleLeave);
+    document.removeEventListener("keydown", handleKeyDown);
+    document.removeEventListener("contextmenu", handleContextMenu);
+    tooltip = null;
+  };
+
+  document.addEventListener("pointerover", handlePointerOpen);
+  document.addEventListener("pointerout", handleLeave);
+  document.addEventListener("focusin", handleFocusIn);
+  document.addEventListener("focusout", handleLeave);
+  document.addEventListener("keydown", handleKeyDown);
+  document.addEventListener("contextmenu", handleContextMenu);
+  window.addEventListener("pagehide", destroy, { once: true });
+})();
+</script>
+<script id="codex-visualization-lucide" async src="https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js"></script>
+<script>
+(() => {
+  const initialize = () => {
+    globalThis.lucide?.createIcons({ attrs: { width: 16, height: 16 } });
+  };
+  if (globalThis.lucide != null) {
+    initialize();
+    return;
+  }
+  document
+    .getElementById("codex-visualization-lucide")
+    ?.addEventListener("load", initialize, { once: true });
+})();
+</script>
+
+</body>
+</html>

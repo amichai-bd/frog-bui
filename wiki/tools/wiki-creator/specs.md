@@ -24,8 +24,7 @@ or replace the custom generator with a documentation framework.
 used for standards-compliant Markdown parsing with the `extra`, `sane_lists`,
 `toc`, and `attr_list` extensions. Repository-specific discovery, routing,
 introduction resolution, link rewriting, validation, navigation, and output
-remain custom code. Raw embedded HTML is not treated as a public authoring
-channel, keeping conversion safe and deterministic.
+remain custom code. Raw embedded HTML inside Markdown is not treated as a public authoring channel, keeping Markdown conversion safe and deterministic. Standalone checked-in `.html` files beneath approved Wiki roots are a separate trusted source type.
 
 This pinned release requires Python 3.9 or newer. That requirement applies to
 the wiki-generation target only; it does not change the builder bootstrap's
@@ -44,8 +43,8 @@ existing repository-wide Python baseline.
 | `wiki/devops/**/*.md` | Agents > DevOps tree |
 | `wiki/issues/**/*.md` | Agents > Git Issues tree |
 
-Root `README.md` and `.agents/skills/**/SKILL.md` are excluded and not generated.
-Recursive discovery is alphabetical and automatic beneath the six wiki roots.
+Standalone HTML sources publish at their repository-relative paths, remain byte-for-byte source-oriented except for deterministic links to other public pages, and appear in the same navigation tree as neighboring Markdown. Their `<title>` supplies the navigation title, with the first H1 and then the filename as fallbacks. Root `README.md` and `.agents/skills/**/SKILL.md` are excluded and not generated.
+Recursive `.md` and `.html` discovery is alphabetical and automatic beneath the six wiki roots.
 The top navbar is an explicit constant and cannot be extended by discovery.
 No visibility metadata is implemented.
 
@@ -131,10 +130,16 @@ syntax. Code preserves whitespace, scrolls horizontally, and is styled for
 light/dark themes. Syntax language classes are emitted; a client-side syntax
 highlighter is intentionally not required in this slice.
 
-Referenced SVG, PNG, JPG/JPEG, and WebP assets are copied to
+Standalone HTML may reference only diffable local assets: CSS, JavaScript, JSON, SVG, TXT, or XML. These assets retain repository-relative output paths; missing, escaping, or non-diffable HTML references fail generation. HTML links to public Markdown or HTML sources are rewritten to their generated routes.
+
+Referenced SVG, PNG, JPG/JPEG, and WebP assets from Markdown are copied to
 `assets/<repository-relative-path>` and references are rewritten. Empty alt text
 warns; missing or unsupported images fail. An image title is converted to a
 `figure` caption.
+
+The exact standalone directive `[[frog-execution-atlas]]` is generator-owned and renders as a responsive iframe plus a full-page link to `frog-execution-atlas.html`. `tools/wiki_creator/templates/frog-execution-atlas.html` is permanent presentation source. Every clickable file block declares a repository-relative `data-file`; dry-run and full generation reject missing, unsafe, or duplicate-node declarations and inject HTML-escaped complete file contents from the current checkout. The generated atlas and its code snapshots are disposable output, not checked-in mirrors.
+
+Atlas presentation source is restricted to diffable text formats: Markdown, HTML, CSS, JavaScript, and XML-based SVG. SVG may be inline or repository-owned; raster references such as PNG, JPEG, WebP, GIF, BMP, and TIFF are rejected while rendering the atlas. This atlas-specific rule does not remove the general wiki renderer's existing support for raster images in unrelated Markdown pages.
 
 Fenced `mermaid` blocks become Mermaid containers. The template loads pinned
 Mermaid 11.16.0 as an ES module with strict security mode. The generator tests
@@ -188,6 +193,8 @@ python -m unittest tools.wiki_creator.test_wiki_creator -v
 python tools/build/frog_builder.py -wiki_generation -dry_run -json
 python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site
 ```
+
+Dry-run reports `execution_atlas_sources` and the generated asset name without writing output. Full generation writes the atlas beside `index.html`, so normal generated-reference validation covers both the Overview iframe and its full-page link.
 
 Pull-request CI runs all four stages on `ubuntu-latest`. Pages installs the same
 pinned dependency, invokes the same full-generation command, uploads
