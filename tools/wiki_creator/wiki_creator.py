@@ -48,14 +48,14 @@ APPROVED_ROOTS = {
     "DevOps": REPO_ROOT / "wiki" / "devops",
     "Git Issues": REPO_ROOT / "wiki" / "issues",
 }
-TOP_NAV = ("F.R.O.G Overview", "Project", "Source", "Tools", "Agents", "GitHub")
+TOP_NAV = ("F.R.O.G Overview", "Execution Atlas", "Project", "Source", "Tools", "Agents", "GitHub")
 REQUIRED_INPUTS = [REPO_ROOT / "wiki" / "README.md", REPO_ROOT / "AGENTS.md", *APPROVED_ROOTS.values()]
 ASSET_SUFFIXES = {".svg", ".png", ".jpg", ".jpeg", ".webp"}
 MARKDOWN_EXTENSIONS = ["extra", "sane_lists", "toc", "attr_list"]
 LINK_PATTERN = re.compile(r"(?P<image>!)?\[(?P<label>[^]]*)\]\((?P<target>[^)]+)\)")
 HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.+?)\s*$", re.MULTILINE)
-EXECUTION_ATLAS_DIRECTIVE = "[[frog-execution-atlas]]"
 EXECUTION_ATLAS_TEMPLATE = TOOL_ROOT / "templates" / "frog-execution-atlas.html"
+EXECUTION_ATLAS_PAGE_OUTPUT = "execution-atlas.html"
 
 
 @dataclass
@@ -397,15 +397,31 @@ def render_markdown(page: Page, page_by_source: dict[Path, Page], assets: dict[P
     )
     body = re.sub(r"<li>\[ \]\s*", '<li class="task-list-item"><input type="checkbox" disabled> ', body)
     body = re.sub(r"<li>\[[xX]\]\s*", '<li class="task-list-item"><input type="checkbox" checked disabled> ', body)
-    body = body.replace(
-        f"<p>{EXECUTION_ATLAS_DIRECTIVE}</p>",
-        '<section class="execution-atlas-embed" aria-label="Interactive source-to-FPGA execution atlas">'
-        f'<iframe class="execution-atlas-frame" src="{EXECUTION_ATLAS_OUTPUT}" '
-        'title="Interactive FROG source-to-FPGA execution atlas" loading="lazy"></iframe>'
-        f'<p><a href="{EXECUTION_ATLAS_OUTPUT}">Open the execution atlas in a full page</a></p>'
-        '</section>',
-    )
     return body
+
+
+def execution_atlas_page() -> Page:
+    body = (
+        '<section class="atlas-page">'
+        '<div class="atlas-page-heading">'
+        '<h1>Execution Atlas</h1>'
+        '<p>Explore the checked-in program, software platform, build flow, and RTL hierarchy. '
+        'Select a stage, hover for technical context, or open any file to inspect its complete current source.</p>'
+        '<button id="atlas-expand" class="atlas-view-button" type="button" '
+        'aria-controls="atlas-viewer" aria-expanded="false">Expand view</button>'
+        '</div>'
+        '<div id="atlas-viewer" class="atlas-viewer" data-atlas-viewer role="region" '
+        'aria-label="Interactive source-to-FPGA execution atlas">'
+        '<div class="atlas-expanded-bar">'
+        '<strong>Execution Atlas</strong>'
+        '<button id="atlas-exit" class="atlas-view-button" type="button" hidden>Exit expanded view</button>'
+        '</div>'
+        f'<iframe class="execution-atlas-frame" src="{EXECUTION_ATLAS_OUTPUT}" '
+        'title="Interactive FROG source-to-FPGA execution atlas"></iframe>'
+        '</div>'
+        '</section>'
+    )
+    return Page(None, EXECUTION_ATLAS_PAGE_OUTPUT, "Execution Atlas", "Execution Atlas", None, (), virtual_body=body)
 
 
 def render_page(page: Page, pages: list[Page], trees: dict[str, TreeNode], assets: dict[Path, str]) -> str:
@@ -438,7 +454,7 @@ def _tree_html(node: TreeNode, active: Page, root: bool = False) -> str:
 
 
 def sidebar_html(page: Page, trees: dict[str, TreeNode]) -> str:
-    if page.section == "F.R.O.G Overview":
+    if page.section in {"F.R.O.G Overview", "Execution Atlas"}:
         return ""
     if page.section == "Agents":
         groups = []
@@ -459,6 +475,8 @@ def _landing_for(name: str, pages: list[Page], trees: dict[str, TreeNode]) -> st
         return "index.html"
     if name == "Agents":
         return next(page.output_name for page in pages if page.source == (REPO_ROOT / "AGENTS.md").resolve())
+    if name == "Execution Atlas":
+        return EXECUTION_ATLAS_PAGE_OUTPUT
     intro = trees[name].introduction
     if not intro:
         raise ValueError(f"generated navigation has no landing page for {name}")
@@ -478,7 +496,7 @@ def top_nav_html(page: Page, pages: list[Page], trees: dict[str, TreeNode]) -> s
 
 
 def breadcrumbs_html(page: Page, pages: list[Page], trees: dict[str, TreeNode]) -> str:
-    if page.section == "F.R.O.G Overview":
+    if page.section in {"F.R.O.G Overview", "Execution Atlas"}:
         return ""
     crumbs = [('<a href="index.html">F.R.O.G Overview</a>')]
     if page.section == "Agents":
@@ -517,6 +535,7 @@ def render_shell(page: Page, pages: list[Page], trees: dict[str, TreeNode], body
         sidebar=sidebar_block,
         layout_class=" with-sidebar" if sidebar else "",
         breadcrumbs=breadcrumbs_html(page, pages, trees),
+        article_class=" atlas-article" if page.section == "Execution Atlas" else "",
         body=body,
     )
 
@@ -625,6 +644,7 @@ def build_site(output: Path, dry_run: bool) -> dict:
                 REPO_ROOT, EXECUTION_ATLAS_TEMPLATE
             )
             pages, title_warnings = collect_pages()
+            pages.append(execution_atlas_page())
             warnings.extend(title_warnings)
             trees, virtual, tree_warnings, tree_errors = build_trees(pages)
             pages.extend(virtual)

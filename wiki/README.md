@@ -8,14 +8,6 @@ repository.
 
 Use this page to understand the system at a glance and choose where to go next.
 
-## Interactive Source-To-FPGA Atlas
-
-Follow the checked-in `fpga-demo` program from source selection through compilation, linking, simulation, FPGA realization, loading, startup, and visible VGA execution. Select a stage to highlight its files, hover for a short explanation, or click a file to inspect the complete source from the same repository revision used to generate this site.
-
-The atlas is maintained entirely as diffable text: Markdown and HTML/CSS/JavaScript, with XML-based SVG allowed for vector graphics. It does not depend on static PNG or other raster snapshots.
-
-[[frog-execution-atlas]]
-
 ## What FROG Does
 
 FROG runs freestanding RISC-V software on a small CPU and exposes the platform

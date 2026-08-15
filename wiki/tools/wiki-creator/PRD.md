@@ -14,7 +14,8 @@ roots.
 
 ## User Goals
 
-- Read `wiki/README.md` as the focused F.R.O.G landing page.
+- Read `wiki/README.md` as the focused F.R.O.G landing page without embedding the execution atlas.
+- Open the execution atlas from its dedicated top-level tab and expand it within the webpage when more canvas space is useful.
 - Navigate the stable Overview, Project, Source, Tools, Agents, and GitHub areas
   without seeing repository filenames or paths as presentation labels.
 - Follow deep, hierarchical documentation trees without manually maintained page
@@ -35,8 +36,7 @@ section; discovery never creates a top-navbar entry.
 
 ## Navigation Experience
 
-The explicit top navbar order is F.R.O.G Overview, Project, Source, Tools,
-Agents, and the external GitHub repository link. Overview has no sidebar.
+The explicit top navbar order is F.R.O.G Overview, Execution Atlas, Project, Source, Tools, Agents, and the external GitHub repository link. Overview and Execution Atlas have no sidebar. The atlas tab owns a dedicated wrapper page with normal embedded and webpage-expanded views.
 Project, Configuration (within the Project section), Source, and Tools use hierarchical section trees. Agents renders
 `AGENTS.md` and presents exactly DevOps and Git Issues as its sidebar groups.
 
@@ -92,7 +92,7 @@ factual diagrams through a pinned static-site integration.
   images/assets, ambiguous introductions, duplicate outputs, conversion failure,
   missing generator resources, and unsafe output locations fail.
 
-The Overview embeds a generator-owned execution-atlas directive. Its version-controlled HTML template owns layout, stage narratives, selected file paths, and hover summaries; generation validates those paths and injects the complete current file contents into the disposable atlas output. Updating the selected file list remains an intentional template change, while ordinary source edits require no atlas snapshot update.
+A dedicated generator-owned Execution Atlas page embeds the standalone atlas output; the Overview landing content does not. Its version-controlled HTML template owns layout, stage narratives, selected file paths, and hover summaries; generation validates those paths and injects the complete current file contents into the disposable atlas output. The wrapper may expand with webpage CSS and JavaScript, but never invokes browser or operating-system fullscreen. Updating the selected file list remains an intentional template change, while ordinary source edits require no atlas snapshot update.
 
 The execution atlas must remain reviewable as text. Its permanent sources are Markdown, HTML, CSS, JavaScript, and, when a drawn image is useful, XML-based SVG. Static PNG, JPEG, WebP, or other raster snapshots are not atlas source and must not be required to understand, review, or maintain it.
 
