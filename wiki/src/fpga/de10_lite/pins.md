@@ -21,21 +21,24 @@ The six eight-bit `HEX` assignments are listed explicitly in the QSF to keep
 segment-to-pin review mechanical. HEX outputs are electrically active-low;
 the wrapper passes the existing MMIO segment encoding through unchanged.
 
-## GPIO Header IO
+## Expansion Header IO
 
 The DE10-Lite has no dedicated PS/2 connector and the FROG serial transport is
-exposed on GPIO. The checked-in wiring contract is:
+exposed on the Arduino Uno R3 digital header. PS/2 remains on the separate
+40-pin GPIO header. The checked-in wiring contract is:
 
-| FROG signal | GPIO index | Package pin | Electrical note |
-| --- | ---: | --- | --- |
-| `PS2_CLK` | 0 | `V10` | 3.3 V input with weak pull-up; external PS/2 level/power wiring must be safe. |
-| `PS2_DAT` | 1 | `W10` | 3.3 V input with weak pull-up; receive-only. |
-| `UART_RXD` | 3 | `W9` | 3.3 V input with weak pull-up; connect to adapter TX. |
-| `UART_TXD` | 5 | `W8` | 3.3 V output; connect to adapter RX. |
+| FROG signal | Board header position | Package pin | Electrical note |
+| --- | --- | --- | --- |
+| `PS2_CLK` | GPIO[0] | `V10` | 3.3 V input with weak pull-up; external PS/2 level/power wiring must be safe. |
+| `PS2_DAT` | GPIO[1] | `W10` | 3.3 V input with weak pull-up; receive-only. |
+| `UART_RXD` | Arduino D0/RX | `AB5` | 3.3 V input with weak pull-up; connect to adapter TX. |
+| `UART_TXD` | Arduino D1/TX | `AB6` | 3.3 V output; connect to adapter RX. |
 
 External adapters must share board ground and must not drive 5 V into FPGA IO.
-The pin locations follow the DE10-Lite board template; FROG-specific allocation
-of those GPIO positions is owned by this spec and QSF.
+USB-UART wiring is crossed by signal role: adapter TX connects to Arduino D0/RX
+and adapter RX connects to Arduino D1/TX. The pin locations follow the DE10-Lite
+board template; FROG-specific allocation of those header positions is owned by
+this spec and QSF.
 
 ## Reference Evidence
 

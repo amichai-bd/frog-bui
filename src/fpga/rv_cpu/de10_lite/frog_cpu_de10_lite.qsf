@@ -173,9 +173,9 @@ set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_B[*]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_HS
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_VS
 
-# GPIO header: UART on GPIO[3]/GPIO[5], PS/2 on GPIO[0]/GPIO[1]
-set_location_assignment PIN_W9 -to UART_RXD
-set_location_assignment PIN_W8 -to UART_TXD
+# Arduino Uno R3 header: UART on D0/RX and D1/TX; PS/2 remains on GPIO[0]/GPIO[1]
+set_location_assignment PIN_AB5 -to UART_RXD
+set_location_assignment PIN_AB6 -to UART_TXD
 set_location_assignment PIN_V10 -to PS2_CLK
 set_location_assignment PIN_W10 -to PS2_DAT
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_RXD

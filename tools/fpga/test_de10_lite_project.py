@@ -55,6 +55,14 @@ class De10LiteProjectContractTests(unittest.TestCase):
         pins = [pin for pin, _ in assignments]
         targets = [target for _, target in assignments]
         self.assertEqual(len(pins), len(set(pins)), "package pins must be unique")
+        target_to_pin = {target: pin for pin, target in assignments}
+        self.assertEqual(
+            {"UART_RXD": "PIN_AB5", "UART_TXD": "PIN_AB6"},
+            {
+                target: target_to_pin.get(target)
+                for target in ("UART_RXD", "UART_TXD")
+            },
+        )
         self.assertEqual(
             len(targets), len(set(targets)), "top-level pin targets must be unique"
         )
@@ -79,7 +87,8 @@ class De10LiteProjectContractTests(unittest.TestCase):
         for instance in (
             "u_rv_cpu", "u_rv_memory_subsystem", "u_uart_ctrl",
             "u_rv_uart_debug_ctrl", "u_frog_de10_25mhz_pll",
-            "u_rv_button_reset_sync", "u_rv_pixel_reset_sync",
+            "u_rv_button_reset_sync_cpu",
+            "u_rv_button_reset_sync_pixel",
         ):
             self.assertIn(instance, top)
         self.assertIn(".rst_25MHz", top)
