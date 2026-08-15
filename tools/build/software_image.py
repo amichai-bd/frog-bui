@@ -9,7 +9,7 @@ import shutil
 from pathlib import Path
 from typing import Optional
 
-from tools.build import process_runner
+from tools.build import memory_map, process_runner
 
 
 TOOL_PREFIXES = ("riscv64-unknown-elf-", "riscv32-unknown-elf-")
@@ -307,21 +307,6 @@ def _write_command_output(result: dict, path: Path) -> None:
         path.write_text(result["output"], encoding="utf-8")
 
 
-def load_memory_regions(path: Path) -> dict[str, dict[str, int]]:
-    """Read region base/size pairs from the deliberately simple checked-in YAML."""
-    regions: dict[str, dict[str, int]] = {}
-    current: Optional[str] = None
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
-        stripped = raw_line.strip()
-        if stripped.startswith("- name:"):
-            current = stripped.split(":", 1)[1].strip()
-            regions[current] = {}
-        elif current and stripped.startswith(("base:", "size:")):
-            key, value = stripped.split(":", 1)
-            regions[current][key] = int(value.strip(), 0)
-    return regions
-
-
 def declared_paths(output_dir: Path, selector: str) -> dict[str, Path]:
     return {
         "elf": output_dir / f"{selector}.elf",
@@ -363,6 +348,29 @@ def build(
     selector = manifest["selector"]
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = declared_paths(output_dir, selector)
+    try:
+        model = memory_map.load_repo_model(repo_root)
+        memory_map.validate_selector_manifest(
+            manifest, model, source=manifest_path.relative_to(repo_root).as_posix()
+        )
+        contract_report = memory_map.check_contract(repo_root)
+        if not contract_report["ok"]:
+            raise memory_map.MemoryMapError(
+                "generated-drift",
+                "generated memory-map consumers are stale",
+                yaml_key=contract_report["diagnostics"][0].get("yaml_key", "generated-consumer"),
+            )
+    except memory_map.MemoryMapError as exc:
+        clear_declared_outputs(output_dir, selector)
+        return {
+            "ok": False,
+            "compiler": "not-run",
+            "toolchain_backend": toolchain_backend,
+            "reason": f"memory-map contract failure: {exc.message}",
+            "diagnostics": [exc.diagnostic()],
+            "commands": [],
+            "written": [],
+        }
     required_inputs = [*manifest["sources"], manifest["linker_script"], manifest["memory_map"]]
     missing_inputs = [item for item in required_inputs if not (repo_root / item).is_file()]
     if missing_inputs:
@@ -512,7 +520,7 @@ def build(
             symbol_note = "nm failed or was blocked; symbols extracted with objdump -t"
             paths["symbols"].write_text(symbol_note + "\n\n" + fallback["output"], encoding="utf-8")
 
-    memory = load_memory_regions(repo_root / manifest["memory_map"])
+    memory = model.metadata()
     paths["imem_mif"].write_text(
         binary_to_mif(paths["imem_bin"].read_bytes(), memory["imem"]["size"] // 4),
         encoding="utf-8",
@@ -560,6 +568,13 @@ def build(
         for name in (".text", ".data", ".bss", ".vga_text", ".vga_font")
         if name in sections
     }
+    expected_signature = manifest.get("expected_signature")
+    if isinstance(expected_signature, dict):
+        expected_signature = dict(expected_signature)
+        if {"address", "region", "offset"}.intersection(expected_signature):
+            expected_signature["address"] = memory_map.resolve_region_reference(
+                expected_signature, model, key="expected_signature"
+            )
     payload = {
         "schema": "frog.generated_software_image.v1",
         "status": "success",
@@ -567,10 +582,13 @@ def build(
         "sources": source_inputs,
         "linker_script": manifest["linker_script"],
         "memory_map": manifest["memory_map"],
+        "memory_map_schema": memory_map.MODEL_SCHEMA,
+        "memory_map_sha256": model.canonical_sha256,
         "isa": manifest["architecture"],
         "abi": manifest["abi"],
         "entry": manifest["entry"],
         "entry_address": entry_address,
+        "expected_signature": expected_signature,
         "toolchain": {
             "backend": toolchain_backend,
             "compiler": compiler,

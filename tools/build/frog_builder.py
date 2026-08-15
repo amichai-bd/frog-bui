@@ -30,6 +30,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tools.ci_check import host_check, rtl_structure_check  # noqa: E402
+from tools.build import memory_map  # noqa: E402
 from tools.build import software_image  # noqa: E402
 from tools.build import quartus_flow  # noqa: E402
 from tools.stats import ci_stats  # noqa: E402
@@ -381,7 +382,11 @@ TARGETS = [
     Target("host_check", "config-qa", "hosted", "implemented",
            "Host dependency report for required-now and required-later tools."),
     Target("config_qa", "config-qa", "hosted", "implemented",
-           "Validate checked-in builder-owned configuration seeds."),
+           "Validate checked-in builder-owned configuration and generated contracts."),
+    Target("memory_map_check", "config-qa", "hosted", "implemented",
+           "Validate the canonical memory map and checked-in generated consumers."),
+    Target("memory_map_generate", "config-qa", "hosted", "implemented",
+           "Regenerate declared RTL, C, and linker memory-map consumers."),
     Target("rtl_compile", "rtl-compile", "hosted", "implemented",
            "Run bootstrap RTL package and macro static checks."),
     Target("rv32i_smoke", "dv-smoke", "self-hosted", "implemented",
@@ -468,18 +473,7 @@ CONFIG_REQUIREMENTS = {
         "frog_cpu_de10_lite.sta.rpt",
         "frog_cpu_de10_lite.sof",
     ],
-    "cfg/memory_map.yaml": [
-        "version:",
-        "status:",
-        "ownership:",
-        "address_width:",
-        "regions:",
-        "registers:",
-        "ps2_control: rw_w1p",
-        "ps2_control: 0x00000001",
-        "access: w1p",
-        "consumer_rule:",
-    ],
+
 }
 
 RTL_STATIC_REQUIREMENTS = {
@@ -1326,12 +1320,47 @@ def _check_file_markers(relative_path: str, markers: List[str]) -> dict:
     return item
 
 
+def _memory_map_check_item(report: dict) -> dict:
+    return {
+        "path": memory_map.CONFIG_RELATIVE.as_posix(),
+        "ok": report["ok"],
+        "missing": [],
+        "notes": [
+            f"{item.get('code')}: {item.get('yaml_key')}: {item.get('message')}"
+            for item in report.get("diagnostics", [])
+        ],
+        "diagnostics": report.get("diagnostics", []),
+    }
+
+
+def run_memory_map(generate: bool = False) -> dict:
+    try:
+        return (
+            memory_map.generate_contract(REPO_ROOT)
+            if generate
+            else memory_map.check_contract(REPO_ROOT)
+        )
+    except memory_map.MemoryMapError as exc:
+        return {
+            "schema": memory_map.REPORT_SCHEMA,
+            "ok": False,
+            "action": "generate" if generate else "check",
+            "diagnostics": [exc.diagnostic()],
+        }
+
+
 def run_config_qa() -> dict:
     checks = [
         _validate_config_file(path, markers)
         for path, markers in CONFIG_REQUIREMENTS.items()
     ]
-    return {"ok": all(check["ok"] for check in checks), "checks": checks}
+    memory_report = run_memory_map()
+    checks.append(_memory_map_check_item(memory_report))
+    return {
+        "ok": all(check["ok"] for check in checks),
+        "checks": checks,
+        "memory_map": memory_report,
+    }
 
 
 def _run_command(command: List[str], cwd: Path, timeout: int = 30) -> dict:
@@ -1596,6 +1625,8 @@ def run_rtl_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         checks.append(item)
 
     checks.extend(_memory_geometry_checks())
+    memory_report = run_memory_map()
+    checks.append(_memory_map_check_item(memory_report))
     structure_check = rtl_structure_check.run_check(REPO_ROOT)
     checks.append({
         "path": "tools/ci_check/rtl_structure_check.py",
@@ -1661,6 +1692,7 @@ def run_rtl_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         "ok": static_ok and simulator_compile["ok"],
         "checks": checks,
         "structure_check": structure_check,
+        "memory_map": memory_report,
         "simulator_compile": simulator_compile,
     }
 
@@ -1681,6 +1713,15 @@ def run_software_image(
         }
 
     manifest = json.loads((REPO_ROOT / selected["manifest"]).read_text(encoding="utf-8"))
+    memory_report = run_memory_map()
+    selector_diagnostics = []
+    try:
+        model = memory_map.load_repo_model(REPO_ROOT)
+        memory_map.validate_selector_manifest(
+            manifest, model, source=selected["manifest"]
+        )
+    except memory_map.MemoryMapError as exc:
+        selector_diagnostics.append(exc.diagnostic())
     manifest_inputs = [
         *manifest["sources"],
         manifest["linker_script"],
@@ -1692,6 +1733,17 @@ def run_software_image(
     ]))
     checks = [_check_file_markers(path, []) for path in required_files]
     checks.append(_check_file_markers(selected["manifest"], selected["manifest_markers"]))
+    checks.append(_memory_map_check_item(memory_report))
+    checks.append({
+        "path": selected["manifest"],
+        "ok": not selector_diagnostics,
+        "missing": [],
+        "notes": [
+            f"{item.get('code')}: {item.get('yaml_key')}: {item.get('message')}"
+            for item in selector_diagnostics
+        ],
+        "diagnostics": selector_diagnostics,
+    })
     ok = all(check["ok"] for check in checks)
 
     configured_output = Path(manifest["output_root"])
@@ -1742,6 +1794,7 @@ def run_software_image(
         "dry_run": dry_run,
         "ok": ok and build_report["ok"],
         "checks": checks,
+        "memory_map": memory_report,
         "artifacts": artifacts,
         "written": build_report["written"],
         "commands": build_report["commands"],
@@ -4427,7 +4480,9 @@ def _usage() -> str:
         "implemented actions:\n"
         "  -bootstrap       run hosted-safe builder bootstrap target\n"
         "  -host_check      run host dependency report\n"
-        "  -config_qa       validate builder-owned config seeds\n"
+        "  -config_qa       validate builder-owned config and generated contracts\n"
+        "  -memory_map_check validate canonical YAML and generated consumers\n"
+        "  -memory_map_generate regenerate declared RTL/C/linker consumers\n"
         "  -rtl_compile     run bootstrap RTL package/macro static checks\n"
         "  -dv_compile      validate CPU/UART/PS2 TBs; add -simulator to compile\n"
         "  -rv32i_smoke     run directed RV32I arith/branch/jump/load-store smoke\n"
@@ -4485,6 +4540,34 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             print(_render_bootstrap_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in (
+        "-memory_map_check",
+        "--memory-map-check",
+        "-memory_map_generate",
+        "--memory-map-generate",
+    ):
+        allowed = {"-json", "--json"}
+        unknown = [item for item in rest if item not in allowed]
+        if unknown:
+            sys.stderr.write(
+                f"frog-build: unrecognized arguments for {action}: {' '.join(unknown)}\n"
+            )
+            return 2
+        as_json = "-json" in rest or "--json" in rest
+        report = run_memory_map(
+            generate=action in ("-memory_map_generate", "--memory-map-generate")
+        )
+        if as_json:
+            print(json.dumps(report, indent=2, sort_keys=True))
+        else:
+            print("RESULT: PASS" if report["ok"] else "RESULT: FAIL")
+            print(f"ACTION: memory-map-{report.get('action')}")
+            for item in report.get("diagnostics", []):
+                print(f"ERROR: {item.get('message')}")
+                print(f"YAML KEY: {item.get('yaml_key')}")
+                print(f"REMEDIATION: {item.get('remediation')}")
         return 0 if report["ok"] else 1
 
     if action in ("-config_qa", "--config-qa"):

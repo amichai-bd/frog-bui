@@ -27,7 +27,7 @@ roots.
 ## Public Content Model
 
 The public inputs are `wiki/README.md`, `AGENTS.md`, and recursive Markdown under
-`wiki/project/`, `wiki/src/`, `wiki/tools/`, `wiki/devops/`, and `wiki/issues/`.
+`wiki/project/`, `wiki/cfg/`, `wiki/src/`, `wiki/tools/`, `wiki/devops/`, and `wiki/issues/`.
 Root `README.md` and `.agents/skills/**/SKILL.md` are deliberately excluded.
 New Markdown under an approved tree is discovered automatically and inherits its
 section; discovery never creates a top-navbar entry.
@@ -36,12 +36,13 @@ section; discovery never creates a top-navbar entry.
 
 The explicit top navbar order is F.R.O.G Overview, Project, Source, Tools,
 Agents, and the external GitHub repository link. Overview has no sidebar.
-Project, Source, and Tools use hierarchical section trees. Agents renders
+Project, Configuration (within the Project section), Source, and Tools use hierarchical section trees. Agents renders
 `AGENTS.md` and presents exactly DevOps and Git Issues as its sidebar groups.
 
 Directory introductions orient readers without appearing twice:
 
 - Project, DevOps, and Git Issues use a local `README.md`.
+- Configuration publishes `wiki/cfg/` inside the Project section without adding a top-navbar item.
 - Source uses `wiki/src/README.md` at its root. Descendant directories prefer a
   local `README.md`, then fall back to a matching case-insensitive
   `BKM-dirname.md` file.

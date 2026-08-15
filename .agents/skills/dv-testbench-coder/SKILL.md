@@ -106,3 +106,11 @@ together in the same PR or record the conflict as a blocker on the issue.
 - Run `python tools/build/frog_builder.py -regression -level level0` for the
   fast CPU gate and level1 for broader review confidence when the change crosses
   CPU integration boundaries.
+
+
+## Canonical Memory-Map Rule
+
+DV consumes generated `rv_pkg` constants or canonical manifest metadata and
+must not create literal architecture maps. Run the positive/negative
+`tools.build.test_memory_map` fixtures and reject stale-consumer false PASS
+before simulation or regression claims.

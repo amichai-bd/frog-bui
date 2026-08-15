@@ -24,8 +24,9 @@ Use this page to understand the project-wide contract before diving into a disci
 | --- | --- |
 | `cfg/bin/` | Repo-local wrapper scripts and host-tool entrypoints. |
 | `cfg/ci/` | CI helper inputs and hosted-check configuration. |
+| `cfg/schema/` | Versioned machine-readable configuration schemas, including `memory_map.schema.json`. |
 | `cfg/ip.yaml` | IP and toolchain path configuration placeholder. |
-| `cfg/memory_map.yaml` | Memory-map configuration placeholder. |
+| `cfg/memory_map.yaml` | Enforceable canonical cross-layer memory-map contract. |
 
 ## Implementation Source (`src/`)
 
@@ -62,6 +63,7 @@ families for synth, program, or stats.
 
 | Path | Role |
 | --- | --- |
+| `wiki/cfg/` | Canonical configuration schema/workflow documentation. |
 | `wiki/project/` | PRD, project BKM, architecture, and root layout. |
 | `wiki/devops/` | GitHub, CI, builder, and runner specs. |
 | `wiki/issues/` | Issue outline, capabilities contract, and issue BKM. |
@@ -88,3 +90,11 @@ issue explicitly changes policy:
 - Quartus local databases and `output_files/`
 
 See `.gitignore` and `AGENTS.md` for the ignore policy.
+
+
+## Canonical Configuration Documentation
+
+`wiki/cfg/memory-map.md` owns the memory-map schema/generation workflow.
+Generated consumers remain checked-in source at their canonical RTL/SW paths;
+only build outputs belong under ignored `workdir/`. Future FPGA reload work uses
+the builder model and generated manifest rather than adding a parallel config tree.

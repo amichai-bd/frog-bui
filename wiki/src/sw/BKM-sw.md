@@ -86,3 +86,13 @@ details that would make this BKM too crowded.
 | Are memory and MMIO assumptions documented? | Yes, in system architecture, RTL, or SW specs. |
 | Can the behavior be built through the builder? | Yes, through declared software-image or dependent targets. |
 | Is simulation coverage considered first? | Yes, unless the behavior genuinely requires FPGA hardware. |
+
+
+## Canonical Memory Map
+
+`cfg/memory_map.yaml` is the only shared address/register/geometry source.
+`src/sw/include/frog/memory_map.h` is entirely generated and the `MEMORY` block
+in `src/sw/frog.ld` is generated between markers; public API behavior and linker
+`SECTIONS` policy remain hand-owned. Software-image selectors name canonical
+regions, and every dry run/build must fail on schema, selector, or drift errors.
+See `wiki/cfg/memory-map.md` and run `-memory_map_check` before software validation.

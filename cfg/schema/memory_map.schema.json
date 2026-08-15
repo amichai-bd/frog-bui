@@ -1,0 +1,310 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "frog.memory_map.v1",
+  "x-frog-version": 1,
+  "title": "FROG canonical cross-layer memory map",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "version", "status", "ownership", "compatibility",
+    "address_width", "data_width", "endianness", "regions", "registers"
+  ],
+  "properties": {
+    "schema": {"const": "frog.memory_map.v1"},
+    "version": {"const": 1},
+    "status": {"const": "canonical"},
+    "ownership": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["owner", "check_action", "generate_action", "schema_file", "generated_consumers"],
+      "properties": {
+        "owner": {"const": "python-builder"},
+        "check_action": {"const": "-memory_map_check"},
+        "generate_action": {"const": "-memory_map_generate"},
+        "schema_file": {"const": "cfg/schema/memory_map.schema.json"},
+        "generated_consumers": {
+          "const": [
+            "src/rtl/rv_cpu/rv_pkg.sv",
+            "src/sw/include/frog/memory_map.h",
+            "src/sw/frog.ld"
+          ]
+        }
+      }
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["additive_change", "breaking_change"],
+      "properties": {
+        "additive_change": {"type": "string", "minLength": 1},
+        "breaking_change": {"const": "bump schema and version"}
+      }
+    },
+    "address_width": {"const": 32},
+    "data_width": {"const": 32},
+    "endianness": {"const": "little"},
+    "regions": {
+      "type": "array",
+      "minItems": 6,
+      "items": {"$ref": "#/$defs/region"}
+    },
+    "registers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uart_debug", "board", "vga"],
+      "properties": {
+        "uart_debug": {"$ref": "#/$defs/uartBlock"},
+        "board": {"$ref": "#/$defs/boardBlock"},
+        "vga": {"$ref": "#/$defs/vgaBlock"}
+      }
+    }
+  },
+  "$defs": {
+    "unsigned": {"type": "integer", "minimum": 0, "maximum": 4294967295},
+    "positive": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+    "field": {
+      "oneOf": [
+        {"type": "integer", "minimum": 0, "maximum": 31},
+        {"type": "string", "pattern": "^[0-9]+:[0-9]+$"}
+      ]
+    },
+    "linker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "attributes", "section"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "attributes": {"type": "string", "pattern": "^[rwx]+$"},
+        "section": {"type": "string", "pattern": "^\\.[A-Za-z0-9_.]+$"}
+      }
+    },
+    "region": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "order", "base", "size", "access", "image", "description"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "order": {"type": "integer", "minimum": 0},
+        "base": {"$ref": "#/$defs/unsigned"},
+        "size": {"$ref": "#/$defs/positive"},
+        "parent": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "access": {"enum": ["rx", "rw", "ro", "mmio"]},
+        "image": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "linker": {"$ref": "#/$defs/linker"},
+        "description": {"type": "string", "minLength": 1}
+      }
+    },
+    "uartOffsets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "control", "rx_data", "tx_data", "debug_addr", "debug_data"],
+      "properties": {
+        "status": {"$ref": "#/$defs/unsigned"},
+        "control": {"$ref": "#/$defs/unsigned"},
+        "rx_data": {"$ref": "#/$defs/unsigned"},
+        "tx_data": {"$ref": "#/$defs/unsigned"},
+        "debug_addr": {"$ref": "#/$defs/unsigned"},
+        "debug_data": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "boardOffsets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hex0", "hex1", "hex2", "hex3", "hex4", "hex5", "ledr", "switches",
+        "keys", "vga_text_color", "vga_status", "ps2_data", "ps2_status", "ps2_control"
+      ],
+      "properties": {
+        "hex0": {"$ref": "#/$defs/unsigned"},
+        "hex1": {"$ref": "#/$defs/unsigned"},
+        "hex2": {"$ref": "#/$defs/unsigned"},
+        "hex3": {"$ref": "#/$defs/unsigned"},
+        "hex4": {"$ref": "#/$defs/unsigned"},
+        "hex5": {"$ref": "#/$defs/unsigned"},
+        "ledr": {"$ref": "#/$defs/unsigned"},
+        "switches": {"$ref": "#/$defs/unsigned"},
+        "keys": {"$ref": "#/$defs/unsigned"},
+        "vga_text_color": {"$ref": "#/$defs/unsigned"},
+        "vga_status": {"$ref": "#/$defs/unsigned"},
+        "ps2_data": {"$ref": "#/$defs/unsigned"},
+        "ps2_status": {"$ref": "#/$defs/unsigned"},
+        "ps2_control": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "boardAccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hex0_hex5", "ledr", "switches", "keys", "vga_text_color", "vga_status", "ps2_data", "ps2_status", "ps2_control"],
+      "properties": {
+        "hex0_hex5": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "ledr": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "switches": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "keys": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "vga_text_color": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "vga_status": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "ps2_data": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "ps2_status": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "ps2_control": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]}
+      }
+    },
+    "readMasks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hex0_hex5", "ledr", "switches", "keys", "vga_text_color", "vga_status", "ps2_data", "ps2_status", "ps2_control"],
+      "properties": {
+        "hex0_hex5": {"$ref": "#/$defs/unsigned"},
+        "ledr": {"$ref": "#/$defs/unsigned"},
+        "switches": {"$ref": "#/$defs/unsigned"},
+        "keys": {"$ref": "#/$defs/unsigned"},
+        "vga_text_color": {"$ref": "#/$defs/unsigned"},
+        "vga_status": {"$ref": "#/$defs/unsigned"},
+        "ps2_data": {"$ref": "#/$defs/unsigned"},
+        "ps2_status": {"$ref": "#/$defs/unsigned"},
+        "ps2_control": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "writeMasks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hex0_hex5", "ledr", "vga_text_color", "ps2_control"],
+      "properties": {
+        "hex0_hex5": {"$ref": "#/$defs/unsigned"},
+        "ledr": {"$ref": "#/$defs/unsigned"},
+        "vga_text_color": {"$ref": "#/$defs/unsigned"},
+        "ps2_control": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "resetValues": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hex0_hex5", "ledr", "vga_text_color", "ps2_control"],
+      "properties": {
+        "hex0_hex5": {"$ref": "#/$defs/unsigned"},
+        "ledr": {"$ref": "#/$defs/unsigned"},
+        "vga_text_color": {"$ref": "#/$defs/unsigned"},
+        "ps2_control": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "controlField": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bit", "access", "readback"],
+      "properties": {
+        "bit": {"type": "integer", "minimum": 0, "maximum": 31},
+        "access": {"enum": ["rw", "w1p"]},
+        "readback": {"enum": ["persistent", "zero"]}
+      }
+    },
+    "ps2": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fifo_depth", "data_fields", "status_fields", "control_fields"],
+      "properties": {
+        "fifo_depth": {"$ref": "#/$defs/positive"},
+        "data_fields": {
+          "type": "object", "additionalProperties": false,
+          "required": ["scan_code", "parity_error", "frame_error"],
+          "properties": {
+            "scan_code": {"$ref": "#/$defs/field"},
+            "parity_error": {"$ref": "#/$defs/field"},
+            "frame_error": {"$ref": "#/$defs/field"}
+          }
+        },
+        "status_fields": {
+          "type": "object", "additionalProperties": false,
+          "required": ["valid", "empty", "full", "fifo_count", "overflow_seen", "parity_error_seen", "frame_error_seen", "error_seen"],
+          "properties": {
+            "valid": {"$ref": "#/$defs/field"},
+            "empty": {"$ref": "#/$defs/field"},
+            "full": {"$ref": "#/$defs/field"},
+            "fifo_count": {"$ref": "#/$defs/field"},
+            "overflow_seen": {"$ref": "#/$defs/field"},
+            "parity_error_seen": {"$ref": "#/$defs/field"},
+            "frame_error_seen": {"$ref": "#/$defs/field"},
+            "error_seen": {"$ref": "#/$defs/field"}
+          }
+        },
+        "control_fields": {
+          "type": "object", "additionalProperties": false,
+          "required": ["enable", "clear_fifo", "clear_errors"],
+          "properties": {
+            "enable": {"$ref": "#/$defs/controlField"},
+            "clear_fifo": {"$ref": "#/$defs/controlField"},
+            "clear_errors": {"$ref": "#/$defs/controlField"}
+          }
+        }
+      }
+    },
+    "uartBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_region", "access_width", "behavior", "offsets"],
+      "properties": {
+        "base_region": {"type": "string"},
+        "access_width": {"enum": [8, 16, 32]},
+        "behavior": {"type": "string", "minLength": 1},
+        "offsets": {"$ref": "#/$defs/uartOffsets"}
+      }
+    },
+    "boardBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["base_region", "access_width", "offsets", "access", "read_masks", "write_masks", "reset_values", "ps2"],
+      "properties": {
+        "base_region": {"type": "string"},
+        "access_width": {"enum": [8, 16, 32]},
+        "offsets": {"$ref": "#/$defs/boardOffsets"},
+        "access": {"$ref": "#/$defs/boardAccess"},
+        "read_masks": {"$ref": "#/$defs/readMasks"},
+        "write_masks": {"$ref": "#/$defs/writeMasks"},
+        "reset_values": {"$ref": "#/$defs/resetValues"},
+        "ps2": {"$ref": "#/$defs/ps2"}
+      }
+    },
+    "vgaTiming": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pixel_clock_hz", "h_visible", "h_front_porch", "h_sync", "h_back_porch", "h_total", "v_visible", "v_front_porch", "v_sync", "v_back_porch", "v_total", "hsync_active_low", "vsync_active_low"],
+      "properties": {
+        "pixel_clock_hz": {"$ref": "#/$defs/positive"},
+        "h_visible": {"$ref": "#/$defs/positive"},
+        "h_front_porch": {"$ref": "#/$defs/positive"},
+        "h_sync": {"$ref": "#/$defs/positive"},
+        "h_back_porch": {"$ref": "#/$defs/positive"},
+        "h_total": {"$ref": "#/$defs/positive"},
+        "v_visible": {"$ref": "#/$defs/positive"},
+        "v_front_porch": {"$ref": "#/$defs/positive"},
+        "v_sync": {"$ref": "#/$defs/positive"},
+        "v_back_porch": {"$ref": "#/$defs/positive"},
+        "v_total": {"$ref": "#/$defs/positive"},
+        "hsync_active_low": {"type": "boolean"},
+        "vsync_active_low": {"type": "boolean"}
+      }
+    },
+    "vgaBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text_base_region", "font_base_region", "text_columns", "text_rows", "text_cell_bytes", "glyph_width", "glyph_height", "glyph_count", "timing", "status_bits"],
+      "properties": {
+        "text_base_region": {"type": "string"},
+        "font_base_region": {"type": "string"},
+        "text_columns": {"$ref": "#/$defs/positive"},
+        "text_rows": {"$ref": "#/$defs/positive"},
+        "text_cell_bytes": {"$ref": "#/$defs/positive"},
+        "glyph_width": {"$ref": "#/$defs/positive"},
+        "glyph_height": {"$ref": "#/$defs/positive"},
+        "glyph_count": {"$ref": "#/$defs/positive"},
+        "timing": {"$ref": "#/$defs/vgaTiming"},
+        "status_bits": {
+          "type": "object", "additionalProperties": false,
+          "required": ["visible", "hblank", "vblank"],
+          "properties": {
+            "visible": {"$ref": "#/$defs/field"},
+            "hblank": {"$ref": "#/$defs/field"},
+            "vblank": {"$ref": "#/$defs/field"}
+          }
+        }
+      }
+    }
+  }
+}

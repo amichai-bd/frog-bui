@@ -28,6 +28,11 @@ jobs:
           mkdir -p workdir/reports/ci-input
           python3 tools/build/frog_builder.py -bootstrap -tag ci -json > workdir/reports/ci-input/bootstrap.json
           cat workdir/reports/ci-input/bootstrap.json
+      - name: Validate canonical memory map
+        run: |
+          python3 -m unittest tools.build.test_memory_map -v
+          python3 tools/build/frog_builder.py -memory_map_check -json > workdir/reports/ci-input/memory-map.json
+          cat workdir/reports/ci-input/memory-map.json
       - name: Validate RTL structure
         run: |
           python3 -m unittest tools.ci_check.test_rtl_structure_check -v

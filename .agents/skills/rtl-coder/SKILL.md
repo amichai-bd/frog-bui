@@ -33,8 +33,7 @@ Read before editing covered paths:
 
 1. Put shared ISA, memory-map, CSR constants, types, and functions in
    `src/rtl/rv_cpu/rv_pkg.sv`; do not duplicate encodings locally. Treat
-   `cfg/memory_map.yaml` as the checked-in address-map seed when package
-   constants need to match platform regions.
+   `cfg/memory_map.yaml` as canonical and its delimited package block as generated.
 2. Implement ordinary sequential state with the macros in
    `src/rtl/common/macros.svh` instead of ad hoc `always_ff`; document any
    deliberate exception.
@@ -139,3 +138,11 @@ blocker on the issue.
   MMIO data/status/control, or input-error changes.
 - Update the HAS/MAS spec in the same PR as the RTL change.
 - Do not commit simulator logs, waveform databases, or other generated output.
+
+
+## Canonical Memory-Map Rule
+
+`cfg/memory_map.yaml` is canonical. The delimited memory-map block in
+`rv_pkg.sv` is generated; never edit it by hand or duplicate its address,
+MMIO, PS/2, or VGA constants. Run `-memory_map_generate` after an approved YAML
+change and require `-memory_map_check` plus RTL validation.

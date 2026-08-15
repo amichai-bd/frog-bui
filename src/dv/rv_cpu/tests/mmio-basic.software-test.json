@@ -9,7 +9,8 @@
   "vga_font_mif": "workdir/build/software_images/mmio-basic/mmio-basic.vga_font.mif",
   "pass_signature": {
     "symbol": "frog_demo_signature",
-    "address": "0x10000000",
+    "region": "dmem",
+    "offset": "0x0",
     "value": "0x4d4d494f"
   },
   "observable_side_effects": {

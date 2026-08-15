@@ -15,7 +15,7 @@ import stat
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
-from tools.build import process_runner
+from tools.build import memory_map, process_runner
 
 
 BOARD_MANIFEST = Path("src/fpga/rv_cpu/de10_lite/build.yaml")
@@ -213,6 +213,12 @@ def _sha256(path: Path) -> str:
 
 
 def validate_board_manifest(repo_root: Path, manifest: dict) -> dict:
+    try:
+        model = memory_map.load_repo_model(repo_root)
+    except memory_map.MemoryMapError as exc:
+        raise QuartusFlowError(
+            f"canonical memory-map failure at {exc.yaml_key}: {exc.message}"
+        ) from exc
     expected_scalars = {
         "schema": "frog.fpga_board.v1",
         "board": "de10_lite",
@@ -246,9 +252,18 @@ def validate_board_manifest(repo_root: Path, manifest: dict) -> dict:
             f"software_image.default_selector must be {DEFAULT_SELECTOR}"
         )
     required_memories = _require_list(software, "required_memories")
-    if required_memories != ["imem", "dmem", "vga_text", "vga_font"]:
+    expected_memories = [region.name for region in model.image_regions()]
+    if required_memories != expected_memories:
         raise QuartusFlowError(
-            "software_image.required_memories must be imem, dmem, vga_text, vga_font"
+            "software_image.required_memories must match canonical image regions: "
+            + ", ".join(expected_memories)
+        )
+    clock_contract = _require_mapping(manifest, "clock_contract")
+    expected_pixel_hz = model.registers["vga"]["timing"]["pixel_clock_hz"]
+    if clock_contract.get("pixel_hz") != expected_pixel_hz:
+        raise QuartusFlowError(
+            "clock_contract.pixel_hz must match "
+            "registers.vga.timing.pixel_clock_hz in cfg/memory_map.yaml"
         )
     bindings = _require_mapping(software, "init_bindings")
     for memory in required_memories:
@@ -509,6 +524,16 @@ def _validate_generated_image(
         raise QuartusFlowError(
             "generated software image status/selector does not match the request"
         )
+    try:
+        memory_map.validate_generated_manifest(
+            generated,
+            memory_map.load_repo_model(repo_root),
+            source=manifest_value,
+        )
+    except memory_map.MemoryMapError as exc:
+        raise QuartusFlowError(
+            f"generated image memory-map failure at {exc.yaml_key}: {exc.message}"
+        ) from exc
     generated_backend = generated.get("toolchain", {}).get("backend")
     report_backend = report.get("toolchain_backend")
     if generated_backend != expected_backend or report_backend != expected_backend:

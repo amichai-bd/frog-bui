@@ -1,0 +1,38 @@
+[
+  {
+    "name": "overlap",
+    "path": ["regions", 1, "base"],
+    "value": 0,
+    "code": "region-overlap"
+  },
+  {
+    "name": "bad-alignment",
+    "path": ["regions", 1, "base"],
+    "value": 268435460,
+    "code": "region-alignment"
+  },
+  {
+    "name": "duplicate-name",
+    "path": ["regions", 1, "name"],
+    "value": "imem",
+    "code": "duplicate-region"
+  },
+  {
+    "name": "out-of-region-offset",
+    "path": ["registers", "board", "offsets", "ps2_control"],
+    "value": 65536,
+    "code": "register-containment"
+  },
+  {
+    "name": "mask-too-wide",
+    "path": ["registers", "board", "read_masks", "ps2_status"],
+    "value": 4294967296,
+    "code": "register-mask-width"
+  },
+  {
+    "name": "overlapping-fields",
+    "path": ["registers", "board", "ps2", "status_fields", "empty"],
+    "value": 0,
+    "code": "field-overlap"
+  }
+]

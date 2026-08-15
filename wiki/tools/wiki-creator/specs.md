@@ -38,13 +38,14 @@ existing repository-wide Python baseline.
 | `wiki/README.md` | `index.html`, F.R.O.G Overview, no sidebar |
 | `AGENTS.md` | Agents main page |
 | `wiki/project/**/*.md` | Project tree |
+| `wiki/cfg/**/*.md` | Project > Configuration tree |
 | `wiki/src/**/*.md` | Source tree |
 | `wiki/tools/**/*.md` | Tools tree |
 | `wiki/devops/**/*.md` | Agents > DevOps tree |
 | `wiki/issues/**/*.md` | Agents > Git Issues tree |
 
 Root `README.md` and `.agents/skills/**/SKILL.md` are excluded and not generated.
-Recursive discovery is alphabetical and automatic beneath the five wiki roots.
+Recursive discovery is alphabetical and automatic beneath the six wiki roots.
 The top navbar is an explicit constant and cannot be extended by discovery.
 No visibility metadata is implemented.
 
@@ -82,7 +83,8 @@ The navbar is exactly:
 F.R.O.G Overview is visually emphasized. The current section and page are
 marked active. GitHub has no internal page or sidebar.
 
-Sidebars are directory trees. Child directories sort alphabetically before
+Configuration pages keep the stable Project top-navbar selection and use their own
+Configuration tree; no new top-navbar entry is introduced. Sidebars are directory trees. Child directories sort alphabetically before
 pages, which then sort by user-facing title. The active branch opens
 automatically. Directories remain expandable without an introduction, but only
 directories with an introduction are clickable. Mobile view exposes the tree
@@ -195,7 +197,7 @@ The CI workflow also uploads successful PR output as a seven-day
 
 ## Validation Coverage
 
-Focused fixtures cover approved/excluded discovery, recursive pages and
+Focused fixtures cover approved/excluded discovery, Configuration-to-Project routing, recursive pages and
 directories, README and BKM introductions, non-clickable directories, exact
 navbar order, landing/sidebar behavior, absence of local table-of-contents
 panels, canonical acronym labels, absence of published TLDR headings,

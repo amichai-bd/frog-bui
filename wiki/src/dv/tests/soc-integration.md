@@ -48,7 +48,7 @@ A pass requires all of the following:
   poisoned initialization;
 - every retire event is supported and matches PC, instruction, register, and
   memory/MMIO fields from the reference model;
-- the program writes `0x4d4d494f` to `0x10000000`;
+- the program writes `0x4d4d494f` to canonical region `dmem` at offset zero;
 - LEDR is `0x155`, HEX0-HEX5 are `3f 06 5b 4f 66 6d`, and VGA text color is
   `0xf4`; and
 - the transcript contains `SoC software TB summary:` and `RESULT: PASS` with

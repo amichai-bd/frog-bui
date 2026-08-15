@@ -245,3 +245,17 @@ python tools/build/frog_builder.py -ip frog_cpu -fpga program -test fpga-demo -d
 part of `-rtl_compile`. JSON includes the stable structural report and geometry
 results. This portable source check is distinct from the self-hosted simulator
 and future builder-owned Quartus evidence; it never claims RAM inference.
+
+
+## Memory-Map Actions
+
+`-memory_map_check [-json]` is a hosted, read-only action returning
+`frog.memory_map_report.v1`. It validates `frog.memory_map.v1`, semantic
+cross-layer constraints, and all declared generated consumers. Any other flag
+is usage exit 2; contract/drift failure is exit 1; success is exit 0.
+
+`-memory_map_generate [-json]` validates first and deterministically rewrites
+only the declared RTL/C/linker generated boundaries. JSON reports the normalized
+model hash and changed paths. Config QA, RTL compile, and software-image paths
+invoke check semantics internally so a stale map cannot false-PASS. The detailed
+schema and Issue #33 handoff live in `wiki/cfg/memory-map.md`.

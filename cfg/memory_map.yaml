@@ -1,15 +1,26 @@
-# FROG Memory Map Seed
+# FROG canonical cross-layer memory-map contract.
 #
-# RTL, software, DV, and FPGA specs must consume this builder-owned map instead
-# of duplicating address constants in local files.
+# Every address, region size, register offset/mask/reset, and VGA/PS2 geometry
+# shared across RTL, software, DV, and FPGA tooling is owned here. Generated
+# consumers must be refreshed only with the builder action named below.
 
+schema: frog.memory_map.v1
 version: 1
-status: bootstrap
+status: canonical
 
 ownership:
   owner: python-builder
-  entrypoint: cfg/bin/frog-build
-  consumer_rule: RTL/SW/DV/FPGA specs consume this map rather than duplicate constants.
+  check_action: -memory_map_check
+  generate_action: -memory_map_generate
+  schema_file: cfg/schema/memory_map.schema.json
+  generated_consumers:
+    - src/rtl/rv_cpu/rv_pkg.sv
+    - src/sw/include/frog/memory_map.h
+    - src/sw/frog.ld
+
+compatibility:
+  additive_change: retain schema and version
+  breaking_change: bump schema and version
 
 address_width: 32
 data_width: 32
@@ -17,33 +28,72 @@ endianness: little
 
 regions:
   - name: imem
+    order: 0
     base: 0x00000000
     size: 0x00010000
-    description: Instruction memory seed region.
+    access: rx
+    image: program
+    linker:
+      name: IMEM
+      attributes: rx
+      section: .text
+    description: Instruction memory region.
   - name: dmem
+    order: 1
     base: 0x10000000
     size: 0x00010000
-    description: Data memory seed region.
+    access: rw
+    image: data
+    linker:
+      name: DMEM
+      attributes: rw
+      section: .data
+    description: Data memory region.
   - name: mmio
+    order: 2
     base: 0x20000000
     size: 0x00010000
+    access: mmio
+    image: none
     description: Memory-mapped IO aperture.
   - name: uart_debug
+    order: 3
     base: 0x20000000
     size: 0x00000100
+    parent: mmio
+    access: mmio
+    image: none
     description: UART/debug-visible control window.
   - name: vga_text
+    order: 4
     base: 0x20001000
     size: 0x00001000
+    parent: mmio
+    access: rw
+    image: display_text
+    linker:
+      name: VGA_TEXT
+      attributes: rw
+      section: .vga_text
     description: VGA text memory window.
   - name: vga_font
+    order: 5
     base: 0x20002000
     size: 0x00001000
+    parent: mmio
+    access: rw
+    image: display_font
+    linker:
+      name: VGA_FONT
+      attributes: rw
+      section: .vga_font
     description: VGA font memory window.
 
 registers:
   uart_debug:
     base_region: uart_debug
+    access_width: 32
+    behavior: reserved_for_cpu_visible_debug_binding
     offsets:
       status: 0x00
       control: 0x04
@@ -80,6 +130,12 @@ registers:
       ps2_status: ro
       ps2_control: rw_w1p
     read_masks:
+      hex0_hex5: 0x000000ff
+      ledr: 0x000003ff
+      switches: 0x000003ff
+      keys: 0x00000003
+      vga_text_color: 0x000000ff
+      vga_status: 0x00000007
       ps2_data: 0x000003ff
       ps2_status: 0x000007ff
       ps2_control: 0x00000001
@@ -132,15 +188,19 @@ registers:
     glyph_count: 256
     timing:
       pixel_clock_hz: 25000000
-      visible_width: 640
-      visible_height: 480
-      total_width: 800
-      total_height: 525
+      h_visible: 640
+      h_front_porch: 16
+      h_sync: 96
+      h_back_porch: 48
+      h_total: 800
+      v_visible: 480
+      v_front_porch: 10
+      v_sync: 2
+      v_back_porch: 33
+      v_total: 525
       hsync_active_low: true
       vsync_active_low: true
     status_bits:
       visible: 0
       hblank: 1
       vblank: 2
-
-consumer_rule: RTL/SW/DV/FPGA specs consume this map rather than duplicate constants.

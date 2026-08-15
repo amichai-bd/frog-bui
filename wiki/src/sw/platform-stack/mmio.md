@@ -4,7 +4,7 @@
 
 `src/sw/include/frog/mmio.h` is the public, freestanding software interface to
 the platform MMIO aperture. Region and register values originate in
-`cfg/memory_map.yaml`; `memory_map.h` mirrors them for C.
+`cfg/memory_map.yaml`; the generated `memory_map.h` exposes them to C.
 
 ## API Contract
 
@@ -27,7 +27,7 @@ four-bit count, and sticky overflow/parity/frame/aggregate error bits.
 that clear FIFO state and sticky errors. The helper preserves enable when it
 emits a clear pulse. Software uses `FROG_MMIO_PS2_CONTROL_RD_MASK` (`0x1`) for
 readback and `FROG_MMIO_PS2_CONTROL_WR_MASK` (`0x7`) for writes, matching the
-distinct masks in `cfg/memory_map.yaml` and `rv_pkg`. Reserved bits read zero.
+canonical YAML and generated package constants. Reserved bits read zero.
 
 The authoritative access, reset, field, and deferred-behavior table is
 `wiki/src/rtl/MAS/MAS_memory_subsystem.md` “Board MMIO Register Contract.”
@@ -44,3 +44,13 @@ RTL behavior is checked by
 `python tools/build/frog_builder.py -vga_smoke` on a ModelSim/Questa host.
 Connected PS2 register behavior is checked by
 `python tools/build/frog_builder.py -ps2_smoke`.
+
+
+## Canonical Register Metadata
+
+MMIO region bases, register offsets, read/write masks, reset values, access
+classes, PS/2 fields, and VGA status bits are canonical in
+`cfg/memory_map.yaml`. Software consumes generated `memory_map.h` constants;
+`mmio.h` owns typed accessors and behavior but no numeric address table. The
+semantic validator rejects out-of-region offsets, collisions, invalid masks,
+overlapping fields, and reset values that set reserved bits.

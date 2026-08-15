@@ -59,3 +59,11 @@ in the same PR or record the conflict as a blocker on the issue.
 
 - Spec edits land in the same PR as related implementation changes.
 - Issue and PR bodies name the concrete `wiki/` paths touched.
+
+
+## Canonical Memory-Map Rule
+
+Memory-map documentation points to `cfg/memory_map.yaml` and
+`wiki/cfg/memory-map.md`. Numeric tables are explanatory snapshots, never a
+co-equal source. Keep behavior in its owning HAS/MAS/BKM and document the exact
+check/generation commands when shared values change.

@@ -66,3 +66,11 @@ together in the same PR or record the conflict as a blocker on the issue.
 - Run `python -m unittest tools.uart_ctrl.test_uart_ctrl -v` for UART CLI or
   protocol changes; live board access is not required for hosted validation.
 - Update the tool PRD/spec in the same PR as the code change.
+
+
+## Canonical Memory-Map Rule
+
+Tools that need region metadata import `tools.build.memory_map`; they do not
+parse `cfg/memory_map.yaml` independently. Generated image consumers require
+the current schema/hash/region metadata before side effects. UART load-image is
+still debug writes, not Quartus MIF reload.

@@ -11,8 +11,8 @@ domain uses `clk`/`rst`; raster generation uses `clk_25MHz`/`rst_25MHz`. The sub
 storage and scanout, but not the later DE10-Lite PLL/top-level pin binding,
 application display library, or hardware acceptance.
 
-The source-of-truth addresses and dimensions are in `cfg/memory_map.yaml` and
-mirrored for RTL in `rv_pkg.sv`:
+The source-of-truth addresses, dimensions, timing, status bits, and pixel clock
+are in `cfg/memory_map.yaml` and generated into `rv_pkg.sv`:
 
 | Contract | Value |
 | --- | --- |
@@ -140,3 +140,13 @@ self-hosted actions.
 - #33: post-fit memory-node discovery, MIF reload compatibility, and reload optimization.
 - #34: safe board programming.
 - #47: physical VGA acceptance and demonstration evidence.
+
+
+## Canonical Configuration Boundary
+
+The values in the tables are explanatory snapshots of `registers.vga` and the
+VGA regions in the canonical YAML. Capacity and timing sums are validated, and
+`-memory_map_check` rejects a stale RTL/C/linker consumer. Pixel pipeline,
+frame-boundary color behavior, CDC, and RAM semantics remain behavior-owned by
+this MAS. Issue #33 may consume canonical image-region metadata but must not
+create VGA reload addresses.

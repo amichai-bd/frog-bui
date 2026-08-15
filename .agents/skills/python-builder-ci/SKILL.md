@@ -127,3 +127,11 @@ in the same PR or record the conflict as a blocker on the issue.
 
 - Tool or CI behavior changes update the relevant `wiki/devops/` or
   `wiki/tools/` specs in the same PR.
+
+
+## Canonical Memory-Map Rule
+
+Use `tools.build.memory_map` for every memory-map consumer. Keep
+`-memory_map_check` read-only and hosted; keep `-memory_map_generate`
+deterministic and limited to declared RTL/C/linker boundaries. Config QA, RTL
+compile, software-image paths, and CI must fail on invalid schema or drift.

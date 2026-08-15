@@ -95,8 +95,9 @@ Exactly one input style is selected:
 1. `--image-manifest <path>` consumes a successful
    `frog.generated_software_image.v1` builder manifest. It reads IMEM, DMEM,
    VGA text, and VGA font base and size from `memory_regions` and resolves the
-   MIFs in `memory_outputs`, in that order. Absent optional outputs are skipped
-   for compatibility with older generated manifests.
+   MIFs in `memory_outputs`, in that order. Absent optional outputs are skipped, but canonical `memory_map`,
+   `memory_map_schema`, `memory_map_sha256`, and exact `memory_regions` metadata
+   are mandatory; stale or older manifests fail before transport opens.
    This is the generated output schema; the checked-in selector input uses the
    distinct `frog.software_image.v1` schema documented in
    `wiki/src/sw/platform-stack/software-image-artifacts.md`.
@@ -220,3 +221,12 @@ Hosted CI runs the unit tests, ping/read dry-runs, and a `load-image` dry-run
 against the real `c-smoke` generated manifest/MIF outputs produced earlier in
 the job. A physical UART device is not a required PR gate; board-visible
 validation remains a later integration handoff.
+
+
+## Canonical Memory-Map Validation
+
+Explicit MIF loading parses the configured canonical YAML through
+`tools.build.memory_map`. Generated-manifest loading requires the current
+schema/hash and exact canonical region metadata before any live transport
+opens. The CLI does not own address defaults or a YAML parser. This remains UART
+debug writes, not Issue #33 Quartus MIF reload.
