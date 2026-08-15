@@ -87,7 +87,8 @@ class De10LiteProjectContractTests(unittest.TestCase):
         for instance in (
             "u_rv_cpu", "u_rv_memory_subsystem", "u_uart_ctrl",
             "u_rv_uart_debug_ctrl", "u_frog_de10_25mhz_pll",
-            "u_rv_button_reset_sync", "u_rv_pixel_reset_sync",
+            "u_rv_button_reset_sync_cpu",
+            "u_rv_button_reset_sync_pixel",
         ):
             self.assertIn(instance, top)
         self.assertIn(".rst_25MHz", top)
