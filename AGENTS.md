@@ -22,6 +22,7 @@ Top-level source areas:
 |-- cfg/
 |   |-- bin/
 |   |-- ci/
+|   |-- schema/
 |   |-- ip.yaml
 |   `-- memory_map.yaml
 |-- src/
@@ -49,6 +50,7 @@ Top-level source areas:
 |   `-- stats/
 |-- worktrees/        # ignored disposable Codex issue worktrees
 `-- wiki/
+    |-- cfg/
     |-- project/
     |-- devops/
     |-- issues/

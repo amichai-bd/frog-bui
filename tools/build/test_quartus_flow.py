@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools.build import frog_builder, quartus_flow
+from tools.build import frog_builder, memory_map, quartus_flow
 
 
 def _sha256(path: Path) -> str:
@@ -55,6 +55,16 @@ class QuartusFlowTests(unittest.TestCase):
         self.tempdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tempdir.cleanup)
         self.repo = Path(self.tempdir.name)
+        self.contract_model = memory_map.load_repo_model(
+            Path(__file__).resolve().parents[2]
+        )
+        model_patch = mock.patch.object(
+            quartus_flow.memory_map,
+            "load_repo_model",
+            return_value=self.contract_model,
+        )
+        model_patch.start()
+        self.addCleanup(model_patch.stop)
         self.board = self.repo / "src" / "fpga" / "rv_cpu" / "de10_lite"
         self.board.mkdir(parents=True)
         rtl = self.repo / "src" / "rtl"
@@ -114,6 +124,8 @@ project_files:
   qpf: frog_cpu_de10_lite.qpf
   qsf: frog_cpu_de10_lite.qsf
   sdc: frog_cpu_de10_lite.sdc
+clock_contract:
+  pixel_hz: 25000000
 software_image:
   default_selector: fpga-demo
   manifest_schema: frog.generated_software_image.v1
@@ -193,6 +205,12 @@ generated_ignored:
                     "schema": quartus_flow.GENERATED_IMAGE_SCHEMA,
                     "status": "success",
                     "selector": selector,
+                    "memory_map": memory_map.CONFIG_RELATIVE.as_posix(),
+                    "memory_map_schema": memory_map.MODEL_SCHEMA,
+                    "memory_map_sha256": self.contract_model.canonical_sha256,
+                    "memory_regions": self.contract_model.metadata(
+                        [region.name for region in self.contract_model.image_regions()]
+                    ),
                     "toolchain": {"backend": toolchain_backend},
                     "artifacts": generated,
                 }),

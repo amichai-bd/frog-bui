@@ -13,7 +13,7 @@ does not own CPU instruction semantics or VGA scanout internals.
 
 ## Address Map
 
-The bootstrap source of truth is `cfg/memory_map.yaml`. Named architecture
+The enforceable source of truth is `cfg/memory_map.yaml`. Named architecture
 ownership lives in `wiki/project/system-architecture.md`. `rv_pkg.sv` and
 `src/sw/include/frog/memory_map.h` are consumers; do not invent a second map in
 MAS text.
@@ -161,21 +161,22 @@ only after the request has been identified as MMIO.
 
 ### Memory-Map Sources
 
-The region-map seed is
-[`cfg/memory_map.yaml`](https://github.com/amichai-bd/frog-bui/blob/main/cfg/memory_map.yaml).
+The canonical region/register model is
+[`cfg/memory_map.yaml`](https://github.com/amichai-bd/frog-bui/blob/main/cfg/memory_map.yaml),
+validated and generated as specified by `wiki/cfg/memory-map.md`.
 The [system architecture](../../../project/system-architecture.md) names the
-region ownership. The RTL mirror, region decoder, and MMIO offsets live in
+region ownership. The generated RTL constants and MMIO offsets live in
 [`rv_pkg.sv`](https://github.com/amichai-bd/frog-bui/blob/main/src/rtl/rv_cpu/rv_pkg.sv),
-and software consumes the matching definitions through
+while its hand-written region decoder consumes those constants, and software
+consumes the matching definitions through
 [`memory_map.h`](https://github.com/amichai-bd/frog-bui/blob/main/src/sw/include/frog/memory_map.h).
 The directed memory smoke configuration records the applicable DV boundary in
 [`memory-subsystem.dv.json`](https://github.com/amichai-bd/frog-bui/blob/main/src/dv/rv_cpu/smoke/memory-subsystem.dv.json).
 
-At the time of this specification, DMEM begins at `0x1000_0000`, MMIO begins at
-`0x2000_0000`, and the LED register offset is `0x38`, giving LED address
-`0x2000_0038`. These values are explanatory, not a second source of truth. Any
-concrete address in documentation must remain aligned with configuration, RTL,
-the software header, architecture documentation, and DV expectations.
+Concrete values shown in examples are explanatory only. `-memory_map_check`
+proves the generated package/header/linker consumers match the YAML; DV and
+software must consume named constants or canonical region metadata rather than
+repeating those examples.
 
 ## Module Contracts
 
@@ -241,3 +242,12 @@ Pixel scanout, timing, font lookup, and visible output behavior are owned by
 IMEM, DMEM, VGA text, and VGA font initialization must remain compatible with
 builder-owned software image artifacts. Generated image outputs stay in
 `workdir/` and are not source.
+
+
+### Generation And Drift Policy
+
+`rv_pkg.sv` keeps module behavior and helpers hand-owned around a delimited,
+generated parameter block. Run `python tools/build/frog_builder.py
+-memory_map_generate -json` after intentional YAML changes and never edit the
+block directly. Invalid containment, overlap, offset, mask, field, or generated
+drift is a hard config/RTL failure.

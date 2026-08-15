@@ -33,6 +33,7 @@ COMPATIBILITY_ROUTES = {"wiki-readme.html": "index.html"}
 
 APPROVED_ROOTS = {
     "Project": REPO_ROOT / "wiki" / "project",
+    "Configuration": REPO_ROOT / "wiki" / "cfg",
     "Source": REPO_ROOT / "wiki" / "src",
     "Tools": REPO_ROOT / "wiki" / "tools",
     "DevOps": REPO_ROOT / "wiki" / "devops",
@@ -126,7 +127,12 @@ def _section_for(path: Path) -> tuple[str, Optional[str], tuple[str, ...]]:
             parts = path.relative_to(root.resolve()).parts
         except ValueError:
             continue
-        section = "Agents" if group in {"DevOps", "Git Issues"} else group
+        if group in {"DevOps", "Git Issues"}:
+            section = "Agents"
+        elif group == "Configuration":
+            section = "Project"
+        else:
+            section = group
         return section, group, parts
     raise ValueError(f"unsupported public Markdown input: {_rel(path)}")
 
@@ -135,6 +141,7 @@ def markdown_inputs(repo_root: Optional[Path] = None) -> list[Path]:
     repo_root = REPO_ROOT if repo_root is None else repo_root
     roots = {
         "Project": repo_root / "wiki" / "project",
+        "Configuration": repo_root / "wiki" / "cfg",
         "Source": repo_root / "wiki" / "src",
         "Tools": repo_root / "wiki" / "tools",
         "DevOps": repo_root / "wiki" / "devops",
@@ -440,6 +447,9 @@ def breadcrumbs_html(page: Page, pages: list[Page], trees: dict[str, TreeNode]) 
     if page.section == "Agents":
         agents_href = _landing_for("Agents", pages, trees)
         crumbs.append("Agents" if page.tree_group is None else f'<a href="{agents_href}">Agents</a>')
+    if page.section == "Project" and page.tree_group == "Configuration":
+        project_href = _landing_for("Project", pages, trees)
+        crumbs.append(f'<a href="{project_href}">Project</a>')
     if page.tree_group:
         root_intro = trees[page.tree_group].introduction
         if root_intro and root_intro is not page:

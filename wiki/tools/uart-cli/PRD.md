@@ -95,3 +95,11 @@ checked-in `cfg/memory_map.yaml` region bases.
 - JSON and human output are deterministic and expose actionable failures.
 - Dry-run proves the exact packet stream without importing/opening serial.
 - PRD, technical spec, wrappers, skill guidance, and implementation agree.
+
+
+## Canonical Map Safety
+
+Both explicit-MIF and generated-manifest image plans are bound to the current
+`cfg/memory_map.yaml` model. Missing/stale schema, hash, or region metadata is an
+image error before hardware opens. This preserves one address source while
+leaving Quartus MIF reload to Issue #33.

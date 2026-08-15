@@ -276,3 +276,14 @@ coverage, and state the strongest evidence actually obtained.
 ## Issue #133 Structural And Storage Coverage
 
 Hosted `-rtl_compile` runs a token-aware structural check with positive and negative fixtures; it reports diagnostics rather than claiming simulation. Self-hosted `-regfile_smoke` directly covers all register-file structure and unknown-address behavior, while existing RV32I smoke covers producer distances. `-vga_smoke` first initializes every text/font location through its testbench-owned debug port, then checks text/font full and partial byte writes plus a full known-output scan, so it no longer depends on RTL `initial` storage state. PS2, UART, and VGA status/color CDC behavior remains covered by their directed component tests. On 2026-08-14, the #32 builder actions ran on the required licensed split host (Windows Quartus 25.1std, WSL RISC-V GCC): synthesis verified IMEM/DMEM and all eight VGA M9K lanes, and full compile passed with positive setup/hold/recovery/removal/pulse-width slack. The matching detached `origin/main` build proved no #133 timing, resource, or memory-inference regression.
+
+
+## Canonical Memory-Map Verification
+
+Hosted CI runs `tools.build.test_memory_map` and builder
+`-memory_map_check -json` before RTL/DV work. Negative fixtures cover overlap,
+alignment, duplicate names, out-of-region offsets, masks, field overlap,
+malformed numbers, and stale consumers. DV testbenches consume generated
+`rv_pkg` constants or canonical manifest metadata; a literal used solely as a
+protocol stimulus is not an architecture assertion. Dry-run/config checks may
+report PASS only when the canonical parse and generated drift check pass.

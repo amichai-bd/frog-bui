@@ -24,7 +24,7 @@ FROG is a compact RV32I platform with:
 | Contract | Owner |
 | --- | --- |
 | Repository paths | `wiki/project/root-layout.md` |
-| Memory map | `cfg/memory_map.yaml` (seed); this page names the contract; `rv_pkg.sv` and `src/sw/include/frog/memory_map.h` are consumers |
+| Memory map | `cfg/memory_map.yaml` under schema `frog.memory_map.v1`; `wiki/cfg/memory-map.md` defines generation and consumer policy |
 | RTL package, macro, and module ownership | `wiki/src/rtl/HAS.md`, `wiki/src/rtl/BKM-RTL.md`, `wiki/src/rtl/MAS/` |
 | Verification strategy | `wiki/src/dv/BKM-dv.md`, `wiki/src/dv/verification_plan.md` |
 | Software platform expectations | `wiki/src/sw/BKM-sw.md` |
@@ -33,9 +33,9 @@ FROG is a compact RV32I platform with:
 
 ## Memory Map
 
-Do not duplicate region bases or sizes across specs. Change
-`cfg/memory_map.yaml`, mirror it in `rv_pkg.sv` / `memory_map.h`, and point
-other documents here.
+Do not duplicate region bases or sizes across specs. Change the canonical YAML,
+run `-memory_map_generate`, and require `-memory_map_check`. The table below is
+an explanatory snapshot; the YAML and its generated consumers remain enforceable.
 
 | Region | Base | Size | Owner / notes |
 | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ Routing rules:
 - PS2 input synchronizes the external pins, decodes receive-only 11-bit frames,
   and queues eight scan-code/error entries for pop-on-read MMIO access. The
   complete input contract is `wiki/src/rtl/MAS/MAS_ps2.md`.
-- Software observes the map through `src/sw/include/frog/memory_map.h`.
+- Software observes the map through the generated `src/sw/include/frog/memory_map.h`; the generated linker `MEMORY` block uses the same model.
 - The board-register table is owned by `cfg/memory_map.yaml` and detailed in
   `wiki/src/rtl/MAS/MAS_memory_subsystem.md`; software uses
   `src/sw/include/frog/mmio.h` rather than spelling volatile addresses locally.
@@ -88,3 +88,11 @@ The CPU/platform runs from 50 MHz and VGA scanout runs from 25 MHz. Reset
 asserts from active-low `KEY[0]` and releases synchronously in each domain.
 Quartus execution and every generated database/report/bitstream remain
 builder-owned follow-up work.
+
+
+## Enforceable Memory-Map Boundary
+
+The parser, schema, generated boundaries, validation failures, versioning, and
+future Issue #33 handoff are specified in `wiki/cfg/memory-map.md`. The checked-in
+RTL/C/linker outputs are consumers, not co-equal architecture owners. Behavior
+outside the declared YAML keys stays in its HAS/MAS/software/FPGA owner.

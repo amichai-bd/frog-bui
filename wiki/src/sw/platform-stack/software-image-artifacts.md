@@ -11,7 +11,7 @@ Use this page when connecting target software to the hardware contract. Focus on
 | Artifact | Contract |
 | --- | --- |
 | Checked-in selector schema | `frog.software_image.v1` records selector, architecture/ABI, sources, linker script, regions, sections, expected signature, artifact suffixes, and output root. |
-| Generated image schema | `frog.generated_software_image.v1` records successful build status, resolved memory regions, IMEM/DMEM/VGA-text/VGA-font MIF paths, hashes, toolchain details, sections, diagnostics, and the complete generated artifact inventory. UART `load-image` consumes this generated manifest, not the checked-in selector. |
+| Generated image schema | `frog.generated_software_image.v1` records successful build status, canonical memory-map schema/hash and exact region metadata, IMEM/DMEM/VGA-text/VGA-font MIF paths, hashes, toolchain details, sections, diagnostics, and the complete generated artifact inventory. UART `load-image` consumes this generated manifest, not the checked-in selector. |
 | Registered selectors | `c-smoke`, `mmio-basic`, `vga-pixel-smoke`, `console-demo`, and `fpga-demo` use the same artifact schema and isolated output roots. |
 | Output root | Builder writes only below `workdir/build/software_images/<selector>/`. |
 | Required outputs | ELF, map, size, symbols, disassembly, BIN, Intel HEX, IMEM BIN/MIF, DMEM BIN/MIF, VGA text BIN/MIF, VGA font BIN/MIF, and generated image manifest. |
@@ -41,3 +41,13 @@ artifact check.
 `memory_regions`; it must not infer addresses from filenames. VGA MIFs are
 full-region depth with zero range fill, while explicit linked words carry the
 initial text/font bytes.
+
+
+## Canonical Memory-Map Provenance
+
+A successful manifest must carry `memory_map`, `memory_map_schema`,
+`memory_map_sha256`, and exact per-image-region `base`, `size`, `access`, and
+`image` metadata. Software-image build/dry-run, UART load-image, and FPGA
+materialization reject missing, stale, or substituted metadata. Future Issue
+#33 reload consumes this same manifest plus `tools.build.memory_map`; it must not
+infer addresses from MIF names or introduce another map.

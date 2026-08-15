@@ -1,15 +1,18 @@
-/* FROG RV32I software-image layout; values mirror cfg/memory_map.yaml. */
+/* FROG RV32I software-image layout; MEMORY is generated from cfg/memory_map.yaml. */
 
 OUTPUT_ARCH(riscv)
 ENTRY(_start)
 
+/* BEGIN GENERATED FROG MEMORY MAP */
+/* Generated from cfg/memory_map.yaml (14d19819e5a62abb5de8f368c718c14616d325c829b94fa6e225a78aa2f7aba4); do not edit. */
 MEMORY
 {
-    IMEM (rx)     : ORIGIN = 0x00000000, LENGTH = 0x00010000
-    DMEM (rw)     : ORIGIN = 0x10000000, LENGTH = 0x00010000
-    VGA_TEXT (rw) : ORIGIN = 0x20001000, LENGTH = 0x00001000
-    VGA_FONT (rw) : ORIGIN = 0x20002000, LENGTH = 0x00001000
+    IMEM (rx) : ORIGIN = 0x00000000, LENGTH = 0x00010000 /* cfg: regions.imem */
+    DMEM (rw) : ORIGIN = 0x10000000, LENGTH = 0x00010000 /* cfg: regions.dmem */
+    VGA_TEXT (rw) : ORIGIN = 0x20001000, LENGTH = 0x00001000 /* cfg: regions.vga_text */
+    VGA_FONT (rw) : ORIGIN = 0x20002000, LENGTH = 0x00001000 /* cfg: regions.vga_font */
 }
+/* END GENERATED FROG MEMORY MAP */
 
 SECTIONS
 {

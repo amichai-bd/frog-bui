@@ -114,3 +114,14 @@ board, pin, timing, programming, or artifact details.
 ## Issue #133 Memory-Inference Evidence
 
 Before an Issue #133 change can claim FPGA closure, the implemented #32 builder-owned Quartus flow must retain a real synthesis report and identify RAM/resource mapping for IMEM, DMEM, VGA text, VGA font, and the register-file implementation. Source-level/static and ModelSim evidence are necessary but not a substitute. #133 invokes `-quartus_synth` and `-quartus_full_compile` through that builder only; missing native Quartus tools are a self-hosted-runner limitation, never a passing substitute for map/fit/timing evidence.
+
+
+## Canonical Memory-Map Handoff
+
+FPGA board manifests validate required initialized memories and the VGA pixel
+clock against `cfg/memory_map.yaml`. A generated software image is accepted only
+when its canonical schema/hash/region metadata matches the current model.
+Issue #32 synthesis/full-compile and MIF staging behavior remains unchanged.
+Future Issue #33 must import `tools.build.memory_map` and consume the generated
+manifest; post-fit discovery/reload may add flow evidence, not addresses or a
+second parser/source of truth.

@@ -83,3 +83,11 @@ together in the same PR or record the conflict as a blocker on the issue.
 - Run the builder-owned FPGA command and record command and result, or document
   the exact licensed-tool/board blocker.
 - Do not commit SOF/MIF outputs, Quartus databases, or generated reports.
+
+
+## Canonical Memory-Map Rule
+
+Validate board required memories, pixel clock, and generated-image provenance
+against `tools.build.memory_map`. Preserve Issue #32 staging/synthesis behavior.
+Future Issue #33 post-fit discovery/reload consumes the same model and manifest;
+it must not add reload addresses, another parser, or a second source of truth.

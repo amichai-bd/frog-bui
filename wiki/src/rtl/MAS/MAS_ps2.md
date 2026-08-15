@@ -67,8 +67,10 @@ cleared or reset.
 
 ## MMIO Relationship
 
-The register encoding is owned jointly with
-`wiki/src/rtl/MAS/MAS_memory_subsystem.md`:
+The register behavior is owned jointly with
+`wiki/src/rtl/MAS/MAS_memory_subsystem.md`; offsets, masks, reset values, FIFO
+depth, and bit fields are canonical in `cfg/memory_map.yaml` and generated into
+RTL/software consumers:
 
 - `PS2_DATA[7:0]` scan code, bit 8 parity error, bit 9 frame error. An accepted
   read returns and pops the oldest valid entry; an empty read returns zero.
@@ -122,3 +124,11 @@ simulation. The stable level0 label is `ps2-keyboard-smoke`.
 ## Issue #133 CDC Structure
 
 `ps2_keyboard_rx` uses `ps2_clk_meta_Q1H`/`ps2_clk_sync_Q2H` and `ps2_data_meta_Q1H`/`ps2_data_sync_Q2H` as tagged ASYNC_REG two-flop input synchronizers. `ps2_clk_previous_Q3H` consumes only the synchronized clock. The direct sequential block is the documented CDC exception; all receiver/FIFO state remains macro-owned. The structural checker verifies the two-stage form and source exception tag, while `-ps2_smoke` supplies executable behavior coverage because ModelSim ASE does not evaluate the shared SVA macros.
+
+
+## Canonical Configuration Boundary
+
+The canonical validator proves PS/2 field non-overlap, field-to-mask equality,
+readback/write-mask consistency, reset masking, FIFO depth, and MMIO offset
+containment. Receive timing, pop/clear priority, CDC, and error behavior remain
+owned here and are not generator inputs.

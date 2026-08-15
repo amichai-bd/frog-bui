@@ -17,7 +17,7 @@ class WikiCreatorTests(unittest.TestCase):
         self.assertIn("AGENTS.md", rels)
         self.assertNotIn("README.md", rels)
         self.assertFalse(any(path.startswith(".agents/skills/") for path in rels))
-        for root in ("wiki/project/", "wiki/src/", "wiki/tools/", "wiki/devops/", "wiki/issues/"):
+        for root in ("wiki/project/", "wiki/cfg/", "wiki/src/", "wiki/tools/", "wiki/devops/", "wiki/issues/"):
             self.assertTrue(any(path.startswith(root) for path in rels))
 
     def test_published_pages_use_introductory_prose_without_tldr_headings(self) -> None:
@@ -65,6 +65,12 @@ class WikiCreatorTests(unittest.TestCase):
         self.assertIsNotNone(dv_intro)
         dv_breadcrumbs = wc.breadcrumbs_html(dv_intro, pages, trees)
         self.assertEqual(dv_breadcrumbs.count(">DV<"), 1)
+
+        config_page = next(page for page in pages if page.source and page.source.as_posix().endswith("wiki/cfg/memory-map.md"))
+        self.assertEqual((config_page.section, config_page.tree_group), ("Project", "Configuration"))
+        config_breadcrumbs = wc.breadcrumbs_html(config_page, pages, trees)
+        self.assertIn(">Project</a>", config_breadcrumbs)
+        self.assertIn("Configuration", config_breadcrumbs)
 
         uart_cli_page = next(page for page in pages if page.source and page.source.as_posix().endswith("wiki/tools/uart-cli/PRD.md"))
         breadcrumbs = wc.breadcrumbs_html(uart_cli_page, pages, trees)
@@ -353,6 +359,7 @@ class WikiCreatorTests(unittest.TestCase):
                 "wiki/README.md": "# Overview\n",
                 "AGENTS.md": "# Agents\n",
                 "wiki/project/base.md": "# Base\n",
+                "wiki/cfg/base.md": "# Configuration\n",
                 "wiki/src/base.md": "# Base\n",
                 "wiki/tools/BKM-tools.md": "# Tools\n",
                 "wiki/devops/base.md": "# Base\n",
@@ -366,7 +373,8 @@ class WikiCreatorTests(unittest.TestCase):
             old = (wc.REPO_ROOT, wc.APPROVED_ROOTS, wc.REQUIRED_INPUTS)
             wc.REPO_ROOT = root
             wc.APPROVED_ROOTS = {
-                "Project": root / "wiki/project", "Source": root / "wiki/src", "Tools": root / "wiki/tools",
+                "Project": root / "wiki/project", "Configuration": root / "wiki/cfg",
+                "Source": root / "wiki/src", "Tools": root / "wiki/tools",
                 "DevOps": root / "wiki/devops", "Git Issues": root / "wiki/issues",
             }
             wc.REQUIRED_INPUTS = [root / "wiki/README.md", root / "AGENTS.md", *wc.APPROVED_ROOTS.values()]

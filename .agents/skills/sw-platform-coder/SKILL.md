@@ -95,3 +95,11 @@ together in the same PR or record the conflict as a blocker on the issue.
   RISC-V builds for all Issue #26 selectors; the host C harness executes the
   three finite demos without claiming CPU/SoC or FPGA execution.
 - Update the relevant `wiki/src/sw/` spec in the same PR as the code change.
+
+
+## Canonical Memory-Map Rule
+
+`memory_map.h` and the linker `MEMORY` block are generated consumers of
+`cfg/memory_map.yaml`. Keep API and linker-section behavior hand-owned around
+them. Selectors and generated manifests must carry canonical schema/hash/region
+metadata; stale metadata is a hard failure.

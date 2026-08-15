@@ -7,21 +7,19 @@
 
 #include <frog/memory_map.h>
 
-#define FROG_VGA_TEXT_COLS          80u
-#define FROG_VGA_TEXT_ROWS          30u
-#define FROG_VGA_TEXT_CELL_BYTES    1u
-#define FROG_VGA_TEXT_VISIBLE_BYTES (FROG_VGA_TEXT_COLS * FROG_VGA_TEXT_ROWS)
+#define FROG_VGA_TEXT_COLS          FROG_VGA_TEXT_COLUMNS
+#define FROG_VGA_TEXT_VISIBLE_BYTES (FROG_VGA_TEXT_COLUMNS * FROG_VGA_TEXT_ROWS)
 
 static inline uintptr_t frog_vga_text_cell_address(size_t row, size_t column)
 {
     return (uintptr_t)FROG_VGA_TEXT_BASE +
-           (row * FROG_VGA_TEXT_COLS + column) * FROG_VGA_TEXT_CELL_BYTES;
+           (row * FROG_VGA_TEXT_COLUMNS + column) * FROG_VGA_TEXT_CELL_BYTES;
 }
 
 bool frog_vga_text_read(size_t row, size_t column, uint8_t *codepoint);
 bool frog_vga_text_write(size_t row, size_t column, uint8_t codepoint);
 
-// Fill or clear the scanned 80x30 cells; unused bytes 2400..4095 are untouched.
+// Fill or clear visible cells; unused bytes in the canonical region are untouched.
 void frog_vga_text_fill(uint8_t codepoint);
 void frog_vga_text_clear(void);
 

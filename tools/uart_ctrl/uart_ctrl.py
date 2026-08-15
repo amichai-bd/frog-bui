@@ -12,6 +12,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.build import memory_map
+
 try:  # Support both ``python file.py`` and package imports in unit tests.
     from .protocol import (
         MAX_BURST_WORDS,
@@ -37,7 +43,6 @@ except ImportError:  # pragma: no cover - exercised by CLI subprocess checks.
 SCHEMA = "frog.uart_cli.v1"
 DEFAULT_BAUD = 115200
 DEFAULT_TIMEOUT_SECONDS = 1.0
-REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MEMORY_MAP = REPO_ROOT / "cfg" / "memory_map.yaml"
 
 
@@ -339,33 +344,15 @@ def parse_mif(path: Path) -> list[tuple[int, int]]:
 def load_memory_regions(path: Path) -> dict[str, dict[str, int]]:
     if not path.is_file():
         raise ImageError(f"memory-map config does not exist: {path}")
-    regions: dict[str, dict[str, int]] = {}
-    current: Optional[str] = None
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeError) as exc:
-        raise ImageError(f"cannot read memory-map config {path}: {exc}") from exc
-    for raw_line in lines:
-        stripped = raw_line.strip()
-        if stripped.startswith("- name:"):
-            current = stripped.split(":", 1)[1].strip()
-            if not current:
-                raise ImageError(f"memory-map config {path} contains an empty region name")
-            if current in regions:
-                raise ImageError(f"memory-map config {path} repeats region {current}")
-            regions[current] = {}
-        elif current and stripped.startswith(("base:", "size:")):
-            key, value = stripped.split(":", 1)
-            try:
-                regions[current][key] = int(value.strip(), 0)
-            except ValueError as exc:
-                raise ImageError(f"invalid {key} value for region {current} in {path}") from exc
-    for name in ("imem", "dmem"):
-        if name not in regions or not {"base", "size"}.issubset(regions[name]):
-            raise ImageError(f"memory-map config {path} is missing {name} base/size")
-        regions[name] = _validate_region(regions[name], name, str(path))
-    return regions
-
+        model = memory_map.load_model(
+            path, schema_path=REPO_ROOT / memory_map.SCHEMA_RELATIVE
+        )
+    except memory_map.MemoryMapError as exc:
+        raise ImageError(
+            f"memory-map contract failure at {exc.yaml_key}: {exc.message}"
+        ) from exc
+    return model.metadata(["imem", "dmem"])
 
 def _validate_region(region: object, name: str, source: str) -> dict[str, int]:
     if not isinstance(region, dict):
@@ -451,6 +438,15 @@ def load_image_words(args: argparse.Namespace) -> tuple[list[tuple[int, int]], l
             path = _resolve_manifest_artifact(manifest_path, outputs[name])
             words.extend(_region_words(path, region, name))
             sources.append(str(path))
+        try:
+            model = memory_map.load_repo_model(REPO_ROOT)
+            memory_map.validate_generated_manifest(
+                manifest, model, source=f"manifest {manifest_path}"
+            )
+        except memory_map.MemoryMapError as exc:
+            raise ImageError(
+                f"memory-map contract failure at {exc.yaml_key}: {exc.message}"
+            ) from exc
     else:
         regions = load_memory_regions(args.cfg)
         for name, path in (("imem", args.imem), ("dmem", args.dmem)):

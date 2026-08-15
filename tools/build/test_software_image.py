@@ -8,10 +8,35 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools.build import software_image
+from tools.build import memory_map, software_image
 
 
-class SoftwareImageTests(unittest.TestCase):
+class _CanonicalContractFixture:
+    def setUp(self):
+        repo_root = Path(__file__).resolve().parents[2]
+        model = memory_map.load_repo_model(repo_root)
+        report = {
+            "schema": memory_map.REPORT_SCHEMA,
+            "ok": True,
+            "action": "check",
+            "model": {
+                "schema": memory_map.MODEL_SCHEMA,
+                "sha256": model.canonical_sha256,
+            },
+            "consumers": [],
+            "diagnostics": [],
+        }
+        patches = [
+            mock.patch.object(software_image.memory_map, "load_repo_model", return_value=model),
+            mock.patch.object(software_image.memory_map, "check_contract", return_value=report),
+            mock.patch.object(software_image.memory_map, "validate_selector_manifest"),
+        ]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+
+
+class SoftwareImageTests(_CanonicalContractFixture, unittest.TestCase):
     def test_binary_to_mif_uses_little_endian_words(self):
         mif = software_image.binary_to_mif(bytes.fromhex("1301000047465246"), 3)
         self.assertIn("0000 : 00000113;", mif)
@@ -567,7 +592,7 @@ class SoftwareImageTests(unittest.TestCase):
 
 
 @unittest.skipUnless(software_image.find_toolchain(), "RISC-V toolchain not on PATH")
-class SoftwareImageToolchainNegativeTests(unittest.TestCase):
+class SoftwareImageToolchainNegativeTests(_CanonicalContractFixture, unittest.TestCase):
     def _fixture(self, program_name, program_text):
         temporary = tempfile.TemporaryDirectory()
         root = Path(temporary.name)

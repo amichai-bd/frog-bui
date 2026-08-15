@@ -21,7 +21,7 @@ Governing skills: `.agents/skills/python-builder-ci/SKILL.md`,
 | `cfg/bin/` | Repo-local wrapper entrypoints, including `frog-build`. |
 | `cfg/ci/` | CI helper inputs and hosted-check configuration. |
 | `cfg/ip.yaml` | Builder-owned IP, target selector, tool, and artifact policy seed. |
-| `cfg/memory_map.yaml` | Builder-owned memory-map seed consumed by RTL, SW, DV, and FPGA specs. |
+| `cfg/memory_map.yaml` | Builder-owned enforceable canonical model consumed through `tools.build.memory_map`. |
 
 The bootstrap target depends only on the Python standard library and checked-in
 configuration so it runs on hosted CI without installing simulation, software,
@@ -393,3 +393,17 @@ checks for IMEM, DMEM, VGA text/font, and the register file. CI executes the
 checker fixture unit tests and emits the JSON report as an ignored artifact
 input. The action `-regfile_smoke` is the focused executable storage test; its
 friendly selector is `regfile-structure-smoke`.
+
+
+## Canonical Memory-Map Actions
+
+| Command | Contract |
+| --- | --- |
+| `python tools/build/frog_builder.py -memory_map_check -json` | Read-only parse/schema/semantic validation plus deterministic drift check for RTL, C, and linker consumers; nonzero with YAML key, consumer, and regeneration remediation. |
+| `python tools/build/frog_builder.py -memory_map_generate -json` | Regenerates only the declared `rv_pkg.sv` block, `memory_map.h`, and linker `MEMORY` block. |
+| `python -m unittest tools.build.test_memory_map -v` | Positive/negative schema, determinism, propagation, write-free check, stale consumer, and manifest-binding fixtures. |
+
+`-config_qa`, `-rtl_compile`, software-image dry runs/builds, UART image loading,
+and Quartus planning/materialization use `tools.build.memory_map`. Hosted CI runs
+the dedicated check before RTL. Generation is an intentional maintainer action;
+check mode never writes or repairs stale output.

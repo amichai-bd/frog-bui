@@ -126,17 +126,9 @@ class ImageTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
         self.root = Path(self.temporary.name)
-        self.cfg = self.root / "memory_map.yaml"
-        self.cfg.write_text(
-            "regions:\n"
-            "  - name: imem\n"
-            "    base: 0x00000000\n"
-            "    size: 0x00000100\n"
-            "  - name: dmem\n"
-            "    base: 0x10000000\n"
-            "    size: 0x00000100\n",
-            encoding="utf-8",
-        )
+        repo_root = Path(__file__).resolve().parents[2]
+        self.cfg = repo_root / uart_ctrl.memory_map.CONFIG_RELATIVE
+        self.model = uart_ctrl.memory_map.load_repo_model(repo_root)
 
     def tearDown(self) -> None:
         self.temporary.cleanup()
@@ -202,12 +194,12 @@ class ImageTests(unittest.TestCase):
                 {
                     "schema": "frog.generated_software_image.v1",
                     "status": "success",
-                    "memory_regions": {
-                        "imem": {"base": 0, "size": 0x100},
-                        "dmem": {"base": 0x10000000, "size": 0x100},
-                        "vga_text": {"base": 0x20001000, "size": 0x100},
-                        "vga_font": {"base": 0x20002000, "size": 0x100},
-                    },
+                    "memory_map": uart_ctrl.memory_map.CONFIG_RELATIVE.as_posix(),
+                    "memory_map_schema": uart_ctrl.memory_map.MODEL_SCHEMA,
+                    "memory_map_sha256": self.model.canonical_sha256,
+                    "memory_regions": self.model.metadata(
+                        [region.name for region in self.model.image_regions()]
+                    ),
                     "memory_outputs": {
                         "imem": str(imem),
                         "dmem": str(dmem),
@@ -263,12 +255,19 @@ class ImageTests(unittest.TestCase):
     def test_manifest_region_fields_must_be_integers(self) -> None:
         imem = self.write_mif("imem.mif", [(0, 0x11223344)])
         manifest = self.root / "bad-region.json"
+        regions = self.model.metadata(
+            [region.name for region in self.model.image_regions()]
+        )
+        regions["imem"]["base"] = "0"
         manifest.write_text(
             json.dumps(
                 {
                     "schema": "frog.generated_software_image.v1",
                     "status": "success",
-                    "memory_regions": {"imem": {"base": "0", "size": 0x100}},
+                    "memory_map": uart_ctrl.memory_map.CONFIG_RELATIVE.as_posix(),
+                    "memory_map_schema": uart_ctrl.memory_map.MODEL_SCHEMA,
+                    "memory_map_sha256": self.model.canonical_sha256,
+                    "memory_regions": regions,
                     "memory_outputs": {"imem": str(imem)},
                 }
             ),
