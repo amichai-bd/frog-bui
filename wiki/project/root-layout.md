@@ -97,5 +97,5 @@ See `.gitignore` and `AGENTS.md` for the ignore policy.
 
 `wiki/cfg/memory-map.md` owns the memory-map schema/generation workflow.
 Generated consumers remain checked-in source at their canonical RTL/SW paths;
-only build outputs belong under ignored `workdir/`. Future FPGA reload work uses
-the builder model and generated manifest rather than adding a parallel config tree.
+only build outputs belong under ignored `workdir/`. FPGA reload uses the builder
+model and generated manifest rather than adding a parallel config tree.

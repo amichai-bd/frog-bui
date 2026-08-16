@@ -42,7 +42,7 @@ aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rv_memory_subsystem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#24/#27 | implemented | IMEM, core memory + ready, debug memory, FPGA, VGA, and PS2 typed records, 25 MHz scanout clock. | #33 | IMEM, DMEM, MMIO, VGA storage/scanout, PS2 receive/FIFO, and debug-memory integration are complete; post-fit MIF reload remains deferred. |
+| `rv_memory_subsystem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#24/#27 | implemented | IMEM, core memory + ready, debug memory, FPGA, VGA, and PS2 typed records, 25 MHz scanout clock. | #34 | IMEM, DMEM, MMIO, VGA storage/scanout, PS2 receive/FIFO, debug-memory integration, and builder-owned fitted MIF reload are complete; safe programming remains separate. |
 | `rv_imem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | Combinational fetch word plus Q103H word request/Q104H data response. | #19 | Instruction memory and debug/image-load access. |
 | `rv_dmem_ram` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | Word-address RAM with byte enables. | #15 | Data-memory storage array. |
 | `rv_ls` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#24 | implemented | `t_core2mem_req` fanout to IMEM/DMEM/MMIO/VGA regions with lane positioning. | None | Load/store region decode; folded former `rv_dmem_wrap` shaping. |
@@ -53,13 +53,13 @@ aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rv_vga_subsystem` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | CPU/debug text-font memory access plus VGA output/status records. | #33 | VGA text/font integration and display scanout are complete; post-fit MIF reload remains deferred. |
+| `rv_vga_subsystem` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | CPU/debug text-font memory access plus VGA output/status records. | #34 | VGA text/font integration, display scanout, and builder-owned fitted MIF reload are complete; safe programming remains separate. |
 | `rv_graphics_engine` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | VGA pixel clock, text/font read ports, color/status records. | #25/#26 | Text/font pixel generation implemented; software library/demo deferred. |
 | `rv_vga_sync_gen` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | Pixel clock/reset to sync, blanking, and coordinate counters. | #47 | 640x480 timing and the portable 25 MHz board wrapper are implemented; physical display evidence remains deferred. |
 | `rv_vga_text_mem_wrap` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | CPU/debug text-memory access plus VGA read port. | None | CPU/debug/VGA text memory access wrapper. |
-| `rv_vga_text_ram` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | Dual-clock text RAM storage. | #33 | Storage array implemented; FPGA MIF reload flow deferred. |
+| `rv_vga_text_ram` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | Dual-clock text RAM storage. | None | Storage array and builder-owned FPGA MIF reload are implemented. |
 | `rv_vga_font_mem_wrap` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | CPU/debug font-memory access plus VGA read port. | None | CPU/debug/VGA font memory access wrapper. |
-| `rv_vga_font_ram` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | Dual-clock font RAM storage. | #33 | Storage array implemented; FPGA MIF reload flow deferred. |
+| `rv_vga_font_ram` | `wiki/src/rtl/MAS/MAS_vga.md` | #24 | implemented | Dual-clock font RAM storage. | None | Storage array and builder-owned FPGA MIF reload are implemented. |
 
 ## UART Debug Controller
 

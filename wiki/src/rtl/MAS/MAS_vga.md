@@ -154,5 +154,5 @@ The values in the tables are explanatory snapshots of `registers.vga` and the
 VGA regions in the canonical YAML. Capacity and timing sums are validated, and
 `-memory_map_check` rejects a stale RTL/C/linker consumer. Pixel pipeline,
 frame-boundary color behavior, CDC, and RAM semantics remain behavior-owned by
-this MAS. Issue #33 may consume canonical image-region metadata but must not
+this MAS. Issue #33 consumes canonical image-region metadata but does not
 create VGA reload addresses.

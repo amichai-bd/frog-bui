@@ -93,6 +93,6 @@ builder-owned follow-up work.
 ## Enforceable Memory-Map Boundary
 
 The parser, schema, generated boundaries, validation failures, versioning, and
-future Issue #33 handoff are specified in `wiki/cfg/memory-map.md`. The checked-in
+Issue #33 reload handoff are specified in `wiki/cfg/memory-map.md`. The checked-in
 RTL/C/linker outputs are consumers, not co-equal architecture owners. Behavior
 outside the declared YAML keys stays in its HAS/MAS/software/FPGA owner.

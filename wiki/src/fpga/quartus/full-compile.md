@@ -77,8 +77,9 @@ host.
 
 Full compile is manual and hardware-licensed-only. Hosted CI validates the
 Python tests, board/config contracts, and dry-run path; it does not execute the
-licensed flow. Programming remains Issue #34 scope, and MIF reload/compatibility
-remains Issue #33 scope.
+licensed flow. The successful same-selector project/database and normalized
+evidence are the only base accepted by the [MIF-reload flow](mif-reload.md).
+Programming remains Issue #34 scope.
 
 On Windows, the two-hour timeout contains native Quartus in a kill-on-close
 Job Object assigned before it can spawn children. The optional WSL software

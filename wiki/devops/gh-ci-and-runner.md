@@ -67,7 +67,7 @@ Gating levels:
 | CI statistics | Tools | `runner:hosted` | required-pr | Normalizes available builder reports; hosted regression inputs remain dry-run contracts. |
 | Quartus synthesis | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-quartus_synth -selector <image>` materializes the project, runs `quartus_map`, and retains the map report plus normalized evidence. |
 | Full FPGA compile | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-quartus_full_compile -selector <image>` runs the complete flow and retains map/fit/timing/flow reports plus the SOF. |
-| MIF reload | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Software-image refresh through the declared reload path. |
+| MIF reload | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-mif_reload -selector <image>` validates the same-selector base, runs `quartus_cdb --update_mif` plus `quartus_asm`, and retains compatibility/MIF/SOF evidence; no board required. |
 | Safe programming | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Board programming via builder/wrapper targets only. |
 | Board/UART validation | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Requires physical board and UART access. |
 
@@ -86,8 +86,8 @@ Rules that follow from this matrix:
   blocking hosted PRs.
 - Quartus dry-runs are portable, write-free contract validation and may run on a
   hosted machine, but their result remains `planned`. Only a real self-hosted
-  report with the required vendor outputs may claim synthesis or full-compile
-  success.
+  report with the required vendor outputs may claim synthesis, full-compile, or
+  reload success.
 - A Windows self-hosted Quartus runner may explicitly select
   `-software_toolchain wsl`. Only the RISC-V GCC/binutils image build crosses
   into the default WSL distribution; native Windows Quartus consumes the
@@ -142,7 +142,8 @@ structured failure contract is defined in
 | `workdir/regression/<level>/summary.{json,md}` | Stable executed-regression result and first-failure diagnostics. |
 | `workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/materialization.json` | Hash-traceable generated Quartus project and selected-MIF record. |
 | `workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/reports/` | Normalized JSON/Markdown/log evidence retained with vendor reports when a self-hosted flow runs. |
-| `workdir/fpga/rv_cpu/de10_lite/<selector>/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.sof` | Builder-declared full-compile SOF consumed by later safe programming. |
+| `workdir/fpga/rv_cpu/de10_lite/<selector>/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.sof` | Builder-declared base full-compile SOF. |
+| `workdir/fpga/rv_cpu/de10_lite/<selector>/mif_reload/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.sof` | Builder-declared refreshed SOF and adjacent assembler report; later safe programming must choose provenance explicitly. |
 
 Generated logs, MIFs, SOFs, simulator databases, Quartus output directories, and
 builder scratch files are not source. CI may retain them as artifacts when they
@@ -219,6 +220,7 @@ assign different runner or log contracts.
 | `python -m unittest tools.wiki_creator.test_wiki_creator -v` | Generator discovery, navigation, rendering, asset, and failure-mode contracts pass. |
 | `python tools/build/frog_builder.py -quartus_synth -selector c-smoke -dry_run -json` | Hosted-safe contract result is `planned`; no project or artifact is written. |
 | `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -dry_run -json` | Hosted-safe full-flow plan names every required report and SOF without running Quartus. |
+| `python tools/build/frog_builder.py -mif_reload -selector fpga-demo -dry_run -json` | Hosted-safe reload plan names the same-selector base, both commands, assembler report, and SOF; status remains planned. |
 | `python tools/build/frog_builder.py -wiki_generation -dry_run -json` | Approved inputs, internal links/assets, navigation, rendering, and output IDs validate without writing output. |
 | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` | Hosted-safe generated wiki artifact is written under ignored `workdir/`. |
 | `python tools/build/frog_builder.py -list_targets` | Lists implemented hosted targets and planned later targets. |

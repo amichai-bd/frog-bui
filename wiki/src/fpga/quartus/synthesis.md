@@ -61,8 +61,9 @@ byte-lane primitive. Quartus synthesis must list all ten concrete bound files in
 the Analysis & Synthesis RAM Summary rather than `UNUSED`; the builder rejects
 a successful command when any lane is missing or Quartus reports MIF-width
 truncation. These bindings, together with the MAX 10 ERAM configuration, make
-the base full-compile SOF boot the selected image. Issue #33 owns reload-node
-compatibility and the optimized post-fit MIF-update flow.
+the base full-compile SOF boot the selected image. Issue #33 validates that
+same-selector base and performs the fitted-database MIF update plus fresh-SOF
+assembly documented in `mif-reload.md`.
 
 The software backend defaults to `native`. On a Windows self-hosted machine,
 `-software_toolchain wsl` runs the complete RISC-V GCC/binutils image build in

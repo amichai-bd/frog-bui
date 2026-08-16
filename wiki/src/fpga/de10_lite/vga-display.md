@@ -40,8 +40,9 @@ The standard software-image selector generates four memory MIFs:
 
 FPGA targets that initialize display RAM must select the text/font MIFs from
 the same `frog.generated_software_image.v1` manifest as IMEM/DMEM. They must
-not mix memory artifacts from separate builds. MIF binding/reload behavior is
-owned by Issue #33 and stays behind the Python builder.
+not mix memory artifacts from separate builds. Issue #33 implements binding and
+same-selector reload behind `-mif_reload`; programming and physical display
+evidence remain separate.
 
 ## Issue #26 Demo Image Handoff
 

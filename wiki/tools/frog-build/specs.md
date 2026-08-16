@@ -147,10 +147,12 @@ split-host option: GCC/binutils run in the default WSL distribution, the normal
 manifest and MIF hashes are verified, and Quartus then runs natively on Windows.
 A WSL failure or incomplete output stops the FPGA action before Quartus. The
 flag is rejected outside FPGA friendly forms; direct `-software_image`,
-`-quartus_synth`, and `-quartus_full_compile` also accept it.
-Reload and program remain planned Issue #33/#34
-actions. Friendly `-dry_run` only prints the resolved direct command; direct
-action `-dry_run` validates the full contract without writing output. Neither
+`-quartus_synth`, `-quartus_full_compile`, and `-mif_reload` also accept it.
+Reload is implemented through the same builder: it requires the same selector's
+compatible successful full compile, runs `quartus_cdb --update_mif` then
+`quartus_asm`, and requires a fresh SOF. Program remains planned for Issue #34.
+Friendly `-dry_run` only prints the resolved direct command; direct action
+`-dry_run` validates paths and commands without writing output. Neither
 form claims Quartus, programming, or board execution.
 
 ## Architecture Boundary
@@ -220,7 +222,7 @@ executed action.
 - `-software_toolchain` requires `-fpga` in friendly mode.
 - Unknown IPs, tests, levels, FPGA flows, flags, missing flag values, and
   conflicting modes return exit code `2` with an actionable error. This applies
-  to direct `-quartus_synth`/`-quartus_full_compile` actions as well as friendly
+  to direct `-quartus_synth`/`-quartus_full_compile`/`-mif_reload` actions as well as friendly
   forms.
 - Direct Quartus `-h`/`--help` prints action-specific help and performs no
   validation, software build, output invalidation, or vendor execution.

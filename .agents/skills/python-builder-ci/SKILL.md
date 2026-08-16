@@ -120,6 +120,13 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
   failure-preserving workflow steps and must not relabel planned simulator
   tests, required skips, or missing expected outputs as executed passes.
 
+22. Keep `-mif_reload` builder-owned and same-selector fail-closed. Validate the
+    full-compile report/materialization, structural-source and bound-MIF hashes,
+    timing/binding evidence, required database outputs, and both native tools
+    before copying the base project. Delete copied assembler/SOF evidence before
+    execution, run `quartus_cdb --update_mif` before `quartus_asm`, and reject
+    missing-MIF diagnostics or an unchanged SOF when the payload changed.
+
 ## Conflict Handling
 
 If this skill, the governing BKMs, and the issue disagree, update them together

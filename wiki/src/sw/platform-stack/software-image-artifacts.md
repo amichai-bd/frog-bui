@@ -48,9 +48,10 @@ initial text/font bytes.
 A successful manifest must carry `memory_map`, `memory_map_schema`,
 `memory_map_sha256`, and exact per-image-region `base`, `size`, `access`, and
 `image` metadata. Software-image build/dry-run, UART load-image, and FPGA
-materialization reject missing, stale, or substituted metadata. Future Issue
-#33 reload consumes this same manifest plus `tools.build.memory_map`; it must not
-infer addresses from MIF names or introduce another map.
+materialization and MIF reload reject missing, stale, or substituted metadata.
+Reload consumes this same manifest through the validated board/canonical model,
+replaces all four declared region outputs (ten bound RAM MIFs after VGA lane
+derivation), and never infers addresses from filenames or introduces another map.
 
 ## Executable SoC Consumer
 

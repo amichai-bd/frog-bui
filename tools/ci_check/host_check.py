@@ -70,7 +70,7 @@ TOOLS = [
         "requirement": "later",
         "candidates": ["quartus_pgm"],
         "version_arg": ["--version"],
-        "purpose": "FPGA programming and MIF reload (added by later FPGA issues).",
+        "purpose": "FPGA programming (owned by the later safe-programming issue).",
         "remediation": "Install the Quartus Programmer and expose 'quartus_pgm' "
         "on PATH, or program from a runner:self-hosted machine with board access.",
     },
