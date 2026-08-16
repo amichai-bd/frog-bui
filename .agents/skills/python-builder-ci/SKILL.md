@@ -101,6 +101,14 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     tool process group. Those timed-out descendants must not survive to create
     late artifacts after the FPGA action returns failure. Simulator/regression
     timeout ownership remains with its existing builder contracts.
+22. Keep `-mif_reload` builder-owned and same-selector fail-closed. Authenticate
+    the complete full-compile project/database and every required artifact,
+    independently recheck current timing/RAM reports, and recheck the isolated
+    copy before staging. Bind staged MIFs to the generated-image manifest, require
+    exactly ten unique affirmative Quartus processed-MIF records, delete copied
+    assembler/SOF evidence before execution, and require a fresh zero-error
+    assembler report plus a nontruncated SOF. Missing-MIF diagnostics or an
+    unchanged SOF when the payload changed are failures.
 
 ## CI Expectations
 
@@ -119,13 +127,6 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
 - Hosted CI uploads `ci-stats-<run-id>` for 14 days. Statistics collection uses
   failure-preserving workflow steps and must not relabel planned simulator
   tests, required skips, or missing expected outputs as executed passes.
-
-22. Keep `-mif_reload` builder-owned and same-selector fail-closed. Validate the
-    full-compile report/materialization, structural-source and bound-MIF hashes,
-    timing/binding evidence, required database outputs, and both native tools
-    before copying the base project. Delete copied assembler/SOF evidence before
-    execution, run `quartus_cdb --update_mif` before `quartus_asm`, and reject
-    missing-MIF diagnostics or an unchanged SOF when the payload changed.
 
 ## Conflict Handling
 

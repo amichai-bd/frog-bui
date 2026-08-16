@@ -65,11 +65,13 @@ Read before editing covered paths:
 11. A dry-run is write-free contract evidence only. Real synthesis/full compile
     needs `quartus_map`/`quartus_sh`; reload needs `quartus_cdb` and
     `quartus_asm`, all on `runner:self-hosted`. Reload accepts only a successful
-    current full compile for the same selector, validates structural-source and
-    bound-MIF hashes, copies the database into its isolated flow root, removes
-    stale assembler/SOF outputs, and fails if changed MIFs do not change the
-    rebuilt SOF hash.
-12. On Windows, an Issue #32 synthesis/full-compile action may explicitly use
+    current full compile for the same selector, authenticates its complete
+    project/database and required artifacts, rechecks the isolated copy, and
+    binds every staged MIF to the generated-image manifest. It requires exactly
+    ten unique affirmative processed-MIF records, removes stale assembler/SOF
+    outputs, and accepts only a zero-error assembler report plus a nontruncated
+    rebuilt SOF whose hash changes when the MIF payload changed.
+12. On Windows, synthesis, full compile, and MIF reload may explicitly use
     `-software_toolchain wsl` for the complete RISC-V GCC/binutils image build;
     Quartus remains native. Require the successful generated-image manifest and
     matching MIF hashes at the handoff. Never treat WSL failure, partial output,

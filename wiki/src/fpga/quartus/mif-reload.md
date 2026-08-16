@@ -56,6 +56,10 @@ compile and reload. Structural inputs may not. Compatibility checks require:
   their exact materialized paths and hashes;
 - every required map/fit/timing/flow report and the base SOF at the paths named
   by the successful report.
+- deterministic recursive content fingerprints for the complete generated
+  project and fitted `db/` tree. Every required artifact's current SHA-256 must
+  match post-compile evidence, and the builder independently re-parses the
+  current timing and RAM Summary reports rather than trusting stored booleans.
 
 Quartus may rewrite the copied QSF after compilation. Compatibility accepts
 only the recorded pre-tool QSF plus the two known vendor-managed assignments
@@ -72,7 +76,9 @@ weakens the compatibility gate.
 The action builds the selected registered software image through the existing
 `frog.generated_software_image.v1` contract. It requires the selector,
 toolchain backend, canonical memory-map schema/hash/regions, repository path
-containment, and SHA-256 for every generated memory artifact to match.
+containment, and SHA-256 for every generated memory artifact to match. Each
+staged copy is re-hashed against that manifest, and the manifest plus all ten
+bound files are checked again immediately before `quartus_cdb`.
 
 One generated image supplies four word-wide MIFs. IMEM and DMEM remain
 word-wide. The builder deterministically derives four little-endian byte lanes
@@ -91,10 +97,11 @@ workdir/fpga/rv_cpu/de10_lite/<image>/mif_reload/
 
 After compatibility passes, the builder rejects links/reparse entries in the
 base project, copies the complete fitted project/database into that isolated
-root, replaces all declared bound MIFs, and writes
-`frog.mif_reload_materialization.v1`. Before invoking Quartus it removes the
-copied assembler report and SOF so an early command failure cannot pass from a
-stale base artifact.
+root, and verifies that the isolated copy has the authenticated recursive
+project fingerprint before changing it. It replaces all declared bound MIFs and
+writes `frog.mif_reload_materialization.v1`. Before invoking Quartus it removes
+the copied assembler report and SOF so an early command failure cannot pass
+from a stale base artifact.
 
 The native commands run from the copied board project directory in order:
 
@@ -105,23 +112,38 @@ quartus_asm frog_cpu_de10_lite --rev=frog_cpu_de10_lite
 
 Assembler runs only after a clean database update. A nonzero exit, timeout,
 missing-MIF diagnostic, zero-initialization fallback, missing output, or changed
-bound MIF after staging fails the action. The `quartus_cdb` output must also
-name all ten project-relative MIF paths as processed; an omitted binding fails
-before assembly even when the tool exits zero.
+bound MIF after staging fails the action. The `quartus_cdb` output must contain
+exactly ten unique affirmative
+`Info (39025): Processed Memory Initialization File ...` records that map
+one-to-one to the declared project-relative bindings. Warnings, generic path
+mentions, duplicates, extras, or an omitted binding fail before assembly even
+when the tool exits zero.
 
 ## Success And False-PASS Gates
 
-Success requires both commands, `frog_cpu_de10_lite.asm.rpt`, and a newly
-created `frog_cpu_de10_lite.sof`. The normalized report records base
-compatibility, the structural design fingerprint, base/new SOF hashes, whether
-the bound payload changed, per-command exits/timeouts/output tails, bound MIF
-hashes, artifacts, and written paths.
+Success requires both commands, a nonempty `frog_cpu_de10_lite.asm.rpt` whose
+Assembler Status is Successful and whose vendor summary records zero errors,
+and a newly created `frog_cpu_de10_lite.sof` of at least 1024 bytes. The
+normalized report records base compatibility, structural/project/database
+fingerprints, required-artifact hashes, base/new SOF hashes and sizes, whether
+the bound payload changed, per-command exits/timeouts/output tails, exact bound
+MIF processing evidence, assembler evidence, artifacts, and written paths.
 
 When any bound MIF hash changes, the reassembled SOF hash must differ from the
 base SOF hash. Equality is a hard failure: it detects a command that returned
 zero without actually incorporating changed memory data. When payload hashes
 are identical, an identical deterministic SOF is allowed, but it must still be
 freshly produced after stale-output removal.
+
+## Programming Handoff
+
+Issue #33 stops at the generated SOF and never invokes `quartus_pgm`, discovers
+hardware, or changes board state. A future Issue #34 programming action may
+consume a reload artifact only when `reports/mif_reload.json` is successful for
+the requested selector, `base_compatibility.ok`,
+`memory_initialization.ok`, and `assembler.ok` are true, and the current SOF
+SHA-256 equals both `artifacts.frog_cpu_de10_lite.sof.sha256` and
+`assembler.sof_sha256`. Otherwise it must request a new full compile/reload.
 
 Generated evidence is written below:
 

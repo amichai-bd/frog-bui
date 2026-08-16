@@ -62,7 +62,7 @@ copy vendor manuals into the wiki.
 
 | Pattern | Requirement |
 | --- | --- |
-| Build before program | Program only SOF outputs produced by the matching declared FPGA target. |
+| Build before program | A future programming action may consume only the current successful same-selector full-compile or reload report and a SOF whose current SHA-256 matches that report. |
 | Pin assignments are source | Board pin and project constraints are checked-in inputs, not generated state. |
 | Generated state is disposable | Quartus databases, reports, output files, and local project caches are not source of truth. |
 | Software image is explicit | FPGA builds state which RISC-V software image is embedded or reloaded. |
@@ -90,6 +90,7 @@ copy vendor manuals into the wiki.
 | `wiki/src/fpga/quartus/synthesis.md` | Builder-owned analysis/synthesis command and evidence contract. |
 | `wiki/src/fpga/quartus/full-compile.md` | Builder-owned full-compile, timing-report, and SOF contract. |
 | `wiki/src/fpga/quartus/artifacts.md` | Generated materialization, report schema, naming, and retention contract. |
+| `wiki/src/fpga/quartus/mif-reload.md` | Same-selector fitted-database refresh, false-PASS gates, and fresh-SOF handoff contract. |
 | `src/fpga/rv_cpu/de10_lite/` | DE10-Lite board project sources. |
 | `tools/fpga/` | Builder-owned FPGA wrapper helpers. |
 

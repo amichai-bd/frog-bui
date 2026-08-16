@@ -52,6 +52,18 @@ _MIF_ENTRY_RE = re.compile(
     r"^\s*(\[[0-9A-Fa-f]+\.\.[0-9A-Fa-f]+\]|[0-9A-Fa-f]+)"
     r"\s*:\s*([0-9A-Fa-f]+)\s*;\s*$"
 )
+_ASSEMBLER_STATUS_RE = re.compile(
+    r";\s*Assembler Status\s*;\s*Successful\b", re.IGNORECASE
+)
+_ASSEMBLER_SUCCESS_RE = re.compile(
+    r"Quartus Prime Assembler was successful\.\s*0 errors\b", re.IGNORECASE
+)
+_QUARTUS_ERROR_RE = re.compile(r"^\s*Error\s*\(", re.IGNORECASE | re.MULTILINE)
+MIN_RELOAD_SOF_BYTES = 1024
+_PROCESSED_MIF_RE = re.compile(
+    r"^\s*Info\s*\(39025\):\s*Processed Memory Initialization File\s+(.+?)\s*$",
+    re.IGNORECASE,
+)
 _FLOW_SUCCESS_PATTERN = re.compile(
     r"^\s*(?:;\s*)?Flow Status\s*(?::|;)\s*Successful\b",
     re.IGNORECASE | re.MULTILINE,
@@ -356,6 +368,16 @@ def validate_board_manifest(repo_root: Path, manifest: dict) -> dict:
         raise QuartusFlowError(f"generated_root must be {GENERATED_ROOT.as_posix()}")
 
     flows = _require_mapping(manifest, "flows")
+    expected_outputs = {
+        "quartus_synth": [f"{manifest['project']}.map.rpt"],
+        "quartus_full_compile": [
+            f"{manifest['project']}.map.rpt",
+            f"{manifest['project']}.fit.rpt",
+            f"{manifest['project']}.sta.rpt",
+            f"{manifest['project']}.flow.rpt",
+            f"{manifest['project']}.sof",
+        ],
+    }
     for flow, tool in FLOW_TOOLS.items():
         contract = _require_mapping(flows, flow)
         if contract.get("tool") != tool:
@@ -364,7 +386,11 @@ def validate_board_manifest(repo_root: Path, manifest: dict) -> dict:
             raise QuartusFlowError(f"flows.{flow}.runner must be self-hosted")
         if contract.get("output_subdir") != flow:
             raise QuartusFlowError(f"flows.{flow}.output_subdir must be {flow}")
-        _require_list(contract, "required_outputs")
+        if _require_list(contract, "required_outputs") != expected_outputs[flow]:
+            raise QuartusFlowError(
+                f"flows.{flow}.required_outputs must be the canonical project artifact set: "
+                + ", ".join(expected_outputs[flow])
+            )
     reload_contract = _require_mapping(flows, RELOAD_FLOW)
     if reload_contract.get("tool") != RELOAD_TOOLS["database"]:
         raise QuartusFlowError(
@@ -384,7 +410,14 @@ def validate_board_manifest(repo_root: Path, manifest: dict) -> dict:
         raise QuartusFlowError(
             f"flows.{RELOAD_FLOW}.output_subdir must be {RELOAD_FLOW}"
         )
-    _require_list(reload_contract, "required_outputs")
+    expected_reload_outputs = [
+        f"{manifest['project']}.asm.rpt", f"{manifest['project']}.sof"
+    ]
+    if _require_list(reload_contract, "required_outputs") != expected_reload_outputs:
+        raise QuartusFlowError(
+            f"flows.{RELOAD_FLOW}.required_outputs must be the canonical reload artifact set: "
+            + ", ".join(expected_reload_outputs)
+        )
     return manifest
 
 
@@ -859,6 +892,99 @@ def _post_quartus_qsf_compatibility(
     return True, vendor_lines
 
 
+def _link_or_reparse(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    if os.name == "nt" and path.exists():
+        attributes = os.stat(path, follow_symlinks=False).st_file_attributes
+        return bool(attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    return False
+
+
+def _directory_fingerprint(repo_root: Path, root: Path) -> dict:
+    """Bind a generated directory to a deterministic inventory and content digest."""
+    evidence = {
+        "path": _repo_relative(repo_root, root),
+        "present": root.is_dir(),
+        "file_count": 0,
+        "sha256": None,
+        "ok": False,
+        "failures": [],
+    }
+    if not root.is_dir():
+        evidence["failures"].append("directory is missing")
+        return evidence
+    try:
+        _reject_links_in_tree(root)
+    except (OSError, QuartusFlowError) as exc:
+        evidence["failures"].append(str(exc))
+        return evidence
+    records = []
+    try:
+        for current, directories, files in os.walk(root, followlinks=False):
+            directories.sort()
+            current_path = Path(current)
+            for name in sorted(files):
+                path = current_path / name
+                if not path.is_file():
+                    evidence["failures"].append(
+                        f"directory entry is not a regular file: {path}"
+                    )
+                    continue
+                records.append({
+                    "path": path.relative_to(root).as_posix(),
+                    "sha256": _sha256(path),
+                })
+    except OSError as exc:
+        evidence["failures"].append(f"unable to hash directory: {exc}")
+        return evidence
+    evidence["file_count"] = len(records)
+    if not records:
+        evidence["failures"].append("directory is empty")
+        return evidence
+    evidence["sha256"] = _digest_bytes(
+        json.dumps(records, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    )
+    evidence["ok"] = not evidence["failures"]
+    return evidence
+
+
+def _same_fingerprint(recorded: object, current: dict) -> bool:
+    return (
+        isinstance(recorded, dict)
+        and recorded.get("ok") is True
+        and current.get("ok") is True
+        and recorded.get("file_count") == current.get("file_count")
+        and recorded.get("sha256") == current.get("sha256")
+    )
+
+
+def _processed_mif_paths(output: str) -> List[str]:
+    """Return only paths from Quartus' affirmative MIF-processing records."""
+    processed = []
+    for line in output.splitlines():
+        match = _PROCESSED_MIF_RE.fullmatch(line)
+        if not match:
+            continue
+        payload = match.group(1)
+        if " File: " in payload:
+            payload = payload.split(" File: ", 1)[0]
+        processed.append(payload.strip().replace("\\", "/").lower())
+    return processed
+
+
+def _mif_was_processed(
+    project_dir: Path, project_relative_path: str, processed_paths: List[str]
+) -> bool:
+    expected_relative = project_relative_path.replace("\\", "/").lower()
+    expected_absolute = (
+        project_dir / Path(project_relative_path)
+    ).resolve().as_posix().lower()
+    return any(
+        actual in (expected_relative, expected_absolute) for actual in processed_paths
+    )
+
+
 def _base_compile_compatibility(repo_root: Path, plan: dict) -> Tuple[dict, dict]:
     """Prove that the same-selector full-compile database is current and usable."""
     base = plan["base_plan"]
@@ -873,6 +999,8 @@ def _base_compile_compatibility(repo_root: Path, plan: dict) -> Tuple[dict, dict
             repo_root, base["materialization_manifest"]
         ),
         "design_fingerprint": None,
+        "project_fingerprint": None,
+        "database_sha256": None,
         "base_sof_sha256": None,
         "vendor_qsf_assignments": [],
         "failures": [],
@@ -904,9 +1032,17 @@ def _base_compile_compatibility(repo_root: Path, plan: dict) -> Tuple[dict, dict
             )
     if report.get("returncode") != 0 or report.get("timed_out"):
         failures.append("base full-compile report does not record a clean tool exit")
-    if report.get("timing", {}).get("ok") is not True:
+    timing = report.get("timing")
+    if not isinstance(timing, dict):
+        failures.append("base full-compile timing evidence must be a mapping")
+        timing = {}
+    if timing.get("ok") is not True:
         failures.append("base full compile lacks passing timing evidence")
-    if report.get("memory_initialization", {}).get("ok") is not True:
+    memory_initialization = report.get("memory_initialization")
+    if not isinstance(memory_initialization, dict):
+        failures.append("base full-compile memory evidence must be a mapping")
+        memory_initialization = {}
+    if memory_initialization.get("ok") is not True:
         failures.append("base full compile lacks passing memory-binding evidence")
 
     expected_materialized = {
@@ -1007,21 +1143,56 @@ def _base_compile_compatibility(repo_root: Path, plan: dict) -> Tuple[dict, dict
             if not destination.is_file() or record.get("sha256") != _sha256(destination):
                 failures.append(f"base bound MIF is missing or stale: {expected_path}")
 
+    current_project = _directory_fingerprint(repo_root, base["project_root"])
+    recorded_project = report.get("project_fingerprint")
+    if not _same_fingerprint(recorded_project, current_project):
+        failures.append(
+            "base full-compile project is stale or substituted; rerun full compile"
+        )
+    else:
+        evidence["project_fingerprint"] = current_project["sha256"]
+
     database = base["project_dir"] / "db"
-    if not database.is_dir() or not any(database.iterdir()):
+    current_database = _directory_fingerprint(repo_root, database)
+    recorded_database = report.get("database")
+    if not current_database["ok"]:
         failures.append(
             "base full-compile fitted database is missing or empty; rerun full compile"
         )
+    elif not _same_fingerprint(recorded_database, current_database):
+        failures.append(
+            "base full-compile fitted database is stale or substituted; rerun full compile"
+        )
+    else:
+        evidence["database_sha256"] = current_database["sha256"]
 
+    artifacts = report.get("artifacts")
+    if not isinstance(artifacts, dict):
+        failures.append("base full-compile artifacts evidence must be a mapping")
+        artifacts = {}
     for name, path in base["outputs"].items():
-        artifact = report.get("artifacts", {}).get(name, {})
+        artifact = artifacts.get(name)
         expected_path = _repo_relative(repo_root, path)
         if (
-            not path.is_file()
+            not isinstance(artifact, dict)
+            or not path.is_file()
             or artifact.get("path") != expected_path
             or artifact.get("present") is not True
+            or artifact.get("sha256") != _sha256(path)
         ):
             failures.append(f"base full-compile artifact is missing or stale: {name}")
+    current_timing = _timing_evidence(repo_root, base, "")
+    if current_timing["ok"] is not True:
+        failures.append(
+            "current base timing reports fail independent validation: "
+            + "; ".join(current_timing["failures"])
+        )
+    current_memory = _memory_initialization_evidence(repo_root, base)
+    if current_memory["ok"] is not True:
+        failures.append(
+            "current base RAM-initialization report fails independent validation: "
+            + "; ".join(current_memory["failures"])
+        )
     base_sof = base["outputs"].get(f"{plan['project']}.sof")
     if base_sof is not None and base_sof.is_file():
         evidence["base_sof_sha256"] = _sha256(base_sof)
@@ -1035,17 +1206,59 @@ def _base_compile_compatibility(repo_root: Path, plan: dict) -> Tuple[dict, dict
 
 
 def _reject_links_in_tree(root: Path) -> None:
+    if _link_or_reparse(root):
+        raise QuartusFlowError(
+            f"base full-compile project contains a link/reparse entry: {root}"
+        )
     for current, directories, files in os.walk(root, followlinks=False):
         current_path = Path(current)
         for name in [*directories, *files]:
             candidate = current_path / name
-            is_reparse = False
-            if os.name == "nt":
-                attributes = os.stat(candidate, follow_symlinks=False).st_file_attributes
-                is_reparse = bool(attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
-            if candidate.is_symlink() or is_reparse:
+            if _link_or_reparse(candidate):
                 raise QuartusFlowError(
                     f"base full-compile project contains a link/reparse entry: {candidate}"
+                )
+
+
+def _verify_copied_base_project(repo_root: Path, plan: dict) -> None:
+    report = _json_mapping(plan["base_report"], "base full-compile report")
+    recorded = report.get("project_fingerprint")
+    current = _directory_fingerprint(repo_root, plan["project_root"])
+    if not _same_fingerprint(recorded, current):
+        raise QuartusFlowError(
+            "isolated base-project copy does not match the authenticated full compile"
+        )
+
+
+def _verify_reload_materialization(
+    repo_root: Path, plan: dict, materialization: dict
+) -> None:
+    manifest = _safe_relative_path(
+        repo_root,
+        materialization["software_image_manifest"],
+        "software image manifest",
+    )
+    if (
+        not manifest.is_file()
+        or _sha256(manifest) != materialization["software_image_manifest_sha256"]
+        or _json_mapping(manifest, "software image manifest")
+        != materialization["software_image"]
+    ):
+        raise QuartusFlowError("generated software image manifest changed after validation")
+    generated_artifacts = materialization["software_image"]["artifacts"]
+    for memory, staged_value in materialization["staged_mifs"].items():
+        staged = _safe_relative_path(repo_root, staged_value, "staged MIF")
+        expected_hash = generated_artifacts[f"{memory}_mif"]["sha256"]
+        if not staged.is_file() or _sha256(staged) != expected_hash:
+            raise QuartusFlowError(
+                f"staged {memory} MIF differs from the validated generated image"
+            )
+    for records in materialization["bound_mifs"].values():
+        for record in records:
+            path = _safe_relative_path(repo_root, record["path"], "reloaded bound MIF")
+            if not path.is_file() or _sha256(path) != record["sha256"]:
+                raise QuartusFlowError(
+                    f"reloaded bound MIF differs from materialization: {record['path']}"
                 )
 
 
@@ -1064,9 +1277,23 @@ def _stage_reload_image(
     artifacts = software_report["artifacts"]
     for memory, destination in plan["staged_mifs"].items():
         source = _safe_relative_path(repo_root, artifacts[f"{memory}_mif"], memory)
+        expected_hash = generated["artifacts"][f"{memory}_mif"]["sha256"]
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
+        if _sha256(destination) != expected_hash:
+            raise QuartusFlowError(
+                f"staged {memory} MIF differs from the validated generated image"
+            )
         staged[memory] = _repo_relative(repo_root, destination)
+    manifest_path = _safe_relative_path(
+        repo_root,
+        software_report["artifacts"]["image_manifest"],
+        "software image manifest",
+    )
+    if _json_mapping(manifest_path, "software image manifest") != generated:
+        raise QuartusFlowError(
+            "generated software image manifest changed during reload staging"
+        )
     bound = {}
     for memory, destinations in plan["bound_mifs"].items():
         lane_texts = (
@@ -1098,13 +1325,7 @@ def _stage_reload_image(
             "software_image_manifest_sha256"
         ),
         "software_image_manifest": software_report["artifacts"]["image_manifest"],
-        "software_image_manifest_sha256": _sha256(
-            _safe_relative_path(
-                repo_root,
-                software_report["artifacts"]["image_manifest"],
-                "software image manifest",
-            )
-        ),
+        "software_image_manifest_sha256": _sha256(manifest_path),
         "software_image": generated,
         "staged_mifs": staged,
         "bound_mifs": bound,
@@ -1407,8 +1628,25 @@ def _base_report(
             name: {
                 "path": _repo_relative(repo_root, path),
                 "present": path.is_file(),
+                "sha256": _sha256(path) if path.is_file() else None,
             }
             for name, path in plan["outputs"].items()
+        },
+        "project_fingerprint": {
+            "path": _repo_relative(repo_root, plan["project_root"]),
+            "present": False,
+            "file_count": 0,
+            "sha256": None,
+            "ok": False,
+            "failures": ["not checked"],
+        },
+        "database": {
+            "path": _repo_relative(repo_root, plan["project_dir"] / "db"),
+            "present": False,
+            "file_count": 0,
+            "sha256": None,
+            "ok": False,
+            "failures": ["not checked"],
         },
         "missing_artifacts": [],
         "returncode": None,
@@ -1601,9 +1839,17 @@ def run(
         name: {
             "path": _repo_relative(repo_root, path),
             "present": path.is_file(),
+            "sha256": _sha256(path) if path.is_file() else None,
         }
         for name, path in plan["outputs"].items()
     }
+    if plan["flow"] == "quartus_full_compile":
+        report["project_fingerprint"] = _directory_fingerprint(
+            repo_root, plan["project_root"]
+        )
+        report["database"] = _directory_fingerprint(
+            repo_root, plan["project_dir"] / "db"
+        )
     report["missing_artifacts"] = [
         name for name, artifact in report["artifacts"].items()
         if not artifact["present"]
@@ -1615,10 +1861,18 @@ def run(
     timing_ok = (
         not report["timing"]["required"] or report["timing"]["ok"] is True
     )
+    generated_outputs_ok = (
+        plan["flow"] != "quartus_full_compile"
+        or (
+            report["project_fingerprint"]["ok"] is True
+            and report["database"]["ok"] is True
+        )
+    )
     report["ok"] = (
         bool(result.get("ok"))
         and not report["missing_artifacts"]
         and timing_ok
+        and generated_outputs_ok
         and report["memory_initialization"]["ok"] is True
     )
     report["status"] = "success" if report["ok"] else "failed"
@@ -1638,6 +1892,15 @@ def run(
             "Quartus full compile produced timing-failure evidence: "
             + "; ".join(report["timing"]["failures"])
         )
+    elif plan["flow"] == "quartus_full_compile" and not generated_outputs_ok:
+        failures = [
+            *report["project_fingerprint"]["failures"],
+            *report["database"]["failures"],
+        ]
+        report["reason"] = (
+            "Quartus full compile did not produce authenticated project/database evidence: "
+            + "; ".join(failures)
+        )
     elif not report["memory_initialization"]["ok"]:
         report["reason"] = (
             "Quartus synthesis did not prove selected-image RAM initialization: "
@@ -1647,6 +1910,48 @@ def run(
         report["reason"] = "Quartus flow completed with every required output"
     _write_reports(repo_root, plan, report, output)
     return report
+
+
+def _assembler_evidence(repo_root: Path, plan: dict) -> dict:
+    report_path = plan["outputs"][f"{plan['project']}.asm.rpt"]
+    sof_path = plan["outputs"][f"{plan['project']}.sof"]
+    evidence = {
+        "checked": True,
+        "ok": False,
+        "report": _repo_relative(repo_root, report_path),
+        "report_sha256": None,
+        "sof": _repo_relative(repo_root, sof_path),
+        "sof_sha256": None,
+        "sof_size_bytes": 0,
+        "failures": [],
+    }
+    if not report_path.is_file() or report_path.stat().st_size == 0:
+        evidence["failures"].append("fresh assembler report is missing or empty")
+    else:
+        report_text = report_path.read_text(encoding="utf-8", errors="replace")
+        evidence["report_sha256"] = _sha256(report_path)
+        if not _ASSEMBLER_STATUS_RE.search(report_text):
+            evidence["failures"].append(
+                "fresh assembler report lacks a Successful status"
+            )
+        if not _ASSEMBLER_SUCCESS_RE.search(report_text):
+            evidence["failures"].append(
+                "fresh assembler report lacks the zero-error success summary"
+            )
+        if _QUARTUS_ERROR_RE.search(report_text):
+            evidence["failures"].append("fresh assembler report contains an error")
+    if not sof_path.is_file():
+        evidence["failures"].append("fresh reload SOF is missing")
+    else:
+        evidence["sof_size_bytes"] = sof_path.stat().st_size
+        evidence["sof_sha256"] = _sha256(sof_path)
+        if evidence["sof_size_bytes"] < MIN_RELOAD_SOF_BYTES:
+            evidence["failures"].append(
+                "fresh reload SOF is empty or implausibly truncated "
+                f"({evidence['sof_size_bytes']} bytes)"
+            )
+    evidence["ok"] = not evidence["failures"]
+    return evidence
 
 
 def run_mif_reload(
@@ -1840,6 +2145,7 @@ def run_mif_reload(
         _reject_links_in_tree(plan["base_plan"]["project_root"])
         plan["project_root"].parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(plan["base_plan"]["project_root"], plan["project_root"])
+        _verify_copied_base_project(repo_root, plan)
         materialization = _stage_reload_image(
             repo_root,
             plan,
@@ -1866,6 +2172,13 @@ def run_mif_reload(
     )
     report["memory_initialization"]["payload_changed"] = payload_changed
 
+    try:
+        _verify_reload_materialization(repo_root, plan, materialization)
+    except (OSError, QuartusFlowError) as exc:
+        report["reason"] = (
+            "MIF-reload materialization changed before Quartus execution: " + str(exc)
+        )
+        return report
     results = {}
     outputs = []
     database_result = command_runner(
@@ -1879,15 +2192,27 @@ def run_mif_reload(
         re.IGNORECASE,
     )
     database_output = database_result.get("output") or ""
-    normalized_database_output = database_output.replace("\\", "/").lower()
-    database_reported_all_mifs = all(
-        path.relative_to(plan["project_dir"]).as_posix().lower()
-        in normalized_database_output
+    processed_mif_paths = _processed_mif_paths(database_output)
+    expected_processed_mifs = [
+        path.relative_to(plan["project_dir"]).as_posix()
         for records in materialization["bound_mifs"].values()
         for record in records
         for path in [
             _safe_relative_path(repo_root, record["path"], "reloaded bound MIF")
         ]
+    ]
+    database_reported_all_mifs = (
+        len(processed_mif_paths) == len(expected_processed_mifs)
+        and len(set(processed_mif_paths)) == len(processed_mif_paths)
+        and all(
+            _mif_was_processed(plan["project_dir"], expected, processed_mif_paths)
+            for expected in expected_processed_mifs
+        )
+        and all(
+            any(_mif_was_processed(plan["project_dir"], expected, [actual])
+                for expected in expected_processed_mifs)
+            for actual in processed_mif_paths
+        )
     )
     if (database_result.get("ok") and not failure_pattern.search(database_output)
             and database_reported_all_mifs):
@@ -1922,7 +2247,12 @@ def run_mif_reload(
     )
     report["output_tail"] = "\n".join(combined_output.strip().splitlines()[-30:])
     report["artifacts"] = {
-        name: {"path": _repo_relative(repo_root, path), "present": path.is_file()}
+        name: {
+            "path": _repo_relative(repo_root, path),
+            "present": path.is_file(),
+            "size_bytes": path.stat().st_size if path.is_file() else 0,
+            "sha256": _sha256(path) if path.is_file() else None,
+        }
         for name, path in plan["outputs"].items()
     }
     report["missing_artifacts"] = [
@@ -1930,6 +2260,8 @@ def run_mif_reload(
         if not artifact["present"]
     ]
     memory = report["memory_initialization"]
+    report["assembler"] = _assembler_evidence(repo_root, plan)
+    memory["failures"].extend(report["assembler"]["failures"])
     memory["checked"] = True
     for memory_name, records in materialization["bound_mifs"].items():
         binding_records = []
@@ -1938,7 +2270,9 @@ def run_mif_reload(
                 repo_root, record["path"], "reloaded bound MIF"
             )
             relative = path.relative_to(plan["project_dir"]).as_posix()
-            processed = relative.lower() in normalized_database_output
+            processed = _mif_was_processed(
+                plan["project_dir"], relative, processed_mif_paths
+            )
             binding_records.append({
                 "path": record["path"],
                 "project_relative_path": relative,

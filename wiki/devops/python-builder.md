@@ -228,14 +228,17 @@ return code, a missing output, or explicit timing-failure/negative-slack evidenc
 fails the action. The normalized JSON records the machine timing decision.
 
 `mif_reload` requires that same selector's successful current full-compile
-project/report/materialization. It validates structural input and bound-MIF
-hashes plus timing/binding/output evidence, copies the fitted database into an
-isolated reload root, replaces all ten declared MIF bindings, deletes copied
-assembler/SOF evidence, and runs `quartus_cdb --update_mif` followed by
-`quartus_asm`. Both commands and the declared assembler report/fresh SOF are
-required. A missing-MIF/zero-initialization diagnostic fails, and changed MIF
-hashes must produce a SOF hash different from the base. The complete contract
-is `wiki/src/fpga/quartus/mif-reload.md`.
+project/report/materialization. It authenticates complete project/database and
+required-artifact fingerprints, independently rechecks timing/RAM reports, and
+rechecks the isolated base copy. Every staged MIF remains bound to the generated
+image manifest. It deletes copied assembler/SOF evidence and runs
+`quartus_cdb --update_mif` followed by `quartus_asm`. Exactly ten unique
+affirmative processed-MIF records, a zero-error assembler report, and a
+nontruncated fresh SOF are mandatory; warnings/path mentions, missing or extra
+bindings, interrupted commands, and unchanged SOF content after a changed
+payload fail. Issue #33 performs no board programming. The detailed
+same-selector, isolation, false-PASS, and future programming-handoff contract is
+`wiki/src/fpga/quartus/mif-reload.md`.
 
 Executed actions write `frog.quartus_flow.v1` JSON, Markdown, and the complete
 Quartus log below the flow's `reports/` directory, plus a
@@ -375,7 +378,7 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -software_toolchain wsl` | Builds the image with WSL, runs native Windows full compile, and enforces return code, required reports, timing evidence, and SOF. |
 | `python tools/build/frog_builder.py -mif_reload -selector fpga-demo -dry_run -json` | Write-free reload plan names the same-selector base path, both vendor commands, materialization, assembler report, and SOF without claiming compatibility was checked. |
 | `python tools/build/frog_builder.py -mif_reload -selector fpga-demo -software_toolchain wsl` | On the split host, builds the selected image in WSL, verifies a same-selector native full compile, updates all fitted MIFs with native Quartus, and assembles a fresh SOF. |
-| `python -m unittest tools.build.test_quartus_flow -v` | Covers manifest/source validation, native/WSL forwarding, write-free dry-run, include/MIF materialization, base compatibility, database/assembler ordering, stale-output and stale-SOF rejection, reports/timing, and missing tools. |
+| `python -m unittest tools.build.test_quartus_flow -v` | Covers exact output/selector contracts, native/WSL forwarding, write-free dry-run, include/MIF materialization, authenticated base/copy provenance, exact ten-record processing, assembler false-PASS gates, interrupted commands, staged-image substitution, stale-output/SOF rejection, reports/timing, and missing tools. |
 | `python -m unittest tools.stats.test_ci_stats -v` | Pass/fail/planned counting, missing-required-input, output, and dry-run contracts pass. |
 | `python tools/build/frog_builder.py -stats_collection -dry_run` | Configured report contract validates without reading inputs or writing output. |
 | `python tools/build/frog_builder.py -stats_collection` | Writes JSON and Markdown statistics from the configured builder reports; missing required inputs fail actionably. |

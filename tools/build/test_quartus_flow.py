@@ -285,6 +285,22 @@ generated_ignored:
         self.assertTrue(report["ok"], report)
         return report
 
+    def _write_reload_outputs(self, cwd, *, sof_payload=None, report_text=None):
+        output = cwd / "output_files"
+        output.mkdir(parents=True, exist_ok=True)
+        if report_text is None:
+            report_text = (
+                "Assembler report for frog_cpu_de10_lite\n"
+                "; Assembler Status ; Successful - test ;\n"
+                "Info: Quartus Prime Assembler was successful. 0 errors, 0 warnings\n"
+            )
+        if sof_payload is None:
+            sof_payload = (b"fresh-reload-sof\n" * 128)
+        (output / "frog_cpu_de10_lite.asm.rpt").write_text(
+            report_text, encoding="utf-8"
+        )
+        (output / "frog_cpu_de10_lite.sof").write_bytes(sof_payload)
+
     def test_manifest_plan_collects_qsf_sources_and_include_dependencies(self):
         plan = quartus_flow.build_plan(
             self.repo, "c-smoke", "quartus_synth"
@@ -375,6 +391,11 @@ generated_ignored:
         def fake_runner(command, cwd, timeout):
             self.assertEqual(command[:3], ["X:/quartus/quartus_sh", "--flow", "compile"])
             self.assertEqual(timeout, 7200)
+            database = cwd / "db"
+            database.mkdir(parents=True)
+            (database / "fit-database.bin").write_text(
+                "compatible-fit\n", encoding="utf-8"
+            )
             output = cwd / "output_files"
             output.mkdir(parents=True)
             contents = {
@@ -445,6 +466,32 @@ generated_ignored:
         path.write_text("WIDTH=32;\nDEPTH=1;\nCONTENT BEGIN\n", encoding="utf-8")
         with self.assertRaisesRegex(quartus_flow.QuartusFlowError, "not a complete"):
             quartus_flow._split_word_mif_into_byte_lanes(path)
+
+    def test_manifest_rejects_weakened_required_output_contracts(self):
+        manifest_path = self.board / "build.yaml"
+        original = manifest_path.read_text(encoding="utf-8")
+        cases = {
+            "full compile": (
+                "required_outputs: [frog_cpu_de10_lite.map.rpt, frog_cpu_de10_lite.fit.rpt, frog_cpu_de10_lite.sta.rpt, frog_cpu_de10_lite.flow.rpt, frog_cpu_de10_lite.sof]",
+                "required_outputs: [frog_cpu_de10_lite.sof]",
+                "quartus_full_compile.required_outputs",
+            ),
+            "reload traversal": (
+                "required_outputs: [frog_cpu_de10_lite.asm.rpt, frog_cpu_de10_lite.sof]",
+                "required_outputs: [../../victim.txt, frog_cpu_de10_lite.sof]",
+                "mif_reload.required_outputs",
+            ),
+        }
+        for name, (declared, weakened, message) in cases.items():
+            with self.subTest(name=name):
+                manifest_path.write_text(
+                    original.replace(declared, weakened), encoding="utf-8"
+                )
+                with self.assertRaisesRegex(quartus_flow.QuartusFlowError, message):
+                    quartus_flow.build_plan(
+                        self.repo, "fpga-demo", "quartus_full_compile"
+                    )
+        manifest_path.write_text(original, encoding="utf-8")
 
     def test_manifest_rejects_missing_eram_configuration(self):
         qsf = self.board / "frog_cpu_de10_lite.qsf"
@@ -728,6 +775,11 @@ generated_ignored:
 
     def test_full_compile_accepts_real_quartus_table_and_records_constraint_warning(self):
         def real_table_runner(command, cwd, timeout):
+            database = cwd / "db"
+            database.mkdir(parents=True)
+            (database / "fit-database.bin").write_text(
+                "compatible-fit\n", encoding="utf-8"
+            )
             output = cwd / "output_files"
             output.mkdir(parents=True)
             contents = {
@@ -770,6 +822,11 @@ generated_ignored:
         )
 
         def successful_runner(command, cwd, timeout):
+            database = cwd / "db"
+            database.mkdir(parents=True)
+            (database / "fit-database.bin").write_text(
+                "compatible-fit\n", encoding="utf-8"
+            )
             output = cwd / "output_files"
             output.mkdir(parents=True)
             contents = {
@@ -1063,13 +1120,7 @@ generated_ignored:
                 self.assertEqual(timeout, 900)
                 return {"ok": True, "returncode": 0, "output": self._reload_mif_output()}
             self.assertEqual(timeout, 900)
-            output = cwd / "output_files"
-            (output / "frog_cpu_de10_lite.asm.rpt").write_text(
-                "Assembler successful\n", encoding="utf-8"
-            )
-            (output / "frog_cpu_de10_lite.sof").write_text(
-                "refreshed-sof\n", encoding="utf-8"
-            )
+            self._write_reload_outputs(cwd)
             return {"ok": True, "returncode": 0, "output": "Assembler successful\n"}
 
         report = quartus_flow.run_mif_reload(
@@ -1100,6 +1151,249 @@ generated_ignored:
              "frog_cpu_de10_lite.sof").read_text(encoding="utf-8"),
             "base-sof\n",
         )
+
+    def test_mif_reload_rejects_paths_reported_only_by_warnings(self):
+        self._create_full_compile_base()
+        calls = []
+
+        def fake_runner(command, cwd, timeout):
+            del cwd, timeout
+            calls.append(command)
+            warnings = []
+            for line in self._reload_mif_output().splitlines():
+                path = line.split("Processed Memory Initialization File ", 1)[1]
+                warnings.append(f"Warning: skipped MIF {path}")
+            return {"ok": True, "returncode": 0, "output": "\n".join(warnings)}
+
+        report = quartus_flow.run_mif_reload(
+            self.repo, "fpga-demo", self._software_image,
+            tool_resolver=lambda name: f"X:/quartus/{name}",
+            command_runner=fake_runner,
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertEqual(len(calls), 1)
+        self.assertIn("--update_mif", calls[0])
+        self.assertIn("did not report processing bound MIF", report["reason"])
+
+    def test_mif_reload_rejects_extra_affirmative_processed_mif_record(self):
+        self._create_full_compile_base()
+        calls = []
+
+        def fake_runner(command, cwd, timeout):
+            del cwd, timeout
+            calls.append(command)
+            return {
+                "ok": True,
+                "returncode": 0,
+                "output": (
+                    self._reload_mif_output()
+                    + "Info (39025): Processed Memory Initialization File "
+                    "mif/unexpected.mif\n"
+                ),
+            }
+
+        report = quartus_flow.run_mif_reload(
+            self.repo, "fpga-demo", self._software_image,
+            tool_resolver=lambda name: f"X:/quartus/{name}",
+            command_runner=fake_runner,
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertEqual(len(calls), 1)
+        self.assertIn("--update_mif", calls[0])
+
+    def test_mif_reload_rejects_affirmative_paths_from_other_project(self):
+        self._create_full_compile_base()
+        calls = []
+
+        def fake_runner(command, cwd, timeout):
+            del cwd, timeout
+            calls.append(command)
+            records = []
+            for line in self._reload_mif_output().splitlines():
+                path = line.split("Processed Memory Initialization File ", 1)[1]
+                wrong_path = f"C:/copied/wrong-selector/{path}"
+                records.append(
+                    "Info (39025): Processed Memory Initialization File "
+                    f"{wrong_path} File: {wrong_path} Line: 0"
+                )
+            return {
+                "ok": True,
+                "returncode": 0,
+                "output": "\n".join(records) + "\n",
+            }
+
+        report = quartus_flow.run_mif_reload(
+            self.repo, "fpga-demo", self._software_image,
+            tool_resolver=lambda name: f"X:/quartus/{name}",
+            command_runner=fake_runner,
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertEqual(len(calls), 1)
+        self.assertIn("--update_mif", calls[0])
+        self.assertIn("did not report processing bound MIF", report["reason"])
+
+    def test_mif_reload_rejects_empty_or_error_assembler_evidence(self):
+        cases = ("empty", "error")
+        for case in cases:
+            with self.subTest(case=case):
+                self._create_full_compile_base()
+
+                def fake_runner(command, cwd, timeout, mode=case):
+                    del timeout
+                    if "--update_mif" in command:
+                        return {
+                            "ok": True, "returncode": 0,
+                            "output": self._reload_mif_output(),
+                        }
+                    output = cwd / "output_files"
+                    output.mkdir(parents=True, exist_ok=True)
+                    if mode == "empty":
+                        (output / "frog_cpu_de10_lite.asm.rpt").write_bytes(b"")
+                        (output / "frog_cpu_de10_lite.sof").write_bytes(b"")
+                    else:
+                        self._write_reload_outputs(
+                            cwd,
+                            report_text=(
+                                "Assembler report for frog_cpu_de10_lite\n"
+                                "; Assembler Status ; Failed ;\n"
+                                "Error (1): assembly failed\n"
+                            ),
+                        )
+                    return {"ok": True, "returncode": 0, "output": "done\n"}
+
+                report = quartus_flow.run_mif_reload(
+                    self.repo, "fpga-demo", self._software_image,
+                    tool_resolver=lambda name: f"X:/quartus/{name}",
+                    command_runner=fake_runner,
+                )
+                self.assertFalse(report["ok"], report)
+                self.assertFalse(report["assembler"]["ok"])
+                self.assertTrue(report["assembler"]["failures"])
+
+    def test_mif_reload_rejects_assembler_failure_or_timeout(self):
+        cases = {
+            "nonzero": {
+                "ok": False, "returncode": 1, "output": "Error (1): failed\n"
+            },
+            "timeout": {
+                "ok": False, "returncode": None, "timed_out": True,
+                "cleanup_ok": True, "output": "timed out\n",
+            },
+        }
+        for name, assembler_result in cases.items():
+            with self.subTest(name=name):
+                self._create_full_compile_base()
+                calls = []
+
+                def fake_runner(command, cwd, timeout, result=assembler_result):
+                    del cwd, timeout
+                    calls.append(command)
+                    if "--update_mif" in command:
+                        return {
+                            "ok": True, "returncode": 0,
+                            "output": self._reload_mif_output(),
+                        }
+                    return dict(result)
+
+                report = quartus_flow.run_mif_reload(
+                    self.repo, "fpga-demo", self._software_image,
+                    tool_resolver=lambda tool: f"X:/quartus/{tool}",
+                    command_runner=fake_runner,
+                )
+                self.assertFalse(report["ok"], report)
+                self.assertEqual(len(calls), 2)
+
+    def test_mif_reload_rejects_substituted_base_database_and_artifact(self):
+        cases = ("database", "sof")
+        for case in cases:
+            with self.subTest(case=case):
+                base = self._create_full_compile_base()
+                if case == "database":
+                    target = (
+                        self.repo / base["project_dir"] / "db"
+                        / "fit-database.bin"
+                    )
+                    expected_reason = "database is stale or substituted"
+                else:
+                    target = (
+                        self.repo / base["project_dir"] / "output_files"
+                        / "frog_cpu_de10_lite.sof"
+                    )
+                    expected_reason = "artifact is missing or stale"
+                target.write_text(f"substituted-{case}\n", encoding="utf-8")
+                runner = mock.Mock()
+                report = quartus_flow.run_mif_reload(
+                    self.repo, "fpga-demo", self._software_image,
+                    tool_resolver=lambda name: f"X:/quartus/{name}",
+                    command_runner=runner,
+                )
+                self.assertFalse(report["ok"], report)
+                self.assertIn(expected_reason, report["reason"])
+                runner.assert_not_called()
+
+    def test_mif_reload_rechecks_base_after_software_build_before_execution(self):
+        base = self._create_full_compile_base()
+        action = mock.Mock(side_effect=self._software_image)
+        original = action.side_effect
+
+        def mutate_after_validation(**kwargs):
+            result = original(**kwargs)
+            if not kwargs["dry_run"]:
+                database = (
+                    self.repo / base["project_dir"] / "db" / "fit-database.bin"
+                )
+                database.write_text("raced-fit\n", encoding="utf-8")
+            return result
+
+        action.side_effect = mutate_after_validation
+        runner = mock.Mock()
+        report = quartus_flow.run_mif_reload(
+            self.repo, "fpga-demo", action,
+            tool_resolver=lambda name: f"X:/quartus/{name}",
+            command_runner=runner,
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertIn("isolated base-project copy", report["reason"])
+        runner.assert_not_called()
+
+    def test_mif_reload_rejects_generated_mif_substitution_during_copy(self):
+        self._create_full_compile_base()
+        original_copy = quartus_flow.shutil.copy2
+
+        def substituting_copy(source, destination, *args, **kwargs):
+            result = original_copy(source, destination, *args, **kwargs)
+            if Path(source).name == "fpga-demo.imem.mif":
+                Path(destination).write_text("substituted\n", encoding="utf-8")
+            return result
+
+        runner = mock.Mock()
+        with mock.patch.object(
+            quartus_flow.shutil, "copy2", side_effect=substituting_copy
+        ):
+            report = quartus_flow.run_mif_reload(
+                self.repo, "fpga-demo", self._software_image,
+                tool_resolver=lambda name: f"X:/quartus/{name}",
+                command_runner=runner,
+            )
+        self.assertFalse(report["ok"], report)
+        self.assertIn("staged imem MIF differs", report["reason"])
+        runner.assert_not_called()
+
+    def test_mif_reload_normalizes_malformed_nested_base_report(self):
+        base = self._create_full_compile_base()
+        report_path = self.repo / base["project_dir"]
+        report_path = (
+            report_path.parents[4] / "reports" / "quartus_full_compile.json"
+        )
+        payload = json.loads(report_path.read_text(encoding="utf-8"))
+        payload["timing"] = []
+        report_path.write_text(json.dumps(payload), encoding="utf-8")
+        report = quartus_flow.run_mif_reload(
+            self.repo, "fpga-demo", self._software_image,
+            tool_resolver=lambda name: f"X:/quartus/{name}",
+        )
+        self.assertFalse(report["ok"], report)
+        self.assertIn("timing evidence must be a mapping", report["reason"])
 
     def test_mif_reload_rejects_incomplete_quartus_processed_mif_evidence(self):
         self._create_full_compile_base()
@@ -1233,19 +1527,20 @@ generated_ignored:
         self.assertIn("frog_cpu_de10_lite.sof", report["missing_artifacts"])
 
     def test_mif_reload_rejects_stale_sof_when_payload_changed(self):
-        self._create_full_compile_base()
+        unchanged_sof = b"unchanged-sof\n" * 128
+        base = self._create_full_compile_base(
+            sof_text=unchanged_sof.decode("utf-8")
+        )
+        unchanged_sof = (
+            self.repo / base["project_dir"] / "output_files"
+            / "frog_cpu_de10_lite.sof"
+        ).read_bytes()
 
         def fake_runner(command, cwd, timeout):
             del timeout
             if "--update_mif" in command:
                 return {"ok": True, "returncode": 0, "output": self._reload_mif_output()}
-            output = cwd / "output_files"
-            (output / "frog_cpu_de10_lite.asm.rpt").write_text(
-                "Assembler successful\n", encoding="utf-8"
-            )
-            (output / "frog_cpu_de10_lite.sof").write_text(
-                "base-sof\n", encoding="utf-8"
-            )
+            self._write_reload_outputs(cwd, sof_payload=unchanged_sof)
             return {"ok": True, "returncode": 0, "output": "assembled\n"}
 
         report = quartus_flow.run_mif_reload(
