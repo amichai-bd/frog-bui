@@ -12,14 +12,27 @@ all four CPU/display memory images from one manifest for each selector.
 | `mmio-basic` | Simulation-first demo | Writes LEDR `0x155`, HEX0-HEX5 patterns for digits 0-5, and VGA color `0xf4`, then checks the writable mirrors. `frog_demo_signature` is `0x4d4d494f` (`MMIO`) on success. |
 | `vga-pixel-smoke` | Simulation-first demo | Clears the 80x30 text grid, writes `FROG VGA PIXEL SMOKE`, installs a 16-row custom glyph at codepoint `0x01`, places it on row 2, and selects color `0xf1`. `frog_demo_signature` is `0x56474150` (`VGAP`) on success. |
 | `console-demo` | Simulation-first demo | Feeds deterministic Set-2 bytes through the callback console API and renders `FROG CONSOLE` in VGA text with color `0xe0`. It deliberately does not read PS2 MMIO; Issue #27's connected callback is a separate transport choice. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
-| `fpga-demo` | Board-visible demo image | Initializes the white-on-black VGA banner `HILA AND KEREN PRESENT: FROG `, writes `0x46504741` (`FPGA`) to `frog_demo_signature`, then continuously mirrors switches to LEDs, displays switch/key nibbles on HEX, and updates the VGA `SW`/`KEY` fields. Physical execution waits for the later board project and image reload/programming flows. |
+| `fpga-demo` | Board-visible UART/VGA demo image | Shows `WHAT IS 2 + 2?` on a black-on-white VGA screen, writes `0x46504741` (`FPGA`) to `frog_demo_signature`, sets LEDR to waiting value `1`, and polls the LEDR mirror. The UART/debug operator halts the CPU, writes up to four answer bytes at row 10/column 40 (`0x20001348`), writes LEDR answer-ready value `2`, and resumes. The CPU then displays `ANSWER RECEIVED - THANK YOU` and sets LEDR to done value `0x155`. |
 | `rv32i-smoke` | Directed assembly smoke | Covers arithmetic, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
 | `illegal-trap-runtime` | Executable CSR/trap self-check | Executes CSRRW/CSRRS/CSRRC and all three immediate forms, zero-source/`rd=x0` cases, then three illegal encodings. Logs cause/PC/instruction, advances `mepc`, resumes through `mret`, writes signature `0x54524150`, and exposes LEDR `3` on success. |
 
 The three deterministic demos write `0xbad00000 | error_count` when a local
-readback check fails. `fpga-demo` is intentionally a non-returning live loop;
-its signature means initialization completed, not that physical hardware was
-validated.
+readback check fails. `fpga-demo` is intentionally non-returning; its signature
+means the question/wait state initialized, not that an answer arrived or that
+physical hardware was validated. UART debug memory access requires the CPU to
+be halted, so the host must use the documented halt/write-flag/resume sequence.
+
+### UART Answer Workflow
+
+After `load-image` displays the question and LEDR shows `1`, write the answer
+`4` as the little-endian word `0x20202034`, signal answer-ready, and resume:
+
+```text
+python tools/uart_ctrl/uart_ctrl.py --port <port> halt
+python tools/uart_ctrl/uart_ctrl.py --port <port> write 0x20001348 0x20202034
+python tools/uart_ctrl/uart_ctrl.py --port <port> write 0x20000038 0x00000002
+python tools/uart_ctrl/uart_ctrl.py --port <port> resume
+```
 
 ## Build And Artifact Contract
 

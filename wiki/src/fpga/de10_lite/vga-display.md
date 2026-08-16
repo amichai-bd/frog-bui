@@ -46,11 +46,13 @@ owned by Issue #33 and stays behind the Python builder.
 ## Issue #26 Demo Image Handoff
 
 `fpga-demo` is the board-visible software selector reserved for the later
-DE10-Lite flow. After initialization it displays the white-on-black banner
-`HILA AND KEREN PRESENT: FROG `, mirrors the ten switches to LEDR, shows
-switch/key nibbles on HEX, and updates the VGA `SW`/`KEY` fields. Its
-`frog_demo_signature` value `0x46504741` means the live
-loop initialized; it is not physical-board pass evidence.
+DE10-Lite flow. After initialization it displays `WHAT IS 2 + 2?` in black on
+white, sets LEDR to waiting value `1`, and polls the readable LEDR mirror. A
+UART/debug operator halts the CPU, writes up to four answer bytes at VGA row 10,
+column 40 (`0x20001348`), writes LEDR answer-ready value `2`, and resumes. The
+CPU acknowledges on VGA and sets LEDR to done value `0x155`. Its
+`frog_demo_signature` value `0x46504741` means the wait state initialized; it
+is not answer-completion or physical-board pass evidence.
 
 The standard builder also produces `mmio-basic`, `vga-pixel-smoke`, and
 `console-demo`. All selectors publish IMEM, DMEM, VGA text, and VGA font MIFs
