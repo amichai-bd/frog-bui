@@ -732,7 +732,9 @@ class RegressionRunnerTests(unittest.TestCase):
                 "signature": "0x434f4e53",
                 "markers": (
                     "frog_console_input_poll",
+                    "frog_console_input_poll_ps2",
                     "frog_console_demo_read",
+                    "frog_ps2_set_enabled",
                     "FROG CONSOLE",
                 ),
                 "simulation_first": True,
@@ -816,7 +818,7 @@ class RegressionRunnerTests(unittest.TestCase):
                 self.assertIn(marker, source)
 
             if selector == "console-demo":
-                self.assertNotIn("frog_ps2_", source)
+                self.assertIn("frog_ps2_status_read_raw", source)
             if expected["simulation_first"]:
                 sim_report = frog_builder.run_software_image_sim(
                     selector, dry_run=True
@@ -841,24 +843,24 @@ class RegressionRunnerTests(unittest.TestCase):
                     "SoC software TB summary:", "RESULT: PASS",
                 ],
             },
-            "vga-pixel-software-contract": {
+            "vga-pixel-soc-software": {
                 "selector": "vga-pixel-smoke",
                 "builder_action": "-software_image_sim",
                 "args": ["-selector", "vga-pixel-smoke"],
                 "runner": "self-hosted",
-                "timeout_seconds": 120,
+                "timeout_seconds": 300,
                 "required_log_markers": [
-                    "FROG software image simulation", "RESULT: PASS",
+                    "SoC software TB summary: selector=vga-pixel-smoke", "RESULT: PASS",
                 ],
             },
-            "console-demo-software-contract": {
+            "console-demo-soc-software": {
                 "selector": "console-demo",
                 "builder_action": "-software_image_sim",
                 "args": ["-selector", "console-demo"],
                 "runner": "self-hosted",
-                "timeout_seconds": 120,
+                "timeout_seconds": 240,
                 "required_log_markers": [
-                    "FROG software image simulation", "RESULT: PASS",
+                    "SoC software TB summary: selector=console-demo", "RESULT: PASS",
                 ],
             },
         }
@@ -917,8 +919,8 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(stored["schema"], "frog.regression_summary.v1")
         self.assertEqual(
             stored["counts"],
-            {"selected": 1, "executed": 1, "planned": 0, "passed": 0,
-             "failed": 1, "not_run": 0},
+            {"selected": 1, "executed": 1, "validated": 0, "planned": 0,
+             "passed": 0, "failed": 1, "not_run": 0},
         )
         failure = stored["failure"]
         self.assertEqual(failure["test"], "mmio-basic-soc-software")
@@ -1055,6 +1057,41 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("cpu-dv-compile.log", markdown)
         self.assertNotIn("## Failure Diagnostics", markdown)
 
+    def test_contract_only_regression_is_validated_not_executed(self):
+        work_root = frog_builder.REPO_ROOT / "workdir"
+        work_root.mkdir(exist_ok=True)
+        command_result = {
+            "ok": True,
+            "returncode": 0,
+            "timeout": False,
+            "output": "FROG software image simulation\nRESULT: contract-pass\n",
+        }
+        with tempfile.TemporaryDirectory(dir=work_root) as temp, \
+             mock.patch.object(
+                 frog_builder, "_regression_output_root",
+                 return_value=Path(temp),
+             ), \
+             mock.patch.object(
+                 frog_builder, "_run_command", return_value=command_result,
+             ), \
+             mock.patch.object(
+                 frog_builder, "_write_builder_log", return_value={},
+             ):
+            report = frog_builder.run_regression(
+                "level1", label="cpu-software-image-contract"
+            )
+
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["tests"][0]["result"], "validated")
+        counts = report["counts"]
+        self.assertEqual(counts["executed"], 0)
+        self.assertEqual(counts["validated"], 1)
+        self.assertEqual(counts["passed"], 0)
+        self.assertEqual(counts["failed"], 0)
+        rendered = frog_builder._render_regression_text(report)
+        self.assertIn("validated", rendered)
+        self.assertIn("executed=0 validated=1 passed=0 failed=0", rendered)
+
     def test_level1_fail_fast_counts_unreached_tests(self):
         work_root = frog_builder.REPO_ROOT / "workdir"
         work_root.mkdir(exist_ok=True)
@@ -1186,6 +1223,26 @@ class RegressionRunnerTests(unittest.TestCase):
             binary = temp_root / "memory.bin"
             generated_path = temp_root / "image.json"
             selector_path = temp_root / "selector.json"
+            cfg_dir = temp_root / "cfg"
+            schema_dir = cfg_dir / "schema"
+            schema_dir.mkdir(parents=True)
+            include_dir = temp_root / "src" / "sw" / "include" / "frog"
+            include_dir.mkdir(parents=True)
+            memory_map_path = cfg_dir / "memory_map.yaml"
+            memory_map_text = (
+                frog_builder.REPO_ROOT / "cfg" / "memory_map.yaml"
+            ).read_text(encoding="utf-8")
+            memory_map_path.write_text(memory_map_text, encoding="utf-8")
+            (schema_dir / "memory_map.schema.json").write_text(
+                (frog_builder.REPO_ROOT / "cfg" / "schema" /
+                 "memory_map.schema.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            linker_path = temp_root / "frog.ld"
+            linker_path.write_text("SECTIONS {}\n", encoding="utf-8")
+            header_path = include_dir / "mmio.h"
+            header_path.write_text("#define CURRENT 1\n", encoding="utf-8")
+
             source.write_text("current\n", encoding="utf-8")
             binary.write_bytes(bytes.fromhex("13000000"))
             source_record = {
@@ -1197,17 +1254,43 @@ class RegressionRunnerTests(unittest.TestCase):
                 "sha256": frog_builder._sha256_path(binary),
             }
             selector_path.write_text(json.dumps({
+                "schema": "frog.software_image.v1",
+                "selector": "mmio-basic",
+                "architecture": "rv32i",
+                "abi": "ilp32",
+                "entry": "_start",
                 "sources": ["source.c"],
                 "linker_script": "frog.ld",
-                "memory_map": "memory.yaml",
+                "memory_map": "cfg/memory_map.yaml",
             }), encoding="utf-8")
+            model = frog_builder.memory_map.load_repo_model(temp_root)
+            dependency_records = [
+                {
+                    "path": relative_path,
+                    "sha256": frog_builder._sha256_path(
+                        temp_root / relative_path
+                    ),
+                }
+                for relative_path in (
+                    "selector.json",
+                    "frog.ld",
+                    "cfg/memory_map.yaml",
+                    "src/sw/include/frog/mmio.h",
+                )
+            ]
             generated_path.write_text(json.dumps({
                 "schema": "frog.generated_software_image.v1",
                 "status": "success",
                 "selector": "mmio-basic",
                 "sources": [source_record],
+                "dependencies": dependency_records,
+                "isa": "rv32i",
+                "abi": "ilp32",
+                "entry": "_start",
                 "linker_script": "frog.ld",
-                "memory_map": "memory.yaml",
+                "memory_map": "cfg/memory_map.yaml",
+                "memory_map_schema": frog_builder.memory_map.MODEL_SCHEMA,
+                "memory_map_sha256": model.canonical_sha256,
                 "artifacts": {
                     name: artifact_record
                     for name in (
@@ -1247,6 +1330,24 @@ class RegressionRunnerTests(unittest.TestCase):
                     "mmio-basic"
                 )
                 source.write_text("current\n", encoding="utf-8")
+                header_path.write_text("#define CURRENT 2\n", encoding="utf-8")
+                stale_header = frog_builder._verified_prebuilt_software_image(
+                    "mmio-basic"
+                )
+                header_path.write_text("#define CURRENT 1\n", encoding="utf-8")
+                linker_path.write_text("SECTIONS { . = 4; }\n", encoding="utf-8")
+                stale_linker = frog_builder._verified_prebuilt_software_image(
+                    "mmio-basic"
+                )
+                linker_path.write_text("SECTIONS {}\n", encoding="utf-8")
+                changed_map = memory_map_text.replace(
+                    "Data memory region.", "Changed data memory region."
+                )
+                memory_map_path.write_text(changed_map, encoding="utf-8")
+                stale_memory_map = frog_builder._verified_prebuilt_software_image(
+                    "mmio-basic"
+                )
+                memory_map_path.write_text(memory_map_text, encoding="utf-8")
                 generated = json.loads(generated_path.read_text(encoding="utf-8"))
                 generated["artifacts"]["imem_bin"]["path"] = "substitute.bin"
                 substitute = temp_root / "substitute.bin"
@@ -1262,9 +1363,24 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertTrue(valid["ok"], valid)
         self.assertFalse(stale["ok"], stale)
         self.assertIn("source hash mismatch", stale["reason"])
+        for stale_dependency in (stale_header, stale_linker, stale_memory_map):
+            self.assertFalse(stale_dependency["ok"], stale_dependency)
+        self.assertIn("dependency hash mismatch", stale_header["reason"])
+        self.assertIn("dependency hash mismatch", stale_linker["reason"])
+        self.assertIn("memory-map hash", stale_memory_map["reason"])
         self.assertFalse(substituted["ok"], substituted)
         self.assertIn("artifact imem_bin path does not match planned output",
                       substituted["reason"])
+
+    def test_image_unit_metadata_handles_partial_little_endian_units(self):
+        self.assertEqual(
+            frog_builder._image_unit_metadata(bytes.fromhex("78563412a5"), 4),
+            (2, 0x12345678, 0x000000A5),
+        )
+        with self.assertRaises(ValueError):
+            frog_builder._image_unit_metadata(b"", 4)
+        with self.assertRaises(ValueError):
+            frog_builder._image_unit_metadata(b"a", 0)
 
     @mock.patch.object(frog_builder, "_attach_sim_log")
     @mock.patch.object(frog_builder.shutil, "which", side_effect=lambda name: name)
@@ -1302,6 +1418,10 @@ class RegressionRunnerTests(unittest.TestCase):
                 artifacts[f"{region}_bin"] = path.relative_to(
                     frog_builder.REPO_ROOT
                 ).as_posix()
+            manifest_path = temp_root / "image.json"
+            manifest_path.write_text("{}", encoding="utf-8")
+            artifacts["image_manifest"] = manifest_path.relative_to(
+                frog_builder.REPO_ROOT).as_posix()
             image_report = {
                 "ok": True,
                 "artifacts": artifacts,
@@ -1310,6 +1430,9 @@ class RegressionRunnerTests(unittest.TestCase):
             }
             with mock.patch.object(
                 frog_builder, "run_software_image", return_value=image_report
+            ), mock.patch.object(
+                frog_builder, "_verified_prebuilt_software_image",
+                return_value={"ok": True, "reason": "hashes verified"},
             ):
                 report = frog_builder.run_software_image_sim("mmio-basic")
 
@@ -1319,7 +1442,33 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(len(report["commands"]), 3)
         self.assertIn("+IMEM_INITIAL_WORD=00000013",
                       run_command.call_args_list[2].args[0])
+        self.assertIn("+IMEM_LOADED_WORDS=1",
+                      run_command.call_args_list[2].args[0])
+        self.assertIn("+FONT_LAST_VALUE=7e",
+                      run_command.call_args_list[2].args[0])
         _attach_sim_log.assert_called_once()
+
+    def test_fresh_software_image_must_pass_generated_manifest_verification(self):
+        image_report = {
+            "ok": True,
+            "artifacts": {},
+            "compiler": "mock",
+            "reason": "mock image",
+        }
+        with mock.patch.object(
+            frog_builder, "run_software_image", return_value=image_report
+        ), mock.patch.object(
+            frog_builder, "_verified_prebuilt_software_image",
+            return_value={"ok": False, "reason": "dependency hash mismatch"},
+        ), mock.patch.object(
+            frog_builder, "_run_command"
+        ) as run_command:
+            report = frog_builder.run_software_image_sim("mmio-basic")
+
+        self.assertFalse(report["ok"])
+        self.assertIn("generated software image verification failed", report["reason"])
+        self.assertIn("dependency hash mismatch", report["reason"])
+        run_command.assert_not_called()
 
     def _assert_host_c_test(self, source_name):
         compiler = next(

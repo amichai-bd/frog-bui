@@ -109,7 +109,7 @@
     },
     "level1": {
       "purpose": "Broader platform review confidence including level0 and implemented integration contracts.",
-      "runtime_budget_seconds": 1920,
+      "runtime_budget_seconds": 2220,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "nightly, pre-merge on request, or manual on a self-hosted simulator runner",
       "includes": [
@@ -145,7 +145,7 @@
           "timeout_seconds": 120,
           "required_log_markers": [
             "FROG software image simulation",
-            "RESULT: PASS"
+            "RESULT: contract-pass"
           ],
           "failure_triage": "Inspect the c-smoke image manifest, compiler artifacts, and software-image contract diagnostics."
         },
@@ -184,8 +184,8 @@
           "failure_triage": "Inspect the trap image, saved mcause/mepc/mtval, CSR retire fields, mret redirects, signature, and LEDR diagnostics."
         },
         {
-          "label": "vga-pixel-software-contract",
-          "_comment": "Validates the vga-pixel-smoke software-image demo contract; CPU/SoC execution remains Issue #28.",
+          "label": "vga-pixel-soc-software",
+          "_comment": "Builds vga-pixel-smoke and executes it through CPU, memory, MMIO, VGA RAM, raster, blanking, and CDC status RTL with independent retire checking.",
           "selector": "vga-pixel-smoke",
           "builder_action": "-software_image_sim",
           "args": [
@@ -193,16 +193,16 @@
             "vga-pixel-smoke"
           ],
           "runner": "self-hosted",
-          "timeout_seconds": 120,
+          "timeout_seconds": 300,
           "required_log_markers": [
-            "FROG software image simulation",
+            "SoC software TB summary: selector=vga-pixel-smoke",
             "RESULT: PASS"
           ],
-          "failure_triage": "Inspect the vga-pixel-smoke image descriptor, generated VGA assets, and software-image contract diagnostics."
+          "failure_triage": "Inspect the image hash/load sentinels, retire model, signature, text/font/color RAM, pixel color, sync widths, blanking intervals, and CPU-domain VGA status diagnostics."
         },
         {
-          "label": "console-demo-software-contract",
-          "_comment": "Validates the callback-fed console demo contract without claiming connected PS2 or CPU execution.",
+          "label": "console-demo-soc-software",
+          "_comment": "Builds console-demo and executes serialized PS/2 frames through the receiver, MMIO FIFO, software decoder, VGA text/color RAM, and CPU with independent retire checking.",
           "selector": "console-demo",
           "builder_action": "-software_image_sim",
           "args": [
@@ -210,12 +210,12 @@
             "console-demo"
           ],
           "runner": "self-hosted",
-          "timeout_seconds": 120,
+          "timeout_seconds": 240,
           "required_log_markers": [
-            "FROG software image simulation",
+            "SoC software TB summary: selector=console-demo",
             "RESULT: PASS"
           ],
-          "failure_triage": "Inspect the console-demo image descriptor, generated artifacts, and callback-fed console/VGA contract diagnostics."
+          "failure_triage": "Inspect the image hash/load sentinels, retire model, serialized PS/2 frames, parity sticky/clear path, signature, and final VGA text/color plus PS/2 state diagnostics."
         }
       ]
     },

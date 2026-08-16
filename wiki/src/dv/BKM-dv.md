@@ -108,6 +108,22 @@ retained CI artifacts. Overall budgets and runner names are policy metadata;
 the builder enforces per-test timeouts, required markers, and fixed fail-fast
 execution. Detailed contracts live in `wiki/src/dv/regression/`.
 
+## Executable Software-Image Evidence
+
+An executable SoC selector must consume one current generated manifest, poison
+and load all declared memories through one reusable adapter, compare every
+supported committed instruction, terminate only on a declared signature or
+timeout, and compose selector-specific public oracles. A test top must not own
+arbitrary deep RTL paths. Dry-run is `planned`, compilation is `compiled`, and
+only a completed simulation with every oracle clean is `passed`.
+A contract-only action reports `contract-pass`, is normalized as `validated`,
+and is excluded from regression executed/passed counts even when the overall
+regression result is clean.
+
+Component VGA/PS2 tests stay the fastest protocol owners. Software-driven VGA
+and console tests belong in level1 when they cross CPU, memory, MMIO, scanout,
+or serialized-input boundaries.
+
 ## Anti-Patterns
 
 | Anti-Pattern | Why It Fails |

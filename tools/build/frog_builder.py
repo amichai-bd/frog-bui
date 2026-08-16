@@ -439,8 +439,8 @@ CONFIG_REQUIREMENTS = {
         '"label": "vga-display-smoke"',
         '"label": "cpu-dv-compile"',
         '"label": "mmio-basic-soc-software"',
-        '"label": "vga-pixel-software-contract"',
-        '"label": "console-demo-software-contract"',
+        '"label": "vga-pixel-soc-software"',
+        '"label": "console-demo-soc-software"',
         '"required_log_markers"',
         '"output_root": "workdir/regression"',
     ],
@@ -1207,6 +1207,27 @@ SOFTWARE_IMAGE_SELECTORS = {
 }
 
 
+def _soc_software_image_sim_selector(selector: str, top: str) -> dict:
+    return {
+        "execution": "soc-simulation",
+        "descriptor": f"src/dv/rv_cpu/smoke/{selector}.dv.json",
+        "test_descriptor": f"src/dv/rv_cpu/tests/{selector}.software-test.json",
+        "tb_package": "src/dv/rv_cpu/tb/soc_software_tb_pkg.sv",
+        "testbench": f"src/dv/rv_cpu/tests/{top}.sv",
+        "top": top,
+        "descriptor_markers": [
+            '"schema": "frog.dv_smoke.v0"',
+            f'"selector": "{selector}"',
+            '"regression_level": "level1"',
+            '"soc-software-integration"',
+            '"execution": "soc-simulation"',
+            top,
+            "SoC software TB summary:",
+            "RESULT: PASS",
+        ],
+    }
+
+
 def _demo_software_image_sim_selector(selector: str) -> dict:
     return {
         "execution": "contract-only",
@@ -1250,8 +1271,12 @@ SOFTWARE_IMAGE_SIM_SELECTORS = {
             '"retire-reference-model"',
         ],
     },
-    "vga-pixel-smoke": _demo_software_image_sim_selector("vga-pixel-smoke"),
-    "console-demo": _demo_software_image_sim_selector("console-demo"),
+    "vga-pixel-smoke": _soc_software_image_sim_selector(
+        "vga-pixel-smoke", "tb_soc_software_vga_pixel_smoke"
+    ),
+    "console-demo": _soc_software_image_sim_selector(
+        "console-demo", "tb_soc_software_console_demo"
+    ),
     "illegal-trap-runtime": {
         "execution": "soc-simulation",
         "descriptor": "src/dv/rv_cpu/smoke/illegal-trap-runtime.dv.json",
@@ -1911,20 +1936,56 @@ def _verified_prebuilt_software_image(selector: str) -> dict:
     if generated.get("selector") != selector:
         errors.append("generated manifest selector does not match the request")
 
+    selector_manifest_path = (
+        REPO_ROOT / SOFTWARE_IMAGE_SELECTORS[selector]["manifest"]
+    )
     source_manifest = json.loads(
-        (REPO_ROOT / SOFTWARE_IMAGE_SELECTORS[selector]["manifest"]).read_text(
-            encoding="utf-8"
-        )
+        selector_manifest_path.read_text(encoding="utf-8")
     )
     generated_sources = {
         record.get("path") for record in generated.get("sources", [])
     }
     if generated_sources != set(source_manifest["sources"]):
         errors.append("generated source set does not match the selector manifest")
+    expected_dependencies = set(software_image.provenance_dependency_paths(
+        REPO_ROOT, selector_manifest_path, source_manifest
+    ))
+    generated_dependencies = {
+        record.get("path") for record in generated.get("dependencies", [])
+    }
+    if generated_dependencies != expected_dependencies:
+        errors.append(
+            "generated dependency set does not match current selector, "
+            "headers, linker script, and memory map"
+        )
     if generated.get("linker_script") != source_manifest["linker_script"]:
         errors.append("generated linker script does not match the selector manifest")
     if generated.get("memory_map") != source_manifest["memory_map"]:
         errors.append("generated memory map does not match the selector manifest")
+    for key, value in source_manifest.get("expected_signature", {}).items():
+        if generated.get("expected_signature", {}).get(key) != value:
+            errors.append(
+                "generated expected signature does not match the selector manifest"
+            )
+            break
+    for generated_key, source_key in (
+        ("isa", "architecture"),
+        ("abi", "abi"),
+        ("entry", "entry"),
+    ):
+        if generated.get(generated_key) != source_manifest.get(source_key):
+            errors.append(
+                f"generated {generated_key} does not match the selector manifest"
+            )
+    try:
+        current_memory_map = memory_map.load_repo_model(REPO_ROOT)
+    except memory_map.MemoryMapError as exc:
+        errors.append(f"current memory map is invalid: {exc.message}")
+    else:
+        if generated.get("memory_map_schema") != memory_map.MODEL_SCHEMA:
+            errors.append("generated memory-map schema is stale")
+        if generated.get("memory_map_sha256") != current_memory_map.canonical_sha256:
+            errors.append("generated memory-map hash does not match current YAML")
 
     def validate_record(record: dict, kind: str) -> None:
         path_text = record.get("path")
@@ -1946,6 +2007,8 @@ def _verified_prebuilt_software_image(selector: str) -> dict:
 
     for source in generated.get("sources", []):
         validate_record(source, "source")
+    for dependency in generated.get("dependencies", []):
+        validate_record(dependency, "dependency")
     for name, artifact in generated.get("artifacts", {}).items():
         validate_record(artifact, f"artifact {name}")
 
@@ -1978,7 +2041,7 @@ def _verified_prebuilt_software_image(selector: str) -> dict:
         ok=not errors,
         compiler="prebuilt",
         reason=(
-            "prebuilt image manifest, source hashes, and artifact hashes verified"
+            "prebuilt image manifest, source/dependency/artifact hashes verified"
             if not errors else "; ".join(errors)
         ),
         written=[],
@@ -2006,6 +2069,74 @@ def _image_sentinel(data: bytes) -> tuple[int, int]:
     return (0, data[0]) if data else (0, 0)
 
 
+def _image_unit_metadata(data: bytes, unit_bytes: int) -> tuple[int, int, int]:
+    if not data or unit_bytes <= 0:
+        raise ValueError("software image region must contain at least one unit")
+    unit_count = (len(data) + unit_bytes - 1) // unit_bytes
+    first = int.from_bytes(data[:unit_bytes].ljust(unit_bytes, b"\0"), "little")
+    last_start = (unit_count - 1) * unit_bytes
+    last = int.from_bytes(
+        data[last_start:last_start + unit_bytes].ljust(unit_bytes, b"\0"),
+        "little",
+    )
+    return unit_count, first, last
+
+
+def _soc_oracle_contract(selector: str, selected: dict) -> tuple[dict, dict]:
+    relative_path = selected["test_descriptor"]
+    item = {"path": relative_path, "ok": True, "missing": [], "notes": []}
+    contract: dict = {}
+    try:
+        contract = json.loads((REPO_ROOT / relative_path).read_text(encoding="utf-8"))
+        manifest = json.loads((
+            REPO_ROOT / SOFTWARE_IMAGE_SELECTORS[selector]["manifest"]
+        ).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, KeyError) as exc:
+        item.update(ok=False, notes=[f"unable to load oracle contract: {exc}"])
+        return item, contract
+
+    required = {
+        "execution", "testbench", "top", "timeout_cycles", "retire_model",
+        "pass_signature", "completion", "oracles",
+    }
+    item["missing"] = sorted(required - set(contract))
+    errors = []
+    if contract.get("selector") != selector:
+        errors.append("selector does not match requested software image")
+    if contract.get("execution") != "soc-simulation":
+        errors.append("execution must be soc-simulation")
+    if contract.get("testbench") != selected["testbench"]:
+        errors.append("testbench does not match builder selector")
+    if contract.get("top") != selected.get("top", "tb_soc_software_mmio_basic"):
+        errors.append("top does not match builder selector")
+    if not isinstance(contract.get("timeout_cycles"), int) or \
+            contract.get("timeout_cycles", 0) <= 0:
+        errors.append("timeout_cycles must be a positive integer")
+    if not isinstance(contract.get("oracles"), list) or not contract.get("oracles"):
+        errors.append("oracles must be a non-empty list")
+    completion = contract.get("completion") or {}
+    signature = contract.get("pass_signature") or {}
+    expected_signature = manifest.get("expected_signature") or {}
+    if completion.get("region") != "dmem" or completion.get("offset") != "0x0":
+        errors.append("completion must use canonical dmem offset 0x0")
+    if completion.get("value") != signature.get("value"):
+        errors.append("completion value does not match pass signature")
+    for key in ("symbol", "value"):
+        if signature.get(key) != expected_signature.get(key):
+            errors.append(
+                f"pass signature {key} does not match software manifest"
+            )
+    for key in ("region", "offset"):
+        if key in expected_signature and \
+                completion.get(key) != expected_signature.get(key):
+            errors.append(
+                f"completion {key} does not match software manifest"
+            )
+    item["notes"] = errors
+    item["ok"] = not item["missing"] and not errors
+    return item, contract
+
+
 def run_software_image_sim(
     selector: str,
     dry_run: bool = False,
@@ -2023,11 +2154,19 @@ def run_software_image_sim(
 
     execution = selected.get("execution", "contract-only")
     image_report = run_software_image(selector, dry_run=True)
+    oracle_contract: dict = {}
     checks = [
         _check_file_markers(selected["descriptor"], selected["descriptor_markers"]),
     ]
     for key, markers in (
-        ("test_descriptor", ['"schema": "frog.dv_software_test.v1"']),
+        ("test_descriptor", [
+            '"schema": "frog.dv_software_test.v1"',
+            '"execution": "soc-simulation"',
+            '"timeout_cycles"',
+            '"oracles"',
+        ] if execution == "soc-simulation" else [
+            '"schema": "frog.dv_software_test.v1"'
+        ]),
         ("tb_package", ["package soc_software_tb_pkg", "soc_software_scoreboard"]),
         ("testbench", [
             selected.get("top", "tb_soc_software_mmio_basic"),
@@ -2036,6 +2175,19 @@ def run_software_image_sim(
     ):
         if key in selected:
             checks.append(_check_file_markers(selected[key], markers))
+    if execution == "soc-simulation":
+        checks.append(_check_file_markers(
+            "src/dv/rv_cpu/tb/soc_software_harness.sv",
+            [
+                "module soc_software_harness",
+                "prepare_image",
+                "drive_console_sequence",
+                "expect_vga_pixels",
+                "expect_vga_sync_and_blanking",
+            ],
+        ))
+        oracle_check, oracle_contract = _soc_oracle_contract(selector, selected)
+        checks.append(oracle_check)
     ok = image_report["ok"] and all(check["ok"] for check in checks)
     report = {
         "target": "software_image_sim",
@@ -2044,6 +2196,7 @@ def run_software_image_sim(
         "dry_run": dry_run,
         "ok": ok,
         "software_image": image_report,
+        "oracle_contract": oracle_contract,
         "checks": checks,
         "written": [],
         "commands": [],
@@ -2086,6 +2239,25 @@ def run_software_image_sim(
     if not image_report["ok"]:
         report.update(ok=False, result="FAIL", reason=image_report["reason"])
         return report
+    image_verification = (
+        image_report
+        if image_report.get("compiler") == "prebuilt"
+        else _verified_prebuilt_software_image(selector)
+    )
+    report["image_verification"] = {
+        "ok": image_verification["ok"],
+        "reason": image_verification["reason"],
+    }
+    if not image_verification["ok"]:
+        report.update(
+            ok=False,
+            result="FAIL",
+            reason=(
+                "generated software image verification failed: "
+                + image_verification["reason"]
+            ),
+        )
+        return report
 
     vlib = shutil.which("vlib")
     vlog = shutil.which("vlog")
@@ -2094,9 +2266,23 @@ def run_software_image_sim(
         report.update(
             ok=False,
             result="FAIL",
-            reason="ModelSim tools vlib/vlog/vsim are required for SoC software simulation",
+            reason=(
+                "ModelSim tools vlib/vlog/vsim are required for "
+                "SoC software simulation"
+            ),
         )
         return report
+
+    image_manifest_path = (
+        REPO_ROOT / image_report["artifacts"]["image_manifest"]
+    )
+    if not image_manifest_path.exists():
+        report.update(ok=False, result="FAIL", reason=(
+            "generated software image manifest is missing after successful build"
+        ))
+        return report
+    image_sha256 = _sha256_path(image_manifest_path)
+    report["image_sha256"] = image_sha256
 
     run_root = REPO_ROOT / "workdir" / "soc-software" / selector
     run_root.mkdir(parents=True, exist_ok=True)
@@ -2115,22 +2301,37 @@ def run_software_image_sim(
         )
         report["written"].append(_repo_relative(output_path))
 
-    if len(binary_data["imem"]) > 256 * 4:
+    imem_units, imem_word, imem_last_word = _image_unit_metadata(
+        binary_data["imem"], 4
+    )
+    dmem_units, dmem_word, dmem_last_word = _image_unit_metadata(
+        binary_data["dmem"], 4
+    )
+    text_units, _, text_last_value = _image_unit_metadata(binary_data["vga_text"], 1)
+    font_units, _, font_last_value = _image_unit_metadata(binary_data["vga_font"], 1)
+
+    try:
+        geometry = _evaluate_sv_int_parameters((
+            REPO_ROOT / "src" / "rtl" / "rv_cpu" / "rv_pkg.sv"
+        ).read_text(encoding="utf-8"))
+        imem_capacity_bytes = geometry["FROG_IMEM_SIZE_BYTES"]
+    except (OSError, KeyError, ValueError) as exc:
         report.update(
             ok=False,
             result="FAIL",
-            reason="software image exceeds the 256-word SoC testbench loader capacity",
+            reason=f"could not derive SoC IMEM capacity: {exc}",
+        )
+        return report
+    if len(binary_data["imem"]) > imem_capacity_bytes:
+        report.update(
+            ok=False,
+            result="FAIL",
+            reason="software image exceeds the configured SoC IMEM capacity",
         )
         return report
 
     text_address, text_value = _image_sentinel(binary_data["vga_text"])
     font_address, font_value = _image_sentinel(binary_data["vga_font"])
-    dmem_word = int.from_bytes(
-        binary_data["dmem"][:4].ljust(4, b"\0"), byteorder="little"
-    )
-    imem_word = int.from_bytes(
-        binary_data["imem"][:4].ljust(4, b"\0"), byteorder="little"
-    )
 
     rtl_cpu = REPO_ROOT / "src" / "rtl" / "rv_cpu"
     vga_root = rtl_cpu / "rv_vga_subsystem"
@@ -2155,6 +2356,7 @@ def run_software_image_sim(
             str(REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb" / "rv_cpu_tb_if.sv"),
             str(REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb" / "rv_cpu_tb_pkg.sv"),
             str(REPO_ROOT / selected["tb_package"]),
+            str(REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb" / "soc_software_harness.sv"),
             str(REPO_ROOT / selected["testbench"]),
         ]
     )
@@ -2169,19 +2371,29 @@ def run_software_image_sim(
         [
             vsim, "-c", "-quiet", "-work", str(work_lib),
             selected.get("top", "tb_soc_software_mmio_basic"),
+            f"+IMAGE_SHA256={image_sha256}",
+            f"+TIMEOUT_CYCLES={oracle_contract.get('timeout_cycles', 12000)}",
+            f"+IMEM_LOADED_WORDS={imem_units}",
             f"+TEXT_SENTINEL_ADDRESS={text_address}",
             f"+TEXT_SENTINEL_VALUE={text_value:02x}",
+            f"+TEXT_LOADED_BYTES={text_units}",
+            f"+TEXT_LAST_VALUE={text_last_value:02x}",
             f"+FONT_SENTINEL_ADDRESS={font_address}",
             f"+FONT_SENTINEL_VALUE={font_value:02x}",
+            f"+FONT_LOADED_BYTES={font_units}",
+            f"+FONT_LAST_VALUE={font_last_value:02x}",
             f"+IMEM_INITIAL_WORD={imem_word:08x}",
+            f"+IMEM_LAST_WORD={imem_last_word:08x}",
+            f"+DMEM_LOADED_WORDS={dmem_units}",
             f"+DMEM_INITIAL_WORD={dmem_word:08x}",
+            f"+DMEM_LAST_WORD={dmem_last_word:08x}",
             "-do", "run -all; quit -f",
         ],
     ]
     sim_output = ""
     for index, command in enumerate(commands):
         command_report = _run_command(
-            command, run_root, timeout=180 if index == 2 else 60
+            command, run_root, timeout=120 if index == 2 else 30
         )
         report["commands"].append(command_report)
         if index == 2:
@@ -2205,9 +2417,9 @@ def run_software_image_sim(
             reason=(
                 (
                     "native toolchain unavailable; hash-verified split-host image "
-                    "executed through CPU, memory, and MMIO RTL"
+                    "executed through its declared SoC RTL oracle contract"
                     if split_host_fallback else
-                    "generated software image executed through CPU, memory, and MMIO RTL"
+                    "generated software image executed through its declared SoC RTL oracle contract"
                 )
                 if passed else "SoC software simulation did not produce required PASS markers"
             ),
@@ -3417,6 +3629,7 @@ def _render_regression_summary_markdown(report: dict) -> str:
         f"- **Result:** {report['result']}",
         f"- **Selected tests:** {counts['selected']}",
         f"- **Executed:** {counts['executed']}",
+        f"- **Contract validated:** {counts['validated']}",
         f"- **Planned:** {counts['planned']}",
         f"- **Passed:** {counts['passed']}",
         f"- **Failed:** {counts['failed']}",
@@ -3568,6 +3781,10 @@ def run_regression(level: str, label: Optional[str] = None,
             if marker not in plain_output
         ]
         passed = command_result["ok"] and not missing_markers
+        contract_validated = (
+            passed
+            and "RESULT: contract-pass" in test["required_log_markers"]
+        )
         failure_summary: List[str] = []
         if not passed:
             for line in plain_output.splitlines():
@@ -3590,7 +3807,7 @@ def run_regression(level: str, label: Optional[str] = None,
             "returncode": command_result["returncode"],
             "timeout": command_result["timeout"],
             "missing_log_markers": missing_markers,
-            "result": "PASS" if passed else "FAIL",
+            "result": "validated" if contract_validated else ("PASS" if passed else "FAIL"),
             "ok": passed,
             "failure_summary": failure_summary,
             "output_tail": "\n".join(plain_output.strip().splitlines()[-20:]),
@@ -3626,7 +3843,7 @@ def run_regression(level: str, label: Optional[str] = None,
     executed = [
         test
         for test in results
-        if test["result"] not in ("planned", "not-run")
+        if test["result"] not in ("planned", "not-run", "validated")
     ]
     report = {
         "schema": "frog.regression_summary.v1",
@@ -3640,6 +3857,9 @@ def run_regression(level: str, label: Optional[str] = None,
         "counts": {
             "selected": len(tests),
             "executed": len(executed),
+            "validated": sum(
+                1 for test in results if test["result"] == "validated"
+            ),
             "planned": sum(
                 1 for test in results if test["result"] == "planned"
             ),
@@ -3697,7 +3917,14 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
     tb_if_path = tb_root / "rv_cpu_tb_if.sv"
     tb_pkg_path = tb_root / "rv_cpu_tb_pkg.sv"
     soc_tb_pkg_path = tb_root / "soc_software_tb_pkg.sv"
-    soc_tb_path = REPO_ROOT / "src" / "dv" / "rv_cpu" / "tests" / "tb_soc_software_mmio_basic.sv"
+    soc_harness_path = tb_root / "soc_software_harness.sv"
+    soc_test_root = REPO_ROOT / "src" / "dv" / "rv_cpu" / "tests"
+    soc_tb_paths = {
+        "mmio-basic": soc_test_root / "tb_soc_software_mmio_basic.sv",
+        "illegal-trap-runtime": soc_test_root / "tb_soc_software_illegal_trap_runtime.sv",
+        "vga-pixel-smoke": soc_test_root / "tb_soc_software_vga_pixel_smoke.sv",
+        "console-demo": soc_test_root / "tb_soc_software_console_demo.sv",
+    }
     regression_config = REPO_ROOT / "cfg" / "ci" / "dv_regressions.json"
     uart_tb_root = REPO_ROOT / "src" / "dv" / "uart_ctrl" / "tb"
     uart_monitor = uart_tb_root / "uart_ctrl_monitor.sv"
@@ -3735,8 +3962,24 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
             ["package soc_software_tb_pkg", "soc_software_scoreboard", "signature_seen"],
         ),
         _check_file_markers(
-            _repo_relative(soc_tb_path),
+            _repo_relative(soc_harness_path),
+            ["module soc_software_harness", "prepare_image", "drive_console_sequence"],
+        ),
+        _check_file_markers(
+            _repo_relative(soc_tb_paths["mmio-basic"]),
             ["module tb_soc_software_mmio_basic", "SoC software TB summary:", "RESULT: PASS"],
+        ),
+        _check_file_markers(
+            _repo_relative(soc_tb_paths["illegal-trap-runtime"]),
+            ["module tb_soc_software_illegal_trap_runtime", "SoC software TB summary:", "RESULT: PASS"],
+        ),
+        _check_file_markers(
+            _repo_relative(soc_tb_paths["vga-pixel-smoke"]),
+            ["module tb_soc_software_vga_pixel_smoke", "SoC software TB summary:", "RESULT: PASS"],
+        ),
+        _check_file_markers(
+            _repo_relative(soc_tb_paths["console-demo"]),
+            ["module tb_soc_software_console_demo", "SoC software TB summary:", "RESULT: PASS"],
         ),
         _check_file_markers(
             _repo_relative(uart_monitor),
@@ -3771,6 +4014,8 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
                 '"builder_action": "-ps2_smoke"',
                 '"builder_action": "-vga_smoke"',
                 '"label": "mmio-basic-soc-software"',
+                '"label": "vga-pixel-soc-software"',
+                '"label": "console-demo-soc-software"',
             ],
         ),
     ]
@@ -3839,7 +4084,9 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         + [str(vga_root / name) for name in vga_sources]
         + [str(uart_rtl / name) for name in uart_sources if name != "uart_ctrl_pkg.sv"]
         + [str(rtl_cpu / "rv_uart_debug_ctrl.sv"), str(tb_if_path),
-           str(tb_pkg_path), str(soc_tb_pkg_path), str(smoke_tb), str(soc_tb_path),
+           str(tb_pkg_path), str(soc_tb_pkg_path), str(soc_harness_path),
+           str(smoke_tb),
+           *[str(path) for path in soc_tb_paths.values()],
            str(uart_monitor), str(uart_checker),
            str(uart_smoke_tb), str(ps2_smoke_tb)]
     )
@@ -4035,12 +4282,21 @@ def _render_regression_text(report: dict) -> str:
     passed = sum(1 for test in tests if test.get("ok"))
     total = len(tests)
     if tests:
-        lines.append(f"tests: {passed}/{total} {_status_ok(passed == total and report.get('ok', False))}")
+        lines.append(
+            f"tests: {passed}/{total} "
+            f"{_status_ok(passed == total and report.get('ok', False))}"
+        )
+        counts = report.get("counts")
+        if counts:
+            lines.append(
+                f"evidence: executed={counts['executed']} validated={counts['validated']} "
+                f"passed={counts['passed']} failed={counts['failed']}"
+            )
         lines.append("")
 
     for test in tests:
         status = _status_ok(bool(test.get("ok"))) if test.get("result") not in (
-            "planned", "not-run"
+            "planned", "not-run", "validated"
         ) else str(test.get("result"))
         lines.append(f"  {test['label']:<28} {status}")
         if test.get("result") in ("planned", "not-run"):
@@ -4228,6 +4484,8 @@ def _render_software_image_sim_text(report: dict) -> str:
     _append_log_links(lines, report)
     if report.get("result") == "planned":
         lines.append("RESULT: planned")
+    elif report.get("result") == "contract-pass":
+        lines.append("RESULT: contract-pass")
     else:
         lines.append(_result_line(report["ok"]))
     return "\n".join(lines)

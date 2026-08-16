@@ -1,7 +1,7 @@
 {
   "schema": "frog.software_image.v1",
   "selector": "console-demo",
-  "description": "Deterministic callback-fed Set-2 console-to-VGA demo.",
+  "description": "Deterministic serialized PS/2 Set-2 console-to-VGA demo with host callback coverage.",
   "entry": "_start",
   "architecture": "rv32i",
   "abi": "ilp32",

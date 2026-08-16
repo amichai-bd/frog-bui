@@ -2,8 +2,8 @@
 
 Level 1 is the broader platform review-confidence suite. It includes Level 0 and
 adds structured-DV compile, software-image contracts, and executable SoC
-software. Its 1920-second planning budget equals the sum of all thirteen expanded
-per-test timeouts; individual timeouts remain the enforced limits.
+software. Its 2220-second planning budget equals the sum of all thirteen
+expanded per-test timeouts; individual timeouts remain the enforced limits.
 
 ```text
 python tools/build/frog_builder.py -regression -level level1
@@ -22,13 +22,19 @@ python tools/build/frog_builder.py -regression -level level1
 | `cpu-software-image-contract` | Validate the `c-smoke` image/DV contract. |
 | `mmio-basic-soc-software` | Execute MMIO software through CPU/memory/MMIO RTL. |
 | `illegal-trap-runtime-soc-software` | Build and execute all six CSR encodings plus three illegal traps, independent retire checking, signature, and LEDR result. |
-| `vga-pixel-software-contract` | Validate VGA demo image/descriptor contract. |
-| `console-demo-software-contract` | Validate callback console image/descriptor contract. |
+| `vga-pixel-soc-software` | Build and execute the VGA demo with image, retire, memory, pixel, blanking, sync, and CDC-status oracles. |
+| `console-demo-soc-software` | Build and execute the console demo with serialized PS2, malformed-entry recovery, retire, signature, text/color, and final-state oracles. |
+
+A clean expanded Level 1 run selects thirteen entries: twelve execute and pass,
+while `cpu-software-image-contract` reports `validated` because it checks a
+contract without CPU/SoC execution. It is not included in the executed or
+passed totals.
 
 Real execution needs ModelSim/Questa and a RISC-V compiler. If the compiler is
 available only in WSL, build the image there; Windows simulation accepts only a
-generated image whose manifest, current sources, and artifacts pass SHA-256
-verification. Missing/invalid inputs remove stale success output. An absent
+generated image whose selector manifest, source units, public headers, linker
+script, current memory map, and artifacts pass SHA-256 verification.
+Missing/invalid inputs remove stale success output. An absent
 native compiler may trigger that verified fallback; compile failures do not.
 
 Executed runs write `workdir/regression/level1/summary.json`, `summary.md`, and

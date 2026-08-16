@@ -98,8 +98,8 @@ or `-stats`.
 | `c-smoke` | Validate the basic C software-image and DV integration contract. | `-software_image_sim -selector c-smoke` |
 | `mmio-basic` | Build and execute the MMIO software image through CPU, memory, MMIO, and VGA RTL checks. | `-software_image_sim -selector mmio-basic` |
 | `illegal-trap-runtime` | Build and execute the real Zicsr/trap runtime through SoC RTL and independent retire checking. | `-software_image_sim -selector illegal-trap-runtime` |
-| `vga-pixel-smoke` | Validate the VGA text/custom-glyph software-image contract. | `-software_image_sim -selector vga-pixel-smoke` |
-| `console-demo` | Validate the callback-fed console/VGA demo image contract. | `-software_image_sim -selector console-demo` |
+| `vga-pixel-smoke` | Build and execute the VGA text/custom-glyph image through CPU/memory/VGA RTL and timed scanout oracles. | `-software_image_sim -selector vga-pixel-smoke` |
+| `console-demo` | Build and execute serialized PS2 input, target console translation, and VGA rendering through SoC RTL. | `-software_image_sim -selector console-demo` |
 
 For example, on Linux or WSL:
 
@@ -113,8 +113,8 @@ cfg/bin/frog-build -ip frog_cpu -test mmio-register-smoke
   UART debug, MMIO register, CSR/trap, focused register-file, PS/2 keyboard, VGA
   display, and RV32I CPU smoke simulations within a 960-second planning budget.
 - `level1` includes all of level0 and adds the structured CPU testbench compile,
-  software-image contracts, and executable `mmio-basic` plus
-  `illegal-trap-runtime` SoC tests within a 1920-second planning budget.
+  software-image contracts, and four executable SoC software selectors within a
+  2220-second planning budget.
 
 Both levels contain simulator-backed work and therefore require a local or
 self-hosted ModelSim/Questa environment for real execution. Use `-label` with a

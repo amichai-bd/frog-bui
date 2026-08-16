@@ -62,11 +62,13 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     `ps2-keyboard-smoke` level0 entry, 120-second timeout, and PS2 summary/PASS
     markers aligned. Help must not execute simulation, unknown flags are usage
     errors, and hosted dry-run is planned contract evidence only.
-14. Keep `-software_image_sim -selector mmio-basic` executable on a self-hosted
-    compiler/simulator runner and registered as `mmio-basic-soc-software` in
-    level1. The normal path rebuilds; `-prebuilt` must verify generated-manifest,
-    current-source, and artifact hashes. Contract-only and dry-run results must
-    remain distinguishable from simulator passes.
+14. Keep `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, and
+    `console-demo` executable through `-software_image_sim` on a self-hosted
+    compiler/simulator environment with stable level1 labels. The normal path
+    rebuilds; both fresh and `-prebuilt` paths must verify the generated
+    manifest, selector/source inputs, public software headers, linker script,
+    canonical memory map, and artifact hashes. Contract-only and dry-run results
+    must remain distinguishable from simulator passes and execution counts.
 15. Keep `cfg/bin/frog-build` and `.cmd` thin. Friendly `-ip` forms are parsed
     by `frog_builder.py`, resolve only to builder-owned actions, print without
     execution in dry-run, and reject unsupported combinations with exit code 2.

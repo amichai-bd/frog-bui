@@ -88,10 +88,18 @@ Read before editing covered paths:
     independent model, and terminate on a declared signature write before
     checking public side effects. Dry-run and contract-only selectors must not
     report executed simulation.
+    Contract-only actions use a stable `contract-pass`/`validated` state and
+    remain outside regression executed/passed counts.
 18. Regression failures must preserve the per-test log and stable JSON/Markdown
     summary, identify the label, selector/software image, seed/config when
     applicable, exact command and reason, and name the configuration-owned next
     debug surface. Read the summary and log before rerunning a failing label.
+19. Centralize SoC image memory hierarchy in one documented adapter. Selector
+    tops must express signature, timeout, inputs, and public oracles without
+    arbitrary deep writes. Executable VGA evidence includes storage plus timed
+    foreground/background/blank pixels, sync widths, and settled CPU status;
+    executable console evidence injects serialized PS2 pins and checks
+    malformed-entry recovery plus rendered/final public state.
 
 ## Conflict Handling
 

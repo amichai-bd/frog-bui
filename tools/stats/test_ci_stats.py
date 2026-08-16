@@ -52,6 +52,30 @@ class CiStatsTests(unittest.TestCase):
         self.assertEqual(len(report["written"]), 2)
         saved = json.loads((self.repo / "workdir/stats/ci-stats.json").read_text())
         self.assertEqual(saved["written"], report["written"])
+    def test_counts_contract_validation_separately_from_executed_pass(self):
+        self._write_config()
+        config = json.loads(self.config_path.read_text())
+        config["reports"][0]["mode"] = "executed"
+        self.config_path.write_text(json.dumps(config))
+        (self.repo / "workdir/input/level0.json").write_text(json.dumps({
+            "ok": True, "dry_run": False,
+            "tests": [
+                {"result": "pass", "ok": True},
+                {"result": "validated", "ok": True},
+            ],
+        }), encoding="utf-8")
+        report = ci_stats.collect(self.repo, self.config_path)
+        self.assertTrue(report["ok"])
+        self.assertEqual(report["summary"]["tests_total"], 2)
+        self.assertEqual(report["summary"]["tests_passed"], 1)
+        self.assertEqual(report["summary"]["tests_validated"], 1)
+        self.assertEqual(report["reports"][0]["test_counts"]["validated"], 1)
+        markdown = (self.repo / "workdir/stats/ci-stats.md").read_text()
+        self.assertIn(
+            "| Tests | Passed | Validated | Failed | Planned | Skipped |",
+            markdown,
+        )
+
 
     def test_required_missing_report_fails_and_still_writes_summary(self):
         self._write_config()

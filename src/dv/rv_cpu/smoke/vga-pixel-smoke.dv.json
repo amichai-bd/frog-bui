@@ -3,17 +3,21 @@
   "selector": "vga-pixel-smoke",
   "software_image": "src/sw/assets/software_images/vga-pixel-smoke.manifest.json",
   "regression_level": "level1",
-  "test_class": "software-image-demo-contract",
-  "execution": "contract-only",
+  "test_class": "soc-software-integration",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_vga_pixel_smoke.sv",
   "proves": [
-    "The builder resolves the vga-pixel-smoke manifest and all declared inputs",
-    "The program contains deterministic text, custom glyph, font-row, and color readback checks",
-    "The image declares one named pass signature and all four memory MIF outputs"
+    "One hash-verified image loads poisoned IMEM, DMEM, VGA text, and VGA font destinations through the reusable harness",
+    "Every supported commit is compared with the independent RV32I model until the declared signature write",
+    "Public debug reads observe the banner, custom glyph cell and rows, and global color",
+    "Public VGA output/status observations prove foreground, background, blanking, HSYNC, VSYNC, and CPU-domain CDC status"
   ],
   "does_not_prove": [
-    "RTL CPU execution",
-    "Raster scanout of the generated program effects",
     "Physical monitor output"
   ],
-  "future_compare_point": "Issue #28 SoC execution observes frog_demo_signature and VGA memory effects"
+  "builder_action": "-software_image_sim -selector vga-pixel-smoke",
+  "required_markers": [
+    "SoC software TB summary: selector=vga-pixel-smoke",
+    "RESULT: PASS"
+  ]
 }

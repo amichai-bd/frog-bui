@@ -371,6 +371,11 @@ class SoftwareImageTests(_CanonicalContractFixture, unittest.TestCase):
                 set(generated_manifest["memory_outputs"]),
                 {"imem", "dmem", "vga_text", "vga_font"},
             )
+            self.assertEqual(
+                {record["path"] for record in generated_manifest["dependencies"]},
+                {"source.json", "frog.ld", "memory_map.yaml"},
+            )
+
 
     def test_nm_and_objdump_fallback_failure_rejects_build(self):
         with tempfile.TemporaryDirectory() as temporary:
