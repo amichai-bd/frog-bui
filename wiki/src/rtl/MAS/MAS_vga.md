@@ -129,6 +129,12 @@ Builder action `-vga_smoke` compiles `tb_vga_smoke.sv` and must prove:
 - horizontal and vertical sync transition at their specified intervals; and
 - raster status reaches the CPU-domain MMIO register after synchronization.
 
+The level1 `vga-pixel-soc-software` selector additionally executes the generated
+program through the CPU and observes selected foreground/background/blank
+pixels, complete active-low sync widths, and CPU-domain status. Its sanctioned
+test adapter may initialize/inspect the existing RAM arrays during reset; this
+is a DV hook only and does not change VGA RTL, reset, scanout, or FPGA behavior.
+
 The level-0 regression includes `vga-display-smoke`. FPGA synthesis/full
 compile, MIF reload, programming, and board measurements remain builder-owned
 self-hosted actions.

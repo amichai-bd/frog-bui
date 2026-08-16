@@ -178,8 +178,8 @@ ordering, capacity, and polling. Demo contracts additionally check:
 | Selector | Portable contract evidence |
 | --- | --- |
 | `mmio-basic` | LEDR, six HEX mirrors, VGA color, and signature `0x4d4d494f`. |
-| `vga-pixel-smoke` | Banner, custom glyph data, placed codepoint, VGA color, and signature `0x56474150`. |
-| `console-demo` | Deterministic Set-2 callback input, `FROG CONSOLE` text, and signature `0x434f4e53`. |
+| `vga-pixel-smoke` | Banner, custom glyph data, placed codepoint, VGA color, and signature `0x56474150`; level1 also executes the image and observes timed scanout. |
+| `console-demo` | Host tests retain deterministic callback input; the target build polls PS2 MMIO, and level1 injects serialized Set-2 input before checking `FROG CONSOLE` and signature `0x434f4e53`. |
 | `fpga-demo` | Source/artifact wiring and initialized signature symbol `0x46504741`; no simulation selector. |
 
 ### Executable SoC Tests
@@ -189,11 +189,18 @@ from one generated manifest after poisoning memories. It compares every
 supported committed instruction through the same independent model, terminates
 on the declared signature write, and then checks public side effects.
 
-`mmio-basic-soc-software` executes the real image through CPU, memories, and
-MMIO and checks LEDR, HEX0-HEX5, VGA color, and the DMEM signature. The illegal
-trap runtime executes all six CSR encodings and the three expected illegal
-traps. A verified `-prebuilt` path is split-host diagnostic evidence only; it
-must validate current source and artifact hashes before simulation.
+`mmio-basic-soc-software` checks LEDR, HEX0-HEX5, VGA color, and the DMEM
+signature. The illegal trap runtime executes all six CSR encodings and the
+three expected illegal traps. `vga-pixel-soc-software` checks the written text
+and font storage, foreground/background/blank pixels, active-low sync widths,
+and CPU-domain status after CDC settling. `console-demo-soc-software` drives a
+deterministic serialized Set-2 sequence through the synchronized PS2 pins,
+including malformed-entry recovery, and checks the translated text, color,
+signature, and final PS2 public state. The common harness centralizes controlled
+memory hierarchy used only for poison/load/sentinel setup. A verified
+`-prebuilt` path remains split-host diagnostic evidence and must validate
+current selector/source/header/linker/map inputs and artifact hashes before
+simulation; a fresh build passes the same generated-manifest validator.
 
 ## Environments, Backends, And Assertion Limits
 
@@ -264,7 +271,7 @@ Known gaps include:
   closure;
 - the UART/debug end-to-end cases listed in its component section;
 - VGA frame-image comparison and physical-monitor acceptance;
-- connected UART-driven CPU image execution and wider PS/2/console SoC cases;
+- connected UART-driven CPU image execution and wider interactive console cases;
 - full assertion execution when only ModelSim ASE is available; and
 - FPGA timing, programming, and physical-board evidence where the owning board
   and FPGA specifications require it.

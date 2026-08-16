@@ -7,12 +7,23 @@
   "dmem_mif": "workdir/build/software_images/mmio-basic/mmio-basic.dmem.mif",
   "vga_text_mif": "workdir/build/software_images/mmio-basic/mmio-basic.vga_text.mif",
   "vga_font_mif": "workdir/build/software_images/mmio-basic/mmio-basic.vga_font.mif",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_mmio_basic.sv",
+  "top": "tb_soc_software_mmio_basic",
+  "timeout_cycles": 12000,
+  "retire_model": "independent-rv32i-commit",
   "pass_signature": {
     "symbol": "frog_demo_signature",
     "region": "dmem",
     "offset": "0x0",
     "value": "0x4d4d494f"
   },
+  "completion": {
+    "region": "dmem",
+    "offset": "0x0",
+    "value": "0x4d4d494f"
+  },
+  "oracles": ["image-poison-load-sentinels", "retire-reference-model", "completion-signature", "mmio-side-effects"],
   "observable_side_effects": {
     "ledr": "0x00000155",
     "hex0_to_hex5": ["0x3f", "0x06", "0x5b", "0x4f", "0x66", "0x6d"],

@@ -29,8 +29,9 @@ issue #6 bootstrap slice implements hosted-safe targets only:
 - `-software_image -selector <name>` - build `c-smoke`, `mmio-basic`,
   `vga-pixel-smoke`, `console-demo`, or `fpga-demo`; add `-dry_run` to
   validate every manifest input and the artifact plan without a RISC-V toolchain.
-- `-software_image_sim -selector <name>` - validate the DV/SW contract for
-  `c-smoke` or one of the three simulation-first Issue #26 demos.
+- `-software_image_sim -selector <name>` - validate `c-smoke`; execute
+  `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, or `console-demo`
+  through SoC RTL. Use `-prebuilt` only for a hash-verified split-host image.
 - `-regression -level level0|level1` - run checked-in CPU regression labels and collect logs.
 - `-stats_collection` - normalize configured builder JSON into CI statistics.
 

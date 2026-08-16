@@ -24,7 +24,7 @@ its stable label, category, exact builder command, owning runner, whether it is
 required, execution mode, JSON input, expected outputs, report/log paths, and
 failure-triage note.
 Input JSON must be an object with a boolean `ok` field. Regression reports may
-also contain `tests`; pass, fail, and planned counts are normalized.
+also contain `tests`; pass, validated, fail, and planned counts are normalized.
 
 `mode: dry-run-contract` means hosted CI validated selection and command shape
 only. Its nested tests remain `planned`; ModelSim/Questa execution belongs on
@@ -45,8 +45,9 @@ the statistics artifact directs reviewers to the detailed regression report
 without duplicating its diagnostic schema.
 Missing required input/output, a failed report, or a required skipped report
 makes collection fail, but the failure summary is still written so
-`if: always()` artifact upload can preserve it. Planned and skipped nested tests
-have separate counters and cannot increment the passed counter.
+`if: always()` artifact upload can preserve it. Validated, planned, and skipped
+nested tests have separate counters and cannot increment the executed pass
+counter.
 
 Hosted CI uploads `ci-stats-<run-id>` for 14 days. These generated files remain
 ignored local/CI output and are not committed.

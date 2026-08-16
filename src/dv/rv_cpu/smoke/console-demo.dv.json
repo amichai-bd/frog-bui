@@ -3,17 +3,21 @@
   "selector": "console-demo",
   "software_image": "src/sw/assets/software_images/console-demo.manifest.json",
   "regression_level": "level1",
-  "test_class": "software-image-demo-contract",
-  "execution": "contract-only",
+  "test_class": "soc-software-integration",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_console_demo.sv",
   "proves": [
-    "The builder resolves the console-demo manifest and all declared inputs",
-    "The program translates deterministic callback-fed Set-2 bytes into FROG CONSOLE text",
-    "The image declares one named pass signature and all four memory MIF outputs"
+    "One hash-verified image loads poisoned IMEM, DMEM, VGA text, and VGA font destinations through the reusable harness",
+    "Every supported commit is compared with the independent RV32I model until the declared signature write",
+    "Serialized Set-2 frames cross the public PS/2 pins, including one malformed entry followed by translator recovery",
+    "Public debug reads observe FROG CONSOLE, final color, empty FIFO, cleared error state, and the completion signature"
   ],
   "does_not_prove": [
-    "RTL CPU execution",
-    "CPU execution of the implemented PS2 ready, FIFO, pop, valid, or error behavior",
     "Physical keyboard or VGA output"
   ],
-  "future_compare_point": "Issue #27 supplies the connected source and Issue #28 observes CPU-driven signature and VGA text effects"
+  "builder_action": "-software_image_sim -selector console-demo",
+  "required_markers": [
+    "SoC software TB summary: selector=console-demo",
+    "RESULT: PASS"
+  ]
 }

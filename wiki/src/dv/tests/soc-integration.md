@@ -2,65 +2,107 @@
 
 ## Purpose
 
-SoC integration tests execute a generated freestanding software image through
-the committed CPU, memory subsystem, MMIO, and display-memory RTL. They are
-level1 confidence tests: component tests own exhaustive protocol corner cases,
-while these tests prove that the assembled platform runs ordinary compiled code
-and produces declared architectural effects.
+SoC integration tests execute generated freestanding software through the real
+CPU, memory subsystem, MMIO, VGA, and PS/2 boundaries. They are level1 tests:
+component tests own exhaustive protocol corner cases, while this harness proves
+that a named image executes and causes its declared public architectural effects.
 
-## Executable Test
+## Reusable Harness And Ownership
 
-`mmio-basic` is the first executable selector. The builder:
+`src/dv/rv_cpu/tb/soc_software_harness.sv` is the sole sanctioned adapter for
+SoC image setup. It owns clocks, reset, the CPU/memory-subsystem composition,
+debug-memory requests, serialized PS/2 pins, VGA outputs/status, and the
+controlled hierarchy references needed to poison and initialize storage. A
+hierarchy rename therefore changes this adapter, not the program-specific test
+tops or scoreboards. Deep DUT paths are setup/inspection mechanisms and are
+never treated as architectural behavior.
 
-1. builds the checked-in software manifest, or verifies a prebuilt generated
-   manifest plus every recorded source and artifact SHA-256;
-2. converts the little-endian IMEM, DMEM, VGA text, and VGA font binaries into
-   `$readmemh` inputs and poisons storage before loading them;
-3. loads IMEM through the public debug/image-load BFM and loads the other three
-   generated memories into the instantiated memory subsystem;
-4. releases the CPU and compares every committed retire event with the
-   independent RV32I reference model; and
-5. stops on the declared DMEM signature write, then checks the signature,
-   LEDR, HEX0-HEX5, and VGA text-color state.
+Program-specific tops own only selector intent: signature, timeout, input
+sequence, and public observations. `soc_software_tb_pkg.sv` composes the common
+environment and contextual scoreboard. `rv_cpu_tb_pkg.sv` owns the independent
+architectural model and committed-retire comparison.
 
-The stable command is:
+## Image Lifecycle
+
+For an ordinary run, the builder builds the checked-in selector manifest and
+then validates the generated manifest before invoking ModelSim. A split-host
+`-prebuilt` run applies the same validator. It accepts only repository-local
+records that name the selector, report success, and match the current selector
+manifest, translation units, every public software header, linker script,
+canonical memory map, and generated artifact SHA-256. Both paths then:
+
+1. hash the generated image manifest and report that hash in the simulation;
+2. read IMEM, DMEM, VGA text, and VGA font binary artifacts from that one build;
+3. convert their target-little-endian contents to simulator `$readmemh` files;
+4. pass per-region unit counts plus first/last loaded sentinels to the harness;
+5. hold reset, poison all four destination memories, direct-load DMEM and both
+   VGA memories, and verify their loaded and untouched-poison boundaries;
+6. deassert reset only into debug halt, write the exact IMEM image through the
+   debug port, load the independent model from the same four image files, and
+   then enable CPU execution; and
+7. after signature completion and debug halt, verify IMEM first/last words and
+   the poisoned untouched boundary.
+
+Poisoning prevents a preloaded expected value from creating a pass. Missing,
+empty, oversized, stale, substituted, or incorrectly loaded inputs cannot
+produce `PASS`; provenance failures stop before simulator launch, and memory
+load failures are explicit contextual oracles. Generated files and simulator
+libraries remain ignored `workdir/` output.
+
+## Execution And Completion Policy
+
+The descriptor `timeout_cycles` is a positive bounded CPU-clock limit. Every
+supported event qualified by `retire_valid_Q104H` steps the independent model
+exactly once and compares the complete public retire record. Volatile PS/2 reads
+use the actual retired read value in the model; serialized pin stimulus, FIFO
+state, malformed-entry recovery, and final public state are checked separately.
+
+Completion occurs only when software writes the descriptor's value to canonical
+DMEM offset zero. The harness then halts through the public debug contract and
+performs final observations. Source strings, descriptor markers, initial memory,
+activity, compile success, or reaching the timeout cannot produce `PASS`.
+
+Dry-run validates the source/descriptor/action plan without output and reports
+`planned`. A real action fails when the RISC-V compiler or ModelSim/Questa tools
+are unavailable. `RESULT: PASS` is emitted only after signature, retire, image,
+and every selector oracle completes with zero errors.
+The contract-only `c-smoke` action instead emits `RESULT: contract-pass` and is
+reported as `validated`, outside regression executed/passed counts.
+
+## Selector Oracle Contracts
+
+| Selector | Completion | Required program-specific evidence |
+| --- | --- | --- |
+| `mmio-basic` | `0x4d4d494f` at DMEM offset zero | LEDR `0x155`, HEX0-HEX5, VGA color, and full retire comparison. |
+| `illegal-trap-runtime` | `0x54524150` at DMEM offset zero | Three illegal traps, saved cause/PC/value state, LEDR `3`, and full retire comparison. |
+| `vga-pixel-smoke` | `0x56474150` at DMEM offset zero | Text cells, selected custom-glyph rows, placed glyph, color `0xf1`, foreground/background/blank pixels, active-low HSYNC/VSYNC widths, and CPU-domain visible/hblank/vblank status after low-to-high phase anchoring and CDC settling. |
+| `console-demo` | `0x434f4e53` at DMEM offset zero | Serialized Set-2 pins, break-prefix plus parity-error recovery, Caps translation, `FROG CONSOLE` cells, color `0xe0`, cleared error state, disabled receiver, and full retire comparison. |
+
+`vga-display-smoke` and `ps2-keyboard-smoke` remain the fast level0 component
+owners. The full VGA/console image tests are level1 integration evidence and do
+not replace their protocol coverage.
+
+## Diagnostics And Retained Evidence
+
+Oracle failures include selector, generated-manifest SHA-256, simulation time,
+oracle name, and expected/observed detail. Architectural mismatches additionally
+include commit index, PC, instruction, register/memory/CSR/trap context. The
+builder retains the selector log and generated-image directory; regression
+summaries add the exact command, configuration, reason, artifacts, and next
+debug surface.
+
+Stable commands are:
 
 ```text
-python tools/build/frog_builder.py -software_image_sim -selector mmio-basic
+python tools/build/frog_builder.py -software_image_sim -selector vga-pixel-smoke
+python tools/build/frog_builder.py -software_image_sim -selector console-demo
+python tools/build/frog_builder.py -software_image_sim -selector <selector> -prebuilt
 ```
 
-For a local split-host setup, build on the RISC-V toolchain host and run:
+## Evidence Boundary
 
-```text
-python tools/build/frog_builder.py -software_image_sim -selector mmio-basic -prebuilt
-```
-
-`-prebuilt` never trusts an arbitrary binary: the generated manifest must name
-the selector, report success, remain inside the repository, and match current
-checked-in source hashes and every artifact hash. The normal self-hosted
-regression builds and simulates in one invocation.
-
-## Pass And Failure Contract
-
-A pass requires all of the following:
-
-- all four generated memory images contain their derived sentinel values after
-  poisoned initialization;
-- every retire event is supported and matches PC, instruction, register, and
-  memory/MMIO fields from the reference model;
-- the program writes `0x4d4d494f` to canonical region `dmem` at offset zero;
-- LEDR is `0x155`, HEX0-HEX5 are `3f 06 5b 4f 66 6d`, and VGA text color is
-  `0xf4`; and
-- the transcript contains `SoC software TB summary:` and `RESULT: PASS` with
-  zero errors.
-
-Missing images, stale prebuilt artifacts, unsupported retired instructions,
-timeouts, a failure signature, or mismatched side effects fail the action. A
-dry-run reports `planned`; contract-only selectors do not claim simulation.
-
-## Boundary
-
-This test proves CPU execution, committed-retire comparison, DMEM, writable
-board MMIO, VGA color MMIO, and loading of VGA text/font image regions. It does
-not claim physical display output, live UART/PS2/switch/key traffic, FPGA
-compilation, programming, or hardware behavior.
+These tests prove generated-image execution through CPU/memory/MMIO RTL,
+committed architectural behavior, serialized digital PS/2 input, and selected
+digital VGA scanout/timing. They do not prove analog video quality, a physical
+keyboard/monitor, FPGA timing, MIF reload, programming, or DE10-Lite behavior.
+Those remain builder-owned FPGA and hardware-acceptance evidence.

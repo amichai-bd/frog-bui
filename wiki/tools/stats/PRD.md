@@ -13,6 +13,8 @@ check, and where detailed reports and logs live.
 - A failed or incomplete workflow preserves actionable report and triage paths.
 - Hosted regression dry-runs remain visibly planned; they are never presented
   as real ModelSim execution.
+- Contract-only checks remain visibly validated; they never inflate real
+  execution or pass totals.
 
 ## Scope
 

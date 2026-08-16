@@ -243,6 +243,16 @@ IMEM, DMEM, VGA text, and VGA font initialization must remain compatible with
 builder-owned software image artifacts. Generated image outputs stay in
 `workdir/` and are not source.
 
+The level1 SoC software harness is the only sanctioned DV adapter that reaches
+the portable IMEM, DMEM, VGA text, and VGA font arrays directly. It holds reset,
+poisons every destination, direct-loads and boundary-checks DMEM plus the two
+VGA memories from one verified generated manifest, then deasserts reset only
+into debug halt for the IMEM debug-port load. After signature completion it
+halts again and checks the IMEM first/last words plus the untouched poisoned
+boundary. Program-specific tests use public debug/MMIO/VGA/PS2 observations and
+do not duplicate hierarchy paths. This controlled setup is not an architectural
+access or RTL behavior.
+
 
 ### Generation And Drift Policy
 
