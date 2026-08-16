@@ -8,6 +8,15 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BOARD_ROOT = REPO_ROOT / "src" / "fpga" / "rv_cpu" / "de10_lite"
 
+LOCATION_ASSIGNMENT_RE = re.compile(
+    r"^[ \t]*set_location_assignment\s+(PIN_[A-Z0-9]+)\s+-to\s+([^\s#]+)",
+    re.MULTILINE,
+)
+
+
+def parse_location_assignments(qsf: str) -> list[tuple[str, str]]:
+    return LOCATION_ASSIGNMENT_RE.findall(qsf)
+
 
 class De10LiteProjectContractTests(unittest.TestCase):
     def test_checked_in_project_contract_is_complete(self) -> None:
@@ -48,10 +57,7 @@ class De10LiteProjectContractTests(unittest.TestCase):
         ]
         self.assertEqual(missing, [])
 
-        assignments = re.findall(
-            r"set_location_assignment\s+(PIN_[A-Z0-9]+)\s+-to\s+([^\s#]+)",
-            qsf,
-        )
+        assignments = parse_location_assignments(qsf)
         pins = [pin for pin, _ in assignments]
         targets = [target for _, target in assignments]
         self.assertEqual(len(pins), len(set(pins)), "package pins must be unique")
@@ -73,6 +79,21 @@ class De10LiteProjectContractTests(unittest.TestCase):
             "VGA_VS",
         ):
             self.assertIn(target, targets)
+
+    def test_qsf_location_parser_ignores_commented_assignments(self) -> None:
+        qsf = """
+# set_location_assignment PIN_W9 -to UART_RXD
+    # set_location_assignment PIN_W8 -to UART_TXD
+  set_location_assignment PIN_AB5 -to UART_RXD
+\tset_location_assignment PIN_AB6 -to UART_TXD
+"""
+        self.assertEqual(
+            [
+                ("PIN_AB5", "UART_RXD"),
+                ("PIN_AB6", "UART_TXD"),
+            ],
+            parse_location_assignments(qsf),
+        )
 
     def test_top_and_timing_contract_name_expected_interfaces(self) -> None:
         top = (BOARD_ROOT / "frog_cpu_de10_lite_top.sv").read_text(
