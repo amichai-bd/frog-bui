@@ -26,7 +26,8 @@ def _repo_path(repo_root: Path, value: str, field: str) -> Path:
 
 def _test_counts(payload: dict) -> dict[str, int]:
     counts = {
-        "total": 0, "passed": 0, "failed": 0, "planned": 0, "skipped": 0,
+        "total": 0, "passed": 0, "validated": 0, "failed": 0,
+        "planned": 0, "skipped": 0,
     }
     tests = payload.get("tests", [])
     if not isinstance(tests, list):
@@ -38,6 +39,8 @@ def _test_counts(payload: dict) -> dict[str, int]:
         result = str(test.get("result", "")).lower()
         if result == "planned":
             counts["planned"] += 1
+        elif result == "validated":
+            counts["validated"] += 1
         elif result in {"skipped", "not-run"}:
             counts["skipped"] += 1
         elif test.get("ok") is True:
@@ -85,7 +88,8 @@ def _load_report(repo_root: Path, entry: dict, dry_run: bool) -> dict:
         item["producer_runner"] = entry["producer_runner"]
     item["report_path"] = entry["input"]
     item["test_counts"] = {
-        "total": 0, "passed": 0, "failed": 0, "planned": 0, "skipped": 0,
+        "total": 0, "passed": 0, "validated": 0, "failed": 0,
+        "planned": 0, "skipped": 0,
     }
 
     if dry_run:
@@ -151,8 +155,8 @@ def _summary(items: list[dict]) -> dict[str, int]:
     summary = {
         "reports_total": len(items), "reports_passed": 0, "reports_failed": 0,
         "reports_missing": 0, "reports_planned": 0, "reports_skipped": 0,
-        "tests_total": 0, "tests_passed": 0, "tests_failed": 0,
-        "tests_planned": 0, "tests_skipped": 0,
+        "tests_total": 0, "tests_passed": 0, "tests_validated": 0,
+        "tests_failed": 0, "tests_planned": 0, "tests_skipped": 0,
     }
     for item in items:
         status = item["status"]
@@ -167,7 +171,7 @@ def _summary(items: list[dict]) -> dict[str, int]:
         else:
             summary["reports_failed"] += 1
         counts = item["test_counts"]
-        for field in ("total", "passed", "failed", "planned", "skipped"):
+        for field in ("total", "passed", "validated", "failed", "planned", "skipped"):
             summary[f"tests_{field}"] += counts[field]
     return summary
 
@@ -221,12 +225,12 @@ def render_markdown(report: dict) -> str:
         )
     lines.extend([
         "",
-        "| Tests | Passed | Failed | Planned | Skipped |",
-        "| ---: | ---: | ---: | ---: | ---: |",
+        "| Tests | Passed | Validated | Failed | Planned | Skipped |",
+        "| ---: | ---: | ---: | ---: | ---: | ---: |",
         (
             f"| {summary['tests_total']} | {summary['tests_passed']} | "
-            f"{summary['tests_failed']} | {summary['tests_planned']} | "
-            f"{summary['tests_skipped']} |"
+            f"{summary['tests_validated']} | {summary['tests_failed']} | "
+            f"{summary['tests_planned']} | {summary['tests_skipped']} |"
         ), "", "## Reports", "",
         "| Label | Category | Status | Owning runner | Mode | Report/log paths |",
         "| --- | --- | --- | --- | --- | --- |",

@@ -62,7 +62,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM/VGA-text/VGA-font MIF, and manifest artifacts for a software selector. `-software_toolchain wsl` explicitly selects the default WSL distribution on Windows. |
 | `-vga_smoke` | self-hosted simulator | Run the directed VGA text/font memory, glyph-pixel, raster-timing, and status simulation. |
 | `-regfile_smoke` | self-hosted simulator | Run focused x0, every-address, dual-read, Q104H bypass, reset, and unknown-address register-file simulation. |
-| `-software_image_sim` | self-hosted simulator | `mmio-basic` and `illegal-trap-runtime` build and run through SoC RTL; other selectors are contract-only. `-prebuilt` verifies manifest/source/artifact hashes. If the native compiler is absent, normal execution may use that verified prebuilt fallback; compile or source failures never do. |
+| `-software_image_sim` | self-hosted simulator | `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` build and run through the reusable SoC RTL harness; `c-smoke` is contract-only and reports validated rather than executed. Fresh and `-prebuilt` images verify manifest/selector/source/header/linker/map/artifact hashes. If the native compiler is absent, normal execution may use that verified prebuilt fallback; compile or input failures never do. |
 | `-quartus_synth` | self-hosted Quartus | Build the selected image natively or with explicit WSL, materialize the DE10-Lite project, and run native `quartus_map`; require the synthesis report. |
 | `-quartus_full_compile` | self-hosted Quartus | Build the selected image natively or with explicit WSL, materialize the DE10-Lite project, and run native `quartus_sh --flow compile`; require map/fit/timing/flow reports and the SOF. |
 | `-regression -level level0|level1` | self-hosted | Expand the checked-in platform manifest, run selected labels with per-test timeouts, and collect logs. |
@@ -113,7 +113,7 @@ and builder-owned Quartus targets plus planned later families:
 | `uart_debug_smoke` | DV smoke | implemented packet/bridge simulation | self-hosted |
 | `vga_smoke` | DV smoke | implemented text/font/pixel/timing/status simulation | self-hosted |
 | `software_image` | software image | implemented deterministic RV32I artifact build; dry-run needs no toolchain | hosted |
-| `software_image_sim` | software-image simulation test | implemented executable `mmio-basic` and `illegal-trap-runtime` SoC tests plus explicit contract-only selectors | self-hosted |
+| `software_image_sim` | software-image simulation test | implemented executable `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` SoC tests plus contract-only `c-smoke` | self-hosted |
 | `regression` | regression suite | implemented for platform level0/level1, including the focused register-file gate | self-hosted |
 | `isa_coverage_report` | ISA/coverage report | planned | hosted later |
 | `quartus_synth` | Quartus synthesis | implemented project materialization, selected-image staging, `quartus_map`, and report checks | self-hosted |
@@ -151,10 +151,12 @@ below rather than the regression-selection manifest.
 The Issue #20 statistics action consumes the report paths in
 `cfg/ci/stats_collection.json`. It distinguishes executed checks from
 `dry-run-contract` regression selection, counts nested regression tests as
-passed, failed, or planned, and writes `ci-stats.json` plus `ci-stats.md` below
-`workdir/reports/ci-stats/`. Missing required input makes the action fail after
-writing a diagnostic report. Missing declared output and required skipped
-reports also fail; planned/skipped tests are counted separately from passes.
+passed, validated, failed, or planned, and writes `ci-stats.json` plus
+`ci-stats.md` below `workdir/reports/ci-stats/`. Contract-only validation is
+reported separately and never inflates executed pass totals. Missing required
+input makes the action fail after writing a diagnostic report. Missing declared
+output and required skipped reports also fail; planned/skipped tests are
+counted separately from passes.
 The hosted workflow uploads that directory as
 `ci-stats-<run-id>` for 14 days.
 
@@ -349,7 +351,9 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python -m unittest tools.build.test_software_image -v` | Checks little-endian MIF conversion, native/WSL discovery and path translation, missing-toolchain diagnostics, and the `nm` to `objdump -t` fallback. |
 | `python tools/build/frog_builder.py -software_image_sim -selector mmio-basic` | Builds the image, converts all four memory binaries, runs the SoC testbench, and requires retire-reference, signature, side-effect, summary, and PASS checks. |
 | `python tools/build/frog_builder.py -software_image_sim -selector illegal-trap-runtime` | Builds/runs all six CSR encodings and three recoverable illegal traps with independent retire, exact trap count, signature, and LEDR checks. |
-| `python tools/build/frog_builder.py -software_image_sim -selector mmio-basic -prebuilt` | Verifies the generated manifest plus current source/artifact SHA-256 values before split-host simulation; stale or escaping paths fail. |
+| `python tools/build/frog_builder.py -software_image_sim -selector vga-pixel-smoke` | Builds/runs the VGA image with hash/load, retire, text/font/color, pixel, blanking, sync-width, and CPU-domain status checks. |
+| `python tools/build/frog_builder.py -software_image_sim -selector console-demo` | Builds/runs the console image with serialized PS2 input, malformed-entry recovery, retire, signature, rendered text/color, and final PS2 state checks. |
+| `python tools/build/frog_builder.py -software_image_sim -selector mmio-basic -prebuilt` | Verifies the generated manifest plus current selector/source/header/linker/map/artifact SHA-256 values before split-host simulation; stale or escaping paths fail. |
 | `python tools/build/frog_builder.py -software_image_sim -selector <name> -dry_run -json` | Valid JSON with planned selector, source, testbench, and image dependency checks and no simulation claim. |
 | `python tools/build/frog_builder.py -quartus_synth -selector c-smoke -dry_run -json` | Write-free validation with `status: planned`, exact `quartus_map` command, generated path, and required synthesis report. |
 | `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -dry_run -json` | Write-free validation with exact full-compile command plus map/fit/timing/flow report and SOF paths. |

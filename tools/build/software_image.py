@@ -283,6 +283,25 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def provenance_dependency_paths(
+    repo_root: Path, manifest_path: Path, manifest: dict
+) -> list[str]:
+    """Return the conservative repository inputs that can affect an image."""
+    paths = {
+        manifest_path.resolve().relative_to(repo_root.resolve()).as_posix(),
+        manifest["linker_script"],
+        manifest["memory_map"],
+    }
+    include_root = repo_root / "src" / "sw" / "include"
+    if include_root.is_dir():
+        paths.update(
+            path.relative_to(repo_root).as_posix()
+            for path in include_root.rglob("*.h")
+            if path.is_file()
+        )
+    return sorted(paths)
+
+
 def _parse_objdump_metadata(output: str) -> tuple[int, dict[str, dict[str, int]]]:
     entry_match = re.search(r"start address 0x([0-9a-fA-F]+)", output)
     if entry_match is None:
@@ -563,6 +582,14 @@ def build(
          "sha256": _sha256(repo_root / source)}
         for source in manifest["sources"]
     ]
+    dependency_inputs = [
+        {"path": relative_path,
+         "bytes": (repo_root / relative_path).stat().st_size,
+         "sha256": _sha256(repo_root / relative_path)}
+        for relative_path in provenance_dependency_paths(
+            repo_root, manifest_path, manifest
+        )
+    ]
     selected_sections = {
         name: sections[name]
         for name in (".text", ".data", ".bss", ".vga_text", ".vga_font")
@@ -580,6 +607,7 @@ def build(
         "status": "success",
         "selector": selector,
         "sources": source_inputs,
+        "dependencies": dependency_inputs,
         "linker_script": manifest["linker_script"],
         "memory_map": manifest["memory_map"],
         "memory_map_schema": memory_map.MODEL_SCHEMA,

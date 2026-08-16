@@ -7,8 +7,26 @@
   "dmem_mif": "workdir/build/software_images/console-demo/console-demo.dmem.mif",
   "vga_text_mif": "workdir/build/software_images/console-demo/console-demo.vga_text.mif",
   "vga_font_mif": "workdir/build/software_images/console-demo/console-demo.vga_font.mif",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_console_demo.sv",
+  "top": "tb_soc_software_console_demo",
+  "timeout_cycles": 150000,
+  "retire_model": "independent-rv32i-commit",
   "pass_signature": {
     "symbol": "frog_demo_signature",
     "value": "0x434f4e53"
-  }
+  },
+  "completion": {
+    "region": "dmem",
+    "offset": "0x0",
+    "value": "0x434f4e53"
+  },
+  "oracles": [
+    "image-poison-load-sentinels",
+    "retire-reference-model",
+    "serialized-ps2-input",
+    "malformed-entry-recovery",
+    "completion-signature",
+    "console-vga-text"
+  ]
 }

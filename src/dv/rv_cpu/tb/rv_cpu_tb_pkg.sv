@@ -1,9 +1,10 @@
 package rv_cpu_tb_pkg;
     import rv_pkg::*;
 
-    // Large enough for the executable level1 software image while keeping the
-    // debug-loader phase bounded. The builder rejects larger images.
-    localparam int RV_CPU_TB_IMEM_WORDS = 256;
+    // Storage covers architectural IMEM; each debug load remains bounded by
+    // its descriptor-provided image length or the legacy smoke default.
+    localparam int RV_CPU_TB_IMEM_WORDS = FROG_IMEM_SIZE_WORDS;
+    localparam int RV_CPU_TB_DEFAULT_LOAD_WORDS = 256;
     localparam int RV_CPU_TB_EXPECTED_RETIRES = 36;
     localparam int RV_CPU_TB_TIMEOUT_CYCLES = 4000;
     localparam logic [RV_INSN_W-1:0] RV_CPU_TB_NOP = 32'h0000_0013;
@@ -234,6 +235,9 @@ package rv_cpu_tb_pkg;
         logic [RV_XLEN-1:0] csr_mcountinhibit;
         logic [RV_XLEN-1:0] registers [32];
         logic [7:0] data_memory [FROG_DMEM_SIZE_BYTES];
+        logic [RV_XLEN-1:0] data_words [FROG_DMEM_SIZE_WORDS];
+        logic [7:0] vga_text_memory [FROG_VGA_TEXT_SIZE_BYTES];
+        logic [7:0] vga_font_memory [FROG_VGA_FONT_SIZE_BYTES];
         logic [RV_XLEN-1:0] mmio_hex [6];
         logic [RV_XLEN-1:0] mmio_ledr;
         logic [RV_XLEN-1:0] mmio_vga_text_color;
@@ -251,6 +255,10 @@ package rv_cpu_tb_pkg;
                 registers[i] = '0;
             for (int i = 0; i < FROG_DMEM_SIZE_BYTES; i++)
                 data_memory[i] = '0;
+            for (int i = 0; i < FROG_VGA_TEXT_SIZE_BYTES; i++)
+                vga_text_memory[i] = '0;
+            for (int i = 0; i < FROG_VGA_FONT_SIZE_BYTES; i++)
+                vga_font_memory[i] = '0;
             csr_mtvec = CSR_MTVEC_RESET;
             csr_mscratch = CSR_MSCRATCH_RESET;
             csr_mepc = '0;
@@ -267,6 +275,28 @@ package rv_cpu_tb_pkg;
 
         function void load_program(string path);
             $readmemh(path, program_words);
+        endfunction
+
+        function void load_platform_images(
+            input string dmem_path,
+            input string text_path,
+            input string font_path
+        );
+            for (int i = 0; i < FROG_DMEM_SIZE_WORDS; i++)
+                data_words[i] = '0;
+            for (int i = 0; i < FROG_VGA_TEXT_SIZE_BYTES; i++)
+                vga_text_memory[i] = '0;
+            for (int i = 0; i < FROG_VGA_FONT_SIZE_BYTES; i++)
+                vga_font_memory[i] = '0;
+            $readmemh(dmem_path, data_words);
+            for (int i = 0; i < FROG_DMEM_SIZE_WORDS; i++) begin
+                data_memory[i * 4] = data_words[i][7:0];
+                data_memory[i * 4 + 1] = data_words[i][15:8];
+                data_memory[i * 4 + 2] = data_words[i][23:16];
+                data_memory[i * 4 + 3] = data_words[i][31:24];
+            end
+            $readmemh(text_path, vga_text_memory);
+            $readmemh(font_path, vga_font_memory);
         endfunction
 
         function bit model_mmio_word_supported(logic [RV_ADDR_W-1:0] address);
@@ -326,6 +356,71 @@ package rv_cpu_tb_pkg;
             word = program_words[(address - FROG_IMEM_BASE_ADDR) >> 2];
             return word >> (8 * address[1:0]);
         endfunction
+        function bit model_ps2_mmio_word_supported(
+            input logic [RV_ADDR_W-1:0] address
+        );
+            logic [31:0] offset;
+            offset = address - FROG_MMIO_BASE_ADDR;
+            if (address[1:0] != 2'b00)
+                return 1'b0;
+            return offset inside {
+                MMIO_PS2_DATA_OFFSET, MMIO_PS2_STATUS_OFFSET,
+                MMIO_PS2_CONTROL_OFFSET
+            };
+        endfunction
+
+        function logic [7:0] model_storage_byte(
+            input logic [RV_ADDR_W-1:0] address
+        );
+            case (mem_region_from_addr(address))
+                MEM_REGION_DMEM: return data_memory[address - FROG_DMEM_BASE_ADDR];
+                MEM_REGION_VGA_TEXT: return vga_text_memory[address - FROG_VGA_TEXT_BASE_ADDR];
+                MEM_REGION_VGA_FONT: return vga_font_memory[address - FROG_VGA_FONT_BASE_ADDR];
+                default: return '0;
+            endcase
+        endfunction
+
+        function void model_storage_write(
+            input logic [RV_ADDR_W-1:0] address,
+            input logic [RV_XLEN-1:0] value,
+            input logic [1:0] store_size
+        );
+            int unsigned offset;
+            case (mem_region_from_addr(address))
+                MEM_REGION_DMEM: begin
+                    offset = address - FROG_DMEM_BASE_ADDR;
+                    data_memory[offset] = value[7:0];
+                    if (store_size >= 2'd2)
+                        data_memory[offset + 1] = value[15:8];
+                    if (store_size == 2'd3) begin
+                        data_memory[offset + 2] = value[23:16];
+                        data_memory[offset + 3] = value[31:24];
+                    end
+                end
+                MEM_REGION_VGA_TEXT: begin
+                    offset = address - FROG_VGA_TEXT_BASE_ADDR;
+                    vga_text_memory[offset] = value[7:0];
+                    if (store_size >= 2'd2)
+                        vga_text_memory[offset + 1] = value[15:8];
+                    if (store_size == 2'd3) begin
+                        vga_text_memory[offset + 2] = value[23:16];
+                        vga_text_memory[offset + 3] = value[31:24];
+                    end
+                end
+                MEM_REGION_VGA_FONT: begin
+                    offset = address - FROG_VGA_FONT_BASE_ADDR;
+                    vga_font_memory[offset] = value[7:0];
+                    if (store_size >= 2'd2)
+                        vga_font_memory[offset + 1] = value[15:8];
+                    if (store_size == 2'd3) begin
+                        vga_font_memory[offset + 2] = value[23:16];
+                        vga_font_memory[offset + 3] = value[31:24];
+                    end
+                end
+                default: begin end
+            endcase
+        endfunction
+
 
         function automatic logic [31:0] sext12(logic [11:0] value);
             return {{20{value[11]}}, value};
@@ -420,7 +515,6 @@ package rv_cpu_tb_pkg;
             logic [4:0] rs2;
             logic [4:0] rd;
             t_rv32i_instruction decoded_instruction;
-            int unsigned memory_offset;
             bit supported;
             bit branch_taken;
             bit store_pending;
@@ -518,11 +612,13 @@ package rv_cpu_tb_pkg;
                     expected.mem_write = 1'b1;
                     expected.mem_addr = address;
                     expected.mem_wdata = rs2_data;
-                    if (address >= FROG_DMEM_BASE_ADDR &&
-                        address < FROG_DMEM_BASE_ADDR + FROG_DMEM_SIZE_BYTES) begin
-                        memory_offset = address - FROG_DMEM_BASE_ADDR;
+                    if (mem_region_from_addr(address) inside {
+                        MEM_REGION_DMEM, MEM_REGION_VGA_TEXT,
+                        MEM_REGION_VGA_FONT
+                    }) begin
                     end else if (decoded_instruction == RV32I_INSTR_SW &&
-                                 model_mmio_word_supported(address)) begin
+                                 (model_mmio_word_supported(address) ||
+                                  model_ps2_mmio_word_supported(address))) begin
                         store_is_mmio = 1'b1;
                     end else begin
                         supported = 1'b0;
@@ -550,35 +646,36 @@ package rv_cpu_tb_pkg;
                     address = rs1_data + sext12(instruction[31:20]);
                     expected.mem_valid = 1'b1;
                     expected.mem_addr = address;
-                    if (address >= FROG_DMEM_BASE_ADDR &&
-                        address < FROG_DMEM_BASE_ADDR + FROG_DMEM_SIZE_BYTES) begin
-                        memory_offset = address - FROG_DMEM_BASE_ADDR;
+                    if (mem_region_from_addr(address) inside {
+                        MEM_REGION_DMEM, MEM_REGION_VGA_TEXT,
+                        MEM_REGION_VGA_FONT
+                    }) begin
                         case (decoded_instruction)
                             RV32I_INSTR_LB: begin
-                                result = {{24{data_memory[memory_offset][7]}},
-                                          data_memory[memory_offset]};
+                                result = {{24{model_storage_byte(address)[7]}},
+                                          model_storage_byte(address)};
                                 expected.mem_byte_en = MEM_BYTE_EN_BYTE;
                             end
                             RV32I_INSTR_LH: begin
-                                result = {{16{data_memory[memory_offset + 1][7]}},
-                                          data_memory[memory_offset + 1],
-                                          data_memory[memory_offset]};
+                                result = {{16{model_storage_byte(address + 1)[7]}},
+                                          model_storage_byte(address + 1),
+                                          model_storage_byte(address)};
                                 expected.mem_byte_en = MEM_BYTE_EN_HALF;
                             end
                             RV32I_INSTR_LW: begin
-                                result = {data_memory[memory_offset + 3],
-                                          data_memory[memory_offset + 2],
-                                          data_memory[memory_offset + 1],
-                                          data_memory[memory_offset]};
+                                result = {model_storage_byte(address + 3),
+                                          model_storage_byte(address + 2),
+                                          model_storage_byte(address + 1),
+                                          model_storage_byte(address)};
                                 expected.mem_byte_en = MEM_BYTE_EN_WORD;
                             end
                             RV32I_INSTR_LBU: begin
-                                result = {24'b0, data_memory[memory_offset]};
+                                result = {24'b0, model_storage_byte(address)};
                                 expected.mem_byte_en = MEM_BYTE_EN_BYTE;
                             end
                             RV32I_INSTR_LHU: begin
-                                result = {16'b0, data_memory[memory_offset + 1],
-                                         data_memory[memory_offset]};
+                                result = {16'b0, model_storage_byte(address + 1),
+                                         model_storage_byte(address)};
                                 expected.mem_byte_en = MEM_BYTE_EN_HALF;
                             end
                         endcase
@@ -616,6 +713,10 @@ package rv_cpu_tb_pkg;
                     end else if (decoded_instruction == RV32I_INSTR_LW &&
                                  model_mmio_word_supported(address)) begin
                         result = model_mmio_read_word(address);
+                        expected.mem_byte_en = MEM_BYTE_EN_WORD;
+                    end else if (decoded_instruction == RV32I_INSTR_LW &&
+                                 model_ps2_mmio_word_supported(address)) begin
+                        result = retire_event.retire.mem_rdata;
                         expected.mem_byte_en = MEM_BYTE_EN_WORD;
                     end else begin
                         supported = 1'b0;
@@ -698,15 +799,10 @@ package rv_cpu_tb_pkg;
 
             if (store_pending) begin
                 if (store_is_mmio) begin
-                    model_mmio_write_word(address, rs2_data);
+                    if (model_mmio_word_supported(address))
+                        model_mmio_write_word(address, rs2_data);
                 end else begin
-                    data_memory[memory_offset] = rs2_data[7:0];
-                    if (store_size >= 2'd2)
-                        data_memory[memory_offset + 1] = rs2_data[15:8];
-                    if (store_size == 2'd3) begin
-                        data_memory[memory_offset + 2] = rs2_data[23:16];
-                        data_memory[memory_offset + 3] = rs2_data[31:24];
-                    end
+                    model_storage_write(address, rs2_data, store_size);
                 end
             end
 
@@ -851,6 +947,14 @@ package rv_cpu_tb_pkg;
         endtask
 
         task load_program(string path);
+            int unsigned load_words;
+
+            load_words = RV_CPU_TB_DEFAULT_LOAD_WORDS;
+            void'($value$plusargs("IMEM_LOADED_WORDS=%d", load_words));
+            if (load_words == 0 || load_words > RV_CPU_TB_IMEM_WORDS)
+                $fatal(1, "IMEM load length %0d exceeds capacity %0d",
+                       load_words, RV_CPU_TB_IMEM_WORDS);
+
             for (int i = 0; i < RV_CPU_TB_IMEM_WORDS; i++)
                 program_words[i] = RV_CPU_TB_NOP;
             $readmemh(path, program_words);
@@ -859,7 +963,7 @@ package rv_cpu_tb_pkg;
             vif.rst = 1'b0;
             @(posedge vif.clk);
 
-            for (int i = 0; i < RV_CPU_TB_IMEM_WORDS; i++) begin
+            for (int i = 0; i < load_words; i++) begin
                 vif.debug_mem_req.cmd     = MEM_CMD_WRITE;
                 vif.debug_mem_req.address = FROG_IMEM_BASE_ADDR + (i * 4);
                 vif.debug_mem_req.wr_data = program_words[i];

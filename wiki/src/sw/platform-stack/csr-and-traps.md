@@ -105,8 +105,9 @@ python tools/build/frog_builder.py -software_image_sim -selector illegal-trap-ru
 
 If the compiler exists only in WSL, build there first. The Windows simulator
 may use `-prebuilt`, or the normal command may fall back only when the native
-compiler is absent and the generated manifest, sources, and artifacts all pass
-SHA-256 verification.
+compiler is absent and the generated manifest, selector/sources, public headers,
+linker script, canonical memory map, and artifacts all pass SHA-256
+verification.
 
 ## Unsupported Privileged Behavior
 

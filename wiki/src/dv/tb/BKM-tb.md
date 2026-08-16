@@ -134,6 +134,15 @@ instructions are suppressed by RTL before the tracker; they never step the
 model. Trap fields are compared now and remain zero until the RTL implements
 architectural trap retirement.
 
+For executable SoC software, a reusable harness/adapter may centralize clocks,
+reset, controlled memory poisoning/loading, public debug requests, serialized
+input, and peripheral observation. Necessary storage hierarchy is confined to
+that adapter and documented as setup/inspection only. Selector tops specify
+signature, timeout, stimulus sequence, and semantic public oracles; they do not
+duplicate DUT hierarchy. The common environment retains the retirement tracker,
+independent model, scoreboard, and end-of-test policy. A signature is necessary
+but not sufficient: every declared image, retire, and selector oracle must pass.
+
 ## Test Ownership
 
 Focused tests select scenarios and expected intent. The TB owns observation,

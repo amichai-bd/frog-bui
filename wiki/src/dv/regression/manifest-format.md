@@ -38,7 +38,10 @@ diagnostic. Dry-run preserves its existing no-write behavior.
 `-dry_run` and `-dry-run` validate and print expanded commands without running
 tests or writing logs. `-json` emits the builder's structured result. Issue #20
 normalizes that report through `cfg/ci/stats_collection.json`; dry-run tests
-remain `planned` rather than executed passes. `-label` selects one exact stable
+remain `planned` rather than executed passes. The Level 1 `c-smoke` action emits
+`RESULT: contract-pass`; the regression runner normalizes that entry to
+`validated`, excludes it from executed/passed totals, and preserves its log as
+contract evidence. `-label` selects one exact stable
 label after level inclusion is expanded.
 An unknown level, label, action, malformed entry, timeout, nonzero command, or
 missing required log marker fails with a nonzero exit status.

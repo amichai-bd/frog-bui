@@ -7,8 +7,27 @@
   "dmem_mif": "workdir/build/software_images/vga-pixel-smoke/vga-pixel-smoke.dmem.mif",
   "vga_text_mif": "workdir/build/software_images/vga-pixel-smoke/vga-pixel-smoke.vga_text.mif",
   "vga_font_mif": "workdir/build/software_images/vga-pixel-smoke/vga-pixel-smoke.vga_font.mif",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_vga_pixel_smoke.sv",
+  "top": "tb_soc_software_vga_pixel_smoke",
+  "timeout_cycles": 50000,
+  "retire_model": "independent-rv32i-commit",
   "pass_signature": {
     "symbol": "frog_demo_signature",
     "value": "0x56474150"
-  }
+  },
+  "completion": {
+    "region": "dmem",
+    "offset": "0x0",
+    "value": "0x56474150"
+  },
+  "oracles": [
+    "image-poison-load-sentinels",
+    "retire-reference-model",
+    "completion-signature",
+    "vga-text-and-font",
+    "vga-foreground-background-blanking",
+    "vga-hsync-vsync",
+    "vga-status-cdc"
+  ]
 }

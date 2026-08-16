@@ -21,7 +21,7 @@ retain them as review or failure artifacts.
 | `level`, `label` | Expanded regression level and optional single-label selection. |
 | `manifest`, `output_root` | Configuration source and generated report root. |
 | `result`, `ok`, `dry_run` | Overall execution status without treating planned work as a pass. |
-| `counts` | Selected, executed, planned, passed, failed, and fail-fast-not-run totals. |
+| `counts` | Selected, executed, validated, planned, passed, failed, and fail-fast-not-run totals. A contract-only validation is neither executed nor passed. |
 | `not_run_labels` | Ordered labels skipped after the first failure. |
 | `fail_fast` | Always `true`; the first failure ends execution. |
 | `tests` | Ordered per-test command, selector, runner, timeout, markers, result, and log information. |
@@ -40,8 +40,9 @@ to its manifest entry and the runner will publish it unchanged.
 ## Markdown Contract And Triage
 
 `summary.md` begins with the overall result/counts and a scannable table of
-executed tests and log pointers. On failure it adds a dedicated diagnostics
-section with the failing test, software image, seed/config, reason, command,
+attempted results, including separately identified contract-only validations,
+and their log pointers. On failure it adds a dedicated diagnostics section with
+the failing test, software image, seed/config, reason, command,
 log, next debug surface, preserved artifacts, and extracted failure lines.
 
 An agent should triage in this order:

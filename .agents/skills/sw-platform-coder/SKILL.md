@@ -71,13 +71,19 @@ Read before editing covered paths:
 13. Keep the Issue #26 selector set stable: `c-smoke`, `mmio-basic`,
     `vga-pixel-smoke`, `console-demo`, and `fpga-demo`. Every manifest lists
     exact sources and emits IMEM, DMEM, VGA text, and VGA font artifacts from
-    one build. `console-demo` remains deterministically callback-fed even though
-    Issue #27 supplies a connected PS2 adapter; UART remains host
-    debug/load-facing, and `fpga-demo` is not physical-board evidence.
+    one build. `console-demo` remains deterministically callback-fed for host
+    unit coverage, while its RISC-V target build polls Issue #27's connected
+    PS2 adapter through the nonblocking platform API. UART remains host
+    debug/load-facing, and `fpga-demo` behavior and board evidence stay separate.
 14. Executable software-image evidence must use the generated image from the
     selector manifest, a declared signature address/value, and explicit public
     side effects. Keep `-prebuilt` diagnostic use hash-verified; a dry-run or
     contract-only descriptor is never target execution evidence.
+15. `console-demo` keeps deterministic callback input for host unit coverage;
+    its RISC-V build uses the existing nonblocking, state-aware PS2 polling API.
+    A SoC test may inject deterministic serialized frames and malformed entries
+    through public pins. Do not change `fpga-demo` behavior as part of adopting
+    this executable console harness.
 
 ## Conflict Handling
 

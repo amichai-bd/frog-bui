@@ -28,6 +28,21 @@ encoding, and unsupported SYSTEM instruction predict one illegal trap:
 `mret` predicts `model_pc=mepc`. A legal CSR operation returns the pre-write
 value, applies write/set/clear semantics, and updates model state only when the
 encoding actually writes.
+## Platform Images And Volatile Input
+
+Executable SoC environments initialize the model from the same verified IMEM,
+DMEM, VGA-text, and VGA-font binary set given to the DUT adapter. The model owns
+separate byte-addressed DMEM, VGA text, and VGA font arrays at the canonical
+memory-map regions; stores and loads update/read those arrays independently of
+DUT storage hierarchy. MMIO mirrors remain model-owned for deterministic board
+registers.
+
+PS2 DATA, STATUS, and CONTROL reads are the explicit volatile-input exception.
+For an aligned retired word load at those offsets, the model adopts the public
+retired `mem_rdata` value instead of predicting asynchronous FIFO state from DUT
+internals. That adopted value may drive subsequent architectural prediction,
+but it is not PS2 correctness evidence: serialized pin stimulus, FIFO/error
+state, malformed-entry recovery, translated output, and final control state are
 
 ## Independence And Negative Behavior
 
