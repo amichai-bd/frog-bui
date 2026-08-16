@@ -10,5 +10,6 @@ Ownership: minimal freestanding runtime support.
 - `c_smoke.c`, `mmio_api_smoke.c`, and `platform_api_smoke.c` form the first
   selector program and its target-side platform self-checks.
 - `mmio_basic.c`, `vga_pixel_smoke.c`, and `console_demo.c` are finite,
-  signature-based demos; `fpga_demo.c` is the non-returning board-visible loop.
+  signature-based demos; `fpga_demo.c` is the non-returning board-visible
+  UART/VGA question-and-answer handshake.
 - Startup and placement live at `src/sw/crt0.S` and `src/sw/frog.ld`.

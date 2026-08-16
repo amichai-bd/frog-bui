@@ -198,10 +198,8 @@ static bool test_console_demo(void)
     return true;
 }
 
-static bool test_fpga_demo_step(void)
+static bool test_fpga_demo_handshake(void)
 {
-    static const char banner[] = "HILA AND KEREN PRESENT: FROG ";
-    static const char status[] = "SW=2AB KEY=3";
     uint8_t expected_text[FROG_VGA_TEXT_VISIBLE_BYTES];
 
     memset(mmio_words, 0, sizeof(mmio_words));
@@ -209,25 +207,55 @@ static bool test_fpga_demo_step(void)
     frog_fpga_demo_signature = 0u;
 
     frog_fpga_demo_initialize();
-    MMIO_WORD(FROG_MMIO_SW_OFFSET) = 0x2abu;
-    MMIO_WORD(FROG_MMIO_KEY_OFFSET) = 0x03u;
-    frog_fpga_demo_step();
 
     CHECK(frog_fpga_demo_signature == FROG_FPGA_DEMO_READY);
-    CHECK(MMIO_WORD(FROG_MMIO_LEDR_OFFSET) == 0x2abu);
-    CHECK(MMIO_WORD(FROG_MMIO_HEX0_OFFSET) == 0x7cu);
-    CHECK(MMIO_WORD(FROG_MMIO_HEX1_OFFSET) == 0x77u);
-    CHECK(MMIO_WORD(FROG_MMIO_HEX2_OFFSET) == 0x5bu);
-    CHECK(MMIO_WORD(FROG_MMIO_HEX5_OFFSET) == 0x4fu);
-    CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0xf0u);
+    CHECK(MMIO_WORD(FROG_MMIO_LEDR_OFFSET) == FROG_FPGA_DEMO_WAITING);
+    CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0x0fu);
+    CHECK(!frog_fpga_demo_answer_ready());
 
     memset(expected_text, (uint8_t)' ', sizeof(expected_text));
-    memcpy(expected_text, banner, sizeof(banner) - 1u);
     memcpy(
-        &expected_text[2u * FROG_VGA_TEXT_COLS],
-        status,
-        sizeof(status) - 1u
+        &expected_text[FROG_FPGA_DEMO_QUESTION_ROW * FROG_VGA_TEXT_COLS +
+                       FROG_FPGA_DEMO_QUESTION_COLUMN],
+        FROG_FPGA_DEMO_QUESTION,
+        sizeof(FROG_FPGA_DEMO_QUESTION) - 1u
     );
+    memcpy(
+        &expected_text[FROG_FPGA_DEMO_ANSWER_ROW * FROG_VGA_TEXT_COLS +
+                       FROG_FPGA_DEMO_PROMPT_COLUMN],
+        FROG_FPGA_DEMO_PROMPT,
+        sizeof(FROG_FPGA_DEMO_PROMPT) - 1u
+    );
+    memcpy(
+        &expected_text[FROG_FPGA_DEMO_HELP_ROW * FROG_VGA_TEXT_COLS +
+                       FROG_FPGA_DEMO_HELP_COLUMN],
+        FROG_FPGA_DEMO_HELP,
+        sizeof(FROG_FPGA_DEMO_HELP) - 1u
+    );
+    CHECK(memcmp(text_bytes, expected_text, sizeof(expected_text)) == 0);
+
+    memcpy(
+        &text_bytes[FROG_FPGA_DEMO_ANSWER_ROW * FROG_VGA_TEXT_COLS +
+                    FROG_FPGA_DEMO_ANSWER_COLUMN],
+        "4   ",
+        4u
+    );
+    memcpy(
+        &expected_text[FROG_FPGA_DEMO_ANSWER_ROW * FROG_VGA_TEXT_COLS +
+                       FROG_FPGA_DEMO_ANSWER_COLUMN],
+        "4   ",
+        4u
+    );
+    MMIO_WORD(FROG_MMIO_LEDR_OFFSET) = FROG_FPGA_DEMO_ANSWER_READY;
+    CHECK(frog_fpga_demo_answer_ready());
+    frog_fpga_demo_acknowledge();
+    memcpy(
+        &expected_text[FROG_FPGA_DEMO_ACK_ROW * FROG_VGA_TEXT_COLS +
+                       FROG_FPGA_DEMO_ACK_COLUMN],
+        FROG_FPGA_DEMO_ACK,
+        sizeof(FROG_FPGA_DEMO_ACK) - 1u
+    );
+    CHECK(MMIO_WORD(FROG_MMIO_LEDR_OFFSET) == FROG_FPGA_DEMO_DONE);
     CHECK(memcmp(text_bytes, expected_text, sizeof(expected_text)) == 0);
     CHECK(display_guards_intact(&text_memory));
     return true;
@@ -238,7 +266,7 @@ int main(void)
     if (!test_mmio_basic() ||
         !test_vga_pixel_smoke() ||
         !test_console_demo() ||
-        !test_fpga_demo_step()) {
+        !test_fpga_demo_handshake()) {
         return 1;
     }
     return 0;

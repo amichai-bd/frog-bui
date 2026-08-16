@@ -1,7 +1,7 @@
 {
   "schema": "frog.software_image.v1",
   "selector": "fpga-demo",
-  "description": "Board-visible RV32I switches, keys, LEDs, HEX, and VGA demo.",
+  "description": "Board-visible UART-assisted VGA question and LEDR handshake demo.",
   "entry": "_start",
   "architecture": "rv32i",
   "abi": "ilp32",
