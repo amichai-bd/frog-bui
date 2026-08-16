@@ -13,7 +13,7 @@ descriptors. Generated CPU and display memories always come from one build.
 | `mmio-basic` | Board MMIO write/readback program and four memory outputs. | Executable level1 SoC test observes the signature and MMIO effects. |
 | `vga-pixel-smoke` | VGA text/font runtime plus custom-glyph program and four memory outputs. | Executable level1 SoC test observes signature, written storage, timed pixels, blanking/sync, and CDC status. |
 | `console-demo` | Keyboard/console/VGA runtime; host uses deterministic callback input and target uses nonblocking PS2 MMIO. | Executable level1 SoC test injects deterministic serialized Set-2 input and observes recovery, signature, text/color, and final PS2 state. |
-| `fpga-demo` | Live board-visible MMIO/VGA loop and four memory outputs. | Build/reload-capable; programming and physical hardware validation remain separate. |
+| `fpga-demo` | Live board-visible VGA question plus LEDR wait/answer-ready/done handshake and four memory outputs. | Build/reload-capable; a board operator may use the implemented UART halt/write/resume path to exercise the handshake without adding CPU-visible UART semantics, while programming and physical hardware validation remain separate. |
 
 `python tools/build/frog_builder.py -software_image -selector <selector>` builds
 the declared artifact set. `-dry_run` validates every manifest source, linker
@@ -38,12 +38,16 @@ generated manifest records the four MIF paths plus source, public-header,
 selector, linker, canonical-map, and artifact hashes. The
 executable SoC tests observe their declared signature and selector effects.
 
-UART/debug loads a complete generated image manifest and is not a CPU console.
-The demos do not reinterpret UART or PS2 registers. `console-demo` keeps its
-deterministic Issue #25 callback stream for the host build; its RISC-V branch
-uses Issue #27's state-aware `frog_console_input_poll_ps2` with
-`frog_console_input_t` context. The SoC test serializes Set-2 frames at the
-public pins; it is simulator evidence, not CPU UART or board execution.
+UART/debug generated-manifest loading is a separate transport operation whose
+physical reliability is tracked by Issue #164; it is not a CPU console. The
+demos do not reinterpret UART or PS2 registers. The `fpga-demo` host uses
+one-word debug burst writes only while the CPU is halted: four answer bytes go
+to VGA row 10, column 40, then LEDR value `2` releases the software polling loop
+after resume. `console-demo` keeps its deterministic Issue #25 callback stream
+for the host build; its RISC-V branch uses Issue #27's state-aware
+`frog_console_input_poll_ps2` with `frog_console_input_t` context. The SoC test
+serializes Set-2 frames at the public pins; it is simulator evidence, not CPU
+UART or board execution.
 
 ## Validation
 
