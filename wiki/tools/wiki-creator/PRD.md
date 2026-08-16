@@ -16,6 +16,7 @@ roots.
 
 - Read `wiki/README.md` as the focused F.R.O.G landing page without embedding the execution atlas.
 - Open the execution atlas from its dedicated top-level tab and expand it within the webpage when more canvas space is useful.
+- Browse maintainable HTML/CSS presentations from a dedicated top-level hub, view them inline, or open a deck as a standalone page.
 - Navigate the stable Overview, Project, Source, Tools, Agents, and GitHub areas
   without seeing repository filenames or paths as presentation labels.
 - Follow deep, hierarchical documentation trees without manually maintained page
@@ -29,20 +30,20 @@ roots.
 ## Public Content Model
 
 The public inputs are `wiki/README.md`, `AGENTS.md`, and recursive Markdown or standalone HTML under
-`wiki/project/`, `wiki/cfg/`, `wiki/src/`, `wiki/tools/`, `wiki/devops/`, and `wiki/issues/`.
+`wiki/project/`, `wiki/cfg/`, `wiki/presentations/`, `wiki/src/`, `wiki/tools/`, `wiki/devops/`, and `wiki/issues/`.
 Root `README.md` and `.agents/skills/**/SKILL.md` are deliberately excluded.
 New Markdown or HTML under an approved tree is discovered automatically and inherits its
 section; discovery never creates a top-navbar entry.
 
 ## Navigation Experience
 
-The explicit top navbar order is F.R.O.G Overview, Execution Atlas, Project, Source, Tools, Agents, and the external GitHub repository link. Overview and Execution Atlas have no sidebar. The atlas tab owns a dedicated wrapper page with normal embedded and webpage-expanded views.
+The explicit top navbar order is F.R.O.G Overview, Execution Atlas, Presentations, Project, Source, Tools, Agents, and the external GitHub repository link. Overview, Execution Atlas, and Presentations have no sidebar. The atlas tab owns a dedicated wrapper page with normal embedded and webpage-expanded views. The Presentations tab owns a Markdown hub that embeds checked-in standalone HTML decks and may reserve clearly labeled future slots.
 Project, Configuration (within the Project section), Source, and Tools use hierarchical section trees. Agents renders
 `AGENTS.md` and presents exactly DevOps and Git Issues as its sidebar groups.
 
 Directory introductions orient readers without appearing twice:
 
-- Project, DevOps, and Git Issues use a local `README.md`.
+- Project, Presentations, DevOps, and Git Issues use a local `README.md`.
 - Configuration publishes `wiki/cfg/` inside the Project section without adding a top-navbar item.
 - Source uses `wiki/src/README.md` at its root. Descendant directories prefer a
   local `README.md`, then fall back to a matching case-insensitive
@@ -70,7 +71,7 @@ without requiring presentation-only file or directory renames.
 
 ## Rendering And Assets
 
-Checked-in `.html` files beneath approved Wiki roots are trusted, diffable standalone pages. They are discovered automatically, retain their scripts and styles, appear in the relevant navigation tree, and publish at their repository-relative path. Their local page links are rewritten deterministically; referenced local assets must be diffable text such as CSS, JavaScript, JSON, XML, or SVG.
+Checked-in `.html` files beneath approved Wiki roots are trusted, diffable standalone pages. They are discovered automatically, retain their scripts and styles, appear in the relevant navigation tree, and publish at their repository-relative path. Their local page links are rewritten deterministically; referenced local assets must be diffable text such as CSS, JavaScript, JSON, XML, or SVG. The `wiki/presentations/` proof of concept uses this contract for a responsive deck with click and keyboard navigation; the generated hub embeds it without committing generated slide output or raster snapshots.
 
 The Markdown renderer supports headings, emphasis, inline and fenced code, language
 classes, lists, links, images, tables, blockquotes, horizontal rules, and common

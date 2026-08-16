@@ -38,13 +38,14 @@ existing repository-wide Python baseline.
 | `AGENTS.md` | Agents main page |
 | `wiki/project/**/*.md` | Project tree |
 | `wiki/cfg/**/*.md` | Project > Configuration tree |
+| `wiki/presentations/**/*.{md,html}` | Presentations hub and standalone decks |
 | `wiki/src/**/*.md` | Source tree |
 | `wiki/tools/**/*.md` | Tools tree |
 | `wiki/devops/**/*.md` | Agents > DevOps tree |
 | `wiki/issues/**/*.md` | Agents > Git Issues tree |
 
 Standalone HTML sources publish at their repository-relative paths, remain byte-for-byte source-oriented except for deterministic links to other public pages, and appear in the same navigation tree as neighboring Markdown. Their `<title>` supplies the navigation title, with the first H1 and then the filename as fallbacks. Root `README.md` and `.agents/skills/**/SKILL.md` are excluded and not generated.
-Recursive `.md` and `.html` discovery is alphabetical and automatic beneath the six wiki roots.
+Recursive `.md` and `.html` discovery is alphabetical and automatic beneath the seven wiki roots.
 The top navbar is an explicit constant and cannot be extended by discovery.
 No visibility metadata is implemented.
 
@@ -74,11 +75,12 @@ The navbar is exactly:
 
 1. F.R.O.G Overview
 2. Execution Atlas
-3. Project
-4. Source
-5. Tools
-6. Agents
-7. GitHub (`https://github.com/amichai-bd/frog-bui`)
+3. Presentations
+4. Project
+5. Source
+6. Tools
+7. Agents
+8. GitHub (`https://github.com/amichai-bd/frog-bui`)
 
 F.R.O.G Overview is visually emphasized. The current section and page are
 marked active. GitHub has no internal page or sidebar.
@@ -95,6 +97,7 @@ through an accessible collapsible panel.
 | Tree | Root introduction | Descendant introduction |
 | --- | --- | --- |
 | Project | `wiki/project/README.md` or neutral warning fallback | local `README.md` |
+| Presentations | required `wiki/presentations/README.md` | local `README.md` |
 | Source | `wiki/src/README.md` or neutral warning fallback | local `README.md`, then case-insensitive `BKM-dirname.md` fallback |
 | Tools | required `wiki/tools/BKM-tools.md` | case-insensitive `BKM-dirname.md` |
 | DevOps | `wiki/devops/README.md` or neutral warning fallback | local `README.md` |
@@ -131,7 +134,7 @@ syntax. Code preserves whitespace, scrolls horizontally, and is styled for
 light/dark themes. Syntax language classes are emitted; a client-side syntax
 highlighter is intentionally not required in this slice.
 
-Standalone HTML may reference only diffable local assets: CSS, JavaScript, JSON, SVG, TXT, or XML. These assets retain repository-relative output paths; missing, escaping, or non-diffable HTML references fail generation. HTML links to public Markdown or HTML sources are rewritten to their generated routes.
+Standalone HTML may reference only diffable local assets: CSS, JavaScript, JSON, SVG, TXT, or XML. These assets retain repository-relative output paths; missing, escaping, or non-diffable HTML references fail generation. HTML links to public Markdown or HTML sources are rewritten to their generated routes. The Presentations hub recognizes the exact generator-owned `[[frog-presentations-poc]]` directive and replaces it with an iframe and full-page link to `wiki/presentations/frog-platform-poc.html`, plus a labeled placeholder for a future deck. The proof-of-concept deck owns its responsive CSS and small local navigation script and does not depend on raster assets or an external presentation framework.
 
 Referenced SVG, PNG, JPG/JPEG, and WebP assets from Markdown are copied to
 `assets/<repository-relative-path>` and references are rewritten. Empty alt text
@@ -160,7 +163,7 @@ The approved page shell does not include a local `On this page` table-of-content
 panel. Documentation pages use only their hierarchical directory sidebar and
 the article consumes the remaining content area. F.R.O.G Overview has neither
 a directory sidebar nor a local table of contents; its article uses the full
-available content area subject to the shared readable maximum width.
+available content area subject to the shared readable maximum width. The Presentations hub also omits the directory sidebar and uses the full article width so its embedded deck remains legible.
 
 ## Warning And Error Contract
 
@@ -205,7 +208,7 @@ The CI workflow also uploads successful PR output as a seven-day
 
 ## Validation Coverage
 
-Focused fixtures cover approved/excluded discovery, Configuration-to-Project routing, recursive pages and
+Focused fixtures cover approved/excluded discovery, Configuration-to-Project routing, presentation hub/deck publication, recursive pages and
 directories, README and BKM introductions, non-clickable directories, exact
 navbar order, landing/sidebar behavior, absence of local table-of-contents
 panels, canonical acronym labels, absence of published TLDR headings,

@@ -138,6 +138,8 @@ class WikiCreatorTests(unittest.TestCase):
             landing = (output / "index.html").read_text(encoding="utf-8")
             atlas = (output / "frog-execution-atlas.html").read_text(encoding="utf-8")
             atlas_page = (output / "execution-atlas.html").read_text(encoding="utf-8")
+            presentations = (output / "wiki-presentations-readme.html").read_text(encoding="utf-8")
+            presentation_deck = (output / "wiki" / "presentations" / "frog-platform-poc.html").read_text(encoding="utf-8")
             architecture = (output / "wiki-project-system-architecture.html").read_text(encoding="utf-8")
             rtl_has = (output / "wiki-src-rtl-has.html").read_text(encoding="utf-8")
             devops_bkm = (output / "wiki-devops-bkm-gh.html").read_text(encoding="utf-8")
@@ -148,7 +150,7 @@ class WikiCreatorTests(unittest.TestCase):
             devops_intro = (output / "wiki-devops-readme.html").read_text(encoding="utf-8")
             issues_intro = (output / "wiki-issues-readme.html").read_text(encoding="utf-8")
             redirect = (output / "wiki-readme.html").read_text(encoding="utf-8")
-            expected = ["F.R.O.G Overview", "Execution Atlas", "Project", "Source", "Tools", "Agents", "GitHub"]
+            expected = ["F.R.O.G Overview", "Execution Atlas", "Presentations", "Project", "Source", "Tools", "Agents", "GitHub"]
             positions = [landing.index(f">{label}<") for label in expected]
             self.assertEqual(positions, sorted(positions))
             self.assertNotIn('id="sidebar"', landing)
@@ -168,6 +170,16 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn('id="atlas-viewer"', atlas_page)
             self.assertIn('id="atlas-exit"', atlas_page)
             self.assertIn('src="frog-execution-atlas.html"', atlas_page)
+            self.assertIn('href="wiki-presentations-readme.html">Presentations</a>', landing)
+            self.assertNotIn('id="sidebar"', presentations)
+            self.assertIn('class="presentation-frame"', presentations)
+            self.assertIn('src="wiki/presentations/frog-platform-poc.html"', presentations)
+            self.assertIn("FPGA Bring-up Deep Dive", presentations)
+            self.assertEqual(presentation_deck.count('data-slide aria-labelledby'), 4)
+            self.assertIn('id="previous"', presentation_deck)
+            self.assertIn('id="next"', presentation_deck)
+            self.assertIn('event.key === "ArrowRight"', presentation_deck)
+            self.assertNotIn("<img", presentation_deck)
             self.assertNotIn("FROG_CODE_TEMPLATES", atlas)
             self.assertIn('data-file="tools/build/memory_map.py"', atlas)
             self.assertIn('data-file="src/rtl/rv_cpu/rv_uart_debug_ctrl.sv"', atlas)
@@ -422,6 +434,7 @@ class WikiCreatorTests(unittest.TestCase):
                 "AGENTS.md": "# Agents\n",
                 "wiki/project/base.md": "# Base\n",
                 "wiki/cfg/base.md": "# Configuration\n",
+                "wiki/presentations/README.md": "# Presentations\n",
                 "wiki/src/base.md": "# Base\n",
                 "wiki/tools/BKM-tools.md": "# Tools\n",
                 "wiki/devops/base.md": "# Base\n",
@@ -436,6 +449,7 @@ class WikiCreatorTests(unittest.TestCase):
             wc.REPO_ROOT = root
             wc.APPROVED_ROOTS = {
                 "Project": root / "wiki/project", "Configuration": root / "wiki/cfg",
+                "Presentations": root / "wiki/presentations",
                 "Source": root / "wiki/src", "Tools": root / "wiki/tools",
                 "DevOps": root / "wiki/devops", "Git Issues": root / "wiki/issues",
             }

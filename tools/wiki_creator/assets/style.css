@@ -81,7 +81,18 @@ figcaption { color: var(--muted); font-size: .9rem; text-align: center; }
 .atlas-viewer.is-expanded .execution-atlas-frame { min-height: 0; height: 100%; }
 body.atlas-view-open { overflow: hidden; }
 
+.article.presentations-article { max-width: none; }
+.presentation-gallery { display: grid; gap: var(--space-6); }
+.presentation-feature, .presentation-placeholder { border: 1px solid var(--border); border-radius: .75rem; background: var(--surface-alt); overflow: hidden; }
+.presentation-copy, .presentation-placeholder { padding: var(--space-6); }
+.presentation-copy h2, .presentation-placeholder h2 { margin-top: 0; }
+.presentation-label { margin: 0 0 var(--space-2); color: var(--accent); font-size: .82rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.presentation-link { display: inline-block; margin-top: var(--space-2); font-weight: 700; }
+.presentation-frame { display: block; width: 100%; min-height: 38rem; border: 0; border-top: 1px solid var(--border); background: #07121d; }
+.presentation-placeholder { min-height: 13rem; display: grid; align-content: center; border-style: dashed; }
+
 @media (max-width: 48rem) {
   .execution-atlas-frame { min-height: 44rem; }
   .atlas-viewer { min-height: 36rem; }
+  .presentation-frame { min-height: 34rem; }
 }

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>F.R.O.G — From Source To FPGA</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f4f7fb;
+      --muted: #aebbc9;
+      --base: #07121d;
+      --panel: #102333;
+      --line: #29465b;
+      --mint: #79e2bd;
+      --blue: #6eb6ff;
+      --gold: #ffd166;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--base); color: var(--ink); }
+    body { overflow: hidden; }
+    button, a { font: inherit; }
+    button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+    .deck { min-height: 100vh; display: grid; grid-template-rows: 1fr auto; background: radial-gradient(circle at 85% 10%, #173d50 0, transparent 35%), var(--base); }
+    .slides { min-height: 0; position: relative; }
+    .slide { position: absolute; inset: 0; display: none; align-content: center; gap: 1.5rem; padding: clamp(2rem, 7vw, 6rem); overflow: auto; }
+    .slide.is-active { display: grid; animation: enter .32s ease-out; }
+    @keyframes enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+    .eyebrow { margin: 0; color: var(--mint); font-size: clamp(.85rem, 1.6vw, 1.05rem); font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    h1, h2 { max-width: 18ch; margin: 0; line-height: .98; letter-spacing: -.045em; }
+    h1 { font-size: clamp(3rem, 9vw, 7.5rem); }
+    h2 { font-size: clamp(2.4rem, 7vw, 5.5rem); }
+    .lead { max-width: 48rem; margin: 0; color: var(--muted); font-size: clamp(1.15rem, 2.4vw, 1.75rem); line-height: 1.45; }
+    .accent { color: var(--mint); }
+    .layers, .flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; max-width: 75rem; }
+    .layer, .step { min-height: 10rem; padding: 1.4rem; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 88%, transparent); }
+    .layer strong, .step strong { display: block; margin-bottom: .55rem; color: var(--mint); font-size: 1.15rem; }
+    .layer p, .step p { margin: 0; color: var(--muted); line-height: 1.5; }
+    .flow { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; }
+    .step { position: relative; min-height: 8rem; }
+    .step:not(:last-child)::after { content: "→"; position: absolute; z-index: 2; right: -.9rem; top: 50%; color: var(--gold); font-size: 1.5rem; transform: translateY(-50%); }
+    .repo { display: grid; grid-template-columns: minmax(12rem, .8fr) minmax(16rem, 1.2fr); gap: 1.25rem; max-width: 70rem; }
+    .repo-code { margin: 0; padding: 1.4rem; overflow: auto; border: 1px solid var(--line); background: #071019; color: #d7e8f4; font: 600 clamp(.85rem, 1.5vw, 1rem)/1.65 ui-monospace, "Cascadia Code", Consolas, monospace; }
+    .repo-note { align-self: center; }
+    .repo-note p { color: var(--muted); font-size: clamp(1rem, 2vw, 1.35rem); line-height: 1.55; }
+    .controls { display: grid; grid-template-columns: auto minmax(8rem, 1fr) auto; align-items: center; gap: 1rem; padding: .85rem clamp(1rem, 4vw, 2.5rem); border-top: 1px solid var(--line); background: #091722; }
+    .nav-button { border: 1px solid var(--line); border-radius: .45rem; padding: .65rem 1rem; background: var(--panel); color: var(--ink); cursor: pointer; }
+    .nav-button:disabled { cursor: not-allowed; opacity: .38; }
+    .position { display: flex; justify-content: center; align-items: center; gap: .6rem; color: var(--muted); }
+    .dots { display: flex; gap: .45rem; }
+    .dot { width: .65rem; height: .65rem; padding: 0; border: 0; border-radius: 50%; background: #486273; cursor: pointer; }
+    .dot[aria-current="true"] { background: var(--mint); transform: scale(1.25); }
+    .counter { min-width: 3.4rem; text-align: right; font-variant-numeric: tabular-nums; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    @media (max-width: 52rem) {
+      .layers { grid-template-columns: 1fr; }
+      .flow { grid-template-columns: 1fr 1fr; }
+      .step:not(:last-child)::after { display: none; }
+      .repo { grid-template-columns: 1fr; }
+      .slide { align-content: start; padding: 2rem 1.25rem; }
+    }
+    @media (max-width: 34rem) {
+      .flow { grid-template-columns: 1fr; }
+      .controls { grid-template-columns: 1fr 1fr; }
+      .position { grid-column: 1 / -1; grid-row: 1; }
+      .nav-button { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) { .slide.is-active { animation: none; } }
+  </style>
+</head>
+<body>
+  <main class="deck" aria-label="F.R.O.G platform proof-of-concept presentation">
+    <div class="slides" aria-live="polite">
+      <section class="slide is-active" data-slide aria-labelledby="slide-1-title">
+        <p class="eyebrow">F.R.O.G platform · proof of concept</p>
+        <h1 id="slide-1-title">From source to <span class="accent">FPGA</span></h1>
+        <p class="lead">One repository connects freestanding RISC-V software, a reproducible build flow, and readable RTL—all the way to visible pixels.</p>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-2-title" hidden>
+        <p class="eyebrow">One system · three layers</p>
+        <h2 id="slide-2-title">The whole stack stays reviewable</h2>
+        <div class="layers">
+          <article class="layer"><strong>Software</strong><p>C source, headers, runtime, startup code, linker layout, and checked-in image manifests.</p></article>
+          <article class="layer"><strong>Build &amp; verification</strong><p>A Python-owned flow selects the program, compiles it, maps memories, and drives simulation or FPGA generation.</p></article>
+          <article class="layer"><strong>RTL</strong><p>The RV32I CPU, memory subsystem, VGA path, UART debug controller, and board wrapper form the executable machine.</p></article>
+        </div>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-3-title" hidden>
+        <p class="eyebrow">Hello World · source to pixels</p>
+        <h2 id="slide-3-title">A program becomes a memory contract</h2>
+        <div class="flow" aria-label="Hello World software flow">
+          <article class="step"><strong>1 · C program</strong><p>Application code chooses what to print.</p></article>
+          <article class="step"><strong>2 · Runtime</strong><p>Platform helpers turn text into VGA writes.</p></article>
+          <article class="step"><strong>3 · Link</strong><p>The linker assigns IMEM, DMEM, text, and font regions.</p></article>
+          <article class="step"><strong>4 · Load</strong><p>The builder materializes the selected software image.</p></article>
+          <article class="step"><strong>5 · Display</strong><p>RTL reads character and font memory to drive VGA pixels.</p></article>
+        </div>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-4-title" hidden>
+        <p class="eyebrow">Documentation that behaves like code</p>
+        <h2 id="slide-4-title">The deck evolves with the repository</h2>
+        <div class="repo">
+          <pre class="repo-code" aria-label="Presentation source tree">wiki/
+└── presentations/
+    ├── README.md
+    └── frog-platform-poc.html
+
+git diff
+CI validation
+GitHub Pages deploy</pre>
+          <div class="repo-note">
+            <p>No binary slide snapshot. The presentation is ordinary text, reviewed in the same PR as the system it explains.</p>
+            <p><strong class="accent">Next:</strong> add focused decks only when the proof of concept earns them.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <nav class="controls" aria-label="Presentation controls">
+      <button class="nav-button" id="previous" type="button">← Previous</button>
+      <div class="position">
+        <div class="dots" id="dots" aria-label="Choose slide"></div>
+        <span class="counter" id="counter" aria-live="off">1 / 4</span>
+      </div>
+      <button class="nav-button" id="next" type="button">Next →</button>
+    </nav>
+    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Home, or End to navigate slides.</p>
+  </main>
+  <script>
+    (() => {
+      const slides = [...document.querySelectorAll("[data-slide]")];
+      const previous = document.getElementById("previous");
+      const next = document.getElementById("next");
+      const dots = document.getElementById("dots");
+      const counter = document.getElementById("counter");
+      let current = 0;
+
+      const buttons = slides.map((slide, index) => {
+        const button = document.createElement("button");
+        button.className = "dot";
+        button.type = "button";
+        button.setAttribute("aria-label", `Show slide ${index + 1}: ${slide.querySelector("h1, h2").textContent}`);
+        button.addEventListener("click", () => show(index));
+        dots.append(button);
+        return button;
+      });
+
+      function show(index) {
+        current = Math.max(0, Math.min(index, slides.length - 1));
+        slides.forEach((slide, slideIndex) => {
+          const active = slideIndex === current;
+          slide.classList.toggle("is-active", active);
+          slide.hidden = !active;
+          buttons[slideIndex].setAttribute("aria-current", String(active));
+        });
+        previous.disabled = current === 0;
+        next.disabled = current === slides.length - 1;
+        counter.textContent = `${current + 1} / ${slides.length}`;
+        document.title = `${current + 1}/${slides.length} — F.R.O.G From Source To FPGA`;
+      }
+
+      previous.addEventListener("click", () => show(current - 1));
+      next.addEventListener("click", () => show(current + 1));
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowLeft") show(current - 1);
+        if (event.key === "ArrowRight") show(current + 1);
+        if (event.key === "Home") show(0);
+        if (event.key === "End") show(slides.length - 1);
+      });
+      show(0);
+    })();
+  </script>
+</body>
+</html>
