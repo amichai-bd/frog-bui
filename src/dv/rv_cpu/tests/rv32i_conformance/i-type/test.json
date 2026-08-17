@@ -1,0 +1,13 @@
+{
+  "schema": "frog.dv_rv32i_conformance_test.v1",
+  "id": "i-type",
+  "source": "src/dv/rv_cpu/tests/rv32i_conformance/i-type/program.S",
+  "category": "integer-immediate",
+  "tags": ["i-type", "immediate-boundary", "shift", "x0"],
+  "checks": ["addi-plus2047-minus2048", "slti-sltiu-signedness", "xori-ori-andi", "slli-srli-srai-shamt31", "rd-x0"],
+  "regression_level": "level0",
+  "timeout_cycles": 5000,
+  "expected_signature": "0x13400003",
+  "expected_traps": 0,
+  "oracle": "retire-reference-model-and-dmem-signature"
+}

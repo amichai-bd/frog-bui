@@ -1,0 +1,13 @@
+{
+  "schema": "frog.dv_rv32i_conformance_test.v1",
+  "id": "hazards",
+  "source": "src/dv/rv_cpu/tests/rv32i_conformance/hazards/program.S",
+  "category": "pipeline-hazards",
+  "tags": ["forwarding", "load-use", "store-forwarding", "producer-distance"],
+  "checks": ["q103-forwarding", "q104-rf-bypass", "load-use-replay", "store-data-forwarding"],
+  "regression_level": "level1",
+  "timeout_cycles": 5000,
+  "expected_signature": "0x13400007",
+  "expected_traps": 0,
+  "oracle": "retire-reference-model-and-dmem-signature"
+}

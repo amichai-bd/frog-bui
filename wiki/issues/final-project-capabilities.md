@@ -24,6 +24,13 @@ and `cfg/`.
 | DevOps | Hosted CI, optional self-hosted runner guidance, PR policy, artifact retention, and statistics publication. |
 | Agent workflow | `AGENTS.md`, repo-local skills, focused branches, and issue-driven handoffs. |
 
+The RV32I CPU claim is bounded by
+`wiki/src/dv/tests/rv32i-conformance-matrix.md`: it includes the listed base
+integer compute/control operations, naturally aligned loads/stores, legal
+FENCE/FENCE.I no-ops for the cacheless single-hart implementation, and precise
+instruction/load/store address-misalignment traps. Extensions, interrupts,
+other privilege modes, caches, virtual memory, PMP, atomics, and formal verification remain outside this claim.
+
 ## Non-Goals At Bootstrap
 
 The bootstrap milestone does not require working RTL, DV, software, FPGA flows,

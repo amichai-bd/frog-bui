@@ -43,7 +43,7 @@ touching any other module's ports.
 
 | Module | Interface | Expected Behavior | Flops And State | Assertions | Package Dependencies | DV Hooks | Known Deferrals |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `rv_ctrl` | Also consumes `t_csr_resp csr_resp_Q102H`; other ports are unchanged. | Decodes RV32I plus all six CSR encodings and `mret`, flags every other SYSTEM/reserved encoding illegal, pipelines control Q101H-Q104H, and solely owns branch/trap redirect, flush, stall, debug hold, trap staging, and retire qualification. | `dec_ctrl_Q102H/Q103H/Q104H`, valid bits, and trap bits use `DFF_RST_EN`; no direct `always_ff`. | Existing known/stability/memory assertions plus `rv_ctrl_no_competing_redirects`. | Existing control types plus `t_csr_resp` and CSR funct3/cause constants. | Retire validity/trap fields; flushed-illegal and reset/debug-hold negative checks. | FENCE, misaligned exceptions, interrupts, and broader privileged behavior only. |
+| `rv_ctrl` | Also consumes `t_csr_resp csr_resp_Q102H`; other ports are unchanged. | Decodes claimed RV32I, forward-compatible FENCE/FENCE.I `funct3` classes, all six CSR encodings, and `mret`; flags other SYSTEM/reserved encodings illegal; pipelines control Q101H-Q104H; and owns branch/trap redirect, flush, stall, debug hold, cause staging, and retire qualification. | `dec_ctrl_Q102H/Q103H/Q104H`, valid bits, trap bits, and trap cause use `DFF_RST_EN`; no direct `always_ff`. | Existing known/stability/memory assertions plus `rv_ctrl_no_competing_redirects`. | Existing control types plus `t_csr_resp` and CSR/fence/cause constants. | Retire validity/trap fields; focused FENCE legality, wrong-path, illegal, and misalignment programs. | Interrupts and broader privileged behavior only. |
 
 ## Valid, Stall, Flush, And Kill Policy
 
@@ -115,7 +115,12 @@ Two contract corrections landed with it:
   previous behavior issued the instruction at `RV_RESET_PC` as invalid and then
   moved past it, so that instruction never retired.
 
-All six CSR encodings, illegal SYSTEM behavior, and `mret` are implemented.
-FENCE, misaligned exceptions, interrupts, and privileged expansion stay later.
+All six CSR encodings, illegal SYSTEM behavior, `mret`, forward-compatible
+FENCE/FENCE.I legality, and causes 0/4/6 are implemented. A trap redirect suppresses the
+same-slot branch redirect, kills the younger Q101H word, pipelines the selected
+cause with the faulting instruction, and suppresses register/data-memory side
+effects. Legal FENCE/FENCE.I decode as effect-free sequential instructions;
+their reserved operand fields are ignored, while MISC-MEM `funct3=010..111`
+remain illegal. Interrupts and privileged expansion stay later.
 Issue #14 filled load/store decode; issue #15 added JAL/JALR and corrected
 branch funct3 mapping (`RV_FUNCT3_BEQ`/`BLT`/…).

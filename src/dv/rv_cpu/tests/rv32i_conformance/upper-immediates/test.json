@@ -1,0 +1,13 @@
+{
+  "schema": "frog.dv_rv32i_conformance_test.v1",
+  "id": "upper-immediates",
+  "source": "src/dv/rv_cpu/tests/rv32i_conformance/upper-immediates/program.S",
+  "category": "upper-immediate",
+  "tags": ["lui", "auipc", "pc-relative"],
+  "checks": ["lui-low-bits-zero", "lui-high-bit", "auipc-exact-pc"],
+  "regression_level": "level0",
+  "timeout_cycles": 3000,
+  "expected_signature": "0x13400004",
+  "expected_traps": 0,
+  "oracle": "retire-reference-model-and-dmem-signature"
+}

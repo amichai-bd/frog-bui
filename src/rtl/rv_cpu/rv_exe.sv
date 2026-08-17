@@ -51,6 +51,9 @@ module rv_exe
     logic [rv_pkg::RV_ADDR_W-1:0] pc_plus4_Q102H;
     logic [rv_pkg::RV_XLEN-1:0]   csr_imm_data_Q102H;
 
+    logic                         branch_target_misaligned_Q102H;
+    logic                         memory_address_misaligned_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0]   memory_misaligned_cause_Q102H;
     logic               fwd_rs1_from_Q103H;
     rv_pkg::t_csr_trace              csr_trace_Q102H;
     logic               fwd_rs1_from_Q104H;
@@ -159,6 +162,25 @@ module rv_exe
         ? ((fwd_rs1_data_Q102H + imm_Q102H) & {{(rv_pkg::RV_ADDR_W-1){1'b1}}, 1'b0})
         : (pc_Q102H + imm_Q102H);
     assign pc_plus4_Q102H      = pc_Q102H + PC_INCREMENT;
+    // RV32I without the compressed extension requires four-byte instruction
+    // alignment. Data alignment follows the decoded access width.
+    assign branch_target_misaligned_Q102H = ctrl.valid_Q102H &&
+        ctrl.ready_Q102H && !ctrl.load_use_stall_Q102H &&
+        (ctrl.branch_kind_Q102H != rv_pkg::BRANCH_NONE) &&
+        branch_cond_met_Q102H && (branch_target_Q102H[1:0] != 2'b00);
+    assign memory_address_misaligned_Q102H = ctrl.valid_Q102H &&
+        ctrl.ready_Q102H && !ctrl.load_use_stall_Q102H &&
+        (ctrl.mem_cmd_Q102H != rv_pkg::MEM_CMD_NONE) &&
+        (((ctrl.mem_width_Q102H == rv_pkg::MEM_ACCESS_HALF) ||
+          (ctrl.mem_width_Q102H == rv_pkg::MEM_ACCESS_HALF_U))
+             ? alu_out_Q102H[0]
+             : ((ctrl.mem_width_Q102H == rv_pkg::MEM_ACCESS_WORD) &&
+                (alu_out_Q102H[1:0] != 2'b00)));
+    assign memory_misaligned_cause_Q102H =
+        (ctrl.mem_cmd_Q102H == rv_pkg::MEM_CMD_WRITE)
+            ? rv_pkg::CSR_MCAUSE_STORE_ADDR_MISALIGNED
+            : rv_pkg::CSR_MCAUSE_LOAD_ADDR_MISALIGNED;
+
 
     // CSR request data uses the forwarded register value or zero-extended
     // immediate. SET/CLEAR with a zero source is a read with no write effect.
@@ -175,6 +197,15 @@ module rv_exe
     assign csr_trap_req_Q102H.illegal_instruction =
         ctrl.valid_Q102H && ctrl.ready_Q102H &&
         !ctrl.load_use_stall_Q102H && ctrl.illegal_instruction_Q102H;
+    assign csr_trap_req_Q102H.exception = ctrl.valid_Q102H &&
+        ctrl.ready_Q102H && !ctrl.load_use_stall_Q102H &&
+        !ctrl.illegal_instruction_Q102H &&
+        (branch_target_misaligned_Q102H || memory_address_misaligned_Q102H);
+    assign csr_trap_req_Q102H.exception_cause = branch_target_misaligned_Q102H
+        ? rv_pkg::CSR_MCAUSE_INSTRUCTION_ADDR_MISALIGNED
+        : memory_misaligned_cause_Q102H;
+    assign csr_trap_req_Q102H.exception_value = branch_target_misaligned_Q102H
+        ? branch_target_Q102H : alu_out_Q102H;
     assign csr_trap_req_Q102H.mret = ctrl.valid_Q102H &&
         ctrl.ready_Q102H && !ctrl.load_use_stall_Q102H && ctrl.is_mret_Q102H;
     assign csr_trace_Q102H.valid = ctrl.valid_Q102H && ctrl.ready_Q102H &&
@@ -211,10 +242,16 @@ module rv_exe
                        held_operand_valid_Q102H)
     `FROG_ASSERT_STABLE_WHEN(exe_alu_out_stable_when_held, clk, rst,
                              !ctrl.ready_Q102H, alu_out_Q103H)
-    // The adder is shared, so the target is only an address for branch/jump
-    // classes; for ALU classes `imm_Q102H` makes the sum meaningless.
-    `FROG_ASSERT(exe_branch_target_aligned, clk, rst,
-                 (ctrl.branch_kind_Q102H != rv_pkg::BRANCH_NONE) |->
-                     (branch_target_Q102H[1:0] == 2'b00))
+    `FROG_ASSERT(exe_misaligned_branch_traps, clk, rst,
+                 branch_target_misaligned_Q102H |->
+                    (csr_trap_req_Q102H.exception &&
+                     (csr_trap_req_Q102H.exception_cause ==
+                      rv_pkg::CSR_MCAUSE_INSTRUCTION_ADDR_MISALIGNED) &&
+                     (csr_trap_req_Q102H.exception_value == branch_target_Q102H)))
+    `FROG_ASSERT(exe_misaligned_memory_traps, clk, rst,
+                 memory_address_misaligned_Q102H |->
+                    (csr_trap_req_Q102H.exception &&
+                     (csr_trap_req_Q102H.exception_cause == memory_misaligned_cause_Q102H) &&
+                     (csr_trap_req_Q102H.exception_value == alu_out_Q102H)))
 
 endmodule

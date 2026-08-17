@@ -13,6 +13,7 @@ package rv_cpu_tb_pkg;
     localparam logic [6:0] RV32I_FUNCT7_M_EXTENSION = 7'b0000001;
 
     typedef struct {
+        string                instruction_kind;
         string                category;
         logic [RV_ADDR_W-1:0] pc;
         logic [RV_INSN_W-1:0] instruction;
@@ -79,7 +80,9 @@ package rv_cpu_tb_pkg;
         RV32I_INSTR_CSRRWI,
         RV32I_INSTR_CSRRSI,
         RV32I_INSTR_CSRRCI,
-        RV32I_INSTR_MRET
+        RV32I_INSTR_MRET,
+        RV32I_INSTR_FENCE,
+        RV32I_INSTR_FENCE_I
     } t_rv32i_instruction;
 
     function automatic t_rv32i_instruction decode_instruction(
@@ -185,6 +188,12 @@ package rv_cpu_tb_pkg;
                     RV_FUNCT3_MEM_BYTE: return RV32I_INSTR_SB;
                     RV_FUNCT3_MEM_HALF: return RV32I_INSTR_SH;
                     RV_FUNCT3_MEM_WORD: return RV32I_INSTR_SW;
+                endcase
+            end
+            OPCODE_MISC_MEM: begin
+                case (funct3)
+                    RV_FUNCT3_FENCE:   return RV32I_INSTR_FENCE;
+                    RV_FUNCT3_FENCE_I: return RV32I_INSTR_FENCE_I;
                 endcase
             end
             OPCODE_SYSTEM: begin
@@ -489,6 +498,60 @@ package rv_cpu_tb_pkg;
                     instruction[20], instruction[30:21], 1'b0};
         endfunction
 
+        function automatic string instruction_name(
+            t_rv32i_instruction instruction_kind);
+            case (instruction_kind)
+                RV32I_INSTR_ILLEGAL: return "ILLEGAL";
+                RV32I_INSTR_LUI: return "LUI";
+                RV32I_INSTR_AUIPC: return "AUIPC";
+                RV32I_INSTR_ADDI: return "ADDI";
+                RV32I_INSTR_SLTI: return "SLTI";
+                RV32I_INSTR_SLTIU: return "SLTIU";
+                RV32I_INSTR_XORI: return "XORI";
+                RV32I_INSTR_ORI: return "ORI";
+                RV32I_INSTR_ANDI: return "ANDI";
+                RV32I_INSTR_SLLI: return "SLLI";
+                RV32I_INSTR_SRLI: return "SRLI";
+                RV32I_INSTR_SRAI: return "SRAI";
+                RV32I_INSTR_ADD: return "ADD";
+                RV32I_INSTR_SUB: return "SUB";
+                RV32I_INSTR_SLL: return "SLL";
+                RV32I_INSTR_SLT: return "SLT";
+                RV32I_INSTR_SLTU: return "SLTU";
+                RV32I_INSTR_XOR: return "XOR";
+                RV32I_INSTR_SRL: return "SRL";
+                RV32I_INSTR_SRA: return "SRA";
+                RV32I_INSTR_OR: return "OR";
+                RV32I_INSTR_AND: return "AND";
+                RV32I_INSTR_BEQ: return "BEQ";
+                RV32I_INSTR_BNE: return "BNE";
+                RV32I_INSTR_BLT: return "BLT";
+                RV32I_INSTR_BGE: return "BGE";
+                RV32I_INSTR_BLTU: return "BLTU";
+                RV32I_INSTR_BGEU: return "BGEU";
+                RV32I_INSTR_JAL: return "JAL";
+                RV32I_INSTR_JALR: return "JALR";
+                RV32I_INSTR_LB: return "LB";
+                RV32I_INSTR_LH: return "LH";
+                RV32I_INSTR_LW: return "LW";
+                RV32I_INSTR_LBU: return "LBU";
+                RV32I_INSTR_LHU: return "LHU";
+                RV32I_INSTR_SB: return "SB";
+                RV32I_INSTR_SH: return "SH";
+                RV32I_INSTR_SW: return "SW";
+                RV32I_INSTR_CSRRW: return "CSRRW";
+                RV32I_INSTR_CSRRS: return "CSRRS";
+                RV32I_INSTR_CSRRC: return "CSRRC";
+                RV32I_INSTR_CSRRWI: return "CSRRWI";
+                RV32I_INSTR_CSRRSI: return "CSRRSI";
+                RV32I_INSTR_CSRRCI: return "CSRRCI";
+                RV32I_INSTR_MRET: return "MRET";
+                RV32I_INSTR_FENCE: return "FENCE";
+                RV32I_INSTR_FENCE_I: return "FENCE.I";
+                default: return "UNKNOWN";
+            endcase
+        endfunction
+
         function automatic string category_for(t_rv32i_instruction instruction_kind);
             case (instruction_kind)
                 RV32I_INSTR_BEQ, RV32I_INSTR_BNE, RV32I_INSTR_BLT,
@@ -498,6 +561,8 @@ package rv_cpu_tb_pkg;
                 RV32I_INSTR_LB, RV32I_INSTR_LH, RV32I_INSTR_LW,
                 RV32I_INSTR_LBU, RV32I_INSTR_LHU, RV32I_INSTR_SB,
                 RV32I_INSTR_SH, RV32I_INSTR_SW: return "load_store";
+                RV32I_INSTR_FENCE, RV32I_INSTR_FENCE_I: return "fence";
+                RV32I_INSTR_ILLEGAL: return "illegal";
                 default: return "arith";
             endcase
         endfunction
@@ -528,6 +593,9 @@ package rv_cpu_tb_pkg;
             bit csr_writable;
             bit csr_write;
             bit csr_trap;
+            bit synchronous_exception;
+            logic [31:0] exception_cause;
+            logic [31:0] exception_value;
             logic [1:0] store_size;
 
             expected = '{default: '0};
@@ -556,8 +624,12 @@ package rv_cpu_tb_pkg;
             csr_writable = 1'b0;
             csr_write = 1'b0;
             csr_trap = 1'b0;
+            synchronous_exception = 1'b0;
+            exception_cause = '0;
+            exception_value = '0;
             store_size = '0;
 
+            expected.instruction_kind = instruction_name(decoded_instruction);
             expected.category = category_for(decoded_instruction);
             expected.pc = model_pc;
             expected.instruction = instruction;
@@ -760,15 +832,57 @@ package rv_cpu_tb_pkg;
                     expected.category = "mret";
                     next_pc = csr_mepc;
                 end
+                RV32I_INSTR_FENCE, RV32I_INSTR_FENCE_I: begin
+                    expected.category = "fence";
+                end
                 default: supported = 1'b0;
             endcase
-            if (decoded_instruction == RV32I_INSTR_ILLEGAL || csr_trap) begin
+            if ((decoded_instruction inside {
+                    RV32I_INSTR_BEQ, RV32I_INSTR_BNE, RV32I_INSTR_BLT,
+                    RV32I_INSTR_BGE, RV32I_INSTR_BLTU, RV32I_INSTR_BGEU,
+                    RV32I_INSTR_JAL, RV32I_INSTR_JALR
+                }) && (next_pc[1:0] != 2'b00)) begin
+                synchronous_exception = 1'b1;
+                exception_cause = CSR_MCAUSE_INSTRUCTION_ADDR_MISALIGNED;
+                exception_value = next_pc;
+            end else if ((decoded_instruction inside {
+                    RV32I_INSTR_LH, RV32I_INSTR_LHU
+                }) && address[0]) begin
+                synchronous_exception = 1'b1;
+                exception_cause = CSR_MCAUSE_LOAD_ADDR_MISALIGNED;
+                exception_value = address;
+            end else if ((decoded_instruction == RV32I_INSTR_LW) &&
+                         (address[1:0] != 2'b00)) begin
+                synchronous_exception = 1'b1;
+                exception_cause = CSR_MCAUSE_LOAD_ADDR_MISALIGNED;
+                exception_value = address;
+            end else if ((decoded_instruction == RV32I_INSTR_SH) && address[0]) begin
+                synchronous_exception = 1'b1;
+                exception_cause = CSR_MCAUSE_STORE_ADDR_MISALIGNED;
+                exception_value = address;
+            end else if ((decoded_instruction == RV32I_INSTR_SW) &&
+                         (address[1:0] != 2'b00)) begin
+                synchronous_exception = 1'b1;
+                exception_cause = CSR_MCAUSE_STORE_ADDR_MISALIGNED;
+                exception_value = address;
+            end
+
+            if (decoded_instruction == RV32I_INSTR_ILLEGAL || csr_trap ||
+                synchronous_exception) begin
                 expected.category = "trap";
                 expected.trap = 1'b1;
-                expected.trap_cause = CSR_MCAUSE_ILLEGAL_INSTRUCTION;
+                expected.trap_cause = synchronous_exception
+                    ? exception_cause : CSR_MCAUSE_ILLEGAL_INSTRUCTION;
+                expected.mem_valid = 1'b0;
+                expected.mem_write = 1'b0;
+                expected.mem_addr = '0;
+                expected.mem_wdata = '0;
+                expected.mem_rdata = '0;
+                expected.mem_byte_en = '0;
+                store_pending = 1'b0;
                 csr_mepc = {model_pc[31:2], 2'b00};
-                csr_mcause = CSR_MCAUSE_ILLEGAL_INSTRUCTION;
-                csr_mtval = instruction;
+                csr_mcause = expected.trap_cause;
+                csr_mtval = synchronous_exception ? exception_value : instruction;
                 next_pc = csr_mtvec;
                 supported = 1'b1;
             end
@@ -776,7 +890,7 @@ package rv_cpu_tb_pkg;
             if (!supported)
                 return 1'b0;
 
-            if (decoded_instruction inside {
+            if (!expected.trap && decoded_instruction inside {
                 RV32I_INSTR_LUI, RV32I_INSTR_AUIPC,
                 RV32I_INSTR_ADDI, RV32I_INSTR_SLTI, RV32I_INSTR_SLTIU,
                 RV32I_INSTR_XORI, RV32I_INSTR_ORI, RV32I_INSTR_ANDI,
@@ -910,6 +1024,20 @@ package rv_cpu_tb_pkg;
             passed &= check_legal_decode(
                 {CSR_MSCRATCH, 5'd2, RV_FUNCT3_CSRRCI, 5'd1, OPCODE_SYSTEM},
                 RV32I_INSTR_CSRRCI, "csrrci");
+            passed &= check_legal_decode(
+                32'h0ff0_000f, RV32I_INSTR_FENCE, "fence");
+            passed &= check_legal_decode(
+                RV_INSN_FENCE_I, RV32I_INSTR_FENCE_I, "fence.i");
+            passed &= check_legal_decode(
+                32'h0ff0_008f, RV32I_INSTR_FENCE, "fence-rd-ignored");
+            passed &= check_legal_decode(
+                32'h0ff0_800f, RV32I_INSTR_FENCE, "fence-rs1-ignored");
+            passed &= check_legal_decode(
+                32'h1ff0_000f, RV32I_INSTR_FENCE, "fence-fm-reserved-as-fence");
+            passed &= check_legal_decode(
+                32'h0010_100f, RV32I_INSTR_FENCE_I, "fence.i-fields-ignored");
+            passed &= check_unsupported_encoding(
+                32'h0000_200f, "misc-mem-funct3-reserved");
             passed &= check_unsupported_encoding(
                 {RV32I_FUNCT7_M_EXTENSION, 5'd3, 5'd2, RV_FUNCT3_ADD_SUB,
                  5'd1, OPCODE_R_OP}, "m-extension");
@@ -1099,8 +1227,9 @@ package rv_cpu_tb_pkg;
                 supported = reference_model.predict_commit(retire_event, expected);
                 if (!supported) begin
                     error_count++;
-                    $display("FAIL category=model retire[%0d] unsupported instruction 0x%08x at pc 0x%08x",
-                             retire_event.commit_index, expected.instruction, expected.pc);
+                    $display("FAIL category=model retire[%0d] kind=%s unsupported instruction 0x%08x at pc 0x%08x next_debug_surface=retire-model-decode",
+                             retire_event.commit_index, expected.instruction_kind,
+                             expected.instruction, expected.pc);
                 end else begin
                     check_event(retire_event, expected);
                 end
@@ -1152,8 +1281,9 @@ package rv_cpu_tb_pkg;
             check_field(item.category, "csr_wdata", index,
                         retire_event.retire.csr_wdata, item.csr_wdata);
             if (error_count != errors_before) begin
-                $display("FAIL-CONTEXT commit=%0d expected_pc=0x%08x observed_pc=0x%08x expected_instruction=0x%08x observed_instruction=0x%08x expected_csr=0x%03x observed_csr=0x%03x expected_trap=%0b observed_trap=%0b expected_cause=0x%08x observed_cause=0x%08x",
-                         index, item.pc, retire_event.retire.pc,
+                $display("FAIL-CONTEXT commit=%0d kind=%s expected_pc=0x%08x observed_pc=0x%08x expected_instruction=0x%08x observed_instruction=0x%08x expected_csr=0x%03x observed_csr=0x%03x expected_trap=%0b observed_trap=%0b expected_cause=0x%08x observed_cause=0x%08x next_debug_surface=retire-trace",
+                         index, item.instruction_kind,
+                         item.pc, retire_event.retire.pc,
                          item.instruction, retire_event.retire.instruction,
                          item.csr_addr, retire_event.retire.csr_addr,
                          item.trap, retire_event.retire.trap,

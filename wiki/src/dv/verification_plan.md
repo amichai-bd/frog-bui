@@ -81,10 +81,13 @@ must demonstrate:
 | `mmio-ledr-sw-key`, `imem-data-load` | MMIO LEDR writes and switch/key reads use the board-register contract; instruction-memory data reads return the selected word. |
 | `load-use-stall`, `debug-hold-over-load` | The hazard is observed, completing-load forwarding wins, and held operands/writeback remain correct through stall or debug hold. |
 
-The category-tagged `-rv32i_smoke` flow covers arithmetic, branch, jump, and
-load/store classes. Its pass condition includes the expected committed-event
-count, a load-use observation, no unexpected drain event, and no timeout.
-Failures identify the instruction category without requiring a waveform.
+The legacy category-tagged `-rv32i_smoke` remains a fast compatibility smoke.
+The conformance claim is owned by eleven focused assembly programs and
+`wiki/src/dv/tests/rv32i-conformance-matrix.md`. Every descriptor declares its
+intent, tags/checks, timeout, signature, exact trap count, and regression level;
+shared architecture/linker/memory-map/testbench defaults live once in
+`suite.json`. Real execution builds the program, verifies its generated image,
+compares every retirement, and requires the declared signature.
 
 ### Retirement And Reference-Model Comparison
 
@@ -97,20 +100,20 @@ Each committed event steps the model exactly once. The scoreboard compares:
 - final signatures or public side effects owned by the test.
 
 The model independently decodes raw instruction bits into a DV-owned
-architectural instruction kind. It supports the implemented legal RV32I-based
-subset: LUI/AUIPC, register/immediate ALU operations, signed/unsigned branches,
-JAL/JALR, and byte/halfword/word loads and stores. It checks complete legal
-encodings, including R-type `funct7`, shift-immediate upper bits, and JALR
-`funct3`. Reserved encodings and the M extension are unsupported and must not
-change model PC, registers, memory, or commit count.
+architectural instruction kind and names that kind in diagnostics. It supports
+the matrix-claimed LUI/AUIPC, register/immediate ALU, signed/unsigned branch,
+JAL/JALR, byte/half/word load/store, FENCE/FENCE.I, CSR, trap, and `mret`
+behavior. Complete legal fields include R-type `funct7`, shift upper bits,
+JALR `funct3`, memory widths, FENCE/FENCE.I ignored fields, and reserved
+MISC-MEM `funct3` values. Unsupported words predict one cause-2 trap rather than a state mutation.
 
 The bounded CSR path covers all six CSR instruction encodings, supported,
 read-only, and unknown CSR legality, exact illegal-instruction trap state, and
-`mret`. A taken branch must flush a wrong-path illegal word. Executable recovery
-requires exactly three trap retire events in the current trap-runtime test.
-The focused CSR component test independently checks reset, masks, inhibit,
-rollover, trap exclusion from `minstret`, stall/debug-hold counter policy, and
-LFSR behavior.
+`mret`. The model also predicts causes 0/4/6, fault PC, bad target/address, and
+suppressed faulting effects. A taken branch must flush a wrong-path illegal
+word. Focused programs require exact trap counts of twenty-two reserved/illegal,
+six reserved-MISC-MEM, and eleven alignment events. The CSR component test retains
+counter, mask, inhibit, rollover, trap exclusion, and LFSR ownership.
 
 Mismatch diagnostics include commit index, PC, instruction, expected and
 observed register/memory/trap fields, and CSR context where relevant. A labeled
@@ -222,8 +225,10 @@ are separate evidence owned by the [DE10-Lite board contract](../fpga/de10_lite/
 Suite membership is owned by `cfg/ci/dv_regressions.json`, not embedded in
 tests. [Level 0](regression/level0.md) is the fast component/architectural gate.
 [Level 1](regression/level1.md) includes Level 0 and adds structured-DV compile,
-software-image contracts, and executable SoC software. Level 2 remains reserved
-for longer milestone confidence.
+software-image contracts, executable SoC software, and conformance stress.
+[Level 2](regression/level2.md) includes Level 1 and adds FENCE and precise
+misalignment policy. Issue #39 still owns the eventual scheduled/required
+gating decision.
 
 The builder expands included levels in manifest order, enforces per-test
 timeouts and required markers, and stops after the first failure. Overall
@@ -235,8 +240,8 @@ label, selector or software image, seed/config when applicable, exact command,
 reason, preserved artifacts, and configuration-owned next debug surface.
 
 Hosted CI validates manifests and dry-run plans; planned tests remain
-`planned`, never `passed`. Real Level 0 and Level 1 simulation requires the
-appropriate self-hosted simulator/toolchain environment. Read the generated
+`planned`, never `passed`. Real Level 0, Level 1, and configured Level 2 require
+the self-hosted simulator/toolchain environment. Read the generated
 summary and first-failure log before rerunning an individual label.
 
 ## Evidence And Closure Criteria
@@ -265,8 +270,9 @@ pass/fail.
 
 Known gaps include:
 
-- FENCE behavior, misaligned-access policy, interrupts, and broader exception or
-  privileged behavior outside the bounded CSR/trap subset;
+- interrupts and broader exception or privileged behavior outside the bounded
+  illegal/instruction-alignment/load-alignment/store-alignment CSR/trap subset;
+- formal/external compliance, exhaustive encoding/value sweeps, and unsupported ISA extensions;
 - broader randomized, constrained-random, functional-coverage, and code-coverage
   closure;
 - the UART/debug end-to-end cases listed in its component section;

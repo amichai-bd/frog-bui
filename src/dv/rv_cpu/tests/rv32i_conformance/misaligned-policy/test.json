@@ -1,0 +1,13 @@
+{
+  "schema": "frog.dv_rv32i_conformance_test.v1",
+  "id": "misaligned-policy",
+  "source": "src/dv/rv_cpu/tests/rv32i_conformance/misaligned-policy/program.S",
+  "category": "alignment-policy",
+  "tags": ["misaligned", "instruction", "load", "store", "precise-trap"],
+  "checks": ["lh-lw-cause4", "sh-sw-cause6", "branch-jal-jalr-cause0", "mepc-faulting-instruction", "mtval-bad-address-or-target", "no-register-or-memory-mutation"],
+  "regression_level": "level2",
+  "timeout_cycles": 14000,
+  "expected_signature": "0x1340000b",
+  "expected_traps": 11,
+  "oracle": "retire-reference-model-trap-log-and-dmem-signature"
+}

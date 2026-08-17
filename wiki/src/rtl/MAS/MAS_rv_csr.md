@@ -2,7 +2,7 @@
 
 This page defines the CSR module contract for machine CSR state, trap response, counter updates, and CSR read/write legality.
 
-`rv_csr` implements FROG's bounded machine-mode CSR, illegal-instruction trap,
+`rv_csr` implements FROG's bounded machine-mode CSR, synchronous exception,
 counter, and `mret` value path. Control still decides whether an instruction is
 valid, held, flushed, redirected, or retired.
 
@@ -13,8 +13,8 @@ Use this page before implementing or reviewing the related RTL module or subsyst
 `src/rtl/rv_cpu/rv_csr.sv` owns the CSR values and their next-state rules. It
 does not decode instructions or create a second control pipeline. In `_Q102H`
 it reads or updates CSR state, reports illegal access, captures synchronous
-illegal-instruction context, and supplies the direct `mtvec`/`mepc` target.
-`rv_ctrl` qualifies redirect/flush/retire, and committed `_Q104H` events update
+illegal/alignment context, and supplies the direct `mtvec`/`mepc` target.
+`rv_ctrl` qualifies redirect/flush/retire/cause, and committed `_Q104H` events update
 `minstret`.
 
 ## Interface And Timing
@@ -23,9 +23,9 @@ illegal-instruction context, and supplies the direct `mtvec`/`mepc` target.
 | --- | --- |
 | Clock/reset | `clk` and active-high synchronous `rst`. Reset loads `CSR_STATE_RESET_VALUE`. |
 | CSR request | `t_csr_req csr_req_Q102H` plus `csr_req_valid_Q102H`. The request is asserted once for an accepted, non-stalled, non-held CSR instruction. |
-| Trap request | `t_csr_trap_req csr_trap_req_Q102H` carries qualified illegal/mret flags plus the exact fault PC and instruction. |
+| Trap request | `t_csr_trap_req csr_trap_req_Q102H` carries qualified illegal/mret/exception flags plus exact fault PC, instruction, selected cause, and exception value. |
 | Retire input | `t_retire retire_Q104H` plus `retire_valid_Q104H`; only a valid non-trap event increments `minstret`. |
-| Response | `t_csr_resp csr_resp_Q102H` carries the pre-write value, computed write value, illegal flag, redirect flag, and aligned redirect PC. |
+| Response | `t_csr_resp csr_resp_Q102H` carries the pre-write value, computed write value, trap/cause, redirect flag, and aligned redirect PC. |
 
 The architectural state/next-state pair is `t_csr_state csr_state` and
 `t_csr_state next_csr_state`. The two 64-bit counters are assembled from the
@@ -51,8 +51,8 @@ For SET/CLEAR, `rs1=x0` or `zimm=0` is a read with no CSR write.
 | `mcountinhibit` | `0x320` | `0x00000000` | All six | `0x00000005`; CY bit 0 and IR bit 2 only | CY stops `mcycle`; IR stops `minstret`. | None for a legal access; reserved bits read zero. |
 | `mscratch` | `0x340` | `0x00000000` | All six | `0xffffffff` | Software scratch only. | None for a legal access. |
 | `mepc` | `0x341` | `0x00000000` | All six | Bits `[31:2]`; bits `[1:0]` read as zero | Trap capture writes the fault PC; `mret` redirects here. | None for a legal access. |
-| `mcause` | `0x342` | `0x00000000` | All six | `0xffffffff` | Illegal trap writes `2`. | None for a legal access. |
-| `mtval` | `0x343` | `0x00000000` | All six | `0xffffffff` | Illegal trap writes the exact 32-bit instruction. | None for a legal access. |
+| `mcause` | `0x342` | `0x00000000` | All six | `0xffffffff` | Trap writes cause 0 (instruction target), 2 (illegal), 4 (load address), or 6 (store address). | None for a legal access. |
+| `mtval` | `0x343` | `0x00000000` | All six | `0xffffffff` | Illegal writes the raw instruction; alignment traps write the bad target/effective address. | None for a legal access. |
 | `mcycle` | `0xb00` | `0x00000000` | All six | `0xffffffff` low half | Low half of the 64-bit cycle counter. | None for a legal access. |
 | `mcycleh` | `0xb80` | `0x00000000` | All six | `0xffffffff` high half | High half; increments on low-half rollover. | None for a legal access. |
 | `minstret` | `0xb02` | `0x00000000` | All six | `0xffffffff` low half | Low half of the 64-bit non-trap commit counter. | None for a legal access. |
@@ -79,8 +79,12 @@ cases use the same illegal-instruction trap result: `mepc=fault_pc` (aligned),
 | `CSRRC` / `CSRRCI` | Old value AND NOT source; zero source suppresses the write. |
 
 Illegal opcode, reserved encoding, unsupported SYSTEM instruction, unsupported
-CSR address, and write to a read-only CSR all enter the same synchronous trap.
-Trap capture has priority over an instruction-local CSR write. `mret` performs
+CSR address, and write to a read-only CSR enter cause 2. A taken branch/JAL/JALR
+with target bit 1 set enters cause 0; misaligned half/word loads enter cause 4;
+misaligned half/word stores enter cause 6. `mepc` receives the faulting
+instruction PC. `mtval` receives the raw illegal instruction or bad
+target/effective address. Trap capture has priority over an instruction-local
+CSR write and faulting register/memory effects are suppressed. `mret` performs
 no trap retire and redirects to aligned `mepc`.
 
 Control priority is: reset clears state/valids; acknowledged debug hold prevents
@@ -110,11 +114,13 @@ DV observes only raw instruction words, public requests/responses, and committed
 `t_retire`; it does not read private CSR state for architectural prediction.
 `tb_csr_smoke.sv` checks values, masks, WARL alignment, illegal access, traps,
 `mret`, reset, inhibit, rollover, no-retire stall/debug-hold behavior, and LFSR.
-The executable `illegal-trap-runtime` test drives all six encodings through the
-CPU and checks exactly three trap retire events with the independent model.
+The executable trap runtime checks all six CSR encodings and three illegal
+traps. The `illegal-reserved`, `fence-policy`, and `misaligned-policy` programs
+add exact cause/value/PC and trap-count evidence with the independent model.
 
 ## Known Deferrals
 
 Interrupts, vectored traps, privilege levels other than machine mode, PMP,
-delegation, virtual memory, debug CSRs, timer delivery, other exception causes,
-and broader privileged behavior are intentionally outside this bounded module.
+delegation, virtual memory, debug CSRs, timer delivery, instruction-access/data
+access faults, breakpoint/environment-call-specific causes, and broader
+privileged behavior are intentionally outside this bounded module.

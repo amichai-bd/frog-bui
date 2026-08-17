@@ -2,7 +2,7 @@
 
 FROG software images are small freestanding programs with explicit selectors,
 observable effects, signatures, and validation boundaries. The builder produces
-all four CPU/display memory images from one manifest for each selector.
+all four CPU/display memory images from one manifest for each image selector.
 
 ## Programs
 
@@ -14,6 +14,7 @@ all four CPU/display memory images from one manifest for each selector.
 | `console-demo` | Simulation-first demo | Host validation feeds deterministic Set-2 bytes through the callback API. The RISC-V build enables and polls PS2 MMIO through the same state-aware console translator, rejects a malformed entry, renders `FROG CONSOLE` with color `0xe0`, clears errors, and disables receive. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
 | `fpga-demo` | Board-visible UART/VGA demo image | Shows `WHAT IS 2 + 2?` on a black-on-white VGA screen, writes `0x46504741` (`FPGA`) to `frog_demo_signature`, sets LEDR to waiting value `1`, and polls the LEDR mirror. The UART/debug operator halts the CPU, writes up to four answer bytes at row 10/column 40 (`0x20001348`), writes LEDR answer-ready value `2`, and resumes. The CPU then displays `ANSWER RECEIVED - THANK YOU` and sets LEDR to done value `0x155`. |
 | `rv32i-smoke` | Directed assembly smoke | Covers arithmetic, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
+| `rv32i-conformance-*` | Focused DV assembly programs | Eleven descriptor-owned programs cover the claimed base integer instruction matrix, hazards, wrong-path suppression, reserved encodings, FENCE/FENCE.I policy, and precise alignment traps. Run them through `-rv32i_conformance -level level0|level1|level2|all`; generated selector manifests stay below ignored `workdir/build/rv32i_conformance/`. |
 | `illegal-trap-runtime` | Executable CSR/trap self-check | Executes CSRRW/CSRRS/CSRRC and all three immediate forms, zero-source/`rd=x0` cases, then three illegal encodings. Logs cause/PC/instruction, advances `mepc`, resumes through `mret`, writes signature `0x54524150`, and exposes LEDR `3` on success. |
 
 The three deterministic demos write `0xbad00000 | error_count` when a local
@@ -75,6 +76,13 @@ three trap retire events, and observes the signature plus LEDR. On split WSL /
 Windows hosts, a compiler-absent Windows run may consume only a WSL-built image
 whose selector, sources, public headers, linker script, canonical memory map,
 generated manifest, and artifact hashes verify.
+
+The conformance programs use the same verified image pipeline with
+`rv32i_zicsr_zifencei`/`ilp32`, the public linker/runtime contract, a shared trap
+handler, per-program signatures, and exact trap counts. Hosted CI validates all
+eleven descriptors and generated-image plans without writing artifacts. Real
+Windows simulation uses `-software_toolchain wsl` to cross-compile, then runs
+ModelSim/Questa natively; only that real run is execution evidence.
 
 `-software_image_sim` builds and executes `mmio-basic`, `illegal-trap-runtime`,
 `vga-pixel-smoke`, and `console-demo` through CPU/memory/MMIO RTL. The VGA test

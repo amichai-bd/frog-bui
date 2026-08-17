@@ -41,10 +41,13 @@ jobs:
       - name: Validate platform regression manifests
         run: |
           python3 -m unittest tools.build.test_frog_builder -v
+          python3 -m unittest tools.build.test_rv32i_conformance -v
           python3 tools/build/frog_builder.py -regression -level level0 -dry_run -json > workdir/reports/ci-input/regression-level0.json
           python3 tools/build/frog_builder.py -regression -level level1 -dry_run -json > workdir/reports/ci-input/regression-level1.json
+          python3 tools/build/frog_builder.py -regression -level level2 -dry_run -json > workdir/reports/ci-input/regression-level2.json
           cat workdir/reports/ci-input/regression-level0.json
           cat workdir/reports/ci-input/regression-level1.json
+          cat workdir/reports/ci-input/regression-level2.json
       - name: Install RISC-V software-image toolchain
         run: sudo apt-get update && sudo apt-get install -y gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
       - name: Validate software-image builder

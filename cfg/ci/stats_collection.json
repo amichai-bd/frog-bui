@@ -54,6 +54,19 @@
       "failure_triage": "Hosted CI validates selection only; inspect self-hosted level1 logs for real simulator failures."
     },
     {
+      "label": "cpu-level2-regression-contract",
+      "category": "regression",
+      "command": "python tools/build/frog_builder.py -regression -level level2 -dry_run -json",
+      "runner": "self-hosted",
+      "producer_runner": "hosted",
+      "required": true,
+      "mode": "dry-run-contract",
+      "input": "workdir/reports/ci-input/regression-level2.json",
+      "expected_outputs": ["workdir/reports/ci-input/regression-level2.json"],
+      "log_paths": ["workdir/reports/ci-input/regression-level2.json", "workdir/regression/level2/summary.json", "workdir/regression/level2/summary.md", "workdir/regression/level2/*.log"],
+      "failure_triage": "Hosted CI validates selection only; inspect self-hosted level2 logs for real simulator failures."
+    },
+    {
       "label": "c-smoke-software-image",
       "category": "test",
       "command": "python tools/build/frog_builder.py -software_image -selector c-smoke -json",

@@ -1,0 +1,52 @@
+{
+  "schema": "frog.dv_rv32i_conformance_suite.v1",
+  "description": "Focused repository-native RV32I conformance programs.",
+  "shared": {
+    "architecture": "rv32i_zicsr_zifencei",
+    "abi": "ilp32",
+    "entry": "_start",
+    "support_source": "src/dv/rv_cpu/tests/rv32i_conformance/conformance_support.S",
+    "linker_script": "src/sw/frog.ld",
+    "memory_map": "cfg/memory_map.yaml",
+    "testbench": "src/dv/rv_cpu/tests/rv32i_conformance/tb_rv32i_conformance.sv",
+    "top": "tb_rv32i_conformance",
+    "retire_model": "independent-rv32i-commit",
+    "memory_regions": {
+      "imem": {"section": ".text"},
+      "dmem": {"section": ".data"},
+      "vga_text": {"section": ".vga_text"},
+      "vga_font": {"section": ".vga_font"}
+    },
+    "artifact_suffixes": {
+      "elf": "elf",
+      "map": "map",
+      "size": "size",
+      "symbols": "symbols",
+      "disassembly": "disassembly",
+      "bin": "bin",
+      "hex": "hex",
+      "imem_bin": "imem.bin",
+      "dmem_bin": "dmem.bin",
+      "vga_text_bin": "vga_text.bin",
+      "vga_font_bin": "vga_font.bin",
+      "imem_mif": "imem.mif",
+      "dmem_mif": "dmem.mif",
+      "vga_text_mif": "vga_text.mif",
+      "vga_font_mif": "vga_font.mif",
+      "image_manifest": "image.json"
+    }
+  },
+  "tests": [
+    "reset-start/test.json",
+    "r-type/test.json",
+    "i-type/test.json",
+    "upper-immediates/test.json",
+    "branch-jump/test.json",
+    "load-store/test.json",
+    "hazards/test.json",
+    "wrong-path/test.json",
+    "illegal-reserved/test.json",
+    "fence-policy/test.json",
+    "misaligned-policy/test.json"
+  ]
+}

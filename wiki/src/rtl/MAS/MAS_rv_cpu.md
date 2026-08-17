@@ -84,9 +84,11 @@ plus CSR effect fields as defined in `t_retire`.
 
 ## Known Deferrals
 
-CSR/trap/`mret`, memory, stage ownership, and independent comparison are
-implemented. Remaining CPU deferrals are FENCE, misaligned exceptions,
-interrupts, privilege expansion, and broader compliance coverage.
+CSR/trap/`mret`, memory, FENCE/FENCE.I no-op policy, precise instruction/data
+misalignment traps, stage ownership, and independent comparison are
+implemented. The exact supported instruction/encoding boundary is the focused
+conformance matrix. Remaining CPU deferrals are interrupts, privilege
+expansion, unsupported ISA extensions, and formal/external compliance closure.
 
 ## Issue #12 Baseline Integration
 

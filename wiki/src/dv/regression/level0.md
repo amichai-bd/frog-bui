@@ -1,7 +1,7 @@
 # Level 0 Fast Regression
 
 Level 0 is the fast architectural/component gate for normal CPU/platform
-iteration. Its 960-second planning budget equals the sum of all seven configured
+iteration. Its 1680-second planning budget equals the sum of all eight configured
 per-test timeouts; no test or coverage was removed to meet the budget. The
 builder enforces each individual timeout.
 
@@ -11,7 +11,10 @@ python tools/build/frog_builder.py -regression -level level0
 
 The manifest selects `uart-debug-smoke`, `mmio-register-smoke`,
 `csr-trap-smoke`, `regfile-structure-smoke`, `ps2-keyboard-smoke`,
-`vga-display-smoke`, and `cpu-rv32i-smoke`. The CSR test checks legal operations, read-only/unknown
+`vga-display-smoke`, `cpu-rv32i-smoke`, and `cpu-rv32i-conformance-level0`.
+The conformance entry expands into six focused reset/start, R-type, I-type,
+upper-immediate, branch/jump, and naturally aligned load/store programs. The
+CSR test checks legal operations, read-only/unknown
 access traps, direct redirects, `mret`, reset, masks, inhibit, 64-bit counter
 rollover, trap exclusion from `minstret`, stall/debug-hold counter policy, and
 LFSR behavior. The CPU smoke uses the independent committed-instruction model

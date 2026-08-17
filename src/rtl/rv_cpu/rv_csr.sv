@@ -38,6 +38,9 @@ module rv_csr
     logic csr_access_illegal_Q102H;
     logic illegal_trap_Q102H;
     logic lfsr_feedback;
+    logic synchronous_trap_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] trap_cause_Q102H;
+    logic [rv_pkg::RV_XLEN-1:0] trap_value_Q102H;
 
     assign mcycle = {csr_state.mcycleh, csr_state.mcycle};
     assign minstret = {csr_state.minstreth, csr_state.minstret};
@@ -132,13 +135,24 @@ module rv_csr
          (csr_req_Q102H.write_en && !csr_addr_writable_Q102H));
     assign illegal_trap_Q102H = csr_trap_req_Q102H.illegal_instruction ||
                                  csr_access_illegal_Q102H;
+    assign synchronous_trap_Q102H = illegal_trap_Q102H ||
+                                    csr_trap_req_Q102H.exception;
+    assign trap_cause_Q102H = illegal_trap_Q102H
+        ? rv_pkg::CSR_MCAUSE_ILLEGAL_INSTRUCTION
+        : csr_trap_req_Q102H.exception_cause;
+    assign trap_value_Q102H = illegal_trap_Q102H
+        ? csr_trap_req_Q102H.instruction
+        : csr_trap_req_Q102H.exception_value;
+
 
     assign csr_resp_Q102H.rd_data = csr_rd_data_Q102H;
     assign csr_resp_Q102H.wr_data = csr_write_value_Q102H;
     assign csr_resp_Q102H.illegal = csr_access_illegal_Q102H;
-    assign csr_resp_Q102H.redirect = illegal_trap_Q102H ||
+    assign csr_resp_Q102H.trap = synchronous_trap_Q102H;
+    assign csr_resp_Q102H.trap_cause = synchronous_trap_Q102H ? trap_cause_Q102H : '0;
+    assign csr_resp_Q102H.redirect = synchronous_trap_Q102H ||
                                      csr_trap_req_Q102H.mret;
-    assign csr_resp_Q102H.redirect_pc = illegal_trap_Q102H
+    assign csr_resp_Q102H.redirect_pc = synchronous_trap_Q102H
         ? {csr_state.mtvec[rv_pkg::RV_ADDR_W-1:2], 2'b00}
         : {csr_state.mepc[rv_pkg::RV_ADDR_W-1:2], 2'b00};
 
@@ -197,12 +211,12 @@ module rv_csr
             endcase
         end
 
-        // A synchronous illegal-instruction trap has final priority over an
-        // instruction-local CSR effect and captures the exact fault context.
-        if (illegal_trap_Q102H) begin
+        // A synchronous trap has final priority over an instruction-local CSR
+        // effect and captures the exact fault context.
+        if (synchronous_trap_Q102H) begin
             next_csr_state.mepc = {csr_trap_req_Q102H.pc[31:2], 2'b00};
-            next_csr_state.mcause = rv_pkg::CSR_MCAUSE_ILLEGAL_INSTRUCTION;
-            next_csr_state.mtval = csr_trap_req_Q102H.instruction;
+            next_csr_state.mcause = trap_cause_Q102H;
+            next_csr_state.mtval = trap_value_Q102H;
         end
     end
 

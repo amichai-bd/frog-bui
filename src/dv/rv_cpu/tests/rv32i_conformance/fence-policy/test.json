@@ -1,0 +1,13 @@
+{
+  "schema": "frog.dv_rv32i_conformance_test.v1",
+  "id": "fence-policy",
+  "source": "src/dv/rv_cpu/tests/rv32i_conformance/fence-policy/program.S",
+  "category": "memory-order-policy",
+  "tags": ["fence", "fence.i", "no-op", "reserved-encoding"],
+  "checks": ["fence-empty-full-and-ignored-fields-no-op", "fence.i-ignored-fields-no-op", "reserved-misc-mem-funct3-trap"],
+  "regression_level": "level2",
+  "timeout_cycles": 7000,
+  "expected_signature": "0x1340000a",
+  "expected_traps": 6,
+  "oracle": "retire-reference-model-trap-log-and-dmem-signature"
+}

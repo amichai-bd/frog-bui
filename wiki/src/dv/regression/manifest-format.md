@@ -21,6 +21,11 @@ levels, and ordered tests. A test entry contains:
 
 `runtime_budget_seconds` is an overall planning expectation; it is not an
 aggregate runtime timeout. Only each test's `timeout_seconds` is enforced.
+Levels 0, 1, and 2 are cumulative: Level 1 includes Level 0, and Level 2
+includes Level 1. Their RV32I conformance entries invoke one builder action
+whose suite descriptor expands into the focused programs assigned to the
+requested conformance level; per-program selector manifests inherit only the
+shared harness/source/link defaults declared by that suite.
 
 `python tools/build/frog_builder.py -regression -level <level>` expands included
 levels first, executes tests in manifest order, and always stops at the first
