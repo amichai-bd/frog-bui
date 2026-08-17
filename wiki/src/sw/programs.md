@@ -51,6 +51,12 @@ BIN/HEX, IMEM/DMEM MIFs, VGA text/font MIFs, and one generated image manifest
 below `workdir/build/software_images/<selector>/`. Consumers must load IMEM,
 DMEM, VGA text, and VGA font from that same generated manifest.
 
+The FPGA reload consumer uses the same selector and generated manifest. A real
+`-mif_reload -selector <selector>` accepts only the matching successful current
+full compile, verifies the manifest/map/artifact hashes, replaces IMEM, DMEM,
+VGA text, and VGA font together, and assembles a fresh SOF. It does not alter a
+program's behavior or claim physical-board execution.
+
 UART remains the host debug/load transport; these programs do not implement a
 CPU UART terminal or change UART register semantics. `console-demo` keeps its
 callback source for host unit coverage and selects the nonblocking PS2 adapter

@@ -8,10 +8,10 @@ below `workdir/fpga/`.
 Use the focused contracts for:
 
 - [analysis and synthesis](synthesis.md);
-- [full compile](full-compile.md); and
+- [full compile](full-compile.md);
+- [MIF reload](mif-reload.md); and
 - [materialization, naming, reports, and retention](artifacts.md).
 
 Real flows require a licensed `runner:self-hosted`. Builder dry-runs are
 write-free portable contract checks and never count as executed Quartus
-evidence. MIF reload and safe programming remain separately owned by Issues
-#33 and #34.
+evidence. Safe programming remains separately owned by Issue #34.

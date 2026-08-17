@@ -50,10 +50,10 @@ Read before editing covered paths:
    with `wiki/src/fpga/de10_lite/{board,pins,clocks-and-reset}.md`. UART and PS/2
    GPIO allocation is a board contract, not an ad hoc local wiring choice.
 8. Run analysis/synthesis as `frog-build -ip frog_cpu -fpga synth -test
-   <selector>` and full compile as `frog-build -ip frog_cpu -fpga full -test
-   <selector>`. Direct automation uses `-quartus_synth` and
-   `-quartus_full_compile`; never bypass those actions with an ad hoc vendor
-   command.
+   <selector>`, full compile with `-fpga full`, and same-selector reload with
+   `-fpga reload`. Direct automation uses `-quartus_synth`,
+   `-quartus_full_compile`, and `-mif_reload`; never bypass those actions with
+   ad hoc vendor commands.
 9. Treat `workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/` as the generated
    flow root. Review `materialization.json`, `reports/<flow>.{json,md,log}`,
    vendor reports, and the full-compile SOF there; do not copy them into source.
@@ -63,11 +63,15 @@ Read before editing covered paths:
     and machine-checked timing evidence without an explicit timing failure or
     negative slack.
 11. A dry-run is write-free contract evidence only. Real synthesis/full compile
-    needs `quartus_map`/`quartus_sh` on `runner:self-hosted`; missing tools fail
-    actionably. MIF staging belongs to Issue #32, including the per-instance
-    binding needed by the base SOF. Post-fit memory-node discovery and reload
-    compatibility remain Issue #33 scope.
-12. On Windows, an Issue #32 synthesis/full-compile action may explicitly use
+    needs `quartus_map`/`quartus_sh`; reload needs `quartus_cdb` and
+    `quartus_asm`, all on `runner:self-hosted`. Reload accepts only a successful
+    current full compile for the same selector, authenticates its complete
+    project/database and required artifacts, rechecks the isolated copy, and
+    binds every staged MIF to the generated-image manifest. It requires exactly
+    ten unique affirmative processed-MIF records, removes stale assembler/SOF
+    outputs, and accepts only a zero-error assembler report plus a nontruncated
+    rebuilt SOF whose hash changes when the MIF payload changed.
+12. On Windows, synthesis, full compile, and MIF reload may explicitly use
     `-software_toolchain wsl` for the complete RISC-V GCC/binutils image build;
     Quartus remains native. Require the successful generated-image manifest and
     matching MIF hashes at the handoff. Never treat WSL failure, partial output,
@@ -88,6 +92,6 @@ together in the same PR or record the conflict as a blocker on the issue.
 ## Canonical Memory-Map Rule
 
 Validate board required memories, pixel clock, and generated-image provenance
-against `tools.build.memory_map`. Preserve Issue #32 staging/synthesis behavior.
-Future Issue #33 post-fit discovery/reload consumes the same model and manifest;
-it must not add reload addresses, another parser, or a second source of truth.
+against `tools.build.memory_map`. MIF reload consumes the same model, generated
+image manifest, and board bindings; it must not add reload addresses, another
+parser, or a second source of truth.

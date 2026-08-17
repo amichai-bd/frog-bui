@@ -35,18 +35,19 @@ level for each rung are defined in the runner responsibility matrix in
 `wiki/devops/gh-ci-and-runner.md`. Hosted GitHub runners never own these
 flows, and Pages or statistics publication must not depend on them.
 
-Implemented synthesis and full-compile commands are:
+Implemented synthesis, full-compile, and MIF-reload commands are:
 
 | Flow | Friendly command | Direct builder action | Required executable |
 | --- | --- | --- | --- |
 | Analysis/synthesis | `frog-build -ip frog_cpu -fpga synth -test <selector>` | `python tools/build/frog_builder.py -quartus_synth -selector <selector>` | `quartus_map` |
 | Full compile | `frog-build -ip frog_cpu -fpga full -test <selector>` | `python tools/build/frog_builder.py -quartus_full_compile -selector <selector>` | `quartus_sh` |
+| MIF reload | `frog-build -ip frog_cpu -fpga reload -test <selector>` | `python tools/build/frog_builder.py -mif_reload -selector <selector>` | `quartus_cdb`, `quartus_asm` |
 
 Add `-dry_run` to validate the checked-in project, software-image selector,
 generated layout, expected reports/SOF, and command without requiring Quartus or
 writing output. Real execution materializes below
 `workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/` and emits the normalized
-contract in `wiki/src/fpga/quartus/{synthesis,full-compile,artifacts}.md`.
+contract in `wiki/src/fpga/quartus/{synthesis,full-compile,mif-reload,artifacts}.md`.
 Hosted CI may validate the dry-run contract but cannot claim the licensed flow
 ran.
 
@@ -61,7 +62,7 @@ copy vendor manuals into the wiki.
 
 | Pattern | Requirement |
 | --- | --- |
-| Build before program | Program only SOF outputs produced by the matching declared FPGA target. |
+| Build before program | A future programming action may consume only the current successful same-selector full-compile or reload report and a SOF whose current SHA-256 matches that report. |
 | Pin assignments are source | Board pin and project constraints are checked-in inputs, not generated state. |
 | Generated state is disposable | Quartus databases, reports, output files, and local project caches are not source of truth. |
 | Software image is explicit | FPGA builds state which RISC-V software image is embedded or reloaded. |
@@ -89,6 +90,7 @@ copy vendor manuals into the wiki.
 | `wiki/src/fpga/quartus/synthesis.md` | Builder-owned analysis/synthesis command and evidence contract. |
 | `wiki/src/fpga/quartus/full-compile.md` | Builder-owned full-compile, timing-report, and SOF contract. |
 | `wiki/src/fpga/quartus/artifacts.md` | Generated materialization, report schema, naming, and retention contract. |
+| `wiki/src/fpga/quartus/mif-reload.md` | Same-selector fitted-database refresh, false-PASS gates, and fresh-SOF handoff contract. |
 | `src/fpga/rv_cpu/de10_lite/` | DE10-Lite board project sources. |
 | `tools/fpga/` | Builder-owned FPGA wrapper helpers. |
 
@@ -121,7 +123,8 @@ Before an Issue #133 change can claim FPGA closure, the implemented #32 builder-
 FPGA board manifests validate required initialized memories and the VGA pixel
 clock against `cfg/memory_map.yaml`. A generated software image is accepted only
 when its canonical schema/hash/region metadata matches the current model.
-Issue #32 synthesis/full-compile and MIF staging behavior remains unchanged.
-Future Issue #33 must import `tools.build.memory_map` and consume the generated
-manifest; post-fit discovery/reload may add flow evidence, not addresses or a
-second parser/source of truth.
+Issue #33 reload imports `tools.build.memory_map` indirectly through the same
+validated board/image contract and consumes the generated manifest. It proves
+same-selector full-compile compatibility, replaces all declared bound MIFs,
+and records database/SOF evidence without adding addresses, another parser, or
+a second source of truth.

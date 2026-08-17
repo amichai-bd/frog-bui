@@ -86,9 +86,8 @@ mode. The complete compatibility table is
 Normal mode executes the resolved direct action. `-dry_run` prints the exact
 `python tools/build/frog_builder.py ...` command without running it; `-json`
 provides structured resolution output. FPGA mappings resolve only to the
-builder-owned targets and never call vendor tools directly. Synthesis and full
-compile are implemented; reload and programming remain planned until Issues #33
-and #34.
+builder-owned targets and never call vendor tools directly. Synthesis, full
+compile, and MIF reload are implemented; programming remains planned for #34.
 
 The direct host-check command remains available for debugging:
 
@@ -99,7 +98,7 @@ python tools/ci_check/host_check.py -tag <tag>
 ## Build Graph Seed
 
 The issue #6 graph now includes implemented hosted, simulator, software-image,
-and builder-owned Quartus targets plus planned later families:
+and builder-owned Quartus/reload targets plus planned later families:
 
 | Target | Family | Status | Runner |
 | --- | --- | --- | --- |
@@ -120,7 +119,7 @@ and builder-owned Quartus targets plus planned later families:
 | `isa_coverage_report` | ISA/coverage report | planned | hosted later |
 | `quartus_synth` | Quartus synthesis | implemented project materialization, selected-image staging, `quartus_map`, and report checks | self-hosted |
 | `quartus_full_compile` | Quartus full compile | implemented project materialization, selected-image staging, complete flow, report checks, and SOF check | self-hosted |
-| `mif_reload` | MIF reload | planned | self-hosted later |
+| `mif_reload` | MIF reload | implemented same-selector compatibility check, fitted-database update, assembler, and fresh-SOF checks | self-hosted |
 | `safe_program` | safe programming | planned | self-hosted later |
 | `stats_collection` | stats collection | implemented JSON/Markdown CI report | hosted |
 | `wiki_generation` | wiki generation | implemented | hosted |
@@ -201,6 +200,8 @@ python tools/build/frog_builder.py -quartus_synth -selector c-smoke
 python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo
 python tools/build/frog_builder.py -quartus_synth -selector c-smoke -software_toolchain wsl
 python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -software_toolchain wsl
+python tools/build/frog_builder.py -mif_reload -selector fpga-demo
+python tools/build/frog_builder.py -mif_reload -selector fpga-demo -software_toolchain wsl
 ```
 
 Each action validates `src/fpga/rv_cpu/de10_lite/build.yaml`, checked-in
@@ -228,11 +229,25 @@ prebuilt fallback and no weakened PASS condition.
 return code, a missing output, or explicit timing-failure/negative-slack evidence
 fails the action. The normalized JSON records the machine timing decision.
 
+`mif_reload` requires that same selector's successful current full-compile
+project/report/materialization. It authenticates complete project/database and
+required-artifact fingerprints, independently rechecks timing/RAM reports, and
+rechecks the isolated base copy. Every staged MIF remains bound to the generated
+image manifest. It deletes copied assembler/SOF evidence and runs
+`quartus_cdb --update_mif` followed by `quartus_asm`. Exactly ten unique
+affirmative processed-MIF records, a zero-error assembler report, and a
+nontruncated fresh SOF are mandatory; warnings/path mentions, missing or extra
+bindings, interrupted commands, and unchanged SOF content after a changed
+payload fail. Issue #33 performs no board programming. The detailed
+same-selector, isolation, false-PASS, and future programming-handoff contract is
+`wiki/src/fpga/quartus/mif-reload.md`.
+
 Executed actions write `frog.quartus_flow.v1` JSON, Markdown, and the complete
 Quartus log below the flow's `reports/` directory, plus a
-`frog.quartus_materialization.v1` source/MIF hash record. Generated projects,
-MIFs, databases, reports, and SOFs remain ignored output. The detailed FPGA
-contract is in `wiki/src/fpga/quartus/`.
+`frog.quartus_materialization.v1` source/MIF hash record; reload instead writes
+`frog.mif_reload_materialization.v1` with base and replacement evidence.
+Generated projects, MIFs, databases, reports, and SOFs remain ignored output.
+The detailed FPGA contract is in `wiki/src/fpga/quartus/`.
 
 Before every real action, the builder invalidates the prior exact selector/flow
 output. An early configuration, tool-resolution, or software-build failure
@@ -243,8 +258,8 @@ without requiring Quartus or a compiler and without writing `workdir/`. Friendly
 `-dry_run` prints the resolved builder action and likewise performs no action.
 Direct `--help` is side-effect free; unknown flags and missing option values
 return usage exit code `2` without launching a licensed flow. Real flows require
-`runner:self-hosted`; a missing `quartus_map`/`quartus_sh` returns an actionable
-operational failure instead of a hosted pass.
+`runner:self-hosted`; a missing `quartus_map`, `quartus_sh`, `quartus_cdb`, or
+`quartus_asm` returns an actionable operational failure instead of a hosted pass.
 
 ## Host Dependency Check
 
@@ -368,7 +383,9 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -quartus_synth -selector c-smoke -software_toolchain wsl` | Builds the image with WSL GCC/binutils, verifies the handoff, runs native Windows Quartus synthesis, and requires the map report. |
 | `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo` | On a licensed self-hosted machine, runs the complete flow and requires all declared reports, accepted timing evidence, and `frog_cpu_de10_lite.sof`. |
 | `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -software_toolchain wsl` | Builds the image with WSL, runs native Windows full compile, and enforces return code, required reports, timing evidence, and SOF. |
-| `python -m unittest tools.build.test_quartus_flow -v` | Covers manifest/source validation, native/WSL backend forwarding, write-free dry-run, include/MIF materialization, strict direct CLI parsing, stale-output invalidation, commands, report/SOF/timing enforcement, and missing tools. |
+| `python tools/build/frog_builder.py -mif_reload -selector fpga-demo -dry_run -json` | Write-free reload plan names the same-selector base path, both vendor commands, materialization, assembler report, and SOF without claiming compatibility was checked. |
+| `python tools/build/frog_builder.py -mif_reload -selector fpga-demo -software_toolchain wsl` | On the split host, builds the selected image in WSL, verifies a same-selector native full compile, updates all fitted MIFs with native Quartus, and assembles a fresh SOF. |
+| `python -m unittest tools.build.test_quartus_flow -v` | Covers exact output/selector contracts, native/WSL forwarding, write-free dry-run, include/MIF materialization, authenticated base/copy provenance, exact ten-record processing, assembler false-PASS gates, interrupted commands, staged-image substitution, stale-output/SOF rejection, reports/timing, and missing tools. |
 | `python -m unittest tools.stats.test_ci_stats -v` | Pass/fail/planned counting, missing-required-input, output, and dry-run contracts pass. |
 | `python tools/build/frog_builder.py -stats_collection -dry_run` | Configured report contract validates without reading inputs or writing output. |
 | `python tools/build/frog_builder.py -stats_collection` | Writes JSON and Markdown statistics from the configured builder reports; missing required inputs fail actionably. |
@@ -390,6 +407,7 @@ trees, and wiki specs. Generated output stays out of source control:
 - Issue: 05 - Add host dependency and wrapper bootstrap checks.
 - Issue: 06 - Introduce Python builder project bootstrap.
 - Issue: 32 - Add builder-owned Quartus synthesis and full-compile targets.
+- Issue: 33 - Add MIF reload and FPGA software-image selector flow.
 - Issue: 134 - Add focused RV32I conformance descriptors, execution, and Level 2 selection.
 - Implementation: `tools/build/frog_builder.py`, `tools/ci_check/host_check.py`,
   `tools/build/rv32i_conformance.py`, `cfg/bin/frog-build`, `cfg/bin/frog-build.cmd`, `.github/workflows/ci.yml`.

@@ -85,6 +85,11 @@ Read before editing covered paths:
     through public pins. Do not change `fpga-demo` behavior as part of adopting
     this executable console harness.
 
+16. For FPGA MIF reload, keep the selector name and complete generated-image
+    manifest authoritative. The builder may replace IMEM, DMEM, VGA text, and
+    VGA font payloads only after their paths/hashes and canonical memory-map
+    metadata validate; do not create FPGA-specific program copies or addresses.
+
 ## Conflict Handling
 
 If this skill, `wiki/src/sw/BKM-sw.md`, and the issue disagree, update them

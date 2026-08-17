@@ -76,8 +76,8 @@ ip:
         - dv_compile
         - quartus_synth
         - quartus_full_compile
-      self_hosted_later:
         - mif_reload
+      self_hosted_later:
         - safe_program
 
 ci_selectors:
@@ -98,8 +98,8 @@ ci_selectors:
       - regression
       - quartus_synth
       - quartus_full_compile
+      - mif_reload
   self_hosted_later:
     runner_label: runner:self-hosted
     targets:
-      - mif_reload
       - safe_program

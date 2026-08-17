@@ -421,8 +421,8 @@ TARGETS = [
            "Materialize and run Quartus analysis/synthesis through the builder."),
     Target("quartus_full_compile", "fpga", "self-hosted", "implemented",
            "Materialize and run the complete Quartus compile flow."),
-    Target("mif_reload", "fpga", "self-hosted-later", "planned",
-           "Reload generated MIF content through builder-owned FPGA flow."),
+    Target("mif_reload", "fpga", "self-hosted", "implemented",
+           "Update a compatible full-compile database and assemble a refreshed SOF."),
     Target("safe_program", "fpga", "self-hosted-later", "planned",
            "Program a board only through checked builder safeguards."),
     Target("stats_collection", "stats", "hosted", "implemented",
@@ -478,6 +478,9 @@ CONFIG_REQUIREMENTS = {
         "tool: quartus_map",
         "quartus_full_compile:",
         "tool: quartus_sh",
+        "mif_reload:",
+        "tool: quartus_cdb",
+        "assembler: quartus_asm",
         "runner: self-hosted",
         "frog_cpu_de10_lite.map.rpt",
         "frog_cpu_de10_lite.fit.rpt",
@@ -1861,6 +1864,18 @@ def run_quartus_full_compile(
 ) -> dict:
     return quartus_flow.run(
         REPO_ROOT, selector, "quartus_full_compile", run_software_image,
+        dry_run=dry_run,
+        software_toolchain=software_toolchain,
+    )
+
+
+def run_mif_reload(
+    selector: str,
+    dry_run: bool = False,
+    software_toolchain: str = "native",
+) -> dict:
+    return quartus_flow.run_mif_reload(
+        REPO_ROOT, selector, run_software_image,
         dry_run=dry_run,
         software_toolchain=software_toolchain,
     )
@@ -5003,6 +5018,7 @@ def _usage() -> str:
         "                      (-prebuilt verifies an existing generated image)\n"
         "  -quartus_synth   materialize and run Quartus analysis/synthesis\n"
         "  -quartus_full_compile materialize and run the complete Quartus flow\n"
+        "  -mif_reload      update MIFs in a compatible fit and assemble a fresh SOF\n"
         "  -stats_collection collect builder JSON reports into CI statistics\n"
         "  -wiki_generation generate the static wiki site\n"
         "  -list_targets    list implemented and planned builder targets\n"
@@ -5298,6 +5314,22 @@ def main(argv: Optional[List[str]] = None) -> int:
         except SystemExit as exc:
             return int(exc.code)
         report = run_quartus_full_compile(
+            selector=args.selector,
+            dry_run=args.dry_run,
+            software_toolchain=args.software_toolchain,
+        )
+        if args.as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            _safe_print(_render_quartus_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-mif_reload", "--mif-reload"):
+        try:
+            args = _quartus_action_parser(action).parse_args(rest)
+        except SystemExit as exc:
+            return int(exc.code)
+        report = run_mif_reload(
             selector=args.selector,
             dry_run=args.dry_run,
             software_toolchain=args.software_toolchain,

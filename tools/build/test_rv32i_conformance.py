@@ -35,6 +35,17 @@ class Rv32iConformanceSuiteTest(unittest.TestCase):
             rv32i_conformance.validate_test_descriptor(
                 REPO_ROOT, "synthetic/test.json", test
             )
+
+    def test_descriptor_rejects_borrowed_program_source(self):
+        suite = rv32i_conformance.load_suite(REPO_ROOT)
+        test = dict(suite["tests"][0])
+        test.pop("descriptor")
+        test["source"] = suite["tests"][1]["source"]
+        with self.assertRaisesRegex(ValueError, "self-contained program"):
+            rv32i_conformance.validate_test_descriptor(
+                REPO_ROOT, "src/dv/rv_cpu/tests/rv32i_conformance/reset-start/test.json", test
+            )
+
     def test_shared_defaults_reject_incomplete_artifact_contract(self):
         suite = rv32i_conformance.load_suite(REPO_ROOT)
         shared = dict(suite["shared"])

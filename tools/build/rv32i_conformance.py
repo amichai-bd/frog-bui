@@ -172,6 +172,12 @@ def validate_test_descriptor(repo_root: Path, descriptor_path: str, test: dict) 
         raise ValueError(f"test {test['id']} category must be non-empty")
     if not isinstance(test["oracle"], str) or "retire-reference-model" not in test["oracle"]:
         raise ValueError(f"test {test['id']} must declare the retire reference model")
+    expected_source = (Path(descriptor_path).parent / "program.S").as_posix()
+    if test["source"] != expected_source:
+        raise ValueError(
+            f"test {test['id']} source must be its self-contained program: "
+            f"{expected_source}"
+        )
     _require_repo_file(repo_root, test["source"], f"test {test['id']} source")
     signature_value(test)
 
