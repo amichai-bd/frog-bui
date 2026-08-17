@@ -55,6 +55,9 @@ module rv_ctrl
     logic is_jal_Q101H;
     logic is_jalr_Q101H;
     logic is_jump_Q101H;
+    logic is_misc_mem_Q101H;
+    logic is_fence_Q101H;
+    logic is_fence_i_Q101H;
     logic is_system_Q101H;
     logic is_csr_Q101H;
     logic is_mret_Q101H;
@@ -71,6 +74,7 @@ module rv_ctrl
     logic jalr_funct3_supported_Q101H;
     logic csr_funct3_supported_Q101H;
     logic baseline_decode_legal_Q101H;
+    logic misc_mem_encoding_supported_Q101H;
 
     logic [3:0] dmem_byte_en_Q103H;
     logic       dmem_sign_ext_Q103H;
@@ -94,6 +98,8 @@ module rv_ctrl
     logic trap_Q102H;
     logic trap_Q103H;
     logic trap_Q104H;
+    logic [rv_pkg::RV_XLEN-1:0] trap_cause_Q103H;
+    logic [rv_pkg::RV_XLEN-1:0] trap_cause_Q104H;
     logic flush_Q101H;
     logic load_use_hazard_Q102H;
     logic stall_Q101H;
@@ -213,6 +219,13 @@ module rv_ctrl
     assign is_jal_Q101H    = opcode_Q101H == rv_pkg::OPCODE_JAL;
     assign is_jalr_Q101H   = opcode_Q101H == rv_pkg::OPCODE_JALR;
     assign is_jump_Q101H   = is_jal_Q101H || is_jalr_Q101H;
+    assign is_misc_mem_Q101H = opcode_Q101H == rv_pkg::OPCODE_MISC_MEM;
+    assign is_fence_Q101H =
+        is_misc_mem_Q101H && (funct3_Q101H == rv_pkg::RV_FUNCT3_FENCE);
+    assign is_fence_i_Q101H =
+        is_misc_mem_Q101H && (funct3_Q101H == rv_pkg::RV_FUNCT3_FENCE_I);
+    assign misc_mem_encoding_supported_Q101H =
+        is_fence_Q101H || is_fence_i_Q101H;
     assign is_system_Q101H = opcode_Q101H == rv_pkg::OPCODE_SYSTEM;
     assign csr_funct3_supported_Q101H =
         (funct3_Q101H == rv_pkg::RV_FUNCT3_CSRRW)  ||
@@ -228,7 +241,8 @@ module rv_ctrl
     assign is_alu_class_Q101H =
         is_r_type_Q101H || is_i_type_Q101H || is_lui_Q101H || is_auipc_Q101H;
     assign is_writeback_op_Q101H =
-        is_alu_class_Q101H || is_load_Q101H || is_jump_Q101H || is_csr_Q101H;
+        baseline_decode_legal_Q101H &&
+        (is_alu_class_Q101H || is_load_Q101H || is_jump_Q101H || is_csr_Q101H);
     assign is_pc_relative_op_Q101H =
         is_auipc_Q101H || is_branch_Q101H || is_jal_Q101H;
     assign uses_imm_operand_Q101H =
@@ -266,7 +280,8 @@ module rv_ctrl
         (is_load_Q101H && load_funct3_supported_Q101H) ||
         (is_store_Q101H && store_funct3_supported_Q101H) ||
         is_csr_Q101H ||
-        is_mret_Q101H;
+        is_mret_Q101H ||
+        misc_mem_encoding_supported_Q101H;
 
     //----------------------------------------------------------
     // Control record construction
@@ -295,12 +310,14 @@ module rv_ctrl
         is_jal_Q101H                                       ? rv_pkg::IMM_J_TYPE :
                                                              rv_pkg::IMM_ZERO;
 
-    assign dec_ctrl_Q101H.decode_class = is_alu_class_Q101H ? rv_pkg::CTRL_CLASS_ALU :
+    assign dec_ctrl_Q101H.decode_class = !baseline_decode_legal_Q101H ? rv_pkg::CTRL_CLASS_ILLEGAL :
+                                         is_alu_class_Q101H ? rv_pkg::CTRL_CLASS_ALU :
                                          is_branch_Q101H    ? rv_pkg::CTRL_CLASS_BRANCH :
                                          is_jump_Q101H      ? rv_pkg::CTRL_CLASS_JUMP :
                                          is_load_Q101H      ? rv_pkg::CTRL_CLASS_LOAD :
                                          is_store_Q101H     ? rv_pkg::CTRL_CLASS_STORE :
-                                         is_system_Q101H    ? rv_pkg::CTRL_CLASS_SYSTEM :
+                                         (is_system_Q101H || is_misc_mem_Q101H)
+                                                             ? rv_pkg::CTRL_CLASS_SYSTEM :
                                                               rv_pkg::CTRL_CLASS_ILLEGAL;
 
     // LUI uses zero+imm, AUIPC/branch/JAL use PC+imm, JALR/ALU use rs1
@@ -314,23 +331,30 @@ module rv_ctrl
                                    is_lui_Q101H    ? rv_pkg::ALU_PASS_B :
                                                      rv_pkg::ALU_ADD;
 
-    assign dec_ctrl_Q101H.branch_kind = is_branch_Q101H ? branch_kind_Q101H :
-                                        is_jump_Q101H   ? rv_pkg::BRANCH_ALWAYS :
+    assign dec_ctrl_Q101H.branch_kind = (baseline_decode_legal_Q101H && is_branch_Q101H)
+                                        ? branch_kind_Q101H :
+                                        (baseline_decode_legal_Q101H && is_jump_Q101H)
+                                        ? rv_pkg::BRANCH_ALWAYS :
                                                           rv_pkg::BRANCH_NONE;
 
     // The ALU computes rs1+imm as the access address for both directions
-    assign dec_ctrl_Q101H.mem_cmd   = is_load_Q101H  ? rv_pkg::MEM_CMD_READ :
-                                      is_store_Q101H ? rv_pkg::MEM_CMD_WRITE :
+    assign dec_ctrl_Q101H.mem_cmd   = (baseline_decode_legal_Q101H && is_load_Q101H)
+                                      ? rv_pkg::MEM_CMD_READ :
+                                      (baseline_decode_legal_Q101H && is_store_Q101H)
+                                      ? rv_pkg::MEM_CMD_WRITE :
                                                        rv_pkg::MEM_CMD_NONE;
-    assign dec_ctrl_Q101H.mem_width = (is_load_Q101H || is_store_Q101H) ? mem_width_Q101H :
+    assign dec_ctrl_Q101H.mem_width = (baseline_decode_legal_Q101H &&
+                                      (is_load_Q101H || is_store_Q101H)) ? mem_width_Q101H :
                                                                           rv_pkg::MEM_ACCESS_NONE;
 
-    assign dec_ctrl_Q101H.wb_sel = is_load_Q101H      ? rv_pkg::WB_SEL_MEM :
+    assign dec_ctrl_Q101H.wb_sel = !baseline_decode_legal_Q101H ? rv_pkg::WB_SEL_NONE :
+                                   is_load_Q101H      ? rv_pkg::WB_SEL_MEM :
                                    is_jump_Q101H      ? rv_pkg::WB_SEL_PC_PLUS4 :
                                    is_csr_Q101H       ? rv_pkg::WB_SEL_CSR :
                                    is_alu_class_Q101H ? rv_pkg::WB_SEL_ALU :
                                                         rv_pkg::WB_SEL_NONE;
-    assign dec_ctrl_Q101H.pc_sel = is_branch_Q101H ? rv_pkg::PC_SEL_BRANCH :
+    assign dec_ctrl_Q101H.pc_sel = !baseline_decode_legal_Q101H ? rv_pkg::PC_SEL_PLUS4 :
+                                   is_branch_Q101H ? rv_pkg::PC_SEL_BRANCH :
                                    is_jump_Q101H   ? rv_pkg::PC_SEL_JUMP :
                                    is_mret_Q101H   ? rv_pkg::PC_SEL_MRET :
                                                      rv_pkg::PC_SEL_PLUS4;
@@ -380,7 +404,7 @@ module rv_ctrl
     // Branch/jump taken detection - a stalled branch reads a pending load, so
     // its condition is not trustworthy until the replayed Q102H cycle
     assign branch_taken_Q102H =
-        ctrl_valid_Q102H && !load_use_hazard_Q102H &&
+        ctrl_valid_Q102H && !load_use_hazard_Q102H && !csr_resp_Q102H.redirect &&
         ((is_branch_Q102H && branch_cond_met_Q102H) || is_jump_Q102H);
 
     assign trap_redirect_Q102H = csr_resp_Q102H.redirect && ctrl_valid_Q102H &&
@@ -412,11 +436,13 @@ module rv_ctrl
     `DFF_RST_EN(ctrl_valid_Q103H, next_ctrl_valid_Q103H, clk, !pipe_hold, rst, 1'b0)
 
     `DFF_RST_EN(trap_Q103H, trap_Q102H, clk, !pipe_hold, rst, 1'b0)
+    `DFF_RST_EN(trap_cause_Q103H, csr_resp_Q102H.trap_cause, clk, !pipe_hold, rst, '0)
     // Q103H -> Q104H
     `DFF_RST_EN(dec_ctrl_Q104H, dec_ctrl_Q103H, clk, !pipe_hold, rst, '0)
     `DFF_RST_EN(ctrl_valid_Q104H, ctrl_valid_Q103H, clk, !pipe_hold, rst, 1'b0)
 
     `DFF_RST_EN(trap_Q104H, trap_Q103H, clk, !pipe_hold, rst, 1'b0)
+    `DFF_RST_EN(trap_cause_Q104H, trap_cause_Q103H, clk, !pipe_hold, rst, '0)
     //----------------------------------------------------------
     // Commit qualification
     //----------------------------------------------------------
@@ -463,6 +489,8 @@ module rv_ctrl
     assign exe_ctrl_Q102H.sel_alu_in2_Q102H         = dec_ctrl_Q102H.sel_alu_in2;
     assign exe_ctrl_Q102H.alu_op_Q102H              = dec_ctrl_Q102H.alu_op;
     assign exe_ctrl_Q102H.branch_kind_Q102H         = dec_ctrl_Q102H.branch_kind;
+    assign exe_ctrl_Q102H.mem_cmd_Q102H             = dec_ctrl_Q102H.mem_cmd;
+    assign exe_ctrl_Q102H.mem_width_Q102H           = dec_ctrl_Q102H.mem_width;
     // JAL and JALR share PC_SEL_JUMP; only JALR forms the target from rs1+imm
     assign exe_ctrl_Q102H.is_jalr_Q102H = dec_ctrl_Q102H.opcode == rv_pkg::OPCODE_JALR;
     assign exe_ctrl_Q102H.csr_en_Q102H              = dec_ctrl_Q102H.csr_en;
@@ -480,9 +508,11 @@ module rv_ctrl
     assign ma_ctrl_Q103H.ready_Q103H      = !pipe_hold;
     assign ma_ctrl_Q103H.sel_wb_Q103H     = dec_ctrl_Q103H.wb_sel;
     assign ma_ctrl_Q103H.dmem_rd_en_Q103H =
-        ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd == rv_pkg::MEM_CMD_READ);
+        ctrl_valid_Q103H && !trap_Q103H &&
+        (dec_ctrl_Q103H.mem_cmd == rv_pkg::MEM_CMD_READ);
     assign ma_ctrl_Q103H.dmem_wr_en_Q103H =
-        ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd == rv_pkg::MEM_CMD_WRITE);
+        ctrl_valid_Q103H && !trap_Q103H &&
+        (dec_ctrl_Q103H.mem_cmd == rv_pkg::MEM_CMD_WRITE);
 
     // Byte enables are width-relative; the memory side shifts them by the access
     // offset, so this stays a pure decode of `mem_width`
@@ -515,8 +545,7 @@ module rv_ctrl
     assign wb_ctrl_Q104H.reg_write_en_Q104H = retire_valid_Q104H &&
                                                !trap_Q104H && dec_ctrl_Q104H.reg_write_en;
     assign wb_ctrl_Q104H.trap_Q104H = trap_Q104H;
-    assign wb_ctrl_Q104H.trap_cause_Q104H = trap_Q104H
-        ? rv_pkg::CSR_MCAUSE_ILLEGAL_INSTRUCTION : '0;
+    assign wb_ctrl_Q104H.trap_cause_Q104H = trap_Q104H ? trap_cause_Q104H : '0;
     assign wb_ctrl_Q104H.retire_valid_Q104H = retire_valid_Q104H;
 
     //----------------------------------------------------------
@@ -547,6 +576,14 @@ module rv_ctrl
     `FROG_ASSERT_NEVER(rv_ctrl_no_dual_dmem_command, clk, rst,
                        ma_ctrl_Q103H.dmem_rd_en_Q103H &&
                        ma_ctrl_Q103H.dmem_wr_en_Q103H)
+    `FROG_ASSERT(rv_ctrl_trap_suppresses_dmem, clk, rst,
+                 trap_Q103H |->
+                    (!ma_ctrl_Q103H.dmem_rd_en_Q103H &&
+                     !ma_ctrl_Q103H.dmem_wr_en_Q103H))
+    `FROG_ASSERT(rv_ctrl_trap_suppresses_writeback, clk, rst,
+                 trap_Q104H |-> !wb_ctrl_Q104H.reg_write_en_Q104H)
+
+
 
     // Every issued access must name a width, so the memory side has byte lanes.
     `FROG_ASSERT(rv_ctrl_dmem_byte_en_legal, clk, rst,

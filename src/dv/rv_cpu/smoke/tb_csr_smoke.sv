@@ -159,7 +159,9 @@ module tb_csr_smoke;
 
         // A general illegal encoding captures exact PC/instruction and redirects.
         @(negedge clk);
-        csr_trap_req_Q102H = '{illegal_instruction: 1'b1, mret: 1'b0,
+        csr_trap_req_Q102H = '{illegal_instruction: 1'b1, exception: 1'b0,
+                               exception_cause: '0, exception_value: '0,
+                               mret: 1'b0,
                                pc: 32'h0000_008c,
                                instruction: 32'hffff_ffff};
         #1;

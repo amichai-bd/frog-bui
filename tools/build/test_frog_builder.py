@@ -26,6 +26,9 @@ class FriendlyBuilderCliTests(unittest.TestCase):
             "ps2-keyboard-smoke": ["-ps2_smoke"],
             "vga-display-smoke": ["-vga_smoke"],
             "cpu-rv32i-smoke": ["-rv32i_smoke"],
+            "cpu-rv32i-conformance": [
+                "-rv32i_conformance", "-level", "all",
+            ],
             "cpu-dv-compile": ["-dv_compile", "-simulator"],
             "c-smoke": ["-software_image_sim", "-selector", "c-smoke"],
             "mmio-basic": [
@@ -51,6 +54,10 @@ class FriendlyBuilderCliTests(unittest.TestCase):
                           "-label", "mmio-basic-soc-software"),
             ["-regression", "-level", "level1", "-label",
              "mmio-basic-soc-software"],
+        )
+        self.assertEqual(
+            self._resolve("-ip", "frog_cpu", "-regress", "level2"),
+            ["-regression", "-level", "level2"],
         )
         self.assertEqual(
             self._resolve("-ip", "frog_cpu", "-lint"),
@@ -93,6 +100,18 @@ class FriendlyBuilderCliTests(unittest.TestCase):
                 "-software_toolchain", "wsl",
             ],
         )
+    def test_friendly_regression_forwards_explicit_wsl_software_toolchain(self):
+        self.assertEqual(
+            self._resolve(
+                "-ip", "frog_cpu", "-regress", "level2",
+                "-software_toolchain", "wsl",
+            ),
+            [
+                "-regression", "-level", "level2",
+                "-software_toolchain", "wsl",
+            ],
+        )
+
 
     def test_dry_run_prints_command_without_executing_action(self):
         with mock.patch.object(frog_builder, "run_mmio_smoke") as action, \
@@ -152,7 +171,7 @@ class FriendlyBuilderCliTests(unittest.TestCase):
             (["-ip", "frog_cpu", "-stats", "-label", "x"],
              "-label requires -regress"),
             (["-ip", "frog_cpu", "-stats", "-software_toolchain", "wsl"],
-             "-software_toolchain requires -fpga"),
+             "-software_toolchain requires -fpga or -regress"),
         ]
         for arguments, marker in cases:
             with self.subTest(arguments=arguments), \
@@ -1144,6 +1163,24 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(report["result"], "planned")
         self.assertEqual(report["counts"]["planned"], len(selected))
         self.assertNotIn("summary_json", report)
+    def test_level2_wsl_dry_run_forwards_backend_to_software_children(self):
+        report = frog_builder.run_regression(
+            "level2", dry_run=True, toolchain_backend="wsl"
+        )
+
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["toolchain_backend"], "wsl")
+        software_children = [
+            item for item in report["tests"]
+            if item["builder_action"] in (
+                "-software_image_sim", "-rv32i_conformance"
+            )
+        ]
+        self.assertTrue(software_children)
+        for item in software_children:
+            self.assertIn("-software_toolchain", item["command"])
+            self.assertEqual(item["command"][-2:], ["-software_toolchain", "wsl"])
+
 
     def test_regression_budgets_cover_every_selected_timeout(self):
         manifest = frog_builder._load_regression_manifest()

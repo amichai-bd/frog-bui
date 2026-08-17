@@ -1,0 +1,13 @@
+{
+  "schema": "frog.dv_rv32i_conformance_test.v1",
+  "id": "load-store",
+  "source": "src/dv/rv_cpu/tests/rv32i_conformance/load-store/program.S",
+  "category": "memory",
+  "tags": ["load", "store", "byte-lane", "sign-extension"],
+  "checks": ["lb-lbu-all-signs", "lh-lhu-legal-lanes", "lw", "sb-four-lanes", "sh-two-lanes", "sw"],
+  "regression_level": "level0",
+  "timeout_cycles": 7000,
+  "expected_signature": "0x13400006",
+  "expected_traps": 0,
+  "oracle": "retire-reference-model-and-dmem-signature"
+}

@@ -52,6 +52,12 @@ DV tests should be multiple focused tests, not one monolithic run.
 | Negative tests | Illegal instructions, malformed packets, protocol errors, and timeout paths. |
 | Software-image tests | C/assembly programs used as stimulus through the CPU and memory image flow. |
 
+RV32I product claims require encoding-level traceability in
+`wiki/src/dv/tests/rv32i-conformance-matrix.md`. Each claimed instruction or
+policy must name readable executable source, legal and negative fields, oracle,
+retire fields, regression level, and residual risk. Decode presence or a
+successful compile is not architectural evidence.
+
 ## CPU Reference Model And Commit Scoreboard
 
 The RV32I CPU flow must use a reference model and scoreboard. The reference
@@ -95,15 +101,15 @@ Test selection follows a simple rule: `level0` is always fast and reviewable,
 `level1` broadens confidence for PR review, and `level2` is reserved for longer
 milestone or integration confidence. Reports should identify pass/fail/timeout
 status, the failing command, the test name, and enough trace context to debug
-without rerunning blind. Executed level0/level1 reports also identify the
+without rerunning blind. Executed level0/level1/level2 reports also identify the
 selector or software image, seed/config when applicable, per-test log,
 preserved artifacts, and a likely next debug surface. The stable JSON/Markdown
 contract lives in `wiki/src/dv/regression/report-format.md`.
 
 CPU selection is checked in at `cfg/ci/dv_regressions.json`. Run it through
-`python tools/build/frog_builder.py -regression -level level0|level1`; do not
-encode suite membership in testbench sources. Level1 includes level0, and
-complete per-test logs belong below the manifest-owned output root or in
+`python tools/build/frog_builder.py -regression -level level0|level1|level2`;
+do not encode suite membership in testbench sources. Higher levels include the
+lower levels, and complete per-test logs belong below the manifest-owned root or in
 retained CI artifacts. Overall budgets and runner names are policy metadata;
 the builder enforces per-test timeouts, required markers, and fixed fail-fast
 execution. Detailed contracts live in `wiki/src/dv/regression/`.

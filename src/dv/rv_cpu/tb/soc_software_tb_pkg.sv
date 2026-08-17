@@ -40,9 +40,9 @@ package soc_software_tb_pkg;
                 supported = reference_model.predict_commit(retire_event, expected);
                 if (!supported) begin
                     error_count++;
-                    $display("FAIL selector=%s image_sha256=%s time=%0t oracle=retire-model retire_index=%0d unsupported_instruction=0x%08x expected_pc=0x%08x observed_instruction=0x%08x observed_pc=0x%08x",
+                    $display("FAIL selector=%s image_sha256=%s time=%0t oracle=retire-model retire_index=%0d kind=%s unsupported_instruction=0x%08x expected_pc=0x%08x observed_instruction=0x%08x observed_pc=0x%08x next_debug_surface=retire-model-decode",
                              selector, image_sha256, $time,
-                             retire_event.commit_index, expected.instruction,
+                             retire_event.commit_index, expected.instruction_kind, expected.instruction,
                              expected.pc, retire_event.retire.instruction, retire_event.retire.pc);
                 end else begin
                     errors_before = error_count;
@@ -55,8 +55,13 @@ package soc_software_tb_pkg;
                                  retire_event.retire.instruction, error_count - errors_before);
                 end
                 checked_count++;
-                if (retire_event.retire.trap)
+                if (retire_event.retire.trap) begin
                     trap_count++;
+                    $display("TRAP selector=%s retire_index=%0d trap_index=%0d pc=0x%08x instruction=0x%08x cause=0x%08x",
+                             selector, retire_event.commit_index, trap_count,
+                             retire_event.retire.pc, retire_event.retire.instruction,
+                             retire_event.retire.trap_cause);
+                end
 
                 if (retire_event.retire.mem_valid &&
                     retire_event.retire.mem_write &&

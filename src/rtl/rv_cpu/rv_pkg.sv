@@ -144,7 +144,13 @@ package rv_pkg;
     parameter logic [31:0] CSR_MTVEC_RESET = 32'h0000_0000;
     parameter logic [31:0] CSR_MSCRATCH_RESET = 32'h0000_0000;
     parameter logic [31:0] CSR_MSCRATCH_WR_MASK = 32'hffff_ffff;
-    parameter logic [31:0] CSR_MCAUSE_ILLEGAL_INSTRUCTION = 32'h0000_0002;
+    parameter logic [31:0] CSR_MCAUSE_INSTRUCTION_ADDR_MISALIGNED = 32'h0000_0000;
+    parameter logic [31:0] CSR_MCAUSE_ILLEGAL_INSTRUCTION          = 32'h0000_0002;
+    parameter logic [31:0] CSR_MCAUSE_LOAD_ADDR_MISALIGNED        = 32'h0000_0004;
+    parameter logic [31:0] CSR_MCAUSE_STORE_ADDR_MISALIGNED       = 32'h0000_0006;
+    parameter logic [2:0]  RV_FUNCT3_FENCE   = 3'b000;
+    parameter logic [2:0]  RV_FUNCT3_FENCE_I = 3'b001;
+    parameter logic [31:0] RV_INSN_FENCE_I   = 32'h0000_100f;
 
     // SYSTEM/CSR instruction encodings used by the bounded machine-mode path.
     parameter logic [2:0] RV_FUNCT3_SYSTEM_PRIV = 3'b000;
@@ -402,6 +408,8 @@ package rv_pkg;
         t_alu_sel                sel_alu_in2_Q102H;
         t_alu_op                 alu_op_Q102H;
         t_branch_kind            branch_kind_Q102H;
+        t_mem_cmd                mem_cmd_Q102H;
+        t_mem_access_width       mem_width_Q102H;
         logic                    is_jalr_Q102H;
         logic                    csr_en_Q102H;
         t_csr_op                 csr_op_Q102H;
@@ -615,6 +623,9 @@ package rv_pkg;
 
     typedef struct packed {
         logic                    illegal_instruction;
+        logic                    exception;
+        logic [RV_XLEN-1:0]      exception_cause;
+        logic [RV_XLEN-1:0]      exception_value;
         logic                    mret;
         logic [RV_ADDR_W-1:0]    pc;
         logic [RV_INSN_W-1:0]    instruction;
@@ -624,6 +635,8 @@ package rv_pkg;
         logic [RV_XLEN-1:0]      rd_data;
         logic [RV_XLEN-1:0]      wr_data;
         logic                    illegal;
+        logic                    trap;
+        logic [RV_XLEN-1:0]      trap_cause;
         logic                    redirect;
         logic [RV_ADDR_W-1:0]    redirect_pc;
     } t_csr_resp;

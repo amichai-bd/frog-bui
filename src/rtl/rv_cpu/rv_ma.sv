@@ -76,7 +76,8 @@ module rv_ma
     // Address alignment
     //----------------------------------------------------------
 
-    // Misaligned accesses trap in #15; today the check only reports them
+    // Q102H detects and traps misalignment before this request stage; retain
+    // the local alignment check as a structural assertion on issued accesses.
     assign dmem_addr_offset_Q103H = core2dmem_req_Q103H.address[1:0];
 
     assign dmem_addr_aligned_Q103H =

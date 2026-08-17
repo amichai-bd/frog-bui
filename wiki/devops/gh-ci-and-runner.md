@@ -56,14 +56,14 @@ Gating levels:
 | --- | --- | --- | --- | --- |
 | Host check | Tools | `runner:hosted` | required-pr | `python tools/build/frog_builder.py -bootstrap -tag ci`; standard-library only. |
 | Config QA | Tools | `runner:hosted` | required-pr | Validates checked-in `cfg/` inputs; no vendor tools. |
-| Software image | SW | `runner:hosted` | required-code | Installs the open bare-metal RISC-V GCC/binutils packages, runs focused builder/host behavior tests, and builds `c-smoke` plus the registered Issue #26 demos; generated images are not uploaded or committed. |
+| Software image | SW | `runner:hosted` | required-code | Installs the open bare-metal RISC-V GCC/binutils packages, runs focused builder/host and conformance-descriptor tests, and builds `c-smoke` plus the registered Issue #26 demos; generated images are not uploaded or committed. |
 | Wiki generation and validation | Docs/spec | `runner:hosted` | required-pr | Installs the pinned lightweight Markdown dependency, runs generator unit tests, validates links/assets/navigation, and builds the Pages artifact. |
 | RTL compile | RTL | `runner:self-hosted` | required-code, hardware-licensed-only | Package/module compile or lint via licensed simulator; scheduled/manual until a runner is registered. |
 | DV compile | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Testbench elaboration via licensed simulator. |
 | Smoke test | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Fast functional gate for RTL/DV/SW PRs. |
 | Level0 regression | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Per-PR regression once the simulator runner exists. |
 | Level1 regression | DV | `runner:self-hosted` | scheduled, hardware-licensed-only | Broader nightly/pre-merge regression. |
-| Level2 regression | DV | `runner:self-hosted` | scheduled, hardware-licensed-only | Full regression; scheduled or manual. |
+| Level2 regression | DV | `runner:self-hosted` | scheduled, hardware-licensed-only | Cumulative RV32I fence/alignment policy regression; Issue #39 owns future required gating. |
 | CI statistics | Tools | `runner:hosted` | required-pr | Normalizes available builder reports; hosted regression inputs remain dry-run contracts. |
 | Quartus synthesis | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-quartus_synth -selector <image>` materializes the project, runs `quartus_map`, and retains the map report plus normalized evidence. |
 | Full FPGA compile | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-quartus_full_compile -selector <image>` runs the complete flow and retains map/fit/timing/flow reports plus the SOF. |
@@ -96,9 +96,10 @@ Rules that follow from this matrix:
   Quartus/report/timing failures remain hard failures.
 
 Hosted CI validates the RTL structural checker and `cfg/ci/dv_regressions.json` through bootstrap config QA
-and dry-runs both expanded levels on every PR.
+and dry-runs all three expanded levels on every PR.
 Level0 includes the builder-owned PS2 component smoke alongside UART, MMIO,
-VGA, and CPU simulation. Hosted jobs validate its exact command/markers as a
+VGA, CPU simulation, and six focused base RV32I conformance programs. Hosted
+jobs validate its exact command/markers as a
 planned contract; only a self-hosted/local ModelSim or Questa run may report it
 as executed pass/fail evidence.
 Level1 includes executable `mmio-basic-soc-software`,
@@ -108,9 +109,12 @@ bare-metal RISC-V compiler and ModelSim/Questa. Hash-verifying `-prebuilt` is
 available for a split WSL-build/Windows-simulation host; it is never a hosted
 PASS substitute and validates current selector/source/header/linker/map inputs
 and every artifact first.
+Level1 additionally executes three hazards, wrong-path, and illegal/reserved
+conformance programs. Level2 adds the FENCE/FENCE.I and precise
+instruction/load/store alignment policy programs.
 The manifest maps the level0 suite to the `required-code` self-hosted rung and
-level1 to nightly, pre-merge-on-request, or manual self-hosted execution. CI and
-agents invoke both through
+level1/level2 to nightly, pre-merge-on-request, or manual self-hosted execution.
+CI and agents invoke all three through
 `python tools/build/frog_builder.py -regression -level <level>` and may retain
 `workdir/regression/<level>/*.log` as failure or review artifacts. Manifest runner
 values are CI-scheduling metadata: the local builder reports them but does not
@@ -120,7 +124,7 @@ manifest dry-runs.
 
 Executed regressions also produce stable `summary.json` and `summary.md` files
 under `workdir/regression/<level>/`. The hosted workflow always uploads its
-level0/level1 dry-run contract JSON in
+level0/level1/level2 dry-run contract JSON in
 `regression-diagnostics-<run-id>` for 14 days; the upload also includes
 generated summaries and per-test logs when present in the job workspace. A
 future self-hosted regression job must preserve this artifact contract. The
@@ -156,6 +160,7 @@ help review a failure or result.
 | `rtl-structure` | `python tools/build/frog_builder.py -rtl_compile -dry_run -json` plus checker fixtures | hosted / required | `workdir/reports/ci-input/rtl-structure.json` |
 | `cpu-level0-regression-contract` | `python tools/build/frog_builder.py -regression -level level0 -dry_run -json` | self-hosted simulation, produced as hosted dry-run / required contract | input JSON; real logs at `workdir/regression/level0/*.log` |
 | `cpu-level1-regression-contract` | `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | self-hosted simulation, produced as hosted dry-run / required contract | input JSON; real logs at `workdir/regression/level1/*.log` |
+| `cpu-level2-regression-contract` | `python tools/build/frog_builder.py -regression -level level2 -dry_run -json` | self-hosted simulation, produced as hosted dry-run / required contract | input JSON; real logs at `workdir/regression/level2/*.log` |
 | `c-smoke-software-image` | `python tools/build/frog_builder.py -software_image -selector c-smoke -json` | hosted / required | input JSON and `workdir/build/software_images/c-smoke/` |
 | `wiki-generation` | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site -json` | hosted / required | input JSON and generated wiki tree |
 
@@ -190,7 +195,7 @@ assign different runner or log contracts.
   Markdown summaries with compile/test/regression counts, runner ownership,
   report/log paths, and failure-triage notes. Missing required inputs are
   reported as failures rather than silently omitted.
-- Level0/Level1 entries produced on hosted CI use `dry-run-contract` mode and
+- Level0/Level1/Level2 entries produced on hosted CI use `dry-run-contract` mode and
   retain nested test status `planned`. Only a self-hosted/local report from a
   real simulator run may describe those tests as executed passes or failures.
 - Hosted checks must fail with deterministic command output and actionable
@@ -217,6 +222,8 @@ assign different runner or log contracts.
 | `python tools/build/frog_builder.py -bootstrap -tag ci` | Hosted-safe bootstrap succeeds with required-now tools. |
 | `python tools/build/frog_builder.py -bootstrap -tag ci -json` | JSON includes target, steps, host, and ok fields. |
 | `python -m unittest tools.wiki_creator.test_wiki_creator -v` | Generator discovery, navigation, rendering, asset, and failure-mode contracts pass. |
+| `python -m unittest tools.build.test_rv32i_conformance -v` | All eleven focused descriptors, level membership, inherited defaults, and builder dry-run expansion pass on hosted Python. |
+| `python tools/build/frog_builder.py -regression -level level2 -dry_run -json` | Hosted-safe cumulative Level 2 selection is valid and every nested test remains `planned`. |
 | `python tools/build/frog_builder.py -quartus_synth -selector c-smoke -dry_run -json` | Hosted-safe contract result is `planned`; no project or artifact is written. |
 | `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -dry_run -json` | Hosted-safe full-flow plan names every required report and SOF without running Quartus. |
 | `python tools/build/frog_builder.py -wiki_generation -dry_run -json` | Approved inputs, internal links/assets, navigation, rendering, and output IDs validate without writing output. |

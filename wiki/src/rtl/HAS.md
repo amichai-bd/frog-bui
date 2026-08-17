@@ -113,24 +113,29 @@ flushed speculative work cannot publish a retire event.
 
 ## RV32I-Based Behavior, CSR, And Traps
 
-The implemented baseline includes representative RV32I arithmetic, branch,
-jump, load, and store behavior, including wrong-path flush, writeback
-forwarding/bypass, and load-use replay. Directed smoke coverage includes LUI,
-AUIPC, common integer ALU operations, BEQ/BNE/BLT/BGE, JAL/JALR, SW, LW, LB,
-and LBU. This is an implemented RV32I-based capability, not a claim of complete
-ISA conformance; exhaustive compliance remains separate validation work.
+The implemented baseline includes every claimed RV32I integer compute,
+control-flow, and naturally aligned load/store instruction listed in
+`wiki/src/dv/tests/rv32i-conformance-matrix.md`. Eleven readable focused
+programs provide encoding-level evidence for immediate boundaries,
+branches/jumps, all load/store widths and lanes, hazards, wrong-path
+suppression, reserved encodings, FENCE policy, and alignment traps. The claim
+is bounded by that matrix and its residual risks; it is not formal or external
+compliance-suite closure.
 
 `rv_csr` owns a bounded machine-mode CSR set, 64-bit cycle/retirement counters,
-illegal CSR/SYSTEM detection, synchronous illegal-instruction trap capture,
-direct `mtvec` redirect values, and `mret` return values. All six Zicsr
-encodings are supported within the documented CSR table. `rv_ctrl` still owns
-whether the request is accepted, redirected, flushed, held, or retired, and
-`rv_wb` publishes the committed CSR/trap effect.
+illegal CSR/SYSTEM detection, synchronous illegal and alignment trap capture,
+direct `mtvec` redirect values, and `mret` return values. Misaligned instruction
+targets, loads, and stores use causes 0, 4, and 6 with fault PC in `mepc` and
+bad target/address in `mtval`; the faulting instruction has no register or
+memory effect. FENCE/FENCE.I `funct3` classes accept and ignore their
+forward-compatible reserved operand fields, then retire once with no
+instruction-specific effect beyond sequential PC and normal counter progression.
+`rv_ctrl` owns qualification/redirect/flush and `rv_wb` publishes the
+committed trap effect.
 
-FENCE behavior, misaligned exceptions, interrupts, privilege expansion,
-vectored traps, PMP, virtual memory, debug CSRs, additional exception causes,
-and broader privileged behavior are not part of the current RTL contract. The
-complete supported CSR table and WARL/read-only behavior are in
+Interrupts, privilege expansion, vectored traps, PMP, virtual memory, debug
+CSRs, and broader privileged behavior are not part of the current RTL
+contract. The complete supported CSR table and WARL/read-only behavior are in
 `wiki/src/rtl/MAS/MAS_rv_csr.md`.
 
 ## Committed Retire Interface

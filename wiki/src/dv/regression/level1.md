@@ -2,7 +2,7 @@
 
 Level 1 is the broader platform review-confidence suite. It includes Level 0 and
 adds structured-DV compile, software-image contracts, and executable SoC
-software. Its 2220-second planning budget equals the sum of all thirteen
+software. Its 3300-second planning budget equals the sum of all fifteen
 expanded per-test timeouts; individual timeouts remain the enforced limits.
 
 ```text
@@ -18,14 +18,16 @@ python tools/build/frog_builder.py -regression -level level1
 | `ps2-keyboard-smoke` | Inherited PS2 receiver/FIFO/MMIO simulation. |
 | `vga-display-smoke` | Inherited VGA storage/pixel/timing simulation. |
 | `cpu-rv32i-smoke` | Inherited architectural CPU simulation, including flushed-illegal suppression. |
+| `cpu-rv32i-conformance-level0` | Inherited six-program base RV32I conformance set. |
 | `cpu-dv-compile` | Compile the structured CPU/SoC testbench. |
+| `cpu-rv32i-conformance-level1` | Execute hazards, wrong-path suppression, and illegal/reserved legality programs. |
 | `cpu-software-image-contract` | Validate the `c-smoke` image/DV contract. |
 | `mmio-basic-soc-software` | Execute MMIO software through CPU/memory/MMIO RTL. |
 | `illegal-trap-runtime-soc-software` | Build and execute all six CSR encodings plus three illegal traps, independent retire checking, signature, and LEDR result. |
 | `vga-pixel-soc-software` | Build and execute the VGA demo with image, retire, memory, pixel, blanking, sync, and CDC-status oracles. |
 | `console-demo-soc-software` | Build and execute the console demo with serialized PS2, malformed-entry recovery, retire, signature, text/color, and final-state oracles. |
 
-A clean expanded Level 1 run selects thirteen entries: twelve execute and pass,
+A clean expanded Level 1 run selects fifteen entries: fourteen execute and pass,
 while `cpu-software-image-contract` reports `validated` because it checks a
 contract without CPU/SoC execution. It is not included in the executed or
 passed totals.

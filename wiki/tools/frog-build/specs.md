@@ -11,11 +11,17 @@ your shell; the arguments after the entrypoint are the same on every platform.
 # CPU architectural smoke test
 cfg\bin\frog-build.cmd -ip frog_cpu -test cpu-rv32i-smoke
 
+# Complete focused RV32I conformance suite
+cfg\bin\frog-build.cmd -ip frog_cpu -test cpu-rv32i-conformance
+
 # Fast component/architecture regression
 cfg\bin\frog-build.cmd -ip frog_cpu -regress level0
 
 # Broader platform integration regression
 cfg\bin\frog-build.cmd -ip frog_cpu -regress level1
+
+# Cumulative conformance-policy regression
+cfg\bin\frog-build.cmd -ip frog_cpu -regress level2
 
 # Compile/lint the RTL
 cfg\bin\frog-build.cmd -ip frog_cpu -lint rtl
@@ -33,11 +39,17 @@ cfg\bin\frog-build.cmd -ip frog_cpu -stats
 # CPU architectural smoke test
 cfg/bin/frog-build -ip frog_cpu -test cpu-rv32i-smoke
 
+# Complete focused RV32I conformance suite
+cfg/bin/frog-build -ip frog_cpu -test cpu-rv32i-conformance
+
 # Fast component/architecture regression
 cfg/bin/frog-build -ip frog_cpu -regress level0
 
 # Broader platform integration regression
 cfg/bin/frog-build -ip frog_cpu -regress level1
+
+# Cumulative conformance-policy regression
+cfg/bin/frog-build -ip frog_cpu -regress level2
 
 # Compile/lint the RTL
 cfg/bin/frog-build -ip frog_cpu -lint rtl
@@ -71,7 +83,7 @@ without executing it.
 | --- | --- |
 | `-ip frog_cpu` | Select the FROG CPU/platform configuration. `rv_cpu` is also accepted. |
 | `-test <name>` | Select one registered simulation test or, with `-fpga`, one registered software image. |
-| `-regress level0\|level1` | Select a complete regression level. |
+| `-regress level0\|level1\|level2` | Select a complete cumulative regression level. |
 | `-label <label>` | Run one stable test label from the selected regression level. It requires `-regress`. |
 | `-lint [rtl\|dv]` | Compile/check RTL by default, or select the DV compile check. |
 | `-fpga synth\|full\|reload\|program` | Select a builder-owned FPGA operation. It requires `-test <image>`. |
@@ -93,6 +105,7 @@ or `-stats`.
 | `regfile-structure-smoke` | Focused x0, all-address, dual-read, Q104H bypass, reset, and unknown-address register-file behavior. | `-regfile_smoke` |
 | `vga-display-smoke` | VGA text/font memory, glyph pixels, raster timing, and synchronized status. | `-vga_smoke` |
 | `cpu-rv32i-smoke` | Real RV32I architectural CPU simulation with retire/reference checking. | `-rv32i_smoke` |
+| `cpu-rv32i-conformance` | Run all eleven matrix-traceable focused RV32I programs. | `-rv32i_conformance -level all` |
 | `cpu-dv-compile` | Compile the structured CPU DV testbench with the simulator toolchain. | `-dv_compile -simulator` |
 | `csr-trap-smoke` | Focused CSR operations, illegal trap state, counters, suppression, and `mret`. | `-csr_smoke` |
 | `c-smoke` | Validate the basic C software-image and DV integration contract. | `-software_image_sim -selector c-smoke` |
@@ -111,12 +124,17 @@ cfg/bin/frog-build -ip frog_cpu -test mmio-register-smoke
 
 - `level0` is the fast architectural/component gate. It runs the registered
   UART debug, MMIO register, CSR/trap, focused register-file, PS/2 keyboard, VGA
-  display, and RV32I CPU smoke simulations within a 960-second planning budget.
+  display, RV32I CPU smoke, and six base conformance programs within a
+  1680-second planning budget.
 - `level1` includes all of level0 and adds the structured CPU testbench compile,
-  software-image contracts, and four executable SoC software selectors within a
-  2220-second planning budget.
+  three hazards/wrong-path/illegal conformance programs, software-image
+  contracts, and four executable SoC software selectors within a 3300-second
+  planning budget.
+- `level2` includes all of level1 and adds the FENCE/FENCE.I and precise
+  alignment-trap programs within a 3600-second planning budget. Issue #39 owns
+  the later decision to make this level a required merge gate.
 
-Both levels contain simulator-backed work and therefore require a local or
+All levels contain simulator-backed work and therefore require a local or
 self-hosted ModelSim/Questa environment for real execution. Use `-label` with a
 level to select one stable label from that level:
 
@@ -126,7 +144,8 @@ cfg/bin/frog-build -ip frog_cpu -regress level1 -label mmio-basic-soc-software
 
 The authoritative membership and policy are in
 [`level0.md`](../../src/dv/regression/level0.md),
-[`level1.md`](../../src/dv/regression/level1.md), and
+[`level1.md`](../../src/dv/regression/level1.md),
+[`level2.md`](../../src/dv/regression/level2.md), and
 `cfg/ci/dv_regressions.json`.
 
 ## Understanding FPGA Commands
@@ -181,6 +200,7 @@ root.
 | `frog-build -ip frog_cpu -test regfile-structure-smoke` | `-regfile_smoke` |
 | `frog-build -ip frog_cpu -test vga-display-smoke` | `-vga_smoke` |
 | `frog-build -ip frog_cpu -test cpu-rv32i-smoke` | `-rv32i_smoke` |
+| `frog-build -ip frog_cpu -test cpu-rv32i-conformance` | `-rv32i_conformance -level all` |
 | `frog-build -ip frog_cpu -test csr-trap-smoke` | `-csr_smoke` |
 | `frog-build -ip frog_cpu -test cpu-dv-compile` | `-dv_compile -simulator` |
 | `frog-build -ip frog_cpu -test c-smoke` | `-software_image_sim -selector c-smoke` |
@@ -195,6 +215,8 @@ root.
 | --- | --- |
 | `frog-build -ip frog_cpu -regress level0` | `-regression -level level0` |
 | `frog-build -ip frog_cpu -regress level1 -label <label>` | `-regression -level level1 -label <label>` |
+| `frog-build -ip frog_cpu -regress level2` | `-regression -level level2` |
+| `frog-build -ip frog_cpu -regress level2 -software_toolchain wsl` | `-regression -level level2 -software_toolchain wsl` |
 | `frog-build -ip frog_cpu -lint` or `-lint rtl` | `-rtl_compile` |
 | `frog-build -ip frog_cpu -lint dv` | `-dv_compile` |
 | `frog-build -ip frog_cpu -fpga synth -test c-smoke` | `-quartus_synth -selector c-smoke` |
@@ -217,7 +239,8 @@ executed action.
 - JSON dry-run reports `target`, `ok`, `dry_run`, `resolved_argv`, and `command`.
 - Exactly one primary mode is required: test, regression, lint, FPGA, or stats.
 - `-fpga` requires `-test <image-selector>`; `-label` requires `-regress`.
-- `-software_toolchain` requires `-fpga` in friendly mode.
+- `-software_toolchain` requires `-fpga` or `-regress` in friendly mode;
+  regression propagates it only to software-backed child actions.
 - Unknown IPs, tests, levels, FPGA flows, flags, missing flag values, and
   conflicting modes return exit code `2` with an actionable error. This applies
   to direct `-quartus_synth`/`-quartus_full_compile` actions as well as friendly
@@ -236,6 +259,8 @@ policies under ignored `workdir/`; command resolution itself creates none.
 python -m unittest tools.build.test_frog_builder.FriendlyBuilderCliTests -v
 python tools/build/frog_builder.py --help
 python tools/build/frog_builder.py -ip frog_cpu -test mmio-basic -dry_run
+python tools/build/frog_builder.py -rv32i_conformance -level all -dry_run -json
+python -m unittest tools.build.test_rv32i_conformance -v
 python tools/build/frog_builder.py -ip frog_cpu -fpga program -test fpga-demo -dry_run -json
 ```
 

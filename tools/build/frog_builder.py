@@ -31,6 +31,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from tools.ci_check import host_check, rtl_structure_check  # noqa: E402
 from tools.build import memory_map  # noqa: E402
+from tools.build import rv32i_conformance  # noqa: E402
 from tools.build import software_image  # noqa: E402
 from tools.build import quartus_flow  # noqa: E402
 from tools.stats import ci_stats  # noqa: E402
@@ -63,6 +64,9 @@ FRIENDLY_TEST_ACTIONS = {
     "ps2-keyboard-smoke": ["-ps2_smoke"],
     "vga-display-smoke": ["-vga_smoke"],
     "cpu-rv32i-smoke": ["-rv32i_smoke"],
+    "cpu-rv32i-conformance": [
+        "-rv32i_conformance", "-level", "all",
+    ],
     "cpu-dv-compile": ["-dv_compile", "-simulator"],
     "c-smoke": ["-software_image_sim", "-selector", "c-smoke"],
     "mmio-basic": ["-software_image_sim", "-selector", "mmio-basic"],
@@ -407,8 +411,10 @@ TARGETS = [
            "Build deterministic freestanding RISC-V software-image artifacts."),
     Target("software_image_sim", "software-image-sim", "self-hosted", "implemented",
            "Run a software image through an executable SoC integration test."),
+    Target("rv32i_conformance", "simulation", "self-hosted", "implemented",
+           "Run matrix-traceable focused RV32I conformance programs."),
     Target("regression", "regression", "self-hosted", "implemented",
-           "Run manifest-selected level0 or level1 CPU tests and collect logs."),
+           "Run manifest-selected level0, level1, or level2 CPU tests and collect logs."),
     Target("isa_coverage_report", "report", "hosted-later", "planned",
            "Create ISA and coverage reports from checked-in manifests/logs."),
     Target("quartus_synth", "fpga", "self-hosted", "implemented",
@@ -431,6 +437,10 @@ CONFIG_REQUIREMENTS = {
         '"schema": "frog.dv_regressions.v1"',
         '"level0"',
         '"level1"',
+        '"level2"',
+        '"label": "cpu-rv32i-conformance-level0"',
+        '"label": "cpu-rv32i-conformance-level1"',
+        '"label": "cpu-rv32i-conformance-level2"',
         '"label": "cpu-rv32i-smoke"',
         '"label": "mmio-register-smoke"',
         '"label": "illegal-trap-runtime-soc-software"',
@@ -451,6 +461,7 @@ CONFIG_REQUIREMENTS = {
         '"category": "regression"',
         '"runner": "self-hosted"',
         '"mode": "dry-run-contract"',
+        '"label": "cpu-level2-regression-contract"',
     ],
     "cfg/ip.yaml": [
         "version:",
@@ -2094,6 +2105,25 @@ def _soc_oracle_contract(selector: str, selected: dict) -> tuple[dict, dict]:
     except (OSError, json.JSONDecodeError, KeyError) as exc:
         item.update(ok=False, notes=[f"unable to load oracle contract: {exc}"])
         return item, contract
+    if selected.get("contract_schema") == rv32i_conformance.TEST_SCHEMA:
+        signature = contract.get("expected_signature")
+        contract = {
+            **contract,
+            "selector": selector,
+            "execution": "soc-simulation",
+            "testbench": selected["testbench"],
+            "top": selected["top"],
+            "retire_model": "independent-rv32i-commit",
+            "pass_signature": {
+                "symbol": "frog_test_signature",
+                "region": "dmem",
+                "offset": "0x0",
+                "value": signature,
+            },
+            "completion": {"region": "dmem", "offset": "0x0", "value": signature},
+            "oracles": [contract.get("oracle")],
+        }
+
 
     required = {
         "execution", "testbench", "top", "timeout_cycles", "retire_model",
@@ -2141,6 +2171,7 @@ def run_software_image_sim(
     selector: str,
     dry_run: bool = False,
     prebuilt: bool = False,
+    toolchain_backend: str = "native",
 ) -> dict:
     selected = SOFTWARE_IMAGE_SIM_SELECTORS.get(selector)
     if selected is None:
@@ -2153,24 +2184,34 @@ def run_software_image_sim(
         }
 
     execution = selected.get("execution", "contract-only")
-    image_report = run_software_image(selector, dry_run=True)
+    image_report = run_software_image(
+        selector, dry_run=True, toolchain_backend=toolchain_backend
+    )
     oracle_contract: dict = {}
     checks = [
         _check_file_markers(selected["descriptor"], selected["descriptor_markers"]),
     ]
     for key, markers in (
-        ("test_descriptor", [
-            '"schema": "frog.dv_software_test.v1"',
-            '"execution": "soc-simulation"',
-            '"timeout_cycles"',
-            '"oracles"',
-        ] if execution == "soc-simulation" else [
-            '"schema": "frog.dv_software_test.v1"'
-        ]),
+        ("test_descriptor", (
+            [
+                f'"schema": "{rv32i_conformance.TEST_SCHEMA}"',
+                '"expected_signature"',
+                '"expected_traps"',
+                '"oracle"',
+            ] if selected.get("contract_schema") == rv32i_conformance.TEST_SCHEMA
+            else [
+                '"schema": "frog.dv_software_test.v1"',
+                '"execution": "soc-simulation"',
+                '"timeout_cycles"',
+                '"oracles"',
+            ] if execution == "soc-simulation" else [
+                '"schema": "frog.dv_software_test.v1"'
+            ]
+        )),
         ("tb_package", ["package soc_software_tb_pkg", "soc_software_scoreboard"]),
         ("testbench", [
             selected.get("top", "tb_soc_software_mmio_basic"),
-            "SoC software TB summary:",
+            selected.get("summary_marker", "SoC software TB summary:"),
         ]),
     ):
         if key in selected:
@@ -2222,7 +2263,9 @@ def run_software_image_sim(
     image_report = (
         _verified_prebuilt_software_image(selector)
         if prebuilt
-        else run_software_image(selector, dry_run=False)
+        else run_software_image(
+            selector, dry_run=False, toolchain_backend=toolchain_backend
+        )
     )
     split_host_fallback = False
     if (
@@ -2372,6 +2415,9 @@ def run_software_image_sim(
             vsim, "-c", "-quiet", "-work", str(work_lib),
             selected.get("top", "tb_soc_software_mmio_basic"),
             f"+IMAGE_SHA256={image_sha256}",
+            f"+SELECTOR={selector}",
+            f"+EXPECTED_SIGNATURE={int(str(oracle_contract['pass_signature']['value']), 0):08x}",
+            f"+EXPECTED_TRAPS={oracle_contract.get('expected_traps', 0)}",
             f"+TIMEOUT_CYCLES={oracle_contract.get('timeout_cycles', 12000)}",
             f"+IMEM_LOADED_WORDS={imem_units}",
             f"+TEXT_SENTINEL_ADDRESS={text_address}",
@@ -2406,8 +2452,9 @@ def run_software_image_sim(
             )
             break
     else:
+        summary_marker = selected.get("summary_marker", "SoC software TB summary:")
         passed = (
-            "SoC software TB summary:" in sim_output
+            summary_marker in sim_output
             and "RESULT: PASS" in sim_output
             and "RESULT: FAIL" not in sim_output
         )
@@ -2429,6 +2476,187 @@ def run_software_image_sim(
     report["sim_tail"] = "\n".join(sim_output.splitlines()[-80:])
     _attach_sim_log(report, f"software_image_sim_{selector}")
     return report
+
+
+def _rv32i_conformance_registry_entries(
+    suite: dict, test: dict, manifest_path: Path
+) -> tuple[dict, dict]:
+    shared = suite["shared"]
+    selected = rv32i_conformance.selector(test)
+    manifest_relative = _repo_relative(manifest_path)
+    image_entry = {
+        "manifest": manifest_relative,
+        "required_files": [
+            test["descriptor"], test["source"], shared["support_source"],
+            shared["testbench"], shared["linker_script"], shared["memory_map"],
+        ],
+        "manifest_markers": [
+            '"schema": "frog.software_image.v1"',
+            f'"selector": "{selected}"',
+            f'"architecture": "{shared["architecture"]}"',
+            '"symbol": "frog_test_signature"',
+        ],
+    }
+    sim_entry = {
+        "execution": "soc-simulation",
+        "descriptor": test["descriptor"],
+        "test_descriptor": test["descriptor"],
+        "tb_package": "src/dv/rv_cpu/tb/soc_software_tb_pkg.sv",
+        "testbench": shared["testbench"],
+        "top": shared["top"],
+        "contract_schema": rv32i_conformance.TEST_SCHEMA,
+        "summary_marker": "RV32I conformance summary:",
+        "descriptor_markers": [
+            f'"schema": "{rv32i_conformance.TEST_SCHEMA}"',
+            f'"id": "{test["id"]}"',
+            '"oracle": "retire-reference-model',
+        ],
+    }
+    return image_entry, sim_entry
+
+
+def run_rv32i_conformance(
+    level: str = "all",
+    test_id: Optional[str] = None,
+    dry_run: bool = False,
+    toolchain_backend: str = "native",
+) -> dict:
+    try:
+        suite = rv32i_conformance.load_suite(REPO_ROOT)
+        selected_tests = rv32i_conformance.select_tests(suite, level, test_id)
+    except ValueError as exc:
+        return {
+            "target": "rv32i_conformance", "level": level, "test": test_id,
+            "dry_run": dry_run, "ok": False, "result": "FAIL",
+            "reason": str(exc), "tests": [], "written": [],
+        }
+
+    memory_report = run_memory_map()
+    checks = [{
+        "path": suite["path"],
+        "ok": True,
+        "missing": [],
+        "notes": [f"validated {len(suite['tests'])} focused descriptors"],
+    }, _memory_map_check_item(memory_report)]
+    for test in selected_tests:
+        manifest = rv32i_conformance.manifest_for(test, suite["shared"])
+        diagnostics = []
+        try:
+            model = memory_map.load_repo_model(REPO_ROOT)
+            memory_map.validate_selector_manifest(
+                manifest, model, source=test["descriptor"]
+            )
+        except memory_map.MemoryMapError as exc:
+            diagnostics.append(exc.diagnostic())
+        checks.append({
+            "path": test["descriptor"],
+            "ok": not diagnostics,
+            "missing": [],
+            "notes": [item["message"] for item in diagnostics],
+        })
+
+    report = {
+        "target": "rv32i_conformance",
+        "level": level,
+        "test": test_id,
+        "dry_run": dry_run,
+        "toolchain_backend": toolchain_backend,
+        "suite": suite["path"],
+        "checks": checks,
+        "memory_map": memory_report,
+        "tests": [],
+        "written": [],
+        "ok": all(check["ok"] for check in checks),
+        "result": "planned" if dry_run else "not-run",
+        "reason": "",
+    }
+    if not report["ok"] or dry_run:
+        report["tests"] = [{
+            "id": test["id"],
+            "level": test["regression_level"],
+            "descriptor": test["descriptor"],
+            "result": "planned" if report["ok"] else "not-run",
+        } for test in selected_tests]
+        report["reason"] = (
+            "dry-run validated every selected descriptor and generated-image plan; no tools ran"
+            if report["ok"] else "conformance suite source-contract validation failed"
+        )
+        return report
+
+    for test in selected_tests:
+        manifest_path = rv32i_conformance.materialize_manifest(
+            REPO_ROOT, test, suite["shared"]
+        )
+        report["written"].append(_repo_relative(manifest_path))
+        selected = rv32i_conformance.selector(test)
+        image_entry, sim_entry = _rv32i_conformance_registry_entries(
+            suite, test, manifest_path
+        )
+        SOFTWARE_IMAGE_SELECTORS[selected] = image_entry
+        SOFTWARE_IMAGE_SIM_SELECTORS[selected] = sim_entry
+        try:
+            child = run_software_image_sim(
+                selected,
+                dry_run=False,
+                toolchain_backend=toolchain_backend,
+            )
+        finally:
+            SOFTWARE_IMAGE_SIM_SELECTORS.pop(selected, None)
+            SOFTWARE_IMAGE_SELECTORS.pop(selected, None)
+        child["id"] = test["id"]
+        child["level"] = test["regression_level"]
+        child["descriptor"] = test["descriptor"]
+        report["tests"].append(child)
+        if not child.get("ok"):
+            report["ok"] = False
+            report["result"] = "FAIL"
+            report["reason"] = f"focused conformance test failed: {test['id']}"
+            break
+
+    if report["ok"]:
+        report["result"] = "PASS"
+        report["reason"] = f"{len(report['tests'])} focused conformance tests passed"
+    return report
+
+def _render_rv32i_conformance_text(report: dict) -> str:
+    lines = [
+        "RV32I conformance summary:",
+        f"  level: {report.get('level')}",
+        f"  toolchain backend: {report.get('toolchain_backend', 'native')}",
+        f"  tests: {len(report.get('tests', []))}",
+    ]
+    for test in report.get("tests", []):
+        lines.append(
+            f"  - {test.get('id', 'unknown')} "
+            f"({test.get('level', 'unknown')}): {test.get('result', 'unknown')}"
+        )
+    if report.get("reason"):
+        lines.append(f"  reason: {report['reason']}")
+    if report.get("dry_run"):
+        lines.append("RESULT: planned")
+    else:
+        lines.append("RESULT: PASS" if report.get("ok") else "RESULT: FAIL")
+    return "\n".join(lines)
+
+
+def _rv32i_conformance_parser(action: str) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog=f"frog-build {action}",
+        description="Validate or run focused RV32I conformance programs.",
+        allow_abbrev=False,
+    )
+    parser.add_argument(
+        "-level", "--level", choices=(*rv32i_conformance.LEVELS, "all"),
+        default="all",
+    )
+    parser.add_argument("-test", "--test", dest="test_id")
+    parser.add_argument(
+        "-software_toolchain", "--software-toolchain",
+        choices=software_image.TOOLCHAIN_BACKENDS, default="native",
+    )
+    parser.add_argument("-dry_run", "--dry-run", action="store_true", dest="dry_run")
+    parser.add_argument("-json", "--json", action="store_true", dest="as_json")
+    return parser
 
 
 def run_rv32i_smoke(dry_run: bool = False) -> dict:
@@ -3491,6 +3719,7 @@ REGRESSION_ACTIONS = {
     "-vga_smoke",
     "-uart_debug_smoke",
     "-rv32i_smoke",
+    "-rv32i_conformance",
     "-software_image_sim",
 }
 
@@ -3511,8 +3740,8 @@ def _load_regression_manifest() -> dict:
 
 def _regression_tests_for_level(manifest: dict, level: str) -> List[dict]:
     levels = manifest["levels"]
-    if level not in ("level0", "level1") or level not in levels:
-        raise ValueError("supported regression levels: level0, level1")
+    if level not in rv32i_conformance.LEVELS or level not in levels:
+        raise ValueError("supported regression levels: level0, level1, level2")
 
     selected: List[dict] = []
     active = set()
@@ -3703,7 +3932,15 @@ def _write_regression_summary(report: dict, output_root: Path) -> dict:
 
 
 def run_regression(level: str, label: Optional[str] = None,
-                   dry_run: bool = False) -> dict:
+                   dry_run: bool = False,
+                   toolchain_backend: str = "native") -> dict:
+    if toolchain_backend not in software_image.TOOLCHAIN_BACKENDS:
+        return {
+            "target": "regression", "level": level, "label": label,
+            "dry_run": dry_run, "toolchain_backend": toolchain_backend,
+            "tests": [], "ok": False, "result": "FAIL",
+            "error": f"unsupported software toolchain backend '{toolchain_backend}'",
+        }
     try:
         manifest = _load_regression_manifest()
         tests = _regression_tests_for_level(manifest, level)
@@ -3734,11 +3971,16 @@ def run_regression(level: str, label: Optional[str] = None,
     results = []
     output_root = configured_output_root / level
     for test in tests:
+        resolved_args = list(test["args"])
+        if test["builder_action"] in (
+            "-software_image_sim", "-rv32i_conformance"
+        ):
+            resolved_args.extend(("-software_toolchain", toolchain_backend))
         command = [
             sys.executable,
             str(REPO_ROOT / "tools" / "build" / "frog_builder.py"),
             test["builder_action"],
-            *test["args"],
+            *resolved_args,
         ]
         item = {
             "label": test["label"],
@@ -3748,7 +3990,8 @@ def run_regression(level: str, label: Optional[str] = None,
             "timeout_seconds": test["timeout_seconds"],
             "required_log_markers": test["required_log_markers"],
             "builder_action": test["builder_action"],
-            "args": test["args"],
+            "args": resolved_args,
+            "toolchain_backend": toolchain_backend,
             "software_image": (
                 test["selector"]
                 if test["builder_action"] == "-software_image_sim"
@@ -3850,6 +4093,7 @@ def run_regression(level: str, label: Optional[str] = None,
         "target": "regression",
         "level": level,
         "label": label,
+        "toolchain_backend": toolchain_backend,
         "dry_run": dry_run,
         "manifest": "cfg/ci/dv_regressions.json",
         "output_root": _repo_relative(configured_output_root),
@@ -4616,7 +4860,7 @@ def _friendly_parser() -> argparse.ArgumentParser:
     parser.add_argument("-test", "--test",
                         help="Named simulation test or FPGA software image.")
     parser.add_argument("-regress", "--regress",
-                        choices=("level0", "level1"),
+                        choices=rv32i_conformance.LEVELS,
                         help="Run a platform regression level.")
     parser.add_argument("-label", "--label",
                         help="Select one stable label from a regression level.")
@@ -4656,8 +4900,8 @@ def _resolve_friendly_command(args: argparse.Namespace) -> List[str]:
         )
     if args.label and not args.regress:
         raise ValueError("-label requires -regress")
-    if args.software_toolchain and not args.fpga:
-        raise ValueError("-software_toolchain requires -fpga")
+    if args.software_toolchain and not (args.fpga or args.regress):
+        raise ValueError("-software_toolchain requires -fpga or -regress")
 
     if args.fpga:
         if not args.test:
@@ -4685,6 +4929,8 @@ def _resolve_friendly_command(args: argparse.Namespace) -> List[str]:
         command = ["-regression", "-level", args.regress]
         if args.label:
             command.extend(("-label", args.label))
+        if args.software_toolchain:
+            command.extend(("-software_toolchain", args.software_toolchain))
     elif args.lint:
         command = ["-rtl_compile" if args.lint == "rtl" else "-dv_compile"]
     elif args.stats:
@@ -4744,13 +4990,14 @@ def _usage() -> str:
         "  -rtl_compile     run bootstrap RTL package/macro static checks\n"
         "  -dv_compile      validate CPU/UART/PS2 TBs; add -simulator to compile\n"
         "  -rv32i_smoke     run directed RV32I arith/branch/jump/load-store smoke\n"
+        "  -rv32i_conformance validate/run focused RV32I programs with -level level0|level1|level2|all\n"
         "  -mmio_smoke      run directed MMIO register smoke with ModelSim/Questa\n"
         "  -csr_smoke       run directed machine CSR, illegal-trap, and mret smoke\n"
         "  -regfile_smoke   run directed register-file structural smoke\n"
         "  -ps2_smoke       run PS/2 frame, FIFO, MMIO, and error smoke\n"
         "  -vga_smoke       run VGA text/font memory, pixel, and timing smoke\n"
         "  -uart_debug_smoke run directed UART/debug packet smoke with ModelSim/Questa\n"
-        "  -regression      run manifest-selected platform tests with -level level0|level1\n"
+        "  -regression      run manifest-selected platform tests with -level level0|level1|level2\n"
         "  -software_image  validate/build a software image selector\n"
         "  -software_image_sim build and run a software selector through SoC RTL\n"
         "                      (-prebuilt verifies an existing generated image)\n"
@@ -4765,7 +5012,7 @@ def _usage() -> str:
         "\n"
         "friendly forms:\n"
         "  -ip frog_cpu -test <name>        run a named simulation/test action\n"
-        "  -ip frog_cpu -regress <level>    run level0 or level1 regression\n"
+        "  -ip frog_cpu -regress <level>    run level0, level1, or level2 regression\n"
         "  -ip frog_cpu -lint [rtl|dv]       run static/compile checks\n"
         "  -ip frog_cpu -fpga <flow> -test <image>\n"
         "                                      select synth/full/reload/program\n"
@@ -4861,6 +5108,23 @@ def main(argv: Optional[List[str]] = None) -> int:
             _safe_print(_render_rv32i_smoke_text(report))
         return 0 if report["ok"] else 1
 
+    if action in ("-rv32i_conformance", "--rv32i-conformance"):
+        try:
+            args = _rv32i_conformance_parser(action).parse_args(rest)
+        except SystemExit as exc:
+            return int(exc.code)
+        report = run_rv32i_conformance(
+            level=args.level,
+            test_id=args.test_id,
+            dry_run=args.dry_run,
+            toolchain_backend=args.software_toolchain,
+        )
+        if args.as_json:
+            print(json.dumps(report, indent=2))
+        else:
+            _safe_print(_render_rv32i_conformance_text(report))
+        return 0 if report["ok"] else 1
+
     if action in ("-mmio_smoke", "--mmio-smoke"):
         as_json = "-json" in rest or "--json" in rest
         dry_run = "-dry_run" in rest or "--dry-run" in rest
@@ -4948,12 +5212,24 @@ def main(argv: Optional[List[str]] = None) -> int:
         dry_run = "-dry_run" in rest or "--dry-run" in rest
         level = _value_after_flag(rest, "-level", "--level")
         label = _value_after_flag(rest, "-label", "--label")
+        toolchain_backend = _value_after_flag(rest, "-software_toolchain", "--software-toolchain") or "native"
         if level is None:
             sys.stderr.write(
-                "frog-build regression: -level is required; supported levels: level0, level1\n"
+                "frog-build regression: -level is required; supported levels: level0, level1, level2\n"
             )
             return 2
-        report = run_regression(level=level, label=label, dry_run=dry_run)
+        if toolchain_backend not in software_image.TOOLCHAIN_BACKENDS:
+            sys.stderr.write(
+                "frog-build regression: unsupported software toolchain backend "
+                f"'{toolchain_backend}'; supported: "
+                + ", ".join(software_image.TOOLCHAIN_BACKENDS)
+                + "\n"
+            )
+            return 2
+        report = run_regression(
+            level=level, label=label, dry_run=dry_run,
+            toolchain_backend=toolchain_backend,
+        )
         if as_json:
             print(json.dumps(report, indent=2))
         else:
@@ -4978,11 +5254,21 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     if action in ("-software_image_sim", "--software-image-sim"):
         as_json = "-json" in rest or "--json" in rest
+        toolchain_backend = _value_after_flag(rest, "-software_toolchain", "--software-toolchain") or "native"
+        if toolchain_backend not in software_image.TOOLCHAIN_BACKENDS:
+            sys.stderr.write(
+                "frog-build software_image_sim: unsupported software toolchain backend "
+                f"'{toolchain_backend}'; supported: "
+                + ", ".join(software_image.TOOLCHAIN_BACKENDS)
+                + "\n"
+            )
+            return 2
         dry_run = "-dry_run" in rest or "--dry-run" in rest
         prebuilt = "-prebuilt" in rest or "--prebuilt" in rest
         selector = _value_after_flag(rest, "-selector", "--selector") or "c-smoke"
         report = run_software_image_sim(
-            selector=selector, dry_run=dry_run, prebuilt=prebuilt
+            selector=selector, dry_run=dry_run, prebuilt=prebuilt,
+            toolchain_backend=toolchain_backend,
         )
         if as_json:
             print(json.dumps(report, indent=2))

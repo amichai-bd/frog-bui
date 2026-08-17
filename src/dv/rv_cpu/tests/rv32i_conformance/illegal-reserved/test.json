@@ -1,0 +1,13 @@
+{
+  "schema": "frog.dv_rv32i_conformance_test.v1",
+  "id": "illegal-reserved",
+  "source": "src/dv/rv_cpu/tests/rv32i_conformance/illegal-reserved/program.S",
+  "category": "negative-encoding",
+  "tags": ["illegal", "reserved", "system", "csr", "precise-trap"],
+  "checks": ["reserved-r-funct7-and-m-extension", "malformed-left-right-shifts", "reserved-branch-load-store-funct3", "illegal-jalr-funct3", "unsupported-opcode", "ecall-ebreak-policy", "read-only-and-unknown-csr", "no-pretrap-mutation"],
+  "regression_level": "level1",
+  "timeout_cycles": 9000,
+  "expected_signature": "0x13400009",
+  "expected_traps": 22,
+  "oracle": "retire-reference-model-trap-log-and-dmem-signature"
+}

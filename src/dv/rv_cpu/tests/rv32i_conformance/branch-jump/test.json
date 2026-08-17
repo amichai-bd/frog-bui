@@ -1,0 +1,13 @@
+{
+  "schema": "frog.dv_rv32i_conformance_test.v1",
+  "id": "branch-jump",
+  "source": "src/dv/rv_cpu/tests/rv32i_conformance/branch-jump/program.S",
+  "category": "control-flow",
+  "tags": ["branch", "jal", "jalr", "signed", "unsigned"],
+  "checks": ["all-branch-kinds-taken-not-taken", "forward-backward", "signed-unsigned", "jal-link", "jalr-bit-zero-and-link"],
+  "regression_level": "level0",
+  "timeout_cycles": 6000,
+  "expected_signature": "0x13400005",
+  "expected_traps": 0,
+  "oracle": "retire-reference-model-and-dmem-signature"
+}

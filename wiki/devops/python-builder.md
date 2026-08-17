@@ -63,9 +63,10 @@ python tools/build/frog_builder.py <action> [flags]
 | `-vga_smoke` | self-hosted simulator | Run the directed VGA text/font memory, glyph-pixel, raster-timing, and status simulation. |
 | `-regfile_smoke` | self-hosted simulator | Run focused x0, every-address, dual-read, Q104H bypass, reset, and unknown-address register-file simulation. |
 | `-software_image_sim` | self-hosted simulator | `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` build and run through the reusable SoC RTL harness; `c-smoke` is contract-only and reports validated rather than executed. Fresh and `-prebuilt` images verify manifest/selector/source/header/linker/map/artifact hashes. If the native compiler is absent, normal execution may use that verified prebuilt fallback; compile or input failures never do. |
+| `-rv32i_conformance -level level0|level1|level2|all` | hosted dry-run / self-hosted simulator | Validate the eleven focused suite descriptors and generated-image plans, or cross-compile and execute the selected programs through the SoC RTL harness and independent retire model. |
 | `-quartus_synth` | self-hosted Quartus | Build the selected image natively or with explicit WSL, materialize the DE10-Lite project, and run native `quartus_map`; require the synthesis report. |
 | `-quartus_full_compile` | self-hosted Quartus | Build the selected image natively or with explicit WSL, materialize the DE10-Lite project, and run native `quartus_sh --flow compile`; require map/fit/timing/flow reports and the SOF. |
-| `-regression -level level0|level1` | self-hosted | Expand the checked-in platform manifest, run selected labels with per-test timeouts, and collect logs. |
+| `-regression -level level0|level1|level2` | self-hosted | Expand the checked-in cumulative platform manifest, run selected labels with per-test timeouts, and collect logs. |
 | `-stats_collection` | hosted | Normalize configured builder JSON into reviewer-facing JSON and Markdown CI statistics. |
 | `-wiki_generation` | hosted | Validate or generate the static wiki site from approved checked-in Markdown; requires Python 3.9+ and the pinned dependency in `tools/wiki_creator/requirements.txt`. |
 | `-list_targets` | hosted | List implemented and planned target families. |
@@ -114,7 +115,8 @@ and builder-owned Quartus targets plus planned later families:
 | `vga_smoke` | DV smoke | implemented text/font/pixel/timing/status simulation | self-hosted |
 | `software_image` | software image | implemented deterministic RV32I artifact build; dry-run needs no toolchain | hosted |
 | `software_image_sim` | software-image simulation test | implemented executable `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` SoC tests plus contract-only `c-smoke` | self-hosted |
-| `regression` | regression suite | implemented for platform level0/level1, including the focused register-file gate | self-hosted |
+| `rv32i_conformance` | focused RV32I conformance | implemented eleven-program suite with hosted descriptor dry-run and self-hosted execution | hosted/self-hosted |
+| `regression` | regression suite | implemented for cumulative platform level0/level1/level2, including the focused register-file and RV32I conformance gates | self-hosted |
 | `isa_coverage_report` | ISA/coverage report | planned | hosted later |
 | `quartus_synth` | Quartus synthesis | implemented project materialization, selected-image staging, `quartus_map`, and report checks | self-hosted |
 | `quartus_full_compile` | Quartus full compile | implemented project materialization, selected-image staging, complete flow, report checks, and SOF check | self-hosted |
@@ -128,8 +130,8 @@ Later issues may change a planned target to implemented only through
 Do not add standalone Quartus, simulator, programming, or stats user entrypoints.
 
 The platform regression target reads `cfg/ci/dv_regressions.json`; `-level` is
-required and supports `level0` and `level1`. `-label` selects one stable label
-from the expanded level. Both `-dry_run` and `-dry-run` validate commands
+required and supports `level0`, `level1`, and `level2`. `-label` selects one
+stable label from the expanded level. Both `-dry_run` and `-dry-run` validate commands
 without executing or writing logs, and `-json` emits structured results. Normal
 execution has fixed fail-fast behavior on timeout, nonzero exit, or a missing
 required output marker. It consumes `reporting.output_root`, currently
@@ -173,7 +175,7 @@ The decode-control type marker is the single name `t_dec_ctrl`.
 
 Human-facing text output for `-rtl_compile`, `-dv_compile -simulator`,
 simulator smoke actions (`-rv32i_smoke`, `-mmio_smoke`, `-ps2_smoke`,
-`-uart_debug_smoke`),
+`-uart_debug_smoke`), `-rv32i_conformance`,
 and `-regression` colors `PASS` green and `FAIL` red when stdout is a TTY and
 `NO_COLOR` is unset. Use `FORCE_COLOR=1` to force ANSI colors in redirected
 contexts. Terminal output summarizes static checks, tool-level PASS/FAIL, and
@@ -339,12 +341,17 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -uart_debug_smoke -dry_run` | Validates UART/debug RTL, descriptor, monitor, checker, and command wiring without running a simulator. |
 | `python tools/build/frog_builder.py -uart_debug_smoke` | Compiles and runs `tb_uart_debug_smoke` with ModelSim/Questa and requires its summary and `RESULT: PASS` markers. |
 | `python tools/build/frog_builder.py -regression -level level0 -dry_run` | Validates and expands the fast platform manifest without running tests or writing logs. |
+| `python tools/build/frog_builder.py -rv32i_conformance -level all -dry_run -json` | Validates all eleven descriptors, exact level membership, memory-map binding, and generated-image plans without tools or writes. |
+| `python tools/build/frog_builder.py -rv32i_conformance -level level2 -software_toolchain wsl` | Cross-compiles and runs the focused fence/alignment programs with native ModelSim/Questa and requires both program signatures plus exact trap counts. |
 | `python tools/build/frog_builder.py -csr_smoke` | Runs 98 focused CSR/trap/counter/`mret` checks on ModelSim/Questa. |
-| `python tools/build/frog_builder.py -regression -level level0` | Runs UART, MMIO, CSR, focused register-file, PS2, VGA, and RV32I simulations within the 960-second planning budget. |
+| `python tools/build/frog_builder.py -regression -level level0` | Runs UART, MMIO, CSR, focused register-file, PS2, VGA, RV32I smoke, and six base conformance programs within the 1680-second planning budget. |
 | `python tools/build/frog_builder.py -regression -level level1 -dry_run -json` | Reports the level0-inclusive broader suite and exact commands as JSON. |
+| `python tools/build/frog_builder.py -regression -level level2 -dry_run -json` | Reports the cumulative conformance-policy suite and exact commands as JSON. |
+| `python tools/build/frog_builder.py -regression -level level2 -software_toolchain wsl` | Cross-compiles every software-backed child with WSL and runs native ModelSim/Questa without requiring manually prebuilt images. |
 | `python tools/build/frog_builder.py -regression -level level1 -label cpu-dv-compile -dry_run` | Selects one exact stable label after level expansion. |
 | `python -m unittest tools.build.test_frog_builder.RegressionRunnerTests -v` | Validates pass/failure summaries, log pointers, software-image/config context, next-debug guidance, and timeout diagnostics. |
 | `python -m unittest tools.build.test_frog_builder -v` | Proves timeout diagnostics use the configured timeout value. |
+| `python -m unittest tools.build.test_rv32i_conformance -v` | Validates suite uniqueness and level membership, shared-default inheritance, duplication rejection, builder expansion, and write-free dry-run behavior. |
 | `python tools/build/frog_builder.py -software_image -selector <name>` | Also builds `illegal-trap-runtime` as `rv32i_zicsr`; fails actionably if the RISC-V toolchain is absent. |
 | `python tools/build/frog_builder.py -software_image -selector c-smoke -software_toolchain wsl -json` | On Windows, builds the real image with the default WSL distribution and records `toolchain_backend: wsl`; all required outputs and hashes remain mandatory. |
 | `python tools/build/frog_builder.py -software_image -selector <name> -dry_run` | Validates every manifest source, linker script, memory map, selector descriptor, and artifact plan without requiring the toolchain or writing output. |
@@ -383,8 +390,9 @@ trees, and wiki specs. Generated output stays out of source control:
 - Issue: 05 - Add host dependency and wrapper bootstrap checks.
 - Issue: 06 - Introduce Python builder project bootstrap.
 - Issue: 32 - Add builder-owned Quartus synthesis and full-compile targets.
+- Issue: 134 - Add focused RV32I conformance descriptors, execution, and Level 2 selection.
 - Implementation: `tools/build/frog_builder.py`, `tools/ci_check/host_check.py`,
-  `cfg/bin/frog-build`, `cfg/bin/frog-build.cmd`, `.github/workflows/ci.yml`.
+  `tools/build/rv32i_conformance.py`, `cfg/bin/frog-build`, `cfg/bin/frog-build.cmd`, `.github/workflows/ci.yml`.
 - Future: later issues extend `tools/build/` and the `frog-build` actions
   without bypassing the builder-owned flow.
 
@@ -397,6 +405,23 @@ checks for IMEM, DMEM, VGA text/font, and the register file. CI executes the
 checker fixture unit tests and emits the JSON report as an ignored artifact
 input. The action `-regfile_smoke` is the focused executable storage test; its
 friendly selector is `regfile-structure-smoke`.
+
+## Issue #134 RV32I Conformance Contract
+
+`src/dv/rv_cpu/tests/rv32i_conformance/suite.json` is the suite registry.
+Each focused `test.json` owns its schema, ID, source, category, tags, checks,
+regression level, expected signature/trap count, timeout, and oracle. Compiler,
+linker, harness, memory-region, and complete artifact-suffix defaults are
+inherited once from the suite; aggregate regression entries own failure triage
+and the next debug surface. Real execution
+materializes ignored selector manifests, reuses the software-image/SoC
+simulation pipeline, and removes its temporary in-memory registry entries after
+each program. Dry-run validates the same descriptor and memory-map contracts but
+does not materialize manifests. The friendly selector
+`cpu-rv32i-conformance` maps to all three focused levels. Direct and friendly
+regression forms accept `-software_toolchain native|wsl` and propagate the
+chosen backend to every conformance and software-image-simulation child, so a
+clean split Windows/WSL host does not depend on manually prebuilt images.
 
 
 ## Canonical Memory-Map Actions

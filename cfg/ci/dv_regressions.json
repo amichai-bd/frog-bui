@@ -3,7 +3,7 @@
   "levels": {
     "level0": {
       "purpose": "Fast platform architectural/component gate for normal RTL, DV, and software iteration.",
-      "runtime_budget_seconds": 960,
+      "runtime_budget_seconds": 1680,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "required-code on a registered self-hosted simulator runner",
       "tests": [
@@ -104,12 +104,26 @@
             "RESULT: PASS"
           ],
           "failure_triage": "Inspect the RV32I retire/reference-model mismatch, offending PC/instruction, and scoreboard summary in the per-test log."
+        },
+        {
+          "label": "cpu-rv32i-conformance-level0",
+          "_comment": "Builds and executes the six foundational focused RV32I programs with independent committed-instruction checking.",
+          "selector": "rv32i-conformance-level0",
+          "builder_action": "-rv32i_conformance",
+          "args": ["-level", "level0"],
+          "runner": "self-hosted",
+          "timeout_seconds": 720,
+          "required_log_markers": [
+            "RV32I conformance summary:",
+            "RESULT: PASS"
+          ],
+          "failure_triage": "Inspect the named focused test, decoded instruction kind, commit index, PC/instruction, expected/observed retire effects, generated image, and next debug surface."
         }
       ]
     },
     "level1": {
       "purpose": "Broader platform review confidence including level0 and implemented integration contracts.",
-      "runtime_budget_seconds": 2220,
+      "runtime_budget_seconds": 3300,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "nightly, pre-merge on request, or manual on a self-hosted simulator runner",
       "includes": [
@@ -216,12 +230,44 @@
             "RESULT: PASS"
           ],
           "failure_triage": "Inspect the image hash/load sentinels, retire model, serialized PS/2 frames, parity sticky/clear path, signature, and final VGA text/color plus PS/2 state diagnostics."
+        },
+        {
+          "label": "cpu-rv32i-conformance-level1",
+          "_comment": "Builds and executes the focused hazard, wrong-path, and illegal/reserved RV32I programs.",
+          "selector": "rv32i-conformance-level1",
+          "builder_action": "-rv32i_conformance",
+          "args": ["-level", "level1"],
+          "runner": "self-hosted",
+          "timeout_seconds": 360,
+          "required_log_markers": [
+            "RV32I conformance summary:",
+            "RESULT: PASS"
+          ],
+          "failure_triage": "Inspect the named hazard/wrong-path/negative test, decoded instruction kind, commit mismatch, trap log, and generated image artifacts."
         }
       ]
     },
     "level2": {
-      "status": "reserved",
-      "tests": []
+      "purpose": "Configured deep policy confidence; global scheduling and gating remain owned by Issue #39.",
+      "runtime_budget_seconds": 3600,
+      "ci_policy": "manual or scheduled on a self-hosted simulator runner until Issue #39 assigns gating",
+      "includes": ["level1"],
+      "tests": [
+        {
+          "label": "cpu-rv32i-conformance-level2",
+          "_comment": "Builds and executes the focused FENCE/FENCE.I and precise misalignment policy programs.",
+          "selector": "rv32i-conformance-level2",
+          "builder_action": "-rv32i_conformance",
+          "args": ["-level", "level2"],
+          "runner": "self-hosted",
+          "timeout_seconds": 300,
+          "required_log_markers": [
+            "RV32I conformance summary:",
+            "RESULT: PASS"
+          ],
+          "failure_triage": "Inspect exact FENCE legality or misaligned cause/mepc/mtval, faulting side-effect suppression, decoded kind, and retire trace."
+        }
+      ]
     }
   },
   "reporting": {
