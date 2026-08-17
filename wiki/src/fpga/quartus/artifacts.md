@@ -12,11 +12,11 @@ For selector `<image>` and action `<flow>`, the stable root is:
 workdir/fpga/rv_cpu/de10_lite/<image>/<flow>/
 ```
 
-The current flows are `quartus_synth` and `quartus_full_compile`.
+The current flows are `quartus_synth`, `quartus_full_compile`, and `mif_reload`.
 
 | Generated path | Contract |
 | --- | --- |
-| `materialization.json` | `frog.quartus_materialization.v1` record of flow, selector, copied source hashes, software-image manifest hash, staged source MIF paths, and bound MIF paths/hashes. |
+| `materialization.json` | Synthesis/full compile use `frog.quartus_materialization.v1`; reload uses `frog.mif_reload_materialization.v1` and also names the compatible base plus replacement MIF hashes. |
 | `project/src/fpga/rv_cpu/de10_lite/` | Quartus working directory containing copied QPF/QSF/SDC/board sources. |
 | `project/src/rtl/` | Mirrored QSF RTL sources and recursive include dependencies. |
 | `project/src/fpga/rv_cpu/de10_lite/mif/` | Four selected source MIFs plus four byte-lane files derived from each word-wide VGA text/font MIF. |
@@ -64,20 +64,27 @@ paths, and matching hashes before copying any MIF. Quartus itself remains a
 native host process. Failure in either side of this split-host boundary fails
 the action and cannot be converted to success by existing files.
 
-Issue #32 establishes reproducible selection, materialization, and the base-SOF
-instance bindings required to boot the selected image. Issue #33 owns stable
-post-fit memory-node discovery, base-SOF compatibility for reload, and reload
-optimization. Base-SOF initialization does not by itself claim that a later
-reload is compatible.
+Reload accepts only the same selector's successful current full-compile report,
+materialization, structural-source hashes, memory-binding evidence, vendor
+artifact SHA-256 values, complete project/database fingerprints, and SOF. It
+rechecks timing/RAM evidence, authenticates the isolated copy, then replaces all
+ten bound files from the hash-verified generated-image manifest and runs
+database update plus
+assembler. Base-SOF initialization alone is not compatibility evidence; see
+[the MIF-reload contract](mif-reload.md).
 
 ## Normalized Report Fields
 
 A validated plan or executed-flow JSON report names at least: schema,
 target/flow, selector, project, runner, dry-run/status/ok, reason, resolved tool
 and command, timeout, generated project and materialization paths,
-software-image summary, required artifact paths/presence, missing artifacts,
+software-image summary, required artifact paths/presence/SHA-256, missing artifacts,
 return code, output tail, prior-output invalidation state, timing evidence, and
-written paths. Executed-command reports also name the complete log path. The
+written paths. Full-compile reports add deterministic complete-project and
+fitted-database fingerprints. Reload reports add base compatibility, both native
+commands, design/project/database/SOF hashes, artifact sizes, exact ten-binding
+processing records, assembler-report evidence, and payload-change evidence.
+Executed-command reports also name the complete log path. The
 timing object records whether evidence is required, was checked, passed, which
 reports were inspected, and any machine-detected failure signatures. The
 `memory_initialization` object records every bound MIF, expected hierarchy,
@@ -88,6 +95,11 @@ Reports are written for executed Quartus commands, including command, artifact,
 or timing failures. After stale-output invalidation, pre-execution failures such
 as a missing licensed tool are returned directly without replacement generated
 output. Dry-run writes nothing.
+
+Future programming must not infer provenance from a path alone. It must consume
+the current successful same-selector report, re-hash the SOF, and require that
+hash to match the report's artifact and assembler evidence before any board
+operation.
 
 ## Source-Control And Retention Policy
 

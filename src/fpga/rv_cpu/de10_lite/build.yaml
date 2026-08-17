@@ -64,6 +64,13 @@ flows:
     runner: self-hosted
     output_subdir: quartus_full_compile
     required_outputs: [frog_cpu_de10_lite.map.rpt, frog_cpu_de10_lite.fit.rpt, frog_cpu_de10_lite.sta.rpt, frog_cpu_de10_lite.flow.rpt, frog_cpu_de10_lite.sof]
+  mif_reload:
+    tool: quartus_cdb
+    assembler: quartus_asm
+    base_flow: quartus_full_compile
+    runner: self-hosted
+    output_subdir: mif_reload
+    required_outputs: [frog_cpu_de10_lite.asm.rpt, frog_cpu_de10_lite.sof]
 # Builder-owned generated output; none of these paths are checked-in sources.
 generated_root: workdir/fpga/rv_cpu/de10_lite
 generated_ignored:
@@ -73,7 +80,6 @@ generated_ignored:
   - "*.mif"
   - "*.sof"
   - "*.pof"
-# Flow stages intentionally deferred beyond Issue #32.
+# Programming remains deferred to Issue #34.
 follow_up:
-  mif_reload: issue-33
   programming: issue-34

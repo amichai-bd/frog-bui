@@ -102,4 +102,4 @@ checked-in `cfg/memory_map.yaml` region bases.
 Both explicit-MIF and generated-manifest image plans are bound to the current
 `cfg/memory_map.yaml` model. Missing/stale schema, hash, or region metadata is an
 image error before hardware opens. This preserves one address source while
-leaving Quartus MIF reload to Issue #33.
+leaving Quartus MIF reload to the Issue #33 builder action.

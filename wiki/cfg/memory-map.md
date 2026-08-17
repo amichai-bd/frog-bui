@@ -71,7 +71,7 @@ suite also covers malformed numbers, duplicate YAML keys, deterministic
 ordering, one-value cross-layer propagation, write-free checks, stale-output
 failure, and generated-manifest hash binding.
 
-## Software-Image And Future Reload Handoff
+## Software-Image And Reload Handoff
 
 Every successful `frog.generated_software_image.v1` manifest records:
 
@@ -81,11 +81,11 @@ Every successful `frog.generated_software_image.v1` manifest records:
 - `memory_regions` entries with exact canonical `base`, `size`, `access`, and
   `image` metadata for IMEM, DMEM, VGA text, and VGA font.
 
-The existing Issue #32 FPGA flow validates its required memory list, VGA pixel
-clock, and generated-image metadata against this model. Future Issue #33 must
-import `tools.build.memory_map`, use the generated manifest metadata above, and
-must not add a reload-specific address table or parser. Issue #131 does not
-implement post-fit node discovery, MIF reload, or programming.
+The FPGA materialization/reload flow validates its required memory list, VGA
+pixel clock, and generated-image metadata against this model. Issue #33 uses
+the same `tools.build.memory_map` validation and generated manifest metadata;
+it adds no reload-specific address table or parser. Issue #131 did not
+implement fitted-database MIF reload or programming.
 
 ## Compatibility And Change Process
 

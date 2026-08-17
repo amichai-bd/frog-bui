@@ -121,8 +121,8 @@ halt -> load-image word acknowledgements -> reset-pc -> resume
 Failure stops immediately. In particular, a failed word or reset prevents
 resume so the CPU remains halted with a clearly reported partial load.
 
-This flow is not Quartus MIF reload. FPGA reload/programming remain later
-builder-owned actions under Issue #33 and related FPGA issues.
+This flow is not Quartus MIF reload. FPGA reload is the builder-owned Issue #33
+action; safe programming remains owned by its later FPGA issue.
 
 ## Serial Dependency
 

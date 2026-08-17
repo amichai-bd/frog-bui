@@ -13,7 +13,7 @@ descriptors. Generated CPU and display memories always come from one build.
 | `mmio-basic` | Board MMIO write/readback program and four memory outputs. | Executable level1 SoC test observes the signature and MMIO effects. |
 | `vga-pixel-smoke` | VGA text/font runtime plus custom-glyph program and four memory outputs. | Executable level1 SoC test observes signature, written storage, timed pixels, blanking/sync, and CDC status. |
 | `console-demo` | Keyboard/console/VGA runtime; host uses deterministic callback input and target uses nonblocking PS2 MMIO. | Executable level1 SoC test injects deterministic serialized Set-2 input and observes recovery, signature, text/color, and final PS2 state. |
-| `fpga-demo` | Live board-visible VGA question plus LEDR wait/answer-ready/done handshake and four memory outputs. | Build-contract evidence remains hosted; a board operator may use the implemented UART halt/write/resume path to exercise the handshake without adding CPU-visible UART semantics. |
+| `fpga-demo` | Live board-visible VGA question plus LEDR wait/answer-ready/done handshake and four memory outputs. | Build/reload-capable; a board operator may use the implemented UART halt/write/resume path to exercise the handshake without adding CPU-visible UART semantics, while programming and physical hardware validation remain separate. |
 
 `python tools/build/frog_builder.py -software_image -selector <selector>` builds
 the declared artifact set. `-dry_run` validates every manifest source, linker
@@ -23,6 +23,12 @@ toolchain. `-software_image_sim -selector <selector> -dry_run` is registered for
 DV/SW wiring and reports planned. Non-dry `mmio-basic`,
 `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` build and execute
 through the reusable SoC harness; `c-smoke` remains contract-only.
+
+For any registered selector, the FPGA flow consumes all four memory outputs from
+that generated manifest. `-mif_reload` requires the same selector's compatible
+successful full compile, updates all ten bound RAM MIFs after VGA lane
+derivation, and assembles a fresh SOF. This is artifact evidence, not program
+behavior or physical-board execution.
 
 ## Signatures And Observable Effects
 
