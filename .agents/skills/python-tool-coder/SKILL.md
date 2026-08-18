@@ -50,6 +50,8 @@ Read before editing covered paths:
 9. Keep friendly `frog-build -ip ...` forms as syntax mapping only: resolve to
    direct Python builder actions, make dry-run print-only, and never call
    simulator, FPGA, programming, or statistics backends independently.
+   The program mapping must not accept an arbitrary SOF or invoke
+   `quartus_pgm`; it resolves only to the builder-owned `-safe_program` action.
 10. Statistics output may link to builder-owned regression summaries and logs,
     but must not duplicate or reinterpret the regression failure schema; retain
     the configured report paths and triage guidance unchanged.

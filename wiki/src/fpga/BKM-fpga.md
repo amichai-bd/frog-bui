@@ -35,19 +35,21 @@ level for each rung are defined in the runner responsibility matrix in
 `wiki/devops/gh-ci-and-runner.md`. Hosted GitHub runners never own these
 flows, and Pages or statistics publication must not depend on them.
 
-Implemented synthesis, full-compile, and MIF-reload commands are:
+Implemented synthesis, full-compile, MIF-reload, and safe-program commands are:
 
 | Flow | Friendly command | Direct builder action | Required executable |
 | --- | --- | --- | --- |
 | Analysis/synthesis | `frog-build -ip frog_cpu -fpga synth -test <selector>` | `python tools/build/frog_builder.py -quartus_synth -selector <selector>` | `quartus_map` |
 | Full compile | `frog-build -ip frog_cpu -fpga full -test <selector>` | `python tools/build/frog_builder.py -quartus_full_compile -selector <selector>` | `quartus_sh` |
 | MIF reload | `frog-build -ip frog_cpu -fpga reload -test <selector>` | `python tools/build/frog_builder.py -mif_reload -selector <selector>` | `quartus_cdb`, `quartus_asm` |
+| Safe program | `frog-build -ip frog_cpu -fpga program -test <selector>` | `python tools/build/frog_builder.py -safe_program -selector <selector>` | `quartus_pgm` plus one unambiguous USB-Blaster |
 
 Add `-dry_run` to validate the checked-in project, software-image selector,
 generated layout, expected reports/SOF, and command without requiring Quartus or
 writing output. Real execution materializes below
 `workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/` and emits the normalized
-contract in `wiki/src/fpga/quartus/{synthesis,full-compile,mif-reload,artifacts}.md`.
+contract in `wiki/src/fpga/quartus/{synthesis,full-compile,mif-reload,artifacts}.md`
+or `wiki/src/fpga/de10_lite/programming.md`.
 Hosted CI may validate the dry-run contract but cannot claim the licensed flow
 ran.
 
@@ -62,7 +64,7 @@ copy vendor manuals into the wiki.
 
 | Pattern | Requirement |
 | --- | --- |
-| Build before program | A future programming action may consume only the current successful same-selector full-compile or reload report and a SOF whose current SHA-256 matches that report. |
+| Build before program | `safe_program` consumes only the current successful same-selector full-compile or reload report and a SOF whose current SHA-256 matches all owning artifact evidence. |
 | Pin assignments are source | Board pin and project constraints are checked-in inputs, not generated state. |
 | Generated state is disposable | Quartus databases, reports, output files, and local project caches are not source of truth. |
 | Software image is explicit | FPGA builds state which RISC-V software image is embedded or reloaded. |
@@ -87,6 +89,7 @@ copy vendor manuals into the wiki.
 | `wiki/src/fpga/de10_lite/pins.md` | Physical pin allocation and GPIO electrical safety. |
 | `wiki/src/fpga/de10_lite/clocks-and-reset.md` | 50/25 MHz domains, reset release, and CDC assumptions. |
 | `wiki/src/fpga/de10_lite/vga-display.md` | 25 MHz VGA scanout and text/font image handoff to the later board project. |
+| `wiki/src/fpga/de10_lite/programming.md` | Safe artifact selection, USB-Blaster discovery, JTAG PASS evidence, reports, and UART separation. |
 | `wiki/src/fpga/quartus/synthesis.md` | Builder-owned analysis/synthesis command and evidence contract. |
 | `wiki/src/fpga/quartus/full-compile.md` | Builder-owned full-compile, timing-report, and SOF contract. |
 | `wiki/src/fpga/quartus/artifacts.md` | Generated materialization, report schema, naming, and retention contract. |

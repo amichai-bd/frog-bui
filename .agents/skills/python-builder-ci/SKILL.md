@@ -109,6 +109,14 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     assembler/SOF evidence before execution, and require a fresh zero-error
     assembler report plus a nontruncated SOF. Missing-MIF diagnostics or an
     unchanged SOF when the payload changed are failures.
+23. Keep `-safe_program` builder-owned and fail-closed. Accept only the exact
+    current same-selector full-compile or MIF-reload SOF whose report,
+    materialization, required outputs, and hashes remain valid. Program only an
+    exact-hash private snapshot under an exclusive selector lock. Accept no arbitrary SOF path, reject ambiguous or absent
+    USB-Blaster discovery, reject zero-exit runs without affirmative 100%
+    configuration proof, and invalidate stale PASS evidence before real
+    execution. Direct dry-run is write-free and UART ping remains a separate
+    hardware acceptance result.
 
 ## CI Expectations
 
