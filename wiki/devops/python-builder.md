@@ -248,7 +248,7 @@ full-compile or reload SOF, reuses their current compatibility/evidence checks,
 takes an exact-hash private snapshot under an exclusive selector lock, re-hashes
 source and snapshot evidence before programming, discovers an unambiguous
 USB-Blaster with `quartus_pgm -l`, and requires zero exit plus the Programmer
-success banner and `100% (successful)`. It writes
+success banner and either `100% (successful)`, or both `Configuration succeeded -- <N> device(s) configured` and `Successfully performed operation(s)`. It writes
 `frog.fpga_program.v1` JSON/Markdown/log evidence below the selector's
 `safe_program/reports/` root. UART ping is a separate post-program verdict.
 Executed actions write `frog.quartus_flow.v1` JSON, Markdown, and the complete

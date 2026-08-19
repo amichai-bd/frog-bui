@@ -84,7 +84,7 @@ Read before editing covered paths:
     snapshot provenance before `quartus_pgm` changes hardware.
 14. Require exactly one USB-Blaster unless the user explicitly selects a
     discovered cable. A zero return code alone is not success: require
-    affirmative 100% configuration evidence, reject error or cleanup evidence,
+    affirmative configuration evidence: either `100% (successful)`, or both the Quartus configuration-succeeded and operations-succeeded lines; reject error or cleanup evidence,
     and invalidate stale programming PASS output before every real attempt.
     Dry-run stays write-free. UART ping is a separate post-program board verdict.
 

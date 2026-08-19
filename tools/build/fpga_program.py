@@ -23,6 +23,13 @@ _SUCCESS_BANNER_RE = re.compile(
     r"Quartus(?:\s+Prime)?\s+Programmer\s+was\s+successful", re.IGNORECASE
 )
 _SUCCESS_PROGRESS_RE = re.compile(r"\b100%\s*\(successful\)", re.IGNORECASE)
+_SUCCESS_CONFIGURED_RE = re.compile(
+    r"\bConfiguration\s+succeeded\s*--\s*[1-9]\d*\s+device\(s\)\s+configured\b",
+    re.IGNORECASE,
+)
+_SUCCESS_OPERATIONS_RE = re.compile(
+    r"\bSuccessfully\s+performed\s+operation\(s\)", re.IGNORECASE
+)
 _ERROR_RE = re.compile(
     r"(?:^|\n)\s*(?:Error(?:\s*\(|\s*:)|.*\b(?:failed|failure|unsuccessful)\b)",
     re.IGNORECASE,
@@ -297,6 +304,9 @@ def _base_report(repo_root: Path, plan: dict, dry_run: bool) -> dict:
             "usb_blaster_discovered": False,
             "quartus_success_banner": False,
             "progress_100_percent": False,
+            "configuration_succeeded": False,
+            "operations_succeeded": False,
+            "configuration_success_evidence": False,
             "no_error_signature": False,
             "ok": False,
             "failures": [],
@@ -1051,6 +1061,15 @@ def _run_locked(
     )
     verification["quartus_success_banner"] = bool(_SUCCESS_BANNER_RE.search(output))
     verification["progress_100_percent"] = bool(_SUCCESS_PROGRESS_RE.search(output))
+    verification["configuration_succeeded"] = bool(_SUCCESS_CONFIGURED_RE.search(output))
+    verification["operations_succeeded"] = bool(_SUCCESS_OPERATIONS_RE.search(output))
+    verification["configuration_success_evidence"] = (
+        verification["progress_100_percent"]
+        or (
+            verification["configuration_succeeded"]
+            and verification["operations_succeeded"]
+        )
+    )
     verification["no_error_signature"] = not bool(_ERROR_RE.search(output))
     program_ok = (
         bool(result.get("ok"))
@@ -1059,7 +1078,7 @@ def _run_locked(
         and result.get("cleanup_ok") is not False
         and verification["program_snapshot_unchanged_during_programming"]
         and verification["quartus_success_banner"]
-        and verification["progress_100_percent"]
+        and verification["configuration_success_evidence"]
         and verification["no_error_signature"]
     )
     if not verification["program_snapshot_unchanged_during_programming"]:
@@ -1070,9 +1089,9 @@ def _run_locked(
         verification["failures"].append(
             "quartus_pgm output lacks the Programmer success banner"
         )
-    if not verification["progress_100_percent"]:
+    if not verification["configuration_success_evidence"]:
         verification["failures"].append(
-            "quartus_pgm output lacks 100% successful configuration evidence"
+            "quartus_pgm output lacks affirmative configuration-success evidence"
         )
     if not verification["no_error_signature"]:
         verification["failures"].append(

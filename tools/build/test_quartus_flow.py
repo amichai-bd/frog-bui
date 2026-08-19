@@ -426,6 +426,36 @@ generated_ignored:
              "safe_program/reports/safe_program.json").is_file()
         )
 
+    def test_safe_program_accepts_quartus_251_configuration_evidence(self):
+        self._prepare_program_full_compile()
+
+        def runner(command, cwd, timeout):
+            del cwd, timeout
+            if command[-1] == "-l":
+                return {
+                    "ok": True,
+                    "returncode": 0,
+                    "cleanup_ok": True,
+                    "output": "1) USB-Blaster [USB-0]\n",
+                }
+            return {
+                "ok": True,
+                "returncode": 0,
+                "cleanup_ok": True,
+                "output": (
+                    "Info (209007): Configuration succeeded -- 1 device(s) configured\n"
+                    "Info (209011): Successfully performed operation(s)\n"
+                    "Info: Quartus Prime Programmer was successful. 0 errors, 0 warnings\n"
+                ),
+            }
+
+        report = self._run_safe_program(command_runner=runner)
+
+        self.assertTrue(report["ok"], report)
+        self.assertFalse(report["verification"]["progress_100_percent"])
+        self.assertTrue(report["verification"]["configuration_succeeded"])
+        self.assertTrue(report["verification"]["operations_succeeded"])
+        self.assertTrue(report["verification"]["configuration_success_evidence"])
     def test_safe_program_accepts_authenticated_reload_in_auto_mode(self):
         self._prepare_program_reload()
 
@@ -968,8 +998,35 @@ generated_ignored:
 
         self.assertFalse(report["ok"])
         self.assertIn("lacks the Programmer success banner", report["reason"])
-        self.assertIn("lacks 100% successful", report["reason"])
+        self.assertIn("lacks affirmative configuration-success", report["reason"])
 
+    def test_safe_program_rejects_incomplete_modern_configuration_evidence(self):
+        self._prepare_program_full_compile()
+
+        def runner(command, cwd, timeout):
+            del cwd, timeout
+            if command[-1] == "-l":
+                return {
+                    "ok": True,
+                    "returncode": 0,
+                    "cleanup_ok": True,
+                    "output": "1) USB-Blaster [USB-0]\n",
+                }
+            return {
+                "ok": True,
+                "returncode": 0,
+                "cleanup_ok": True,
+                "output": (
+                    "Info (209007): Configuration succeeded -- 1 device(s) configured\n"
+                    "Info: Quartus Prime Programmer was successful. 0 errors, 0 warnings\n"
+                ),
+            }
+
+        report = self._run_safe_program(command_runner=runner)
+
+        self.assertFalse(report["ok"])
+        self.assertFalse(report["verification"]["configuration_success_evidence"])
+        self.assertIn("lacks affirmative configuration-success", report["reason"])
     def test_safe_program_rejects_missing_reload_report(self):
         self._prepare_program_reload()
         plan = fpga_program.build_plan(self.repo, "fpga-demo", "reload")

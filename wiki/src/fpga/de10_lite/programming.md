@@ -105,7 +105,7 @@ JTAG programming is PASS only when all of the following are true:
 - the private programmed snapshot SHA-256 remains unchanged before, during,
   and after the command;
 - output contains the Quartus Programmer success banner;
-- output contains `100% (successful)`; and
+- output contains `100% (successful)`, or both `Configuration succeeded -- <N> device(s) configured` and `Successfully performed operation(s)`; and
 - output contains no error or failure signature.
 
 A zero exit alone is never PASS. Missing proof, ambiguous output, failed

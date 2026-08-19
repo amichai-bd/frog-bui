@@ -174,7 +174,7 @@ compatible successful full compile, runs `quartus_cdb --update_mif` then
 SOF: it authenticates the exact same-selector full-compile or reload artifact,
 discovers one unambiguous USB-Blaster (or requires an explicit matching cable),
 and accepts success only from a zero-return `quartus_pgm` run with affirmative
-100% configuration evidence and no error text. Friendly `-dry_run` only prints
+configuration evidence and no error text: the legacy `100% (successful)` marker, or both `Configuration succeeded -- <N> device(s) configured` and `Successfully performed operation(s)`. Friendly `-dry_run` only prints
 the resolved direct command; direct safe-program dry-run validates identity,
 planned builder-owned artifact/report paths, and command shapes without
 authenticating artifact contents, discovering hardware, or writing output. Neither form claims board
