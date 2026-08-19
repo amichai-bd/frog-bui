@@ -77,7 +77,8 @@ class Rv32iConformanceSuiteTest(unittest.TestCase):
         rendered = frog_builder._render_rv32i_conformance_text(report)
         self.assertIn("RV32I conformance summary:", rendered)
         self.assertIn("toolchain backend: wsl", rendered)
-        self.assertIn("RESULT: planned", rendered)
+        self.assertIn("RESULT: PLANNED", rendered)
+        self.assertNotIn("RESULT: PASS", rendered)
         self.assertFalse(rendered.lstrip().startswith("{"))
 
     def test_builder_target_taxonomy_registers_conformance(self):

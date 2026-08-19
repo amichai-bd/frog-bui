@@ -175,9 +175,9 @@ The decode-control type marker is the single name `t_dec_ctrl`.
 Human-facing text output for `-rtl_compile`, `-dv_compile -simulator`,
 simulator smoke actions (`-rv32i_smoke`, `-mmio_smoke`, `-ps2_smoke`,
 `-uart_debug_smoke`), `-rv32i_conformance`,
-and `-regression` colors `PASS` green and `FAIL` red when stdout is a TTY and
-`NO_COLOR` is unset. Use `FORCE_COLOR=1` to force ANSI colors in redirected
-contexts. Terminal output summarizes static checks, tool-level PASS/FAIL, and
+and `-regression` colors `PASS` green, `FAIL` red, and `PLANNED` yellow when
+stdout is a TTY and `NO_COLOR` is unset. Use `FORCE_COLOR=1` to force ANSI
+colors in redirected contexts. Terminal output summarizes static checks and
 testbench summary markers instead of dumping absolute file paths. Smoke actions
 reprint the TB summary line from the simulator so regression
 `required_log_markers` keep working. When a simulator/compile/regression path
@@ -190,6 +190,37 @@ error or marker summary; `-json` remains uncolored and includes `log_latest` /
 Focused unit tests that mock simulator commands also mock transcript attachment;
 synthetic command results must never replace reviewer-facing `*_latest.log`
 evidence from an executable simulator run.
+
+### Human Summary Layer And Consumer Audit
+
+All normal-text builder results, including delegated host and wiki actions, lead
+with what happened, an explicit state, target/selector, board-touch state,
+selected artifact, next action, and a repository-relative `DETAILS` path when
+one exists. `PASS`, `FAIL`, `PLANNED`, `NOT_RUN`, `NOT_CHECKED`, and
+`NOT_APPLICABLE` are separate states. In particular, successful plan validation
+is `PLANNED`, not execution `PASS`.
+
+The canonical dictionaries emitted by `-json` are unchanged. The Issue #169
+audit found these machine consumers:
+
+| Consumer | Contract used |
+| --- | --- |
+| `.github/workflows/ci.yml` | Captures builder `-json` output for bootstrap, memory-map, RTL, regression, software-image, and wiki artifacts. |
+| `tools/stats/ci_stats.py` and `cfg/ci/stats_collection.json` | Read `ok`, `result`/`status`, nested tests/counts, and report/log paths from configured JSON reports. |
+| `tools/build/quartus_flow.py` | Reads the generated software-image manifest/schema and exact artifact paths before Quartus actions. |
+| `tools/uart_ctrl/uart_ctrl.py` | Reads generated software-image manifest artifacts; it does not parse human builder text. |
+| Builder, Quartus, stats, host, wiki, and workflow contract tests | Assert existing fields, schemas, state meanings, dry-run writes, and CLI JSON shapes. |
+
+No repository consumer parses the human terminal prose. Therefore readability is
+implemented as a text-only projection of the canonical report rather than a
+schema rewrite or a second concise JSON schema.
+
+A stable latest log is printed only when the same report contains its unique
+stamped peer, or when the exact log path is listed among files written by that
+invocation. Generated summary/report paths likewise come from the current
+report. This prevents a preflight failure, mocked result, or dry-run from
+referencing an older invocation's `*_latest.log`. Dry-run remains write-free
+and always prints `DETAILS: NOT_APPLICABLE`.
 
 ## Quartus Synthesis And Full Compile
 

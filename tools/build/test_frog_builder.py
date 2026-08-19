@@ -122,10 +122,12 @@ class FriendlyBuilderCliTests(unittest.TestCase):
             ])
 
         self.assertEqual(result, 0)
-        self.assertEqual(
-            output.getvalue().strip(),
-            "python tools/build/frog_builder.py -mmio_smoke",
-        )
+        text = output.getvalue()
+        self.assertTrue(text.startswith(
+            "FROG command resolution: planned only; nothing was executed\n"
+            "RESULT: PLANNED\n"
+        ))
+        self.assertIn("resolved command: python tools/build/frog_builder.py -mmio_smoke", text)
         action.assert_not_called()
 
     def test_json_dry_run_reports_resolved_argv(self):
@@ -182,6 +184,201 @@ class FriendlyBuilderCliTests(unittest.TestCase):
 
 
 class BuilderUxTests(unittest.TestCase):
+    def test_human_states_are_distinct_and_not_booleanized(self):
+        states = [
+            frog_builder._human_state("pass", ok=True),
+            frog_builder._human_state("fail", ok=False),
+            frog_builder._human_state("planned", ok=True),
+            frog_builder._human_state("not-run", ok=False),
+            frog_builder._human_state("not-checked"),
+            frog_builder._human_state("not-applicable"),
+        ]
+
+        self.assertEqual(states, [
+            "PASS", "FAIL", "PLANNED", "NOT_RUN", "NOT_CHECKED",
+            "NOT_APPLICABLE",
+        ])
+        self.assertEqual(len(set(states)), 6)
+        explicit_dry_run_states = [
+            frog_builder._human_state("fail", dry_run=True),
+            frog_builder._human_state("planned", dry_run=True),
+            frog_builder._human_state("not-run", ok=True, dry_run=True),
+            frog_builder._human_state("not-checked", ok=True, dry_run=True),
+            frog_builder._human_state("not-applicable", ok=True, dry_run=True),
+        ]
+        self.assertEqual(explicit_dry_run_states, [
+            "FAIL", "PLANNED", "NOT_RUN", "NOT_CHECKED", "NOT_APPLICABLE",
+        ])
+        self.assertEqual(
+            frog_builder._human_state("planned", ok=False, dry_run=True), "FAIL"
+        )
+
+
+    def test_human_summary_leads_with_actionable_result_and_current_report(self):
+        report = {
+            "target": "regression",
+            "level": "level0",
+            "ok": True,
+            "result": "PASS",
+            "summary_markdown": "workdir/regression/level0/summary.md",
+        }
+        frog_builder._CURRENT_REPORT_OUTPUTS.clear()
+        self.addCleanup(frog_builder._CURRENT_REPORT_OUTPUTS.clear)
+        frog_builder._register_current_paths(
+            report, report["summary_markdown"]
+        )
+
+        text = frog_builder._human_output(
+            "FROG platform regression", report, "legacy detail\nRESULT: PASS"
+        )
+        lines = text.splitlines()
+
+        self.assertEqual(lines[0], "FROG platform regression: completed successfully")
+        self.assertEqual(lines[1], "RESULT: PASS")
+        self.assertEqual(lines[2], "TARGET: regression / level=level0")
+        self.assertIn("HARDWARE: NOT_APPLICABLE", lines[3])
+        self.assertEqual(lines[4], "ARTIFACT: NOT_APPLICABLE")
+        self.assertEqual(lines[5], "NEXT: No action required.")
+        self.assertEqual(
+            lines[6], "DETAILS: workdir/regression/level0/summary.md"
+        )
+        self.assertEqual(text.count("RESULT:"), 1)
+
+    def test_stale_latest_log_is_never_referenced(self):
+        report = {
+            "ok": False,
+            "result": "FAIL",
+            "simulator": "not-run",
+            "reason": "tool missing",
+            "checks": [],
+            "commands": [],
+            "log_latest": "workdir/builder-logs/older_latest.log",
+        }
+
+        text = frog_builder._render_mmio_smoke_text(report)
+
+        self.assertNotIn("older_latest.log", text)
+        self.assertIn("DETAILS: NOT_APPLICABLE", text)
+
+    def test_stamped_peer_proves_stable_log_is_current(self):
+        payload = {
+            "log_latest": "workdir/builder-logs/mmio_latest.log",
+            "log_stamped": "workdir/builder-logs/mmio_20260819-120000.log",
+        }
+
+        self.assertEqual(
+            frog_builder._current_detail_path(payload),
+            "workdir/builder-logs/mmio_latest.log",
+        )
+
+    def test_dry_run_never_exposes_even_a_stamped_log_path(self):
+        payload = {
+            "dry_run": True,
+            "log_latest": "workdir/builder-logs/mmio_latest.log",
+            "log_stamped": "workdir/builder-logs/mmio_20260819-120000.log",
+        }
+
+        self.assertIsNone(frog_builder._current_detail_path(payload))
+
+    def test_unproven_summary_paths_are_suppressed_from_full_output(self):
+        report = {
+            "target": "regression",
+            "level": "level0",
+            "ok": False,
+            "result": "FAIL",
+            "tests": [],
+            "summary_json": "workdir/regression/level0/older-summary.json",
+            "summary_markdown": "workdir/regression/level0/older-summary.md",
+        }
+
+        text = frog_builder._render_regression_text(report)
+
+        self.assertNotIn("older-summary", text)
+        self.assertIn("DETAILS: NOT_APPLICABLE", text)
+
+    def test_current_report_proof_does_not_transfer_to_another_report(self):
+        path = "workdir/regression/level0/summary.md"
+        current = {"summary_markdown": path}
+        later = {"summary_markdown": path}
+        frog_builder._CURRENT_REPORT_OUTPUTS.clear()
+        self.addCleanup(frog_builder._CURRENT_REPORT_OUTPUTS.clear)
+        frog_builder._register_current_paths(current, path)
+
+        self.assertEqual(frog_builder._current_detail_path(current), path)
+        self.assertIsNone(frog_builder._current_detail_path(later))
+
+    def test_failed_dry_run_renders_fail_not_planned(self):
+        report = {
+            "target": "config_qa", "ok": False, "dry_run": True,
+            "result": "planned", "error": "validation failed",
+        }
+
+        text = frog_builder._human_output(
+            "FROG config QA", report, "validation failed"
+        )
+
+        self.assertIn("RESULT: FAIL", text)
+        self.assertNotIn("RESULT: PLANNED", text)
+        self.assertIn("Correct the reported failure", text)
+
+    def test_artifact_priority_uses_sof_and_software_manifest(self):
+        full_compile = frog_builder.run_quartus_full_compile(
+            "fpga-demo", dry_run=True
+        )
+        software = frog_builder.run_software_image("c-smoke", dry_run=True)
+
+        self.assertIn(".sof", frog_builder._human_artifact(full_compile))
+        self.assertIn(
+            "image_manifest", frog_builder._human_artifact(software)
+        )
+
+    def test_failed_selection_does_not_claim_a_planned_artifact(self):
+        report = {
+            "target": "quartus_synth", "selector": "invalid",
+            "ok": False, "dry_run": True, "error": "unsupported selector",
+            "artifacts": {
+                "map.rpt": {"path": "workdir/invalid/map.rpt", "present": False},
+            },
+        }
+
+        self.assertEqual(
+            frog_builder._human_artifact(report),
+            "NOT_APPLICABLE (artifact selection failed)",
+        )
+
+    def test_json_mode_preserves_canonical_report_without_summary_fields(self):
+        canonical = {
+            "target": "mmio_smoke",
+            "ok": True,
+            "result": "PASS",
+            "simulator": "modelsim",
+            "reason": "complete",
+            "checks": [],
+            "commands": [],
+        }
+        with mock.patch.object(
+            frog_builder, "run_mmio_smoke", return_value=canonical
+        ), mock.patch("sys.stdout", new_callable=io.StringIO) as output:
+            result = frog_builder.main(["-mmio_smoke", "-json"])
+
+        self.assertEqual(result, 0)
+        self.assertEqual(json.loads(output.getvalue()), canonical)
+        self.assertNotIn("NEXT:", output.getvalue())
+        self.assertNotIn("DETAILS:", output.getvalue())
+
+    def test_regression_dry_run_contains_planned_but_no_false_pass(self):
+        report = frog_builder.run_regression(
+            "level0", label="mmio-register-smoke", dry_run=True
+        )
+
+        text = frog_builder._render_regression_text(report)
+
+        self.assertIn("RESULT: PLANNED", text)
+        self.assertIn("tests: 1 selected; 0 executed; 1 PLANNED", text)
+        self.assertNotIn("RESULT: PASS", text)
+        self.assertNotIn("tests: 1/1 PASS", text)
+        self.assertIn("DETAILS: NOT_APPLICABLE", text)
+
     def test_posix_wrappers_checkout_with_lf_endings(self):
         wrappers = (
             "cfg/bin/frog-build",
@@ -242,6 +439,7 @@ class BuilderUxTests(unittest.TestCase):
                 ],
                 "log_path": "workdir/builder-logs/rtl_compile_latest.log",
                 "log_latest": "workdir/builder-logs/rtl_compile_latest.log",
+                "log_stamped": "workdir/builder-logs/rtl_compile_20260819-120000.log",
                 "log_uri": "file:///tmp/rtl_compile_latest.log",
                 "error_lines": [],
             },
@@ -276,6 +474,7 @@ class BuilderUxTests(unittest.TestCase):
                     },
                 ],
                 "log_latest": "workdir/builder-logs/rtl_compile_latest.log",
+                "log_stamped": "workdir/builder-logs/rtl_compile_20260819-120001.log",
                 "error_lines": [
                     '** Error: (vlog-13069) rv_if.sv(12): near "endmodule": syntax error',
                 ],
@@ -304,6 +503,7 @@ class BuilderUxTests(unittest.TestCase):
                 "UART debug TB summary: observed=11 pass=11 fail=0",
             ],
             "log_latest": "workdir/builder-logs/uart_debug_smoke_latest.log",
+            "log_stamped": "workdir/builder-logs/uart_debug_smoke_20260819-120002.log",
         }
         with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
             text = frog_builder._render_uart_debug_smoke_text(report)
@@ -338,6 +538,7 @@ class BuilderUxTests(unittest.TestCase):
                 },
             ],
             "log_latest": "workdir/builder-logs/regression_level0_latest.log",
+            "log_stamped": "workdir/builder-logs/regression_level0_20260819-120003.log",
         }
         with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
             text = frog_builder._render_regression_text(report)
@@ -1111,6 +1312,12 @@ class RegressionRunnerTests(unittest.TestCase):
         rendered = frog_builder._render_regression_text(report)
         self.assertIn("validated", rendered)
         self.assertIn("executed=0 validated=1 passed=0 failed=0", rendered)
+        self.assertIn("NOT_RUN (contract validated)", rendered)
+        self.assertIn(
+            "tests: selected=1 PASS=0 FAIL=0 PLANNED=0 NOT_RUN=0 VALIDATED=1",
+            rendered,
+        )
+        self.assertNotIn("tests: 1/1 PASS", rendered)
 
     def test_level1_fail_fast_counts_unreached_tests(self):
         work_root = frog_builder.REPO_ROOT / "workdir"
@@ -1144,6 +1351,10 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(len(report["tests"]), 1)
         self.assertEqual(len(report["not_run_labels"]), len(selected) - 1)
         self.assertEqual(report["not_run_labels"][0], "mmio-register-smoke")
+        rendered = frog_builder._render_regression_text(report)
+        for label in report["not_run_labels"]:
+            self.assertIn(label, rendered)
+        self.assertGreaterEqual(rendered.count("NOT_RUN (fail-fast)"), 1)
 
     def test_level1_dry_run_writes_no_summary_or_logs(self):
         work_root = frog_builder.REPO_ROOT / "workdir"

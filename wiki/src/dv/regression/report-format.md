@@ -12,6 +12,15 @@ Dry-run validates and reports the same selected commands on stdout but writes
 neither summaries nor logs. Generated reports remain ignored output; CI may
 retain them as review or failure artifacts.
 
+Human stdout begins with `RESULT`, level/label target, board-touch state,
+selected artifact, next action, and the current summary path when generated.
+An executed run prefers the repository-relative `summary.md` path for triage.
+A dry-run prints `RESULT: PLANNED`, `DETAILS: NOT_APPLICABLE`, and selected /
+executed / planned counts; it never renders selected plans as `PASS`. Fail-fast
+labels that were not reached remain `NOT_RUN`, while contract-only validation
+renders `NOT_RUN (contract validated)` and stays separate from executed pass
+totals. Canonical `summary.json` and builder `-json` fields are unchanged.
+
 ## JSON Contract
 
 `summary.json` uses schema `frog.regression_summary.v1` and contains:
