@@ -87,7 +87,7 @@ without executing it.
 | `-label <label>` | Run one stable test label from the selected regression level. It requires `-regress`. |
 | `-lint [rtl\|dv]` | Compile/check RTL by default, or select the DV compile check. |
 | `-fpga synth\|full\|reload\|program` | Select a builder-owned FPGA operation. It requires `-test <image>`. |
-| `-software_toolchain native\|wsl` | For an FPGA action, build the selected software image on the native host (default) or in the default WSL distribution. |
+| `-software_toolchain native\|wsl` | For FPGA synth/full/reload or a software-backed regression, build the selected software image on the native host (default) or in the default WSL distribution. Programming rejects this option because it consumes authenticated existing artifacts. |
 | `-stats` | Collect builder-owned project and CI statistics. |
 | `-dry_run` | Resolve and print the command without executing the selected action or touching tools/hardware. |
 | `-json` | Request machine-readable JSON where supported; JSON dry-run includes the resolved arguments and command. |
@@ -165,14 +165,20 @@ materialize below `workdir/fpga/`, and enforce the reports/SOF documented in
 split-host option: GCC/binutils run in the default WSL distribution, the normal
 manifest and MIF hashes are verified, and Quartus then runs natively on Windows.
 A WSL failure or incomplete output stops the FPGA action before Quartus. The
-flag is rejected outside FPGA friendly forms; direct `-software_image`,
-`-quartus_synth`, `-quartus_full_compile`, and `-mif_reload` also accept it.
+flag is rejected outside FPGA friendly forms and software-backed regression;
+programming rejects it. Direct `-software_image`, `-quartus_synth`,
+`-quartus_full_compile`, and `-mif_reload` accept it.
 Reload is implemented through the same builder: it requires the same selector's
 compatible successful full compile, runs `quartus_cdb --update_mif` then
-`quartus_asm`, and requires a fresh SOF. Program remains planned for Issue #34.
-Friendly `-dry_run` only prints the resolved direct command; direct action
-`-dry_run` validates paths and commands without writing output. Neither
-form claims Quartus, programming, or board execution.
+`quartus_asm`, and requires a fresh SOF. Programming accepts no caller-selected
+SOF: it authenticates the exact same-selector full-compile or reload artifact,
+discovers one unambiguous USB-Blaster (or requires an explicit matching cable),
+and accepts success only from a zero-return `quartus_pgm` run with affirmative
+configuration evidence and no error text: the legacy `100% (successful)` marker, or both `Configuration succeeded -- <N> device(s) configured` and `Successfully performed operation(s)`. Friendly `-dry_run` only prints
+the resolved direct command; direct safe-program dry-run validates identity,
+planned builder-owned artifact/report paths, and command shapes without
+authenticating artifact contents, discovering hardware, or writing output. Neither form claims board
+execution.
 
 ## Architecture Boundary
 
@@ -241,13 +247,14 @@ executed action.
 - JSON dry-run reports `target`, `ok`, `dry_run`, `resolved_argv`, and `command`.
 - Exactly one primary mode is required: test, regression, lint, FPGA, or stats.
 - `-fpga` requires `-test <image-selector>`; `-label` requires `-regress`.
-- `-software_toolchain` requires `-fpga` or `-regress` in friendly mode;
-  regression propagates it only to software-backed child actions.
+- `-software_toolchain` requires synth/full/reload FPGA mode or `-regress` in
+  friendly mode; regression propagates it only to software-backed child
+  actions, and program mode rejects it.
 - Unknown IPs, tests, levels, FPGA flows, flags, missing flag values, and
   conflicting modes return exit code `2` with an actionable error. This applies
-  to direct `-quartus_synth`/`-quartus_full_compile`/`-mif_reload` actions as well as friendly
-  forms.
-- Direct Quartus `-h`/`--help` prints action-specific help and performs no
+  to direct `-quartus_synth`/`-quartus_full_compile`/`-mif_reload`/
+  `-safe_program` actions as well as friendly forms.
+- Direct FPGA `-h`/`--help` prints action-specific help and performs no
   validation, software build, output invalidation, or vendor execution.
 - A resolved action returns its existing builder exit code and canonical JSON unchanged.
 
@@ -291,6 +298,13 @@ same-invocation stamped peer; a path listed only by an older or synthetic
 payload is suppressed. Dry-run always reports `DETAILS: NOT_APPLICABLE` and
 must not create reports, logs, projects, artifacts, or stable aliases.
 
+For `safe_program`, `HARDWARE` distinguishes a JTAG programming attempt from a
+USB-Blaster discovery-only attempt and from no hardware access. `ARTIFACT`
+selects the nested authenticated `sof.path`; `NEXT` uses the programming
+backend's remediation or calls out the separate UART sanity check after JTAG
+PASS. `DETAILS` accepts only report/log paths listed in that invocation's
+`written` evidence.
+
 Human summary formatting never changes exit status, report dictionaries,
 versioned schemas, or the content selected by `-json`.
 
@@ -303,6 +317,7 @@ python tools/build/frog_builder.py -ip frog_cpu -test mmio-basic -dry_run
 python tools/build/frog_builder.py -rv32i_conformance -level all -dry_run -json
 python -m unittest tools.build.test_rv32i_conformance -v
 python tools/build/frog_builder.py -ip frog_cpu -fpga program -test fpga-demo -dry_run -json
+python tools/build/frog_builder.py -safe_program -selector fpga-demo -dry_run -json
 ```
 
 ## Issue #133 RTL Structure Output

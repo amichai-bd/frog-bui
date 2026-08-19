@@ -332,6 +332,95 @@ class BuilderUxTests(unittest.TestCase):
             "image_manifest", frog_builder._human_artifact(software)
         )
 
+    def test_safe_program_dry_run_has_planned_human_summary(self):
+        report = frog_builder.run_safe_program("fpga-demo", dry_run=True)
+
+        text = frog_builder._render_safe_program_text(report)
+
+        self.assertIn("RESULT: PLANNED", text)
+        self.assertIn("TARGET: safe_program / selector=fpga-demo", text)
+        self.assertIn("HARDWARE: NOT_TOUCHED (dry-run)", text)
+        self.assertIn("ARTIFACT: SOF=", text)
+        self.assertIn("(planned/not checked)", text)
+        self.assertIn("NEXT: Run without -dry_run", text)
+        self.assertIn("DETAILS: NOT_APPLICABLE", text)
+        self.assertEqual(text.count("RESULT:"), 1)
+
+    def test_safe_program_success_reports_attempted_hardware_and_current_log(self):
+        report = {
+            "schema": "frog.fpga_program.v1",
+            "target": "safe_program",
+            "selector": "fpga-demo",
+            "dry_run": False,
+            "ok": True,
+            "status": "success",
+            "reason": "programming succeeded",
+            "remediation": "none",
+            "sof": {
+                "path": "workdir/fpga/fpga-demo.sof",
+                "present": True,
+                "sha256": "abc123",
+            },
+            "discovery": {"attempted": True},
+            "programming": {"attempted": True},
+            "uart_sanity": {"status": "not_run"},
+            "written": [
+                "workdir/fpga/safe_program/reports/safe_program.log",
+                "workdir/fpga/safe_program/reports/safe_program.json",
+                "workdir/fpga/safe_program/reports/safe_program.md",
+            ],
+        }
+
+        text = frog_builder._render_safe_program_text(report)
+
+        self.assertIn("RESULT: PASS", text)
+        self.assertIn("HARDWARE: TOUCHED (JTAG programming attempted)", text)
+        self.assertIn(
+            "ARTIFACT: SOF=workdir/fpga/fpga-demo.sof (authenticated)", text
+        )
+        self.assertIn(
+            "NEXT: Run the separate UART sanity check if required.", text
+        )
+        self.assertIn(
+            "DETAILS: workdir/fpga/safe_program/reports/safe_program.log", text
+        )
+
+    def test_safe_program_pre_program_failure_does_not_claim_jtag_attempt(self):
+        report = {
+            "target": "safe_program",
+            "selector": "fpga-demo",
+            "dry_run": False,
+            "ok": False,
+            "status": "failed",
+            "reason": "no cable",
+            "remediation": "Connect the DE10-Lite and retry.",
+            "discovery": {"attempted": True},
+            "programming": {"attempted": False},
+            "written": [],
+        }
+
+        text = frog_builder._render_safe_program_text(report)
+
+        self.assertIn("RESULT: FAIL", text)
+        self.assertIn(
+            "HARDWARE: TOUCHED (USB-Blaster queried; JTAG programming not attempted)",
+            text,
+        )
+        self.assertIn("NEXT: Connect the DE10-Lite and retry.", text)
+        self.assertNotIn("HARDWARE: TOUCHED (JTAG programming attempted)", text)
+
+    def test_safe_program_early_failure_reports_no_hardware_access(self):
+        report = frog_builder.run_safe_program("invalid-selector")
+
+        text = frog_builder._render_safe_program_text(report)
+
+        self.assertIn("RESULT: FAIL", text)
+        self.assertIn(
+            "HARDWARE: NOT_TOUCHED (stopped before hardware access)", text
+        )
+        self.assertIn("ARTIFACT: NOT_APPLICABLE", text)
+        self.assertNotIn("HARDWARE: NOT_CHECKED", text)
+
     def test_failed_selection_does_not_claim_a_planned_artifact(self):
         report = {
             "target": "quartus_synth", "selector": "invalid",

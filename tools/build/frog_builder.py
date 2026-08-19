@@ -34,6 +34,7 @@ from tools.build import memory_map  # noqa: E402
 from tools.build import rv32i_conformance  # noqa: E402
 from tools.build import software_image  # noqa: E402
 from tools.build import quartus_flow  # noqa: E402
+from tools.build import fpga_program  # noqa: E402
 from tools.stats import ci_stats  # noqa: E402
 
 _ANSI_RESET = "\033[0m"
@@ -310,8 +311,20 @@ def _human_hardware(report: dict) -> str:
         return "NOT_TOUCHED"
     target = str(report.get("target") or "").lower()
     if "program" in target:
+        programming = report.get("programming")
+        discovery = report.get("discovery")
+        if isinstance(programming, dict) and programming.get("attempted") is True:
+            return "TOUCHED (JTAG programming attempted)"
+        if isinstance(discovery, dict) and discovery.get("attempted") is True:
+            return (
+                "TOUCHED (USB-Blaster queried; JTAG programming not attempted)"
+            )
         if report.get("dry_run"):
             return "NOT_TOUCHED (dry-run)"
+        if isinstance(programming, dict) and "attempted" in programming:
+            return "NOT_TOUCHED (JTAG programming not attempted)"
+        if target == quartus_flow.PROGRAM_FLOW:
+            return "NOT_TOUCHED (stopped before hardware access)"
         return "NOT_CHECKED"
     return "NOT_APPLICABLE (no board access for this action)"
 
@@ -327,6 +340,20 @@ def _human_artifact(report: dict) -> str:
         return _display_path(selected)
     if isinstance(selected, dict) and selected.get("path"):
         return _display_path(str(selected["path"]))
+
+    sof = report.get("sof")
+    if isinstance(sof, dict) and sof.get("path"):
+        if report.get("dry_run"):
+            state = "planned/not checked"
+        elif sof.get("present") and sof.get("sha256"):
+            state = "authenticated"
+        elif sof.get("present"):
+            state = "present/not authenticated"
+        else:
+            state = "not present"
+        return (
+            f"SOF={_display_path(str(sof['path']))} ({state})"
+        )
 
     artifacts = report.get("artifacts")
     if not isinstance(artifacts, dict):
@@ -371,13 +398,31 @@ def _human_artifact(report: dict) -> str:
 
 def _human_next(report: dict, details_payload: Optional[dict] = None) -> str:
     state = _human_result(report)
+    target = str(report.get("target") or "").lower()
+    remediation = report.get("remediation")
+    program_remediation = (
+        str(remediation)
+        if "program" in target and remediation not in (None, "", "none")
+        else None
+    )
     if state == "FAIL":
+        if program_remediation:
+            return program_remediation
         if _current_detail_path(details_payload or report):
             return "Inspect DETAILS, correct the failure, then rerun this target."
         return "Correct the reported failure, then rerun this target."
     if state == "PLANNED":
+        if program_remediation:
+            return program_remediation
         return "Run again without -dry_run to execute the planned work."
     if state == "PASS":
+        uart = report.get("uart_sanity")
+        if (
+            "program" in target
+            and isinstance(uart, dict)
+            and str(uart.get("status", "")).lower() == "not_run"
+        ):
+            return "Run the separate UART sanity check if required."
         return "No action required."
     if state == "NOT_RUN":
         return "Run the target when its prerequisites are available."
@@ -685,8 +730,8 @@ TARGETS = [
            "Materialize and run the complete Quartus compile flow."),
     Target("mif_reload", "fpga", "self-hosted", "implemented",
            "Update a compatible full-compile database and assemble a refreshed SOF."),
-    Target("safe_program", "fpga", "self-hosted-later", "planned",
-           "Program a board only through checked builder safeguards."),
+    Target("safe_program", "fpga", "self-hosted", "implemented",
+           "Program only an authenticated builder-declared DE10-Lite SOF."),
     Target("stats_collection", "stats", "hosted", "implemented",
            "Collect builder and regression results into CI statistics artifacts."),
     Target("wiki_generation", "wiki", "hosted", "implemented",
@@ -743,6 +788,9 @@ CONFIG_REQUIREMENTS = {
         "mif_reload:",
         "tool: quartus_cdb",
         "assembler: quartus_asm",
+        "safe_program:",
+        "tool: quartus_pgm",
+        "artifact_flows: [mif_reload, quartus_full_compile]",
         "runner: self-hosted",
         "frog_cpu_de10_lite.map.rpt",
         "frog_cpu_de10_lite.fit.rpt",
@@ -2190,6 +2238,34 @@ def _quartus_action_parser(action: str) -> argparse.ArgumentParser:
     return parser
 
 
+def _safe_program_action_parser(action: str) -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog=f"frog-build {action}",
+        description="Safely program a builder-authenticated DE10-Lite SOF.",
+        allow_abbrev=False,
+    )
+    parser.add_argument(
+        "-selector", "--selector", default=quartus_flow.DEFAULT_SELECTOR,
+        help="Registered software-image selector (default: fpga-demo).",
+    )
+    parser.add_argument(
+        "-artifact_flow", "--artifact-flow", choices=fpga_program.ARTIFACT_FLOWS,
+        default="auto",
+        help="Use auto preference, full-compile SOF, or MIF-reload SOF.",
+    )
+    parser.add_argument(
+        "-quartus_pgm", "--quartus-pgm",
+        help="Absolute, PATH, or repo-relative quartus_pgm path.",
+    )
+    parser.add_argument(
+        "-cable", "--cable",
+        help="Exact USB-Blaster name or numeric index when discovery is ambiguous.",
+    )
+    parser.add_argument("-dry_run", "--dry-run", action="store_true", dest="dry_run")
+    parser.add_argument("-json", "--json", action="store_true", dest="as_json")
+    return parser
+
+
 def _sha256_path(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
@@ -2336,6 +2412,40 @@ def _verified_prebuilt_software_image(selector: str) -> dict:
         commands=[],
     )
     return planned
+
+
+def run_safe_program(
+    selector: str,
+    dry_run: bool = False,
+    artifact_flow: str = "auto",
+    quartus_pgm_path: Optional[str] = None,
+    cable: Optional[str] = None,
+) -> dict:
+    if selector not in SOFTWARE_IMAGE_SELECTORS:
+        supported = ", ".join(sorted(SOFTWARE_IMAGE_SELECTORS))
+        return {
+            "schema": fpga_program.PROGRAM_SCHEMA,
+            "target": quartus_flow.PROGRAM_FLOW,
+            "selector": selector,
+            "dry_run": dry_run,
+            "ok": False,
+            "status": "failed",
+            "reason": (
+                f"unsupported FPGA image selector '{selector}'; supported: "
+                + supported
+            ),
+            "remediation": "Choose a registered software-image selector.",
+            "written": [],
+        }
+    return fpga_program.run(
+        REPO_ROOT,
+        selector,
+        _verified_prebuilt_software_image,
+        dry_run=dry_run,
+        artifact_flow=artifact_flow,
+        quartus_pgm=quartus_pgm_path,
+        cable=cable,
+    )
 
 
 def _binary_readmemh(data: bytes, word_bytes: int) -> str:
@@ -5079,6 +5189,55 @@ def _render_quartus_text(report: dict) -> str:
     return _human_output("FROG Quartus flow", report, "\n".join(lines))
 
 
+def _render_safe_program_text(report: dict) -> str:
+    lines = [f"FROG safe FPGA programming ({report.get('selector', 'unknown')})"]
+    if report.get("board"):
+        lines.append(
+            "identity: "
+            f"{report.get('board')} / {report.get('project')} / {report.get('top')}"
+        )
+    if report.get("artifact_flow"):
+        lines.append("artifact flow: " + report["artifact_flow"])
+    sof = report.get("sof", {})
+    if sof.get("path"):
+        lines.append("SOF: " + sof["path"])
+        lines.append(
+            "SOF SHA-256: "
+            + (
+                str(sof.get("sha256"))
+                if sof.get("sha256")
+                else "not checked (dry-run)"
+            )
+        )
+    tool = report.get("quartus_pgm", {})
+    if tool.get("resolved") or tool.get("requested"):
+        lines.append(
+            "quartus_pgm: " + str(tool.get("resolved") or tool.get("requested"))
+        )
+    cable = report.get("cable", {})
+    if cable.get("selected"):
+        lines.append(f"USB-Blaster: {cable['selected']} (index {cable.get('index')})")
+    programming = report.get("programming", {})
+    if programming.get("attempted"):
+        lines.append("JTAG programming: " + ("success" if report.get("ok") else "failed"))
+    lines.append("reason: " + report.get("reason", "unknown"))
+    if report.get("remediation") and report.get("remediation") != "none":
+        lines.append("remediation: " + report["remediation"])
+    failures = report.get("verification", {}).get("failures", [])
+    if failures:
+        lines.append("verification failures:")
+        lines.extend(f"  - {item}" for item in failures)
+    if report.get("dry_run"):
+        lines.append("dry-run: no tools, hardware, or generated output touched")
+    elif report.get("written"):
+        lines.append("written:")
+        lines.extend(f"  - {path}" for path in report["written"])
+    lines.append("RESULT: planned" if report.get("status") == "planned" else _result_line(report.get("ok", False)))
+    return _human_output(
+        "FROG safe FPGA programming", report, "\n".join(lines)
+    )
+
+
 def _build_bootstrap_report(tag: str, dry_run: bool) -> dict:
     report = {
         "target": "bootstrap",
@@ -5215,6 +5374,8 @@ def _resolve_friendly_command(args: argparse.Namespace) -> List[str]:
         raise ValueError("-label requires -regress")
     if args.software_toolchain and not (args.fpga or args.regress):
         raise ValueError("-software_toolchain requires -fpga or -regress")
+    if args.fpga == "program" and args.software_toolchain:
+        raise ValueError("-software_toolchain is not used by -fpga program")
 
     if args.fpga:
         if not args.test:
@@ -5321,6 +5482,7 @@ def _usage() -> str:
         "  -quartus_synth   materialize and run Quartus analysis/synthesis\n"
         "  -quartus_full_compile materialize and run the complete Quartus flow\n"
         "  -mif_reload      update MIFs in a compatible fit and assemble a fresh SOF\n"
+        "  -safe_program    authenticate and program a builder-declared DE10-Lite SOF\n"
         "  -stats_collection collect builder JSON reports into CI statistics\n"
         "  -wiki_generation generate the static wiki site\n"
         "  -list_targets    list implemented and planned builder targets\n"
@@ -5643,6 +5805,24 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             _safe_print(_render_quartus_text(report))
+        return 0 if report["ok"] else 1
+
+    if action in ("-safe_program", "--safe-program"):
+        try:
+            args = _safe_program_action_parser(action).parse_args(rest)
+        except SystemExit as exc:
+            return int(exc.code)
+        report = run_safe_program(
+            selector=args.selector,
+            dry_run=args.dry_run,
+            artifact_flow=args.artifact_flow,
+            quartus_pgm_path=args.quartus_pgm,
+            cable=args.cable,
+        )
+        if args.as_json:
+            print(json.dumps(report, indent=2, sort_keys=True))
+        else:
+            _safe_print(_render_safe_program_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-stats_collection", "--stats-collection"):

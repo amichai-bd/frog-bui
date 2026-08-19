@@ -41,7 +41,8 @@ VGA timing, PS/2 decode, UART packets, or MMIO behavior.
 font artifacts must all come from one `frog.generated_software_image.v1`
 manifest. Issue #32 validates and stages those four MIF inputs into the
 materialized synthesis/full-compile project and records their hashes; #33 owns
-memory-node binding/reload compatibility, and #34 owns safe programming.
+memory-node binding/reload compatibility, and the builder's
+[`safe_program`](programming.md) action owns authenticated programming.
 
 ## Generated Artifacts
 

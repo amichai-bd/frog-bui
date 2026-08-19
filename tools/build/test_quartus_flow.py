@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools.build import frog_builder, memory_map, quartus_flow
+from tools.build import fpga_program, frog_builder, memory_map, quartus_flow
 
 
 def _sha256(path: Path) -> str:
@@ -187,6 +187,11 @@ flows:
     runner: self-hosted
     output_subdir: mif_reload
     required_outputs: [frog_cpu_de10_lite.asm.rpt, frog_cpu_de10_lite.sof]
+  safe_program:
+    tool: quartus_pgm
+    runner: self-hosted
+    output_subdir: safe_program
+    artifact_flows: [mif_reload, quartus_full_compile]
 generated_root: workdir/fpga/rv_cpu/de10_lite
 generated_ignored:
   - db/
@@ -300,6 +305,838 @@ generated_ignored:
             report_text, encoding="utf-8"
         )
         (output / "frog_cpu_de10_lite.sof").write_bytes(sof_payload)
+
+
+    def _prepare_program_full_compile(self):
+        return self._create_full_compile_base(
+            sof_text="full-compile-sof\n" * 128
+        )
+
+    def _prepare_program_reload(self):
+        self._prepare_program_full_compile()
+
+        def reload_runner(command, cwd, timeout):
+            del timeout
+            if "--update_mif" in command:
+                return {
+                    "ok": True,
+                    "returncode": 0,
+                    "cleanup_ok": True,
+                    "output": self._reload_mif_output(),
+                }
+            self._write_reload_outputs(cwd)
+            return {
+                "ok": True,
+                "returncode": 0,
+                "cleanup_ok": True,
+                "output": "Assembler successful\n",
+            }
+
+        report = quartus_flow.run_mif_reload(
+            self.repo,
+            "fpga-demo",
+            self._changed_software_image,
+            tool_resolver=lambda name: f"X:/quartus/{name}",
+            command_runner=reload_runner,
+        )
+        self.assertTrue(report["ok"], report)
+        return report
+
+    def _fake_programmer(self):
+        tool = self.repo / "workdir" / "build" / "quartus" / "bin" / "quartus_pgm"
+        tool.parent.mkdir(parents=True, exist_ok=True)
+        tool.write_text("fake quartus programmer\n", encoding="utf-8")
+        return tool
+
+    @staticmethod
+    def _successful_program_runner(command, cwd, timeout):
+        del cwd, timeout
+        if command[-1] == "-l":
+            return {
+                "ok": True,
+                "returncode": 0,
+                "cleanup_ok": True,
+                "output": "1) USB-Blaster [USB-0]\n",
+            }
+        return {
+            "ok": True,
+            "returncode": 0,
+            "cleanup_ok": True,
+            "output": (
+                "Info: Quartus Prime Programmer was successful. "
+                "0 errors, 0 warnings\n100% (successful)\n"
+            ),
+        }
+
+    def _run_safe_program(
+        self,
+        *,
+        artifact_flow="full",
+        image_validator=None,
+        command_runner=None,
+        quartus_pgm=None,
+        tool_resolver=lambda _name: None,
+        cable=None,
+    ):
+        if image_validator is None:
+            image_validator = lambda selector: self._software_image(
+                selector=selector, dry_run=False
+            )
+        if command_runner is None:
+            command_runner = self._successful_program_runner
+        if quartus_pgm is None:
+            quartus_pgm = str(self._fake_programmer())
+        return fpga_program.run(
+            self.repo,
+            "fpga-demo",
+            image_validator,
+            artifact_flow=artifact_flow,
+            quartus_pgm=quartus_pgm,
+            cable=cable,
+            tool_resolver=tool_resolver,
+            command_runner=command_runner,
+        )
+
+    def test_safe_program_accepts_authenticated_full_compile_and_strict_success(self):
+        self._prepare_program_full_compile()
+        report = self._run_safe_program()
+
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["status"], "success")
+        self.assertTrue(report["verification"]["ok"])
+        self.assertTrue(report["verification"]["artifact_contract"])
+        self.assertTrue(
+            report["verification"]["provenance_unchanged_before_programming"]
+        )
+        self.assertEqual(report["cable"]["selected"], "USB-Blaster [USB-0]")
+        self.assertEqual(
+            report["sof"]["sha256"], report["sof"]["post_program_sha256"]
+        )
+        self.assertEqual(
+            report["sof"]["sha256"], report["program_snapshot"]["sha256"]
+        )
+        self.assertIn(
+            "/safe_program/authenticated/",
+            report["commands"]["program"][-1].replace("\\", "/"),
+        )
+        self.assertFalse(report["uart_sanity"]["checked"])
+        self.assertEqual(report["uart_sanity"]["status"], "not_run")
+        self.assertTrue(
+            (self.repo / "workdir/fpga/rv_cpu/de10_lite/fpga-demo/"
+             "safe_program/reports/safe_program.json").is_file()
+        )
+
+    def test_safe_program_accepts_quartus_251_configuration_evidence(self):
+        self._prepare_program_full_compile()
+
+        def runner(command, cwd, timeout):
+            del cwd, timeout
+            if command[-1] == "-l":
+                return {
+                    "ok": True,
+                    "returncode": 0,
+                    "cleanup_ok": True,
+                    "output": "1) USB-Blaster [USB-0]\n",
+                }
+            return {
+                "ok": True,
+                "returncode": 0,
+                "cleanup_ok": True,
+                "output": (
+                    "Info (209007): Configuration succeeded -- 1 device(s) configured\n"
+                    "Info (209011): Successfully performed operation(s)\n"
+                    "Info: Quartus Prime Programmer was successful. 0 errors, 0 warnings\n"
+                ),
+            }
+
+        report = self._run_safe_program(command_runner=runner)
+
+        self.assertTrue(report["ok"], report)
+        self.assertFalse(report["verification"]["progress_100_percent"])
+        self.assertTrue(report["verification"]["configuration_succeeded"])
+        self.assertTrue(report["verification"]["operations_succeeded"])
+        self.assertTrue(report["verification"]["configuration_success_evidence"])
+    def test_safe_program_accepts_authenticated_reload_in_auto_mode(self):
+        self._prepare_program_reload()
+
+        report = self._run_safe_program(
+            artifact_flow="auto",
+            image_validator=lambda selector: self._changed_software_image(
+                selector=selector, dry_run=False
+            ),
+        )
+
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["artifact_flow"], "mif_reload")
+        self.assertTrue(
+            report["verification"]["program_snapshot_matches_authenticated_sof"]
+        )
+        self.assertEqual(
+            report["sof"]["sha256"], report["program_snapshot"]["sha256"]
+        )
+
+    def test_safe_program_dry_run_is_write_free_and_plans_commands(self):
+        report = fpga_program.run(
+            self.repo,
+            "fpga-demo",
+            lambda _selector: self.fail("dry-run must not inspect a built image"),
+            dry_run=True,
+        )
+
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["status"], "planned")
+        self.assertEqual(report["commands"]["discovery"], ["quartus_pgm", "-l"])
+        self.assertIn("<USB-Blaster index>", report["commands"]["program"])
+        self.assertFalse(
+            (self.repo / "workdir/fpga/rv_cpu/de10_lite/fpga-demo/safe_program").exists()
+        )
+
+    def test_safe_program_rejects_missing_sof(self):
+        self._prepare_program_full_compile()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "full")
+        plan["sof"].unlink()
+
+        report = self._run_safe_program()
+
+        self.assertFalse(report["ok"])
+        self.assertFalse(report["programming"]["attempted"])
+        self.assertIn("builder-declared SOF is missing", report["reason"])
+
+    def test_safe_program_rejects_substituted_or_stale_sof(self):
+        self._prepare_program_full_compile()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "full")
+        plan["sof"].write_bytes(plan["sof"].read_bytes() + b"substitution")
+
+        report = self._run_safe_program()
+
+        self.assertFalse(report["ok"])
+        self.assertFalse(report["programming"]["attempted"])
+        self.assertIn("hash mismatch", report["reason"])
+
+    def test_safe_program_rejects_artifact_report_hash_mismatch(self):
+        self._prepare_program_full_compile()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "full")
+        payload = json.loads(plan["source_plan"]["report_json"].read_text(encoding="utf-8"))
+        payload["artifacts"][plan["sof_name"]]["sha256"] = "0" * 64
+        plan["source_plan"]["report_json"].write_text(json.dumps(payload), encoding="utf-8")
+
+        report = self._run_safe_program()
+
+        self.assertFalse(report["ok"])
+        self.assertIn("artifact hash mismatch", report["reason"])
+
+    def test_safe_program_rejects_wrong_artifact_report_identity(self):
+        self._prepare_program_full_compile()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "full")
+        report_path = plan["source_plan"]["report_json"]
+        original = json.loads(report_path.read_text(encoding="utf-8"))
+        cases = (
+            ("target", "mif_reload"),
+            ("flow", "mif_reload"),
+            ("selector", "c-smoke"),
+            ("project", "wrong_project"),
+        )
+        for key, value in cases:
+            with self.subTest(key=key):
+                payload = dict(original)
+                payload[key] = value
+                report_path.write_text(json.dumps(payload), encoding="utf-8")
+                runner = mock.Mock()
+
+                report = self._run_safe_program(command_runner=runner)
+
+                self.assertFalse(report["ok"])
+                self.assertIn(f"artifact report {key}", report["reason"])
+                runner.assert_not_called()
+        report_path.write_text(json.dumps(original), encoding="utf-8")
+
+    def test_safe_program_rejects_stale_structural_full_compile(self):
+        self._prepare_program_full_compile()
+        (self.board / "frog_cpu_de10_lite.qsf").write_text(
+            (self.board / "frog_cpu_de10_lite.qsf").read_text(encoding="utf-8")
+            + "set_global_assignment -name SEED 2\n",
+            encoding="utf-8",
+        )
+
+        report = self._run_safe_program()
+
+        self.assertFalse(report["ok"])
+        self.assertIn("changed after full compile", report["reason"])
+
+    def test_safe_program_rejects_missing_full_compile_report(self):
+        self._prepare_program_full_compile()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "full")
+        plan["source_plan"]["report_json"].unlink()
+
+        report = self._run_safe_program()
+
+        self.assertFalse(report["ok"])
+        self.assertIn("selected artifact report is unavailable", report["reason"])
+
+    def test_safe_program_rejects_malformed_full_compile_report(self):
+        self._prepare_program_full_compile()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "full")
+        plan["source_plan"]["report_json"].write_text("[]", encoding="utf-8")
+
+        report = self._run_safe_program()
+
+        self.assertFalse(report["ok"])
+        self.assertIn("must contain a JSON mapping", report["reason"])
+
+    def test_safe_program_rejects_wrong_board_project_and_top(self):
+        original = (self.board / "build.yaml").read_text(encoding="utf-8")
+        replacements = (
+            ("board: de10_lite", "board: wrong_board", "board"),
+            (
+                "project: frog_cpu_de10_lite",
+                "project: wrong_project",
+                "project",
+            ),
+            (
+                "top: frog_cpu_de10_lite_top",
+                "top: wrong_top",
+                "top",
+            ),
+        )
+        for before, after, label in replacements:
+            with self.subTest(label=label):
+                (self.board / "build.yaml").write_text(
+                    original.replace(before, after), encoding="utf-8"
+                )
+                report = fpga_program.run(
+                    self.repo,
+                    "fpga-demo",
+                    lambda _selector: {},
+                    dry_run=True,
+                )
+                self.assertFalse(report["ok"])
+                self.assertIn(label, report["reason"])
+        (self.board / "build.yaml").write_text(original, encoding="utf-8")
+
+    def test_safe_program_has_no_arbitrary_or_source_tree_sof_input(self):
+        self._prepare_program_full_compile()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "full")
+        ad_hoc = self.board / "output_files" / "frog_cpu_de10_lite.sof"
+        ad_hoc.parent.mkdir()
+        ad_hoc.write_bytes(b"ad-hoc-sof" * 128)
+        plan["sof"] = ad_hoc
+
+        artifact = fpga_program._validate_artifact(
+            self.repo,
+            plan,
+            lambda selector: self._software_image(
+                selector=selector, dry_run=False
+            ),
+        )
+
+        self.assertFalse(artifact["ok"])
+        self.assertTrue(
+            any(
+                "source-tree/ad-hoc SOFs are prohibited" in failure
+                for failure in artifact["failures"]
+            ),
+            artifact,
+        )
+
+    def test_safe_program_rejects_missing_or_bad_quartus_pgm_resolution(self):
+        self._prepare_program_full_compile()
+        missing = self.repo / "missing" / "quartus_pgm"
+        report = self._run_safe_program(quartus_pgm=str(missing))
+        self.assertFalse(report["ok"])
+        self.assertIn("requested quartus_pgm path is missing", report["reason"])
+
+        bad = self.repo / "workdir" / "bad-quartus-directory"
+        bad.mkdir(parents=True)
+        report = self._run_safe_program(
+            quartus_pgm="quartus_pgm",
+            tool_resolver=lambda _name: str(bad),
+        )
+        self.assertFalse(report["ok"])
+        self.assertIn("non-file", report["reason"])
+
+    def test_safe_program_rejects_missing_usb_blaster(self):
+        self._prepare_program_full_compile()
+
+        def runner(command, cwd, timeout):
+            del cwd, timeout
+            self.assertEqual(command[-1], "-l")
+            return {
+                "ok": True,
+                "returncode": 0,
+                "cleanup_ok": True,
+                "output": "1) Intel FPGA Download Cable\n",
+            }
+
+        report = self._run_safe_program(command_runner=runner)
+
+        self.assertFalse(report["ok"])
+        self.assertFalse(report["programming"]["attempted"])
+        self.assertIn("no USB-Blaster", report["reason"])
+
+    def test_safe_program_rejects_ambiguous_usb_blaster_selection(self):
+        self._prepare_program_full_compile()
+
+        def runner(command, cwd, timeout):
+            del cwd, timeout
+            self.assertEqual(command[-1], "-l")
+            return {
+                "ok": True,
+                "returncode": 0,
+                "cleanup_ok": True,
+                "output": (
+                    "1) USB-Blaster [USB-0]\n"
+                    "2) USB-BlasterII [USB-1]\n"
+                ),
+            }
+
+        report = self._run_safe_program(command_runner=runner)
+
+        self.assertFalse(report["ok"])
+        self.assertIn("multiple USB-Blaster", report["reason"])
+
+    def test_safe_program_uses_explicit_cable_when_discovery_is_ambiguous(self):
+        self._prepare_program_full_compile()
+        calls = []
+
+        def runner(command, cwd, timeout):
+            del cwd, timeout
+            calls.append(command)
+            if command[-1] == "-l":
+                return {
+                    "ok": True,
+                    "returncode": 0,
+                    "cleanup_ok": True,
+                    "output": (
+                        "1) USB-Blaster [USB-0]\n"
+                        "2) USB-BlasterII [USB-1]\n"
+                    ),
+                }
+            return {
+                "ok": True,
+                "returncode": 0,
+                "cleanup_ok": True,
+                "output": (
+                    "Info: Quartus Prime Programmer was successful. "
+                    "0 errors, 0 warnings\n100% (successful)\n"
+                ),
+            }
+
+        report = self._run_safe_program(
+            command_runner=runner, cable="USB-BlasterII [USB-1]"
+        )
+
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["cable"]["index"], 2)
+        self.assertEqual(calls[1][calls[1].index("-c") + 1], "2")
+
+    def test_safe_program_rejects_report_change_during_validation(self):
+        self._prepare_program_full_compile()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "full")
+        report_path = plan["source_plan"]["report_json"]
+        runner = mock.Mock()
+
+        def validator(selector):
+            result = self._software_image(selector=selector, dry_run=False)
+            payload = json.loads(report_path.read_text(encoding="utf-8"))
+            payload["changed_during_validation"] = True
+            report_path.write_text(json.dumps(payload), encoding="utf-8")
+            return result
+
+        report = self._run_safe_program(
+            image_validator=validator, command_runner=runner
+        )
+
+        self.assertFalse(report["ok"])
+        self.assertIn(
+            "artifact report or materialization changed during validation",
+            report["reason"],
+        )
+        runner.assert_not_called()
+
+    def test_safe_program_rechecks_provenance_after_cable_discovery(self):
+        self._prepare_program_full_compile()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "full")
+        report_path = plan["source_plan"]["report_json"]
+        calls = []
+
+        def runner(command, cwd, timeout):
+            del cwd, timeout
+            calls.append(command)
+            self.assertEqual(command[-1], "-l")
+            payload = json.loads(report_path.read_text(encoding="utf-8"))
+            payload["changed_during_discovery"] = True
+            report_path.write_text(json.dumps(payload), encoding="utf-8")
+            return {
+                "ok": True,
+                "returncode": 0,
+                "cleanup_ok": True,
+                "output": "1) USB-Blaster [USB-0]\n",
+            }
+
+        report = self._run_safe_program(command_runner=runner)
+
+        self.assertFalse(report["ok"])
+        self.assertEqual(len(calls), 1)
+        self.assertFalse(report["programming"]["attempted"])
+        self.assertFalse(
+            report["verification"]["provenance_unchanged_before_programming"]
+        )
+        self.assertIn(
+            "artifact report or materialization changed before programming",
+            report["reason"],
+        )
+
+    def test_safe_program_rejects_discovery_timeout_or_cleanup_failure(self):
+        cases = (
+            (
+                "timeout",
+                {
+                    "ok": False,
+                    "returncode": -1,
+                    "timed_out": True,
+                    "cleanup_ok": True,
+                    "output": "1) USB-Blaster [USB-0]\n",
+                },
+                "timed out",
+            ),
+            (
+                "cleanup",
+                {
+                    "ok": True,
+                    "returncode": 0,
+                    "timed_out": False,
+                    "cleanup_ok": False,
+                    "output": "1) USB-Blaster [USB-0]\n",
+                },
+                "cleanup failed",
+            ),
+        )
+        for name, result, expected in cases:
+            with self.subTest(name=name):
+                self._prepare_program_full_compile()
+                calls = []
+
+                def runner(command, cwd, timeout):
+                    del cwd, timeout
+                    calls.append(command)
+                    return dict(result)
+
+                report = self._run_safe_program(command_runner=runner)
+
+                self.assertFalse(report["ok"])
+                self.assertEqual(len(calls), 1)
+                self.assertFalse(report["programming"]["attempted"])
+                self.assertIn(expected, report["reason"])
+
+    def test_safe_program_rejects_program_timeout_cleanup_or_error_signature(self):
+        success = (
+            "Info: Quartus Prime Programmer was successful. "
+            "0 errors, 0 warnings\n100% (successful)\n"
+        )
+        cases = (
+            (
+                "timeout",
+                {
+                    "ok": False,
+                    "returncode": -1,
+                    "timed_out": True,
+                    "cleanup_ok": True,
+                    "output": success,
+                },
+                "timed out",
+            ),
+            (
+                "cleanup",
+                {
+                    "ok": True,
+                    "returncode": 0,
+                    "timed_out": False,
+                    "cleanup_ok": False,
+                    "output": success,
+                },
+                "cleanup failed",
+            ),
+            (
+                "error",
+                {
+                    "ok": True,
+                    "returncode": 0,
+                    "timed_out": False,
+                    "cleanup_ok": True,
+                    "output": success + "Error: verification failure\n",
+                },
+                "error/failure signature",
+            ),
+        )
+        for name, result, expected in cases:
+            with self.subTest(name=name):
+                self._prepare_program_full_compile()
+
+                def runner(command, cwd, timeout):
+                    del cwd, timeout
+                    if command[-1] == "-l":
+                        return {
+                            "ok": True,
+                            "returncode": 0,
+                            "cleanup_ok": True,
+                            "output": "1) USB-Blaster [USB-0]\n",
+                        }
+                    return dict(result)
+
+                report = self._run_safe_program(command_runner=runner)
+
+                self.assertFalse(report["ok"])
+                self.assertTrue(report["programming"]["attempted"])
+                self.assertIn(expected, report["reason"])
+
+    def test_safe_program_uses_private_snapshot_if_source_changes_during_program(self):
+        self._prepare_program_full_compile()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "full")
+
+        def runner(command, cwd, timeout):
+            del cwd, timeout
+            if command[-1] == "-l":
+                return {
+                    "ok": True,
+                    "returncode": 0,
+                    "cleanup_ok": True,
+                    "output": "1) USB-Blaster [USB-0]\n",
+                }
+            self.assertIn(
+                "/safe_program/authenticated/",
+                command[-1].replace("\\", "/"),
+            )
+            plan["sof"].write_bytes(b"concurrent-new-build\n" * 128)
+            return {
+                "ok": True,
+                "returncode": 0,
+                "cleanup_ok": True,
+                "output": (
+                    "Info: Quartus Prime Programmer was successful. "
+                    "0 errors, 0 warnings\n100% (successful)\n"
+                ),
+            }
+
+        report = self._run_safe_program(command_runner=runner)
+
+        self.assertTrue(report["ok"], report)
+        self.assertNotEqual(
+            report["sof"]["post_program_sha256"], report["sof"]["sha256"]
+        )
+        self.assertEqual(
+            report["program_snapshot"]["post_program_sha256"],
+            report["program_snapshot"]["sha256"],
+        )
+        self.assertFalse(
+            report["verification"]["source_sof_unchanged_during_programming"]
+        )
+        self.assertTrue(
+            report["verification"][
+                "program_snapshot_unchanged_during_programming"
+            ]
+        )
+
+    def test_safe_program_rejects_existing_selector_programming_lock(self):
+        self._prepare_program_full_compile()
+        lock = fpga_program._program_lock_path(self.repo, "fpga-demo")
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.write_text("pid=other\n", encoding="utf-8")
+        runner = mock.Mock()
+
+        report = self._run_safe_program(command_runner=runner)
+
+        self.assertFalse(report["ok"])
+        self.assertIn("another safe_program attempt", report["reason"])
+        runner.assert_not_called()
+        lock.unlink()
+
+    def test_safe_program_rejects_failed_quartus_pgm_execution(self):
+        self._prepare_program_full_compile()
+
+        def runner(command, cwd, timeout):
+            del cwd, timeout
+            if command[-1] == "-l":
+                return {
+                    "ok": True,
+                    "returncode": 0,
+                    "cleanup_ok": True,
+                    "output": "1) USB-Blaster [USB-0]\n",
+                }
+            return {
+                "ok": False,
+                "returncode": 1,
+                "cleanup_ok": True,
+                "output": "Error (209012): operation failed\n",
+            }
+
+        report = self._run_safe_program(command_runner=runner)
+
+        self.assertFalse(report["ok"])
+        self.assertTrue(report["programming"]["attempted"])
+        self.assertIn("failed with return code 1", report["reason"])
+
+    def test_safe_program_rejects_zero_exit_without_configuration_proof(self):
+        self._prepare_program_full_compile()
+
+        def runner(command, cwd, timeout):
+            del cwd, timeout
+            if command[-1] == "-l":
+                return {
+                    "ok": True,
+                    "returncode": 0,
+                    "cleanup_ok": True,
+                    "output": "1) USB-Blaster [USB-0]\n",
+                }
+            return {
+                "ok": True,
+                "returncode": 0,
+                "cleanup_ok": True,
+                "output": "Programming command completed\n",
+            }
+
+        report = self._run_safe_program(command_runner=runner)
+
+        self.assertFalse(report["ok"])
+        self.assertIn("lacks the Programmer success banner", report["reason"])
+        self.assertIn("lacks affirmative configuration-success", report["reason"])
+
+    def test_safe_program_rejects_incomplete_modern_configuration_evidence(self):
+        self._prepare_program_full_compile()
+
+        def runner(command, cwd, timeout):
+            del cwd, timeout
+            if command[-1] == "-l":
+                return {
+                    "ok": True,
+                    "returncode": 0,
+                    "cleanup_ok": True,
+                    "output": "1) USB-Blaster [USB-0]\n",
+                }
+            return {
+                "ok": True,
+                "returncode": 0,
+                "cleanup_ok": True,
+                "output": (
+                    "Info (209007): Configuration succeeded -- 1 device(s) configured\n"
+                    "Info: Quartus Prime Programmer was successful. 0 errors, 0 warnings\n"
+                ),
+            }
+
+        report = self._run_safe_program(command_runner=runner)
+
+        self.assertFalse(report["ok"])
+        self.assertFalse(report["verification"]["configuration_success_evidence"])
+        self.assertIn("lacks affirmative configuration-success", report["reason"])
+    def test_safe_program_rejects_missing_reload_report(self):
+        self._prepare_program_reload()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "reload")
+        plan["source_plan"]["report_json"].unlink()
+
+        report = self._run_safe_program(
+            artifact_flow="reload",
+            image_validator=lambda selector: self._changed_software_image(
+                selector=selector, dry_run=False
+            ),
+        )
+
+        self.assertFalse(report["ok"])
+        self.assertIn("selected artifact report", report["reason"])
+
+    def test_safe_program_rejects_malformed_reload_report(self):
+        self._prepare_program_reload()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "reload")
+        plan["source_plan"]["report_json"].write_text("[]", encoding="utf-8")
+
+        report = self._run_safe_program(
+            artifact_flow="reload",
+            image_validator=lambda selector: self._changed_software_image(
+                selector=selector, dry_run=False
+            ),
+        )
+
+        self.assertFalse(report["ok"])
+        self.assertIn("selected artifact report", report["reason"])
+
+    def test_safe_program_rejects_incompatible_reload_materialization(self):
+        self._prepare_program_reload()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "reload")
+        payload = json.loads(
+            plan["source_plan"]["materialization_manifest"].read_text(encoding="utf-8")
+        )
+        payload["selector"] = "c-smoke"
+        plan["source_plan"]["materialization_manifest"].write_text(
+            json.dumps(payload), encoding="utf-8"
+        )
+
+        report = self._run_safe_program(
+            artifact_flow="reload",
+            image_validator=lambda selector: self._changed_software_image(
+                selector=selector, dry_run=False
+            ),
+        )
+
+        self.assertFalse(report["ok"])
+        self.assertIn("materialization selector", report["reason"])
+
+    def test_safe_program_rechecks_reload_assembler_report(self):
+        self._prepare_program_reload()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "reload")
+        plan["source_plan"]["outputs"]["frog_cpu_de10_lite.asm.rpt"].unlink()
+
+        report = self._run_safe_program(
+            artifact_flow="reload",
+            image_validator=lambda selector: self._changed_software_image(
+                selector=selector, dry_run=False
+            ),
+        )
+
+        self.assertFalse(report["ok"])
+        self.assertIn("assembler", report["reason"])
+
+    def test_safe_program_rechecks_reload_command_evidence(self):
+        self._prepare_program_reload()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "reload")
+        payload = json.loads(
+            plan["source_plan"]["report_json"].read_text(encoding="utf-8")
+        )
+        payload["commands"]["assembler"]["ok"] = False
+        plan["source_plan"]["report_json"].write_text(
+            json.dumps(payload), encoding="utf-8"
+        )
+
+        report = self._run_safe_program(
+            artifact_flow="reload",
+            image_validator=lambda selector: self._changed_software_image(
+                selector=selector, dry_run=False
+            ),
+        )
+
+        self.assertFalse(report["ok"])
+        self.assertIn("clean assembler command", report["reason"])
+
+    def test_safe_program_invalidates_stale_pass_before_early_failure(self):
+        self._prepare_program_full_compile()
+        plan = fpga_program.build_plan(self.repo, "fpga-demo", "full")
+        plan["reports_dir"].mkdir(parents=True)
+        plan["report_json"].write_text(
+            json.dumps({"status": "success", "ok": True}), encoding="utf-8"
+        )
+        stale_program_report = plan["flow_root"] / "reports" / "safe_program.json"
+        stale_program_report.write_text(
+            json.dumps({"status": "success", "ok": True}), encoding="utf-8"
+        )
+        full_report = plan["source_plan"]["report_json"]
+        full_report.unlink()
+
+        report = self._run_safe_program()
+
+        self.assertFalse(report["ok"])
+        self.assertTrue(report["invalidated_previous_output"])
+        replacement = json.loads(
+            stale_program_report.read_text(encoding="utf-8")
+        )
+        self.assertFalse(replacement["ok"])
+        self.assertEqual(replacement["status"], "failed")
 
     def test_manifest_plan_collects_qsf_sources_and_include_dependencies(self):
         plan = quartus_flow.build_plan(
@@ -1571,6 +2408,57 @@ generated_ignored:
 
 
 class QuartusBuilderCliTests(unittest.TestCase):
+
+    def test_direct_safe_program_dispatches_all_safety_selectors(self):
+        planned = {
+            "schema": fpga_program.PROGRAM_SCHEMA,
+            "target": "safe_program",
+            "selector": "fpga-demo",
+            "dry_run": True,
+            "ok": True,
+            "status": "planned",
+        }
+        with mock.patch.object(
+            frog_builder, "run_safe_program", return_value=planned
+        ) as run:
+            stdout = io.StringIO()
+            with mock.patch("sys.stdout", stdout):
+                rc = frog_builder.main([
+                    "-safe_program",
+                    "-selector", "fpga-demo",
+                    "-artifact_flow", "reload",
+                    "-quartus_pgm", "workdir/build/quartus/bin/quartus_pgm",
+                    "-cable", "USB-Blaster [USB-0]",
+                    "-dry_run",
+                    "-json",
+                ])
+        self.assertEqual(rc, 0)
+        run.assert_called_once_with(
+            selector="fpga-demo",
+            dry_run=True,
+            artifact_flow="reload",
+            quartus_pgm_path="workdir/build/quartus/bin/quartus_pgm",
+            cable="USB-Blaster [USB-0]",
+        )
+        self.assertEqual(json.loads(stdout.getvalue())["status"], "planned")
+
+    def test_direct_safe_program_rejects_unknown_selector_and_bad_flags(self):
+        stdout = io.StringIO()
+        with mock.patch("sys.stdout", stdout):
+            rc = frog_builder.main([
+                "-safe_program", "-selector", "not-registered",
+                "-dry_run", "-json",
+            ])
+        self.assertEqual(rc, 1)
+        report = json.loads(stdout.getvalue())
+        self.assertFalse(report["ok"])
+        self.assertIn("unsupported FPGA image selector", report["reason"])
+
+        with mock.patch.object(frog_builder, "run_safe_program") as run:
+            with mock.patch("sys.stderr", io.StringIO()):
+                rc = frog_builder.main(["-safe_program", "-unknown"])
+        self.assertEqual(rc, 2)
+        run.assert_not_called()
     def test_direct_quartus_actions_dispatch_selector_and_dry_run(self):
         planned = {
             "target": "quartus_synth",
@@ -1683,7 +2571,10 @@ class QuartusBuilderCliTests(unittest.TestCase):
 
     def test_target_taxonomy_marks_quartus_actions_implemented(self):
         targets = {target.name: target for target in frog_builder.TARGETS}
-        for name in ("quartus_synth", "quartus_full_compile", "mif_reload"):
+        for name in (
+            "quartus_synth", "quartus_full_compile", "mif_reload",
+            "safe_program",
+        ):
             self.assertEqual(targets[name].status, "implemented")
             self.assertEqual(targets[name].runner, "self-hosted")
 

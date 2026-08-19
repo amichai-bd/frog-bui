@@ -17,6 +17,8 @@ own a second backend.
 - Let users print the exact resolved Python builder command before running it.
 - Give unsupported selectors and combinations deterministic, actionable errors.
 - Preserve direct Python builder actions as the preferred agent/CI contract.
+- Make programming select only authenticated builder-owned artifacts and fail
+  closed on ambiguous hardware or incomplete vendor success evidence.
 
 ## Non-Goals
 
@@ -34,6 +36,7 @@ own a second backend.
 | Run a regression | Map `-regress` and optional `-label` to the builder regression action. |
 | Run static checks | Map `-lint rtl` or `-lint dv` to the owning compile/static action. |
 | Select an FPGA flow | Map synth/full/reload/program plus an explicit image to a builder-owned FPGA action. |
+| Program safely | Accept no arbitrary SOF path; authenticate the same-selector full/reload artifact, select one USB-Blaster, and require strict Quartus configuration proof. |
 | Collect statistics | Map `-stats` to the builder statistics action. |
 | Inspect safely | `-dry_run` reports `PLANNED`, prints the resolved command, and performs no selected action or write. |
 | Consume safely | Keep canonical `-json` reports compatible for CI, tests, and scripts while normal text remains concise. |

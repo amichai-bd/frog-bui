@@ -87,7 +87,7 @@ Normal mode executes the resolved direct action. `-dry_run` prints the exact
 `python tools/build/frog_builder.py ...` command without running it; `-json`
 provides structured resolution output. FPGA mappings resolve only to the
 builder-owned targets and never call vendor tools directly. Synthesis, full
-compile, and MIF reload are implemented; programming remains planned for #34.
+compile, MIF reload, and safe USB-Blaster programming are implemented.
 
 The direct host-check command remains available for debugging:
 
@@ -120,7 +120,7 @@ and builder-owned Quartus/reload targets plus planned later families:
 | `quartus_synth` | Quartus synthesis | implemented project materialization, selected-image staging, `quartus_map`, and report checks | self-hosted |
 | `quartus_full_compile` | Quartus full compile | implemented project materialization, selected-image staging, complete flow, report checks, and SOF check | self-hosted |
 | `mif_reload` | MIF reload | implemented same-selector compatibility check, fitted-database update, assembler, and fresh-SOF checks | self-hosted |
-| `safe_program` | safe programming | planned | self-hosted later |
+| `safe_program` | safe programming | implemented authenticated artifact selection, USB-Blaster discovery, strict Quartus proof, and normalized status | self-hosted |
 | `stats_collection` | stats collection | implemented JSON/Markdown CI report | hosted |
 | `wiki_generation` | wiki generation | implemented | hosted |
 
@@ -222,7 +222,12 @@ report. This prevents a preflight failure, mocked result, or dry-run from
 referencing an older invocation's `*_latest.log`. Dry-run remains write-free
 and always prints `DETAILS: NOT_APPLICABLE`.
 
-## Quartus Synthesis And Full Compile
+For `safe_program`, the human summary derives board contact from the nested
+discovery/programming attempt evidence, selects the nested authenticated
+`sof.path` as the important artifact, uses the backend remediation as the next
+action, and exposes only report/log paths listed by that invocation.
+
+## Quartus Build, Reload, And Safe Programming
 
 The direct commands are:
 
@@ -233,6 +238,7 @@ python tools/build/frog_builder.py -quartus_synth -selector c-smoke -software_to
 python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -software_toolchain wsl
 python tools/build/frog_builder.py -mif_reload -selector fpga-demo
 python tools/build/frog_builder.py -mif_reload -selector fpga-demo -software_toolchain wsl
+python tools/build/frog_builder.py -safe_program -selector fpga-demo
 ```
 
 Each action validates `src/fpga/rv_cpu/de10_lite/build.yaml`, checked-in
@@ -270,9 +276,17 @@ affirmative processed-MIF records, a zero-error assembler report, and a
 nontruncated fresh SOF are mandatory; warnings/path mentions, missing or extra
 bindings, interrupted commands, and unchanged SOF content after a changed
 payload fail. Issue #33 performs no board programming. The detailed
-same-selector, isolation, false-PASS, and future programming-handoff contract is
+same-selector, isolation, false-PASS, and safe-program handoff contract is
 `wiki/src/fpga/quartus/mif-reload.md`.
 
+`safe_program` accepts no SOF path. It selects the exact builder-declared
+full-compile or reload SOF, reuses their current compatibility/evidence checks,
+takes an exact-hash private snapshot under an exclusive selector lock, re-hashes
+source and snapshot evidence before programming, discovers an unambiguous
+USB-Blaster with `quartus_pgm -l`, and requires zero exit plus the Programmer
+success banner and either `100% (successful)`, or both `Configuration succeeded -- <N> device(s) configured` and `Successfully performed operation(s)`. It writes
+`frog.fpga_program.v1` JSON/Markdown/log evidence below the selector's
+`safe_program/reports/` root. UART ping is a separate post-program verdict.
 Executed actions write `frog.quartus_flow.v1` JSON, Markdown, and the complete
 Quartus log below the flow's `reports/` directory, plus a
 `frog.quartus_materialization.v1` source/MIF hash record; reload instead writes
@@ -416,6 +430,8 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -software_toolchain wsl` | Builds the image with WSL, runs native Windows full compile, and enforces return code, required reports, timing evidence, and SOF. |
 | `python tools/build/frog_builder.py -mif_reload -selector fpga-demo -dry_run -json` | Write-free reload plan names the same-selector base path, both vendor commands, materialization, assembler report, and SOF without claiming compatibility was checked. |
 | `python tools/build/frog_builder.py -mif_reload -selector fpga-demo -software_toolchain wsl` | On the split host, builds the selected image in WSL, verifies a same-selector native full compile, updates all fitted MIFs with native Quartus, and assembles a fresh SOF. |
+| `python tools/build/frog_builder.py -safe_program -selector fpga-demo -dry_run -json` | Write-free plan validates identity, selector, builder-only SOF/report paths, and discovery/program command shapes; status remains planned. |
+| `python tools/build/frog_builder.py -safe_program -selector fpga-demo` | On a hardware-capable self-hosted machine, authenticates the selected SOF, discovers one USB-Blaster, programs through JTAG, and requires strict configuration success evidence. |
 | `python -m unittest tools.build.test_quartus_flow -v` | Covers exact output/selector contracts, native/WSL forwarding, write-free dry-run, include/MIF materialization, authenticated base/copy provenance, exact ten-record processing, assembler false-PASS gates, interrupted commands, staged-image substitution, stale-output/SOF rejection, reports/timing, and missing tools. |
 | `python -m unittest tools.stats.test_ci_stats -v` | Pass/fail/planned counting, missing-required-input, output, and dry-run contracts pass. |
 | `python tools/build/frog_builder.py -stats_collection -dry_run` | Configured report contract validates without reading inputs or writing output. |

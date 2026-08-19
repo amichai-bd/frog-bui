@@ -76,6 +76,17 @@ Read before editing covered paths:
     Quartus remains native. Require the successful generated-image manifest and
     matching MIF hashes at the handoff. Never treat WSL failure, partial output,
     or an existing image as a fallback PASS.
+13. Program only through `frog-build -ip frog_cpu -fpga program -test
+    <selector>` or direct `-safe_program -selector <selector>`. Accept no SOF
+    path. Authenticate the exact current same-selector full-compile or reload
+    report, materialization, declared outputs, and hashes; take an exact-hash
+    private snapshot under an exclusive selector lock, then recheck source and
+    snapshot provenance before `quartus_pgm` changes hardware.
+14. Require exactly one USB-Blaster unless the user explicitly selects a
+    discovered cable. A zero return code alone is not success: require
+    affirmative configuration evidence: either `100% (successful)`, or both the Quartus configuration-succeeded and operations-succeeded lines; reject error or cleanup evidence,
+    and invalidate stale programming PASS output before every real attempt.
+    Dry-run stays write-free. UART ping is a separate post-program board verdict.
 
 ## Conflict Handling
 

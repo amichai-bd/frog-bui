@@ -12,7 +12,7 @@ For selector `<image>` and action `<flow>`, the stable root is:
 workdir/fpga/rv_cpu/de10_lite/<image>/<flow>/
 ```
 
-The current flows are `quartus_synth`, `quartus_full_compile`, and `mif_reload`.
+The current flows are `quartus_synth`, `quartus_full_compile`, `mif_reload`, and `safe_program`.
 
 | Generated path | Contract |
 | --- | --- |
@@ -24,6 +24,13 @@ The current flows are `quartus_synth`, `quartus_full_compile`, and `mif_reload`.
 | `reports/<flow>.json` | Normalized `frog.quartus_flow.v1` machine report. |
 | `reports/<flow>.md` | Reviewer-facing result, command, and artifact table. |
 | `reports/<flow>.log` | Complete captured Quartus stdout/stderr. |
+| `safe_program/authenticated/<project>.sof` | Ephemeral exact-byte snapshot passed to `quartus_pgm`; its hash must equal the authenticated source SOF. |
+
+The `safe_program` root contains normalized reports/logs plus one private
+authenticated programming snapshot. The snapshot is copied only after source
+provenance passes, must retain the exact source SHA-256, is protected from
+overlapping safe-program attempts by a selector lock, and is never a second
+source of truth.
 
 Every real attempt deletes and recreates the selected selector/flow root before
 tool resolution. Before recursive deletion, the builder rejects any symlink or
@@ -91,15 +98,21 @@ reports were inspected, and any machine-detected failure signatures. The
 mapped-instance count, supporting lines, and any missing, mis-hierarchied, or
 width-truncated binding.
 
-Reports are written for executed Quartus commands, including command, artifact,
-or timing failures. After stale-output invalidation, pre-execution failures such
-as a missing licensed tool are returned directly without replacement generated
-output. Dry-run writes nothing.
+`frog.fpga_program.v1` additionally records board/device/project/top identity,
+the selected artifact flow/report/materialization and their hashes, source and
+snapshot SOF hashes, execution lock, structured discovery/program results,
+every discovered cable, the selected USB-Blaster, strict Quartus success
+markers, explicit separate UART status, remediation, and JTAG status.
 
-Future programming must not infer provenance from a path alone. It must consume
-the current successful same-selector report, re-hash the SOF, and require that
-hash to match the report's artifact and assembler evidence before any board
-operation.
+Build/reload reports are written for executed Quartus commands, including
+command, artifact, or timing failures; their pre-execution failures may return
+without replacement output. Safe programming instead writes normalized FAIL
+evidence once its trusted report root is available. Every dry-run writes nothing.
+
+Safe programming never infers provenance from a path alone. It consumes the
+current successful same-selector report, independently rechecks the Issue #32
+or #33 contract, and requires the current SOF hash to match every applicable
+artifact/assembler record before cable discovery and again before programming.
 
 ## Source-Control And Retention Policy
 

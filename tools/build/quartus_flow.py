@@ -30,6 +30,7 @@ FLOW_TOOLS = {
     "quartus_full_compile": "quartus_sh",
 }
 RELOAD_FLOW = "mif_reload"
+PROGRAM_FLOW = "safe_program"
 RELOAD_TOOLS = {
     "database": "quartus_cdb",
     "assembler": "quartus_asm",
@@ -418,6 +419,26 @@ def validate_board_manifest(repo_root: Path, manifest: dict) -> dict:
             f"flows.{RELOAD_FLOW}.required_outputs must be the canonical reload artifact set: "
             + ", ".join(expected_reload_outputs)
         )
+    program_contract = _require_mapping(flows, PROGRAM_FLOW)
+    if program_contract.get("tool") != "quartus_pgm":
+        raise QuartusFlowError(
+            f"flows.{PROGRAM_FLOW}.tool must be quartus_pgm"
+        )
+    if program_contract.get("runner") != "self-hosted":
+        raise QuartusFlowError(
+            f"flows.{PROGRAM_FLOW}.runner must be self-hosted"
+        )
+    if program_contract.get("output_subdir") != PROGRAM_FLOW:
+        raise QuartusFlowError(
+            f"flows.{PROGRAM_FLOW}.output_subdir must be {PROGRAM_FLOW}"
+        )
+    if _require_list(program_contract, "artifact_flows") != [
+        RELOAD_FLOW, "quartus_full_compile"
+    ]:
+        raise QuartusFlowError(
+            f"flows.{PROGRAM_FLOW}.artifact_flows must prefer mif_reload then "
+            "quartus_full_compile"
+        )
     return manifest
 
 
@@ -466,7 +487,7 @@ def _qsf_source_paths(repo_root: Path, board_dir: Path, qsf_path: Path) -> List[
 
 
 def _flow_root_for_attempt(repo_root: Path, selector: str, flow: str) -> Path:
-    supported = {*FLOW_TOOLS, RELOAD_FLOW}
+    supported = {*FLOW_TOOLS, RELOAD_FLOW, PROGRAM_FLOW}
     if flow not in supported:
         raise QuartusFlowError(
             f"unsupported Quartus flow '{flow}'; supported flows: "
