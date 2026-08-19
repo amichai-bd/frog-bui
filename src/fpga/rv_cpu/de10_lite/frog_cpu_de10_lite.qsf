@@ -12,6 +12,7 @@ set_global_assignment -name SDC_FILE frog_cpu_de10_lite.sdc
 set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
 set_global_assignment -name ENABLE_OCT_DONE OFF
 set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 256
+set_global_assignment -name OPTIMIZATION_MODE "AGGRESSIVE PERFORMANCE"
 set_global_assignment -name VERILOG_MACRO FROG_DISABLE_ASSERTIONS
 set_global_assignment -name VERILOG_MACRO FROG_QUARTUS
 
