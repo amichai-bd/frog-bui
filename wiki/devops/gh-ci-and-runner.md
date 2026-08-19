@@ -68,7 +68,7 @@ Gating levels:
 | Quartus synthesis | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-quartus_synth -selector <image>` materializes the project, runs `quartus_map`, and retains the map report plus normalized evidence. |
 | Full FPGA compile | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-quartus_full_compile -selector <image>` runs the complete flow and retains map/fit/timing/flow reports plus the SOF. |
 | MIF reload | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-mif_reload -selector <image>` validates the same-selector base, runs `quartus_cdb --update_mif` plus `quartus_asm`, and retains compatibility/MIF/SOF evidence; no board required. |
-| Safe programming | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Board programming via builder/wrapper targets only. |
+| Safe programming | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-safe_program -selector <image>` authenticates a builder-owned SOF, selects one USB-Blaster, and requires strict Quartus success proof. |
 | Board/UART validation | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Requires physical board and UART access. |
 
 Rules that follow from this matrix:
@@ -147,7 +147,9 @@ structured failure contract is defined in
 | `workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/materialization.json` | Hash-traceable generated Quartus project and selected-MIF record. |
 | `workdir/fpga/rv_cpu/de10_lite/<selector>/<flow>/reports/` | Normalized JSON/Markdown/log evidence retained with vendor reports when a self-hosted flow runs. |
 | `workdir/fpga/rv_cpu/de10_lite/<selector>/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.sof` | Builder-declared base full-compile SOF. |
-| `workdir/fpga/rv_cpu/de10_lite/<selector>/mif_reload/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.sof` | Builder-declared refreshed SOF and adjacent assembler report; later safe programming must choose provenance explicitly. |
+| `workdir/fpga/rv_cpu/de10_lite/<selector>/mif_reload/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.sof` | Builder-declared refreshed SOF and adjacent assembler report; safe programming authenticates this provenance explicitly. |
+| `workdir/fpga/rv_cpu/de10_lite/<selector>/safe_program/authenticated/frog_cpu_de10_lite.sof` | Ephemeral exact-hash snapshot passed to `quartus_pgm` under the selector programming lock; not a source of truth. |
+| `workdir/fpga/rv_cpu/de10_lite/<selector>/safe_program/reports/` | Normalized programming JSON/Markdown/log evidence; it records source/snapshot provenance, cable discovery, command proof, and a separate UART status. |
 
 Generated logs, MIFs, SOFs, simulator databases, Quartus output directories, and
 builder scratch files are not source. CI may retain them as artifacts when they

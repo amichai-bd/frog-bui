@@ -9,9 +9,11 @@ Use the focused contracts for:
 
 - [analysis and synthesis](synthesis.md);
 - [full compile](full-compile.md);
-- [MIF reload](mif-reload.md); and
+- [MIF reload](mif-reload.md);
+- [safe DE10-Lite programming](../de10_lite/programming.md); and
 - [materialization, naming, reports, and retention](artifacts.md).
 
 Real flows require a licensed `runner:self-hosted`. Builder dry-runs are
 write-free portable contract checks and never count as executed Quartus
-evidence. Safe programming remains separately owned by Issue #34.
+evidence. Programming requires the authenticated artifact and USB-Blaster
+proof defined by the safe-program contract.

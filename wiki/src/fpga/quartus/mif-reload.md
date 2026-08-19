@@ -138,8 +138,9 @@ freshly produced after stale-output removal.
 ## Programming Handoff
 
 Issue #33 stops at the generated SOF and never invokes `quartus_pgm`, discovers
-hardware, or changes board state. A future Issue #34 programming action may
-consume a reload artifact only when `reports/mif_reload.json` is successful for
+hardware, or changes board state. The
+[safe programming action](../de10_lite/programming.md) may consume a reload
+artifact only when `reports/mif_reload.json` is successful for
 the requested selector, `base_compatibility.ok`,
 `memory_initialization.ok`, and `assembler.ok` are true, and the current SOF
 SHA-256 equals both `artifacts.frog_cpu_de10_lite.sof.sha256` and

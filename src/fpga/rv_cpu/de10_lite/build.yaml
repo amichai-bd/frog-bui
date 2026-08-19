@@ -71,6 +71,11 @@ flows:
     runner: self-hosted
     output_subdir: mif_reload
     required_outputs: [frog_cpu_de10_lite.asm.rpt, frog_cpu_de10_lite.sof]
+  safe_program:
+    tool: quartus_pgm
+    runner: self-hosted
+    output_subdir: safe_program
+    artifact_flows: [mif_reload, quartus_full_compile]
 # Builder-owned generated output; none of these paths are checked-in sources.
 generated_root: workdir/fpga/rv_cpu/de10_lite
 generated_ignored:
@@ -80,6 +85,3 @@ generated_ignored:
   - "*.mif"
   - "*.sof"
   - "*.pof"
-# Programming remains deferred to Issue #34.
-follow_up:
-  programming: issue-34
