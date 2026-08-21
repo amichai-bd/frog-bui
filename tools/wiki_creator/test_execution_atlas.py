@@ -17,17 +17,36 @@ RENDERER_START = "// FROG_ATLAS_FILE_RENDERER_START"
 RENDERER_END = "// FROG_ATLAS_FILE_RENDERER_END"
 
 
-class _TextContentParser(HTMLParser):
+class _SourceLineParser(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.parts: list[str] = []
+        self.lines: list[str] = []
+        self._depth = 0
+        self._parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attributes: list[tuple[str, str | None]]) -> None:
+        if self._depth:
+            self._depth += 1
+            return
+        attrs = dict(attributes)
+        if tag == "span" and "line-source" in (attrs.get("class") or "").split():
+            self._depth = 1
+            self._parts = []
 
     def handle_data(self, data: str) -> None:
-        self.parts.append(data)
+        if self._depth:
+            self._parts.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self._depth:
+            return
+        self._depth -= 1
+        if not self._depth:
+            self.lines.append("".join(self._parts))
 
     @property
-    def text(self) -> str:
-        return "".join(self.parts)
+    def source(self) -> str:
+        return "\n".join(self.lines)
 
 
 class ExecutionAtlasTests(unittest.TestCase):
@@ -60,10 +79,10 @@ class ExecutionAtlasTests(unittest.TestCase):
             text=True,
         )
         rendered = json.loads(completed.stdout)
-        parser = _TextContentParser()
+        parser = _SourceLineParser()
         parser.feed(rendered["html"])
 
-        self.assertEqual(parser.text, source)
+        self.assertEqual(parser.source, source)
         self.assertEqual(rendered["lineCount"], 7)
         self.assertNotIn('class="line-number"', rendered["html"])
         self.assertEqual(rendered["html"].count('class="code-line"'), 8)
