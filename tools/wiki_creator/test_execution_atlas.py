@@ -11,7 +11,9 @@ from pathlib import Path
 
 from tools.wiki_creator.execution_atlas import (
     CODE_TEMPLATES_MARKER,
+    DV_SECTIONS,
     DV_FILE_MAP_MARKER,
+    curated_dv_sources,
     discover_dv_sources,
     render_execution_atlas,
 )
@@ -162,30 +164,48 @@ class ExecutionAtlasTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "raster image references are not allowed"):
                 render_execution_atlas(root, template)
 
-    def test_real_dv_file_map_is_complete_unique_and_grouped(self) -> None:
+    def test_real_dv_file_map_is_curated_hierarchical_and_representative(self) -> None:
         repo_root = Path(__file__).resolve().parents[2]
         discovered = discover_dv_sources(repo_root)
-        expected = sorted(
-            path.relative_to(repo_root).as_posix()
-            for path in (repo_root / "src" / "dv").rglob("*")
-            if path.is_file()
-        )
-        self.assertEqual(discovered, expected)
         self.assertGreater(len(discovered), 60)
+        curated = curated_dv_sources()
+        self.assertEqual(len(curated), 23)
+        self.assertEqual(len(curated), len(set(curated)))
+        self.assertLess(len(curated), len(discovered) / 2)
+        self.assertTrue(set(curated) < set(discovered))
 
         rendered, dependencies = render_execution_atlas(repo_root, TEMPLATE_PATH)
-        for repository_path in discovered:
+        for repository_path in curated:
             self.assertEqual(rendered.count(f'data-file="{repository_path}"'), 1)
             self.assertEqual(dependencies.count(repository_path), 1)
+        omitted = sorted(set(discovered) - set(curated))
+        self.assertGreater(len(omitted), 40)
+        for repository_path in omitted:
+            self.assertNotIn(f'data-file="{repository_path}"', rendered)
+
         for heading in (
-            "CPU environment + architectural checking",
-            "CPU directed + component smoke",
-            "RV32I conformance",
-            "Executable SoC software tests",
-            "UART component DV",
-            "PS/2 component DV",
+            "CPU architectural checking flow",
+            "Directed CPU and component smoke",
+            "Executable SoC software test",
+            "UART component verification",
+            "PS/2 component verification",
         ):
             self.assertIn(heading, rendered)
+        self.assertEqual(rendered.count('class="dv-section"'), len(DV_SECTIONS))
+        self.assertEqual(rendered.count('class="dv-section" data-dv-section="cpu-architectural" open'), 1)
+        self.assertEqual(rendered.count('class="dv-section" data-dv-section='), len(DV_SECTIONS))
+        for file_type in ("SV", "JSON", "ASM", "PY", "MD"):
+            self.assertIn(f'>{file_type}</span>', rendered)
+        for role in (
+            "case intent + expected checks",
+            "representative RV32I program",
+            "conformance testbench top",
+            "environment + model + scoreboard",
+            "passive packet monitor",
+            "transaction checker",
+        ):
+            self.assertIn(role, rendered)
+        self.assertIn("A curated reading map, not a test inventory.", rendered)
         for removed_ui in (
             'id="frog-overview-toggle"',
             'class="step-rail"',
@@ -210,6 +230,26 @@ class ExecutionAtlasTests(unittest.TestCase):
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "atlas data-file is duplicated"):
+                render_execution_atlas(root, template)
+
+    def test_rejects_a_missing_curated_dv_example(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            selected = curated_dv_sources()
+            for repository_path in selected[1:]:
+                source = root / repository_path
+                source.parent.mkdir(parents=True, exist_ok=True)
+                source.write_text("representative source\n", encoding="utf-8")
+            template = root / "atlas.html"
+            template.write_text(
+                f"{DV_FILE_MAP_MARKER}{CODE_TEMPLATES_MARKER}",
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(
+                ValueError,
+                f"atlas data-file does not exist: {selected[0]}",
+            ):
                 render_execution_atlas(root, template)
 
 

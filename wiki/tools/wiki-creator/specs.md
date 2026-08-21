@@ -149,29 +149,31 @@ warns; missing or unsupported images fail. An image title is converted to a
 The generator creates `execution-atlas.html` as a dedicated top-level Wiki tab and wrapper around `frog-execution-atlas.html`; the Overview contains no atlas iframe. The wrapper offers normal embedded viewing plus an in-page expanded mode implemented with a fixed CSS overlay, scroll locking, an Exit button, Escape handling, and focus restoration. It does not call the browser Fullscreen API. `tools/wiki_creator/templates/frog-execution-atlas.html` is permanent presentation source. Every clickable file block declares a repository-relative `data-file`; dry-run and full generation reject missing, unsafe, duplicate-node, and duplicate-file declarations and inject HTML-escaped complete file contents from the current checkout. The file overlay must preserve that complete text character-for-character after browser parsing, including whitespace, blank lines, terminal newlines, comments, quoted strings, numeric literals, and HTML-sensitive characters. Syntax-color markup and CSS-generated line numbers are presentation only and must not replace, prepend, or otherwise alter the source text. The generated atlas and its code snapshots are disposable output, not checked-in mirrors.
 
 The template contains one `FROG_DV_FILE_MAP` marker. At generation time the
-atlas renderer recursively discovers every maintained file under `src/dv/`
-(currently `.sv`, `.py`, `.json`, `.S`, and `.md` text sources), sorts its
-repository-relative path, and emits exactly one clickable block per file. Path
-rules assign every file to one of these
-stable presentation groups:
+atlas renderer expands an explicit, ordered selection of representative `.sv`,
+`.json`, `.S`, `.py`, and `.md` files. It does not recursively publish every DV
+test. The stable top-level hierarchy is:
 
-| Group | Source scope |
+| Expandable section | Representative content |
 | --- | --- |
-| CPU environment + architectural checking | `src/dv/rv_cpu/tb/**` and the CPU DV README |
-| CPU directed + component smoke | `src/dv/rv_cpu/smoke/**`, excluding the legacy `smoke/rv32i/` subtree |
-| RV32I conformance | `src/dv/rv_cpu/tests/rv32i_conformance/**` and `src/dv/rv_cpu/smoke/rv32i/**` |
-| Executable SoC software tests | Remaining `src/dv/rv_cpu/tests/**` sources |
-| UART component DV | `src/dv/uart_ctrl/**` |
-| PS/2 component DV | `src/dv/ps2_keyboard/**` |
+| CPU architectural checking flow | Suite/case JSON, one readable assembly program, conformance top, typed interface, and the package containing the environment, retirement tracker, independent model hook, and scoreboard |
+| Directed CPU and component smoke | CPU DV orientation, one descriptor/top pair, and the Python-generated compatibility smoke |
+| Executable SoC software test | One software-test selector/top pair plus the shared image-loading harness and testbench package |
+| UART component verification | Orientation, descriptor, top, passive monitor, and checker |
+| PS/2 component verification | Orientation, descriptor, and top as a compact second peripheral pattern |
 
 The generated DV buttons participate in the same path validation, dependency
 report, complete-source injection, and overlay rendering as the maintained
-template buttons. The renderer compares the mapped DV paths to fresh discovery
-and fails on an ungrouped, missing, extra, or duplicated source. The DV lane is
-full width in the atlas's single-column lane stack; group cards and file grids
-collapse responsively. File nodes are equally emphasized by default. The atlas
-contains no guided-story rail, selected-flow/overview controls, relation SVG,
-relationship labels, or active-node muting.
+template buttons. The renderer fails on a missing, unsafe, or duplicated
+selected source but deliberately permits unselected DV files. Every selected
+button displays its file type and role. Each top-level section uses native
+`details`/`summary` disclosure; only the CPU architectural path is initially
+open. Role cards and file grids collapse responsively within the full-width DV
+lane. Adding a DV file does not change the atlas automatically. Maintainers
+update the explicit set only when it improves representative coverage or the
+reading flow, while keeping each repository path unique.
+
+The atlas contains no guided-story rail, selected-flow/overview controls,
+relation SVG, relationship labels, or active-node muting.
 
 Atlas presentation source is restricted to diffable text formats: Markdown, HTML, CSS, JavaScript, and XML-based SVG. SVG may be inline or repository-owned; raster references such as PNG, JPEG, WebP, GIF, BMP, and TIFF are rejected while rendering the atlas. This atlas-specific rule does not remove the general wiki renderer's existing support for raster images in unrelated Markdown pages.
 
@@ -248,10 +250,12 @@ links, duplicate outputs, warnings, output-path safety, and client-side atlas
 file rendering. The atlas renderer regression executes the JavaScript used by
 the overlay and verifies that representative Python/RTL comments, strings,
 numbers, multiline text, blank lines, and HTML-sensitive characters round-trip
-without token-placeholder corruption. Atlas inventory tests compare fresh
-`src/dv/` discovery to the rendered buttons and dependencies, require each path
-exactly once, verify stable group headings, reject duplicate file paths, and
-assert that the deferred guided-flow controls and relation DOM are absent.
+without token-placeholder corruption. Atlas curation tests require the selected
+set to be unique, materially smaller than fresh `src/dv/` discovery, and
+representative of SystemVerilog, JSON, assembly, Python, and Markdown. They also
+verify the stable expandable hierarchy, default-open CPU path, role labels,
+dependencies, duplicate-path rejection, and absence of the deferred guided-flow
+controls and relation DOM.
 Real-repository tests
 also build and inspect the current corpus without changing its technical content.
 

@@ -1063,23 +1063,101 @@ html>body{padding:0}</style>
 
     #frog-hello-architecture .dv-groups {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
+      gap: 9px;
     }
 
-    #frog-hello-architecture .dv-group {
+    #frog-hello-architecture .dv-lane-intro {
+      max-width: 78ch;
+      margin: -2px 0 12px;
+      color: var(--muted-foreground);
+      font-size: calc(var(--font-size-base) * .78);
+    }
+
+    #frog-hello-architecture .dv-section {
       min-width: 0;
-      padding: 12px;
       border: 1px solid color-mix(in srgb, var(--frog-dv) 28%, var(--border));
       border-radius: 14px;
       background: color-mix(in srgb, var(--frog-dv) 5%, transparent);
+      overflow: clip;
     }
 
-    #frog-hello-architecture .dv-group-title { margin: 0; font-size: calc(var(--font-size-base) * .92); }
-    #frog-hello-architecture .dv-group-note { margin: 5px 0 10px; color: var(--muted-foreground); font-size: calc(var(--font-size-base) * .76); }
+    #frog-hello-architecture .dv-section-summary {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    #frog-hello-architecture .dv-section-summary::-webkit-details-marker { display: none; }
+    #frog-hello-architecture .dv-section-summary::before {
+      content: "+";
+      display: grid;
+      flex: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      place-items: center;
+      border: 1px solid color-mix(in srgb, var(--frog-dv) 42%, var(--border));
+      border-radius: 6px;
+      color: var(--frog-dv);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-weight: 700;
+    }
+
+    #frog-hello-architecture .dv-section[open] > .dv-section-summary::before { content: "−"; }
+    #frog-hello-architecture .dv-section-summary:hover { background: color-mix(in srgb, var(--frog-dv) 8%, transparent); }
+    #frog-hello-architecture .dv-section-summary:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+    #frog-hello-architecture .dv-section-copy { min-width: 0; flex: 1; }
+    #frog-hello-architecture .dv-section-title { display: block; font-weight: 650; }
+    #frog-hello-architecture .dv-section-note {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted-foreground);
+      font-size: calc(var(--font-size-base) * .75);
+    }
+
+    #frog-hello-architecture .dv-section-count {
+      flex: 0 0 auto;
+      color: var(--muted-foreground);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: calc(var(--font-size-base) * .70);
+    }
+
+    #frog-hello-architecture .dv-section-body {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding: 0 12px 12px;
+    }
+
+    #frog-hello-architecture .dv-role-group {
+      min-width: 0;
+      padding: 10px;
+      border: 1px solid color-mix(in srgb, var(--frog-dv) 18%, var(--border));
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--card) 92%, transparent);
+    }
+
+    #frog-hello-architecture .dv-role-title { margin: 0; font-size: calc(var(--font-size-base) * .82); }
+    #frog-hello-architecture .dv-role-note { margin: 4px 0 8px; color: var(--muted-foreground); font-size: calc(var(--font-size-base) * .71); }
     #frog-hello-architecture .dv-file-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
     #frog-hello-architecture .dv-file-grid .file-node { padding: 7px 8px; }
     #frog-hello-architecture .dv-file-grid .node-name { font-size: calc(var(--font-size-base) * .76); }
+    #frog-hello-architecture .dv-type-badge {
+      flex: 0 0 auto;
+      align-self: flex-start;
+      min-width: 34px;
+      padding: 2px 4px;
+      border: 1px solid color-mix(in srgb, var(--frog-dv) 38%, var(--border));
+      border-radius: 5px;
+      color: var(--frog-dv);
+      background: color-mix(in srgb, var(--frog-dv) 8%, transparent);
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: calc(var(--font-size-base) * .63);
+      font-weight: 700;
+      text-align: center;
+    }
 
     #frog-hello-architecture .rtl-shell { padding: 12px; }
     #frog-hello-architecture .shell-label {
@@ -1312,6 +1390,7 @@ html>body{padding:0}</style>
       #frog-hello-architecture .uart-debug-grid { grid-template-columns: 1fr; }
       #frog-hello-architecture .uart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       #frog-hello-architecture .tool-ecosystem { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #frog-hello-architecture .dv-section-body { grid-template-columns: 1fr; }
       #frog-hello-architecture .dv-file-grid { grid-template-columns: 1fr; }
     }
 
@@ -1323,7 +1402,8 @@ html>body{padding:0}</style>
       #frog-hello-architecture .uart-debug-grid,
       #frog-hello-architecture .uart-grid { grid-template-columns: 1fr; }
       #frog-hello-architecture .tool-ecosystem { grid-template-columns: 1fr; }
-      #frog-hello-architecture .dv-groups { grid-template-columns: 1fr; }
+      #frog-hello-architecture .dv-section-summary { align-items: flex-start; }
+      #frog-hello-architecture .dv-section-count { display: none; }
       #frog-hello-architecture .sw-stack { grid-template-columns: 1fr; }
       #frog-hello-architecture .span-2, #frog-hello-architecture .app-note { grid-column: auto; }
       #frog-hello-architecture .stack-band { grid-template-columns: 1fr; }
@@ -1477,6 +1557,7 @@ html>body{padding:0}</style>
 
     <section class="lane dv-lane" aria-labelledby="frog-dv-heading">
       <h2 class="lane-heading" id="frog-dv-heading">DV and testbench</h2>
+      <p class="dv-lane-intro">A curated reading map, not a test inventory. Expand one path and open representative live files by role; the main CPU path starts with intent and ends at committed-instruction comparison.</p>
       <div class="dv-groups">
         <!-- FROG_DV_FILE_MAP -->
       </div>
