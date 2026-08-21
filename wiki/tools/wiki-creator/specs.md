@@ -146,7 +146,32 @@ Referenced SVG, PNG, JPG/JPEG, and WebP assets from Markdown are copied to
 warns; missing or unsupported images fail. An image title is converted to a
 `figure` caption.
 
-The generator creates `execution-atlas.html` as a dedicated top-level Wiki tab and wrapper around `frog-execution-atlas.html`; the Overview contains no atlas iframe. The wrapper offers normal embedded viewing plus an in-page expanded mode implemented with a fixed CSS overlay, scroll locking, an Exit button, Escape handling, and focus restoration. It does not call the browser Fullscreen API. `tools/wiki_creator/templates/frog-execution-atlas.html` is permanent presentation source. Every clickable file block declares a repository-relative `data-file`; dry-run and full generation reject missing, unsafe, or duplicate-node declarations and inject HTML-escaped complete file contents from the current checkout. The file overlay must preserve that complete text character-for-character after browser parsing, including whitespace, blank lines, terminal newlines, comments, quoted strings, numeric literals, and HTML-sensitive characters. Syntax-color markup and CSS-generated line numbers are presentation only and must not replace, prepend, or otherwise alter the source text. The generated atlas and its code snapshots are disposable output, not checked-in mirrors.
+The generator creates `execution-atlas.html` as a dedicated top-level Wiki tab and wrapper around `frog-execution-atlas.html`; the Overview contains no atlas iframe. The wrapper offers normal embedded viewing plus an in-page expanded mode implemented with a fixed CSS overlay, scroll locking, an Exit button, Escape handling, and focus restoration. It does not call the browser Fullscreen API. `tools/wiki_creator/templates/frog-execution-atlas.html` is permanent presentation source. Every clickable file block declares a repository-relative `data-file`; dry-run and full generation reject missing, unsafe, duplicate-node, and duplicate-file declarations and inject HTML-escaped complete file contents from the current checkout. The file overlay must preserve that complete text character-for-character after browser parsing, including whitespace, blank lines, terminal newlines, comments, quoted strings, numeric literals, and HTML-sensitive characters. Syntax-color markup and CSS-generated line numbers are presentation only and must not replace, prepend, or otherwise alter the source text. The generated atlas and its code snapshots are disposable output, not checked-in mirrors.
+
+The template contains one `FROG_DV_FILE_MAP` marker. At generation time the
+atlas renderer recursively discovers every maintained file under `src/dv/`
+(currently `.sv`, `.py`, `.json`, `.S`, and `.md` text sources), sorts its
+repository-relative path, and emits exactly one clickable block per file. Path
+rules assign every file to one of these
+stable presentation groups:
+
+| Group | Source scope |
+| --- | --- |
+| CPU environment + architectural checking | `src/dv/rv_cpu/tb/**` and the CPU DV README |
+| CPU directed + component smoke | `src/dv/rv_cpu/smoke/**`, excluding the legacy `smoke/rv32i/` subtree |
+| RV32I conformance | `src/dv/rv_cpu/tests/rv32i_conformance/**` and `src/dv/rv_cpu/smoke/rv32i/**` |
+| Executable SoC software tests | Remaining `src/dv/rv_cpu/tests/**` sources |
+| UART component DV | `src/dv/uart_ctrl/**` |
+| PS/2 component DV | `src/dv/ps2_keyboard/**` |
+
+The generated DV buttons participate in the same path validation, dependency
+report, complete-source injection, and overlay rendering as the maintained
+template buttons. The renderer compares the mapped DV paths to fresh discovery
+and fails on an ungrouped, missing, extra, or duplicated source. The DV lane is
+full width in the atlas's single-column lane stack; group cards and file grids
+collapse responsively. File nodes are equally emphasized by default. The atlas
+contains no guided-story rail, selected-flow/overview controls, relation SVG,
+relationship labels, or active-node muting.
 
 Atlas presentation source is restricted to diffable text formats: Markdown, HTML, CSS, JavaScript, and XML-based SVG. SVG may be inline or repository-owned; raster references such as PNG, JPEG, WebP, GIF, BMP, and TIFF are rejected while rendering the atlas. This atlas-specific rule does not remove the general wiki renderer's existing support for raster images in unrelated Markdown pages.
 
@@ -223,7 +248,11 @@ links, duplicate outputs, warnings, output-path safety, and client-side atlas
 file rendering. The atlas renderer regression executes the JavaScript used by
 the overlay and verifies that representative Python/RTL comments, strings,
 numbers, multiline text, blank lines, and HTML-sensitive characters round-trip
-without token-placeholder corruption. Real-repository tests
+without token-placeholder corruption. Atlas inventory tests compare fresh
+`src/dv/` discovery to the rendered buttons and dependencies, require each path
+exactly once, verify stable group headings, reject duplicate file paths, and
+assert that the deferred guided-flow controls and relation DOM are absent.
+Real-repository tests
 also build and inspect the current corpus without changing its technical content.
 
 ## Deferred Work

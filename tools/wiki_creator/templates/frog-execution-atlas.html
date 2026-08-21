@@ -901,10 +901,10 @@ html>body{padding:0}</style>
       --frog-contract: var(--orange);
       --frog-rtl: var(--green);
       --frog-display: var(--yellow);
+      --frog-dv: var(--viz-series-6);
       --frog-sim: var(--purple);
       --frog-fpga: var(--orange);
       --frog-debug: var(--red);
-      --frog-active: var(--viz-series-1);
       position: relative;
       width: 100%;
       color: var(--foreground);
@@ -927,91 +927,6 @@ html>body{padding:0}</style>
       margin-top: 3px;
     }
 
-    #frog-hello-architecture .flow-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      white-space: nowrap;
-      color: var(--primary-foreground);
-      background: var(--primary);
-      border-radius: 999px;
-      padding: 7px 11px;
-      font-weight: 500;
-    }
-
-    #frog-hello-architecture .flow-chip code { color: inherit; }
-
-    #frog-hello-architecture .view-actions {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      align-items: center;
-      gap: 8px;
-    }
-
-    #frog-hello-architecture .step-rail {
-      display: grid;
-      grid-template-columns: repeat(8, minmax(82px, 1fr));
-      gap: 7px;
-      margin-bottom: 10px;
-    }
-
-    #frog-hello-architecture .story-step {
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 7px;
-      text-align: left;
-      min-width: 0;
-    }
-
-    #frog-hello-architecture .step-number {
-      display: grid;
-      place-items: center;
-      width: 22px;
-      height: 22px;
-      flex: 0 0 auto;
-      border-radius: 50%;
-      background: color-mix(in srgb, currentColor 12%, transparent);
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-    }
-
-    #frog-hello-architecture .step-copy {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    #frog-hello-architecture .step-detail {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-height: 38px;
-      margin-bottom: 14px;
-      padding: 8px 10px;
-      color: var(--accent-foreground);
-      background: var(--accent);
-      border-radius: 10px;
-    }
-
-    #frog-hello-architecture .step-detail i { flex: 0 0 auto; }
-    #frog-hello-architecture .step-detail-copy { display: grid; gap: 3px; min-width: 0; }
-    #frog-hello-architecture .step-detail-title { font-weight: 500; }
-    #frog-hello-architecture .step-output { color: var(--muted-foreground); }
-
-    #frog-hello-architecture .legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      margin-left: auto;
-      color: var(--muted-foreground);
-    }
-
-    #frog-hello-architecture .legend-item { display: inline-flex; align-items: center; gap: 5px; }
-    #frog-hello-architecture .legend-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--frog-active); }
-    #frog-hello-architecture .legend-dot.muted { background: var(--muted-foreground); opacity: .35; }
-
     #frog-hello-architecture .architecture {
       position: relative;
       isolation: isolate;
@@ -1021,54 +936,9 @@ html>body{padding:0}</style>
     }
 
     #frog-hello-architecture .rtl-lane { order: 1; }
-    #frog-hello-architecture .sw-lane { order: 2; }
-    #frog-hello-architecture .tool-lane { order: 3; }
-
-    #frog-hello-architecture .connections {
-      position: absolute;
-      inset: 0;
-      z-index: 0;
-      width: 100%;
-      height: 100%;
-      pointer-events: none;
-      overflow: visible;
-    }
-
-    #frog-hello-architecture .relation-path {
-      fill: none;
-      stroke: var(--border);
-      stroke-width: 1.4;
-      opacity: .13;
-      transition: opacity 180ms ease, stroke 180ms ease, stroke-width 180ms ease;
-    }
-
-    #frog-hello-architecture .relation-path.is-active {
-      stroke: var(--frog-active);
-      stroke-width: 2.2;
-      opacity: .92;
-    }
-
-    #frog-hello-architecture .relation-label {
-      position: absolute;
-      z-index: 4;
-      transform: translate(-50%, -50%);
-      opacity: 0;
-      pointer-events: none;
-      padding: 2px 6px;
-      border-radius: 999px;
-      border: 1px solid color-mix(in srgb, var(--frog-active) 42%, var(--border));
-      color: var(--foreground);
-      background: var(--popover);
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-      font-size: calc(var(--font-size-base) * .70);
-      white-space: nowrap;
-      transition: opacity 180ms ease;
-    }
-
-    #frog-hello-architecture .relation-label.is-active {
-      opacity: 1;
-      pointer-events: auto;
-    }
+    #frog-hello-architecture .dv-lane { order: 2; }
+    #frog-hello-architecture .sw-lane { order: 3; }
+    #frog-hello-architecture .tool-lane { order: 4; }
 
     #frog-hello-architecture .lane {
       position: relative;
@@ -1145,14 +1015,13 @@ html>body{padding:0}</style>
       background: color-mix(in srgb, var(--node-color) 13%, var(--card));
       border: 1px solid color-mix(in srgb, var(--node-color) 34%, var(--border));
       border-radius: 10px;
-      opacity: .27;
+      opacity: 1;
       cursor: pointer;
       transition: opacity 180ms ease, transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
     }
 
-    #frog-hello-architecture .file-node:hover { transform: translateY(-1px); opacity: .72; }
-    #frog-hello-architecture .file-node.is-active {
-      opacity: 1;
+    #frog-hello-architecture .file-node:hover {
+      transform: translateY(-1px);
       background: color-mix(in srgb, var(--node-color) 24%, var(--card));
       box-shadow: 0 0 0 2px color-mix(in srgb, var(--node-color) 42%, transparent), 0 8px 20px color-mix(in srgb, var(--node-color) 14%, transparent);
     }
@@ -1165,6 +1034,7 @@ html>body{padding:0}</style>
     #frog-hello-architecture .file-node[data-kind="sim"] { --node-color: var(--frog-sim); }
     #frog-hello-architecture .file-node[data-kind="fpga"] { --node-color: var(--frog-fpga); }
     #frog-hello-architecture .file-node[data-kind="debug"] { --node-color: var(--frog-debug); }
+    #frog-hello-architecture .file-node[data-kind="dv"] { --node-color: var(--frog-dv); }
 
     #frog-hello-architecture .file-node i { flex: 0 0 auto; margin-top: 2px; }
     #frog-hello-architecture .node-copy { min-width: 0; }
@@ -1190,6 +1060,26 @@ html>body{padding:0}</style>
       color: var(--muted-foreground);
       font-size: calc(var(--font-size-base) * .72);
     }
+
+    #frog-hello-architecture .dv-groups {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    #frog-hello-architecture .dv-group {
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid color-mix(in srgb, var(--frog-dv) 28%, var(--border));
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--frog-dv) 5%, transparent);
+    }
+
+    #frog-hello-architecture .dv-group-title { margin: 0; font-size: calc(var(--font-size-base) * .92); }
+    #frog-hello-architecture .dv-group-note { margin: 5px 0 10px; color: var(--muted-foreground); font-size: calc(var(--font-size-base) * .76); }
+    #frog-hello-architecture .dv-file-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    #frog-hello-architecture .dv-file-grid .file-node { padding: 7px 8px; }
+    #frog-hello-architecture .dv-file-grid .node-name { font-size: calc(var(--font-size-base) * .76); }
 
     #frog-hello-architecture .rtl-shell { padding: 12px; }
     #frog-hello-architecture .shell-label {
@@ -1303,13 +1193,8 @@ html>body{padding:0}</style>
       color: var(--accent-foreground);
       background: var(--accent);
       border-radius: 999px;
-      opacity: .28;
-      transition: opacity 180ms ease, box-shadow 180ms ease;
-    }
-
-    #frog-hello-architecture .output-port.is-active {
       opacity: 1;
-      box-shadow: 0 0 0 2px color-mix(in srgb, var(--frog-display) 45%, transparent);
+      transition: opacity 180ms ease, box-shadow 180ms ease;
     }
 
     #frog-hello-architecture .tool-ecosystem {
@@ -1420,7 +1305,6 @@ html>body{padding:0}</style>
     #frog-hello-architecture .code-bank { display: none; }
 
     @media (max-width: 900px) {
-      #frog-hello-architecture .step-rail { grid-template-columns: repeat(4, minmax(100px, 1fr)); }
       #frog-hello-architecture .architecture { grid-template-columns: 1fr; gap: 18px; }
       #frog-hello-architecture .rtl-columns { grid-template-columns: 1fr; }
       #frog-hello-architecture .pipeline { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1428,19 +1312,18 @@ html>body{padding:0}</style>
       #frog-hello-architecture .uart-debug-grid { grid-template-columns: 1fr; }
       #frog-hello-architecture .uart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       #frog-hello-architecture .tool-ecosystem { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #frog-hello-architecture .dv-file-grid { grid-template-columns: 1fr; }
     }
 
     @media (max-width: 620px) {
       #frog-hello-architecture .frog-heading { flex-direction: column; }
-      #frog-hello-architecture .step-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      #frog-hello-architecture .step-detail { align-items: flex-start; }
-      #frog-hello-architecture .legend { display: none; }
       #frog-hello-architecture .rtl-columns { grid-template-columns: 1fr; }
       #frog-hello-architecture .pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       #frog-hello-architecture .mem-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       #frog-hello-architecture .uart-debug-grid,
       #frog-hello-architecture .uart-grid { grid-template-columns: 1fr; }
       #frog-hello-architecture .tool-ecosystem { grid-template-columns: 1fr; }
+      #frog-hello-architecture .dv-groups { grid-template-columns: 1fr; }
       #frog-hello-architecture .sw-stack { grid-template-columns: 1fr; }
       #frog-hello-architecture .span-2, #frog-hello-architecture .app-note { grid-column: auto; }
       #frog-hello-architecture .stack-band { grid-template-columns: 1fr; }
@@ -1450,57 +1333,18 @@ html>body{padding:0}</style>
     }
 
     @media (prefers-reduced-motion: reduce) {
-      #frog-hello-architecture .file-node,
-      #frog-hello-architecture .relation-path,
-      #frog-hello-architecture .relation-label { transition: none; }
+      #frog-hello-architecture .file-node { transition: none; }
     }
   </style>
 
   <div class="frog-heading">
     <div>
       <h1>FROG execution atlas</h1>
-      <div class="frog-kicker">Trace one checked-in program from source composition through build, verification, FPGA loading, and visible execution.</div>
+      <div class="frog-kicker">Browse the maintained RTL, DV, software, build, FPGA, and debug files by subsystem. Select any file to inspect its complete current repository content.</div>
     </div>
-    <div class="view-actions">
-      <div class="flow-chip" aria-label="Selected flow: Hello World to VGA">
-        <i data-lucide="route" aria-hidden="true"></i>
-        <span>Flow 01 · <code>Hello World → VGA</code></span>
-      </div>
-      <button type="button" class="btn" id="frog-overview-toggle" aria-pressed="false" data-tooltip="Show every file at full emphasis and hide all relationship arrows.">
-        <i data-lucide="layout-grid" aria-hidden="true"></i>
-        <span id="frog-overview-label">Show all blocks</span>
-      </button>
-    </div>
-  </div>
-
-  <div class="step-rail" role="group" aria-label="Source-to-FPGA program flow">
-    <button type="button" class="btn story-step" data-step="1" aria-pressed="true"><span class="step-number">01</span><span class="step-copy">Choose program</span></button>
-    <button type="button" class="btn story-step" data-step="2" aria-pressed="false"><span class="step-number">02</span><span class="step-copy">Compose sources</span></button>
-    <button type="button" class="btn story-step" data-step="3" aria-pressed="false"><span class="step-number">03</span><span class="step-copy">Cross-compile</span></button>
-    <button type="button" class="btn story-step" data-step="4" aria-pressed="false"><span class="step-number">04</span><span class="step-copy">Link + extract</span></button>
-    <button type="button" class="btn story-step" data-step="5" aria-pressed="false"><span class="step-number">05</span><span class="step-copy">Verify in sim</span></button>
-    <button type="button" class="btn story-step" data-step="6" aria-pressed="false"><span class="step-number">06</span><span class="step-copy">Bind FPGA build</span></button>
-    <button type="button" class="btn story-step" data-step="7" aria-pressed="false"><span class="step-number">07</span><span class="step-copy">Load FPGA</span></button>
-    <button type="button" class="btn story-step" data-step="8" aria-pressed="false"><span class="step-number">08</span><span class="step-copy">Boot program</span></button>
-  </div>
-
-  <div class="step-detail" aria-live="polite">
-    <i data-lucide="info" aria-hidden="true"></i>
-    <span class="step-detail-copy">
-      <strong class="step-detail-title" id="frog-step-title"></strong>
-      <span id="frog-step-description"></span>
-      <span class="step-output" id="frog-step-output"></span>
-    </span>
-    <span class="legend" aria-label="Highlight legend">
-      <span class="legend-item"><span class="legend-dot"></span> active now</span>
-      <span class="legend-item"><span class="legend-dot muted"></span> system context</span>
-    </span>
   </div>
 
   <div class="architecture" id="frog-diagram">
-    <svg class="connections" id="frog-connections" aria-label="Active file and hardware relationships" role="img"></svg>
-    <div id="frog-relation-labels"></div>
-
     <section class="lane sw-lane" aria-labelledby="frog-sw-heading">
       <h2 class="lane-heading" id="frog-sw-heading">Software composition</h2>
       <div class="sw-stack">
@@ -1631,6 +1475,13 @@ html>body{padding:0}</style>
       </div>
     </section>
 
+    <section class="lane dv-lane" aria-labelledby="frog-dv-heading">
+      <h2 class="lane-heading" id="frog-dv-heading">DV and testbench</h2>
+      <div class="dv-groups">
+        <!-- FROG_DV_FILE_MAP -->
+      </div>
+    </section>
+
     <section class="lane tool-lane" aria-labelledby="frog-tools-heading">
       <h2 class="lane-heading" id="frog-tools-heading">Build, simulation &amp; live-control ecosystem</h2>
       <div class="tool-ecosystem">
@@ -1669,12 +1520,9 @@ html>body{padding:0}</style>
 
         <div class="tool-stage" data-stage="sim">
           <div class="tool-stage-title"><i data-lucide="flask-conical" aria-hidden="true"></i> RTL + software simulation</div>
-          <div class="tool-stage-note">Regression policy selects builder actions; software descriptors bind a workload manifest to an executable SoC test contract.</div>
+          <div class="tool-stage-note">Regression policy selects builder actions and the adjacent DV lane exposes every maintained descriptor, harness, monitor, model, checker, and test program.</div>
           <button type="button" class="file-node" data-kind="sim" data-node="regressions" data-file="cfg/ci/dv_regressions.json" data-lang="json" data-tooltip="TL;DR — Defines level0/level1 suites, runner class, timeout, builder action, required log markers, and failure triage.">
             <i data-lucide="list-checks" aria-hidden="true"></i><span class="node-copy"><span class="node-name">dv_regressions.json</span><span class="node-role">suite + gating policy</span></span>
-          </button>
-          <button type="button" class="file-node" data-kind="sim" data-node="dvmanifest" data-file="src/dv/rv_cpu/smoke/c-smoke.dv.json" data-lang="json" data-tooltip="TL;DR — Binds the c-smoke software image into the DV selector and states what the smoke does and does not prove.">
-            <i data-lucide="test-tube-2" aria-hidden="true"></i><span class="node-copy"><span class="node-name">c-smoke.dv.json</span><span class="node-role">SW ↔ SoC simulation binding</span></span>
           </button>
         </div>
 
@@ -1734,155 +1582,12 @@ html>body{padding:0}</style>
 <script>
     (() => {
       const root = document.getElementById('frog-hello-architecture');
-      const diagram = document.getElementById('frog-diagram');
-      const svg = document.getElementById('frog-connections');
-      const labels = document.getElementById('frog-relation-labels');
-      const stepTitle = document.getElementById('frog-step-title');
-      const description = document.getElementById('frog-step-description');
-      const stepOutput = document.getElementById('frog-step-output');
       const ide = document.getElementById('frog-ide');
       const idePath = document.getElementById('frog-ide-path');
       const ideMeta = document.getElementById('frog-ide-meta');
       const ideCode = document.querySelector('#frog-ide-code code');
       const closeButton = document.getElementById('frog-ide-close');
-      const overviewButton = document.getElementById('frog-overview-toggle');
-      const overviewLabel = document.getElementById('frog-overview-label');
-      let activeStep = 1;
-      let overviewMode = false;
       let lastTrigger = null;
-
-      const steps = {
-        1: {
-          title: '1 · Choose one reproducible program recipe',
-          description: 'cfg/bin/frog-build is the human entrypoint. frog_builder.py selects the software-image action, and fpga-demo.manifest.json names the application, startup file, platform sources, assets, linker script, entry symbol, and output regions.',
-          output: 'Output → one deterministic manifest-backed build request',
-          nodes: ['build-shim','frog-builder','manifest','builder','app','crt0','linker','mapyaml'],
-          edges: ['shim-orchestrator','frog-builder-image','manifest-builder','app-builder','crt0-builder','linker-builder','map-builder']
-        },
-        2: {
-          title: '2 · Compose the complete freestanding software image',
-          description: 'The manifest collects project-owned startup, application, runtime helpers, VGA text/font libraries, and initial display assets. This is the software equivalent of dependency composition—there is no hidden OS or libc.',
-          output: 'Output → the exact C, assembly, header, asset, and contract set',
-          nodes: ['manifest','app','crt0','runtimec','vgah','vgac','fonthead','fontc','mmioh','textseed','fontasset','builder'],
-          edges: ['manifest-builder','app-builder','crt0-builder','runtime-builder','vgac-builder','fontc-builder','textseed-builder','fontasset-builder','app-vgah','vgah-vgac','fonthead-fontc']
-        },
-        3: {
-          title: '3 · Cross-compile each selected source for RV32I',
-          description: 'software_image.py resolves the RISC-V tools and compiles every C/assembly unit for rv32i/ilp32 with freestanding flags. process_runner.py is the shared command/logging boundary, while the test file captures the exact commands, validation rules, and failure behavior expected from this AI-generated builder.',
-          output: 'Output → deterministic RV32I object files (.o) + stable command transcripts',
-          nodes: ['builder','process-runner','manifest','app','crt0','runtimec','vgac','fontc','image-tests'],
-          edges: ['runner-builder','manifest-builder','app-builder','crt0-builder','runtime-builder','vgac-builder','fontc-builder','image-tests-builder']
-        },
-        4: {
-          title: '4 · Link address regions and extract loadable memories',
-          description: 'memory_map.py validates the canonical YAML/schema/hash contract. frog.ld places code/rodata in IMEM, data/BSS/stack in DMEM, and seed/font assets in mapped VGA windows; software_image.py then links, extracts, pads, and records all four images.',
-          output: 'Output → ELF + IMEM.mif + DMEM.mif + VGA text/font MIFs + manifest',
-          nodes: ['memory-map-tool','builder','linker','mapyaml','manifest','textseed','fontasset','image-tests'],
-          edges: ['memory-map-builder','linker-builder','map-builder','manifest-builder','textseed-linker','fontasset-linker','image-tests-builder']
-        },
-        5: {
-          title: '5 · Verify the same software image in simulation',
-          description: 'dv_regressions.json chooses the builder action and gating policy; c-smoke.dv.json binds a software selector to a SoC-level test contract. The orchestrator tests document dry-run, dispatch, log-marker, timeout, and failure-propagation expectations.',
-          output: 'Output → a repeatable pass/fail result before touching the board',
-          nodes: ['frog-builder','orchestrator-tests','regressions','dvmanifest','cmanifest','builder','image-tests'],
-          edges: ['regressions-frog-builder','dvmanifest-cmanifest','cmanifest-builder','orchestrator-tests-frog-builder','image-tests-builder']
-        },
-        6: {
-          title: '6 · Bind software memories into the DE10-Lite FPGA project',
-          description: 'build.yaml is the board contract; quartus_flow.py materializes and validates that contract through the shared process runner. ip.yaml explains composition, the QSF selects device/sources/pins/memories, the SDC defines timing, and fast tests keep these files aligned.',
-          output: 'Output → a validated, reproducible Quartus plan with current software memories',
-          nodes: ['frog-builder','builder','process-runner','manifest','fpga-build','quartus-flow','ipcfg','qsf','sdc','fpga-tests'],
-          edges: ['builder-fpga','frog-builder-quartus','quartus-runner','fpga-build-quartus','fpga-build-ipcfg','fpga-build-qsf','fpga-build-sdc','fpga-tests-build']
-        },
-        7: {
-          title: '7 · Program the FPGA—or replace software through live control',
-          description: 'quartus_flow.py keeps compile/program/MIF-reload actions builder-owned and artifact-checked. For faster software iteration, uart_ctrl.py can halt the CPU, load an image through the checked packet protocol, reset the PC, and resume without rebuilding RTL.',
-          output: 'Output → configured FPGA with the selected program ready at reset PC',
-          nodes: ['frog-builder','quartus-flow','process-runner','fpga-build','uart-cli','uart-protocol','uartctrl','uartbridge','orchestrator-tests'],
-          edges: ['frog-builder-quartus','quartus-runner','fpga-build-quartus','uart-cli-protocol','protocol-uart','orchestrator-tests-frog-builder']
-        },
-        8: {
-          title: '8 · Startup calls main; the application uses FROG platform APIs',
-          description: 'crt0.S sets the stack, clears BSS, installs mtvec, and calls main. fpga_demo.c uses the project VGA/MMIO APIs instead of printf: it prints the banner, reads switches/keys, and continuously updates LEDs, seven-segment digits, and mapped VGA text.',
-          output: 'Output → the running “FROG FPGA DEMO” program and visible pixels',
-          nodes: ['crt0','app','vgah','vgac','mmioh','memmaph','textmem','fontmem'],
-          edges: ['linker-crt0','crt0-app','app-vgah','vgah-vgac','app-mmioh','memmap-vgac']
-        }
-      };
-
-      const relations = [
-        {id:'frog-builder-image', from:'frog-builder', to:'builder', label:'-software_image', tip:'frog_builder.py dispatches the selected software-image action into software_image.py.'},
-        {id:'memory-map-builder', from:'memory-map-tool', to:'builder', label:'validated regions', tip:'software_image.py consumes the canonical schema-validated memory-map API instead of parsing YAML independently.'},
-        {id:'runner-builder', from:'process-runner', to:'builder', label:'runs tools', tip:'The shared runner owns command execution, dry-run planning, stable transcripts, and concise failures.'},
-        {id:'frog-builder-quartus', from:'frog-builder', to:'quartus-flow', label:'FPGA action', tip:'The CLI dispatches synthesis, compile, programming, reload, and reporting into the builder-owned Quartus flow.'},
-        {id:'quartus-runner', from:'quartus-flow', to:'process-runner', label:'executes commands', tip:'Quartus actions use the same checked subprocess and transcript boundary as the other builder actions.'},
-        {id:'fpga-build-quartus', from:'fpga-build', to:'quartus-flow', label:'board contract', tip:'quartus_flow.py validates and materializes the device, project, timing, memory, and artifact fields from build.yaml.'},
-        {id:'shim-orchestrator', from:'build-shim', to:'frog-builder', label:'launches', tip:'The repository command shim resolves Python and executes the canonical builder entrypoint.'},
-        {id:'image-tests-builder', from:'image-tests', to:'builder', label:'specifies behavior', tip:'The tests make manifest, command, extraction, padding, metadata, and failure contracts executable.'},
-        {id:'orchestrator-tests-frog-builder', from:'orchestrator-tests', to:'frog-builder', label:'specifies actions', tip:'The orchestration tests capture dispatch, dry-run, simulator, FPGA ownership, and error contracts.'},
-        {id:'fpga-build-ipcfg', from:'ipcfg', to:'fpga-build', label:'project roots', tip:'The IP registry locates the project disciplines consumed by build and validation automation.'},
-        {id:'fpga-build-qsf', from:'fpga-build', to:'qsf', label:'selects QSF', tip:'build.yaml names the Quartus assignment file that owns device, files, pins, and memory initialization.'},
-        {id:'fpga-build-sdc', from:'fpga-build', to:'sdc', label:'selects SDC', tip:'build.yaml names the timing constraint file used by Quartus analysis.'},
-        {id:'fpga-tests-build', from:'fpga-tests', to:'fpga-build', label:'checks contract', tip:'Fast tests verify that the board manifest and Quartus project remain mutually consistent.'},
-        {id:'manifest-builder', from:'manifest', to:'builder', label:'declares inputs', tip:'The selector manifest is the builder’s checked-in source-of-truth for compilation inputs and output regions.'},
-        {id:'cmanifest-builder', from:'cmanifest', to:'builder', label:'c-smoke selector', tip:'The same image builder consumes the larger platform-library self-check manifest.'},
-        {id:'regressions-frog-builder', from:'regressions', to:'frog-builder', label:'selects action', tip:'The regression policy invokes a named builder action with runner, timeout, marker, and triage expectations.'},
-        {id:'dvmanifest-cmanifest', from:'dvmanifest', to:'cmanifest', label:'binds software', tip:'The DV descriptor selects the c-smoke software image as the executable payload for this SoC test.'},
-        {id:'protocol-uart', from:'uart-protocol', to:'uartctrl', label:'shared packet contract', tip:'The Python codec and RTL engine implement the same opcode, length, CRC, status, and response rules.'},
-        {id:'mmiomanifest-builder', from:'mmiomanifest', to:'builder', label:'MMIO selector', tip:'mmio-basic selects a deterministic board-register program and expected signature.'},
-        {id:'vgamanifest-builder', from:'vgamanifest', to:'builder', label:'VGA selector', tip:'vga-pixel-smoke selects display runtime plus a custom glyph workload.'},
-        {id:'consolemanifest-builder', from:'consolemanifest', to:'builder', label:'console selector', tip:'console-demo selects keyboard, console-input, and VGA runtime sources.'},
-        {id:'app-builder', from:'app', to:'builder', label:'compile', tip:'fpga_demo.c is compiled freestanding for rv32i/ilp32.'},
-        {id:'crt0-builder', from:'crt0', to:'builder', label:'entry object', tip:'crt0.S contributes _start, the ELF entry named by the manifest.'},
-        {id:'linker-builder', from:'linker', to:'builder', label:'link layout', tip:'frog.ld assigns sections to the four physical regions.'},
-        {id:'map-builder', from:'mapyaml', to:'builder', label:'region sizes', tip:'The builder sizes BIN/MIF outputs from cfg/memory_map.yaml.'},
-        {id:'runtime-builder', from:'runtimec', to:'builder', label:'compile helper', tip:'The builder compiles the project-owned freestanding memset and memcpy implementation; no host libc is linked.'},
-        {id:'vgac-builder', from:'vgac', to:'builder', label:'compile display API', tip:'The VGA text implementation is one of the runtime sources selected by fpga-demo.manifest.json.'},
-        {id:'fontc-builder', from:'fontc', to:'builder', label:'compile font API', tip:'The optional runtime glyph-access implementation is compiled into the platform image.'},
-        {id:'textseed-builder', from:'textseed', to:'builder', label:'compile text seed', tip:'The seed object guarantees a .vga_text section that the image builder can extract.'},
-        {id:'fontasset-builder', from:'fontasset', to:'builder', label:'compile font table', tip:'The maintained CP437 table becomes the .vga_font section in the linked ELF.'},
-        {id:'fonthead-fontc', from:'fonthead', to:'fontc', label:'declares API', tip:'vga_font.c implements the bounds-checked glyph row and glyph write interface.'},
-        {id:'textseed-linker', from:'textseed', to:'linker', label:'.vga_text', tip:'The section attribute places the seed directly in the mapped VGA text region.'},
-        {id:'fontasset-linker', from:'fontasset', to:'linker', label:'.vga_font', tip:'FROG_VGA_FONT_SECTION places all 4096 font bytes directly in the mapped VGA font region.'},
-        {id:'crt0-app', from:'crt0', to:'app', label:'call main', tip:'After platform initialization, _start transfers control to the application main function.'},
-        {id:'builder-imem', from:'builder', to:'imem', label:'.text → IMEM', tip:'The extracted .text image is loaded into rv_imem before execution.'},
-        {id:'builder-dmem', from:'builder', to:'dmem', label:'.data → DMEM', tip:'Initialized data and the program signature are loaded into rv_dmem_ram.'},
-        {id:'builder-text', from:'builder', to:'textmem', label:'.vga_text', tip:'The VGA text seed is emitted as an independent memory image.'},
-        {id:'builder-font', from:'builder', to:'fontmem', label:'.vga_font', tip:'The CP437 font asset is emitted as its own 4 KiB memory image.'},
-        {id:'linker-crt0', from:'linker', to:'crt0', label:'ENTRY(_start)', tip:'The linker fixes _start at the beginning of IMEM and exports stack/BSS symbols consumed by crt0.'},
-        {id:'imem-if', from:'imem', to:'if', label:'instruction Q101H', tip:'rv_if supplies the word address; rv_imem responds combinationally in the same cycle.'},
-        {id:'if-ctrl', from:'if', to:'ctrl', label:'valid instruction', tip:'Fetch publishes instruction, PC, and validity into Q101H; control owns whether it advances.'},
-        {id:'ctrl-dec', from:'ctrl', to:'dec', label:'decode control', tip:'rv_ctrl classifies the instruction and provides immediate/register-read control to rv_dec.'},
-        {id:'dec-exe', from:'dec', to:'exe', label:'Q102H operands', tip:'Decoded register values and immediate advance into execute.'},
-        {id:'exe-ma', from:'exe', to:'ma', label:'address + store data', tip:'The ALU produces the byte address; forwarding produces the store payload.'},
-        {id:'ma-wb', from:'ma', to:'wb', label:'Q104H payload', tip:'rv_ma carries the instruction and memory effect into the writeback/retire boundary.'},
-        {id:'crt0-cpu', from:'crt0', to:'cpu', label:'executes from IMEM', tip:'crt0 is source code, but after linking/loading its machine words execute in the CPU pipeline.'},
-        {id:'cpu-memsub', from:'cpu', to:'memsub', label:'fetch + data ports', tip:'The CPU publishes one instruction address and one shaped core data request to the memory subsystem.'},
-        {id:'app-vgah', from:'app', to:'vgah', label:'calls API', tip:'main calls frog_vga_text_clear and frog_vga_text_write_string through the public header.'},
-        {id:'vgah-vgac', from:'vgah', to:'vgac', label:'implements', tip:'vga_text.c implements the declarations and layout contract from vga_text.h.'},
-        {id:'app-mmioh', from:'app', to:'mmioh', label:'sets IRGB', tip:'The application uses frog_vga_text_color_write for the global foreground/background pair.'},
-        {id:'memmap-vgac', from:'memmaph', to:'vgac', label:'0x2000_1000', tip:'The library casts FROG_VGA_TEXT_BASE to a volatile byte pointer.'},
-        {id:'ma-ls', from:'ma', to:'ls', label:'Q103H request', tip:'rv_ma presents command, byte address, store data, width, and signedness to the common load/store path.'},
-        {id:'map-ls', from:'mapyaml', to:'ls', label:'decode contract', tip:'The RTL package mirrors these region bases so rv_ls can select exactly one target.'},
-        {id:'ls-dmem', from:'ls', to:'dmem', label:'stack / data', tip:'DMEM accesses carry startup BSS clears, local variables, stack traffic, and signatures.'},
-        {id:'ls-mmio', from:'ls', to:'mmio', label:'color register', tip:'Address 0x2000_0044 selects MMIO_VGA_TEXT_COLOR.'},
-        {id:'ls-text', from:'ls', to:'textmem', label:'character bytes', tip:'Addresses in 0x2000_1000–0x2000_1fff select the VGA text memory window before generic MMIO.'},
-        {id:'mmio-vga', from:'mmio', to:'vga', label:'8-bit IRGB pair', tip:'The global text color crosses into the pixel domain and becomes active at a frame boundary.'},
-        {id:'text-gfx', from:'textmem', to:'gfx', label:'character code', tip:'The current pixel’s 8×16 cell indexes one character byte.'},
-        {id:'font-gfx', from:'fontmem', to:'gfx', label:'glyph row', tip:'Character code concatenated with y[3:0] selects one of sixteen font-row bytes.'},
-        {id:'sync-gfx', from:'sync', to:'gfx', label:'x / y / sync', tip:'Raster position and raw sync/status are pipelined alongside the two synchronous memory reads.'},
-        {id:'map-vga', from:'mapyaml', to:'vga', label:'80×30 · 8×16', tip:'The canonical map owns text dimensions, glyph geometry, and 640×480 timing.'},
-        {id:'gfx-output', from:'gfx', to:'output', label:'RGB + HS/VS', tip:'The graphics engine blanks outside visible pixels and emits aligned color and sync.'},
-        {id:'vga-board', from:'vga', to:'board', label:'t_vga_outputs', tip:'The subsystem record is wired through the board top to the physical VGA pins.'},
-        {id:'frog-builder-regression', from:'frog-builder', to:'regressions', label:'-regression', tip:'The builder reads the regression policy and dispatches each named action with its timeout and runner contract.'},
-        {id:'regression-dv', from:'regressions', to:'dvmanifest', label:'selects test', tip:'A suite entry chooses a software-image smoke descriptor or a directed RTL action.'},
-        {id:'dv-cmanifest', from:'dvmanifest', to:'cmanifest', label:'binds image', tip:'c-smoke.dv.json names the exact c-smoke software image manifest used by DV.'},
-        {id:'frog-builder-fpga', from:'frog-builder', to:'fpga-build', label:'synth / compile', tip:'Friendly FPGA actions remain builder-owned and consume the board manifest.'},
-        {id:'builder-fpga', from:'builder', to:'fpga-build', label:'four memories', tip:'The generated image manifest supplies IMEM, DMEM, VGA text, and VGA font artifacts to the board flow.'},
-        {id:'uart-cli-protocol', from:'uart-cli', to:'uart-protocol', label:'encodes packets', tip:'The CLI uses the dependency-free protocol model for 16-byte requests, responses, and CRC checks.'},
-        {id:'uart-protocol-rtl', from:'uart-protocol', to:'uartctrl', label:'same wire contract', tip:'Python and SystemVerilog share opcodes, status values, little-endian fields, and CRC-16 semantics.'},
-        {id:'builder-uart', from:'builder', to:'uart-cli', label:'image manifest', tip:'The CLI can load the builder-generated memory image over the live UART/debug transport.'}
-      ];
 
       // FROG_ATLAS_FILE_RENDERER_START
       const escapeHtml = (value) => value.replace(/[&<>]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
@@ -1941,116 +1646,6 @@ html>body{padding:0}</style>
         if (lastTrigger) lastTrigger.focus();
       }
 
-      function elementFor(id) {
-        if (id === 'output') return document.getElementById('vga-output');
-        return root.querySelector(`[data-node="${id}"]`);
-      }
-
-      function drawRelations() {
-        const base = diagram.getBoundingClientRect();
-        const width = Math.max(1, base.width);
-        const height = Math.max(1, base.height);
-        svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-        labels.innerHTML = '';
-        if (overviewMode) {
-          svg.innerHTML = '';
-          return;
-        }
-        svg.innerHTML = `<defs><marker id="frog-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"></path></marker></defs>`;
-        const activeEdges = new Set(steps[activeStep].edges);
-
-        relations.forEach(rel => {
-          const fromEl = elementFor(rel.from);
-          const toEl = elementFor(rel.to);
-          if (!fromEl || !toEl) return;
-          // RTL is a clean hierarchy view: story arrows belong only to SW/build/tool layers.
-          if (fromEl.closest('.rtl-lane') || toEl.closest('.rtl-lane')) return;
-          const a = fromEl.getBoundingClientRect();
-          const b = toEl.getBoundingClientRect();
-          const aCenter = {x: a.left - base.left + a.width / 2, y: a.top - base.top + a.height / 2};
-          const bCenter = {x: b.left - base.left + b.width / 2, y: b.top - base.top + b.height / 2};
-          const horizontal = Math.abs(bCenter.x - aCenter.x) > Math.abs(bCenter.y - aCenter.y);
-          let start, end;
-          if (horizontal) {
-            const dir = bCenter.x > aCenter.x ? 1 : -1;
-            start = {x: aCenter.x + dir * a.width / 2, y: aCenter.y};
-            end = {x: bCenter.x - dir * b.width / 2, y: bCenter.y};
-          } else {
-            const dir = bCenter.y > aCenter.y ? 1 : -1;
-            start = {x: aCenter.x, y: aCenter.y + dir * a.height / 2};
-            end = {x: bCenter.x, y: bCenter.y - dir * b.height / 2};
-          }
-          const dx = end.x - start.x;
-          const dy = end.y - start.y;
-          const d = horizontal
-            ? `M ${start.x} ${start.y} C ${start.x + dx * .42} ${start.y}, ${end.x - dx * .42} ${end.y}, ${end.x} ${end.y}`
-            : `M ${start.x} ${start.y} C ${start.x} ${start.y + dy * .42}, ${end.x} ${end.y - dy * .42}, ${end.x} ${end.y}`;
-          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-          path.setAttribute('d', d);
-          path.setAttribute('marker-end', 'url(#frog-arrow)');
-          path.setAttribute('class', `relation-path${activeEdges.has(rel.id) ? ' is-active' : ''}`);
-          svg.appendChild(path);
-
-          const label = document.createElement('button');
-          label.type = 'button';
-          label.className = `relation-label${activeEdges.has(rel.id) ? ' is-active' : ''}`;
-          label.textContent = rel.label;
-          label.setAttribute('data-tooltip', rel.tip);
-          label.setAttribute('aria-label', `${rel.label}: ${rel.tip}`);
-          label.style.left = `${start.x + dx * .5}px`;
-          label.style.top = `${start.y + dy * .5}px`;
-          labels.appendChild(label);
-        });
-      }
-
-      function setStep(step) {
-        overviewMode = false;
-        activeStep = step;
-        overviewButton.setAttribute('aria-pressed', 'false');
-        overviewButton.classList.remove('btn-primary');
-        overviewLabel.textContent = 'Show all blocks';
-        const state = steps[step];
-        const activeNodes = new Set(state.nodes);
-        root.querySelectorAll('.story-step').forEach(button => {
-          const selected = Number(button.dataset.step) === step;
-          button.setAttribute('aria-pressed', String(selected));
-          button.classList.toggle('btn-primary', selected);
-        });
-        root.querySelectorAll('.file-node').forEach(node => {
-          node.classList.toggle('is-active', activeNodes.has(node.dataset.node));
-        });
-        document.getElementById('vga-output').classList.toggle('is-active', activeNodes.has('output'));
-        stepTitle.textContent = state.title;
-        description.textContent = state.description;
-        stepOutput.textContent = state.output;
-        requestAnimationFrame(drawRelations);
-      }
-
-      function setOverview(enabled) {
-        overviewMode = enabled;
-        overviewButton.setAttribute('aria-pressed', String(enabled));
-        overviewButton.classList.toggle('btn-primary', enabled);
-        overviewLabel.textContent = enabled ? 'Return to trace' : 'Show all blocks';
-        if (!enabled) {
-          setStep(activeStep);
-          return;
-        }
-        root.querySelectorAll('.story-step').forEach(button => {
-          button.setAttribute('aria-pressed', 'false');
-          button.classList.remove('btn-primary');
-        });
-        root.querySelectorAll('.file-node').forEach(node => node.classList.add('is-active'));
-        document.getElementById('vga-output').classList.add('is-active');
-        stepTitle.textContent = 'All checked-in educational files';
-        description.textContent = 'Every block is shown at full emphasis. Relationship arrows are hidden; hover for a TL;DR or click any block to inspect its complete checked-in file.';
-        stepOutput.textContent = 'Choose any stage above to return to the guided source-to-FPGA flow.';
-        requestAnimationFrame(drawRelations);
-      }
-
-      overviewButton.addEventListener('click', () => setOverview(!overviewMode));
-      root.querySelectorAll('.story-step').forEach(button => {
-        button.addEventListener('click', () => setStep(Number(button.dataset.step)));
-      });
       root.querySelectorAll('.file-node').forEach(button => {
         button.addEventListener('click', () => openFile(button));
       });
@@ -2058,9 +1653,6 @@ html>body{padding:0}</style>
       ide.addEventListener('click', event => { if (event.target === ide) closeIde(); });
       root.addEventListener('keydown', event => { if (event.key === 'Escape' && !ide.hidden) closeIde(); });
 
-      const observer = new ResizeObserver(() => requestAnimationFrame(drawRelations));
-      observer.observe(diagram);
-      setStep(1);
     })();
   </script>
 </div>

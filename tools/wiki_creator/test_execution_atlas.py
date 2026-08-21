@@ -9,7 +9,12 @@ import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 
-from tools.wiki_creator.execution_atlas import CODE_TEMPLATES_MARKER, render_execution_atlas
+from tools.wiki_creator.execution_atlas import (
+    CODE_TEMPLATES_MARKER,
+    DV_FILE_MAP_MARKER,
+    discover_dv_sources,
+    render_execution_atlas,
+)
 
 
 TEMPLATE_PATH = Path(__file__).parent / "templates" / "frog-execution-atlas.html"
@@ -98,6 +103,7 @@ class ExecutionAtlasTests(unittest.TestCase):
             template = root / "atlas.html"
             template.write_text(
                 '<button class="file-node" data-node="demo" data-file="src/demo.c"></button>\n'
+                f'{DV_FILE_MAP_MARKER}\n'
                 f'<div class="code-bank">{CODE_TEMPLATES_MARKER}</div>\n',
                 encoding="utf-8",
             )
@@ -125,7 +131,10 @@ class ExecutionAtlasTests(unittest.TestCase):
             for name, body in cases.items():
                 with self.subTest(name=name):
                     template = root / f"{name}.html"
-                    template.write_text(body + CODE_TEMPLATES_MARKER, encoding="utf-8")
+                    template.write_text(
+                        body + DV_FILE_MAP_MARKER + CODE_TEMPLATES_MARKER,
+                        encoding="utf-8",
+                    )
                     with self.assertRaises(ValueError):
                         render_execution_atlas(root, template)
 
@@ -139,7 +148,7 @@ class ExecutionAtlasTests(unittest.TestCase):
             template.write_text(
                 '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1"/></svg>'
                 '<button class="file-node" data-node="demo" data-file="demo.c"></button>'
-                f"{CODE_TEMPLATES_MARKER}",
+                f"{DV_FILE_MAP_MARKER}{CODE_TEMPLATES_MARKER}",
                 encoding="utf-8",
             )
             render_execution_atlas(root, template)
@@ -147,10 +156,60 @@ class ExecutionAtlasTests(unittest.TestCase):
             template.write_text(
                 '<img src="architecture.png" alt="Architecture">'
                 '<button class="file-node" data-node="demo" data-file="demo.c"></button>'
-                f"{CODE_TEMPLATES_MARKER}",
+                f"{DV_FILE_MAP_MARKER}{CODE_TEMPLATES_MARKER}",
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "raster image references are not allowed"):
+                render_execution_atlas(root, template)
+
+    def test_real_dv_file_map_is_complete_unique_and_grouped(self) -> None:
+        repo_root = Path(__file__).resolve().parents[2]
+        discovered = discover_dv_sources(repo_root)
+        expected = sorted(
+            path.relative_to(repo_root).as_posix()
+            for path in (repo_root / "src" / "dv").rglob("*")
+            if path.is_file()
+        )
+        self.assertEqual(discovered, expected)
+        self.assertGreater(len(discovered), 60)
+
+        rendered, dependencies = render_execution_atlas(repo_root, TEMPLATE_PATH)
+        for repository_path in discovered:
+            self.assertEqual(rendered.count(f'data-file="{repository_path}"'), 1)
+            self.assertEqual(dependencies.count(repository_path), 1)
+        for heading in (
+            "CPU environment + architectural checking",
+            "CPU directed + component smoke",
+            "RV32I conformance",
+            "Executable SoC software tests",
+            "UART component DV",
+            "PS/2 component DV",
+        ):
+            self.assertIn(heading, rendered)
+        for removed_ui in (
+            'id="frog-overview-toggle"',
+            'class="step-rail"',
+            'class="connections"',
+            'id="frog-relation-labels"',
+            "const steps = {",
+            "const relations = [",
+            "function drawRelations()",
+            "function setStep(",
+        ):
+            self.assertNotIn(removed_ui, rendered)
+
+    def test_rejects_duplicate_file_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "one.c").write_text("one\n", encoding="utf-8")
+            template = root / "atlas.html"
+            template.write_text(
+                '<button class="file-node" data-node="one" data-file="one.c"></button>'
+                '<button class="file-node" data-node="two" data-file="one.c"></button>'
+                f"{DV_FILE_MAP_MARKER}{CODE_TEMPLATES_MARKER}",
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ValueError, "atlas data-file is duplicated"):
                 render_execution_atlas(root, template)
 
 

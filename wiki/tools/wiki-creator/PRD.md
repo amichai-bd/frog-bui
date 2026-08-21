@@ -25,7 +25,9 @@ roots.
   responsive light or dark interface.
 - Receive actionable validation errors before a broken site is published.
 - Keep generated HTML, CSS, JavaScript, and copied assets as disposable output.
-- Explore a maintained interactive source-to-FPGA atlas whose clickable code always matches the repository revision used for Wiki generation.
+- Explore a file-map-first execution atlas whose RTL, DV/testbench, software,
+  build, FPGA, and debug blocks open the exact source from the repository
+  revision used for Wiki generation.
 
 ## Public Content Model
 
@@ -93,7 +95,23 @@ factual diagrams through a pinned static-site integration.
   images/assets, ambiguous introductions, duplicate outputs, conversion failure,
   missing generator resources, and unsafe output locations fail.
 
-A dedicated generator-owned Execution Atlas page embeds the standalone atlas output; the Overview landing content does not. Its version-controlled HTML template owns layout, stage narratives, selected file paths, and hover summaries; generation validates those paths and injects the complete current file contents into the disposable atlas output. The wrapper may expand with webpage CSS and JavaScript, but never invokes browser or operating-system fullscreen. Updating the selected file list remains an intentional template change, while ordinary source edits require no atlas snapshot update.
+A dedicated generator-owned Execution Atlas page embeds the standalone atlas
+output; the Overview landing content does not. Its version-controlled HTML
+template owns the RTL, software, tool, FPGA, and debug layout. The DV lane is a
+complete deterministic inventory of maintained text sources under `src/dv/`,
+grouped by CPU environment/architectural checking, directed component smoke,
+RV32I conformance, executable SoC software, UART, and PS/2. Generation validates
+every selected path and injects the complete current file contents into the
+disposable atlas output. It fails when a DV source is omitted, duplicated, or
+cannot be assigned to a documented group.
+
+All blocks have equal default emphasis. Guided flow steps, relationship arrows,
+active/inactive muting, and selected-flow controls are intentionally deferred so
+the current atlas optimizes for locating and reading files. The wrapper may
+expand with webpage CSS and JavaScript, but never invokes browser or
+operating-system fullscreen. Ordinary source edits require no atlas snapshot
+update, and new maintained DV files appear automatically once their path fits a
+declared DV group.
 
 The execution atlas must remain reviewable as text. Its permanent sources are Markdown, HTML, CSS, JavaScript, and, when a drawn image is useful, XML-based SVG. Static PNG, JPEG, WebP, or other raster snapshots are not atlas source and must not be required to understand, review, or maintain it.
 
