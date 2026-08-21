@@ -189,7 +189,8 @@ assign different runner or log contracts.
   as a hosted check before merge.
 - Pull-request CI and Pages install `tools/wiki_creator/requirements.txt` before
   invoking the builder. Pull-request CI also runs
-  `python -m unittest tools.wiki_creator.test_wiki_creator -v`.
+  `python -m unittest tools.wiki_creator.test_execution_atlas tools.wiki_creator.test_wiki_creator -v`,
+  including the hosted-safe client-side atlas file-renderer regression.
 - Successful CI runs upload the generated `workdir/wiki_site` tree as a
   `wiki-site-<run-id>` review artifact retained for seven days. This provides a
   downloadable PR preview without committing generated output.
@@ -224,7 +225,7 @@ assign different runner or log contracts.
 | --- | --- |
 | `python tools/build/frog_builder.py -bootstrap -tag ci` | Hosted-safe bootstrap succeeds with required-now tools. |
 | `python tools/build/frog_builder.py -bootstrap -tag ci -json` | JSON includes target, steps, host, and ok fields. |
-| `python -m unittest tools.wiki_creator.test_wiki_creator -v` | Generator discovery, navigation, rendering, asset, and failure-mode contracts pass. |
+| `python -m unittest tools.wiki_creator.test_execution_atlas tools.wiki_creator.test_wiki_creator -v` | Generator discovery, navigation, atlas client-side source fidelity, rendering, asset, and failure-mode contracts pass. |
 | `python -m unittest tools.build.test_rv32i_conformance -v` | All eleven focused descriptors, level membership, inherited defaults, and builder dry-run expansion pass on hosted Python. |
 | `python tools/build/frog_builder.py -regression -level level2 -dry_run -json` | Hosted-safe cumulative Level 2 selection is valid and every nested test remains `planned`. |
 | `python tools/build/frog_builder.py -quartus_synth -selector c-smoke -dry_run -json` | Hosted-safe contract result is `planned`; no project or artifact is written. |

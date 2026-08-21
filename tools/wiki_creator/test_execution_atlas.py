@@ -1,14 +1,94 @@
 from __future__ import annotations
 
 import html
+import json
+import shutil
+import subprocess
 import tempfile
 import unittest
+from html.parser import HTMLParser
 from pathlib import Path
 
 from tools.wiki_creator.execution_atlas import CODE_TEMPLATES_MARKER, render_execution_atlas
 
 
+TEMPLATE_PATH = Path(__file__).parent / "templates" / "frog-execution-atlas.html"
+RENDERER_START = "// FROG_ATLAS_FILE_RENDERER_START"
+RENDERER_END = "// FROG_ATLAS_FILE_RENDERER_END"
+
+
+class _SourceLineParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.lines: list[str] = []
+        self._depth = 0
+        self._parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attributes: list[tuple[str, str | None]]) -> None:
+        if self._depth:
+            self._depth += 1
+            return
+        attrs = dict(attributes)
+        if tag == "span" and "line-source" in (attrs.get("class") or "").split():
+            self._depth = 1
+            self._parts = []
+
+    def handle_data(self, data: str) -> None:
+        if self._depth:
+            self._parts.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if not self._depth:
+            return
+        self._depth -= 1
+        if not self._depth:
+            self.lines.append("".join(self._parts))
+
+    @property
+    def source(self) -> str:
+        return "\n".join(self.lines)
+
+
 class ExecutionAtlasTests(unittest.TestCase):
+    def test_client_file_renderer_round_trips_complete_source(self) -> None:
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "atlas client renderer regression requires Node.js")
+        template = TEMPLATE_PATH.read_text(encoding="utf-8")
+        self.assertEqual(template.count(RENDERER_START), 1)
+        self.assertEqual(template.count(RENDERER_END), 1)
+        renderer = template.split(RENDERER_START, 1)[1].split(RENDERER_END, 1)[0]
+        source = (
+            '# Python comment with 123 and <tag>\n'
+            'message = "quoted 456 & value"\n'
+            "logic [7:0] sample = 8'h2a; // RTL comment 789\n"
+            "/* multi-line <comment>\n"
+            "   with 0x20 & a blank line below */\n"
+            "\n"
+            "if (sample > 0) return 'x';\n"
+        )
+        script = (
+            f"{renderer}\n"
+            "const rendered = renderFile(JSON.parse(process.argv[1]));\n"
+            "process.stdout.write(JSON.stringify(rendered));\n"
+        )
+
+        completed = subprocess.run(
+            [node, "-e", script, json.dumps(source)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        rendered = json.loads(completed.stdout)
+        parser = _SourceLineParser()
+        parser.feed(rendered["html"])
+
+        self.assertEqual(parser.source, source)
+        self.assertEqual(rendered["lineCount"], 7)
+        self.assertNotIn('class="line-number"', rendered["html"])
+        self.assertEqual(rendered["html"].count('class="code-line"'), 8)
+        for token_class in ("tok-comment", "tok-string", "tok-keyword", "tok-number"):
+            self.assertIn(f'class="{token_class}"', rendered["html"])
+
     def test_populates_complete_current_repository_content(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

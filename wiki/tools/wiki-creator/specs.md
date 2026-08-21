@@ -30,6 +30,11 @@ This pinned release requires Python 3.9 or newer. That requirement applies to
 the wiki-generation target only; it does not change the builder bootstrap's
 existing repository-wide Python baseline.
 
+The hosted pull-request atlas renderer regression also requires Node.js to
+execute the exact client-side JavaScript extracted from the maintained HTML
+template. Node.js is test-only: Wiki generation and Pages runtime do not depend
+on it.
+
 ## Canonical Inputs
 
 | Input | Publication role |
@@ -141,7 +146,7 @@ Referenced SVG, PNG, JPG/JPEG, and WebP assets from Markdown are copied to
 warns; missing or unsupported images fail. An image title is converted to a
 `figure` caption.
 
-The generator creates `execution-atlas.html` as a dedicated top-level Wiki tab and wrapper around `frog-execution-atlas.html`; the Overview contains no atlas iframe. The wrapper offers normal embedded viewing plus an in-page expanded mode implemented with a fixed CSS overlay, scroll locking, an Exit button, Escape handling, and focus restoration. It does not call the browser Fullscreen API. `tools/wiki_creator/templates/frog-execution-atlas.html` is permanent presentation source. Every clickable file block declares a repository-relative `data-file`; dry-run and full generation reject missing, unsafe, or duplicate-node declarations and inject HTML-escaped complete file contents from the current checkout. The generated atlas and its code snapshots are disposable output, not checked-in mirrors.
+The generator creates `execution-atlas.html` as a dedicated top-level Wiki tab and wrapper around `frog-execution-atlas.html`; the Overview contains no atlas iframe. The wrapper offers normal embedded viewing plus an in-page expanded mode implemented with a fixed CSS overlay, scroll locking, an Exit button, Escape handling, and focus restoration. It does not call the browser Fullscreen API. `tools/wiki_creator/templates/frog-execution-atlas.html` is permanent presentation source. Every clickable file block declares a repository-relative `data-file`; dry-run and full generation reject missing, unsafe, or duplicate-node declarations and inject HTML-escaped complete file contents from the current checkout. The file overlay must preserve that complete text character-for-character after browser parsing, including whitespace, blank lines, terminal newlines, comments, quoted strings, numeric literals, and HTML-sensitive characters. Syntax-color markup and CSS-generated line numbers are presentation only and must not replace, prepend, or otherwise alter the source text. The generated atlas and its code snapshots are disposable output, not checked-in mirrors.
 
 Atlas presentation source is restricted to diffable text formats: Markdown, HTML, CSS, JavaScript, and XML-based SVG. SVG may be inline or repository-owned; raster references such as PNG, JPEG, WebP, GIF, BMP, and TIFF are rejected while rendering the atlas. This atlas-specific rule does not remove the general wiki renderer's existing support for raster images in unrelated Markdown pages.
 
@@ -214,7 +219,11 @@ navbar order, landing/sidebar behavior, absence of local table-of-contents
 panels, canonical acronym labels, absence of published TLDR headings,
 user-facing labels, bold/code/tables,
 Mermaid transformation, image validation/copy/rewrite/caption behavior, broken
-links, duplicate outputs, warnings, and output-path safety. Real-repository tests
+links, duplicate outputs, warnings, output-path safety, and client-side atlas
+file rendering. The atlas renderer regression executes the JavaScript used by
+the overlay and verifies that representative Python/RTL comments, strings,
+numbers, multiline text, blank lines, and HTML-sensitive characters round-trip
+without token-placeholder corruption. Real-repository tests
 also build and inspect the current corpus without changing its technical content.
 
 ## Deferred Work

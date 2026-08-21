@@ -1410,7 +1410,7 @@ html>body{padding:0}</style>
 
     #frog-hello-architecture .code-line { display: grid; grid-template-columns: 48px minmax(max-content, 1fr); min-height: 20px; }
     #frog-hello-architecture .code-line:hover { background: color-mix(in srgb, var(--accent) 52%, transparent); }
-    #frog-hello-architecture .line-number { padding-right: 12px; color: var(--muted-foreground); text-align: right; user-select: none; }
+    #frog-hello-architecture .code-line::before { content: attr(data-line); padding-right: 12px; color: var(--muted-foreground); text-align: right; user-select: none; }
     #frog-hello-architecture .line-source { padding-right: 18px; white-space: pre; }
     #frog-hello-architecture .tok-comment { color: var(--green); }
     #frog-hello-architecture .tok-string { color: var(--orange); }
@@ -1884,34 +1884,52 @@ html>body{padding:0}</style>
         {id:'builder-uart', from:'builder', to:'uart-cli', label:'image manifest', tip:'The CLI can load the builder-generated memory image over the live UART/debug transport.'}
       ];
 
+      // FROG_ATLAS_FILE_RENDERER_START
       const escapeHtml = (value) => value.replace(/[&<>]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
+      const fileTokenPattern = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*|^\s*#[^\n]*)|\b(module|endmodule|input|output|logic|assign|always_comb|always_ff|begin|end|if|else|case|endcase|unique|localparam|typedef|struct|static|inline|volatile|void|int|uint8_t|uint32_t|size_t|return|for|while|def|in|None|True|False)\b|\b(0x[0-9a-fA-F]+u?|\d+'[bdh][0-9a-fA-F_xz]+|\d+u?)\b/gm;
+
+      function highlightedToken(match, type) {
+        return match.split('\n').map(line =>
+          `<span class="tok-${type}">${escapeHtml(line)}</span>`
+        ).join('\n');
+      }
 
       function highlight(raw) {
-        const tokens = [];
-        let code = raw.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/[^\n]*|^\s*#[^\n]*/gm, match => {
-          const type = match.trim().startsWith('//') || match.trim().startsWith('/*') || match.trim().startsWith('#') ? 'comment' : 'string';
-          const key = `\u0000${tokens.length}\u0000`;
-          tokens.push(`<span class="tok-${type}">${escapeHtml(match)}</span>`);
-          return key;
-        });
-        code = escapeHtml(code)
-          .replace(/\b(module|endmodule|input|output|logic|assign|always_comb|always_ff|begin|end|if|else|case|endcase|unique|localparam|typedef|struct|static|inline|volatile|void|int|uint8_t|uint32_t|size_t|return|for|while|def|for|in|None|True|False)\b/g, '<span class="tok-keyword">$1</span>')
-          .replace(/\b(0x[0-9a-fA-F]+u?|\d+'[bdh][0-9a-fA-F_xz]+|\d+u?)\b/g, '<span class="tok-number">$1</span>');
-        tokens.forEach((token, index) => { code = code.replace(`\u0000${index}\u0000`, token); });
-        return code;
+        let highlighted = '';
+        let cursor = 0;
+        for (const match of raw.matchAll(fileTokenPattern)) {
+          highlighted += escapeHtml(raw.slice(cursor, match.index));
+          const literal = match[1];
+          const type = literal
+            ? (/^\s*(?:\/\/|\/\*|#)/.test(literal) ? 'comment' : 'string')
+            : (match[2] ? 'keyword' : 'number');
+          highlighted += highlightedToken(match[0], type);
+          cursor = match.index + match[0].length;
+        }
+        return highlighted + escapeHtml(raw.slice(cursor));
       }
+
+      function renderFile(raw) {
+        const lines = highlight(raw).split('\n');
+        const lineCount = raw === '' ? 0 : lines.length - (raw.endsWith('\n') ? 1 : 0);
+        return {
+          lineCount,
+          html: lines.map((line, index) =>
+            `<span class="code-line" data-line="${index + 1}"><span class="line-source">${line}</span></span>`
+          ).join('')
+        };
+      }
+      // FROG_ATLAS_FILE_RENDERER_END
 
       function openFile(button) {
         const node = button.dataset.node;
         const template = root.querySelector(`template[data-code-for="${node}"]`);
         if (!template) return;
-        const raw = template.content.textContent.replace(/^\n|\n\s*$/g, '');
-        const lines = highlight(raw).split('\n');
+        const raw = template.content.textContent;
+        const rendered = renderFile(raw);
         idePath.textContent = button.dataset.file;
-        ideMeta.textContent = `${lines.length} lines · full checked-in file`;
-        ideCode.innerHTML = lines.map((line, index) =>
-          `<span class="code-line"><span class="line-number">${index + 1}</span><span class="line-source">${line || ' '}</span></span>`
-        ).join('');
+        ideMeta.textContent = `${rendered.lineCount} lines · full checked-in file`;
+        ideCode.innerHTML = rendered.html;
         lastTrigger = button;
         ide.hidden = false;
         closeButton.focus();
