@@ -25,11 +25,159 @@ class AtlasFile:
 
 
 @dataclass(frozen=True)
-class DvGroup:
+class DvExample:
+    repository_path: str
+    role: str
+    file_type: str
+
+
+@dataclass(frozen=True)
+class DvRoleGroup:
+    title: str
+    description: str
+    files: tuple[DvExample, ...]
+
+
+@dataclass(frozen=True)
+class DvSection:
     slug: str
     title: str
     description: str
-    files: tuple[str, ...]
+    groups: tuple[DvRoleGroup, ...]
+    expanded: bool = False
+
+
+DV_SECTIONS = (
+    DvSection(
+        "cpu-architectural",
+        "CPU architectural checking flow",
+        "Follow one RV32I program from declared intent through retirement, independent prediction, and comparison.",
+        (
+            DvRoleGroup(
+                "1 · Select the case",
+                "JSON separates shared suite policy from the checks owned by one focused program.",
+                (
+                    DvExample("src/dv/rv_cpu/tests/rv32i_conformance/suite.json", "shared conformance policy", "JSON"),
+                    DvExample("src/dv/rv_cpu/tests/rv32i_conformance/branch-jump/test.json", "case intent + expected checks", "JSON"),
+                ),
+            ),
+            DvRoleGroup(
+                "2 · Run readable stimulus",
+                "Assembly makes the architectural behavior under test explicit.",
+                (
+                    DvExample("src/dv/rv_cpu/tests/rv32i_conformance/branch-jump/program.S", "representative RV32I program", "ASM"),
+                ),
+            ),
+            DvRoleGroup(
+                "3 · Connect the DUT",
+                "The top wires the program and public CPU interface into the reusable environment.",
+                (
+                    DvExample("src/dv/rv_cpu/tests/rv32i_conformance/tb_rv32i_conformance.sv", "conformance testbench top", "SV"),
+                    DvExample("src/dv/rv_cpu/tb/rv_cpu_tb_if.sv", "typed DUT + retire interface", "SV"),
+                ),
+            ),
+            DvRoleGroup(
+                "4 · Predict and compare retirement",
+                "The package contains the environment, retirement tracker, independent model hook, and scoreboard.",
+                (
+                    DvExample("src/dv/rv_cpu/tb/rv_cpu_tb_pkg.sv", "environment + model + scoreboard", "SV"),
+                ),
+            ),
+        ),
+        expanded=True,
+    ),
+    DvSection(
+        "cpu-directed",
+        "Directed CPU and component smoke",
+        "Compare a modern descriptor/top pair with the small Python-generated compatibility smoke.",
+        (
+            DvRoleGroup(
+                "Focused CSR/trap example",
+                "A descriptor records intent and policy; its SystemVerilog top owns the directed checks.",
+                (
+                    DvExample("src/dv/rv_cpu/smoke/csr-trap-smoke.dv.json", "builder-visible smoke descriptor", "JSON"),
+                    DvExample("src/dv/rv_cpu/smoke/tb_csr_smoke.sv", "focused component testbench", "SV"),
+                ),
+            ),
+            DvRoleGroup(
+                "Generated compatibility example",
+                "This legacy smoke shows a Python program generator and the top that consumes its output.",
+                (
+                    DvExample("src/dv/rv_cpu/smoke/rv32i/gen_program.py", "directed program generator", "PY"),
+                    DvExample("src/dv/rv_cpu/smoke/rv32i/tb_rv32i_smoke.sv", "compatibility smoke top", "SV"),
+                ),
+            ),
+        ),
+    ),
+    DvSection(
+        "soc-software",
+        "Executable SoC software test",
+        "See how a built software image reaches the RTL SoC and is checked through shared harness infrastructure.",
+        (
+            DvRoleGroup(
+                "Orientation",
+                "Start with the software-image test boundary and shared-harness policy.",
+                (DvExample("src/dv/rv_cpu/tests/README.md", "software-image test guide", "MD"),),
+            ),
+            DvRoleGroup(
+                "Select one software image",
+                "The selector declares the image, timeout, signature, and public oracles.",
+                (
+                    DvExample("src/dv/rv_cpu/tests/console-demo.software-test.json", "software-test selector", "JSON"),
+                    DvExample("src/dv/rv_cpu/tests/tb_soc_software_console_demo.sv", "scenario-specific SoC top", "SV"),
+                ),
+            ),
+            DvRoleGroup(
+                "Reuse image and checking infrastructure",
+                "The harness centralizes controlled memory loading; the package composes common software-test behavior.",
+                (
+                    DvExample("src/dv/rv_cpu/tb/soc_software_harness.sv", "memory + peripheral harness", "SV"),
+                    DvExample("src/dv/rv_cpu/tb/soc_software_tb_pkg.sv", "shared software-test environment", "SV"),
+                ),
+            ),
+        ),
+    ),
+    DvSection(
+        "uart-component",
+        "UART component verification",
+        "A complete peripheral example: orientation, selection, testbench top, passive observation, and checking.",
+        (
+            DvRoleGroup(
+                "Intent and entrypoint",
+                "Documentation and JSON describe the boundary; the top assembles the executable test.",
+                (
+                    DvExample("src/dv/uart_ctrl/README.md", "component DV guide", "MD"),
+                    DvExample("src/dv/uart_ctrl/uart-debug-smoke.dv.json", "component smoke descriptor", "JSON"),
+                    DvExample("src/dv/uart_ctrl/tb/tb_uart_debug_smoke.sv", "UART/debug testbench top", "SV"),
+                ),
+            ),
+            DvRoleGroup(
+                "Observe and decide",
+                "The monitor publishes transactions without driving; the checker owns expected-versus-observed results.",
+                (
+                    DvExample("src/dv/uart_ctrl/tb/uart_ctrl_monitor.sv", "passive packet monitor", "SV"),
+                    DvExample("src/dv/uart_ctrl/tb/uart_ctrl_checker.sv", "transaction checker", "SV"),
+                ),
+            ),
+        ),
+    ),
+    DvSection(
+        "ps2-component",
+        "PS/2 component verification",
+        "A compact second peripheral example showing the same guide, descriptor, and testbench-top pattern.",
+        (
+            DvRoleGroup(
+                "Representative component slice",
+                "Use this smaller example to compare the shared peripheral-DV organization with UART.",
+                (
+                    DvExample("src/dv/ps2_keyboard/README.md", "component DV guide", "MD"),
+                    DvExample("src/dv/ps2_keyboard/ps2-keyboard-smoke.dv.json", "component smoke descriptor", "JSON"),
+                    DvExample("src/dv/ps2_keyboard/tb/tb_ps2_keyboard_smoke.sv", "PS/2 testbench top", "SV"),
+                ),
+            ),
+        ),
+    ),
+)
 
 
 def discover_dv_sources(repo_root: Path) -> list[str]:
@@ -44,96 +192,63 @@ def discover_dv_sources(repo_root: Path) -> list[str]:
     )
 
 
-def _dv_group_for(repository_path: str) -> str:
-    if repository_path.startswith("src/dv/ps2_keyboard/"):
-        return "ps2"
-    if repository_path.startswith("src/dv/uart_ctrl/"):
-        return "uart"
-    if "/tests/rv32i_conformance/" in repository_path or "/smoke/rv32i/" in repository_path:
-        return "conformance"
-    if repository_path.startswith("src/dv/rv_cpu/tb/") or repository_path == "src/dv/rv_cpu/README.md":
-        return "cpu-environment"
-    if repository_path.startswith("src/dv/rv_cpu/tests/"):
-        return "soc-software"
-    if repository_path.startswith("src/dv/rv_cpu/smoke/"):
-        return "cpu-directed"
-    raise ValueError(f"DV source does not match a file-map group: {repository_path}")
-
-
-def _dv_groups(repo_root: Path) -> tuple[DvGroup, ...]:
-    definitions = (
-        (
-            "cpu-environment",
-            "CPU environment + architectural checking",
-            "Interfaces, retire events, the independent RV32I reference model, "
-            "scoreboards, and shared SoC harness.",
-        ),
-        (
-            "cpu-directed",
-            "CPU directed + component smoke",
-            "Focused descriptors and testbenches for control, datapath, CSR/traps, "
-            "memories, MMIO, regfile, and VGA.",
-        ),
-        (
-            "conformance",
-            "RV32I conformance",
-            "The generated compatibility smoke plus focused assembly programs, "
-            "descriptors, suite policy, and conformance harness.",
-        ),
-        (
-            "soc-software",
-            "Executable SoC software tests",
-            "Descriptors and testbench tops that run built software images on the "
-            "RTL SoC and check public effects.",
-        ),
-        (
-            "uart",
-            "UART component DV",
-            "Packet monitor/checker infrastructure and the directed UART/debug "
-            "transport smoke.",
-        ),
-        (
-            "ps2",
-            "PS/2 component DV",
-            "Serialized keyboard stimulus, FIFO/MMIO checks, and the PS/2 smoke descriptor.",
-        ),
-    )
-    grouped: dict[str, list[str]] = {slug: [] for slug, _, _ in definitions}
-    for repository_path in discover_dv_sources(repo_root):
-        grouped[_dv_group_for(repository_path)].append(repository_path)
-    return tuple(
-        DvGroup(slug, title, description, tuple(grouped[slug]))
-        for slug, title, description in definitions
-    )
+def curated_dv_sources() -> list[str]:
+    """Return the intentionally selected DV examples in their reading order."""
+    return [
+        example.repository_path
+        for section in DV_SECTIONS
+        for group in section.groups
+        for example in group.files
+    ]
 
 
 def _dv_node_id(repository_path: str) -> str:
     return "dv-" + re.sub(r"[^a-z0-9]+", "-", repository_path.lower()).strip("-")
 
 
-def _dv_display_path(repository_path: str) -> str:
-    return repository_path.removeprefix("src/dv/")
-
-
 def _render_dv_file_map(repo_root: Path) -> str:
-    groups: list[str] = []
-    for group in _dv_groups(repo_root):
-        buttons = []
-        for repository_path in group.files:
-            escaped_path = html.escape(repository_path, quote=True)
-            display_path = html.escape(_dv_display_path(repository_path))
-            buttons.append(
-                f'<button type="button" class="file-node" data-kind="dv" '
-                f'data-node="{_dv_node_id(repository_path)}" data-file="{escaped_path}">'
-                f'<span class="node-copy"><span class="node-name">{display_path}</span></span></button>'
+    if not (repo_root / "src" / "dv").is_dir():
+        return ""
+
+    sections: list[str] = []
+    for section in DV_SECTIONS:
+        role_groups: list[str] = []
+        file_count = sum(len(group.files) for group in section.groups)
+        for group in section.groups:
+            buttons: list[str] = []
+            for example in group.files:
+                escaped_path = html.escape(example.repository_path, quote=True)
+                display_path = html.escape(example.repository_path.removeprefix("src/dv/"))
+                role = html.escape(example.role)
+                file_type = html.escape(example.file_type)
+                tooltip = html.escape(f"{example.file_type} — {example.role}", quote=True)
+                buttons.append(
+                    f'<button type="button" class="file-node" data-kind="dv" '
+                    f'data-node="{_dv_node_id(example.repository_path)}" data-file="{escaped_path}" '
+                    f'data-lang="{example.file_type.lower()}" data-tooltip="{tooltip}">'
+                    f'<span class="dv-type-badge" aria-hidden="true">{file_type}</span>'
+                    f'<span class="node-copy"><span class="node-name">{display_path}</span>'
+                    f'<span class="node-role">{role}</span></span></button>'
+                )
+            role_groups.append(
+                '<section class="dv-role-group">'
+                f'<h4 class="dv-role-title">{html.escape(group.title)}</h4>'
+                f'<p class="dv-role-note">{html.escape(group.description)}</p>'
+                f'<div class="dv-file-grid">{"".join(buttons)}</div></section>'
             )
-        groups.append(
-            f'<section class="dv-group" data-dv-group="{group.slug}">'
-            f'<h3 class="dv-group-title">{html.escape(group.title)}</h3>'
-            f'<p class="dv-group-note">{html.escape(group.description)}</p>'
-            f'<div class="dv-file-grid">{"".join(buttons)}</div></section>'
+        open_attribute = " open" if section.expanded else ""
+        sections.append(
+            f'<details class="dv-section" data-dv-section="{section.slug}"{open_attribute}>'
+            '<summary class="dv-section-summary">'
+            '<span class="dv-section-copy">'
+            f'<span class="dv-section-title">{html.escape(section.title)}</span>'
+            f'<span class="dv-section-note">{html.escape(section.description)}</span>'
+            '</span>'
+            f'<span class="dv-section-count">{file_count} examples</span>'
+            '</summary>'
+            f'<div class="dv-section-body">{"".join(role_groups)}</div></details>'
         )
-    return "\n      ".join(groups)
+    return "\n      ".join(sections)
 
 
 class _FileNodeParser(HTMLParser):
@@ -198,13 +313,6 @@ def render_execution_atlas(repo_root: Path, template_path: Path) -> tuple[str, l
     if len(repository_paths) != len(set(repository_paths)):
         duplicate = next(path for path in repository_paths if repository_paths.count(path) > 1)
         raise ValueError(f"atlas data-file is duplicated: {duplicate}")
-
-    discovered_dv = discover_dv_sources(repo_root)
-    mapped_dv = sorted(path for path in repository_paths if path.startswith("src/dv/"))
-    if mapped_dv != discovered_dv:
-        missing = sorted(set(discovered_dv) - set(mapped_dv))
-        extra = sorted(set(mapped_dv) - set(discovered_dv))
-        raise ValueError(f"atlas DV file map is incomplete; missing={missing}, extra={extra}")
 
     templates: list[str] = []
     dependencies: list[str] = []

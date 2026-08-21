@@ -98,20 +98,25 @@ factual diagrams through a pinned static-site integration.
 A dedicated generator-owned Execution Atlas page embeds the standalone atlas
 output; the Overview landing content does not. Its version-controlled HTML
 template owns the RTL, software, tool, FPGA, and debug layout. The DV lane is a
-complete deterministic inventory of maintained text sources under `src/dv/`,
-grouped by CPU environment/architectural checking, directed component smoke,
-RV32I conformance, executable SoC software, UART, and PS/2. Generation validates
-every selected path and injects the complete current file contents into the
-disposable atlas output. It fails when a DV source is omitted, duplicated, or
-cannot be assigned to a documented group.
+curated learning map rather than a complete test inventory. Its collapsible
+hierarchy presents representative CPU architectural checking, directed smoke,
+executable SoC software, UART, and PS/2 paths. Within each path, smaller role
+groups distinguish documentation, descriptors, programs, testbench tops,
+interfaces, environments/models/scoreboards, monitors, and checkers. The main
+CPU path is expanded by default and orders its examples from declared intent to
+committed-instruction comparison.
 
-All blocks have equal default emphasis. Guided flow steps, relationship arrows,
-active/inactive muting, and selected-flow controls are intentionally deferred so
-the current atlas optimizes for locating and reading files. The wrapper may
-expand with webpage CSS and JavaScript, but never invokes browser or
-operating-system fullscreen. Ordinary source edits require no atlas snapshot
-update, and new maintained DV files appear automatically once their path fits a
-declared DV group.
+Generation validates every selected path and injects the complete current file
+contents into the disposable atlas output. It fails when a selected source is
+missing, unsafe, or duplicated. Ordinary edits to a selected source require no
+atlas snapshot update. New DV files do not appear automatically: maintainers
+change the curated set only when a new file is a clearer representative of a
+role or flow. Regression manifests and DV specifications—not the atlas—remain
+the complete test and coverage references.
+
+Guided story controls, relationship arrows, and active/inactive muting remain
+outside this file-map experience. The wrapper may expand with webpage CSS and
+JavaScript, but never invokes browser or operating-system fullscreen.
 
 The execution atlas must remain reviewable as text. Its permanent sources are Markdown, HTML, CSS, JavaScript, and, when a drawn image is useful, XML-based SVG. Static PNG, JPEG, WebP, or other raster snapshots are not atlas source and must not be required to understand, review, or maintain it.
 
