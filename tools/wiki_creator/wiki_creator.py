@@ -734,13 +734,45 @@ def build_site(output: Path, dry_run: bool) -> dict:
 
 
 def render_report(report: dict) -> str:
-    lines = ["FROG wiki generation", f"output: {report['output']}", f"page_url: {report['page_url']}", f"pages: {len(report['pages'])}", f"assets: {len(report['assets'])}", f"generated assets: {len(report['generated_assets'])}"]
+    state = "PLANNED" if report["dry_run"] and report["ok"] else (
+        "PASS" if report["ok"] else "FAIL"
+    )
+    outcome = {
+        "PASS": "completed successfully",
+        "FAIL": "failed",
+        "PLANNED": "planned only; nothing was written",
+    }[state]
+    next_action = {
+        "PASS": "Open the generated site or continue with the next workflow step.",
+        "FAIL": "Correct the reported errors, then rerun this target.",
+        "PLANNED": "Run again without -dry_run to generate the site.",
+    }[state]
+    artifact = (
+        report["output"]
+        if not report["dry_run"] and report["ok"] else "NOT_APPLICABLE"
+    )
+    summary = [
+        f"FROG wiki generation: {outcome}",
+        f"RESULT: {state}",
+        "TARGET: wiki_generation",
+        "HARDWARE: NOT_APPLICABLE (no board access for this action)",
+        f"ARTIFACT: {artifact}",
+        f"NEXT: {next_action}",
+        "DETAILS: NOT_APPLICABLE",
+    ]
+    lines = [
+        "FROG wiki generation",
+        f"output: {report['output']}",
+        f"page_url: {report['page_url']}",
+        f"pages: {len(report['pages'])}",
+        f"assets: {len(report['assets'])}",
+        f"generated assets: {len(report['generated_assets'])}",
+    ]
     if report["dry_run"]:
         lines.append("dry-run: no files written")
     lines.extend(f"WARNING: {warning}" for warning in report["warnings"])
     lines.extend(f"ERROR: {error}" for error in report["errors"])
-    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
-    return "\n".join(lines)
+    return "\n".join(summary + ["", "Technical details:"] + lines)
 
 
 def _parser() -> argparse.ArgumentParser:

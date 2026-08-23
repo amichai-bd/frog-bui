@@ -40,6 +40,7 @@ from tools.stats import ci_stats  # noqa: E402
 _ANSI_RESET = "\033[0m"
 _ANSI_GREEN = "\033[32m"
 _ANSI_RED = "\033[31m"
+_ANSI_YELLOW = "\033[33m"
 _ANSI_BOLD = "\033[1m"
 _ANSI_DIM = "\033[2m"
 _SIM_ERROR_RE = re.compile(
@@ -146,6 +147,418 @@ def _status_ok(ok: bool) -> str:
 def _result_line(ok: bool) -> str:
     return f"RESULT: {_status_ok(ok)}"
 
+_HUMAN_STATES = frozenset(
+    {
+        "PASS",
+        "FAIL",
+        "PLANNED",
+        "NOT_RUN",
+        "NOT_CHECKED",
+        "NOT_APPLICABLE",
+    }
+)
+_HUMAN_STATE_ALIASES = {
+    "SUCCESS": "PASS",
+    "PASSED": "PASS",
+    "CONTRACT_PASS": "PASS",
+    "VALIDATED": "PASS",
+    "FAILED": "FAIL",
+    "ERROR": "FAIL",
+    "SKIPPED": "NOT_RUN",
+}
+
+
+def _human_state(value: object = None, *, ok: Optional[bool] = None,
+                 dry_run: bool = False) -> str:
+    """Return one explicit human-facing state without changing JSON values."""
+    normalized = None
+    if value is not None:
+        normalized = str(value).strip().upper().replace("-", "_").replace(
+            " ", "_"
+        )
+        normalized = _HUMAN_STATE_ALIASES.get(normalized, normalized)
+    if normalized in {"NOT_RUN", "NOT_CHECKED", "NOT_APPLICABLE"}:
+        return normalized
+    if normalized == "FAIL" or ok is False:
+        return "FAIL"
+    if normalized == "PLANNED":
+        return "PLANNED"
+    if dry_run:
+        return "PLANNED"
+    if normalized in _HUMAN_STATES:
+        return normalized
+    if ok is not None:
+        return "PASS"
+    return "NOT_CHECKED"
+
+
+def _human_result(report: dict) -> str:
+    return _human_state(
+        report.get("result", report.get("status")),
+        ok=report.get("ok") if isinstance(report.get("ok"), bool) else None,
+        dry_run=bool(report.get("dry_run")),
+    )
+
+
+def _paint_human_state(state: str) -> str:
+    if state == "PASS":
+        return _paint(state, _ANSI_BOLD, _ANSI_GREEN)
+    if state == "FAIL":
+        return _paint(state, _ANSI_BOLD, _ANSI_RED)
+    if state == "PLANNED":
+        return _paint(state, _ANSI_BOLD, _ANSI_YELLOW)
+    return _paint(state, _ANSI_BOLD)
+
+
+_CURRENT_REPORT_OUTPUTS = {}
+
+
+def _register_current_paths(report: dict, *paths: object) -> None:
+    entry = _CURRENT_REPORT_OUTPUTS.setdefault(id(report), (report, set()))
+    for path in paths:
+        if path:
+            entry[1].add(_display_path(str(path)))
+
+
+def _is_current_output_path(payload: dict, value: object) -> bool:
+    if payload.get("dry_run") or not value:
+        return False
+    displayed = _display_path(str(value))
+    written = {
+        _display_path(str(item)) for item in payload.get("written", []) if item
+    }
+    entry = _CURRENT_REPORT_OUTPUTS.get(id(payload))
+    registered = bool(
+        entry and entry[0] is payload and displayed in entry[1]
+    )
+    return displayed in written or registered
+
+
+def _current_detail_path(payload: dict) -> Optional[str]:
+    """Return a report/log proven to belong to this invocation.
+
+    A stable ``*_latest`` path is only current when the same report also
+    records its unique stamped peer. Dry-runs are write-free and never expose
+    a prior invocation's stable path.
+    """
+    if payload.get("dry_run"):
+        return None
+    for key in ("log", "summary_markdown", "summary_json",
+                "report_markdown", "report_json"):
+        value = payload.get(key)
+        if _is_current_output_path(payload, value):
+            return _display_path(str(value))
+    if payload.get("log_stamped"):
+        for key in ("log_latest", "log_path", "log_stamped"):
+            value = payload.get(key)
+            if value:
+                return _display_path(str(value))
+    for item in payload.get("written", []):
+        displayed = _display_path(str(item))
+        target = str(payload.get("target") or "").lower()
+        if (
+            target in _QUARTUS_EXECUTION_TARGETS and "/reports/" not in displayed
+        ):
+            continue
+        if displayed.endswith((".md", ".json", ".log", ".rpt")):
+            return displayed
+    return None
+
+
+def _summary_lines(
+    *,
+    what: str,
+    report: dict,
+    target: str = "NOT_APPLICABLE",
+    hardware: str = "NOT_APPLICABLE",
+    artifact: str = "NOT_APPLICABLE",
+    next_action: str,
+    details_payload: Optional[dict] = None,
+) -> List[str]:
+    details = _current_detail_path(details_payload or report)
+    result = _human_result(report)
+    lines = [
+        what,
+        f"RESULT: {_paint_human_state(result)}",
+    ]
+    if result == "FAIL":
+        lines.extend([
+            f"ERROR: {_human_error(report)}",
+            f"FAILED AT: {_human_failed_at(report)}",
+        ])
+    lines.extend([
+        f"TARGET: {target}",
+        f"HARDWARE: {hardware}",
+        f"ARTIFACT: {artifact}",
+        f"NEXT: {next_action}",
+        "DETAILS: " + (
+            details
+            or (
+                "NOT_APPLICABLE (failure occurred before a detail log was created)"
+                if _failure_precedes_detail_log(report)
+                else "NOT_APPLICABLE"
+            )
+        ),
+    ])
+    return lines
+
+
+_HUMAN_OUTCOMES = {
+    "PASS": "completed successfully",
+    "FAIL": "failed",
+    "PLANNED": "planned only; nothing was executed",
+    "NOT_RUN": "was not run",
+    "NOT_CHECKED": "was not checked",
+    "NOT_APPLICABLE": "does not apply",
+}
+
+
+def _human_target(report: dict, fallback: str) -> str:
+    target = str(report.get("target") or fallback)
+    selector = report.get("selector")
+    level = report.get("level")
+    if selector:
+        return f"{target} / selector={selector}"
+    if level:
+        return f"{target} / level={level}"
+    return target
+
+
+def _human_hardware(report: dict) -> str:
+    touched = report.get("hardware_touched")
+    if touched is True:
+        return "TOUCHED"
+    if touched is False:
+        return "NOT_TOUCHED"
+    target = str(report.get("target") or "").lower()
+    if "program" in target:
+        programming = report.get("programming")
+        discovery = report.get("discovery")
+        if isinstance(programming, dict) and programming.get("attempted") is True:
+            return "TOUCHED (JTAG programming attempted)"
+        if isinstance(discovery, dict) and discovery.get("attempted") is True:
+            return (
+                "TOUCHED (USB-Blaster queried; JTAG programming not attempted)"
+            )
+        if report.get("dry_run"):
+            return "NOT_TOUCHED (dry-run)"
+        if isinstance(programming, dict) and "attempted" in programming:
+            return "NOT_TOUCHED (JTAG programming not attempted)"
+        if target == quartus_flow.PROGRAM_FLOW:
+            return "NOT_TOUCHED (stopped before hardware access)"
+        return "NOT_CHECKED"
+    return "NOT_APPLICABLE (no board access for this action)"
+
+
+_QUARTUS_EXECUTION_TARGETS = frozenset({
+    "quartus_synth", "quartus_full_compile", "mif_reload",
+})
+
+
+def _missing_quartus_tool(report: dict) -> bool:
+    reason = str(report.get("error") or report.get("reason") or "").lower()
+    tool = str(report.get("tool") or "").lower()
+    return (
+        str(report.get("target") or "").lower() in _QUARTUS_EXECUTION_TARGETS
+        and (
+            bool(tool) and reason.startswith(f"{tool} not found on path")
+            or reason.startswith("required intel quartus tools not found on path")
+        )
+    )
+
+
+def _quartus_execution_not_started(report: dict) -> bool:
+    return (
+        _human_result(report) == "FAIL"
+        and not report.get("dry_run")
+        and str(report.get("target") or "").lower() in _QUARTUS_EXECUTION_TARGETS
+        and report.get("returncode") is None
+        and _current_detail_path(report) is None
+    )
+
+
+def _failure_precedes_detail_log(report: dict) -> bool:
+    return _quartus_execution_not_started(report)
+
+
+def _human_error(report: dict) -> str:
+    reason = str(report.get("error") or report.get("reason") or "unknown failure")
+    missing_tool = re.match(
+        r"^([^;]+?) not found on PATH(?:;.*)?$", reason, re.IGNORECASE
+    )
+    if missing_tool:
+        return f"{missing_tool.group(1)} was not found on PATH"
+    return reason
+
+
+def _human_failed_at(report: dict) -> str:
+    explicit = report.get("failed_at")
+    if explicit:
+        return str(explicit)
+
+    target = str(report.get("target") or "").lower()
+    reason = str(report.get("error") or report.get("reason") or "").lower()
+    if target in _QUARTUS_EXECUTION_TARGETS:
+        action = {
+            "quartus_full_compile": "compilation",
+            "quartus_synth": "synthesis",
+            "mif_reload": "MIF reload",
+        }[target]
+        if _quartus_execution_not_started(report):
+            if "software image" in reason:
+                return f"Software-image preflight - {action} did not start"
+            if "materialization" in reason:
+                return f"Quartus project preparation - {action} did not start"
+            return f"Quartus preflight - {action} did not start"
+        if report.get("timed_out") or report.get("returncode") not in (None, 0):
+            return "Quartus execution"
+        if "timing" in reason:
+            return "Quartus timing validation"
+        if "required output" in reason or report.get("missing_artifacts"):
+            return "Quartus output validation"
+        if "memory initialization" in reason:
+            return "Quartus memory-initialization validation"
+        return "Quartus result validation"
+    return _human_target(report, "requested action")
+
+
+def _human_artifact(report: dict) -> str:
+    if _quartus_execution_not_started(report):
+        return "NOT_APPLICABLE (Quartus execution did not start)"
+    if not report.get("ok", False) and (
+        report.get("dry_run") or report.get("error")
+    ):
+        return "NOT_APPLICABLE (artifact selection failed)"
+
+    selected = report.get("selected_artifact") or report.get("artifact")
+    if isinstance(selected, str) and selected:
+        return _display_path(selected)
+    if isinstance(selected, dict) and selected.get("path"):
+        return _display_path(str(selected["path"]))
+
+    sof = report.get("sof")
+    if isinstance(sof, dict) and sof.get("path"):
+        if report.get("dry_run"):
+            state = "planned/not checked"
+        elif sof.get("present") and sof.get("sha256"):
+            state = "authenticated"
+        elif sof.get("present"):
+            state = "present/not authenticated"
+        else:
+            state = "not present"
+        return (
+            f"SOF={_display_path(str(sof['path']))} ({state})"
+        )
+
+    artifacts = report.get("artifacts")
+    if not isinstance(artifacts, dict):
+        return "NOT_APPLICABLE"
+
+    entries = []
+    for name, value in artifacts.items():
+        path = value.get("path") if isinstance(value, dict) else value
+        if isinstance(path, str) and path:
+            entries.append((str(name), value, path))
+    if not entries:
+        return "NOT_APPLICABLE"
+
+    target = str(report.get("target") or "").lower()
+    if target.startswith("software"):
+        priorities = ("image_manifest", ".elf", ".hex", ".bin", ".mif")
+    elif any(word in target for word in ("full_compile", "mif_reload", "program")):
+        priorities = (".sof", "image_manifest", ".rpt")
+    elif "synth" in target:
+        priorities = (".rpt", "image_manifest")
+    else:
+        priorities = ("image_manifest", ".sof", ".md", ".json", ".rpt")
+
+    chosen = entries[0]
+    for priority in priorities:
+        match = next(
+            (entry for entry in entries
+             if priority in entry[0].lower() or priority in entry[2].lower()),
+            None,
+        )
+        if match:
+            chosen = match
+            break
+
+    name, value, path = chosen
+    if isinstance(value, dict):
+        if report.get("dry_run"):
+            state = "planned/not checked"
+        else:
+            state = "present" if value.get("present") else "not present"
+    else:
+        state = "planned" if report.get("dry_run") else "selected"
+    return f"{name}={_display_path(path)} ({state})"
+
+
+def _human_next(report: dict, details_payload: Optional[dict] = None) -> str:
+    state = _human_result(report)
+    target = str(report.get("target") or "").lower()
+    remediation = report.get("remediation")
+    program_remediation = (
+        str(remediation)
+        if "program" in target and remediation not in (None, "", "none")
+        else None
+    )
+    if state == "FAIL":
+        reason = str(report.get("error") or report.get("reason") or "").lower()
+        if _missing_quartus_tool(report):
+            return "Add Quartus to PATH and rerun the command."
+        if "software image" in reason and "not found on path" in reason:
+            return "Install/configure the selected RISC-V toolchain and rerun."
+        if remediation not in (None, "", "none"):
+            return str(remediation)
+        if program_remediation:
+            return program_remediation
+        if _current_detail_path(details_payload or report):
+            return "Inspect DETAILS, correct the failure, then rerun this target."
+        return "Correct the reported failure, then rerun this target."
+    if state == "PLANNED":
+        if program_remediation:
+            return program_remediation
+        return "Run again without -dry_run to execute the planned work."
+    if state == "PASS":
+        uart = report.get("uart_sanity")
+        if (
+            "program" in target
+            and isinstance(uart, dict)
+            and str(uart.get("status", "")).lower() == "not_run"
+        ):
+            return "Run the separate UART sanity check if required."
+        return "No action required."
+    if state == "NOT_RUN":
+        return "Run the target when its prerequisites are available."
+    if state == "NOT_CHECKED":
+        return "Run the required check before relying on this result."
+    return "No action required for this target."
+
+
+def _human_output(
+    title: str, report: dict, technical_text: str,
+    *, details_payload: Optional[dict] = None, include_technical: bool = True,
+) -> str:
+    state = _human_result(report)
+    summary = _summary_lines(
+        what=f"{title}: {_HUMAN_OUTCOMES[state]}",
+        report=report,
+        target=_human_target(report, title),
+        hardware=_human_hardware(report),
+        artifact=_human_artifact(report),
+        next_action=_human_next(report, details_payload),
+        details_payload=details_payload,
+    )
+    if not include_technical:
+        return "\n".join(summary)
+    technical_lines = [
+        line for line in technical_text.splitlines()
+        if not _strip_ansi(line).strip().upper().startswith("RESULT:")
+    ]
+    if not any(line.strip() for line in technical_lines):
+        return "\n".join(summary)
+    return "\n".join(summary + ["", "Technical details:"] + technical_lines)
 
 _ANSI_RE = re.compile(r"\033\[[0-9;]*m")
 
@@ -2717,7 +3130,7 @@ def _render_rv32i_conformance_text(report: dict) -> str:
         lines.append("RESULT: planned")
     else:
         lines.append("RESULT: PASS" if report.get("ok") else "RESULT: FAIL")
-    return "\n".join(lines)
+    return _human_output("FROG RV32I conformance", report, "\n".join(lines))
 
 
 def _rv32i_conformance_parser(action: str) -> argparse.ArgumentParser:
@@ -4009,6 +4422,7 @@ def _write_regression_summary(report: dict, output_root: Path) -> dict:
     markdown_path.write_text(
         _render_regression_summary_markdown(report), encoding="utf-8"
     )
+    _register_current_paths(report, json_path, markdown_path)
     return paths
 
 
@@ -4448,12 +4862,17 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
 
 
 def _append_log_links(lines: List[str], payload: dict) -> None:
-    """Print only the stable latest log path (timestamped copies stay on disk)."""
-    log_path = (
-        payload.get("log_latest")
-        or payload.get("log_path")
-        or payload.get("log")
-    )
+    """Print a stable log path only with proof it is from this invocation."""
+    if payload.get("dry_run"):
+        return
+    log_path = None
+    if payload.get("log_stamped"):
+        log_path = payload.get("log_latest") or payload.get("log_path")
+    elif payload.get("written"):
+        written = {_display_path(str(item)) for item in payload["written"]}
+        candidate = payload.get("log") or payload.get("log_path")
+        if candidate and _display_path(str(candidate)) in written:
+            log_path = candidate
     if not log_path:
         return
     lines.append("")
@@ -4527,7 +4946,7 @@ def _render_dv_compile_text(report: dict) -> str:
     _append_log_links(lines, report)
     lines.append("")
     lines.append(_result_line(report["ok"]))
-    return "\n".join(lines)
+    return _human_output("FROG DV compile", report, "\n".join(lines))
 
 
 def _render_config_qa_text(report: dict) -> str:
@@ -4537,7 +4956,7 @@ def _render_config_qa_text(report: dict) -> str:
         if check["missing"]:
             lines.append("    missing markers: " + ", ".join(check["missing"]))
     lines.append(_result_line(report["ok"]))
-    return "\n".join(lines)
+    return _human_output("FROG config QA", report, "\n".join(lines))
 
 
 def _render_sim_smoke_text(title: str, report: dict) -> str:
@@ -4563,7 +4982,7 @@ def _render_sim_smoke_text(title: str, report: dict) -> str:
         lines.append("RESULT: " + str(result))
     else:
         lines.append(_result_line(bool(report.get("ok"))))
-    return "\n".join(lines)
+    return _human_output(title, report, "\n".join(lines))
 
 
 def _render_rv32i_smoke_text(report: dict) -> str:
@@ -4604,14 +5023,32 @@ def _render_regression_text(report: dict) -> str:
         lines.append(_paint("error:", _ANSI_BOLD, _ANSI_RED) + " " + report["error"])
 
     tests = report.get("tests") or []
-    passed = sum(1 for test in tests if test.get("ok"))
-    total = len(tests)
+    counts = report.get("counts") or {}
+    passed = counts.get("passed", sum(
+        1 for test in tests
+        if str(test.get("result", "")).upper() == "PASS"
+    ))
+    total = counts.get("selected", len(tests) + len(
+        report.get("not_run_labels") or []
+    ))
     if tests:
-        lines.append(
-            f"tests: {passed}/{total} "
-            f"{_status_ok(passed == total and report.get('ok', False))}"
-        )
-        counts = report.get("counts")
+        if report.get("dry_run"):
+            planned = sum(1 for test in tests if test.get("result") == "planned")
+            lines.append(
+                f"tests: {total} selected; 0 executed; {planned} PLANNED"
+            )
+        elif counts:
+            lines.append(
+                f"tests: selected={total} PASS={counts['passed']} "
+                f"FAIL={counts['failed']} PLANNED={counts['planned']} "
+                f"NOT_RUN={counts['not_run']} "
+                f"VALIDATED={counts['validated']}"
+            )
+        else:
+            lines.append(
+                f"tests: {passed}/{total} "
+                f"{_status_ok(passed == total and report.get('ok', False))}"
+            )
         if counts:
             lines.append(
                 f"evidence: executed={counts['executed']} validated={counts['validated']} "
@@ -4620,11 +5057,16 @@ def _render_regression_text(report: dict) -> str:
         lines.append("")
 
     for test in tests:
-        status = _status_ok(bool(test.get("ok"))) if test.get("result") not in (
-            "planned", "not-run", "validated"
-        ) else str(test.get("result"))
+        raw_result = str(test.get("result") or "").lower().replace("-", "_")
+        if raw_result in ("validated", "contract_pass"):
+            status = _paint_human_state("NOT_RUN") + " (contract validated)"
+        else:
+            status = _paint_human_state(_human_state(
+                test.get("result"), ok=test.get("ok"),
+                dry_run=bool(report.get("dry_run")),
+            ))
         lines.append(f"  {test['label']:<28} {status}")
-        if test.get("result") in ("planned", "not-run"):
+        if raw_result in ("planned", "not_run", "validated", "contract_pass"):
             continue
         if test.get("ok"):
             continue
@@ -4667,13 +5109,18 @@ def _render_regression_text(report: dict) -> str:
         elif test.get("log"):
             lines.append(f"    log: {test['log']}")
 
+
+    for label in report.get("not_run_labels") or []:
+        lines.append(
+            f"  {label:<28} {_paint_human_state('NOT_RUN')} (fail-fast)"
+        )
     if report.get("dry_run") and report.get("ok"):
         lines.append("")
         lines.append("dry-run: commands validated; no tests run and no logs written")
     _append_log_links(lines, report)
-    if report.get("summary_json"):
+    if _is_current_output_path(report, report.get("summary_json")):
         lines.append(f"Summary JSON: {report['summary_json']}")
-    if report.get("summary_markdown"):
+    if _is_current_output_path(report, report.get("summary_markdown")):
         lines.append(f"Summary Markdown: {report['summary_markdown']}")
     lines.append("")
     result = report.get("result")
@@ -4681,7 +5128,7 @@ def _render_regression_text(report: dict) -> str:
         lines.append("RESULT: planned")
     else:
         lines.append(_result_line(bool(report.get("ok"))))
-    return "\n".join(lines)
+    return _human_output("FROG platform regression", report, "\n".join(lines))
 
 
 def _render_stats_text(report: dict) -> str:
@@ -4710,7 +5157,7 @@ def _render_stats_text(report: dict) -> str:
     elif report.get("dry_run"):
         lines.append("dry-run: report contract validated; no files written")
     lines.append(_result_line(bool(report.get("ok"))))
-    return "\n".join(lines)
+    return _human_output("FROG CI statistics", report, "\n".join(lines))
 
 
 def _render_rtl_compile_text(report: dict) -> str:
@@ -4739,7 +5186,9 @@ def _render_rtl_compile_text(report: dict) -> str:
     _append_log_links(lines, sim)
     lines.append("")
     lines.append(_result_line(report["ok"]))
-    return "\n".join(lines)
+    return _human_output(
+        "FROG RTL compile", report, "\n".join(lines), details_payload=sim,
+    )
 
 
 def _render_check_list(lines: List[str], checks: List[dict]) -> None:
@@ -4751,12 +5200,12 @@ def _render_check_list(lines: List[str], checks: List[dict]) -> None:
 
 def _render_software_image_text(report: dict) -> str:
     if not report.get("ok", False) and "error" in report:
-        return "\n".join([
+        return _human_output("FROG software image", report, "\n".join([
             f"FROG software image ({report['selector']})",
             _result_line(False),
             report["error"],
             "supported selectors: " + ", ".join(report["supported_selectors"]),
-        ])
+        ]))
 
     lines = [f"FROG software image ({report['selector']})"]
     _render_check_list(lines, report["checks"])
@@ -4779,17 +5228,17 @@ def _render_software_image_text(report: dict) -> str:
         for path in report["written"]:
             lines.append(f"  - {path}")
     lines.append(_result_line(report["ok"]))
-    return "\n".join(lines)
+    return _human_output("FROG software image", report, "\n".join(lines))
 
 
 def _render_software_image_sim_text(report: dict) -> str:
     if not report.get("ok", False) and "error" in report:
-        return "\n".join([
+        return _human_output("FROG software image simulation", report, "\n".join([
             f"FROG software image simulation ({report['selector']})",
             _result_line(False),
             report["error"],
             "supported selectors: " + ", ".join(report["supported_selectors"]),
-        ])
+        ]))
 
     lines = [f"FROG software image simulation ({report['selector']})"]
     lines.append("software_image: " + _status_ok(report["software_image"]["ok"]))
@@ -4813,7 +5262,7 @@ def _render_software_image_sim_text(report: dict) -> str:
         lines.append("RESULT: contract-pass")
     else:
         lines.append(_result_line(report["ok"]))
-    return "\n".join(lines)
+    return _human_output("FROG software image simulation", report, "\n".join(lines))
 
 
 def _render_quartus_text(report: dict) -> str:
@@ -4844,7 +5293,9 @@ def _render_quartus_text(report: dict) -> str:
         lines.append("RESULT: planned")
     else:
         lines.append(_result_line(report.get("ok", False)))
-    return "\n".join(lines)
+    return _human_output(
+        "FROG Quartus flow", report, "\n".join(lines), include_technical=False
+    )
 
 
 def _render_safe_program_text(report: dict) -> str:
@@ -4891,7 +5342,9 @@ def _render_safe_program_text(report: dict) -> str:
         lines.append("written:")
         lines.extend(f"  - {path}" for path in report["written"])
     lines.append("RESULT: planned" if report.get("status") == "planned" else _result_line(report.get("ok", False)))
-    return "\n".join(lines)
+    return _human_output(
+        "FROG safe FPGA programming", report, "\n".join(lines)
+    )
 
 
 def _build_bootstrap_report(tag: str, dry_run: bool) -> dict:
@@ -4931,7 +5384,7 @@ def _render_bootstrap_text(report: dict) -> str:
             lines.append(f"  - {step['name']}")
         lines.append("")
         lines.append("Dry-run performs no host probes or config validation.")
-        return "\n".join(lines)
+        return _human_output("FROG builder bootstrap", report, "\n".join(lines))
 
     for step in report["steps"]:
         lines.append(f"{step['name']}: {_status_ok(step['ok'])}")
@@ -4944,7 +5397,7 @@ def _render_bootstrap_text(report: dict) -> str:
             lines.append(f"  - {target['name']} [{target['runner']}]")
     lines.append("")
     lines.append(_result_line(report["ok"]))
-    return "\n".join(lines)
+    return _human_output("FROG builder bootstrap", report, "\n".join(lines))
 
 
 def _print_targets(as_json: bool) -> int:
@@ -5093,16 +5546,20 @@ def _run_friendly(argv: List[str]) -> int:
 
     if args.dry_run:
         rendered = _friendly_command_text(command)
+        report = {
+            "target": "friendly_command",
+            "ok": True,
+            "dry_run": True,
+            "resolved_argv": command,
+            "command": rendered,
+        }
         if args.as_json:
-            print(json.dumps({
-                "target": "friendly_command",
-                "ok": True,
-                "dry_run": True,
-                "resolved_argv": command,
-                "command": rendered,
-            }, indent=2))
+            print(json.dumps(report, indent=2))
         else:
-            print(rendered)
+            print(_human_output(
+                "FROG command resolution", report,
+                "resolved command: " + rendered,
+            ))
         return 0
     return main(command)
 
@@ -5155,6 +5612,7 @@ def _usage() -> str:
 
 def main(argv: Optional[List[str]] = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    _CURRENT_REPORT_OUTPUTS.clear()
     if not argv or argv[0] in ("-h", "--help"):
         stream = sys.stdout if argv and argv[0] in ("-h", "--help") else sys.stderr
         stream.write(_usage())
@@ -5199,12 +5657,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         if as_json:
             print(json.dumps(report, indent=2, sort_keys=True))
         else:
-            print("RESULT: PASS" if report["ok"] else "RESULT: FAIL")
-            print(f"ACTION: memory-map-{report.get('action')}")
+            detail_lines = [f"ACTION: memory-map-{report.get('action')}"]
             for item in report.get("diagnostics", []):
-                print(f"ERROR: {item.get('message')}")
-                print(f"YAML KEY: {item.get('yaml_key')}")
-                print(f"REMEDIATION: {item.get('remediation')}")
+                detail_lines.append(f"ERROR: {item.get('message')}")
+                detail_lines.append(f"YAML KEY: {item.get('yaml_key')}")
+                detail_lines.append(f"REMEDIATION: {item.get('remediation')}")
+            print(_human_output(
+                "FROG memory map", report, "\n".join(detail_lines)
+            ))
         return 0 if report["ok"] else 1
 
     if action in ("-config_qa", "--config-qa"):
@@ -5495,7 +5955,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(report, indent=2))
         else:
             if report.get("error"):
-                print("FROG CI statistics\nerror: " + report["error"] + "\nRESULT: FAIL")
+                print(_human_output(
+                    "FROG CI statistics", report,
+                    "FROG CI statistics\nerror: " + report["error"],
+                ))
             else:
                 print(_render_stats_text(report))
         return 0 if report["ok"] else 1

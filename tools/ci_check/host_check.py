@@ -187,6 +187,23 @@ def _planned_checks():
     return plan
 
 
+def _human_summary(state, target, next_action, artifact="NOT_APPLICABLE"):
+    outcomes = {
+        "PASS": "completed successfully",
+        "FAIL": "failed",
+        "PLANNED": "planned only; nothing was executed",
+    }
+    return [
+        f"FROG host check: {outcomes[state]}",
+        f"RESULT: {state}",
+        f"TARGET: host_check / tag={target}",
+        "HARDWARE: NOT_APPLICABLE (no board access for this action)",
+        f"ARTIFACT: {artifact}",
+        f"NEXT: {next_action}",
+        "DETAILS: NOT_APPLICABLE",
+    ]
+
+
 def _render_text(report):
     lines = []
     lines.append(f"FROG host check (tag={report['tag']})")
@@ -208,10 +225,19 @@ def _render_text(report):
         for t in missing:
             lines.append(f"  - {t['name']}: {t['remediation']}")
     lines.append("")
-    lines.append("RESULT: " + ("pass" if report["ok"] else "FAIL"))
+    state = "PASS" if report["ok"] else "FAIL"
+    next_action = (
+        "No action required."
+        if report["ok"]
+        else "Install the required tools listed below, then rerun this target."
+    )
     if not report["ok"]:
         lines.append("One or more required-now tools are missing.")
-    return "\n".join(lines)
+    return "\n".join(
+        _human_summary(state, report["tag"], next_action)
+        + ["", "Technical details:"]
+        + lines
+    )
 
 
 def _render_dry_run(tag, as_json):
@@ -223,7 +249,13 @@ def _render_dry_run(tag, as_json):
         lines.append(f"  - {item['name']} [{item['requirement']}]: {item['probe']}")
     lines.append("")
     lines.append("Dry-run performs no PATH lookups or version probes.")
-    return "\n".join(lines)
+    return "\n".join(
+        _human_summary(
+            "PLANNED", tag,
+            "Run again without -dry_run to perform the planned checks.",
+        )
+        + ["", "Technical details:"] + lines
+    )
 
 
 def build_parser():

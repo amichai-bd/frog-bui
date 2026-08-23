@@ -242,8 +242,8 @@ action, create output, probe a simulator, call a vendor tool, or touch hardware.
 `-json` makes dry-run resolution machine-readable and is forwarded to a normally
 executed action.
 
-- Text dry-run prints one command beginning with
-  `python tools/build/frog_builder.py`.
+- Text dry-run reports `PLANNED` first and includes the resolved command
+  beginning with `python tools/build/frog_builder.py` under technical details.
 - JSON dry-run reports `target`, `ok`, `dry_run`, `resolved_argv`, and `command`.
 - Exactly one primary mode is required: test, regression, lint, FPGA, or stats.
 - `-fpga` requires `-test <image-selector>`; `-label` requires `-regress`.
@@ -256,11 +256,65 @@ executed action.
   `-safe_program` actions as well as friendly forms.
 - Direct FPGA `-h`/`--help` prints action-specific help and performs no
   validation, software build, output invalidation, or vendor execution.
-- A resolved action returns its existing builder exit code and output unchanged.
+- A resolved action returns its existing builder exit code and canonical JSON unchanged.
 
 Supported IP spellings are `frog_cpu` and the configuration-owned `rv_cpu`.
 Generated simulator, FPGA, and statistics outputs retain their owning builder
 policies under ignored `workdir/`; command resolution itself creates none.
+
+### Human Text And Canonical JSON
+
+Normal text is a human-facing view layered over the existing report dictionary.
+It begins with what happened and `RESULT`. A failure immediately adds `ERROR`
+with the actual reason and `FAILED AT` with the stage that stopped. The summary
+then gives target/selector, hardware-touch state, selected artifact, a concrete
+next action when one is known, and `DETAILS`. Missing implementation-only values
+are not expanded into a screen of `null`/`false` text.
+
+Normal Quartus text is the concise summary only. It does not print commands,
+generated paths, complete planned/missing artifact inventories, or output tails;
+those values remain in canonical `-json` and, after execution starts, in the
+current invocation's detailed report/log.
+
+The human state vocabulary is intentionally not Boolean:
+
+| State | Meaning |
+| --- | --- |
+| `PASS` | Requested work ran or the requested check completed successfully. |
+| `FAIL` | Requested work ran or was checked and failed. |
+| `PLANNED` | Dry-run validated a plan; the work did not execute. |
+| `NOT_RUN` | Work was selected but did not execute, for example after fail-fast. |
+| `NOT_CHECKED` | No authoritative check was performed. |
+| `NOT_APPLICABLE` | The concept does not apply to this action. |
+
+Renderers must not collapse the last four states into `PASS` or `FAIL`.
+Regression dry-run therefore says how many tests were selected and planned,
+never `N/N PASS`.
+
+`-json` remains the canonical automation interface. Issue #169 adds no concise
+fields to, and removes no fields from, existing JSON dictionaries or versioned
+schemas. A schema change requires a separate consumer audit and compatibility
+plan. Current consumers include GitHub workflow artifact capture,
+`tools/stats/ci_stats.py`, Quartus/software-image handoff code, UART software
+image loading, and unit/contract tests.
+
+`DETAILS` is repository-relative and is printed only when the current report
+proves that invocation created the path. A stable `*_latest.log` needs its
+same-invocation stamped peer; a path listed only by an older or synthetic
+payload is suppressed. A real Quartus preflight failure before logging started
+reports `DETAILS: NOT_APPLICABLE (failure occurred before a detail log was
+created)`. Dry-run always reports `DETAILS: NOT_APPLICABLE` and must not create
+reports, logs, projects, artifacts, or stable aliases.
+
+For `safe_program`, `HARDWARE` distinguishes a JTAG programming attempt from a
+USB-Blaster discovery-only attempt and from no hardware access. `ARTIFACT`
+selects the nested authenticated `sof.path`; `NEXT` uses the programming
+backend's remediation or calls out the separate UART sanity check after JTAG
+PASS. `DETAILS` accepts only report/log paths listed in that invocation's
+`written` evidence.
+
+Human summary formatting never changes exit status, report dictionaries,
+versioned schemas, or the content selected by `-json`.
 
 ## Validation
 

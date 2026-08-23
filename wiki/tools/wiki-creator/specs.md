@@ -220,6 +220,13 @@ Errors fail dry-run and generation:
 Reports include `ok`, inputs, excluded inputs, output, pages, copied assets,
 compatibility routes, warnings, errors, and dry-run state. Exit `0` means success; validation or
 operational failure returns `1`; argument parsing returns `2`.
+Normal text projects that report into the shared human-first summary: dry-run
+is `PLANNED`, successful generation is `PASS`, and validation/generation error
+is `FAIL`. It names the output directory as the selected artifact only after a
+successful non-dry run and never implies board access. The report dictionary
+and `-json` shape remain unchanged; dry-run continues to write nothing and has
+no detailed report/log path.
+
 
 ## Commands And Automation
 

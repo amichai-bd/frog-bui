@@ -11,6 +11,49 @@ from tools.wiki_creator import wiki_creator as wc
 
 
 class WikiCreatorTests(unittest.TestCase):
+    def test_human_report_distinguishes_planned_pass_and_fail(self) -> None:
+        base = {
+            "output": "workdir/wiki_site",
+            "page_url": "https://example.invalid/wiki",
+            "pages": [],
+            "assets": [],
+            "generated_assets": [],
+            "warnings": [],
+            "errors": [],
+        }
+        planned = wc.render_report({**base, "ok": True, "dry_run": True})
+        passed = wc.render_report({**base, "ok": True, "dry_run": False})
+        failed = wc.render_report({
+            **base, "ok": False, "dry_run": False,
+            "errors": ["broken link"],
+        })
+
+        self.assertIn("RESULT: PLANNED", planned)
+        self.assertNotIn("RESULT: PASS", planned)
+        self.assertIn("ARTIFACT: NOT_APPLICABLE", planned)
+        self.assertIn("RESULT: PASS", passed)
+        self.assertIn("ARTIFACT: workdir/wiki_site", passed)
+        self.assertIn("RESULT: FAIL", failed)
+
+    def test_rendering_does_not_change_machine_report(self) -> None:
+        report = {
+            "ok": True,
+            "dry_run": True,
+            "output": "workdir/wiki_site",
+            "page_url": "https://example.invalid/wiki",
+            "pages": [],
+            "assets": [],
+            "generated_assets": [],
+            "warnings": [],
+            "errors": [],
+        }
+        before = json.dumps(report, sort_keys=True)
+
+        wc.render_report(report)
+
+        self.assertEqual(json.dumps(report, sort_keys=True), before)
+        self.assertNotIn("human_summary", report)
+
     def test_approved_repository_discovery(self) -> None:
         paths = wc.markdown_inputs()
         rels = {path.relative_to(wc.REPO_ROOT).as_posix() for path in paths}

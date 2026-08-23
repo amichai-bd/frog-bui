@@ -11,6 +11,9 @@ own a second backend.
 
 - Make common IP/test, regression, lint, FPGA, and statistics selectors easy to
   discover and type.
+- Put the human outcome, target/selector, hardware-touch state, selected
+  artifact, next action, and current detailed evidence before implementation
+  detail in normal text output.
 - Let users print the exact resolved Python builder command before running it.
 - Give unsupported selectors and combinations deterministic, actionable errors.
 - Preserve direct Python builder actions as the preferred agent/CI contract.
@@ -35,7 +38,8 @@ own a second backend.
 | Select an FPGA flow | Map synth/full/reload/program plus an explicit image to a builder-owned FPGA action. |
 | Program safely | Accept no arbitrary SOF path; authenticate the same-selector full/reload artifact, select one USB-Blaster, and require strict Quartus configuration proof. |
 | Collect statistics | Map `-stats` to the builder statistics action. |
-| Inspect safely | `-dry_run` prints the resolved command and performs no selected action. |
+| Inspect safely | `-dry_run` reports `PLANNED`, prints the resolved command, and performs no selected action or write. |
+| Consume safely | Keep canonical `-json` reports compatible for CI, tests, and scripts while normal text remains concise. |
 
 The detailed mapping and failure contract live in
 `wiki/tools/frog-build/specs.md`.

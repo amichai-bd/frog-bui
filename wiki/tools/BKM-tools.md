@@ -73,11 +73,13 @@ Builder compile/sim text output should also:
 
 | Detail | Expected Behavior |
 | --- | --- |
-| Colored RESULT | Print `PASS` in green and `FAIL` in red when stdout is a TTY (`NO_COLOR` disables; `FORCE_COLOR` forces). |
-| Actionable log link | On simulator/compile/regression runs, write a full transcript under `workdir/builder-logs/` and print only the stable `*_latest.log` path. |
+| Human-first summary | Lead with what happened, explicit state, target/selector, hardware touch, selected artifact, next action, and current detailed evidence. Put implementation detail after it. |
+| Colored RESULT | Print `PASS` in green, `FAIL` in red, and `PLANNED` in yellow when stdout is a TTY (`NO_COLOR` disables; `FORCE_COLOR` forces). Keep `NOT_RUN`, `NOT_CHECKED`, and `NOT_APPLICABLE` distinct. |
+| Actionable log link | On simulator/compile/regression runs, print the repository-relative stable `*_latest.log` only when the current report also owns its stamped peer. Never print an unproven prior-run path; dry-run prints none. |
 | Short error summary | Prefer extracted `vlog`/`vsim` error lines or missing marker reasons in the terminal; keep the full transcript in the log. |
 | Regression scannability | List each selected test with PASS/FAIL; expand details only for failures. |
 | Regression diagnostics | Preserve stable JSON/Markdown summaries, exact command and log pointers, selector/image/config context, and the likely next debug surface. |
+| Machine compatibility | Treat `-json` and versioned report schemas as canonical automation contracts; audit all consumers before any shape or semantic change. |
 
 ## Expected Tool Behaviors
 
