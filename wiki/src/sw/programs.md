@@ -26,11 +26,14 @@ be halted, so the host must use the documented halt/one-word-burst-write/resume
 sequence.
 
 `frog-welcome` is also intentionally non-returning and needs no host action.
-Its modes are word label, word hex, low 16 bits, index, switches, walking LED,
-inverted word, and word XOR switches. The default word is `0x00f00d01`; VGA
-reports `F.0.0.d`, and the six physical digits show blank, blank, `F.`, `0.`,
-`0.`, `d` from HEX5 through HEX0. The DE10-Lite keys are board-debounced, so
-software uses a `KEY1` rising edge and requires release before another advance.
+Its VGA screen uses white text on a black background. Its modes are word label,
+word hex, low 16 bits, index, switches, walking LED, inverted word, and word XOR
+switches. The six-entry sequence is `KEREN`, `HILA`, `AMICHA`, `F00D`, `BEEF`,
+and `CAFE`. VGA reports every label exactly. In word label mode the physical
+seven-segment digits use readable approximations for letters the hardware
+cannot form exactly: K appears as H, M/N as n, I as 1, and R as r. The
+DE10-Lite keys are board-debounced, so software uses a `KEY1` rising edge and
+requires release before another advance.
 
 ### UART Answer Workflow
 

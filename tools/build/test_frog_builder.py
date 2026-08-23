@@ -1231,7 +1231,7 @@ class RegressionRunnerTests(unittest.TestCase):
                     "FROG_WELCOME_KEY1_MASK",
                     "frog_switches_read",
                     "frog_welcome_apply_state",
-                    "F.0.0.d",
+                    "AMICHA",
                     "for (;;)",
                 ),
                 "simulation_first": False,

@@ -42,12 +42,12 @@ typedef struct {
 } frog_welcome_outputs_t;
 
 static const frog_welcome_word_t frog_welcome_words[FROG_WELCOME_WORD_COUNT] = {
-    {0x00f00d01u, {' ', ' ', 'F', '0', '0', 'd'}, 0x1cu, "F.0.0.d"},
-    {0x0000beefu, {' ', ' ', 'b', 'E', 'E', 'F'}, 0x1cu, "b.E.E.F"},
-    {0x0000cafeu, {' ', ' ', 'C', 'A', 'F', 'E'}, 0x1cu, "C.A.F.E"},
-    {0x0000deadu, {' ', ' ', 'd', 'E', 'A', 'd'}, 0x1cu, "d.E.A.d"},
-    {0x0000faceu, {' ', ' ', 'F', 'A', 'C', 'E'}, 0x1cu, "F.A.C.E"},
-    {0x0000c0deu, {' ', ' ', 'C', '0', 'd', 'E'}, 0x1cu, "C.0.d.E"},
+    {0x4b455245u, {' ', 'K', 'E', 'R', 'E', 'N'}, 0x00u, "KEREN"},
+    {0x48494c41u, {' ', ' ', 'H', 'I', 'L', 'A'}, 0x00u, "HILA"},
+    {0x414d4943u, {'A', 'M', 'I', 'C', 'H', 'A'}, 0x00u, "AMICHA"},
+    {0x0000f00du, {' ', ' ', 'F', '0', '0', 'd'}, 0x1cu, "F00D"},
+    {0x0000beefu, {' ', ' ', 'b', 'E', 'E', 'F'}, 0x1cu, "BEEF"},
+    {0x0000cafeu, {' ', ' ', 'C', 'A', 'F', 'E'}, 0x1cu, "CAFE"},
 };
 
 _Static_assert(
@@ -90,6 +90,13 @@ static uint8_t frog_welcome_hex_segments(char digit)
     case 'd': return 0xa1u;
     case 'E': return 0x86u;
     case 'F': return 0x8eu;
+    case 'H': return 0x89u;
+    case 'I': return 0xf9u;
+    case 'K': return 0x89u; // Closest seven-segment approximation is H.
+    case 'L': return 0xc7u;
+    case 'M': return 0xabu; // Closest seven-segment approximation is n.
+    case 'N': return 0xabu;
+    case 'R': return 0xafu; // Lowercase r is legible on seven segments.
     case '-': return 0xbfu;
     default:  return 0xffu;
     }
@@ -301,7 +308,7 @@ static void frog_welcome_initialize(frog_welcome_state_t *state)
     uint32_t keys;
 
     frog_vga_text_clear();
-    frog_vga_text_color_write(0x0fu, 0x01u);
+    frog_vga_text_color_write(0x0fu, 0x00u);
     (void)frog_vga_text_write_string(2u, 20u, "KEREN AND HILA PRESENT: F.R.O.G.");
     (void)frog_vga_text_write_string(4u, 28u, "RISC-V FPGA PLATFORM");
     (void)frog_vga_text_write_string(7u, 27u, "DE10-LITE BOARD DEMO");
