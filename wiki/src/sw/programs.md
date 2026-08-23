@@ -28,12 +28,13 @@ sequence.
 `frog-welcome` is also intentionally non-returning and needs no host action.
 Its VGA screen uses white text on a black background. Its modes are word label,
 word hex, low 16 bits, index, switches, walking LED, inverted word, and word XOR
-switches. The six-entry sequence is `KEREN`, `HILA`, `AMICHA`, `F00D`, `BEEF`,
-and `CAFE`. VGA reports every label exactly. In word label mode the physical
-seven-segment digits use readable approximations for letters the hardware
-cannot form exactly: K appears as H, M/N as n, I as 1, and R as r. The
-DE10-Lite keys are board-debounced, so software uses a `KEY1` rising edge and
-requires release before another advance.
+switches. The six-entry sequence is `SHARON`, `HILA`, `AMICHA`, `F00D`, `BEEF`,
+and `CAFE`. The SHARON entry drives `SHArOn` on HEX5 through HEX0 and reports
+that exact representation in the VGA HEX field. Other seven-segment letters use
+the same readable approximations where the hardware cannot form them exactly,
+including M/N as n, I as 1, and R as r. The DE10-Lite keys are board-debounced,
+so software uses a `KEY1` rising edge and requires release before another
+advance.
 
 ### UART Answer Workflow
 

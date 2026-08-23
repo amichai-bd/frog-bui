@@ -288,7 +288,7 @@ static bool test_frog_welcome_board_demo(void)
         0x2a4u, 4u, 0x2bcu, 0x3e4u,
     };
     static const char *const expected_remaining_labels[4] = {
-        "F00D", "BEEF", "CAFE", "KEREN",
+        "F00D", "BEEF", "CAFE", "SHArOn",
     };
     frog_welcome_state_t state;
     size_t mode;
@@ -313,17 +313,17 @@ static bool test_frog_welcome_board_demo(void)
                  "0x0  WORD NAME", 14u) == 0);
     CHECK(memcmp(&text_bytes[FROG_WELCOME_WORD_ROW * FROG_VGA_TEXT_COLS +
                              FROG_WELCOME_VALUE_COLUMN],
-                 "0x4B455245", 10u) == 0);
+                 "0x53484152", 10u) == 0);
     CHECK(memcmp(&text_bytes[FROG_WELCOME_HEX_ROW * FROG_VGA_TEXT_COLS +
                              FROG_WELCOME_VALUE_COLUMN],
-                 "KEREN", 5u) == 0);
+                 "SHArOn", 6u) == 0);
     CHECK(MMIO_WORD(FROG_MMIO_HEX0_OFFSET) == 0xabu);
-    CHECK(MMIO_WORD(FROG_MMIO_HEX1_OFFSET) == 0x86u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX1_OFFSET) == 0xc0u);
     CHECK(MMIO_WORD(FROG_MMIO_HEX2_OFFSET) == 0xafu);
-    CHECK(MMIO_WORD(FROG_MMIO_HEX3_OFFSET) == 0x86u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX3_OFFSET) == 0x88u);
     CHECK(MMIO_WORD(FROG_MMIO_HEX4_OFFSET) == 0x89u);
-    CHECK(MMIO_WORD(FROG_MMIO_HEX5_OFFSET) == 0xffu);
-    CHECK(MMIO_WORD(FROG_MMIO_LEDR_OFFSET) == 0x245u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX5_OFFSET) == 0x92u);
+    CHECK(MMIO_WORD(FROG_MMIO_LEDR_OFFSET) == 0x152u);
 
     MMIO_WORD(FROG_MMIO_KEY_OFFSET) = FROG_WELCOME_KEY1_MASK;
     frog_welcome_poll(&state);
@@ -405,7 +405,7 @@ static bool test_frog_welcome_board_demo(void)
     CHECK(state.index == 0u);
     CHECK(memcmp(&text_bytes[FROG_WELCOME_WORD_ROW * FROG_VGA_TEXT_COLS +
                              FROG_WELCOME_VALUE_COLUMN],
-                 "0x4B455245", 10u) == 0);
+                 "0x53484152", 10u) == 0);
     CHECK(display_guards_intact(&text_memory));
     return true;
 }

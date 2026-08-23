@@ -42,7 +42,7 @@ typedef struct {
 } frog_welcome_outputs_t;
 
 static const frog_welcome_word_t frog_welcome_words[FROG_WELCOME_WORD_COUNT] = {
-    {0x4b455245u, {' ', 'K', 'E', 'R', 'E', 'N'}, 0x00u, "KEREN"},
+    {0x53484152u, {'S', 'H', 'A', 'r', 'O', 'n'}, 0x00u, "SHArOn"},
     {0x48494c41u, {' ', ' ', 'H', 'I', 'L', 'A'}, 0x00u, "HILA"},
     {0x414d4943u, {'A', 'M', 'I', 'C', 'H', 'A'}, 0x00u, "AMICHA"},
     {0x0000f00du, {' ', ' ', 'F', '0', '0', 'd'}, 0x1cu, "F00D"},
@@ -96,7 +96,11 @@ static uint8_t frog_welcome_hex_segments(char digit)
     case 'L': return 0xc7u;
     case 'M': return 0xabu; // Closest seven-segment approximation is n.
     case 'N': return 0xabu;
+    case 'O': return 0xc0u;
     case 'R': return 0xafu; // Lowercase r is legible on seven segments.
+    case 'S': return 0x92u;
+    case 'n': return 0xabu;
+    case 'r': return 0xafu;
     case '-': return 0xbfu;
     default:  return 0xffu;
     }

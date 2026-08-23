@@ -14,7 +14,7 @@ descriptors. Generated CPU and display memories always come from one build.
 | `vga-pixel-smoke` | VGA text/font runtime plus custom-glyph program and four memory outputs. | Executable level1 SoC test observes signature, written storage, timed pixels, blanking/sync, and CDC status. |
 | `console-demo` | Keyboard/console/VGA runtime; host uses deterministic callback input and target uses nonblocking PS2 MMIO. | Executable level1 SoC test injects deterministic serialized Set-2 input and observes recovery, signature, text/color, and final PS2 state. |
 | `fpga-demo` | Live board-visible VGA question plus LEDR wait/answer-ready/done handshake and four memory outputs. | Build/reload-capable; a board operator may use the implemented UART halt/write/resume path to exercise the handshake without adding CPU-visible UART semantics, while programming and physical hardware validation remain separate. |
-| `frog-welcome` | Standalone VGA/LEDR/HEX board demo with switch-selected modes, edge-detected `KEY1`, a six-entry KEREN/HILA/AMICHA plus diagnostic-word sequence, and four memory outputs. | Default build/reload/program selector for the base SOF; hosted tests exercise its state transitions and rendered MMIO/text state without claiming FPGA execution. |
+| `frog-welcome` | Standalone VGA/LEDR/HEX board demo with switch-selected modes, edge-detected `KEY1`, a six-entry SHARON/HILA/AMICHA plus diagnostic-word sequence, and four memory outputs. | Default build/reload/program selector for the base SOF; hosted tests exercise its state transitions and rendered MMIO/text state without claiming FPGA execution. |
 
 `python tools/build/frog_builder.py -software_image -selector <selector>` builds
 the declared artifact set. `-dry_run` validates every manifest source, linker
