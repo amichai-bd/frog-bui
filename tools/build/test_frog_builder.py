@@ -321,6 +321,149 @@ class BuilderUxTests(unittest.TestCase):
         self.assertNotIn("RESULT: PLANNED", text)
         self.assertIn("Correct the reported failure", text)
 
+    def test_quartus_preflight_failure_is_concise_and_actionable(self):
+        report = {
+            "schema": "frog.quartus_flow.v1",
+            "target": "quartus_full_compile",
+            "selector": "fpga-demo",
+            "ok": False,
+            "status": "failed",
+            "dry_run": False,
+            "reason": (
+                "quartus_sh not found on PATH; install Intel Quartus and run "
+                "this builder-owned FPGA action on runner:self-hosted, or use "
+                "-dry_run"
+            ),
+            "tool": "quartus_sh",
+            "command": ["quartus_sh", "--flow", "compile"],
+            "returncode": None,
+            "written": [],
+            "artifacts": {
+                "frog_cpu_de10_lite.map.rpt": {
+                    "path": "workdir/fpga/frog_cpu_de10_lite.map.rpt",
+                    "present": False,
+                },
+                "frog_cpu_de10_lite.sof": {
+                    "path": "workdir/fpga/frog_cpu_de10_lite.sof",
+                    "present": False,
+                },
+            },
+        }
+        canonical_before = json.dumps(report, sort_keys=True)
+
+        text = frog_builder._render_quartus_text(report)
+        lines = text.splitlines()
+
+        self.assertEqual(lines[1], "RESULT: FAIL")
+        self.assertEqual(lines[2], "ERROR: quartus_sh was not found on PATH")
+        self.assertEqual(
+            lines[3],
+            "FAILED AT: Quartus preflight - compilation did not start",
+        )
+        self.assertIn(
+            "ARTIFACT: NOT_APPLICABLE (Quartus execution did not start)", text
+        )
+        self.assertIn(
+            "NEXT: Add Quartus to PATH and rerun the command.", text
+        )
+        self.assertIn(
+            "DETAILS: NOT_APPLICABLE "
+            "(failure occurred before a detail log was created)",
+            text,
+        )
+        self.assertNotIn("Technical details:", text)
+        self.assertNotIn("artifacts:", text)
+        self.assertNotIn("frog_cpu_de10_lite.map.rpt", text)
+        self.assertEqual(json.dumps(report, sort_keys=True), canonical_before)
+
+        intermediate_only = dict(report)
+        intermediate_only["written"] = [
+            "workdir/fpga/fpga-demo/quartus_full_compile/materialization.json"
+        ]
+        intermediate_text = frog_builder._render_quartus_text(intermediate_only)
+        self.assertNotIn("materialization.json", intermediate_text)
+        self.assertIn(
+            "failure occurred before a detail log was created", intermediate_text
+        )
+
+    def test_software_toolchain_failure_does_not_claim_quartus_missing(self):
+        report = {
+            "target": "quartus_full_compile",
+            "ok": False,
+            "status": "failed",
+            "reason": (
+                "software image build failed: riscv32-unknown-elf-gcc not found "
+                "on PATH"
+            ),
+            "returncode": None,
+            "written": [],
+        }
+
+        self.assertEqual(
+            frog_builder._human_failed_at(report),
+            "Software-image preflight - compilation did not start",
+        )
+        self.assertEqual(
+            frog_builder._human_next(report),
+            "Install/configure the selected RISC-V toolchain and rerun.",
+        )
+    def test_quartus_execution_failure_prefers_current_log_in_details(self):
+        report = {
+            "target": "quartus_full_compile",
+            "selector": "fpga-demo",
+            "ok": False,
+            "status": "failed",
+            "dry_run": False,
+            "reason": "quartus_sh failed with return code 1",
+            "returncode": 1,
+            "log": (
+                "workdir/fpga/rv_cpu/de10_lite/fpga-demo/"
+                "quartus_full_compile/reports/quartus_full_compile.log"
+            ),
+            "written": [
+                "workdir/fpga/rv_cpu/de10_lite/fpga-demo/"
+                "quartus_full_compile/materialization.json",
+                "workdir/fpga/rv_cpu/de10_lite/fpga-demo/"
+                "quartus_full_compile/reports/quartus_full_compile.log",
+                "workdir/fpga/rv_cpu/de10_lite/fpga-demo/"
+                "quartus_full_compile/reports/quartus_full_compile.json",
+            ],
+        }
+
+        text = frog_builder._render_quartus_text(report)
+
+        self.assertIn("ERROR: quartus_sh failed with return code 1", text)
+        self.assertIn("FAILED AT: Quartus execution", text)
+        self.assertIn(
+            "DETAILS: workdir/fpga/rv_cpu/de10_lite/fpga-demo/"
+            "quartus_full_compile/reports/quartus_full_compile.log",
+            text,
+        )
+        self.assertNotIn("materialization.json", text)
+        self.assertNotIn("Technical details:", text)
+
+    def test_quartus_json_mode_is_exactly_the_canonical_report(self):
+        canonical = {
+            "schema": "frog.quartus_flow.v1",
+            "target": "quartus_full_compile",
+            "selector": "fpga-demo",
+            "ok": False,
+            "status": "failed",
+            "reason": "quartus_sh not found on PATH",
+            "written": [],
+        }
+        with mock.patch.object(
+            frog_builder, "run_quartus_full_compile", return_value=canonical
+        ), mock.patch("sys.stdout", new_callable=io.StringIO) as output:
+            result = frog_builder.main([
+                "-quartus_full_compile", "-selector", "fpga-demo", "-json",
+            ])
+
+        self.assertEqual(result, 1)
+        self.assertEqual(json.loads(output.getvalue()), canonical)
+        self.assertNotIn("ERROR:", output.getvalue())
+        self.assertNotIn("FAILED AT:", output.getvalue())
+
     def test_artifact_priority_uses_sof_and_software_manifest(self):
         full_compile = frog_builder.run_quartus_full_compile(
             "fpga-demo", dry_run=True
@@ -328,6 +471,10 @@ class BuilderUxTests(unittest.TestCase):
         software = frog_builder.run_software_image("c-smoke", dry_run=True)
 
         self.assertIn(".sof", frog_builder._human_artifact(full_compile))
+        self.assertIn(
+            "(planned/not checked)",
+            frog_builder._human_artifact(full_compile),
+        )
         self.assertIn(
             "image_manifest", frog_builder._human_artifact(software)
         )

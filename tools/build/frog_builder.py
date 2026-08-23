@@ -243,8 +243,8 @@ def _current_detail_path(payload: dict) -> Optional[str]:
     """
     if payload.get("dry_run"):
         return None
-    for key in ("summary_markdown", "summary_json", "report_markdown",
-                "report_json"):
+    for key in ("log", "summary_markdown", "summary_json",
+                "report_markdown", "report_json"):
         value = payload.get(key)
         if _is_current_output_path(payload, value):
             return _display_path(str(value))
@@ -255,6 +255,11 @@ def _current_detail_path(payload: dict) -> Optional[str]:
                 return _display_path(str(value))
     for item in payload.get("written", []):
         displayed = _display_path(str(item))
+        target = str(payload.get("target") or "").lower()
+        if (
+            target in _QUARTUS_EXECUTION_TARGETS and "/reports/" not in displayed
+        ):
+            continue
         if displayed.endswith((".md", ".json", ".log", ".rpt")):
             return displayed
     return None
@@ -271,15 +276,31 @@ def _summary_lines(
     details_payload: Optional[dict] = None,
 ) -> List[str]:
     details = _current_detail_path(details_payload or report)
-    return [
+    result = _human_result(report)
+    lines = [
         what,
-        f"RESULT: {_paint_human_state(_human_result(report))}",
+        f"RESULT: {_paint_human_state(result)}",
+    ]
+    if result == "FAIL":
+        lines.extend([
+            f"ERROR: {_human_error(report)}",
+            f"FAILED AT: {_human_failed_at(report)}",
+        ])
+    lines.extend([
         f"TARGET: {target}",
         f"HARDWARE: {hardware}",
         f"ARTIFACT: {artifact}",
         f"NEXT: {next_action}",
-        f"DETAILS: {details or 'NOT_APPLICABLE'}",
-    ]
+        "DETAILS: " + (
+            details
+            or (
+                "NOT_APPLICABLE (failure occurred before a detail log was created)"
+                if _failure_precedes_detail_log(report)
+                else "NOT_APPLICABLE"
+            )
+        ),
+    ])
+    return lines
 
 
 _HUMAN_OUTCOMES = {
@@ -329,7 +350,81 @@ def _human_hardware(report: dict) -> str:
     return "NOT_APPLICABLE (no board access for this action)"
 
 
+_QUARTUS_EXECUTION_TARGETS = frozenset({
+    "quartus_synth", "quartus_full_compile", "mif_reload",
+})
+
+
+def _missing_quartus_tool(report: dict) -> bool:
+    reason = str(report.get("error") or report.get("reason") or "").lower()
+    tool = str(report.get("tool") or "").lower()
+    return (
+        str(report.get("target") or "").lower() in _QUARTUS_EXECUTION_TARGETS
+        and (
+            bool(tool) and reason.startswith(f"{tool} not found on path")
+            or reason.startswith("required intel quartus tools not found on path")
+        )
+    )
+
+
+def _quartus_execution_not_started(report: dict) -> bool:
+    return (
+        _human_result(report) == "FAIL"
+        and not report.get("dry_run")
+        and str(report.get("target") or "").lower() in _QUARTUS_EXECUTION_TARGETS
+        and report.get("returncode") is None
+        and _current_detail_path(report) is None
+    )
+
+
+def _failure_precedes_detail_log(report: dict) -> bool:
+    return _quartus_execution_not_started(report)
+
+
+def _human_error(report: dict) -> str:
+    reason = str(report.get("error") or report.get("reason") or "unknown failure")
+    missing_tool = re.match(
+        r"^([^;]+?) not found on PATH(?:;.*)?$", reason, re.IGNORECASE
+    )
+    if missing_tool:
+        return f"{missing_tool.group(1)} was not found on PATH"
+    return reason
+
+
+def _human_failed_at(report: dict) -> str:
+    explicit = report.get("failed_at")
+    if explicit:
+        return str(explicit)
+
+    target = str(report.get("target") or "").lower()
+    reason = str(report.get("error") or report.get("reason") or "").lower()
+    if target in _QUARTUS_EXECUTION_TARGETS:
+        action = {
+            "quartus_full_compile": "compilation",
+            "quartus_synth": "synthesis",
+            "mif_reload": "MIF reload",
+        }[target]
+        if _quartus_execution_not_started(report):
+            if "software image" in reason:
+                return f"Software-image preflight - {action} did not start"
+            if "materialization" in reason:
+                return f"Quartus project preparation - {action} did not start"
+            return f"Quartus preflight - {action} did not start"
+        if report.get("timed_out") or report.get("returncode") not in (None, 0):
+            return "Quartus execution"
+        if "timing" in reason:
+            return "Quartus timing validation"
+        if "required output" in reason or report.get("missing_artifacts"):
+            return "Quartus output validation"
+        if "memory initialization" in reason:
+            return "Quartus memory-initialization validation"
+        return "Quartus result validation"
+    return _human_target(report, "requested action")
+
+
 def _human_artifact(report: dict) -> str:
+    if _quartus_execution_not_started(report):
+        return "NOT_APPLICABLE (Quartus execution did not start)"
     if not report.get("ok", False) and (
         report.get("dry_run") or report.get("error")
     ):
@@ -390,7 +485,10 @@ def _human_artifact(report: dict) -> str:
 
     name, value, path = chosen
     if isinstance(value, dict):
-        state = "present" if value.get("present") else "planned/not present"
+        if report.get("dry_run"):
+            state = "planned/not checked"
+        else:
+            state = "present" if value.get("present") else "not present"
     else:
         state = "planned" if report.get("dry_run") else "selected"
     return f"{name}={_display_path(path)} ({state})"
@@ -406,6 +504,13 @@ def _human_next(report: dict, details_payload: Optional[dict] = None) -> str:
         else None
     )
     if state == "FAIL":
+        reason = str(report.get("error") or report.get("reason") or "").lower()
+        if _missing_quartus_tool(report):
+            return "Add Quartus to PATH and rerun the command."
+        if "software image" in reason and "not found on path" in reason:
+            return "Install/configure the selected RISC-V toolchain and rerun."
+        if remediation not in (None, "", "none"):
+            return str(remediation)
         if program_remediation:
             return program_remediation
         if _current_detail_path(details_payload or report):
@@ -433,7 +538,7 @@ def _human_next(report: dict, details_payload: Optional[dict] = None) -> str:
 
 def _human_output(
     title: str, report: dict, technical_text: str,
-    *, details_payload: Optional[dict] = None,
+    *, details_payload: Optional[dict] = None, include_technical: bool = True,
 ) -> str:
     state = _human_result(report)
     summary = _summary_lines(
@@ -445,6 +550,8 @@ def _human_output(
         next_action=_human_next(report, details_payload),
         details_payload=details_payload,
     )
+    if not include_technical:
+        return "\n".join(summary)
     technical_lines = [
         line for line in technical_text.splitlines()
         if not _strip_ansi(line).strip().upper().startswith("RESULT:")
@@ -5186,7 +5293,9 @@ def _render_quartus_text(report: dict) -> str:
         lines.append("RESULT: planned")
     else:
         lines.append(_result_line(report.get("ok", False)))
-    return _human_output("FROG Quartus flow", report, "\n".join(lines))
+    return _human_output(
+        "FROG Quartus flow", report, "\n".join(lines), include_technical=False
+    )
 
 
 def _render_safe_program_text(report: dict) -> str:

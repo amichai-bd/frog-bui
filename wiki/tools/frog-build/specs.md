@@ -265,10 +265,16 @@ policies under ignored `workdir/`; command resolution itself creates none.
 ### Human Text And Canonical JSON
 
 Normal text is a human-facing view layered over the existing report dictionary.
-It begins, in this order, with what happened, `RESULT`, target/selector,
-hardware-touch state, selected artifact, next action, and `DETAILS`. Technical
-fields follow only after that summary. Missing implementation-only values are
-not expanded into a screen of `null`/`false` text.
+It begins with what happened and `RESULT`. A failure immediately adds `ERROR`
+with the actual reason and `FAILED AT` with the stage that stopped. The summary
+then gives target/selector, hardware-touch state, selected artifact, a concrete
+next action when one is known, and `DETAILS`. Missing implementation-only values
+are not expanded into a screen of `null`/`false` text.
+
+Normal Quartus text is the concise summary only. It does not print commands,
+generated paths, complete planned/missing artifact inventories, or output tails;
+those values remain in canonical `-json` and, after execution starts, in the
+current invocation's detailed report/log.
 
 The human state vocabulary is intentionally not Boolean:
 
@@ -295,8 +301,10 @@ image loading, and unit/contract tests.
 `DETAILS` is repository-relative and is printed only when the current report
 proves that invocation created the path. A stable `*_latest.log` needs its
 same-invocation stamped peer; a path listed only by an older or synthetic
-payload is suppressed. Dry-run always reports `DETAILS: NOT_APPLICABLE` and
-must not create reports, logs, projects, artifacts, or stable aliases.
+payload is suppressed. A real Quartus preflight failure before logging started
+reports `DETAILS: NOT_APPLICABLE (failure occurred before a detail log was
+created)`. Dry-run always reports `DETAILS: NOT_APPLICABLE` and must not create
+reports, logs, projects, artifacts, or stable aliases.
 
 For `safe_program`, `HARDWARE` distinguishes a JTAG programming attempt from a
 USB-Blaster discovery-only attempt and from no hardware access. `ARTIFACT`

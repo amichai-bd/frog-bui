@@ -200,6 +200,14 @@ one exists. `PASS`, `FAIL`, `PLANNED`, `NOT_RUN`, `NOT_CHECKED`, and
 `NOT_APPLICABLE` are separate states. In particular, successful plan validation
 is `PLANNED`, not execution `PASS`.
 
+A failure places its actual `ERROR` and the inferred or reported `FAILED AT`
+stage immediately below `RESULT`. Quartus normal text is summary-only: planned
+or missing artifact inventories, command lines, generated paths, and raw output
+tails stay in `-json` and in the current report/log after execution starts. A
+missing Quartus executable therefore names the preflight stage, says compilation
+did not start, and gives the concrete PATH remediation without listing outputs
+that could not have been produced.
+
 The canonical dictionaries emitted by `-json` are unchanged. The Issue #169
 audit found these machine consumers:
 
@@ -221,6 +229,10 @@ invocation. Generated summary/report paths likewise come from the current
 report. This prevents a preflight failure, mocked result, or dry-run from
 referencing an older invocation's `*_latest.log`. Dry-run remains write-free
 and always prints `DETAILS: NOT_APPLICABLE`.
+
+A real Quartus failure before the detail log exists instead prints `DETAILS:
+NOT_APPLICABLE (failure occurred before a detail log was created)`; once Quartus
+execution produces evidence, `DETAILS` prefers that invocation's log path.
 
 For `safe_program`, the human summary derives board contact from the nested
 discovery/programming attempt evidence, selects the nested authenticated
