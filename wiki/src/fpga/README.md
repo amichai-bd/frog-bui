@@ -11,24 +11,87 @@ The technical contracts remain in the [FPGA BKM](BKM-fpga.md),
 [Quartus specifications](quartus/README.md), and
 [safe-programming specification](de10_lite/programming.md).
 
-## Before You Copy A Command
+## Usage
 
-Run commands from the repository root. Examples below use the checked-in
-PowerShell wrappers:
+Run commands from the repository root. The friendly FPGA build scripts are
+located at `cfg/bin/frog-build.cmd` on Windows and `cfg/bin/frog-build` on
+Linux or WSL. They call the Python builder at `tools/build/frog_builder.py`.
+
+```powershell
+cfg\bin\frog-build.cmd -ip frog_cpu <operation> -selector <image> [flags]
+```
+
+The UART image-loading scripts are located at `cfg/bin/frog-uart-ctrl.cmd` on
+Windows and `cfg/bin/frog-uart-ctrl` on Linux or WSL.
+
+```powershell
+cfg\bin\frog-uart-ctrl.cmd [global flags] load-image [image flags]
+```
+
+On Linux or WSL, replace each `.cmd` path with its slash-form script path. If
+`cfg/bin` is on `PATH`, the short names `frog-build` and `frog-uart-ctrl` are
+equivalent. Display command-line help with:
 
 ```powershell
 cfg\bin\frog-build.cmd --help
 cfg\bin\frog-uart-ctrl.cmd --help
+cfg\bin\frog-uart-ctrl.cmd load-image --help
 ```
 
-On Linux or WSL, use `cfg/bin/frog-build` and `cfg/bin/frog-uart-ctrl` with the
-same arguments. If `cfg/bin` is on `PATH`, the short names `frog-build` and
-`frog-uart-ctrl` are equivalent.
+### Flags
+
+| Flag | Description | Stage |
+| :--- | :--- | :--- |
+| `-ip frog_cpu` | **Required for friendly build commands.** Selects the FROG CPU/platform configuration. `rv_cpu` is also accepted. | All friendly FPGA/software stages |
+| `-selector <image>` | **Required for recommended commands.** Selects the registered software image, for example `fpga-demo`. The older `-test <image>` spelling remains supported. | All FPGA/software stages |
+| `-software_image` | Builds the selected C software, manifest, and MIF files only; it creates no SOF and touches no board. | `software` |
+| `-fpga synth` | Runs FPGA analysis and synthesis, but creates no final SOF and does not program the board. | `synth` |
+| `-fpga full` | Builds software and runs a complete Quartus compile to create a new SOF; it does not program the board. Alias: `-fpga full-compile`. | `full` |
+| `-fpga reload` | Rebuilds software and updates an existing same-selector fitted design to create a new SOF; it does not program the board. Alias: `-fpga mif-reload`. | `reload` |
+| `-fpga program` | Programs an existing authenticated same-selector SOF over USB-Blaster JTAG; it performs no compile. Alias: `-fpga safe-program`. | `program` |
+| `-artifact_flow auto\|full\|reload` | Chooses which authenticated SOF source programming may use. Default `auto` selects declared reload output when present, otherwise full-compile output; invalid selected evidence fails without fallback. | `program` |
+| `-cable <name-or-index>` | Selects one USB-Blaster when discovery finds more than one. This is not the UART port. | `program` |
+| `-quartus_pgm <path-or-name>` | Overrides the Quartus Programmer executable. Normal Quartus installations do not need this flag. | `program` |
+| `-software_toolchain native\|wsl` | Selects the RISC-V software toolchain environment. Default: `native`. Programming rejects this flag because it consumes existing output. | `software`, `synth`, `full`, `reload` |
+| `-dry_run` or `--dry-run` | Prints or validates the planned command without running compilation or touching hardware. | Any builder stage |
+| `-json` or `--json` | Emits machine-readable command resolution, plan, or result data. | Any builder stage |
+| `--port <port>` | **Required for live UART commands.** Selects the USB-UART serial port, such as `COM4` or `/dev/ttyUSB0`. | UART `load-image` |
+| `--image-manifest <path>` | Recommended UART input; loads all regions declared by a successful builder-generated image manifest. | UART `load-image` |
+| `--imem <path>` / `--dmem <path>` | Advanced UART alternative to a manifest. At least one must be present when no manifest is supplied. | UART `load-image` |
+| `--baud <rate>` | Sets the UART baud rate. Default: `115200`. | UART `load-image` |
+| `--timeout <seconds>` | Sets the positive response timeout for each UART exchange. Default: `1.0`. | UART `load-image` |
+
+The [complete flag glossary](#flag-glossary) below documents backward-compatible
+direct actions, defaults, restrictions, and advanced UART flags.
+
+### Examples
+
+```powershell
+# Build a new SOF after changing RTL; this does not program the board.
+cfg\bin\frog-build.cmd -ip frog_cpu -fpga full -selector fpga-demo
+
+# Program the authenticated SOF created by the full compile.
+cfg\bin\frog-build.cmd -ip frog_cpu -fpga program -selector fpga-demo -artifact_flow full
+
+# Build only the selected C software image and its MIF files.
+cfg\bin\frog-build.cmd -ip frog_cpu -software_image -selector fpga-demo
+
+# Put changed software into a new SOF using an existing fitted design.
+cfg\bin\frog-build.cmd -ip frog_cpu -fpga reload -selector fpga-demo
+
+# Load a built image into the running FPGA over UART without creating a SOF.
+cfg\bin\frog-uart-ctrl.cmd --port COM4 load-image --image-manifest workdir\build\software_images\fpga-demo\fpga-demo.image.json
+
+# Inspect the friendly full-compile mapping without executing it.
+cfg\bin\frog-build.cmd -ip frog_cpu -fpga full -selector fpga-demo -dry_run
+```
 
 Examples use the currently registered `fpga-demo` software image. Replace it
 with another registered selector when that is the image you want to build,
 embed, reload, program, or send over UART. Keep the same selector through full
 compile, reload, and program so the builder can authenticate the artifacts.
+
+---
 
 ## What Do I Want To Do?
 
