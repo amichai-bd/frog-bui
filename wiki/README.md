@@ -32,7 +32,7 @@ Major project capabilities include:
 | Understand the product goals and project-wide documents | [Project](project/README.md) |
 | Learn the system structure and shared contracts | [System Architecture](project/system-architecture.md) |
 | Look up a project term or acronym | [FROG Project Dictionary](project/dictionary.md) |
-| Choose an FPGA build, reload, program, or UART command | [FPGA Command Guide](src/fpga/README.md) |
+| Choose an FPGA build, reload, program, or UART command | [FPGA Commands: Start Here](src/fpga/README.md) |
 | Explore RTL, DV, software, FPGA, or tool documentation | Follow the relevant area in [Areas](#areas) |
 | Understand the clean-rebuild plan and target capabilities | [Issue Outline](issues/50-issue-outline.md) and [Final Project Capabilities](issues/final-project-capabilities.md) |
 
