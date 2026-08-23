@@ -35,21 +35,36 @@ issue #6 bootstrap slice implements hosted-safe targets only:
 - `-regression -level level0|level1` - run checked-in CPU regression labels and collect logs.
 - `-stats_collection` - normalize configured builder JSON into CI statistics.
 
+For FPGA work, start with the
+[beginner FPGA command guide](../../wiki/src/fpga/README.md). It answers which
+command to run, whether the command creates software/MIF artifacts or a SOF,
+whether it touches the board, and which flags apply. The direct automation
+actions remain:
+
+- `-quartus_synth -selector <name>` — analysis/synthesis; no final SOF or board programming.
+- `-quartus_full_compile -selector <name>` — create a new SOF; does not program the board.
+- `-mif_reload -selector <name>` — update MIF contents and create a new SOF; does not program the board.
+- `-safe_program -selector <name>` — program an authenticated existing SOF over JTAG; does not compile.
+
 Issue #29 also accepts friendly forms beginning with `-ip`, for example:
 
 ```text
 frog-build -ip frog_cpu -test mmio-basic -dry_run
 frog-build -ip frog_cpu -regress level1 -dry_run
-frog-build -ip frog_cpu -fpga full -test fpga-demo -dry_run
+frog-build -ip frog_cpu -software_image -selector fpga-demo -dry_run
+frog-build -ip frog_cpu -fpga full -selector fpga-demo -dry_run
 frog-build -ip frog_cpu -stats -dry_run
 ```
 
 Without `-dry_run`, the resolved direct builder action executes. Dry-run only
-prints the exact Python command. FPGA synthesis and full compile resolve to the
-implemented `-quartus_synth` and `-quartus_full_compile` actions; their real
-execution requires Quartus on `runner:self-hosted`. Reload and programming stay
-planned until Issues #33 and #34. Direct Quartus-action `-dry_run` validates the
-project and artifact contract without writing output.
+prints the exact Python command. `-selector` is the clearer friendly spelling
+for an FPGA software image; the older `-test` spelling remains supported.
+Friendly `-software_image` builds only software/MIF artifacts. FPGA synth,
+full, reload, and program resolve to the implemented builder actions above;
+their real execution requires the applicable Quartus tools and, for program,
+physical hardware on `runner:self-hosted`. Direct action `-dry_run` validates
+the complete project/artifact/command plan without writing output or touching
+hardware.
 
 Later issues extend this directory with FPGA, statistics, and integration
 behavior. See

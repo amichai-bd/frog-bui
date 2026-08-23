@@ -6,6 +6,8 @@ JSON output, hardware-free dry-run, and a safe software-image loading sequence.
 
 This PRD owns user intent. Exact flags, packet fields, JSON envelopes, errors,
 and validation live in `wiki/tools/uart-cli/specs.md`.
+The [FPGA Command Guide](../../src/fpga/README.md) explains when a user should
+choose UART `load-image` instead of full compile, MIF reload, or JTAG program.
 
 ## Purpose
 

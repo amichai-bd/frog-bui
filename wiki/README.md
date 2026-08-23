@@ -32,6 +32,7 @@ Major project capabilities include:
 | Understand the product goals and project-wide documents | [Project](project/README.md) |
 | Learn the system structure and shared contracts | [System Architecture](project/system-architecture.md) |
 | Look up a project term or acronym | [FROG Project Dictionary](project/dictionary.md) |
+| Choose an FPGA build, reload, program, or UART command | [FPGA Command Guide](src/fpga/README.md) |
 | Explore RTL, DV, software, FPGA, or tool documentation | Follow the relevant area in [Areas](#areas) |
 | Understand the clean-rebuild plan and target capabilities | [Issue Outline](issues/50-issue-outline.md) and [Final Project Capabilities](issues/final-project-capabilities.md) |
 
@@ -45,7 +46,7 @@ Major project capabilities include:
 | [RTL](src/rtl/BKM-RTL.md) | RTL BKM, high-level architecture, module specifications, and interface ledger. |
 | [DV](src/dv/BKM-dv.md) | Verification methodology, verification plan, testbench, and regression documentation. |
 | [Software](src/sw/BKM-sw.md) | Software platform methodology, software-image specifications, and program contracts. |
-| [FPGA](src/fpga/BKM-fpga.md) | FPGA flow and DE10-Lite board integration documentation. |
+| [FPGA](src/fpga/README.md) | Beginner command guide, FPGA flow policy, Quartus contracts, and DE10-Lite board integration. |
 | [Tools](tools/BKM-tools.md) | Tool methodology and requirements/specifications for project tools. |
 
 ## Documentation And Contribution Policy

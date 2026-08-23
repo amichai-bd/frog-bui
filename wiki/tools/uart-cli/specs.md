@@ -5,6 +5,11 @@
 `--dry-run` validates and prints exact packets, while live commands lazily use
 `pyserial` and require an explicit port.
 
+For the beginner workflow and its relationship to Quartus/JTAG, see the
+[FPGA Command Guide](../../src/fpga/README.md). UART `load-image` changes the
+running CPU-visible memories; it creates no SOF and does not reconfigure FPGA
+logic.
+
 ## Ownership And Entrypoints
 
 | Path | Contract |
@@ -121,8 +126,9 @@ halt -> load-image word acknowledgements -> reset-pc -> resume
 Failure stops immediately. In particular, a failed word or reset prevents
 resume so the CPU remains halted with a clearly reported partial load.
 
-This flow is not Quartus MIF reload. FPGA reload is the builder-owned Issue #33
-action; safe programming remains owned by its later FPGA issue.
+This flow is not Quartus MIF reload. FPGA reload creates a new SOF from a
+same-selector fitted design, while safe programming sends an authenticated SOF
+to the board over JTAG. Neither operation is performed by `load-image`.
 
 ## Serial Dependency
 

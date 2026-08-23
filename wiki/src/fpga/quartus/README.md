@@ -5,6 +5,10 @@ QPF/QSF/SDC and RTL remain source; selected software-image MIFs, materialized
 projects, vendor databases, reports, logs, and SOFs remain generated output
 below `workdir/fpga/`.
 
+New users should begin with the [FPGA Command Guide](../README.md), which
+chooses commands by intent and explains every user-facing flag. This directory
+is the detailed implementation and evidence contract.
+
 Use the focused contracts for:
 
 - [analysis and synthesis](synthesis.md);

@@ -79,9 +79,14 @@ accept `-software_toolchain native|wsl`; `native` is the default.
 
 Issue #29 adds friendly forms to the same Python entrypoint; the shell and
 Windows wrappers remain thin. A friendly command begins with `-ip frog_cpu`
-or `-ip rv_cpu` and selects exactly one test, regression, lint, FPGA, or stats
-mode. The complete compatibility table is
-`wiki/tools/frog-build/specs.md`.
+or `-ip rv_cpu` and selects exactly one test, regression, lint, software-image,
+FPGA, or stats mode. `-selector` is the beginner-facing FPGA/software-image
+spelling; the historical `-test` form remains an exact alias. FPGA
+`full-compile`, `mif-reload`, and `safe-program` are descriptive aliases for
+`full`, `reload`, and `program`. Programming-specific artifact, executable,
+and cable options are forwarded only to `-safe_program`. The complete
+compatibility table is `wiki/tools/frog-build/specs.md`; intent-first commands
+and side effects are in `wiki/src/fpga/README.md`.
 
 Normal mode executes the resolved direct action. `-dry_run` prints the exact
 `python tools/build/frog_builder.py ...` command without running it; `-json`
@@ -455,7 +460,7 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -list_targets` | Implemented and planned builder target families. |
 | `python tools/build/frog_builder.py -ip frog_cpu -test mmio-basic -dry_run` | Prints the resolved software-image simulation action without executing it. |
 | `python tools/build/frog_builder.py -ip frog_cpu -fpga program -test fpga-demo -dry_run -json` | Reports the planned safe-program builder mapping as JSON without touching Quartus or hardware. |
-| `python -m unittest tools.build.test_frog_builder.FriendlyBuilderCliTests -v` | Covers simulation, regression, lint, FPGA, stats, execution, dry-run, JSON, and unsupported-form mappings. |
+| `python -m unittest tools.build.test_frog_builder.FriendlyBuilderCliTests -v` | Covers simulation, regression, lint, software-image, FPGA aliases/program options, stats, execution, dry-run, help, JSON, and unsupported-form mappings. |
 | `python tools/ci_check/host_check.py -tag local` | Table report; exit `0` when required-now tools are present. |
 | `python tools/ci_check/host_check.py -tag ci -json` | Valid JSON with `ok`, `host`, and `tools`. |
 | `python tools/ci_check/host_check.py -dry_run` | Planned-check listing; exit `0`; no probes run. |
