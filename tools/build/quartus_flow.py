@@ -23,7 +23,7 @@ FLOW_SCHEMA = "frog.quartus_flow.v1"
 MATERIALIZATION_SCHEMA = "frog.quartus_materialization.v1"
 RELOAD_MATERIALIZATION_SCHEMA = "frog.mif_reload_materialization.v1"
 GENERATED_IMAGE_SCHEMA = "frog.generated_software_image.v1"
-DEFAULT_SELECTOR = "fpga-demo"
+DEFAULT_SELECTOR = "frog-welcome"
 GENERATED_ROOT = Path("workdir/fpga/rv_cpu/de10_lite")
 FLOW_TOOLS = {
     "quartus_synth": "quartus_map",

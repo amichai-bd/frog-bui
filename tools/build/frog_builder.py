@@ -1654,6 +1654,9 @@ SOFTWARE_IMAGE_SELECTORS = {
     "fpga-demo": _demo_software_image_selector(
         "fpga-demo", "src/sw/runtime/fpga_demo.c"
     ),
+    "frog-welcome": _demo_software_image_selector(
+        "frog-welcome", "src/sw/runtime/frog_welcome.c"
+    ),
     "illegal-trap-runtime": _illegal_trap_software_image_selector(),
 }
 

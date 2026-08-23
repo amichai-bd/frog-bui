@@ -69,6 +69,12 @@ static guarded_display_memory_t font_memory;
 #undef main
 #undef frog_demo_signature
 
+#define frog_demo_signature frog_welcome_signature
+#define main frog_welcome_main
+#include "../../src/sw/runtime/frog_welcome.c"
+#undef main
+#undef frog_demo_signature
+
 #define CHECK(condition)                                                      \
     do {                                                                      \
         if (!(condition)) {                                                   \
@@ -261,12 +267,156 @@ static bool test_fpga_demo_handshake(void)
     return true;
 }
 
+static bool test_frog_welcome_board_demo(void)
+{
+    static const char *const expected_modes[8] = {
+        "0x0  WORD NAME",
+        "0x1  WORD HEX",
+        "0x2  WORD LOW16",
+        "0x3  INDEX",
+        "0x4  SWITCHES",
+        "0x5  LED WALK",
+        "0x6  INVERT WORD",
+        "0x7  WORD XOR SW",
+    };
+    static const uint32_t expected_hex_values[8] = {
+        0u, 0x4d4943u, 0x004943u, 2u,
+        0x0002a4u, 4u, 0xb2b6bcu, 0x4d4be4u,
+    };
+    static const uint32_t expected_ledr_values[8] = {
+        0u, 0x143u, 0x143u, 4u,
+        0x2a4u, 4u, 0x2bcu, 0x3e4u,
+    };
+    static const char *const expected_remaining_labels[4] = {
+        "F00D", "BEEF", "CAFE", "SHArOn",
+    };
+    frog_welcome_state_t state;
+    size_t mode;
+
+    memset(mmio_words, 0, sizeof(mmio_words));
+    reset_display_memory(&text_memory, TEXT_SENTINEL_VALUE);
+    frog_welcome_signature = 0u;
+
+    frog_welcome_initialize(&state);
+
+    CHECK(frog_welcome_signature == FROG_WELCOME_READY);
+    CHECK(state.index == 0u);
+    CHECK(state.mode == 0u);
+    CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0xf0u);
+    CHECK(memcmp(&text_bytes[2u * FROG_VGA_TEXT_COLS + 20u],
+                 "KEREN AND HILA PRESENT: F.R.O.G.", 32u) == 0);
+    for (mode = 0u; mode < FROG_VGA_TEXT_COLS; ++mode) {
+        CHECK(text_bytes[26u * FROG_VGA_TEXT_COLS + mode] == (uint8_t)' ');
+    }
+    CHECK(memcmp(&text_bytes[FROG_WELCOME_MODE_ROW * FROG_VGA_TEXT_COLS +
+                             FROG_WELCOME_VALUE_COLUMN],
+                 "0x0  WORD NAME", 14u) == 0);
+    CHECK(memcmp(&text_bytes[FROG_WELCOME_WORD_ROW * FROG_VGA_TEXT_COLS +
+                             FROG_WELCOME_VALUE_COLUMN],
+                 "0x53484152", 10u) == 0);
+    CHECK(memcmp(&text_bytes[FROG_WELCOME_HEX_ROW * FROG_VGA_TEXT_COLS +
+                             FROG_WELCOME_VALUE_COLUMN],
+                 "SHArOn", 6u) == 0);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX0_OFFSET) == 0xabu);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX1_OFFSET) == 0xc0u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX2_OFFSET) == 0xafu);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX3_OFFSET) == 0x88u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX4_OFFSET) == 0x89u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX5_OFFSET) == 0x92u);
+    CHECK(MMIO_WORD(FROG_MMIO_LEDR_OFFSET) == 0x152u);
+
+    MMIO_WORD(FROG_MMIO_KEY_OFFSET) = FROG_WELCOME_KEY1_MASK;
+    frog_welcome_poll(&state);
+    CHECK(state.index == 1u);
+    CHECK(memcmp(&text_bytes[FROG_WELCOME_WORD_ROW * FROG_VGA_TEXT_COLS +
+                             FROG_WELCOME_VALUE_COLUMN],
+                 "0x48494C41", 10u) == 0);
+    CHECK(memcmp(&text_bytes[FROG_WELCOME_HEX_ROW * FROG_VGA_TEXT_COLS +
+                             FROG_WELCOME_VALUE_COLUMN],
+                 "HILA", 4u) == 0);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX0_OFFSET) == 0x88u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX1_OFFSET) == 0xc7u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX2_OFFSET) == 0xf9u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX3_OFFSET) == 0x89u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX4_OFFSET) == 0xffu);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX5_OFFSET) == 0xffu);
+
+    frog_welcome_poll(&state);
+    CHECK(state.index == 1u);
+    MMIO_WORD(FROG_MMIO_KEY_OFFSET) = 0u;
+    frog_welcome_poll(&state);
+    MMIO_WORD(FROG_MMIO_KEY_OFFSET) = FROG_WELCOME_KEY1_MASK;
+    frog_welcome_poll(&state);
+    CHECK(state.index == 2u);
+    CHECK(memcmp(&text_bytes[FROG_WELCOME_WORD_ROW * FROG_VGA_TEXT_COLS +
+                             FROG_WELCOME_VALUE_COLUMN],
+                 "0x414D4943", 10u) == 0);
+    CHECK(memcmp(&text_bytes[FROG_WELCOME_HEX_ROW * FROG_VGA_TEXT_COLS +
+                             FROG_WELCOME_VALUE_COLUMN],
+                 "AMICHA", 6u) == 0);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX0_OFFSET) == 0x88u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX1_OFFSET) == 0x89u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX2_OFFSET) == 0xc6u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX3_OFFSET) == 0xf9u);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX4_OFFSET) == 0xabu);
+    CHECK(MMIO_WORD(FROG_MMIO_HEX5_OFFSET) == 0x88u);
+
+    MMIO_WORD(FROG_MMIO_KEY_OFFSET) = 0u;
+    for (mode = 1u; mode < 8u; ++mode) {
+        char expected_hex[9];
+
+        MMIO_WORD(FROG_MMIO_SW_OFFSET) = 0x2a0u | (uint32_t)mode;
+        frog_welcome_poll(&state);
+        (void)snprintf(
+            expected_hex,
+            sizeof(expected_hex),
+            "0x%06X",
+            (unsigned int)expected_hex_values[mode]
+        );
+        CHECK(state.mode == mode);
+        CHECK(MMIO_WORD(FROG_MMIO_LEDR_OFFSET) == expected_ledr_values[mode]);
+        CHECK(memcmp(&text_bytes[FROG_WELCOME_MODE_ROW * FROG_VGA_TEXT_COLS +
+                                 FROG_WELCOME_VALUE_COLUMN],
+                     expected_modes[mode], strlen(expected_modes[mode])) == 0);
+        CHECK(memcmp(&text_bytes[FROG_WELCOME_HEX_ROW * FROG_VGA_TEXT_COLS +
+                                 FROG_WELCOME_VALUE_COLUMN],
+                     expected_hex, 8u) == 0);
+        if (mode == 5u) {
+            CHECK(MMIO_WORD(FROG_MMIO_HEX0_OFFSET) == 0x99u);
+            CHECK(MMIO_WORD(FROG_MMIO_HEX1_OFFSET) == 0xc0u);
+            CHECK(MMIO_WORD(FROG_MMIO_HEX5_OFFSET) == 0xc0u);
+        }
+    }
+
+    MMIO_WORD(FROG_MMIO_SW_OFFSET) = 0u;
+    frog_welcome_poll(&state);
+    for (mode = 0u; mode < 4u; ++mode) {
+        MMIO_WORD(FROG_MMIO_KEY_OFFSET) = FROG_WELCOME_KEY1_MASK;
+        frog_welcome_poll(&state);
+        CHECK(memcmp(
+            &text_bytes[FROG_WELCOME_HEX_ROW * FROG_VGA_TEXT_COLS +
+                        FROG_WELCOME_VALUE_COLUMN],
+            expected_remaining_labels[mode],
+            strlen(expected_remaining_labels[mode])
+        ) == 0);
+        MMIO_WORD(FROG_MMIO_KEY_OFFSET) = 0u;
+        frog_welcome_poll(&state);
+    }
+    CHECK(state.index == 0u);
+    CHECK(memcmp(&text_bytes[FROG_WELCOME_WORD_ROW * FROG_VGA_TEXT_COLS +
+                             FROG_WELCOME_VALUE_COLUMN],
+                 "0x53484152", 10u) == 0);
+    CHECK(display_guards_intact(&text_memory));
+    return true;
+}
+
 int main(void)
 {
     if (!test_mmio_basic() ||
         !test_vga_pixel_smoke() ||
         !test_console_demo() ||
-        !test_fpga_demo_handshake()) {
+        !test_fpga_demo_handshake() ||
+        !test_frog_welcome_board_demo()) {
         return 1;
     }
     return 0;

@@ -24,7 +24,7 @@ Direct options are:
 
 | Option | Contract |
 | --- | --- |
-| `-selector <image>` | Must name a registered software image; default `fpga-demo`. |
+| `-selector <image>` | Must name a registered software image; default `frog-welcome`. |
 | `-artifact_flow auto\|full\|reload` | `auto` prefers any declared reload root and otherwise selects full compile. An invalid selected artifact fails; there is no silent fallback. |
 | `-quartus_pgm <path-or-name>` | Optional absolute, repository-relative, or PATH-resolved executable. |
 | `-cable <name-or-index>` | Required only when discovery finds multiple USB-Blasters; it must match exactly. |

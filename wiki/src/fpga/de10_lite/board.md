@@ -37,7 +37,11 @@ The top instantiates `rv_cpu`, `rv_memory_subsystem`, `uart_ctrl`, and
 the memory subsystem debug port. The wrapper does not recreate memory decode,
 VGA timing, PS/2 decode, UART packets, or MMIO behavior.
 
-`fpga-demo` is the default board image. Its IMEM, DMEM, VGA text, and VGA
+`frog-welcome` is the default board image. It boots without a host, shows the
+FROG welcome/status screen, selects eight modes with `SW[2:0]`, advances its
+word table on a released-then-pressed `KEY1`, and drives LEDR plus all six HEX
+outputs in sync with VGA. `fpga-demo` remains a separate selectable UART/debug
+question-and-answer image. For either selector, IMEM, DMEM, VGA text, and VGA
 font artifacts must all come from one `frog.generated_software_image.v1`
 manifest. Issue #32 validates and stages those four MIF inputs into the
 materialized synthesis/full-compile project and records their hashes; #33 owns

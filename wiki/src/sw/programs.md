@@ -13,6 +13,7 @@ all four CPU/display memory images from one manifest for each image selector.
 | `vga-pixel-smoke` | Simulation-first demo | Clears the 80x30 text grid, writes `FROG VGA PIXEL SMOKE`, installs a 16-row custom glyph at codepoint `0x01`, places it on row 2, and selects color `0xf1`. `frog_demo_signature` is `0x56474150` (`VGAP`) on success. |
 | `console-demo` | Simulation-first demo | Host validation feeds deterministic Set-2 bytes through the callback API. The RISC-V build enables and polls PS2 MMIO through the same state-aware console translator, rejects a malformed entry, renders `FROG CONSOLE` with color `0xe0`, clears errors, and disables receive. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
 | `fpga-demo` | Board-visible UART/VGA demo image | Shows `WHAT IS 2 + 2?` on a black-on-white VGA screen, writes `0x46504741` (`FPGA`) to `frog_demo_signature`, sets LEDR to waiting value `1`, and polls the LEDR mirror. The UART/debug operator halts the CPU, writes up to four answer bytes at row 10/column 40 (`0x20001348`), writes LEDR answer-ready value `2`, and resumes. The CPU then displays `ANSWER RECEIVED - THANK YOU` and sets LEDR to done value `0x155`. |
+| `frog-welcome` | Default standalone board demo image | Boots directly into the FROG-branded VGA status screen, uses `SW[2:0]` for eight display modes, advances a six-entry word table once per `KEY1` press, and updates VGA, LEDR, and all six active-low HEX/decimal-point outputs from one state snapshot. `frog_demo_signature` is `0x57454c43` (`WELC`) after initialization. |
 | `rv32i-smoke` | Directed assembly smoke | Covers arithmetic, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
 | `rv32i-conformance-*` | Focused DV assembly programs | Eleven descriptor-owned programs cover the claimed base integer instruction matrix, hazards, wrong-path suppression, reserved encodings, FENCE/FENCE.I policy, and precise alignment traps. Run them through `-rv32i_conformance -level level0|level1|level2|all`; generated selector manifests stay below ignored `workdir/build/rv32i_conformance/`. |
 | `illegal-trap-runtime` | Executable CSR/trap self-check | Executes CSRRW/CSRRS/CSRRC and all three immediate forms, zero-source/`rd=x0` cases, then three illegal encodings. Logs cause/PC/instruction, advances `mepc`, resumes through `mret`, writes signature `0x54524150`, and exposes LEDR `3` on success. |
@@ -23,6 +24,17 @@ means the question/wait state initialized, not that an answer arrived or that
 physical hardware was validated. UART debug memory access requires the CPU to
 be halted, so the host must use the documented halt/one-word-burst-write/resume
 sequence.
+
+`frog-welcome` is also intentionally non-returning and needs no host action.
+Its VGA screen uses white text on a black background. Its modes are word label,
+word hex, low 16 bits, index, switches, walking LED, inverted word, and word XOR
+switches. The six-entry sequence is `SHARON`, `HILA`, `AMICHA`, `F00D`, `BEEF`,
+and `CAFE`. The SHARON entry drives `SHArOn` on HEX5 through HEX0 and reports
+that exact representation in the VGA HEX field. Other seven-segment letters use
+the same readable approximations where the hardware cannot form them exactly,
+including M/N as n, I as 1, and R as r. The DE10-Lite keys are board-debounced,
+so software uses a `KEY1` rising edge and requires release before another
+advance.
 
 ### UART Answer Workflow
 
@@ -62,7 +74,8 @@ CPU UART terminal or change UART register semantics. `console-demo` keeps its
 callback source for host unit coverage and selects the nonblocking PS2 adapter
 for the target build. The executable SoC harness now covers `mmio-basic`,
 `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo`. `fpga-demo`
-retains its independent build/board-facing behavior.
+retains its independent question/answer behavior, while `frog-welcome` is the
+default base-SOF selector and runs locally after reset.
 
 ## Validation Boundary
 

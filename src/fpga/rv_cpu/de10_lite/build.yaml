@@ -25,7 +25,7 @@ reset_contract:
   pixel_release_requires_clock_lock: true
 # One generated image manifest supplies every initialized memory.
 software_image:
-  default_selector: fpga-demo
+  default_selector: frog-welcome
   manifest_schema: frog.generated_software_image.v1
   required_memories: [imem, dmem, vga_text, vga_font]
   init_bindings:
