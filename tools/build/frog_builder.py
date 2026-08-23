@@ -84,8 +84,28 @@ FRIENDLY_TEST_ACTIONS = {
 FRIENDLY_FPGA_ACTIONS = {
     "synth": "-quartus_synth",
     "full": "-quartus_full_compile",
+    "full-compile": "-quartus_full_compile",
     "reload": "-mif_reload",
+    "mif-reload": "-mif_reload",
     "program": "-safe_program",
+    "safe-program": "-safe_program",
+}
+
+DIRECT_FPGA_ACTION_DESCRIPTIONS = {
+    "quartus_synth": (
+        "Analyze and synthesize the selected DE10-Lite design with Quartus. "
+        "This checks FPGA mapping but does not create the final SOF or program "
+        "the board."
+    ),
+    "quartus_full_compile": (
+        "Build a new DE10-Lite SOF from RTL and the selected software image. "
+        "This runs Quartus but does not program the physical board."
+    ),
+    "mif_reload": (
+        "Put the selected software-image MIF contents into an existing "
+        "same-selector fitted design and assemble a new SOF. This does not "
+        "program the physical board."
+    ),
 }
 
 
@@ -2304,10 +2324,19 @@ def run_mif_reload(
 def _software_image_action_parser(action: str) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=f"frog-build {action}",
-        description="Build or validate one registered software image.",
+        description=(
+            "Build the selected RISC-V software image and its MIF artifacts. "
+            "This does not run Quartus, create a SOF, or touch an FPGA board."
+        ),
         allow_abbrev=False,
     )
-    parser.add_argument("-selector", "--selector", default="c-smoke")
+    parser.add_argument(
+        "-selector", "--selector", default="c-smoke",
+        help=(
+            "Registered software-image name to build (default: c-smoke); "
+            "for example fpga-demo."
+        ),
+    )
     parser.add_argument(
         "-software_toolchain", "--software-toolchain",
         choices=software_image.TOOLCHAIN_BACKENDS,
@@ -2315,16 +2344,24 @@ def _software_image_action_parser(action: str) -> argparse.ArgumentParser:
         help="Run GCC/binutils natively or through the default WSL distribution.",
     )
     parser.add_argument(
-        "-dry_run", "--dry-run", action="store_true", dest="dry_run"
+        "-dry_run", "--dry-run", action="store_true", dest="dry_run",
+        help="Validate inputs and show planned artifacts without compiling or writing output.",
     )
-    parser.add_argument("-json", "--json", action="store_true", dest="as_json")
+    parser.add_argument(
+        "-json", "--json", action="store_true", dest="as_json",
+        help="Emit the software-image report as JSON.",
+    )
     return parser
 
 
 def _quartus_action_parser(action: str) -> argparse.ArgumentParser:
+    normalized_action = action.lstrip("-").replace("-", "_")
     parser = argparse.ArgumentParser(
         prog=f"frog-build {action}",
-        description="Run or validate one builder-owned DE10-Lite Quartus flow.",
+        description=DIRECT_FPGA_ACTION_DESCRIPTIONS.get(
+            normalized_action,
+            "Run or validate one builder-owned DE10-Lite Quartus flow.",
+        ),
         allow_abbrev=False,
     )
     parser.add_argument(
@@ -2351,7 +2388,11 @@ def _quartus_action_parser(action: str) -> argparse.ArgumentParser:
 def _safe_program_action_parser(action: str) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog=f"frog-build {action}",
-        description="Safely program a builder-authenticated DE10-Lite SOF.",
+        description=(
+            "Program an existing builder-authenticated DE10-Lite SOF over "
+            "USB-Blaster JTAG. This does not compile RTL, rebuild software, "
+            "or create a new SOF."
+        ),
         allow_abbrev=False,
     )
     parser.add_argument(
@@ -2361,18 +2402,34 @@ def _safe_program_action_parser(action: str) -> argparse.ArgumentParser:
     parser.add_argument(
         "-artifact_flow", "--artifact-flow", choices=fpga_program.ARTIFACT_FLOWS,
         default="auto",
-        help="Use auto preference, full-compile SOF, or MIF-reload SOF.",
+        help=(
+            "Choose auto, full, or reload artifact evidence (default: auto). "
+            "auto prefers a declared reload result; invalid evidence never "
+            "silently falls back."
+        ),
     )
     parser.add_argument(
         "-quartus_pgm", "--quartus-pgm",
-        help="Absolute, PATH, or repo-relative quartus_pgm path.",
+        help=(
+            "Optional absolute, PATH-resolved, or repository-relative "
+            "quartus_pgm executable path."
+        ),
     )
     parser.add_argument(
         "-cable", "--cable",
-        help="Exact USB-Blaster name or numeric index when discovery is ambiguous.",
+        help=(
+            "Exact USB-Blaster name or numeric discovery index; needed only "
+            "when more than one cable is found."
+        ),
     )
-    parser.add_argument("-dry_run", "--dry-run", action="store_true", dest="dry_run")
-    parser.add_argument("-json", "--json", action="store_true", dest="as_json")
+    parser.add_argument(
+        "-dry_run", "--dry-run", action="store_true", dest="dry_run",
+        help="Validate paths and command shapes without inspecting hardware or programming.",
+    )
+    parser.add_argument(
+        "-json", "--json", action="store_true", dest="as_json",
+        help="Emit the normalized programming report as JSON.",
+    )
     return parser
 
 
@@ -5435,14 +5492,31 @@ def _friendly_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="frog-build",
         description=(
-            "Resolve friendly simulation, regression, lint, FPGA, and stats "
-            "selectors to builder-owned Python actions."
+            "Run friendly FROG simulation, regression, lint, software-image, "
+            "FPGA, and statistics commands through builder-owned actions."
         ),
+        epilog=(
+            "FPGA flows:\n"
+            "  full          Build a new SOF; does not program the board.\n"
+            "  reload        Update software MIFs and assemble a new SOF; does not program.\n"
+            "  program       Program an existing authenticated SOF over JTAG; does not compile.\n"
+            "Aliases: full-compile, mif-reload, and safe-program.\n"
+            "Use -selector for clarity in FPGA commands; the older -test spelling remains supported.\n"
+            "Friendly -dry_run prints only the resolved builder command."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
     )
     parser.add_argument("-ip", "--ip", required=True,
                         help="IP selector; frog_cpu and rv_cpu are supported.")
-    parser.add_argument("-test", "--test",
-                        help="Named simulation test or FPGA software image.")
+    parser.add_argument(
+        "-test", "--test", "-selector", "--selector", dest="test",
+        help=(
+            "Named simulation test, or registered software-image selector "
+            "when used with -fpga/-software_image. -selector is the clearer "
+            "FPGA spelling; -test remains backward-compatible."
+        ),
+    )
     parser.add_argument("-regress", "--regress",
                         choices=rv32i_conformance.LEVELS,
                         help="Run a platform regression level.")
@@ -5452,11 +5526,36 @@ def _friendly_parser() -> argparse.ArgumentParser:
                         choices=("rtl", "dv"),
                         help="Run RTL lint/static checks (default) or DV checks.")
     parser.add_argument("-fpga", "--fpga", choices=tuple(FRIENDLY_FPGA_ACTIONS),
-                        help="Select a builder-owned FPGA flow.")
+                        help=(
+                            "Select FPGA synth, full, reload, or program; "
+                            "descriptive aliases are also accepted."
+                        ))
+    parser.add_argument(
+        "-software_image", "--software-image", action="store_true",
+        help=(
+            "Build only the selected software image and MIFs; does not run "
+            "Quartus, create a SOF, or touch hardware."
+        ),
+    )
     parser.add_argument(
         "-software_toolchain", "--software-toolchain",
         choices=software_image.TOOLCHAIN_BACKENDS,
-        help="For FPGA flows, build the selected software image natively or in WSL.",
+        help=(
+            "Build software with native tools or the default WSL distribution "
+            "for software-image, FPGA synth/full/reload, or regression flows."
+        ),
+    )
+    parser.add_argument(
+        "-artifact_flow", "--artifact-flow", choices=fpga_program.ARTIFACT_FLOWS,
+        help="For -fpga program only, choose auto, full, or reload SOF evidence.",
+    )
+    parser.add_argument(
+        "-quartus_pgm", "--quartus-pgm",
+        help="For -fpga program only, select the quartus_pgm executable.",
+    )
+    parser.add_argument(
+        "-cable", "--cable",
+        help="For -fpga program only, select an exact USB-Blaster name or index.",
     )
     parser.add_argument("-stats", "--stats", action="store_true",
                         help="Collect builder-owned project/CI statistics.")
@@ -5475,19 +5574,34 @@ def _resolve_friendly_command(args: argparse.Namespace) -> List[str]:
         )
 
     selected_modes = sum((
-        bool(args.regress), args.lint is not None, bool(args.fpga), args.stats,
-        bool(args.test and not args.fpga),
+        bool(args.regress), args.lint is not None, bool(args.fpga),
+        args.software_image, args.stats,
+        bool(args.test and not args.fpga and not args.software_image),
     ))
     if selected_modes != 1:
         raise ValueError(
-            "select exactly one of -test, -regress, -lint, -fpga, or -stats"
+            "select exactly one of -test, -regress, -lint, -software_image, "
+            "-fpga, or -stats"
         )
     if args.label and not args.regress:
         raise ValueError("-label requires -regress")
-    if args.software_toolchain and not (args.fpga or args.regress):
-        raise ValueError("-software_toolchain requires -fpga or -regress")
-    if args.fpga == "program" and args.software_toolchain:
+    if args.software_toolchain and not (
+        args.fpga or args.regress or args.software_image
+    ):
+        raise ValueError(
+            "-software_toolchain requires -software_image, -fpga, or -regress"
+        )
+    fpga_action = FRIENDLY_FPGA_ACTIONS.get(args.fpga)
+    if fpga_action == "-safe_program" and args.software_toolchain:
         raise ValueError("-software_toolchain is not used by -fpga program")
+    program_options = {
+        "-artifact_flow": args.artifact_flow,
+        "-quartus_pgm": args.quartus_pgm,
+        "-cable": args.cable,
+    }
+    if any(program_options.values()) and fpga_action != "-safe_program":
+        used = next(flag for flag, value in program_options.items() if value)
+        raise ValueError(f"{used} requires -fpga program")
 
     if args.fpga:
         if not args.test:
@@ -5498,7 +5612,22 @@ def _resolve_friendly_command(args: argparse.Namespace) -> List[str]:
                 f"unsupported FPGA image '{args.test}'; "
                 f"supported images: {supported}"
             )
-        command = [FRIENDLY_FPGA_ACTIONS[args.fpga], "-selector", args.test]
+        command = [fpga_action, "-selector", args.test]
+        if args.software_toolchain:
+            command.extend(("-software_toolchain", args.software_toolchain))
+        for flag, value in program_options.items():
+            if value:
+                command.extend((flag, value))
+    elif args.software_image:
+        if not args.test:
+            raise ValueError("-software_image requires -selector <image-selector>")
+        if args.test not in SOFTWARE_IMAGE_SELECTORS:
+            supported = ", ".join(sorted(SOFTWARE_IMAGE_SELECTORS))
+            raise ValueError(
+                f"unsupported software image '{args.test}'; "
+                f"supported images: {supported}"
+            )
+        command = ["-software_image", "-selector", args.test]
         if args.software_toolchain:
             command.extend(("-software_toolchain", args.software_toolchain))
     elif args.regress:
@@ -5589,12 +5718,13 @@ def _usage() -> str:
         "  -uart_debug_smoke run directed UART/debug packet smoke with ModelSim/Questa\n"
         "  -regression      run manifest-selected platform tests with -level level0|level1|level2\n"
         "  -software_image  validate/build a software image selector\n"
+        "                   (creates software/MIF artifacts only; no SOF or hardware)\n"
         "  -software_image_sim build and run a software selector through SoC RTL\n"
         "                      (-prebuilt verifies an existing generated image)\n"
         "  -quartus_synth   materialize and run Quartus analysis/synthesis\n"
-        "  -quartus_full_compile materialize and run the complete Quartus flow\n"
-        "  -mif_reload      update MIFs in a compatible fit and assemble a fresh SOF\n"
-        "  -safe_program    authenticate and program a builder-declared DE10-Lite SOF\n"
+        "  -quartus_full_compile build a new SOF; does not program the board\n"
+        "  -mif_reload      update MIFs and assemble a new SOF; does not program\n"
+        "  -safe_program    program an existing authenticated SOF over JTAG; no compile\n"
         "  -stats_collection collect builder JSON reports into CI statistics\n"
         "  -wiki_generation generate the static wiki site\n"
         "  -list_targets    list implemented and planned builder targets\n"
@@ -5606,8 +5736,11 @@ def _usage() -> str:
         "  -ip frog_cpu -test <name>        run a named simulation/test action\n"
         "  -ip frog_cpu -regress <level>    run level0, level1, or level2 regression\n"
         "  -ip frog_cpu -lint [rtl|dv]       run static/compile checks\n"
-        "  -ip frog_cpu -fpga <flow> -test <image>\n"
+        "  -ip frog_cpu -software_image -selector <image>\n"
+        "                                      build software/MIF artifacts only\n"
+        "  -ip frog_cpu -fpga <flow> -selector <image>\n"
         "                                      select synth/full/reload/program\n"
+        "                                      (-test remains an alias for -selector)\n"
         "  -ip frog_cpu -stats              collect builder-owned statistics\n"
         "  add -dry_run to print the resolved Python command without execution\n"
     )

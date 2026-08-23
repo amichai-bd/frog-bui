@@ -91,8 +91,11 @@ class FriendlyBuilderCliTests(unittest.TestCase):
         expected = {
             "synth": "-quartus_synth",
             "full": "-quartus_full_compile",
+            "full-compile": "-quartus_full_compile",
             "reload": "-mif_reload",
+            "mif-reload": "-mif_reload",
             "program": "-safe_program",
+            "safe-program": "-safe_program",
         }
         for flow, action in expected.items():
             image = "c-smoke" if flow == "synth" else "fpga-demo"
@@ -103,6 +106,76 @@ class FriendlyBuilderCliTests(unittest.TestCase):
                     ),
                     [action, "-selector", image],
                 )
+
+    def test_selector_is_clearer_alias_for_legacy_fpga_test_flag(self):
+        self.assertEqual(
+            self._resolve(
+                "-ip", "frog_cpu", "-fpga", "full",
+                "-selector", "fpga-demo",
+            ),
+            ["-quartus_full_compile", "-selector", "fpga-demo"],
+        )
+
+    def test_friendly_software_image_builds_artifacts_only(self):
+        self.assertEqual(
+            self._resolve(
+                "-ip", "frog_cpu", "-software_image",
+                "-selector", "fpga-demo",
+            ),
+            ["-software_image", "-selector", "fpga-demo"],
+        )
+        self.assertEqual(
+            self._resolve(
+                "-ip", "frog_cpu", "-software_image",
+                "-selector", "fpga-demo", "-software_toolchain", "wsl",
+            ),
+            [
+                "-software_image", "-selector", "fpga-demo",
+                "-software_toolchain", "wsl",
+            ],
+        )
+
+    def test_friendly_program_forwards_programming_only_options(self):
+        self.assertEqual(
+            self._resolve(
+                "-ip", "frog_cpu", "-fpga", "program",
+                "-selector", "fpga-demo", "-artifact_flow", "reload",
+                "-quartus_pgm", "C:/intel/quartus_pgm.exe", "-cable", "2",
+            ),
+            [
+                "-safe_program", "-selector", "fpga-demo",
+                "-artifact_flow", "reload",
+                "-quartus_pgm", "C:/intel/quartus_pgm.exe", "-cable", "2",
+            ],
+        )
+
+    def test_help_explains_fpga_side_effect_boundaries(self):
+        friendly_help = frog_builder._friendly_parser().format_help()
+        self.assertIn("Build a new SOF; does not program the board", friendly_help)
+        self.assertIn("assemble a new SOF; does not program", friendly_help)
+        self.assertIn("over JTAG; does not compile", friendly_help)
+        self.assertIn("-selector", friendly_help)
+        self.assertIn("-software_image", friendly_help)
+
+        direct_help = frog_builder._safe_program_action_parser(
+            "-safe_program"
+        ).format_help()
+        self.assertIn("does not compile RTL", direct_help)
+        self.assertIn("--artifact-flow", direct_help)
+        self.assertIn("--cable", direct_help)
+
+        full_help = frog_builder._quartus_action_parser(
+            "-quartus_full_compile"
+        ).format_help()
+        reload_help = frog_builder._quartus_action_parser(
+            "-mif_reload"
+        ).format_help()
+        software_help = frog_builder._software_image_action_parser(
+            "-software_image"
+        ).format_help()
+        self.assertIn("does not program the physical board", full_help)
+        self.assertIn("assemble a new SOF", reload_help)
+        self.assertIn("does not run Quartus", " ".join(software_help.split()))
 
     def test_friendly_fpga_forwards_explicit_wsl_software_toolchain(self):
         self.assertEqual(
@@ -188,7 +261,11 @@ class FriendlyBuilderCliTests(unittest.TestCase):
             (["-ip", "frog_cpu", "-stats", "-label", "x"],
              "-label requires -regress"),
             (["-ip", "frog_cpu", "-stats", "-software_toolchain", "wsl"],
-             "-software_toolchain requires -fpga or -regress"),
+             "-software_toolchain requires -software_image, -fpga, or -regress"),
+            (["-ip", "frog_cpu", "-software_image"],
+             "-software_image requires -selector"),
+            (["-ip", "frog_cpu", "-fpga", "full", "-selector", "fpga-demo",
+              "-cable", "1"], "-cable requires -fpga program"),
         ]
         for arguments, marker in cases:
             with self.subTest(arguments=arguments), \

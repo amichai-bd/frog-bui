@@ -45,8 +45,9 @@ create generated output.
 
 `src/fpga/rv_cpu/de10_lite/build.yaml` declares `fpga-demo` as the deterministic
 default. A direct Quartus action without `-selector` uses that image;
-`-selector <image>` overrides it. The friendly `frog-build -fpga ...` form
-requires `-test <image>` and maps that selection unchanged to the direct action.
+`-selector <image>` overrides it. The friendly `frog-build -fpga ...` form requires `-selector <image>` and maps
+that selection unchanged to the direct action; the historical `-test <image>`
+spelling remains an exact alias.
 
 The action accepts only a successful `frog.generated_software_image.v1`
 manifest whose selector matches the request. Every staged source MIF path and

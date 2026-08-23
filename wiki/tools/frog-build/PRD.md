@@ -11,6 +11,8 @@ own a second backend.
 
 - Make common IP/test, regression, lint, FPGA, and statistics selectors easy to
   discover and type.
+- Give build-only software and each FPGA artifact/update path a plain-language
+  friendly form while preserving all existing direct actions and legacy flags.
 - Put the human outcome, target/selector, hardware-touch state, selected
   artifact, next action, and current detailed evidence before implementation
   detail in normal text output.
@@ -36,6 +38,8 @@ own a second backend.
 | Run a regression | Map `-regress` and optional `-label` to the builder regression action. |
 | Run static checks | Map `-lint rtl` or `-lint dv` to the owning compile/static action. |
 | Select an FPGA flow | Map synth/full/reload/program plus an explicit image to a builder-owned FPGA action. |
+| Build software only | Map a friendly software-image request plus selector to `-software_image` without Quartus, SOF creation, or hardware access. |
+| Understand `-test` | Accept clearer `-selector` spelling for FPGA/software images while keeping `-test` backward-compatible. |
 | Program safely | Accept no arbitrary SOF path; authenticate the same-selector full/reload artifact, select one USB-Blaster, and require strict Quartus configuration proof. |
 | Collect statistics | Map `-stats` to the builder statistics action. |
 | Inspect safely | `-dry_run` reports `PLANNED`, prints the resolved command, and performs no selected action or write. |

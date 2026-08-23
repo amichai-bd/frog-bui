@@ -138,16 +138,26 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
     FrogArgumentParser.json_errors = json_errors
     parser = FrogArgumentParser(
         prog="frog-uart-ctrl",
-        description="Send deterministic commands over the FROG UART/debug protocol.",
+        description=(
+            "Inspect or change an already-running FROG system over the "
+            "UART/debug transport. load-image replaces CPU-visible memory at "
+            "runtime; it does not run Quartus, create a SOF, or use JTAG."
+        ),
         allow_abbrev=False,
     )
-    parser.add_argument("--port", help="serial port for live commands, for example COM4 or /dev/ttyUSB0")
-    parser.add_argument("--baud", type=positive_integer, default=DEFAULT_BAUD, help="serial baud rate")
+    parser.add_argument(
+        "--port",
+        help="serial port for live commands, for example COM4 or /dev/ttyUSB0 (required unless --dry-run)",
+    )
+    parser.add_argument(
+        "--baud", type=positive_integer, default=DEFAULT_BAUD,
+        help=f"serial baud rate (default: {DEFAULT_BAUD})",
+    )
     parser.add_argument(
         "--timeout",
         type=positive_float,
         default=DEFAULT_TIMEOUT_SECONDS,
-        help="response timeout in seconds",
+        help=f"response timeout in seconds (default: {DEFAULT_TIMEOUT_SECONDS})",
     )
     parser.add_argument("--json", "-json", action="store_true", help="emit one JSON result envelope")
     parser.add_argument(
@@ -189,20 +199,47 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
 
     load_parser = subparsers.add_parser(
         "load-image",
-        help="halt, load manifest regions or explicit IMEM/DMEM words, reset PC, and resume",
+        help=(
+            "replace the running CPU software over UART; no Quartus compile, "
+            "SOF creation, JTAG, or FPGA programming"
+        ),
+        description=(
+            "Halt the already-running CPU, write initialized image words over "
+            "UART/debug, reset the PC, and resume. This changes CPU-visible "
+            "memory immediately. It does not change FPGA configuration logic, "
+            "create a SOF, run Quartus, or program through JTAG."
+        ),
+        epilog=(
+            "Recommended input: --image-manifest from frog-build "
+            "-software_image. Put global flags such as --port, --dry-run, and "
+            "--json before load-image."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     load_parser.add_argument(
         "--image-manifest",
         type=Path,
-        help="builder-generated frog.generated_software_image.v1 JSON manifest",
+        help=(
+            "recommended builder-generated frog.generated_software_image.v1 "
+            "JSON manifest; cannot be combined with --imem/--dmem"
+        ),
     )
-    load_parser.add_argument("--imem", type=Path, help="explicit initialized IMEM MIF")
-    load_parser.add_argument("--dmem", type=Path, help="explicit initialized DMEM MIF")
+    load_parser.add_argument(
+        "--imem", type=Path,
+        help="advanced fallback: explicit initialized IMEM MIF",
+    )
+    load_parser.add_argument(
+        "--dmem", type=Path,
+        help="advanced fallback: explicit initialized DMEM MIF",
+    )
     load_parser.add_argument(
         "--cfg",
         type=Path,
         default=DEFAULT_MEMORY_MAP,
-        help="memory-map YAML used with explicit MIF files",
+        help=(
+            "memory-map YAML used only with explicit --imem/--dmem inputs "
+            "(default: cfg/memory_map.yaml)"
+        ),
     )
     return parser
 

@@ -287,6 +287,7 @@ class ImageTests(unittest.TestCase):
 class CLITests(unittest.TestCase):
     def test_help_lists_complete_command_set(self) -> None:
         help_text = uart_ctrl.build_parser().format_help()
+        normalized_help = " ".join(help_text.split())
         for command in (
             "ping",
             "read",
@@ -299,6 +300,22 @@ class CLITests(unittest.TestCase):
             "load-image",
         ):
             self.assertIn(command, help_text)
+        self.assertIn("does not run Quartus", normalized_help)
+        self.assertIn("or use JTAG", normalized_help)
+
+    def test_load_image_help_explains_runtime_effect_and_inputs(self) -> None:
+        stdout = io.StringIO()
+        with redirect_stdout(stdout), self.assertRaises(SystemExit) as raised:
+            uart_ctrl.main(["load-image", "--help"])
+        self.assertEqual(raised.exception.code, 0)
+        help_text = stdout.getvalue()
+        normalized_help = " ".join(help_text.split())
+
+        self.assertIn("changes CPU-visible memory immediately", normalized_help)
+        self.assertIn("does not change FPGA configuration logic", normalized_help)
+        self.assertIn("--image-manifest", normalized_help)
+        self.assertIn("cannot be combined with --imem/--dmem", normalized_help)
+        self.assertIn("global flags", normalized_help)
 
     def test_dry_run_json_never_opens_transport(self) -> None:
         stdout = io.StringIO()

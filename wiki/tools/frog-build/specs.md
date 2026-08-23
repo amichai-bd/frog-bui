@@ -1,5 +1,10 @@
 # Tool Specification: frog-build
 
+For intent-first FPGA recipes, side-effect tables, diagrams, and the complete
+FPGA/UART flag glossary, start with the
+[FPGA Command Guide](../../src/fpga/README.md). This page remains the complete
+frontend routing contract.
+
 ## Quick Start
 
 Run `frog-build` commands from the repository root. Choose the entrypoint for
@@ -27,7 +32,7 @@ cfg\bin\frog-build.cmd -ip frog_cpu -regress level2
 cfg\bin\frog-build.cmd -ip frog_cpu -lint rtl
 
 # Preview FPGA synthesis without running Quartus or writing output
-cfg\bin\frog-build.cmd -ip frog_cpu -fpga synth -test c-smoke -dry_run
+cfg\bin\frog-build.cmd -ip frog_cpu -fpga synth -selector c-smoke -dry_run
 
 # Collect project and CI statistics
 cfg\bin\frog-build.cmd -ip frog_cpu -stats
@@ -55,7 +60,7 @@ cfg/bin/frog-build -ip frog_cpu -regress level2
 cfg/bin/frog-build -ip frog_cpu -lint rtl
 
 # Preview FPGA synthesis without running Quartus or writing output
-cfg/bin/frog-build -ip frog_cpu -fpga synth -test c-smoke -dry_run
+cfg/bin/frog-build -ip frog_cpu -fpga synth -selector c-smoke -dry_run
 
 # Collect project and CI statistics
 cfg/bin/frog-build -ip frog_cpu -stats
@@ -72,7 +77,7 @@ Friendly commands identify an IP and then select one primary operation. For
 example:
 
 ```text
-frog-build -ip frog_cpu -fpga synth -test c-smoke -dry_run
+frog-build -ip frog_cpu -fpga synth -selector c-smoke -dry_run
 ```
 
 This means: use the `frog_cpu` configuration, select the FPGA synthesis flow,
@@ -82,18 +87,22 @@ without executing it.
 | Option | Meaning |
 | --- | --- |
 | `-ip frog_cpu` | Select the FROG CPU/platform configuration. `rv_cpu` is also accepted. |
-| `-test <name>` | Select one registered simulation test or, with `-fpga`, one registered software image. |
+| `-test <name>` / `-selector <name>` | Select one registered simulation test or software image. In FPGA/software-image forms, prefer `-selector`; legacy `-test` remains an exact alias. |
 | `-regress level0\|level1\|level2` | Select a complete cumulative regression level. |
 | `-label <label>` | Run one stable test label from the selected regression level. It requires `-regress`. |
 | `-lint [rtl\|dv]` | Compile/check RTL by default, or select the DV compile check. |
-| `-fpga synth\|full\|reload\|program` | Select a builder-owned FPGA operation. It requires `-test <image>`. |
-| `-software_toolchain native\|wsl` | For FPGA synth/full/reload or a software-backed regression, build the selected software image on the native host (default) or in the default WSL distribution. Programming rejects this option because it consumes authenticated existing artifacts. |
+| `-software_image` | Build only the selected software/MIF artifacts. It requires `-selector <image>` and does not run Quartus, create a SOF, or touch hardware. |
+| `-fpga synth\|full\|reload\|program` | Select a builder-owned FPGA operation. It requires `-selector <image>`. Aliases `full-compile`, `mif-reload`, and `safe-program` are accepted. |
+| `-software_toolchain native\|wsl` | For software-image, FPGA synth/full/reload, or a software-backed regression, build the selected software image on the native host (default) or in the default WSL distribution. Programming rejects this option because it consumes authenticated existing artifacts. |
+| `-artifact_flow auto\|full\|reload` | For FPGA program only, choose the authenticated SOF evidence source. |
+| `-quartus_pgm <path-or-name>` | For FPGA program only, override Quartus Programmer executable discovery. |
+| `-cable <name-or-index>` | For FPGA program only, resolve ambiguous USB-Blaster discovery. |
 | `-stats` | Collect builder-owned project and CI statistics. |
 | `-dry_run` | Resolve and print the command without executing the selected action or touching tools/hardware. |
 | `-json` | Request machine-readable JSON where supported; JSON dry-run includes the resolved arguments and command. |
 
-Choose exactly one primary operation: `-test`, `-regress`, `-lint`, `-fpga`,
-or `-stats`.
+Choose exactly one primary operation: `-test`, `-regress`, `-lint`,
+`-software_image`, `-fpga`, or `-stats`.
 
 ## Choosing A Simulation Or Test
 
@@ -150,12 +159,16 @@ The authoritative membership and policy are in
 
 ## Understanding FPGA Commands
 
-| FPGA Selection | Intended Builder-Owned Operation | Exact Builder Mapping |
-| --- | --- | --- |
-| `synth` | Run FPGA analysis and synthesis for the selected software image. | `-quartus_synth -selector <image>` |
-| `full` | Run the complete FPGA compile flow for the selected image. | `-quartus_full_compile -selector <image>` |
-| `reload` | Refresh initialized memory content from the selected image through the MIF reload flow. | `-mif_reload -selector <image>` |
-| `program` | Safely program the FPGA using the builder-owned artifact and safety checks. | `-safe_program -selector <image>` |
+This table is a compact routing reference. The
+[FPGA Command Guide](../../src/fpga/README.md) is the human landing page for
+choosing a flow and understanding its artifacts and hardware effects.
+
+| FPGA Selection | Intended Builder-Owned Operation | Exact Builder Mapping | Board effect |
+| --- | --- | --- | --- |
+| `synth` | Run FPGA analysis and synthesis for the selected software image. | `-quartus_synth -selector <image>` | None; no final SOF or programming. |
+| `full` / `full-compile` | Build a new SOF from RTL and the selected image. | `-quartus_full_compile -selector <image>` | None; does not program. |
+| `reload` / `mif-reload` | Refresh initialized memory content in a compatible fit and assemble a new SOF. | `-mif_reload -selector <image>` | None; does not program. |
+| `program` / `safe-program` | Program an existing authenticated SOF over USB-Blaster JTAG. | `-safe_program -selector <image>` | Changes the physical FPGA; does not compile. |
 
 Synthesis and full compile execute the implemented builder-owned actions in
 normal mode. They require `quartus_map` or `quartus_sh` on a licensed
@@ -165,8 +178,8 @@ materialize below `workdir/fpga/`, and enforce the reports/SOF documented in
 split-host option: GCC/binutils run in the default WSL distribution, the normal
 manifest and MIF hashes are verified, and Quartus then runs natively on Windows.
 A WSL failure or incomplete output stops the FPGA action before Quartus. The
-flag is rejected outside FPGA friendly forms and software-backed regression;
-programming rejects it. Direct `-software_image`, `-quartus_synth`,
+flag is rejected outside friendly software-image, FPGA, and software-backed
+regression forms; programming rejects it. Direct `-software_image`, `-quartus_synth`,
 `-quartus_full_compile`, and `-mif_reload` accept it.
 Reload is implemented through the same builder: it requires the same selector's
 compatible successful full compile, runs `quartus_cdb --update_mif` then
@@ -227,11 +240,14 @@ root.
 | `frog-build -ip frog_cpu -regress level2 -software_toolchain wsl` | `-regression -level level2 -software_toolchain wsl` |
 | `frog-build -ip frog_cpu -lint` or `-lint rtl` | `-rtl_compile` |
 | `frog-build -ip frog_cpu -lint dv` | `-dv_compile` |
-| `frog-build -ip frog_cpu -fpga synth -test c-smoke` | `-quartus_synth -selector c-smoke` |
-| `frog-build -ip frog_cpu -fpga full -test fpga-demo` | `-quartus_full_compile -selector fpga-demo` |
-| `frog-build -ip frog_cpu -fpga full -test fpga-demo -software_toolchain wsl` | `-quartus_full_compile -selector fpga-demo -software_toolchain wsl` |
-| `frog-build -ip frog_cpu -fpga reload -test fpga-demo` | `-mif_reload -selector fpga-demo` |
-| `frog-build -ip frog_cpu -fpga program -test fpga-demo` | `-safe_program -selector fpga-demo` |
+| `frog-build -ip frog_cpu -software_image -selector fpga-demo` | `-software_image -selector fpga-demo` |
+| `frog-build -ip frog_cpu -fpga synth -selector c-smoke` | `-quartus_synth -selector c-smoke` |
+| `frog-build -ip frog_cpu -fpga full -selector fpga-demo` | `-quartus_full_compile -selector fpga-demo` |
+| `frog-build -ip frog_cpu -fpga full-compile -selector fpga-demo` | `-quartus_full_compile -selector fpga-demo` |
+| `frog-build -ip frog_cpu -fpga full -selector fpga-demo -software_toolchain wsl` | `-quartus_full_compile -selector fpga-demo -software_toolchain wsl` |
+| `frog-build -ip frog_cpu -fpga reload -selector fpga-demo` | `-mif_reload -selector fpga-demo` |
+| `frog-build -ip frog_cpu -fpga program -selector fpga-demo` | `-safe_program -selector fpga-demo` |
+| `frog-build -ip frog_cpu -fpga program -selector fpga-demo -artifact_flow reload -cable 2` | `-safe_program -selector fpga-demo -artifact_flow reload -cable 2` |
 | `frog-build -ip frog_cpu -stats` | `-stats_collection` |
 
 ## Dry-Run, JSON, Output, And Errors
@@ -245,11 +261,15 @@ executed action.
 - Text dry-run reports `PLANNED` first and includes the resolved command
   beginning with `python tools/build/frog_builder.py` under technical details.
 - JSON dry-run reports `target`, `ok`, `dry_run`, `resolved_argv`, and `command`.
-- Exactly one primary mode is required: test, regression, lint, FPGA, or stats.
-- `-fpga` requires `-test <image-selector>`; `-label` requires `-regress`.
-- `-software_toolchain` requires synth/full/reload FPGA mode or `-regress` in
-  friendly mode; regression propagates it only to software-backed child
-  actions, and program mode rejects it.
+- Exactly one primary mode is required: test, regression, lint, software image,
+  FPGA, or stats.
+- `-software_image` and `-fpga` require `-selector <image-selector>`; `-test`
+  remains an exact selector alias. `-label` requires `-regress`.
+- `-software_toolchain` requires software-image, synth/full/reload FPGA, or
+  `-regress` mode in friendly mode; regression propagates it only to
+  software-backed child actions, and program mode rejects it.
+- `-artifact_flow`, `-quartus_pgm`, and `-cable` require FPGA program mode and
+  are forwarded unchanged to `-safe_program`.
 - Unknown IPs, tests, levels, FPGA flows, flags, missing flag values, and
   conflicting modes return exit code `2` with an actionable error. This applies
   to direct `-quartus_synth`/`-quartus_full_compile`/`-mif_reload`/

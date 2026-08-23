@@ -27,3 +27,15 @@ python tools/uart_ctrl/uart_ctrl.py --json --dry-run read 0x10000000
 `load-image` sends initialized words over the UART/debug protocol. It is not
 the builder-owned Quartus MIF-reload flow. Generated MIFs, images, logs, and
 serial captures remain ignored output under `workdir/`.
+
+Recommended runtime software update:
+
+```text
+cfg\bin\frog-build.cmd -ip frog_cpu -software_image -selector fpga-demo
+cfg\bin\frog-uart-ctrl.cmd --port COM4 load-image --image-manifest workdir\build\software_images\fpga-demo\fpga-demo.image.json
+```
+
+This changes CPU-visible memory on an already-running compatible FPGA. It does
+not run Quartus, create a SOF, or program FPGA configuration logic over JTAG.
+See the [beginner FPGA command guide](../../wiki/src/fpga/README.md) for the
+full build/reload/program/UART decision table and flag glossary.

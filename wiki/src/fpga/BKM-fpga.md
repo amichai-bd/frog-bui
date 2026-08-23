@@ -4,6 +4,10 @@ This page defines the FPGA philosophy, board flow, generated artifact handling, 
 
 Use this page when deciding how FPGA work should be built, validated, or handed off. Focus on the boundary between reproducible checked-in inputs and disposable generated Quartus or board artifacts.
 
+If you are choosing a command rather than defining flow policy, start with the
+[beginner FPGA command guide](README.md). It gives copy/paste full-compile,
+reload, programming, software-image, UART, and dry-run workflows.
+
 
 ## Philosophy
 
@@ -39,10 +43,13 @@ Implemented synthesis, full-compile, MIF-reload, and safe-program commands are:
 
 | Flow | Friendly command | Direct builder action | Required executable |
 | --- | --- | --- | --- |
-| Analysis/synthesis | `frog-build -ip frog_cpu -fpga synth -test <selector>` | `python tools/build/frog_builder.py -quartus_synth -selector <selector>` | `quartus_map` |
-| Full compile | `frog-build -ip frog_cpu -fpga full -test <selector>` | `python tools/build/frog_builder.py -quartus_full_compile -selector <selector>` | `quartus_sh` |
-| MIF reload | `frog-build -ip frog_cpu -fpga reload -test <selector>` | `python tools/build/frog_builder.py -mif_reload -selector <selector>` | `quartus_cdb`, `quartus_asm` |
-| Safe program | `frog-build -ip frog_cpu -fpga program -test <selector>` | `python tools/build/frog_builder.py -safe_program -selector <selector>` | `quartus_pgm` plus one unambiguous USB-Blaster |
+| Analysis/synthesis | `frog-build -ip frog_cpu -fpga synth -selector <selector>` | `python tools/build/frog_builder.py -quartus_synth -selector <selector>` | `quartus_map` |
+| Full compile | `frog-build -ip frog_cpu -fpga full -selector <selector>` | `python tools/build/frog_builder.py -quartus_full_compile -selector <selector>` | `quartus_sh` |
+| MIF reload | `frog-build -ip frog_cpu -fpga reload -selector <selector>` | `python tools/build/frog_builder.py -mif_reload -selector <selector>` | `quartus_cdb`, `quartus_asm` |
+| Safe program | `frog-build -ip frog_cpu -fpga program -selector <selector>` | `python tools/build/frog_builder.py -safe_program -selector <selector>` | `quartus_pgm` plus one unambiguous USB-Blaster |
+
+The friendly `-selector` spelling makes the software-image role explicit.
+Existing commands using `-test <selector>` remain backward-compatible aliases.
 
 Add `-dry_run` to validate the checked-in project, software-image selector,
 generated layout, expected reports/SOF, and command without requiring Quartus or
