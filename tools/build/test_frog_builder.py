@@ -48,6 +48,21 @@ class FriendlyBuilderCliTests(unittest.TestCase):
                     command,
                 )
 
+    def test_frog_welcome_is_default_and_fpga_demo_remains_registered(self):
+        self.assertEqual(frog_builder.quartus_flow.DEFAULT_SELECTOR, "frog-welcome")
+        self.assertEqual(
+            frog_builder._quartus_action_parser("-quartus_full_compile")
+            .parse_args([]).selector,
+            "frog-welcome",
+        )
+        self.assertEqual(
+            frog_builder._safe_program_action_parser("-safe_program")
+            .parse_args([]).selector,
+            "frog-welcome",
+        )
+        self.assertIn("frog-welcome", frog_builder.SOFTWARE_IMAGE_SELECTORS)
+        self.assertIn("fpga-demo", frog_builder.SOFTWARE_IMAGE_SELECTORS)
+
     def test_regression_lint_and_stats_mappings(self):
         self.assertEqual(
             self._resolve("-ip", "frog_cpu", "-regress", "level1",
@@ -1208,6 +1223,19 @@ class RegressionRunnerTests(unittest.TestCase):
                 ),
                 "simulation_first": False,
             },
+            "frog-welcome": {
+                "source": "frog_welcome.c",
+                "signature": "0x57454c43",
+                "markers": (
+                    "KEREN AND HILA PRESENT: F.R.O.G.",
+                    "FROG_WELCOME_KEY1_MASK",
+                    "frog_switches_read",
+                    "frog_welcome_apply_state",
+                    "AMICHA",
+                    "for (;;)",
+                ),
+                "simulation_first": False,
+            },
         }
         signatures = set()
 
@@ -1257,7 +1285,8 @@ class RegressionRunnerTests(unittest.TestCase):
             )
             signature_key = (
                 "initialized_signature"
-                if selector == "fpga-demo" else "pass_signature"
+                if selector in {"fpga-demo", "frog-welcome"}
+                else "pass_signature"
             )
             self.assertEqual(software_test["selector"], selector)
             self.assertEqual(

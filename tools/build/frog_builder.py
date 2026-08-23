@@ -1634,6 +1634,9 @@ SOFTWARE_IMAGE_SELECTORS = {
     "fpga-demo": _demo_software_image_selector(
         "fpga-demo", "src/sw/runtime/fpga_demo.c"
     ),
+    "frog-welcome": _demo_software_image_selector(
+        "frog-welcome", "src/sw/runtime/frog_welcome.c"
+    ),
     "illegal-trap-runtime": _illegal_trap_software_image_selector(),
 }
 
@@ -2326,7 +2329,7 @@ def _quartus_action_parser(action: str) -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "-selector", "--selector", default=quartus_flow.DEFAULT_SELECTOR,
-        help="Registered software-image selector (default: fpga-demo).",
+        help=f"Registered software-image selector (default: {quartus_flow.DEFAULT_SELECTOR}).",
     )
     parser.add_argument(
         "-software_toolchain", "--software-toolchain",
@@ -2353,7 +2356,7 @@ def _safe_program_action_parser(action: str) -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "-selector", "--selector", default=quartus_flow.DEFAULT_SELECTOR,
-        help="Registered software-image selector (default: fpga-demo).",
+        help=f"Registered software-image selector (default: {quartus_flow.DEFAULT_SELECTOR}).",
     )
     parser.add_argument(
         "-artifact_flow", "--artifact-flow", choices=fpga_program.ARTIFACT_FLOWS,
