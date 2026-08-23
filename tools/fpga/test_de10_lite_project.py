@@ -37,7 +37,7 @@ class De10LiteProjectContractTests(unittest.TestCase):
             "schema: frog.fpga_board.v1",
             "device: 10M50DAF484C7G",
             "top: frog_cpu_de10_lite_top",
-            "default_selector: fpga-demo",
+            "default_selector: frog-welcome",
             "required_memories: [imem, dmem, vga_text, vga_font]",
             "generated_root: workdir/fpga/rv_cpu/de10_lite",
         ):

@@ -143,7 +143,7 @@ project_files:
 clock_contract:
   pixel_hz: 25000000
 software_image:
-  default_selector: fpga-demo
+  default_selector: frog-welcome
   manifest_schema: frog.generated_software_image.v1
   required_memories: [imem, dmem, vga_text, vga_font]
   init_bindings:

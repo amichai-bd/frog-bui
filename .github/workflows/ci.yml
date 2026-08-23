@@ -53,14 +53,14 @@ jobs:
       - name: Validate software-image builder
         run: |
           python3 -m unittest tools.build.test_software_image -v
-          for selector in c-smoke mmio-basic vga-pixel-smoke console-demo fpga-demo; do
+          for selector in c-smoke mmio-basic vga-pixel-smoke console-demo fpga-demo frog-welcome; do
             python3 tools/build/frog_builder.py -software_image -selector "$selector" -dry_run -json
           done
       - name: Validate Quartus builder contracts
         run: |
           python3 -m unittest tools.build.test_quartus_flow -v
           python3 tools/build/frog_builder.py -quartus_synth -selector c-smoke -dry_run -json
-          python3 tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -dry_run -json
+          python3 tools/build/frog_builder.py -quartus_full_compile -selector frog-welcome -dry_run -json
       - name: Validate UART control CLI
         run: |
           python3 -m unittest tools.uart_ctrl.test_uart_ctrl -v
@@ -70,7 +70,7 @@ jobs:
         run: |
           python3 tools/build/frog_builder.py -software_image -selector c-smoke -json > workdir/reports/ci-input/software-image.json
           cat workdir/reports/ci-input/software-image.json
-          for selector in c-smoke mmio-basic vga-pixel-smoke console-demo fpga-demo; do
+          for selector in c-smoke mmio-basic vga-pixel-smoke console-demo fpga-demo frog-welcome; do
             if [ "$selector" != c-smoke ]; then
               python3 tools/build/frog_builder.py -software_image -selector "$selector" -json > "workdir/reports/ci-input/software-image-$selector.json"
               cat "workdir/reports/ci-input/software-image-$selector.json"
@@ -84,7 +84,7 @@ jobs:
           grep -E '(jal|call).*frog_mmio_api_smoke' workdir/build/software_images/c-smoke/c-smoke.disassembly
       - name: Verify software demo entrypoints
         run: |
-          for selector in mmio-basic vga-pixel-smoke console-demo fpga-demo; do
+          for selector in mmio-basic vga-pixel-smoke console-demo fpga-demo frog-welcome; do
             grep -F '<main>:' "workdir/build/software_images/$selector/$selector.disassembly"
             grep -F 'frog_demo_signature' "workdir/build/software_images/$selector/$selector.symbols"
           done

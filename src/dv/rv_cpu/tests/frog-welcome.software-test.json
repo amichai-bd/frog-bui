@@ -1,0 +1,14 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "frog-welcome",
+  "software_manifest": "src/sw/assets/software_images/frog-welcome.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/frog-welcome/frog-welcome.image.json",
+  "imem_mif": "workdir/build/software_images/frog-welcome/frog-welcome.imem.mif",
+  "dmem_mif": "workdir/build/software_images/frog-welcome/frog-welcome.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/frog-welcome/frog-welcome.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/frog-welcome/frog-welcome.vga_font.mif",
+  "initialized_signature": {
+    "symbol": "frog_demo_signature",
+    "value": "0x57454c43"
+  }
+}
