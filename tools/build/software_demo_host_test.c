@@ -305,6 +305,9 @@ static bool test_frog_welcome_board_demo(void)
     CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0xf0u);
     CHECK(memcmp(&text_bytes[2u * FROG_VGA_TEXT_COLS + 20u],
                  "KEREN AND HILA PRESENT: F.R.O.G.", 32u) == 0);
+    for (mode = 0u; mode < FROG_VGA_TEXT_COLS; ++mode) {
+        CHECK(text_bytes[26u * FROG_VGA_TEXT_COLS + mode] == (uint8_t)' ');
+    }
     CHECK(memcmp(&text_bytes[FROG_WELCOME_MODE_ROW * FROG_VGA_TEXT_COLS +
                              FROG_WELCOME_VALUE_COLUMN],
                  "0x0  WORD NAME", 14u) == 0);

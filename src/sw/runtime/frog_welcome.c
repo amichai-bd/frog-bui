@@ -320,10 +320,6 @@ static void frog_welcome_initialize(frog_welcome_state_t *state)
     (void)frog_vga_text_write_string(FROG_WELCOME_SWITCH_ROW, 3u, "switches:");
     (void)frog_vga_text_write_string(FROG_WELCOME_HEX_ROW, 3u, "HEX     :");
     (void)frog_vga_text_write_string(FROG_WELCOME_LEDR_ROW, 3u, "LEDR    :");
-    (void)frog_vga_text_write_string(
-        26u, 16u, "Standalone FPGA demo; UART/debug remains available."
-    );
-
     state->switches = frog_switches_read();
     state->mode = state->switches & FROG_WELCOME_MODE_MASK;
     state->index = 0u;
