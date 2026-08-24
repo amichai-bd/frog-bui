@@ -31,7 +31,10 @@ rst)` provides asynchronous assertion and synchronous release.
   lock and two pixel edges.
 - Switches pass unchanged; key pressed state is inverted to active-high.
 - MMIO LED/HEX fields and VGA fields pass directly to their pins.
-- UART debug requests use the existing halt/memory protocol.
+- Synchronized `SW9=0` selects packet debug/control; `SW9=1` selects raw
+  CPU-visible application terminal bytes. The inactive endpoint is reset and
+  only the selected TX drives the pin. Debug requests retain the existing
+  halt/memory protocol.
 - PS/2 pins feed only the existing receive path.
 
 ## Flops And State
@@ -41,14 +44,14 @@ rst)` provides asynchronous assertion and synchronous release.
 | `rv_button_reset_sync` | `reset_meta`, `rst` | Both assert to 1 asynchronously; shift to 0 for two-edge synchronous release. |
 | `frog_clock_divider` | `count`, `clk_out` | Zero on reset; count and toggle at the configured half-period. |
 | `frog_de10_25mhz_pll` | `lock_meta`, `locked` | Zero on reset; lock becomes true after two clean reference edges. |
-| board top | none | Integration wiring only. |
+| board top | two-flop SW9 UART-mode synchronizer | Zero selects debug after reset; synchronized one selects the application terminal. |
 | `frog_quartus_imem` | Initialized MAX 10 M9K state | `init_file` binds selected IMEM contents; the M9K captures the fetch address on the falling edge and exposes an unregistered output before the next rising-edge decode boundary. The rising-edge debug/data port remains independent. |
 | `frog_quartus_dmem` | Initialized MAX 10 M9K state | `init_file` binds selected DMEM contents; rising-edge address/data/write capture provides the held Q104H output. |
 | `frog_quartus_vga_lane` | One initialized 8-bit dual-port M9K | One derived byte-lane MIF supplies CPU and pixel access to the same lane. |
 | `frog_quartus_vga_ram` | Four initialized byte-lane M9Ks and pixel-lane selector | Rising-edge CPU word access and byte enables share storage with synchronous 25 MHz byte scanout; each lane has its own derived MIF. |
 
-Only the clock/reset helpers use tagged direct `always_ff` exceptions: reset
-synchronization requires an asynchronous sensitivity list, and generated-clock
+Only the clock/reset helpers and board UART-mode synchronizer use tagged direct `always_ff` exceptions: reset
+synchronization/CDC require explicit two-flop structures, and generated-clock
 state cannot use ordinary same-domain macros. The board-memory helpers use
 explicit `altsyncram` RAM primitives instead; `frog_quartus_vga_ram` uses a
 shared `DFF` for its pixel-lane selector. No hidden board-top state exists.

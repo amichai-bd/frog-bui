@@ -5,6 +5,7 @@
 #include <frog/console_input.h>
 #include <frog/keyboard.h>
 #include <frog/ps2.h>
+#include <frog/uart.h>
 #include <frog/vga_font.h>
 #include <frog/vga_text.h>
 
@@ -171,6 +172,12 @@ static uint32_t frog_display_api_smoke(void)
 
 uint32_t frog_platform_api_smoke(void)
 {
+    (void)frog_uart_status();
+    (void)frog_uart_active();
+    (void)frog_uart_rx_ready();
+    (void)frog_uart_tx_ready();
+    frog_uart_clear_rx();
+    frog_uart_clear_errors();
     (void)frog_ps2_data_read_raw();
     (void)frog_ps2_status_read_raw();
     (void)frog_ps2_control_read_raw();

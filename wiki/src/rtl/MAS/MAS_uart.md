@@ -1,7 +1,7 @@
 # UART and Debug
 
-This page defines the UART transport, packet protocol, and CPU debug-bridge
-contract used by FROG for live control and memory access.
+This page defines the UART transport, packet protocol, CPU debug bridge, and
+CPU-visible application-terminal contract used by FROG.
 
 ## Purpose
 
@@ -9,6 +9,13 @@ The UART/debug subsystem owns 8-N-1 serial transport, fixed packet framing,
 CRC-16/CCITT checking, command dispatch, deterministic responses, and the
 bridge into CPU halt/reset/debug-memory control. USB-Blaster remains the FPGA
 programming path; UART is the live control path after an image is running.
+
+The DE10-Lite wrapper gives the single physical UART pair to one complete
+endpoint at a time. Synchronized `SW9=0` selects packet debug/control and
+`SW9=1` selects raw CPU application bytes. The inactive endpoint is reset and
+TX is muxed at the wrapper; raw bytes are therefore never interpreted inside a
+debug packet. Change SW9 only while the serial line is idle because a mode
+change intentionally abandons a partial byte or packet.
 
 The serial format is 8-N-1, LSB first. `CLKS_PER_BIT` defaults to 217; this is
 approximately 115200 baud for a 25 MHz clock (or 230400 baud at 50 MHz). The
@@ -81,6 +88,18 @@ host sequence. Each beat is decoded independently at region boundaries.
   bits, and stop. State/counters/data use `DFF_RST*`; TX resets high/ready.
 - Assertions/DV: count range and known ready; the producer holds a byte until
   accepted.
+
+### `uart_terminal`
+
+- Interface: physical RX/TX, synchronized mode-active input, and typed
+  `t_uart_terminal_req/status` records connecting CPU MMIO.
+- Behavior/state: reuses `uart_ctrl_rx/tx`; buffers 16 received bytes in FIFO
+  order; pops one byte only for an accepted RX-data read; accepts a TX byte only
+  while ready; and records sticky RX overflow, frame error, and rejected-TX
+  status. Control pulses clear RX or sticky errors. Inactive/reset clears the
+  endpoint and holds TX idle high.
+- Assertions/DV: FIFO count range and known status. The UART smoke covers serial
+  RX/TX, FIFO ordering/overflow, error clear, and inactive isolation.
 
 ### `uart_ctrl_packet_rx`
 
@@ -168,16 +187,22 @@ The instruction-fetch port reads the same `rv_imem` storage, so a connected
 system can execute newly written instructions after resume. The bridge refuses
 loads until confirmed halt, preventing fetch of a partially loaded image.
 Reset-PC ignores packet address and pulses the CPU back to fixed `RV_RESET_PC`;
-resume merely removes halt. This PR does not add the SoC/FPGA top-level wiring
-that connects UART, bridge, CPU, and memory, so board-level image loading is a
-documented component capability, not an end-to-end operational feature yet.
+resume merely removes halt. In `SW9=0`, the DE10-Lite top connects this bridge,
+CPU, and memory end to end; switching to the application terminal resets and
+isolates the complete packet-debug endpoint.
 
 ## Known deferrals
 
-Issue #23 owns host CLI packet generation/consumption, timeout/retry policy,
-JSON/dry-run behavior, and load-image file/region iteration. FPGA/SoC top and
-pin wiring stay with board integration. The component protocol and bridge are
-implemented here, but full image-loading integration is deferred.
+Packet CLI/load-image and board wiring are implemented. Formatted C I/O remains
+Issue #179, and Issue #180 is outside this terminal layer.
+
+Issue #164 remains the separate sustained packet-traffic reliability
+investigation. Its recorded evidence shows sparse commands and short reads and
+writes working, while a no-retry 256-packet ping run lost or malformed a
+minority of requests. That does not block normal sparse interactive terminal
+traffic for #184; #184 does not change packet sampling or claim the 1193-word
+load target. Any connected-board terminal corruption would be new evidence to
+reassess that boundary.
 
 ## Issue #133 CDC Structure
 

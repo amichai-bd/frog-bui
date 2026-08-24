@@ -11,6 +11,89 @@ The examples below use the RISC-V compiler in WSL. If
 `riscv64-unknown-elf-gcc` is already available natively, remove
 `-software_toolchain wsl`. Quartus still runs natively on Windows.
 
+## Math Game: Beginner Copy/Paste Guide
+
+This is the shortest Windows PowerShell workflow for the interactive
+`fpga-demo` math game. These examples use this repository checkout and the
+connected USB-UART on `COM5`.
+
+### One-time preparation
+
+```powershell
+cd C:\git_proj\frog-bui\worktrees\issue-184-cpu-uart-terminal
+python -m pip install -r tools\uart_ctrl\requirements.txt
+$env:PATH = "C:\altera_lite\25.1std\quartus\bin64;$env:PATH"
+```
+
+- `cd` selects the Issue #184 checkout containing the game.
+- `pip install` installs the serial-port library used by the UART tool.
+- the `PATH` line lets the builder find Quartus in this PowerShell window.
+
+### Build and put the game on the board
+
+For a first build, or after changing RTL, run:
+
+```powershell
+python tools\build\frog_builder.py -quartus_full_compile -selector fpga-demo -software_toolchain wsl
+python tools\build\frog_builder.py -safe_program -selector fpga-demo
+```
+
+The first command builds the RISC-V game and FPGA design and creates a SOF. It
+does not change the physical board. The second command authenticates that SOF
+and programs it through USB-Blaster; this is the command that changes the
+board.
+
+After changing only C software, the faster equivalent is:
+
+```powershell
+python tools\build\frog_builder.py -mif_reload -selector fpga-demo -software_toolchain wsl
+python tools\build\frog_builder.py -safe_program -selector fpga-demo -artifact_flow reload
+```
+
+MIF reload reuses the compatible fitted FPGA design, replaces its initialized
+software/display memories, and assembles a new SOF. Safe-program then puts that
+new SOF on the board.
+
+### Play the game
+
+1. Put `SW9` in position `0` before opening the serial port.
+2. Run:
+
+   ```powershell
+   python tools\uart_ctrl\uart_ctrl.py --port COM5 terminal
+   ```
+
+3. Move `SW9` to `1`. The VGA mode line must change to
+   `SW9=1: UART TERMINAL`, and the terminal prints the welcome/start prompt.
+4. Type `yes` and press Enter.
+5. Type an answer and press Enter. For the first question, `5` produces
+   `Wrong, try again.` and `4` produces `Correct! LED party!`.
+6. Watch LEDR0 through LEDR9 chase after a correct answer. The next question
+   accepts a whole line, so `56` is one answer rather than two answers.
+7. Type `q` at an answer prompt to return to the start menu. Type `no` at the
+   start menu to stay out of the game, or type `yes` to play again.
+8. Press `Ctrl+C` on the laptop to close the terminal command.
+
+The terminal command transfers raw characters only. The running FROG CPU reads
+them from application UART MMIO and sends its own reply; the host does not halt
+the CPU or write an answer flag.
+
+### Return to debug commands
+
+Close the terminal with `Ctrl+C`, move `SW9` back to `0`, and then run packet
+debug commands such as:
+
+```powershell
+python tools\uart_ctrl\uart_ctrl.py --port COM5 ping
+python tools\uart_ctrl\uart_ctrl.py --port COM5 halt
+python tools\uart_ctrl\uart_ctrl.py --port COM5 read 0x20000018
+python tools\uart_ctrl\uart_ctrl.py --port COM5 resume
+```
+
+Do not run a debug command with `SW9=1`: in that position its packet bytes
+belong to the running application instead. Do not type game characters with
+`SW9=0`: in that position the UART expects complete debug packets.
+
 ## Which Command Do I Run?
 
 | I want to... | Copy and run this | What it creates or changes | Physical FPGA changes now? | What next? |

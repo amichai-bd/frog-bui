@@ -8,6 +8,7 @@
   "sources": [
     "src/sw/crt0.S",
     "src/sw/runtime/runtime.c",
+    "src/sw/runtime/uart.c",
     "src/sw/runtime/vga_text.c",
     "src/sw/runtime/fpga_demo.c",
     "src/sw/assets/frog_vga_text_seed.c",

@@ -57,6 +57,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_vga_subsys
 # UART/debug and PS/2 RTL
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/uart_ctrl/uart_ctrl_rx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/uart_ctrl/uart_ctrl_tx.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/uart_ctrl/uart_terminal.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/uart_ctrl/uart_ctrl_packet_rx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/uart_ctrl/uart_ctrl_packet_tx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/uart_ctrl/uart_ctrl.sv

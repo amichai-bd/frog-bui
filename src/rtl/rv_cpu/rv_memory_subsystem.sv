@@ -12,6 +12,9 @@
 `include "../common/macros.svh"
 
 module rv_memory_subsystem
+#(
+    parameter int UART_CLKS_PER_BIT = 434
+)
 (
     input  logic                 clk,
     input  logic                 clk_25MHz,
@@ -25,6 +28,8 @@ module rv_memory_subsystem
     input  logic                 core2dmem_ready_Q103H,
     input  rv_pkg::t_debug_mem_req       debug_mem_req,
     input  rv_pkg::t_fpga_inputs         fpga_inputs,
+    input  logic                         uart_terminal_active,
+    input  logic                         uart_terminal_rx,
 
     output logic [rv_pkg::RV_INSN_W-1:0] imem_instruction_Q101H,
     output logic [rv_pkg::RV_XLEN-1:0]   dmem_rd_data_Q104H,
@@ -32,7 +37,8 @@ module rv_memory_subsystem
     output rv_pkg::t_fpga_outputs        fpga_outputs,
     output rv_pkg::t_mmio_regs           mmio_regs,
     output rv_pkg::t_vga_outputs         vga_outputs,
-    output rv_pkg::t_vga_status          vga_status
+    output rv_pkg::t_vga_status          vga_status,
+    output logic                         uart_terminal_tx
 );
 
     //----------------------------------------------------------
@@ -60,6 +66,8 @@ module rv_memory_subsystem
     logic [rv_pkg::RV_XLEN-1:0] vga_font_rd_word_Q104H;
     rv_pkg::t_mmio_ps2_status   ps2_status;
     rv_pkg::t_mmio_ps2_pulses   ps2_pulses;
+    rv_pkg::t_uart_terminal_status uart_status;
+    rv_pkg::t_uart_terminal_req    uart_req;
     logic               ps2_pop;
     rv_pkg::t_ps2_fifo_entry    ps2_debug_rx_entry;
     logic               ps2_debug_rx_valid;
@@ -147,11 +155,25 @@ module rv_memory_subsystem
         .fpga_inputs    (fpga_inputs),
         .vga_status     (vga_status),
         .ps2_status     (ps2_status),
+        .uart_status    (uart_status),
         .rd_word_Q104H  (mmio_rd_word_Q104H),
         .fpga_outputs   (fpga_outputs),
         .mmio_regs      (mmio_regs),
         .ps2_pulses     (ps2_pulses),
-        .ps2_pop        (ps2_pop)
+        .ps2_pop        (ps2_pop),
+        .uart_req       (uart_req)
+    );
+
+    uart_terminal #(
+        .CLKS_PER_BIT (UART_CLKS_PER_BIT)
+    ) u_uart_terminal (
+        .clk      (clk),
+        .rst      (rst),
+        .active   (uart_terminal_active),
+        .uart_rx  (uart_terminal_rx),
+        .request  (uart_req),
+        .status   (uart_status),
+        .uart_tx  (uart_terminal_tx)
     );
 
     ps2_keyboard u_ps2_keyboard (
@@ -213,6 +235,7 @@ module rv_memory_subsystem
     `FROG_ASSERT_KNOWN(mem_req_valid_known, clk, rst, mem_req_valid_Q103H)
     `FROG_ASSERT_KNOWN(mem_debug_status_known, clk, rst, debug_mem_resp.status)
     `FROG_ASSERT_KNOWN(mem_ps2_status_known, clk, rst, ps2_status)
+    `FROG_ASSERT_KNOWN(mem_uart_status_known, clk, rst, uart_status)
 
     // The halt protocol must keep the two requesters from colliding, because a
     // debug access wins and the core access would be dropped silently.

@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -66,6 +67,29 @@ class TimeoutTransport(FakeTransport):
     def exchange(self, packet: bytes, response_count: int) -> list[bytes]:
         self.captured.append(packet)
         raise uart_ctrl.TransportTimeoutError("forced response timeout")
+
+
+class FakeTerminal:
+    def __init__(self, target_output: bytes) -> None:
+        self.target_output = target_output
+        self.host_output = bytearray()
+
+    def __enter__(self) -> "FakeTerminal":
+        return self
+
+    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        return None
+
+    def read(self, size: int) -> bytes:
+        if self.target_output:
+            chunk = self.target_output[:size]
+            self.target_output = self.target_output[size:]
+            return chunk
+        time.sleep(0.001)
+        return b""
+
+    def write(self, data: bytes) -> None:
+        self.host_output.extend(data)
 
 
 class MismatchedAddressTransport(FakeTransport):
@@ -298,6 +322,7 @@ class CLITests(unittest.TestCase):
             "reset-pc",
             "resume",
             "load-image",
+            "terminal",
         ):
             self.assertIn(command, help_text)
         self.assertIn("does not run Quartus", normalized_help)
@@ -330,6 +355,40 @@ class CLITests(unittest.TestCase):
         self.assertIsNone(result["port"])
         self.assertEqual(result["requests"][0]["address"], 0x10000000)
         self.assertEqual(len(result["requests"][0]["packet_hex"]), 32)
+
+    def test_terminal_dry_run_generates_no_debug_packets(self) -> None:
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--json", "--dry-run", "terminal"],
+                transport_factory=lambda *_: self.fail("dry-run opened debug transport"),
+                terminal_factory=lambda *_: self.fail("dry-run opened terminal transport"),
+            )
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 0)
+        self.assertEqual(result["requests"], [])
+        self.assertIn("no debug packets", result["diagnostics"][0])
+
+    def test_live_terminal_copies_raw_bytes_without_debug_transport(self) -> None:
+        terminal = FakeTerminal(b"What is 2 + 2?\r\n")
+        stdin = mock.Mock(buffer=io.BytesIO(b"5\r4\r"))
+        stdout_buffer = io.BytesIO()
+        stdout = mock.Mock(buffer=stdout_buffer)
+        args = uart_ctrl.build_parser().parse_args(
+            ["--port", "loopback", "--timeout", "0.01", "terminal"]
+        )
+
+        with mock.patch.object(uart_ctrl.sys, "stdin", stdin), mock.patch.object(
+            uart_ctrl.sys, "stdout", stdout
+        ):
+            sent, received = uart_ctrl.run_terminal_session(
+                args,
+                lambda port, baud, timeout: terminal,
+            )
+
+        self.assertEqual(terminal.host_output, b"5\r4\r")
+        self.assertEqual(stdout_buffer.getvalue(), b"What is 2 + 2?\r\n")
+        self.assertEqual((sent, received), (4, 16))
 
     def test_live_ping_uses_fake_transport_and_decodes_json(self) -> None:
         captured: list[bytes] = []

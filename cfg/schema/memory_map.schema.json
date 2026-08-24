@@ -107,6 +107,73 @@
         "debug_data": {"$ref": "#/$defs/unsigned"}
       }
     },
+    "uartAccess": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "control", "rx_data", "tx_data", "debug_addr", "debug_data"],
+      "properties": {
+        "status": {"enum": ["ro", "wo_w1p", "ro_pop_on_read", "wo_push", "reserved"]},
+        "control": {"enum": ["ro", "wo_w1p", "ro_pop_on_read", "wo_push", "reserved"]},
+        "rx_data": {"enum": ["ro", "wo_w1p", "ro_pop_on_read", "wo_push", "reserved"]},
+        "tx_data": {"enum": ["ro", "wo_w1p", "ro_pop_on_read", "wo_push", "reserved"]},
+        "debug_addr": {"enum": ["ro", "wo_w1p", "ro_pop_on_read", "wo_push", "reserved"]},
+        "debug_data": {"enum": ["ro", "wo_w1p", "ro_pop_on_read", "wo_push", "reserved"]}
+      }
+    },
+    "uartReadMasks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "rx_data"],
+      "properties": {
+        "status": {"$ref": "#/$defs/unsigned"},
+        "rx_data": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "uartWriteMasks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["control", "tx_data"],
+      "properties": {
+        "control": {"$ref": "#/$defs/unsigned"},
+        "tx_data": {"$ref": "#/$defs/unsigned"}
+      }
+    },
+    "uartTerminal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fifo_depth", "data_fields", "status_fields", "control_fields"],
+      "properties": {
+        "fifo_depth": {"$ref": "#/$defs/positive"},
+        "data_fields": {
+          "type": "object", "additionalProperties": false,
+          "required": ["data"],
+          "properties": {"data": {"$ref": "#/$defs/field"}}
+        },
+        "status_fields": {
+          "type": "object", "additionalProperties": false,
+          "required": ["rx_ready", "tx_ready", "rx_full", "tx_busy", "rx_count", "rx_overflow_seen", "rx_frame_error_seen", "tx_overflow_seen", "active"],
+          "properties": {
+            "rx_ready": {"$ref": "#/$defs/field"},
+            "tx_ready": {"$ref": "#/$defs/field"},
+            "rx_full": {"$ref": "#/$defs/field"},
+            "tx_busy": {"$ref": "#/$defs/field"},
+            "rx_count": {"$ref": "#/$defs/field"},
+            "rx_overflow_seen": {"$ref": "#/$defs/field"},
+            "rx_frame_error_seen": {"$ref": "#/$defs/field"},
+            "tx_overflow_seen": {"$ref": "#/$defs/field"},
+            "active": {"$ref": "#/$defs/field"}
+          }
+        },
+        "control_fields": {
+          "type": "object", "additionalProperties": false,
+          "required": ["clear_rx", "clear_errors"],
+          "properties": {
+            "clear_rx": {"$ref": "#/$defs/field"},
+            "clear_errors": {"$ref": "#/$defs/field"}
+          }
+        }
+      }
+    },
     "boardOffsets": {
       "type": "object",
       "additionalProperties": false,
@@ -238,12 +305,16 @@
     "uartBlock": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["base_region", "access_width", "behavior", "offsets"],
+      "required": ["base_region", "access_width", "behavior", "offsets", "access", "read_masks", "write_masks", "terminal"],
       "properties": {
         "base_region": {"type": "string"},
         "access_width": {"enum": [8, 16, 32]},
         "behavior": {"type": "string", "minLength": 1},
-        "offsets": {"$ref": "#/$defs/uartOffsets"}
+        "offsets": {"$ref": "#/$defs/uartOffsets"},
+        "access": {"$ref": "#/$defs/uartAccess"},
+        "read_masks": {"$ref": "#/$defs/uartReadMasks"},
+        "write_masks": {"$ref": "#/$defs/uartWriteMasks"},
+        "terminal": {"$ref": "#/$defs/uartTerminal"}
       }
     },
     "boardBlock": {

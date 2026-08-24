@@ -19,6 +19,14 @@ to IRGB nibbles, and status returns only the three documented raster bits.
 Callers must not use the generic writer to infer that read-only or deferred
 registers accept writes.
 
+`frog/uart.h` exposes the implemented application terminal at offsets
+`STATUS`, `CONTROL`, `RX_DATA`, and `TX_DATA`. Status reports active/ready/busy,
+RX count/full, and sticky RX overflow/frame/TX-reject flags. An accepted ready
+RX-data read pops one byte; an empty read returns zero. A byte-lane-zero TX-data
+write is accepted only while ready. Control bits are write-one pulses that clear
+RX or sticky errors. The reserved debug address/data words read zero; packet
+debug uses a separate bridge.
+
 `frog/ps2.h` exposes the implemented PS2 FIFO contract. `PS2_DATA[7:0]` is the
 oldest scan code, bit 8 is its parity flag, and bit 9 is its frame/stop flag; an
 accepted valid read pops that entry. `PS2_STATUS` exposes valid, empty, full,
@@ -36,7 +44,7 @@ The authoritative access, reset, field, and deferred-behavior table is
 
 `src/sw/runtime/c_smoke.c` calls `frog_mmio_api_smoke` and
 `frog_platform_api_smoke`, so the freestanding RV32I image contains
-representative LED, HEX, switch, key, VGA color/status, display-memory,
+representative LED, HEX, switch, key, UART status/control, VGA color/status, display-memory,
 keyboard, and console calls rather than merely linking unused functions. Build it with
 `python tools/build/frog_builder.py -software_image -selector c-smoke`.
 RTL behavior is checked by
@@ -44,6 +52,8 @@ RTL behavior is checked by
 `python tools/build/frog_builder.py -vga_smoke` on a ModelSim/Questa host.
 Connected PS2 register behavior is checked by
 `python tools/build/frog_builder.py -ps2_smoke`.
+Connected UART register and serial behavior is checked by
+`python tools/build/frog_builder.py -uart_debug_smoke`.
 
 
 ## Canonical Register Metadata

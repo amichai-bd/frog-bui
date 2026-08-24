@@ -27,7 +27,7 @@ initialized regions produced by the builder software-image flow.
 
 - Provide repeatable command-line access to every Issue #22 opcode: `ping`,
   `read`, `write`, `burst-read`, `burst-write`, `halt`, `reset-pc`, `resume`,
-  and `load-image`.
+  and `load-image`, plus raw CPU application access through `terminal`.
 - Make the exact outgoing packet, sequence, address, data, byte enable, burst
   length, and CRC visible in dry-run and JSON.
 - Stop immediately and actionably on timeout, malformed response, CRC failure,
@@ -72,6 +72,18 @@ acknowledgement before the next packet is sent.
 Explicit MIF inputs are also supported with `--imem`, `--dmem`, and the
 checked-in `cfg/memory_map.yaml` region bases.
 
+### Use the CPU application terminal
+
+With the serial line idle, set DE10-Lite SW9=1 and run:
+
+```text
+frog-uart-ctrl --port COM4 terminal
+```
+
+The command copies raw bytes in both directions. It does not encode a packet,
+halt the CPU, or write target memory. Set SW9=0 again while idle before using
+debug commands or `load-image`.
+
 ## Safety And Recovery
 
 - Live commands require an explicit `--port`.
@@ -85,7 +97,6 @@ checked-in `cfg/memory_map.yaml` region bases.
 
 - GUI implementation; the GUI remains a later convenience layer over the same
   backend concepts.
-- FPGA/SoC top-level UART wiring or physical-board acceptance.
 - Quartus MIF reload, synthesis, programming, or full compile. Those remain
   builder-owned FPGA actions; UART `load-image` is a sequence of debug writes.
 - Requiring serial hardware or licensed tools in normal hosted CI.

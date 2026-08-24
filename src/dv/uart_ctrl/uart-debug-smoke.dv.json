@@ -20,7 +20,11 @@
     "halt-resume",
     "reset-pc",
     "load-image-beat",
-    "debug-memory-read-write"
+    "debug-memory-read-write",
+    "terminal-rx-fifo-order-and-pop",
+    "terminal-tx-serialization-and-busy-reject",
+    "terminal-frame-and-overflow-sticky-status",
+    "terminal-mode-isolation"
   ],
   "components": ["uart_ctrl_monitor", "uart_ctrl_checker"],
   "dry_run": {

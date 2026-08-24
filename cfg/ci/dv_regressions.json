@@ -9,7 +9,7 @@
       "tests": [
         {
           "label": "uart-debug-smoke",
-          "_comment": "Runs packet decode, burst, error, monitor, and checker coverage through the builder-owned ModelSim/Questa action.",
+          "_comment": "Runs debug packet decode/bridge coverage plus application-terminal RX, TX, FIFO, error, and isolation coverage through the builder-owned ModelSim/Questa action.",
           "selector": "uart-debug-smoke",
           "builder_action": "-uart_debug_smoke",
           "args": [],
@@ -19,7 +19,7 @@
             "UART debug TB summary:",
             "RESULT: PASS"
           ],
-          "failure_triage": "Inspect the UART testbench monitor/checker summary and CPU debug-bridge diagnostics in the per-test log."
+          "failure_triage": "Inspect the UART debug monitor/checker, CPU debug bridge, terminal FIFO/status, serialized TX, and mode-isolation diagnostics in the per-test log."
         },
         {
           "label": "mmio-register-smoke",
