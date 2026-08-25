@@ -15,6 +15,8 @@ module tb_ps2_keyboard_smoke;
     t_mmio_ps2_pulses ps2_pulses;
     logic ps2_pop;
     t_mmio_ps2_status ps2_status;
+    t_uart_terminal_status uart_status = '0;
+    t_uart_terminal_req uart_req;
     t_ps2_fifo_entry debug_rx_entry;
     logic debug_rx_valid;
     logic [3:0] debug_rx_bit_count;
@@ -32,11 +34,13 @@ module tb_ps2_keyboard_smoke;
         .fpga_inputs    (fpga_inputs),
         .vga_status     (vga_status),
         .ps2_status     (ps2_status),
+        .uart_status    (uart_status),
         .rd_word_Q104H  (rd_word_Q104H),
         .fpga_outputs   (fpga_outputs),
         .mmio_regs      (mmio_regs),
         .ps2_pulses     (ps2_pulses),
-        .ps2_pop        (ps2_pop)
+        .ps2_pop        (ps2_pop),
+        .uart_req       (uart_req)
     );
 
     ps2_keyboard u_ps2_keyboard (

@@ -14,12 +14,27 @@ nonblocking source callback rather than undocumented hardware readiness.
 | `frog/vga_font.h` | 256-glyph x 16-row font layout and bounded row/glyph operations. |
 | `frog/font_cp437.h` | Declaration of the complete packed CP437 source asset in `.vga_font`. |
 | `frog/ps2.h` | Raw PS2 data/status/control words, typed FIFO entries, distinct control read/write masks, enable/clear controls, FIFO count, and nonblocking pop. |
+| `frog/uart.h` | CPU application-terminal status/readiness, blocking byte RX/TX, strings/lines, and FIFO/error clear controls. |
 | `frog/keyboard.h` | Caller-owned PS/2 Set-2 prefix/modifier state and typed key events. |
 | `frog/console_input.h` | Caller-owned keyboard state, callback-driven nonblocking character polling, and the state-aware PS2 callback adapter. |
 
 Public declarations stay in `src/sw/include/frog/`. Nontrivial implementations
 stay in `src/sw/runtime/`; they do not allocate memory, call host services, keep
 hidden global state, or depend on a hosted C library.
+
+## Application UART
+
+`frog_uart_rx_ready` and `frog_uart_tx_ready` are polling predicates.
+`frog_uart_getc` and `frog_uart_putc` block until their respective predicate is
+true; `frog_uart_puts` sends bytes through the same handshake. `frog_uart_getline`
+reads through CR/LF, stores at most `capacity-1` bytes, and always NUL-terminates
+a non-null, nonzero-capacity buffer. The API is allocation-free and does not
+provide formatted I/O; `printf`/`scanf` remain outside Issue #184.
+
+`frog_uart_active` reflects the synchronized board mode. On DE10-Lite SW9 must
+be one for application I/O. RX data reads pop exactly one buffered byte; clear
+helpers emit write-one pulses. Software can inspect sticky overflow/frame/TX
+reject fields through `frog_uart_status`.
 
 ## Display Behavior
 
@@ -81,7 +96,7 @@ diagnostics separately.
 
 ## Software-Image Self-Check
 
-The `c-smoke` selector explicitly compiles `vga_text.c`, `vga_font.c`,
+The `c-smoke` selector explicitly compiles `uart.c`, `vga_text.c`, `vga_font.c`,
 `keyboard.c`, `console_input.c`, and `platform_api_smoke.c`. The target program:
 
 - writes and reads representative text/font bytes and rejects invalid bounds;

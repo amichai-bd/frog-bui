@@ -42,7 +42,7 @@ an explanatory snapshot; the YAML and its generated consumers remain enforceable
 | IMEM | `0x0000_0000` | `0x0001_0000` | Instruction fetch and debug/image load. Fetch read is combinational. |
 | DMEM | `0x1000_0000` | `0x0001_0000` | CPU load/store data memory and debug load. |
 | MMIO aperture | `0x2000_0000` | `0x0001_0000` | Platform control/status registers (`rv_mmio`). |
-| UART debug window | `0x2000_0000` | `0x0000_0100` | Sub-window of MMIO; stubbed until UART/debug issues #22-#23. |
+| UART terminal/debug window | `0x2000_0000` | `0x0000_0100` | CPU application-terminal registers at offsets `0x00`-`0x0c`; packet debug remains a separate board transport mode. |
 | VGA text | `0x2000_1000` | `0x0000_1000` | 80x30 byte-per-cell character storage; CPU/debug writable and VGA readable. |
 | VGA font | `0x2000_2000` | `0x0000_1000` | 256 glyphs x 16 rows x one byte; CPU/debug writable and VGA readable. |
 
@@ -81,7 +81,8 @@ The physical realization boundary is `frog_cpu_de10_lite_top`. Checked-in RTL,
 QPF/QSF/SDC, and `build.yaml` inputs live under
 `src/fpga/rv_cpu/de10_lite/`; board IO, pins, clock/reset behavior, and safety
 are specified under `wiki/src/fpga/de10_lite/`. The board top reuses the same
-CPU, memory map, MMIO records, UART/debug protocol, PS/2 receiver, and VGA
+CPU, memory map, MMIO records, mode-isolated UART terminal/debug endpoints,
+PS/2 receiver, and VGA
 records proven in simulation. It does not define an FPGA-only architecture.
 
 The CPU/platform runs from 50 MHz and VGA scanout runs from 25 MHz. Reset

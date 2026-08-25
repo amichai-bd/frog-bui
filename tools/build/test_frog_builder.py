@@ -1122,9 +1122,7 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("frog_keyboard_init", console_source)
 
     def test_ps2_control_masks_align_across_config_rtl_and_software(self):
-        yaml_text = (frog_builder.REPO_ROOT / "cfg" / "memory_map.yaml").read_text(
-            encoding="utf-8"
-        )
+        model = frog_builder.memory_map.load_repo_model(frog_builder.REPO_ROOT)
         rtl_text = (
             frog_builder.REPO_ROOT / "src" / "rtl" / "rv_cpu" / "rv_pkg.sv"
         ).read_text(encoding="utf-8")
@@ -1133,16 +1131,8 @@ class RegressionRunnerTests(unittest.TestCase):
             / "src" / "sw" / "include" / "frog" / "memory_map.h"
         ).read_text(encoding="utf-8")
 
-        yaml_read = re.search(
-            r"read_masks:\s+.*?ps2_control:\s*(0x[0-9a-fA-F]+)",
-            yaml_text,
-            re.DOTALL,
-        )
-        yaml_write = re.search(
-            r"write_masks:\s+.*?ps2_control:\s*(0x[0-9a-fA-F]+)",
-            yaml_text,
-            re.DOTALL,
-        )
+        yaml_read = model.registers["board"]["read_masks"]["ps2_control"]
+        yaml_write = model.registers["board"]["write_masks"]["ps2_control"]
         rtl_read = re.search(
             r"MMIO_PS2_CONTROL_RD_MASK\s*=\s*32'h([0-9a-fA-F_]+)", rtl_text
         )
@@ -1156,15 +1146,15 @@ class RegressionRunnerTests(unittest.TestCase):
             r"FROG_MMIO_PS2_CONTROL_WR_MASK\s+(0x[0-9a-fA-F]+)u", sw_text
         )
 
-        for match in (yaml_read, yaml_write, rtl_read, rtl_write, sw_read, sw_write):
+        for match in (rtl_read, rtl_write, sw_read, sw_write):
             self.assertIsNotNone(match)
         self.assertEqual(
-            {int(yaml_read.group(1), 16), int(rtl_read.group(1).replace("_", ""), 16),
+            {yaml_read, int(rtl_read.group(1).replace("_", ""), 16),
              int(sw_read.group(1), 16)},
             {0x1},
         )
         self.assertEqual(
-            {int(yaml_write.group(1), 16), int(rtl_write.group(1).replace("_", ""), 16),
+            {yaml_write, int(rtl_write.group(1).replace("_", ""), 16),
              int(sw_write.group(1), 16)},
             {0x7},
         )
@@ -1226,7 +1216,7 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("frog_platform_api_smoke();", source)
         self.assertIn("src/sw/runtime/mmio_api_smoke.c", manifest["sources"])
         for runtime_source in (
-            "vga_text.c", "vga_font.c", "keyboard.c", "console_input.c",
+            "uart.c", "vga_text.c", "vga_font.c", "keyboard.c", "console_input.c",
             "platform_api_smoke.c",
         ):
             self.assertIn(f"src/sw/runtime/{runtime_source}", manifest["sources"])
@@ -1237,6 +1227,7 @@ class RegressionRunnerTests(unittest.TestCase):
             "frog_keyboard_feed_set2", "FROG_KEY_ARROW_UP",
             "frog_console_input_poll", "source.index != 5u",
             "frog_ps2_status_read_raw",
+            "frog_uart_status",
         ):
             self.assertIn(check, platform_source)
 
@@ -1292,10 +1283,17 @@ class RegressionRunnerTests(unittest.TestCase):
                 "signature": "0x46504741",
                 "markers": (
                     "FROG_FPGA_DEMO_WAITING",
+                    "FROG_FPGA_DEMO_WELCOME",
                     "WHAT IS 2 + 2?",
+                    "WHAT IS 7 * 8?",
                     "frog_vga_text_color_write(0x00u, 0x0fu)",
-                    "frog_fpga_demo_answer_ready",
-                    "FROG_FPGA_DEMO_DONE",
+                    "frog_uart_rx_ready",
+                    "frog_uart_getc",
+                    "frog_fpga_demo_read_line",
+                    "Wrong, try again.",
+                    "Correct! LED party!",
+                    "frog_fpga_demo_led_party",
+                    "FROG_FPGA_DEMO_EXITED",
                     "for (;;)",
                 ),
                 "simulation_first": False,

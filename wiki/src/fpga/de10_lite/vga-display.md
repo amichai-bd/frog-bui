@@ -44,21 +44,25 @@ not mix memory artifacts from separate builds. Issue #33 implements binding and
 same-selector reload behind `-mif_reload`; programming and physical display
 evidence remain separate.
 
-## Issue #26 Demo Image Handoff
+## Interactive Demo Image
 
-`fpga-demo` is the board-visible software selector reserved for the later
-DE10-Lite flow. After initialization it displays `WHAT IS 2 + 2?` in black on
-white, sets LEDR to waiting value `1`, and polls the readable LEDR mirror. A
-UART/debug operator halts the CPU, writes up to four answer bytes at VGA row 10,
-column 40 (`0x20001348`), writes LEDR answer-ready value `2`, and resumes. The
-CPU acknowledges on VGA and sets LEDR to done value `0x155`. Its
-`frog_demo_signature` value `0x46504741` means the wait state initialized; it
-is not answer-completion or physical-board pass evidence.
+`fpga-demo` displays a FROG Math Game welcome/menu in black on white, then uses
+the CPU-visible application UART selected by `SW9=1`. The CPU receives complete
+answer lines from the UART RX FIFO, mirrors them on VGA, retries wrong answers,
+and advances through six questions after correct answers. `q` returns to the
+start menu. Correct answers run an LEDR0-to-LEDR9 chase; otherwise LEDR0 is the
+waiting marker and LEDR8 is the toggling CPU-running heartbeat. Its VGA mode
+line is live: synchronized debug mode displays `SW9=0: UART DEBUG`, and
+terminal mode displays `SW9=1: UART TERMINAL`. No debug halt, host
+memory write, or answer flag participates in this path. Its
+`frog_demo_signature` value `0x46504741` means initialization completed; the
+real UART transcript and board heartbeat are the physical acceptance evidence.
 
 The standard builder also produces `mmio-basic`, `vga-pixel-smoke`, and
 `console-demo`. All selectors publish IMEM, DMEM, VGA text, and VGA font MIFs
-from one generated manifest. UART/debug is only the host load/control path;
-none of these programs implements a CPU UART terminal. Issue #27 implements
+from one generated manifest. UART/debug remains the host load/control path in
+`SW9=0`; `fpga-demo` uses the mode-isolated application terminal in `SW9=1`.
+Issue #27 implements
 connected keyboard transport; `console-demo` keeps its deterministic
 callback-fed scancodes so its software-image contract remains host-testable.
 

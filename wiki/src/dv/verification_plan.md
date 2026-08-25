@@ -141,9 +141,17 @@ recovery, and reset during a partial packet. Debug-control cases cover
 halt-required rejection, confirmed halt, single-cycle memory read/write and
 IMEM load requests, burst request, reset-PC qualification, and resume.
 
-Full memory readback and byte-enable scoreboarding, failed-beat burst
-termination, serial response decoding, framing-error injection, and connected
-UART-driven CPU image execution remain gaps.
+The same executable smoke separately drives `uart_terminal` as an unpacketized
+8-N-1 endpoint. It checks two-byte FIFO order and pop, decoded serial TX, a
+rejected busy TX write, bad-stop status, 16-byte-full/newest-drop overflow,
+control clears, and inactive endpoint reset/idle isolation. `-mmio_smoke`
+checks UART status packing and that RX pop/TX push/control pulses occur only on
+accepted lane-zero MMIO accesses.
+
+Full debug-memory readback and byte-enable scoreboarding and failed-beat burst
+termination remain gaps. Connected CPU application-terminal execution requires
+the Issue #184 DE10-Lite acceptance sequence; simulator component results alone
+do not satisfy it.
 
 ### PS/2 Input And FIFO
 

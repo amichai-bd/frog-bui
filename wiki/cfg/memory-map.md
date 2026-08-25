@@ -16,8 +16,8 @@ The contract owns:
 - address/data widths and endianness;
 - region names, ordering, bases, sizes, containment, access, image roles, and
   linker identities;
-- UART/debug and board MMIO offsets, access classes, masks, reset values, and
-  PS/2 fields;
+- UART terminal/debug and board MMIO offsets, access classes, masks, reset
+  values, FIFO/status metadata, and PS/2 fields;
 - VGA text/font geometry, timing, status fields, and pixel clock; and
 - the declared generated-consumer paths.
 
@@ -57,7 +57,8 @@ The check is read-only and nonzero on parse/schema failure, duplicate names or
 orders, unsafe symbols, region overlap, bad power-of-two size/alignment,
 address overflow, parent cycles/containment failures, MMIO offset
 alignment/containment/collision, mask width or reset-mask failures, overlapping
-fields, field/mask disagreement, VGA capacity/timing disagreement, missing
+fields, field/mask disagreement, invalid UART FIFO/status/control contracts,
+VGA capacity/timing disagreement, missing
 schema metadata, or generated drift. Diagnostics name the YAML key, consumer
 path/line where relevant, observed/expected content, and regeneration command.
 

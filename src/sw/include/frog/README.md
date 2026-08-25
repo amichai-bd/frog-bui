@@ -13,11 +13,12 @@ Ownership: public software headers for the freestanding platform.
   helpers; `font_cp437.h` exposes the packed source asset.
 - `ps2.h` provides raw and typed PS2 FIFO/MMIO access, distinct control
   read/write masks, enable/clear controls, and per-entry error flags.
+- `uart.h` provides the polling CPU application-terminal API for byte RX/TX,
+  strings/lines, readiness, and FIFO/error controls.
 - `keyboard.h` translates a deterministic US-ASCII subset of PS/2 Set-2 input.
 - `console_input.h` turns caller-provided nonblocking scancodes into characters
   and owns the state-aware PS2 callback adapter. Its context is the caller's
   console state so malformed entries can reset Set-2 translation safely.
 
-CPU/SoC execution of connected PS2 transport and richer console/display APIs
-arrive in later workshop issues. See
+Formatted stream I/O remains separate from this low-level UART API. See
 `wiki/src/sw/BKM-sw.md` and `wiki/project/system-architecture.md`.

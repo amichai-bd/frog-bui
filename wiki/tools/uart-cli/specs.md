@@ -5,6 +5,9 @@
 `--dry-run` validates and prints exact packets, while live commands lazily use
 `pyserial` and require an explicit port.
 
+The `terminal` command is the one intentional non-packet mode. It copies raw
+stdin/stdout bytes while DE10-Lite SW9=1 and generates no debug request.
+
 For the beginner workflow and its relationship to Quartus/JTAG, see the
 [FPGA Command Guide](../../src/fpga/README.md). UART `load-image` changes the
 running CPU-visible memories; it creates no SOF and does not reconfigure FPGA
@@ -56,11 +59,17 @@ must be word aligned.
 | `reset-pc` | none | Sends opcode `0x11`; target may return `halt-required`. |
 | `resume` | none | Sends opcode `0x12`. |
 | `load-image` | image inputs below | Sends halt, opcode `0x13` writes, reset-PC, then resume; every packet is acknowledged. |
+| `terminal` | none | With SW9=1, bridges raw stdin/stdout bytes to CPU application UART; sends no packet, halt, or memory operation. |
 
 Legal byte enables are one byte lane (`0x1`, `0x2`, `0x4`, `0x8`), an aligned
 halfword (`0x3`, `0xc`), or all lanes (`0xf`, the default).
 
 ## Packet Codec
+
+`terminal` bypasses this codec. Live terminal output is a byte stream and
+therefore cannot be combined with `--json`; its dry-run JSON envelope has an
+empty `requests` list and documents the mode requirement. Change SW9 only while
+the serial line is idle, and return it to zero before packet commands.
 
 Requests and responses are exactly 16 bytes, little-endian. CRC covers bytes
 0-13, starts at `0xffff`, uses polynomial `0x1021`, is not reflected, has no
@@ -218,6 +227,7 @@ remediation. JSON is intended for agents; text is intended for interactive use.
 python tools/uart_ctrl/uart_ctrl.py --help
 python tools/uart_ctrl/uart_ctrl.py --json --dry-run ping
 python tools/uart_ctrl/uart_ctrl.py --json --dry-run read 0x10000000
+python tools/uart_ctrl/uart_ctrl.py --json --dry-run terminal
 python -m unittest tools.uart_ctrl.test_uart_ctrl -v
 python -m py_compile tools/uart_ctrl/protocol.py tools/uart_ctrl/uart_ctrl.py tools/uart_ctrl/test_uart_ctrl.py
 python tools/build/frog_builder.py -bootstrap -tag local
@@ -225,8 +235,8 @@ python tools/build/frog_builder.py -bootstrap -tag local
 
 Hosted CI runs the unit tests, ping/read dry-runs, and a `load-image` dry-run
 against the real `c-smoke` generated manifest/MIF outputs produced earlier in
-the job. A physical UART device is not a required PR gate; board-visible
-validation remains a later integration handoff.
+the job. Hosted tool changes do not generally require a physical UART; Issue
+#184 additionally requires its documented connected-board terminal exchange.
 
 
 ## Canonical Memory-Map Validation

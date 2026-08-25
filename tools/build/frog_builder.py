@@ -1135,6 +1135,8 @@ RTL_STATIC_REQUIREMENTS = {
         "t_vga_status",
         "MMIO_VGA_STATUS_OFFSET",
         "MMIO_PS2_DATA_OFFSET",
+        "MMIO_STATUS_OFFSET",
+        "t_uart_terminal_req",
         "t_mmio_ps2_pulses",
         "ps2_pop",
         "MMIO_REGS_RESET_VALUE",
@@ -1181,6 +1183,7 @@ RTL_STATIC_REQUIREMENTS = {
         "rv_mmio",
         "rv_vga_subsystem",
         "ps2_keyboard",
+        "uart_terminal",
         "t_debug_mem_req",
         "t_debug_mem_resp",
         "DEBUG_MEM_STATUS_DONE",
@@ -1250,6 +1253,14 @@ RTL_STATIC_REQUIREMENTS = {
         "UART_CTRL_TX_START",
         "tx_ready",
         "DFF_RST_VAL",
+    ],
+    "src/rtl/uart_ctrl/uart_terminal.sv": [
+        "module uart_terminal",
+        "UART_TERMINAL_FIFO_DEPTH",
+        "t_uart_terminal_status",
+        "rx_overflow_seen",
+        "u_uart_ctrl_rx_terminal",
+        "u_uart_ctrl_tx_terminal",
     ],
     "src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv": [
         "module uart_ctrl_packet_rx",
@@ -1946,6 +1957,7 @@ def _run_optional_rtl_simulator_compile() -> dict:
     uart_sources = [
         "uart_ctrl_rx.sv",
         "uart_ctrl_tx.sv",
+        "uart_terminal.sv",
         "uart_ctrl_packet_rx.sv",
         "uart_ctrl_packet_tx.sv",
         "uart_ctrl.sv",
@@ -2942,13 +2954,17 @@ def run_software_image_sim(
         "rv_vga_font_mem_wrap.sv", "rv_vga_sync_gen.sv",
         "rv_graphics_engine.sv", "rv_vga_subsystem.sv",
     ]
+    uart_root = REPO_ROOT / "src" / "rtl" / "uart_ctrl"
     sources = (
-        [str(rtl_cpu / name) for name in cpu_sources]
+        [str(rtl_cpu / "rv_pkg.sv"), str(uart_root / "uart_ctrl_pkg.sv")]
+        + [str(rtl_cpu / name) for name in cpu_sources if name != "rv_pkg.sv"]
         + [
             str(REPO_ROOT / "src" / "rtl" / "ps2_keyboard" / name)
             for name in ("ps2_keyboard_rx.sv", "ps2_keyboard.sv")
         ]
         + [str(vga_root / name) for name in vga_sources]
+        + [str(uart_root / name) for name in
+           ("uart_ctrl_rx.sv", "uart_ctrl_tx.sv", "uart_terminal.sv")]
         + [
             str(REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb" / "rv_cpu_tb_if.sv"),
             str(REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb" / "rv_cpu_tb_pkg.sv"),
@@ -3330,13 +3346,17 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
         "rv_vga_sync_gen.sv", "rv_graphics_engine.sv", "rv_vga_subsystem.sv",
     ]
     vga_root = rtl_cpu / "rv_vga_subsystem"
+    uart_root = REPO_ROOT / "src" / "rtl" / "uart_ctrl"
     vlog_files = (
-        [str(rtl_cpu / name) for name in cpu_sources]
+        [str(rtl_cpu / "rv_pkg.sv"), str(uart_root / "uart_ctrl_pkg.sv")]
+        + [str(rtl_cpu / name) for name in cpu_sources if name != "rv_pkg.sv"]
         + [
             str(REPO_ROOT / "src" / "rtl" / "ps2_keyboard" / name)
             for name in ("ps2_keyboard_rx.sv", "ps2_keyboard.sv")
         ]
         + [str(vga_root / name) for name in vga_sources]
+        + [str(uart_root / name) for name in
+           ("uart_ctrl_rx.sv", "uart_ctrl_tx.sv", "uart_terminal.sv")]
         + [
         str(tb_if_path),
         str(tb_pkg_path),
@@ -4074,14 +4094,17 @@ def run_vga_smoke(dry_run: bool = False) -> dict:
         "rv_mmio.sv",
         "rv_ls.sv",
     ]
+    uart_root = REPO_ROOT / "src" / "rtl" / "uart_ctrl"
     vlog_files = (
-        [str(rtl_cpu / "rv_pkg.sv")]
+        [str(rtl_cpu / "rv_pkg.sv"), str(uart_root / "uart_ctrl_pkg.sv")]
         + [str(rtl_cpu / name) for name in cpu_sources]
         + [
             str(REPO_ROOT / "src" / "rtl" / "ps2_keyboard" / name)
             for name in ("ps2_keyboard_rx.sv", "ps2_keyboard.sv")
         ]
         + [str(vga_root / name) for name in vga_sources]
+        + [str(uart_root / name) for name in
+           ("uart_ctrl_rx.sv", "uart_ctrl_tx.sv", "uart_terminal.sv")]
         + [str(rtl_cpu / "rv_memory_subsystem.sv"), str(tb_path)]
     )
     commands = [
@@ -4152,6 +4175,7 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
         "pkg": uart_root / "uart_ctrl_pkg.sv",
         "rx": uart_root / "uart_ctrl_rx.sv",
         "tx": uart_root / "uart_ctrl_tx.sv",
+        "terminal": uart_root / "uart_terminal.sv",
         "packet_rx": uart_root / "uart_ctrl_packet_rx.sv",
         "packet_tx": uart_root / "uart_ctrl_packet_tx.sv",
         "uart_ctrl": uart_root / "uart_ctrl.sv",
@@ -4175,6 +4199,8 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
             "u_rv_uart_debug_ctrl",
             "complete_memory",
             "send_serial_burst_read",
+            "check_terminal_path",
+            "terminal_pass_count",
             "UART debug TB summary:",
             "RESULT: PASS",
         ]),
@@ -4232,6 +4258,7 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
             f"+incdir+{rtl_root}", f"+incdir+{rtl_root / 'common'}",
             str(paths["rv_pkg"]), str(paths["pkg"]),
             str(paths["rx"]), str(paths["tx"]),
+            str(paths["terminal"]),
             str(paths["packet_rx"]), str(paths["packet_tx"]),
             str(paths["uart_ctrl"]), str(paths["debug_ctrl"]),
             str(paths["monitor"]), str(paths["checker"]), str(paths["tb"]),
@@ -4870,6 +4897,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
     uart_rtl = REPO_ROOT / "src" / "rtl" / "uart_ctrl"
     uart_sources = [
         "uart_ctrl_pkg.sv", "uart_ctrl_rx.sv", "uart_ctrl_tx.sv",
+        "uart_terminal.sv",
         "uart_ctrl_packet_rx.sv", "uart_ctrl_packet_tx.sv", "uart_ctrl.sv",
         "uart_ctrl_cr_mmio.sv", "uart_ctrl_standalone.sv",
     ]

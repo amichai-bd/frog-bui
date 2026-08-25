@@ -7,6 +7,7 @@ import json
 import math
 import re
 import sys
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -196,6 +197,15 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
     subparsers.add_parser("halt", help="halt the CPU and wait for acknowledgement")
     subparsers.add_parser("reset-pc", help="reset the halted CPU PC to its fixed reset vector")
     subparsers.add_parser("resume", help="remove the CPU halt request")
+    subparsers.add_parser(
+        "terminal",
+        help="bridge stdin/stdout to raw application UART bytes (set DE10-Lite SW9=1)",
+        description=(
+            "Bridge stdin and stdout to the CPU-visible raw UART terminal. "
+            "Set DE10-Lite SW9=1 while the serial line is idle. This command "
+            "does not packetize bytes, halt the CPU, or access target memory."
+        ),
+    )
 
     load_parser = subparsers.add_parser(
         "load-image",
@@ -582,6 +592,11 @@ def build_plan(args: argparse.Namespace) -> tuple[list[PlannedExchange], list[st
             f"load-image planned {len(words)} explicit words from {len(sources)} MIF file(s)"
         )
         diagnostics.extend(f"image source: {source}" for source in sources)
+    elif command == "terminal":
+        diagnostics.append(
+            "raw terminal mode selected: set DE10-Lite SW9=1; no debug packets, "
+            "CPU halt, or host memory writes are generated"
+        )
     else:  # Defensive: argparse requires a known subcommand.
         raise ValueError(f"unsupported command: {command}")
     return planner.exchanges, diagnostics
@@ -657,6 +672,104 @@ class SerialTransport:
 
 
 TransportFactory = Callable[[str, int, float], object]
+
+
+class SerialTerminal:
+    """Raw pyserial adapter used only by the application-terminal command."""
+
+    def __init__(self, port: str, baud: int, timeout: float) -> None:
+        try:
+            import serial  # type: ignore
+        except ImportError as exc:
+            raise TransportError(
+                "pyserial is not installed; run python -m pip install -r "
+                "tools/uart_ctrl/requirements.txt"
+            ) from exc
+        try:
+            self._serial = serial.Serial(
+                port=port,
+                baudrate=baud,
+                timeout=min(timeout, 0.1),
+                write_timeout=timeout,
+            )
+        except Exception as exc:
+            raise TransportError(f"cannot open serial port {port}: {exc}") from exc
+        self.port = port
+
+    def __enter__(self) -> "SerialTerminal":
+        return self
+
+    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        self._serial.close()
+
+    def read(self, size: int) -> bytes:
+        try:
+            return bytes(self._serial.read(size))
+        except Exception as exc:
+            raise TransportError(f"terminal read failed on {self.port}: {exc}") from exc
+
+    def write(self, data: bytes) -> None:
+        try:
+            written = self._serial.write(data)
+            self._serial.flush()
+        except Exception as exc:
+            raise TransportError(f"terminal write failed on {self.port}: {exc}") from exc
+        if written != len(data):
+            raise TransportError(
+                f"terminal write on {self.port} accepted {written}/{len(data)} bytes"
+            )
+
+
+TerminalFactory = Callable[[str, int, float], object]
+
+
+def run_terminal_session(
+    args: argparse.Namespace,
+    terminal_factory: TerminalFactory,
+) -> tuple[int, int]:
+    """Copy raw bytes in both directions until stdin closes or Ctrl+C."""
+
+    stdin = getattr(sys.stdin, "buffer", sys.stdin)
+    stdout = getattr(sys.stdout, "buffer", sys.stdout)
+    stop = threading.Event()
+    read_errors: list[Exception] = []
+    received = 0
+    sent = 0
+
+    with terminal_factory(args.port, args.baud, args.timeout) as terminal:
+        def copy_target_to_host() -> None:
+            nonlocal received
+            try:
+                while not stop.is_set():
+                    chunk = terminal.read(256)
+                    if chunk:
+                        stdout.write(chunk)
+                        stdout.flush()
+                        received += len(chunk)
+            except Exception as exc:  # Forward worker failures in the caller.
+                read_errors.append(exc)
+                stop.set()
+
+        reader = threading.Thread(target=copy_target_to_host, daemon=True)
+        reader.start()
+        try:
+            while not stop.is_set():
+                chunk = stdin.read(1)
+                if not chunk:
+                    break
+                if isinstance(chunk, str):
+                    chunk = chunk.encode()
+                terminal.write(bytes(chunk))
+                sent += len(chunk)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            time.sleep(min(args.timeout, 0.2))
+            stop.set()
+            reader.join(timeout=1.0)
+        if read_errors:
+            raise read_errors[0]
+    return sent, received
 
 
 def _validate_response_echo(
@@ -757,15 +870,23 @@ def _emit_failure(args: argparse.Namespace, exc: Exception) -> None:
 def main(
     argv: Optional[list[str]] = None,
     transport_factory: TransportFactory = SerialTransport,
+    terminal_factory: TerminalFactory = SerialTerminal,
 ) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
     parser = build_parser(json_errors="--json" in arguments or "-json" in arguments)
     args = parser.parse_args(arguments)
     if not args.dry_run and not args.port:
         parser.error("--port is required for live commands; use --dry-run for hardware-free validation")
+    if args.command == "terminal" and args.json and not args.dry_run:
+        parser.error("--json cannot be combined with a live terminal byte stream")
     try:
         exchanges, diagnostics = build_plan(args)
-        responses = [] if args.dry_run else execute_plan(exchanges, args, transport_factory)
+        if args.command == "terminal" and not args.dry_run:
+            sent, received = run_terminal_session(args, terminal_factory)
+            diagnostics.append(f"terminal bytes sent={sent} received={received}")
+            responses = []
+        else:
+            responses = [] if args.dry_run else execute_plan(exchanges, args, transport_factory)
     except ValueError as exc:
         parser.error(str(exc))
     except (UARTCLIError, ProtocolError) as exc:

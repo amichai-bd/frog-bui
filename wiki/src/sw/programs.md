@@ -8,11 +8,11 @@ all four CPU/display memory images from one manifest for each image selector.
 
 | Selector | Class | Contract |
 | --- | --- | --- |
-| `c-smoke` | Simulation-first platform self-check | Exercises the reusable MMIO, VGA, keyboard, and callback-console APIs. `frog_smoke_signature` is `0x46524f47` on zero errors or `0xbad00000 | error_count`. |
+| `c-smoke` | Simulation-first platform self-check | Exercises the reusable MMIO, UART, VGA, keyboard, and callback-console APIs. `frog_smoke_signature` is `0x46524f47` on zero errors or `0xbad00000 | error_count`. |
 | `mmio-basic` | Simulation-first demo | Writes LEDR `0x155`, HEX0-HEX5 patterns for digits 0-5, and VGA color `0xf4`, then checks the writable mirrors. `frog_demo_signature` is `0x4d4d494f` (`MMIO`) on success. |
 | `vga-pixel-smoke` | Simulation-first demo | Clears the 80x30 text grid, writes `FROG VGA PIXEL SMOKE`, installs a 16-row custom glyph at codepoint `0x01`, places it on row 2, and selects color `0xf1`. `frog_demo_signature` is `0x56474150` (`VGAP`) on success. |
 | `console-demo` | Simulation-first demo | Host validation feeds deterministic Set-2 bytes through the callback API. The RISC-V build enables and polls PS2 MMIO through the same state-aware console translator, rejects a malformed entry, renders `FROG CONSOLE` with color `0xe0`, clears errors, and disables receive. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
-| `fpga-demo` | Board-visible UART/VGA demo image | Shows `WHAT IS 2 + 2?` on a black-on-white VGA screen, writes `0x46504741` (`FPGA`) to `frog_demo_signature`, sets LEDR to waiting value `1`, and polls the LEDR mirror. The UART/debug operator halts the CPU, writes up to four answer bytes at row 10/column 40 (`0x20001348`), writes LEDR answer-ready value `2`, and resumes. The CPU then displays `ANSWER RECEIVED - THANK YOU` and sets LEDR to done value `0x155`. |
+| `fpga-demo` | Board-visible UART/VGA demo image | Shows a FROG Math Game welcome screen plus `SW9=0: UART DEBUG` or `SW9=1: UART TERMINAL` from the synchronized CPU-visible mode. Terminal mode offers a yes/no start menu, reads complete multi-digit answer lines, accepts `q` to return to the menu, and cycles through six fixed questions of increasing difficulty. Wrong answers retry the same question; correct answers advance and run an LEDR0-to-LEDR9 chase. It writes `0x46504741` (`FPGA`) to `frog_demo_signature`, records RX count/last byte, mirrors input/results on VGA, and maintains the waiting heartbeat. |
 | `frog-welcome` | Default standalone board demo image | Boots directly into the FROG-branded VGA status screen, uses `SW[2:0]` for eight display modes, advances a six-entry word table once per `KEY1` press, and updates VGA, LEDR, and all six active-low HEX/decimal-point outputs from one state snapshot. `frog_demo_signature` is `0x57454c43` (`WELC`) after initialization. |
 | `rv32i-smoke` | Directed assembly smoke | Covers arithmetic, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
 | `rv32i-conformance-*` | Focused DV assembly programs | Eleven descriptor-owned programs cover the claimed base integer instruction matrix, hazards, wrong-path suppression, reserved encodings, FENCE/FENCE.I policy, and precise alignment traps. Run them through `-rv32i_conformance -level level0|level1|level2|all`; generated selector manifests stay below ignored `workdir/build/rv32i_conformance/`. |
@@ -21,9 +21,8 @@ all four CPU/display memory images from one manifest for each image selector.
 The three deterministic demos write `0xbad00000 | error_count` when a local
 readback check fails. `fpga-demo` is intentionally non-returning; its signature
 means the question/wait state initialized, not that an answer arrived or that
-physical hardware was validated. UART debug memory access requires the CPU to
-be halted, so the host must use the documented halt/one-word-burst-write/resume
-sequence.
+physical hardware was validated. Its application interaction is raw CPU MMIO
+UART and never uses a debug memory write or answer-ready flag.
 
 `frog-welcome` is also intentionally non-returning and needs no host action.
 Its VGA screen uses white text on a black background. Its modes are word label,
@@ -38,17 +37,23 @@ advance.
 
 ### UART Answer Workflow
 
-After `fpga-demo` is running, the question is visible, and LEDR shows `1`, write
-the answer `4` as the little-endian word `0x20202034`, signal answer-ready, and
-resume. One-word `burst-write` is used because the physical single-word `write`
-opcode is part of the transport-reliability investigation in Issue #164:
+Load and resume `fpga-demo` with SW9=0 so packet debug remains selected. With
+the serial line idle, set SW9=1 and open the raw terminal:
 
 ```text
-python tools/uart_ctrl/uart_ctrl.py --port <port> halt
-python tools/uart_ctrl/uart_ctrl.py --port <port> burst-write 0x20001348 0x20202034
-python tools/uart_ctrl/uart_ctrl.py --port <port> burst-write 0x20000038 0x00000002
-python tools/uart_ctrl/uart_ctrl.py --port <port> resume
+python tools/uart_ctrl/uart_ctrl.py --port <port> terminal
 ```
+
+Type `yes` to start. On the first question send `5` and observe
+`Wrong, try again.`, then send `4` and observe `Correct! LED party!` plus the
+LEDR0-to-LEDR9 chase. The next question accepts the multi-digit answer `56` as
+one line. Type `q` at any answer prompt to return to the start menu; `no` keeps
+the game exited until `yes`, while `Ctrl+C` closes the host terminal command.
+The VGA mode line follows the synchronized UART selection. While waiting,
+LEDR0 stays on and LEDR8 toggles as the CPU-running heartbeat. The done value
+is replaced by the correct-answer LED chase before the waiting heartbeat
+resumes. The terminal command creates no debug packet. Return SW9
+to zero while idle before using `ping`, `load-image`, or another debug command.
 
 ## Build And Artifact Contract
 
@@ -69,8 +74,8 @@ full compile, verifies the manifest/map/artifact hashes, replaces IMEM, DMEM,
 VGA text, and VGA font together, and assembles a fresh SOF. It does not alter a
 program's behavior or claim physical-board execution.
 
-UART remains the host debug/load transport; these programs do not implement a
-CPU UART terminal or change UART register semantics. `console-demo` keeps its
+UART packet debug/load remains available in SW9=0; `fpga-demo` uses the separate
+SW9=1 CPU application terminal and the public `frog/uart.h` API. `console-demo` keeps its
 callback source for host unit coverage and selects the nonblocking PS2 adapter
 for the target build. The executable SoC harness now covers `mmio-basic`,
 `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo`. `fpga-demo`

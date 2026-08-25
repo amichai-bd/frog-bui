@@ -3,6 +3,7 @@
 Ownership: minimal freestanding runtime support.
 
 - `runtime.c` provides `memset` and `memcpy` without a host C library.
+- `uart.c` provides polling CPU-visible application terminal primitives.
 - `vga_text.c` and `vga_font.c` provide bounded display-memory primitives.
 - `keyboard.c` and `console_input.c` provide transport-independent input
   translation and polling, plus the bounded adapter for the implemented PS2
@@ -11,5 +12,6 @@ Ownership: minimal freestanding runtime support.
   selector program and its target-side platform self-checks.
 - `mmio_basic.c`, `vga_pixel_smoke.c`, and `console_demo.c` are finite,
   signature-based demos; `fpga_demo.c` is the non-returning board-visible
-  UART/VGA question-and-answer handshake.
+  CPU-UART/VGA math game with menu/exit control, multi-digit answers, an LED
+  success chase, and a continuing heartbeat.
 - Startup and placement live at `src/sw/crt0.S` and `src/sw/frog.ld`.
