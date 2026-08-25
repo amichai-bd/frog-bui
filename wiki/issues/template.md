@@ -94,3 +94,9 @@ Before closing, add a concise issue comment that states:
 - What was difficult.
 - How it was resolved.
 - Any remaining handoff information.
+
+If this issue adds a command-driven feature that a user can directly try, also
+apply `.agents/skills/feature-test-comment/SKILL.md` after merge. Add a short
+`Quick test` comment with essential setup, exact copy-paste commands, expected
+visible results, and necessary exit or restoration steps. Skip it for
+documentation-only, policy-only, CI-only, refactor, and internal-only issues.

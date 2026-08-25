@@ -129,7 +129,10 @@ For each issue:
 7. Run the issue validation commands or document the exact blocker.
 8. Open a PR that references concrete `wiki/` paths and closes the issue.
 9. Before closing, comment on the issue with what went well, what was difficult,
-   and how it was resolved.
+   and how it was resolved. When the issue adds a command-driven user feature,
+   also use `.agents/skills/feature-test-comment/SKILL.md` to leave a short,
+   copy-paste quick-test comment; skip it for documentation-only and internal
+   changes.
 10. For issues labeled `ordered`, do not start the next ordered issue until the
     PR is merged, the closure comment is present, and the linked issue is closed
     with `state:closed`, unless the issue records a documented human-approved
@@ -193,7 +196,9 @@ Follow `wiki/issues/BKM-issues.md` and `wiki/devops/BKM-gh.md`:
 - Merge requires required checks and review approval; author approval or a green
   local command is not review approval.
 - After merge, add the closure comment (what went well, what was difficult, how
-  it was resolved, remaining handoff), then set `state:closed`.
+  it was resolved, remaining handoff). For a command-driven user feature, also
+  add the concise quick-test comment required by
+  `.agents/skills/feature-test-comment/SKILL.md`, then set `state:closed`.
 
 ## Important Hints
 
@@ -226,6 +231,7 @@ it owns, in addition to any skill an issue names explicitly:
 | `.agents/skills/sw-platform-coder/SKILL.md` | `src/sw/` | `wiki/src/sw/BKM-sw.md` |
 | `.agents/skills/fpga-flow/SKILL.md` | `src/fpga/`, builder-owned `tools/fpga/` | `wiki/src/fpga/BKM-fpga.md`, `wiki/devops/BKM-gh.md`; also `wiki/src/rtl/BKM-RTL.md` for consumed RTL identifiers |
 | `.agents/skills/wiki-spec-writer/SKILL.md` | `wiki/` specs | the BKM for the discipline being documented |
+| `.agents/skills/feature-test-comment/SKILL.md` | Closeout of command-driven, user-testable features | `wiki/issues/BKM-issues.md`, `wiki/devops/BKM-gh.md` |
 
 General operating rules belong in this file, not in a parallel rules tree. If a
 skill, its governing BKM, and the issue disagree, update them together in the
