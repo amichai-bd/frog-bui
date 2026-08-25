@@ -9,7 +9,7 @@ descriptors. Generated CPU and display memories always come from one build.
 | Selector | Builder integration | DV/board classification |
 | --- | --- | --- |
 | `illegal-trap-runtime` | CSR/illegal-trap runtime program and four memory outputs. | Executable level1 SoC test observes three traps, architectural recovery, signature, and LEDR. |
-| `c-smoke` | Platform-library sources plus target-side self-checks. | Simulation-first integration contract; executable SoC coverage may extend to it later. |
+| `c-smoke` | Platform-library sources plus target-side self-checks. | Executable level1 SoC coverage checks signature, retire behavior, and final bounded-console VGA effects. |
 | `mmio-basic` | Board MMIO write/readback program and four memory outputs. | Executable level1 SoC test observes the signature and MMIO effects. |
 | `vga-pixel-smoke` | VGA text/font runtime plus custom-glyph program and four memory outputs. | Executable level1 SoC test observes signature, written storage, timed pixels, blanking/sync, and CDC status. |
 | `console-demo` | Keyboard/console/VGA runtime; host uses deterministic callback input and target uses nonblocking PS2 MMIO. | Executable level1 SoC test injects deterministic serialized Set-2 input and observes recovery, signature, text/color, and final PS2 state. |
@@ -21,9 +21,9 @@ the declared artifact set. `-dry_run` validates every manifest source, linker
 script, memory map, DV software-test descriptor, and output plan without a
 toolchain. `-software_image_sim -selector <selector> -dry_run` is registered for
 `c-smoke`, `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo`. Dry-run validates
-DV/SW wiring and reports planned. Non-dry `mmio-basic`,
+DV/SW wiring and reports planned. Non-dry `c-smoke`, `mmio-basic`,
 `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` build and execute
-through the reusable SoC harness; `c-smoke` remains contract-only.
+through the reusable SoC harness.
 
 For any registered selector, the FPGA flow consumes all four memory outputs from
 that generated manifest. `-mif_reload` requires the same selector's compatible
@@ -38,6 +38,8 @@ The exact signature values and board/display effects are owned by
 generated manifest records the four MIF paths plus source, public-header,
 selector, linker, canonical-map, and artifact hashes. The
 executable SoC tests observe their declared signature and selector effects.
+For `c-smoke`, those effects include the console-I/O self-check signature and
+final public VGA cells after cursor/clipping exercises.
 
 UART/debug generated-manifest loading remains a separate packet operation whose
 sustained-traffic reliability is tracked by Issue #164. The `frog-welcome` image uses
@@ -58,5 +60,5 @@ signature, source, and artifact wiring. Its host C harness executes the finite
 demos and directly exercises both non-returning board demos' state helpers
 against redirected MMIO/text/font memory. Hosted CI installs the
 bare-metal RISC-V toolchain and really builds every selector. A self-hosted
-simulator executes all four finite SoC selectors named above. Physical-board
+simulator executes all five finite SoC selectors named above. Physical-board
 execution remains owned by the FPGA/hardware integration issues.

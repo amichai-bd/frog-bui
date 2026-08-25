@@ -340,6 +340,22 @@ package rv_cpu_tb_pkg;
             endcase
         endfunction
 
+        function bit model_dynamic_mmio_word_supported(
+            logic [RV_ADDR_W-1:0] address
+        );
+            logic [31:0] offset;
+            offset = address - FROG_MMIO_BASE_ADDR;
+            if (address[1:0] != 2'b00)
+                return 1'b0;
+            if (offset inside {
+                MMIO_STATUS_OFFSET, MMIO_CONTROL_OFFSET,
+                MMIO_RX_DATA_OFFSET, MMIO_TX_DATA_OFFSET,
+                MMIO_SW_OFFSET, MMIO_KEY_OFFSET, MMIO_VGA_STATUS_OFFSET
+            })
+                return 1'b1;
+            return 1'b0;
+        endfunction
+
         function void model_mmio_write_word(
             logic [RV_ADDR_W-1:0] address,
             logic [RV_XLEN-1:0] value
@@ -690,6 +706,7 @@ package rv_cpu_tb_pkg;
                     }) begin
                     end else if (decoded_instruction == RV32I_INSTR_SW &&
                                  (model_mmio_word_supported(address) ||
+                                  model_dynamic_mmio_word_supported(address) ||
                                   model_ps2_mmio_word_supported(address))) begin
                         store_is_mmio = 1'b1;
                     end else begin
@@ -787,7 +804,8 @@ package rv_cpu_tb_pkg;
                         result = model_mmio_read_word(address);
                         expected.mem_byte_en = MEM_BYTE_EN_WORD;
                     end else if (decoded_instruction == RV32I_INSTR_LW &&
-                                 model_ps2_mmio_word_supported(address)) begin
+                                 (model_dynamic_mmio_word_supported(address) ||
+                                  model_ps2_mmio_word_supported(address))) begin
                         result = retire_event.retire.mem_rdata;
                         expected.mem_byte_en = MEM_BYTE_EN_WORD;
                     end else begin

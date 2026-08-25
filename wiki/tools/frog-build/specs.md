@@ -137,10 +137,10 @@ cfg/bin/frog-build -ip frog_cpu -test mmio-register-smoke
   1680-second planning budget.
 - `level1` includes all of level0 and adds the structured CPU testbench compile,
   three hazards/wrong-path/illegal conformance programs, software-image
-  contracts, and four executable SoC software selectors within a 3300-second
+  contracts, and five executable SoC software selectors within a 3480-second
   planning budget.
 - `level2` includes all of level1 and adds the FENCE/FENCE.I and precise
-  alignment-trap programs within a 3600-second planning budget. Issue #39 owns
+  alignment-trap programs within a 3780-second planning budget. Issue #39 owns
   the later decision to make this level a required merge gate.
 
 All levels contain simulator-backed work and therefore require a local or

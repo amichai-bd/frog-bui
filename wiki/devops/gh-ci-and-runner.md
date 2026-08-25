@@ -102,14 +102,16 @@ VGA, CPU simulation, and six focused base RV32I conformance programs. Hosted
 jobs validate its exact command/markers as a
 planned contract; only a self-hosted/local ModelSim or Questa run may report it
 as executed pass/fail evidence.
-Level1 includes executable `mmio-basic-soc-software`,
+Level1 includes executable `cpu-software-image-contract`, `mmio-basic-soc-software`,
 `illegal-trap-runtime-soc-software`, `vga-pixel-soc-software`, and
 `console-demo-soc-software` labels. Normal self-hosted actions require the
 bare-metal RISC-V compiler and ModelSim/Questa. Hash-verifying `-prebuilt` is
 available for a split WSL-build/Windows-simulation host; it is never a hosted
 PASS substitute and validates current selector/source/header/linker/map inputs
 and every artifact first.
-Level1 additionally executes three hazards, wrong-path, and illegal/reserved
+The stable `cpu-software-image-contract` label runs the `c-smoke` target
+self-check rather than contract-only validation. Level1 additionally executes
+three hazards, wrong-path, and illegal/reserved
 conformance programs. Level2 adds the FENCE/FENCE.I and precise
 instruction/load/store alignment policy programs.
 The manifest maps the level0 suite to the `required-code` self-hosted rung and
@@ -206,7 +208,7 @@ assign different runner or log contracts.
   remediation.
 - Hosted software-image validation really builds `c-smoke`, `mmio-basic`,
   `vga-pixel-smoke`, `console-demo`, and `fpga-demo`. Hosted validation alone
-  does not claim CPU execution. The four finite self-hosted level1 selectors
+  does not claim CPU execution. The five finite self-hosted level1 selectors
   named above are executable SoC evidence; `fpga-demo` remains independently
   build/board-facing and does not claim board execution.
 - Required-later tools may be reported as optional in hosted bootstrap checks.

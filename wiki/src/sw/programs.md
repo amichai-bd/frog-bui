@@ -8,7 +8,7 @@ all four CPU/display memory images from one manifest for each image selector.
 
 | Selector | Class | Contract |
 | --- | --- | --- |
-| `c-smoke` | Simulation-first platform self-check | Exercises the reusable MMIO, UART, VGA, keyboard, and callback-console APIs. `frog_smoke_signature` is `0x46524f47` on zero errors or `0xbad00000 | error_count`. |
+| `c-smoke` | Simulation-first platform self-check | Exercises reusable MMIO, UART, VGA, keyboard, callback-input, caller-owned cursor, formatting, parsing, bounded-line, and scan APIs. `frog_smoke_signature` is `0x46524f47` on zero errors or `0xbad00000 | error_count`. |
 | `mmio-basic` | Simulation-first demo | Writes LEDR `0x155`, HEX0-HEX5 patterns for digits 0-5, and VGA color `0xf4`, then checks the writable mirrors. `frog_demo_signature` is `0x4d4d494f` (`MMIO`) on success. |
 | `vga-pixel-smoke` | Simulation-first demo | Clears the 80x30 text grid, writes `FROG VGA PIXEL SMOKE`, installs a 16-row custom glyph at codepoint `0x01`, places it on row 2, and selects color `0xf1`. `frog_demo_signature` is `0x56474150` (`VGAP`) on success. |
 | `console-demo` | Simulation-first demo | Host validation feeds deterministic Set-2 bytes through the callback API. The RISC-V build enables and polls PS2 MMIO through the same state-aware console translator, rejects a malformed entry, renders `FROG CONSOLE` with color `0xe0`, clears errors, and disables receive. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
@@ -86,7 +86,7 @@ default base-SOF selector and runs locally after reset.
 
 Hosted tests compile and execute `mmio-basic`, `vga-pixel-smoke`, and
 `console-demo` against guarded host memory, and hosted CI really cross-compiles
-the four executable SoC selectors with the bare-metal RISC-V toolchain. The
+the five executable SoC selectors with the bare-metal RISC-V toolchain. The
 `illegal-trap-runtime` manifest uses `rv32i_zicsr`/`ilp32` and links the
 public trap entry/runtime. Its level1 SoC simulation loads every declared
 region, compares all commits with the independent model, requires exactly
@@ -102,8 +102,10 @@ eleven descriptors and generated-image plans without writing artifacts. Real
 Windows simulation uses `-software_toolchain wsl` to cross-compile, then runs
 ModelSim/Questa natively; only that real run is execution evidence.
 
-`-software_image_sim` builds and executes `mmio-basic`, `illegal-trap-runtime`,
-`vga-pixel-smoke`, and `console-demo` through CPU/memory/MMIO RTL. The VGA test
+`-software_image_sim` builds and executes `c-smoke`, `mmio-basic`,
+`illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` through
+CPU/memory/MMIO RTL. The `c-smoke` test checks the committed stream and final
+public VGA state after its target-side console-I/O self-check. The VGA test
 adds timed digital scanout oracles; the console test injects serialized PS2
 frames and checks translation/recovery and rendered state. `-dry_run` validates
 only the plan. None of these simulator results is physical display, keyboard,

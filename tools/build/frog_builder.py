@@ -1632,6 +1632,9 @@ SOFTWARE_IMAGE_SELECTORS = {
             "src/sw/runtime/c_smoke.c",
             "src/sw/runtime/mmio_api_smoke.c",
             "src/sw/runtime/runtime.c",
+            "src/sw/runtime/console_io.c",
+            "src/sw/runtime/console_io_smoke.c",
+            "src/sw/include/frog/console_io.h",
             "src/sw/include/frog/mmio.h",
             "src/sw/include/frog/vga_text.h",
             "src/sw/include/frog/vga_font.h",
@@ -1649,6 +1652,8 @@ SOFTWARE_IMAGE_SELECTORS = {
             '".vga_font"',
             '"expected_signature"',
             '"src/sw/runtime/mmio_api_smoke.c"',
+            '"src/sw/runtime/console_io.c"',
+            '"src/sw/runtime/console_io_smoke.c"',
             '"vga_text_mif"',
             '"vga_font_mif"',
         ],
@@ -1709,18 +1714,9 @@ def _demo_software_image_sim_selector(selector: str) -> dict:
 
 
 SOFTWARE_IMAGE_SIM_SELECTORS = {
-    "c-smoke": {
-        "execution": "contract-only",
-        "descriptor": "src/dv/rv_cpu/smoke/c-smoke.dv.json",
-        "descriptor_markers": [
-            '"schema": "frog.dv_smoke.v0"',
-            '"selector": "c-smoke"',
-            '"regression_level": "level0"',
-            '"software-image-smoke"',
-            "IMEM, DMEM, VGA text, and VGA font MIF outputs",
-            "committed-instruction stream",
-        ],
-    },
+    "c-smoke": _soc_software_image_sim_selector(
+        "c-smoke", "tb_soc_software_c_smoke"
+    ),
     "mmio-basic": {
         "execution": "soc-simulation",
         "descriptor": "src/dv/rv_cpu/smoke/mmio-basic.dv.json",

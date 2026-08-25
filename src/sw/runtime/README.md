@@ -8,8 +8,11 @@ Ownership: minimal freestanding runtime support.
 - `keyboard.c` and `console_input.c` provide transport-independent input
   translation and polling, plus the bounded adapter for the implemented PS2
   MMIO FIFO.
-- `c_smoke.c`, `mmio_api_smoke.c`, and `platform_api_smoke.c` form the first
-  selector program and its target-side platform self-checks.
+- `console_io.c` provides caller-owned cursor, callback I/O, fixed formatting
+  and scanning, checked parsing, and bounded line editing.
+- `c_smoke.c`, `mmio_api_smoke.c`, `platform_api_smoke.c`, and
+  `console_io_smoke.c` form the first selector program and its target-side
+  platform self-checks.
 - `mmio_basic.c`, `vga_pixel_smoke.c`, and `console_demo.c` are finite,
   signature-based demos; `fpga_demo.c` is the non-returning board-visible
   CPU-UART/VGA math game with menu/exit control, multi-digit answers, an LED

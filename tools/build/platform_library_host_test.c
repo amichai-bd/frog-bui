@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include <frog/console_input.h>
+#include <frog/console_io.h>
 #include <frog/keyboard.h>
 #include <frog/vga_font.h>
 #include <frog/vga_text.h>
@@ -36,6 +37,8 @@ static uint32_t mmio_words[FROG_MMIO_SIZE / sizeof(uint32_t)];
 #include "../../src/sw/runtime/vga_font.c"
 #include "../../src/sw/runtime/keyboard.c"
 #include "../../src/sw/runtime/console_input.c"
+#include "../../src/sw/runtime/console_io.c"
+#include "../../src/sw/runtime/console_io_smoke.c"
 
 #define CHECK(condition)                                                      \
     do {                                                                      \
@@ -366,6 +369,39 @@ int main(void)
         !test_keyboard_behavior() ||
         !test_console_behavior() ||
         !test_ps2_adapter_behavior()) {
+        return 1;
+    }
+    if (frog_console_cursor_smoke() != 0u) {
+        fprintf(stderr, "console cursor smoke failed\n");
+        return 1;
+    }
+    if (frog_format_smoke() != 0u) {
+        char debug_buffer[128] = {0};
+        frog_smoke_output_t debug_sink = {
+            debug_buffer, sizeof(debug_buffer), 0u
+        };
+        frog_output_t debug_output;
+        int debug_count;
+
+        frog_output_init(
+            &debug_output, frog_smoke_output_putc, &debug_sink
+        );
+        debug_count = frog_printf(
+            &debug_output,
+            "%c %s %d %u %x %x %X %%",
+            'Z', "frog", (int32_t)(-2147483647 - 1), UINT32_MAX,
+            0u, 0x89abcdefu, 0x89abcdefu
+        );
+        fprintf(stderr, "console format smoke failed: count=%d text=%s\n",
+                debug_count, debug_buffer);
+        return 1;
+    }
+    if (frog_parse_smoke() != 0u) {
+        fprintf(stderr, "console parse smoke failed\n");
+        return 1;
+    }
+    if (frog_line_and_scan_smoke() != 0u) {
+        fprintf(stderr, "console line/scan smoke failed\n");
         return 1;
     }
     return 0;

@@ -17,6 +17,7 @@ nonblocking source callback rather than undocumented hardware readiness.
 | `frog/uart.h` | CPU application-terminal status/readiness, blocking byte RX/TX, strings/lines, and FIFO/error clear controls. |
 | `frog/keyboard.h` | Caller-owned PS/2 Set-2 prefix/modifier state and typed key events. |
 | `frog/console_input.h` | Caller-owned keyboard state, callback-driven nonblocking character polling, and the state-aware PS2 callback adapter. |
+| `frog/console_io.h` | Caller-owned VGA cursor, generic character backends, fixed `printf`/`scanf`, checked 32-bit parsing, and bounded line storage. |
 
 Public declarations stay in `src/sw/include/frog/`. Nontrivial implementations
 stay in `src/sw/runtime/`; they do not allocate memory, call host services, keep
@@ -94,20 +95,39 @@ remains nonblocking, allocation-free, and interrupt-free. Software should poll
 often enough not to overflow the eight-entry FIFO and may inspect/clear sticky
 diagnostics separately.
 
+## Freestanding Console I/O
+
+[`console-io.md`](console-io.md) owns the higher-level contract. Its output and
+input objects contain caller-supplied character callbacks, so formatting and
+scanning are not tied to UART, PS2, or VGA transport. `frog_console_t` adapts
+the existing bounded VGA text primitives with an explicit cursor and clipped
+end-of-screen state. Scanning uses caller-owned line storage and
+`frog_scan_string_t` capacity metadata; unbounded `%s` is rejected.
+
+The Issue #184 `frog_uart_getc`/`frog_uart_putc` functions may be wrapped as
+callbacks without changing or duplicating their MMIO/readiness behavior. The
+older `frog_console_input_poll*` APIs remain nonblocking and separate from the
+complete-line blocking boundary used by `frog_scanf`.
+
 ## Software-Image Self-Check
 
 The `c-smoke` selector explicitly compiles `uart.c`, `vga_text.c`, `vga_font.c`,
-`keyboard.c`, `console_input.c`, and `platform_api_smoke.c`. The target program:
+`keyboard.c`, `console_input.c`, `console_io.c`, and both platform/console
+self-check sources. The target program:
 
 - writes and reads representative text/font bytes and rejects invalid bounds;
 - checks plain, shifted, caps-lock, break, extended, and unknown Set-2 paths;
 - checks that console polling suppresses releases/modifiers and stops exactly
   at caller capacity; and
+- checks cursor/control boundaries, every supported format conversion, checked
+  parse failures and overflow, bounded line editing, scan assignment counts,
+  and width-bounded strings; and
 - writes `frog_smoke_signature = 0x46524f47` only when all platform checks pass.
 
 A failure writes `0xbad00000 | error_count`. Builder dry-run and source-contract
-unit tests prove the checked-in build wiring; they do not claim those target
-checks executed. CPU/SoC execution remains Issue #28.
+unit tests prove the checked-in build wiring. The guarded host harness executes
+the portable behavior, while `-software_image_sim -selector c-smoke` executes
+the generated image through the CPU/SoC harness and retire reference model.
 
 ## Related Contracts
 

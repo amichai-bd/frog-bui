@@ -7,8 +7,35 @@
   "dmem_mif": "workdir/build/software_images/c-smoke/c-smoke.dmem.mif",
   "vga_text_mif": "workdir/build/software_images/c-smoke/c-smoke.vga_text.mif",
   "vga_font_mif": "workdir/build/software_images/c-smoke/c-smoke.vga_font.mif",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_c_smoke.sv",
+  "top": "tb_soc_software_c_smoke",
+  "timeout_cycles": 250000,
+  "retire_model": "independent-rv32i-commit",
   "pass_signature": {
     "symbol": "frog_smoke_signature",
+    "region": "dmem",
+    "offset": "0x0",
     "value": "0x46524f47"
+  },
+  "completion": {
+    "region": "dmem",
+    "offset": "0x0",
+    "value": "0x46524f47"
+  },
+  "oracles": [
+    "image-poison-load-sentinels",
+    "retire-reference-model",
+    "completion-signature",
+    "console-vga-side-effects"
+  ],
+  "observable_side_effects": {
+    "vga_text_row6_column1": "=",
+    "vga_text_row6_column2": "0",
+    "vga_text_final_cell": "space"
+  },
+  "image_load_policy": {
+    "regions": ["imem", "dmem", "vga_text", "vga_font"],
+    "sentinels": "derived from generated binary bytes after memory poisoning"
   }
 }
