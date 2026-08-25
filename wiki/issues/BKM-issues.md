@@ -151,6 +151,14 @@ Before closure, comment on the issue with concise answers to:
 - How was it resolved?
 - What follow-up gaps, blockers, assumptions, or next-issue impacts remain?
 
+When the merged issue adds a command-driven feature that a user can directly
+try, also use `.agents/skills/feature-test-comment/SKILL.md` to post a short
+`Quick test` comment. It contains only essential setup, exact copy-paste
+commands in execution order, expected visible behavior, necessary exit or mode
+restoration, and one sentence explaining what the test proves. It does not
+duplicate the PR validation table or implementation history. Skip this comment
+for documentation-only, policy-only, CI-only, refactor, and internal-only work.
+
 ## Anti-Patterns
 
 | Anti-Pattern | Why It Fails |

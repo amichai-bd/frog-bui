@@ -164,8 +164,12 @@ After required checks and approval:
 1. Merge according to repository policy while preserving useful history.
 2. Confirm the PR linked and closed the intended issue.
 3. Add the issue closure comment required by `wiki/issues/BKM-issues.md`.
-4. Record remaining gaps, blockers, assumptions, and next-issue impacts.
-5. Apply `state:closed` and close the issue before starting the next ordered
+4. If the issue added a command-driven user feature, use
+   `.agents/skills/feature-test-comment/SKILL.md` to add its concise,
+   copy-paste quick-test comment. Skip this for documentation-only and internal
+   changes.
+5. Record remaining gaps, blockers, assumptions, and next-issue impacts.
+6. Apply `state:closed` and close the issue before starting the next ordered
    slot for issues labeled `ordered`.
 
 The closure comment must state what went well, what was difficult, and how the

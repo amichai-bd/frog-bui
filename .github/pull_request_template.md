@@ -48,4 +48,5 @@ Closes #<issue>
 - [ ] Required review approval will be obtained before merge.
 - [ ] Review comments will be addressed before merge.
 - [ ] The issue will receive the required closure comment after merge with outcome, difficulty, resolution, and handoff.
+- [ ] If this adds a command-driven user feature, its issue will receive the concise copy-paste quick-test comment from `.agents/skills/feature-test-comment/SKILL.md`; otherwise this is not applicable.
 - [ ] For issues labeled `ordered`, the next ordered issue will not start until this PR is merged, the closure comment is present, and the linked issue is closed with `state:closed`, unless a documented human-approved exception exists.
