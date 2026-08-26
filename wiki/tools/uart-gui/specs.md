@@ -28,6 +28,11 @@ The direct form is equivalent:
 python tools/uart_ctrl/uart_gui.py --host 127.0.0.1 --http-port 8765
 ```
 
+Git Bash uses `./cfg/bin/frog-uart-gui`; PowerShell/CMD uses
+`cfg\bin\frog-uart-gui.cmd`. Shell-specific environment syntax is not
+interchangeable. The POSIX wrapper chooses `python3`, then `python`, unless
+`FROG_PYTHON` is set.
+
 | Flag | Default | Behavior |
 | --- | --- | --- |
 | `--host <host>` | `127.0.0.1` | HTTP bind host. A non-loopback value also requires `--allow-remote`. |
@@ -65,6 +70,8 @@ preserving their context-manager behavior.
 | `board` / `vga` | Last acknowledged canonical-MMIO snapshot and last manual 80x30 VGA read. |
 | `live_update` | Explicit enable, 1..30 second interval, and board-MMIO-only scope. |
 | `programs` | Selectors from `frog_builder.SOFTWARE_IMAGE_SELECTORS` and generated-manifest readiness. |
+| `games` | Curated source-built game selectors, controls, signatures, and play notes. |
+| `host` | Platform, recommended software toolchain, WSL availability, and discovered Quartus capability/path. |
 | `memory_map` | Canonical SHA, known addresses, and VGA geometry from `tools.build.memory_map`. |
 | `terminal` | Raw-mode active flag, bounded display buffer, byte counts, and last error. |
 | `recent_operations` / `logs` | Bounded structured history used by the UI and Copy Diagnostics. |
@@ -84,14 +91,18 @@ require explicit reconnect because remaining buffered state is uncertain.
 | Connect & Ping | Open `SerialTransport`; execute the standard `ping` plan; retain only after validation passes. |
 | Ping | Execute the standard `ping` plan on the retained transport. |
 | Halt / Reset PC / Resume | Standard plans; update CPU state only after an acknowledged response. |
-| Read / Write | Standard CLI parser, alignment/byte-enable validation, plan, and response checks. |
+| Read / Write | Standard CLI parser, alignment/byte-enable validation, plan, and response checks; rejected locally unless halt is acknowledged. |
 | Refresh Board | One 11-word burst read from canonical `HEX0` through `VGA_STATUS`; requires an acknowledged halt. |
 | HEX/LEDR control | Standard writes to canonical writable registers and masks; requires an acknowledged halt. |
-| Refresh VGA | Thirty-eight bounded burst reads covering 600 words / 2400 visible text bytes; manual only. |
+| Capture VGA Snapshot | If necessary, an explicit HALT followed by the board snapshot and bounded burst reads covering 600 text words plus 1024 font words. A target previously known running is resumed after the coherent capture; an unknown prior state remains halted for safety. |
 
 HEX visualization treats the raw eight board outputs as active-low, matching
 the DE10-Lite board contract. VGA color treats `[7:4]` as foreground IRGB and
-`[3:0]` as background IRGB.
+`[3:0]` as background IRGB. The browser rasterizes the returned codepoints with
+the captured 256-by-16 live font RAM, bit 0 leftmost, into a 640x480 canvas.
+`GET /api/vga/font` exposes the immutable checked-in startup font plus its
+SHA-256 for disconnected fallback and provenance. Snapshot
+failures stop immediately and retain the exact phase/address; no read is retried.
 
 Live Update defaults to 2 seconds and accepts 1..30 seconds. It reads only the
 compact board-MMIO block, never VGA. It requires an acknowledged halt, never
@@ -114,7 +125,26 @@ The GUI accepts only a selector registered by
 
 The GUI never invokes vendor tools directly. Full Compile, Reload, and Program
 remain self-hosted/licensed/hardware flows. Their normal report and artifact
-rules remain owned by the FPGA builder specifications.
+rules remain owned by the FPGA builder specifications. On Windows, `auto`
+selects the supported WSL software toolchain when `wsl.exe` is available; other
+hosts select native. Quartus is discovered from the current `PATH`,
+`FROG_QUARTUS_BIN`, `QUARTUS_ROOTDIR`, or standard Windows Lite install roots.
+The GUI only extends its own process environment and still calls builder-owned
+flows. MIF Reload and Program remain disabled until their matching normalized
+builder reports prove the prerequisite artifact is ready.
+
+## Source-Built Games
+
+The Games view contains `fpga-demo` (Math Challenge), `snake-game`,
+`dino-game` (FROG Runner), and `tic-tac-toe`. Snake accepts WASD/P/R/Q; Runner
+accepts Space or W plus P/R/Q; Tic-Tac-Toe accepts 1..9/R/Q. The same
+characters may arrive through the public PS/2 console adapter or
+Issue #184 raw application UART. Browser controller buttons send one raw byte
+through the existing terminal session and never create a debug packet, LEDR
+mailbox, or memory write. Building a game proves its artifacts only; playing
+requires a matching FPGA image (full compile or compatible MIF reload followed
+by safe program), then SW9=1 for UART terminal input. UART Load remains exposed
+with the unmodified backend and the explicit Issue #164 reliability warning.
 
 ## Application Terminal
 
@@ -127,7 +157,8 @@ No terminal input becomes a debug packet or memory write.
 
 ## HTTP API
 
-Read-only routes are `/api/health`, `/api/state`, and `/api/diagnostics`.
+Read-only routes are `/api/health`, `/api/state`, `/api/diagnostics`, and
+`/api/vga/font`.
 Mutation routes are fixed beneath `/api/ports`, `/api/connect`,
 `/api/disconnect`, `/api/ping`, `/api/cpu`, `/api/memory`, `/api/board`,
 `/api/vga`, `/api/live`, `/api/program`, `/api/fpga`, `/api/terminal`,
@@ -145,10 +176,11 @@ python tools/uart_ctrl/uart_gui.py --help
 python tools/uart_ctrl/uart_gui.py --no-browser
 ```
 
-The controller tests cover canonical board burst reads, state gating, no implicit
-halt, CRC failure/no retry, session invalidation, operation exclusion, builder
-routing, raw terminal mode, live-update floor, shared progress events, HTTP
-security, and remote-dependency-free assets.
+The controller tests cover canonical board burst reads, memory state gating,
+explicit VGA halt/capture/resume behavior, exact font metadata, CRC failure/no
+retry, session invalidation, operation exclusion, builder routing, raw terminal
+mode, live-update floor, shared progress events, HTTP security, and
+remote-dependency-free assets.
 
 Physical acceptance uses a DE10-Lite and explicit port. Record ping, CPU
 controls, board/MMIO reads/writes, VGA view, terminal, and safe FPGA actions that

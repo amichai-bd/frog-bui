@@ -195,6 +195,9 @@ and observes the passing signature plus final VGA state. Demo contracts addition
 | `vga-pixel-smoke` | Banner, custom glyph data, placed codepoint, VGA color, and signature `0x56474150`; level1 also executes the image and observes timed scanout. |
 | `console-demo` | Host tests retain deterministic callback input; the target build polls PS2 MMIO, and level1 injects serialized Set-2 input before checking `FROG CONSOLE` and signature `0x434f4e53`. |
 | `fpga-demo` | Source/artifact wiring and initialized signature symbol `0x46504741`; no simulation selector. |
+| `snake-game` | Source/artifact wiring, public console/display dependencies, and initialized signature symbol `0x534e414b`; no simulation selector. |
+| `dino-game` | Source/artifact wiring, public console/display dependencies, and initialized signature symbol `0x44494e4f`; no simulation selector. |
+| `tic-tac-toe` | Source/artifact wiring, public console/display dependencies, and initialized signature symbol `0x54494354`; no simulation selector. |
 
 ### Executable SoC Tests
 

@@ -9,7 +9,12 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
+import json
+import os
 import platform
+import re
+import shutil
 import threading
 import time
 import uuid
@@ -31,6 +36,55 @@ MAX_LIVE_INTERVAL_SECONDS = 30.0
 MAX_LOG_ENTRIES = 500
 MAX_RECENT_OPERATIONS = 20
 MAX_TERMINAL_BYTES = 65536
+VGA_FONT_BYTES = 256 * 16
+
+
+def _configure_quartus_path() -> tuple[Optional[Path], str]:
+    """Find a complete Quartus bin directory without bypassing the builder."""
+
+    executable_suffix = ".exe" if platform.system() == "Windows" else ""
+    required = tuple(
+        f"quartus_{tool}{executable_suffix}" for tool in ("sh", "cdb", "asm", "pgm")
+    )
+    on_path = shutil.which("quartus_sh") or shutil.which("quartus_sh.exe")
+    if on_path:
+        on_path_bin = Path(on_path).resolve().parent
+        if all((on_path_bin / name).is_file() for name in required):
+            return on_path_bin, "PATH"
+
+    candidates: list[tuple[Path, str]] = []
+    explicit = os.environ.get("FROG_QUARTUS_BIN", "").strip()
+    if explicit:
+        candidates.append((Path(explicit), "FROG_QUARTUS_BIN"))
+    root = os.environ.get("QUARTUS_ROOTDIR", "").strip()
+    if root:
+        candidates.extend((
+            (Path(root) / "bin64", "QUARTUS_ROOTDIR"),
+            (Path(root) / "bin", "QUARTUS_ROOTDIR"),
+        ))
+    if platform.system() == "Windows":
+        for base in (Path("C:/altera_lite"), Path("C:/intelFPGA_lite")):
+            if base.is_dir():
+                for candidate in sorted(base.glob("*/quartus/bin64"), reverse=True):
+                    candidates.append((candidate, "standard-install-discovery"))
+
+    for candidate, source in candidates:
+        if candidate.is_dir() and all((candidate / name).is_file() for name in required):
+            os.environ["PATH"] = str(candidate) + os.pathsep + os.environ.get("PATH", "")
+            return candidate.resolve(), source
+    return None, "not-found"
+
+
+def _load_vga_font_rows() -> bytes:
+    source = REPO_ROOT / "src" / "sw" / "assets" / "frog_font_cp437.c"
+    rows = bytearray()
+    for match in re.finditer(r"0x([0-9a-fA-F]{8})u", source.read_text(encoding="utf-8")):
+        rows.extend(int(match.group(1), 16).to_bytes(4, "little"))
+        if len(rows) == VGA_FONT_BYTES:
+            break
+    if len(rows) != VGA_FONT_BYTES:
+        raise GuiError(f"Expected {VGA_FONT_BYTES} CP437 font rows in {source}.")
+    return bytes(rows)
 
 
 class GuiError(RuntimeError):
@@ -144,6 +198,19 @@ class GuiController:
             "program-fpga": frog_builder.run_safe_program,
         }
         self._memory_model = memory_map.load_repo_model(REPO_ROOT)
+        quartus_bin, quartus_source = _configure_quartus_path()
+        self._recommended_toolchain = (
+            "wsl" if platform.system() == "Windows" and shutil.which("wsl.exe") else "native"
+        )
+        self._host = {
+            "platform": platform.system(),
+            "recommended_software_toolchain": self._recommended_toolchain,
+            "wsl_available": shutil.which("wsl.exe") is not None,
+            "quartus_available": quartus_bin is not None,
+            "quartus_bin": str(quartus_bin) if quartus_bin else None,
+            "quartus_source": quartus_source,
+        }
+        self._font_rows = _load_vga_font_rows()
         self._transport: Optional[object] = None
         self._terminal: Optional[object] = None
         self._terminal_stop = threading.Event()
@@ -170,6 +237,8 @@ class GuiController:
             "rows": [" " * self._vga_config()["columns"] for _ in range(self._vga_config()["rows"])],
             "updated_at": None,
             "available": False,
+            "capture_cpu_state": None,
+            "exact_raster": True,
         }
         self._live_enabled = False
         self._live_interval = DEFAULT_LIVE_INTERVAL_SECONDS
@@ -220,6 +289,8 @@ class GuiController:
                 "busy": operation is not None and operation["status"] == "running",
                 "board": copy.deepcopy(self._board),
                 "vga": copy.deepcopy(self._vga),
+                "host": copy.deepcopy(self._host),
+                "games": self._games(),
                 "live_update": {
                     "enabled": self._live_enabled,
                     "interval_seconds": self._live_interval,
@@ -243,6 +314,15 @@ class GuiController:
                     "polling": "Single-flight, minimum 1 s interval, suspended while another operation is active.",
                 },
             }
+
+    def vga_font(self) -> dict:
+        return {
+            "rows": list(self._font_rows),
+            "glyphs": 256,
+            "rows_per_glyph": 16,
+            "bit_zero_is_leftmost": True,
+            "sha256": hashlib.sha256(self._font_rows).hexdigest(),
+        }
 
     def diagnostics(self) -> dict:
         snapshot = self.state()
@@ -397,6 +477,7 @@ class GuiController:
 
     def memory_read(self, address: int, byte_enable: int = 0xF) -> dict:
         def action(operation: OperationRecord) -> dict:
+            self._require_halted("Memory/MMIO read")
             responses = self._run_uart("read", [str(address), "--byte-enable", str(byte_enable)])
             value = responses[0]["data"]
             operation.progress = {"phase": "read acknowledged", "address": address, "value": value}
@@ -406,6 +487,7 @@ class GuiController:
 
     def memory_write(self, address: int, data: int, byte_enable: int = 0xF) -> dict:
         def action(operation: OperationRecord) -> dict:
+            self._require_halted("Memory/MMIO write")
             responses = self._run_uart(
                 "write", [str(address), str(data), "--byte-enable", str(byte_enable)]
             )
@@ -428,6 +510,9 @@ class GuiController:
 
     def _refresh_board_action(self, operation: OperationRecord) -> dict:
         self._require_halted("Board refresh")
+        return self._read_board_snapshot(operation)
+
+    def _read_board_snapshot(self, operation: OperationRecord) -> dict:
         board_cfg = self._memory_model.registers["board"]
         mmio_base = self._memory_model.region(board_cfg["base_region"]).base
         offsets = board_cfg["offsets"]
@@ -478,42 +563,135 @@ class GuiController:
 
     def refresh_vga(self) -> dict:
         def action(operation: OperationRecord) -> dict:
-            self._require_halted("VGA refresh")
-            vga = self._vga_config()
-            base = self._memory_model.region("vga_text").base
-            byte_count = vga["columns"] * vga["rows"]
-            word_count = (byte_count + 3) // 4
-            planner = uart_ctrl.Planner()
-            completed_words = 0
-            for offset in range(0, word_count, 16):
-                count = min(16, word_count - offset)
-                planner.add(
-                    Opcode.BURST_READ,
-                    address=base + offset * 4,
-                    byte_enable=0xF,
-                    burst_length=count,
-                    response_count=count,
-                )
-
-            def progress(event: dict) -> None:
-                nonlocal completed_words
-                if event["state"] == "response":
-                    completed_words += 1
-                operation.progress = {
-                    "phase": "reading VGA text",
-                    "completed_words": completed_words,
-                    "total_words": word_count,
-                    "percent": round(completed_words * 100 / word_count, 1),
-                }
-
-            responses = self._run_exchanges(planner.exchanges, progress=progress)
-            raw = b"".join(int(response["data"]).to_bytes(4, "little") for response in responses)[:byte_count]
-            display = "".join(chr(value) if value == 32 or 33 <= value <= 126 else "·" for value in raw)
-            rows = [display[index:index + vga["columns"]] for index in range(0, byte_count, vga["columns"])]
-            snapshot = {"rows": rows, "updated_at": _now_iso(), "available": True}
+            self._require_debug_connection()
             with self._lock:
-                self._vga = snapshot
-            return {"characters": byte_count, "rows": vga["rows"], "columns": vga["columns"]}
+                prior_cpu_state = self._cpu_state
+            auto_halted = prior_cpu_state != "halted"
+            if auto_halted:
+                operation.progress = {
+                    "phase": "halting CPU for an explicit VGA snapshot",
+                    "percent": 1,
+                }
+                self._run_uart("halt")
+                with self._lock:
+                    self._cpu_state = "halted"
+                    self._cpu_state_basis = (
+                        "VGA Snapshot explicitly halted the CPU before reading display memory."
+                    )
+            try:
+                operation.progress = {"phase": "capturing board color and I/O", "percent": 2}
+                self._read_board_snapshot(operation)
+                vga = self._vga_config()
+                text_base = self._memory_model.region("vga_text").base
+                font_base = self._memory_model.region("vga_font").base
+                byte_count = vga["columns"] * vga["rows"]
+                text_word_count = (byte_count + 3) // 4
+                font_word_count = VGA_FONT_BYTES // 4
+                total_words = text_word_count + font_word_count
+                planner = uart_ctrl.Planner()
+                completed_words = 0
+                for base, word_count in (
+                    (text_base, text_word_count),
+                    (font_base, font_word_count),
+                ):
+                    for offset in range(0, word_count, 16):
+                        count = min(16, word_count - offset)
+                        planner.add(
+                            Opcode.BURST_READ,
+                            address=base + offset * 4,
+                            byte_enable=0xF,
+                            burst_length=count,
+                            response_count=count,
+                        )
+
+                def progress(event: dict) -> None:
+                    nonlocal completed_words
+                    if event["state"] == "response":
+                        completed_words += 1
+                    reading_font = completed_words > text_word_count
+                    operation.progress = {
+                        "phase": "reading VGA font" if reading_font else "reading VGA text",
+                        "completed_words": completed_words,
+                        "total_words": total_words,
+                        "percent": round(3 + completed_words * 94 / total_words, 1),
+                    }
+
+                responses = self._run_exchanges(planner.exchanges, progress=progress)
+                raw_words = b"".join(
+                    int(response["data"]).to_bytes(4, "little") for response in responses
+                )
+                raw = raw_words[:byte_count]
+                font_rows = raw_words[
+                    text_word_count * 4:text_word_count * 4 + VGA_FONT_BYTES
+                ]
+                display = "".join(
+                    chr(value) if value == 32 or 33 <= value <= 126 else "·" for value in raw
+                )
+                rows = [
+                    display[index:index + vga["columns"]]
+                    for index in range(0, byte_count, vga["columns"])
+                ]
+                snapshot = {
+                    "rows": rows,
+                    "codes": list(raw),
+                    "font_rows": list(font_rows),
+                    "font_sha256": hashlib.sha256(font_rows).hexdigest(),
+                    "updated_at": _now_iso(),
+                    "available": True,
+                    "capture_cpu_state": "halted",
+                    "exact_raster": True,
+                }
+                with self._lock:
+                    self._vga = snapshot
+            except Exception as capture_error:
+                if prior_cpu_state == "running":
+                    operation.progress = {
+                        "phase": "restoring CPU after failed VGA capture",
+                        "failure_context": {
+                            "capture_error": str(capture_error),
+                            "restore_attempted": True,
+                        },
+                    }
+                    try:
+                        self._run_uart("resume")
+                    except Exception as restore_error:
+                        with self._lock:
+                            self._cpu_state = "unknown"
+                            self._cpu_state_basis = (
+                                "VGA capture and the one-shot CPU restore both failed; "
+                                "reconnect and establish target state explicitly."
+                            )
+                        operation.progress["failure_context"]["restore_error"] = str(restore_error)
+                        raise restore_error from capture_error
+                    with self._lock:
+                        self._cpu_state = "running"
+                        self._cpu_state_basis = (
+                            "VGA Snapshot restored the previously acknowledged running state "
+                            "after capture failed."
+                        )
+                raise
+            if prior_cpu_state == "running":
+                operation.progress = {"phase": "resuming prior CPU run state", "percent": 99}
+                self._run_uart("resume")
+                with self._lock:
+                    self._cpu_state = "running"
+                    self._cpu_state_basis = (
+                        "VGA Snapshot restored the previously acknowledged running state."
+                    )
+            elif auto_halted:
+                with self._lock:
+                    self._cpu_state_basis = (
+                        "VGA Snapshot halted an unknown prior CPU state and left it halted for safety."
+                    )
+            return {
+                "characters": byte_count,
+                "font_bytes": len(font_rows),
+                "rows": vga["rows"],
+                "columns": vga["columns"],
+                "prior_cpu_state": prior_cpu_state,
+                "final_cpu_state": self._cpu_state,
+                "exact_memory_snapshot": True,
+            }
 
         return self.start_operation("Refresh VGA text", "vga", action)
 
@@ -590,13 +768,15 @@ class GuiController:
 
     # ----- programs and FPGA flows -------------------------------------
 
-    def builder_flow(self, action_name: str, selector: str, toolchain: str = "native") -> dict:
+    def builder_flow(self, action_name: str, selector: str, toolchain: str = "auto") -> dict:
         if selector not in frog_builder.SOFTWARE_IMAGE_SELECTORS:
             raise GuiError(f"Unknown registered software selector: {selector}")
         if action_name not in self._builder_actions:
             raise GuiError(f"Unsupported builder action: {action_name}")
+        if toolchain == "auto":
+            toolchain = self._recommended_toolchain
         if toolchain not in {"native", "wsl"}:
-            raise GuiError("Software toolchain must be native or wsl.")
+            raise GuiError("Software toolchain must be auto, native, or wsl.")
 
         titles = {
             "build-software": "Build software image",
@@ -623,12 +803,28 @@ class GuiController:
                     self._cpu_state = "unknown"
                     self._cpu_state_basis = "UART closed before FPGA programming; reconnect after the board is configured."
             function = self._builder_actions[action_name]
-            if action_name == "build-software":
-                report = function(selector, dry_run=False, toolchain_backend=toolchain)
-            elif action_name in {"full-compile", "mif-reload"}:
-                report = function(selector, dry_run=False, software_toolchain=toolchain)
-            else:
-                report = function(selector, dry_run=False, artifact_flow="auto")
+            try:
+                if action_name == "build-software":
+                    report = function(selector, dry_run=False, toolchain_backend=toolchain)
+                elif action_name in {"full-compile", "mif-reload"}:
+                    report = function(selector, dry_run=False, software_toolchain=toolchain)
+                else:
+                    report = function(selector, dry_run=False, artifact_flow="auto")
+            except Exception as exc:
+                message = str(exc)
+                if "toolchain" in message.lower() or "gcc" in message.lower():
+                    remediation = (
+                        "Use Software toolchain: Auto/WSL on Windows. In WSL install "
+                        "gcc-riscv64-unknown-elf and binutils-riscv64-unknown-elf."
+                    )
+                elif "quartus" in message.lower() and not self._host["quartus_available"]:
+                    remediation = (
+                        "Install Quartus Programmer/Prime or launch with FROG_QUARTUS_BIN set to "
+                        "the Quartus bin64 directory. The GUI will then route through the builder."
+                    )
+                else:
+                    remediation = "Inspect the named builder prerequisite/report and correct it before retrying."
+                raise BuilderFlowError(message, remediation) from exc
             if not report.get("ok"):
                 raise BuilderFlowError(
                     str(report.get("error") or report.get("reason") or "Builder flow failed."),
@@ -939,14 +1135,100 @@ class GuiController:
         result = []
         for selector in sorted(frog_builder.SOFTWARE_IMAGE_SELECTORS):
             generated = REPO_ROOT / "workdir" / "build" / "software_images" / selector / f"{selector}.image.json"
+            full_report = (
+                REPO_ROOT / "workdir" / "fpga" / "rv_cpu" / "de10_lite" /
+                selector / "quartus_full_compile" / "reports" / "quartus_full_compile.json"
+            )
+            reload_report = (
+                REPO_ROOT / "workdir" / "fpga" / "rv_cpu" / "de10_lite" /
+                selector / "mif_reload" / "reports" / "mif_reload.json"
+            )
+            manifest_path = REPO_ROOT / frog_builder.SOFTWARE_IMAGE_SELECTORS[selector]["manifest"]
+            try:
+                description = str(json.loads(manifest_path.read_text(encoding="utf-8")).get("description", ""))
+            except (OSError, ValueError):
+                description = "Registered FROG software image."
+            image_ready = self._artifact_is_current(generated, selector)
+            full_ready = self._successful_report(full_report, selector)
+            reload_ready = self._successful_report(reload_report, selector)
             result.append({
                 "selector": selector,
                 "source_manifest": frog_builder.SOFTWARE_IMAGE_SELECTORS[selector]["manifest"],
                 "generated_manifest": str(generated.relative_to(REPO_ROOT)),
-                "image_ready": generated.is_file(),
+                "image_ready": image_ready,
                 "default_fpga_image": selector == "frog-welcome",
+                "description": description,
+                "game": selector in {
+                    "fpga-demo", "snake-game", "dino-game", "tic-tac-toe"
+                },
+                "full_compile_ready": full_ready,
+                "mif_reload_ready": reload_ready,
+                "program_ready": full_ready or reload_ready,
             })
         return result
+
+    @staticmethod
+    def _artifact_is_current(path: Path, selector: str) -> bool:
+        if not path.is_file():
+            return False
+        try:
+            manifest_path = REPO_ROOT / frog_builder.SOFTWARE_IMAGE_SELECTORS[selector]["manifest"]
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            inputs = [
+                manifest_path,
+                REPO_ROOT / manifest["linker_script"],
+                REPO_ROOT / manifest["memory_map"],
+                *(REPO_ROOT / source for source in manifest["sources"]),
+            ]
+            artifact_time = path.stat().st_mtime_ns
+            return all(item.is_file() and item.stat().st_mtime_ns <= artifact_time for item in inputs)
+        except (KeyError, OSError, TypeError, ValueError):
+            return False
+
+    @classmethod
+    def _successful_report(cls, path: Path, selector: str) -> bool:
+        try:
+            report = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        return (
+            bool(report.get("ok"))
+            and report.get("status") in {None, "success", "passed"}
+            and cls._artifact_is_current(path, selector)
+        )
+
+    @staticmethod
+    def _games() -> list[dict]:
+        return [
+            {
+                "selector": "fpga-demo",
+                "title": "Math Challenge",
+                "description": "Answer an endless set of arithmetic questions and trigger the LED party.",
+                "controls": "Type answers in the Application Terminal; Q returns to the menu.",
+                "accent": "cyan",
+            },
+            {
+                "selector": "snake-game",
+                "title": "FROG Snake",
+                "description": "Guide the snake around the VGA arena, eat apples, and grow without crashing.",
+                "controls": "Arrow keys or WASD; P pauses, R restarts, Q quits.",
+                "accent": "green",
+            },
+            {
+                "selector": "dino-game",
+                "title": "FROG Runner",
+                "description": "Jump over obstacles in a source-built dinosaur-style VGA runner.",
+                "controls": "Space, W, or the Up controller; P pauses, R restarts, Q quits.",
+                "accent": "cyan",
+            },
+            {
+                "selector": "tic-tac-toe",
+                "title": "Tic-Tac-Toe",
+                "description": "Play X against the FROG CPU on a large VGA board.",
+                "controls": "Keys 1-9 choose a square; R restarts, Q quits.",
+                "accent": "amber",
+            },
+        ]
 
     @staticmethod
     def _builder_report_summary(report: dict) -> dict:

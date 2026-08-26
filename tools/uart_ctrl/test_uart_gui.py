@@ -46,6 +46,7 @@ class FakeTransport:
         self.packets: list[bytes] = []
         self.corrupt_next = False
         self.status_next = protocol.Status.OK
+        self.status_by_opcode_once: dict[protocol.Opcode, protocol.Status] = {}
         self.memory: dict[int, int] = {
             0x20000020: 0x3F,
             0x20000024: 0x06,
@@ -70,6 +71,7 @@ class FakeTransport:
         opcode = protocol.Opcode(packet[2])
         address = int.from_bytes(packet[4:8], "little")
         data = int.from_bytes(packet[8:12], "little")
+        response_status = self.status_by_opcode_once.pop(opcode, self.status_next)
         if opcode in {protocol.Opcode.WRITE, protocol.Opcode.LOAD_IMAGE}:
             self.memory[address] = data
         responses = []
@@ -86,7 +88,7 @@ class FakeTransport:
                     address=response_address,
                     data=response_data,
                     burst_length=max(1, response_count - index),
-                    status=self.status_next,
+                    status=response_status,
                     corrupt_crc=self.corrupt_next and index == 0,
                 )
             )
@@ -211,6 +213,81 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(operation["error"]["kind"], "invalid-state")
         self.assertEqual(len(self.transports[-1].packets), packet_count)
 
+    def test_memory_actions_fail_before_transport_when_cpu_is_not_halted(self) -> None:
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        wait_operation(self.controller)
+        transport = self.transports[-1]
+        packet_count = len(transport.packets)
+        self.controller.memory_read(0x20000038)
+        operation = wait_operation(self.controller)
+        self.assertEqual(operation["status"], "failed")
+        self.assertEqual(operation["error"]["kind"], "invalid-state")
+        self.assertEqual(len(transport.packets), packet_count)
+
+    def test_vga_snapshot_halts_reads_exact_bytes_and_restores_running_state(self) -> None:
+        transport = self.connect_and_halt()
+        self.controller.cpu_command("resume")
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        vga_base = self.controller.state()["memory_map"]["vga"]["text_base"]
+        font_base = next(
+            item["address"]
+            for item in self.controller.state()["memory_map"]["known_addresses"]
+            if item["name"] == "vga_font"
+        )
+        transport.memory[vga_base] = 0x474f5246
+        transport.memory[font_base] = 0x00000001
+        before = len(transport.packets)
+        self.controller.refresh_vga()
+        operation = wait_operation(self.controller)
+        self.assertEqual(operation["status"], "passed")
+        packets = transport.packets[before:]
+        self.assertEqual(protocol.Opcode(packets[0][2]), protocol.Opcode.HALT)
+        self.assertEqual(protocol.Opcode(packets[-1][2]), protocol.Opcode.RESUME)
+        self.assertEqual(
+            sum(
+                protocol.Opcode(packet[2]) == protocol.Opcode.BURST_READ
+                for packet in packets
+            ),
+            103,
+        )
+        state = self.controller.state()
+        self.assertEqual(state["cpu"]["state"], "running")
+        self.assertEqual(state["vga"]["codes"][:4], [ord("F"), ord("R"), ord("O"), ord("G")])
+        self.assertEqual(len(state["vga"]["codes"]), 2400)
+        self.assertEqual(len(state["vga"]["font_rows"]), 4096)
+        self.assertEqual(state["vga"]["font_rows"][:4], [1, 0, 0, 0])
+        self.assertTrue(state["vga"]["exact_raster"])
+
+    def test_vga_snapshot_from_unknown_state_leaves_cpu_safely_halted(self) -> None:
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        wait_operation(self.controller)
+        transport = self.transports[-1]
+        self.controller.refresh_vga()
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.assertEqual(self.controller.state()["cpu"]["state"], "halted")
+        self.assertNotEqual(protocol.Opcode(transport.packets[-1][2]), protocol.Opcode.RESUME)
+
+    def test_failed_vga_snapshot_restores_known_running_state_without_retry(self) -> None:
+        transport = self.connect_and_halt()
+        self.controller.cpu_command("resume")
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        before = len(transport.packets)
+        transport.status_by_opcode_once[protocol.Opcode.BURST_READ] = protocol.Status.MALFORMED
+
+        self.controller.refresh_vga()
+        operation = wait_operation(self.controller)
+
+        self.assertEqual(operation["status"], "failed")
+        self.assertEqual(operation["error"]["kind"], "target-status-error")
+        opcodes = [protocol.Opcode(packet[2]) for packet in transport.packets[before:]]
+        self.assertEqual(opcodes, [
+            protocol.Opcode.HALT,
+            protocol.Opcode.BURST_READ,
+            protocol.Opcode.RESUME,
+        ])
+        self.assertEqual(self.controller.state()["cpu"]["state"], "running")
+        self.assertEqual(self.controller.state()["connection"]["state"], "connected")
+
     def test_crc_failure_stops_without_retry_and_invalidates_session(self) -> None:
         transport = self.connect_and_halt()
         before = len(transport.packets)
@@ -319,6 +396,13 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(state["memory_map"]["vga"]["columns"], 80)
         self.assertFalse(state["safety"]["automatic_retries"])
         self.assertIn("#164", state["safety"]["bulk_load_reliability"])
+        self.assertEqual(
+            {game["selector"] for game in state["games"]},
+            {"fpga-demo", "snake-game", "dino-game", "tic-tac-toe"},
+        )
+        font = self.controller.vga_font()
+        self.assertEqual(len(font["rows"]), 4096)
+        self.assertTrue(font["bit_zero_is_leftmost"])
 
 
 class SharedBackendProgressTests(unittest.TestCase):
@@ -369,6 +453,13 @@ class HttpAndAssetTests(unittest.TestCase):
         self.assertTrue(payload["ok"])
         self.assertEqual(payload["data"]["connection"]["state"], "disconnected")
 
+    def test_vga_font_api_exposes_checked_in_exact_raster(self) -> None:
+        with urllib.request.urlopen(self.base + "/api/vga/font", timeout=1.0) as response:
+            payload = json.loads(response.read())
+        self.assertTrue(payload["ok"])
+        self.assertEqual(len(payload["data"]["rows"]), 4096)
+        self.assertEqual(len(payload["data"]["sha256"]), 64)
+
     def test_cross_origin_post_is_rejected(self) -> None:
         request = urllib.request.Request(
             self.base + "/api/ports/refresh",
@@ -386,6 +477,9 @@ class HttpAndAssetTests(unittest.TestCase):
         self.assertNotIn("<script>", html)
         self.assertIn("Copy Diagnostics", html)
         self.assertIn("Issue #164", html)
+        self.assertIn("FROG Arcade", html)
+        self.assertIn('id="vgaScreen"', html)
+        self.assertIn("Capture VGA Snapshot", html)
 
 
 if __name__ == "__main__":

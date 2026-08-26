@@ -26,19 +26,47 @@ Launch the local GUI from the repository root:
 cfg\bin\frog-uart-gui.cmd
 ```
 
+From Git Bash use POSIX syntax (not PowerShell `$env:PATH` syntax or Windows
+backslashes):
+
+```text
+./cfg/bin/frog-uart-gui
+```
+
+The wrapper selects `python3`, then `python`, unless `FROG_PYTHON` explicitly
+chooses another interpreter.
+
 or:
 
 ```text
 python tools/uart_ctrl/uart_gui.py
 ```
 
-The browser application provides Connection, Board, Programs, Debug, FPGA,
-Terminal, and Logs views. It uses the same UART planner/codec/transport and
+The browser application provides Connection, Board, Games, Programs, Debug,
+FPGA, Terminal, and Logs views. It uses the same UART planner/codec/transport and
 builder-owned FPGA functions as the CLIs; it does not accept an arbitrary SOF,
 call Quartus directly, or retry failed writes. Live Update defaults to a
 conservative two-second board-MMIO refresh, excludes VGA bulk reads, and pauses
 while another operation is active. Its first failed poll stops Live Update and
-remains visible without retry. See `wiki/tools/uart-gui/{PRD,specs}.md`.
+remains visible without retry. The Board view uses an explicit coherent VGA
+snapshot of text RAM, font RAM, and color to render the same 80x30 codepoint,
+glyph, and color state as the physical 640x480 text output. See
+`wiki/tools/uart-gui/{PRD,specs}.md`.
+
+On Windows the GUI's `Auto (recommended)` software toolchain uses WSL when it
+is installed, avoiding a required native RISC-V GCC `PATH`. It also discovers a
+complete Quartus Lite install from `PATH`, `FROG_QUARTUS_BIN`,
+`QUARTUS_ROOTDIR`, or standard `C:\altera_lite` / `C:\intelFPGA_lite`
+locations. This discovery does not call vendor tools directly; all FPGA work
+still goes through the builder. The UI reports missing prerequisites and keeps
+dependent actions disabled instead of starting a known-doomed operation.
+
+The Games view offers the FROG Math Challenge, FROG Snake, FROG Runner, and
+Tic-Tac-Toe as normal source-built selectors. Build first, use Full FPGA Compile (or a
+compatible MIF Reload) and Program FPGA, then set SW9=1 while idle and open the
+Terminal view. Snake accepts WASD/P/R/Q; Runner accepts Space or W plus P/R/Q;
+Tic-Tac-Toe accepts 1-9/R/Q. A PS/2
+keyboard may use the same controls without changing UART mode.
 
 Connect a 3.3 V USB-UART adapter with crossed data signals: adapter TX to
 DE10-Lite Arduino D0/RX, adapter RX to Arduino D1/TX, and a shared ground. Never

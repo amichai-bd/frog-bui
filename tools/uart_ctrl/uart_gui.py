@@ -121,6 +121,8 @@ class ControlCenterHandler(BaseHTTPRequestHandler):
             self._send_asset(ASSET_ROOT / "app.js")
         elif path == "/api/state":
             self._send_json(HTTPStatus.OK, {"ok": True, "data": self.controller.state()})
+        elif path == "/api/vga/font":
+            self._send_json(HTTPStatus.OK, {"ok": True, "data": self.controller.vga_font()})
         elif path == "/api/diagnostics":
             self._send_json(HTTPStatus.OK, {"ok": True, "data": self.controller.diagnostics()})
         elif path == "/api/health":
@@ -204,17 +206,17 @@ class ControlCenterHandler(BaseHTTPRequestHandler):
             return c.stop_live_update(), False
         if path == "/api/program/build":
             return c.builder_flow(
-                "build-software", str(payload.get("selector", "")), str(payload.get("toolchain", "native"))
+                "build-software", str(payload.get("selector", "")), str(payload.get("toolchain", "auto"))
             ), True
         if path == "/api/program/load":
             return c.load_image(str(payload.get("selector", ""))), True
         if path == "/api/fpga/full":
             return c.builder_flow(
-                "full-compile", str(payload.get("selector", "")), str(payload.get("toolchain", "native"))
+                "full-compile", str(payload.get("selector", "")), str(payload.get("toolchain", "auto"))
             ), True
         if path == "/api/fpga/reload":
             return c.builder_flow(
-                "mif-reload", str(payload.get("selector", "")), str(payload.get("toolchain", "native"))
+                "mif-reload", str(payload.get("selector", "")), str(payload.get("toolchain", "auto"))
             ), True
         if path == "/api/fpga/program":
             return c.builder_flow("program-fpga", str(payload.get("selector", ""))), True

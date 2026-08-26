@@ -210,7 +210,8 @@ assign different runner or log contracts.
   tests inject serial, terminal, and builder seams; they do not open hardware or
   relabel a physical operation as passing.
 - Hosted software-image validation really builds `c-smoke`, `mmio-basic`,
-  `vga-pixel-smoke`, `console-demo`, and `fpga-demo`. Hosted validation alone
+  `vga-pixel-smoke`, `console-demo`, `fpga-demo`, `snake-game`, `dino-game`,
+  and `tic-tac-toe`. Hosted validation alone
   does not claim CPU execution. The five finite self-hosted level1 selectors
   named above are executable SoC evidence; `fpga-demo` remains independently
   build/board-facing and does not claim board execution.

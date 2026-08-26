@@ -6,6 +6,8 @@ const app = {
   lastCompletedOperation: null,
   logFilter: "all",
   selectedProgram: null,
+  selectedGame: "snake-game",
+  vgaFontRows: null,
   lastTerminalTextLength: 0,
   pollTimer: null,
 };
@@ -220,6 +222,36 @@ function irgbToCss(index) {
   return `rgb(${channel(2)}, ${channel(1)}, ${channel(0)})`;
 }
 
+function normalizeVgaCodes(vga) {
+  if (Array.isArray(vga.codes) && vga.codes.length >= 2400) return vga.codes.slice(0, 2400).map((value) => Number(value) & 0xff);
+  return (vga.rows || []).join("").padEnd(2400, " ").slice(0, 2400).split("").map((value) => value.charCodeAt(0) & 0xff);
+}
+
+function drawVgaSnapshot(state) {
+  const canvas = $("vgaScreen");
+  const context = canvas.getContext("2d");
+  context.imageSmoothingEnabled = false;
+  const color = Number(state.board.vga_text_color || 0);
+  context.fillStyle = irgbToCss(color & 0xf);
+  context.fillRect(0, 0, 640, 480);
+  const fontRows = state.vga.font_rows || app.vgaFontRows;
+  if (!state.vga.available || !fontRows) return;
+  const codes = normalizeVgaCodes(state.vga);
+  context.fillStyle = irgbToCss((color >> 4) & 0xf);
+  for (let cell = 0; cell < 2400; cell += 1) {
+    const code = codes[cell];
+    const x = (cell - Math.floor(cell / 80) * 80) * 8;
+    const y = Math.floor(cell / 80) * 16;
+    const fontBase = code * 16;
+    for (let glyphRow = 0; glyphRow < 16; glyphRow += 1) {
+      const bits = fontRows[fontBase + glyphRow] || 0;
+      for (let bit = 0; bit < 8; bit += 1) {
+        if (bits & (1 << bit)) context.fillRect(x + bit, y + glyphRow, 1, 1);
+      }
+    }
+  }
+}
+
 function renderBoard(state) {
   const board = state.board;
   $("boardUpdated").textContent = board.available && board.updated_at ? `Updated ${new Date(board.updated_at).toLocaleTimeString()}` : "Not read yet";
@@ -243,13 +275,14 @@ function renderBoard(state) {
   if (board.vga_status & 4) vgaStatus.push("V blank");
   $("vgaStatusValue").textContent = board.available ? (vgaStatus.join(" · ") || "Active scan") : "Unknown";
 
-  if (state.vga.available) {
-    $("vgaScreen").textContent = state.vga.rows.join("\n");
-    $("vgaScreen").style.color = irgbToCss((Number(board.vga_text_color) >> 4) & 0xf);
-    $("vgaScreen").style.background = irgbToCss(Number(board.vga_text_color) & 0xf);
+  drawVgaSnapshot(state);
+  $("vgaPlaceholder").classList.toggle("hidden", Boolean(state.vga.available));
+  if (state.vga.available && state.vga.updated_at) {
+    badge($("vgaSnapshotBadge"), "success", "Exact memory snapshot");
+    $("vgaSnapshotTime").textContent = `Captured ${new Date(state.vga.updated_at).toLocaleTimeString()} while CPU was ${state.vga.capture_cpu_state || "halted"}.`;
   } else {
-    $("vgaScreen").textContent = "VGA preview is available after connecting and halting the CPU.";
-    $("vgaScreen").removeAttribute("style");
+    badge($("vgaSnapshotBadge"), "neutral", "No snapshot");
+    $("vgaSnapshotTime").textContent = state.connection.state === "connected" ? "Capture the current display when ready." : "Connect to capture the display.";
   }
   badge($("liveBadge"), state.live_update.enabled ? "success" : "neutral", state.live_update.enabled ? `Running · ${state.live_update.interval_seconds}s` : "Stopped");
   $("liveToggle").textContent = state.live_update.enabled ? "Stop Live Update" : "Start Live Update";
@@ -274,6 +307,46 @@ function renderPrograms(state) {
   const generated = document.createElement("span");
   generated.textContent = selected.generated_manifest;
   $("programStatus").append(strong, source, generated);
+  const host = state.host;
+  $("hostCapabilities").textContent = `${host.platform}: Auto uses ${host.recommended_software_toolchain.toUpperCase()} · Quartus ${host.quartus_available ? `ready (${host.quartus_bin})` : "not found"}`;
+}
+
+function renderGames(state) {
+  const programs = new Map(state.programs.map((program) => [program.selector, program]));
+  const options = state.games.map((game) => ({value: game.selector, label: game.title}));
+  setSelectOptions($("gameSelect"), options, app.selectedGame);
+  app.selectedGame = $("gameSelect").value || state.games[0]?.selector;
+  $("gameCards").innerHTML = "";
+  state.games.forEach((game) => {
+    const program = programs.get(game.selector);
+    const card = document.createElement("article");
+    card.className = `card game-card${game.selector === app.selectedGame ? " selected" : ""}`;
+    card.tabIndex = 0;
+    const kicker = document.createElement("span"); kicker.className = "card-kicker"; kicker.textContent = `${program?.image_ready ? "IMAGE READY" : "BUILD REQUIRED"} · ${game.selector}`;
+    const title = document.createElement("h3"); title.textContent = game.title;
+    const description = document.createElement("p"); description.textContent = game.description;
+    const controls = document.createElement("small"); controls.textContent = game.controls;
+    card.append(kicker, title, description, controls);
+    card.onclick = () => { app.selectedGame = game.selector; $("gameSelect").value = game.selector; renderGames(app.state); renderButtons(app.state); };
+    card.onkeydown = (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); card.click(); } };
+    $("gameCards").append(card);
+  });
+  const game = state.games.find((item) => item.selector === app.selectedGame);
+  const program = programs.get(app.selectedGame);
+  $("gameStatus").innerHTML = "";
+  const strong = document.createElement("strong"); strong.textContent = program?.image_ready ? "Game image ready" : "Build this game first";
+  const description = document.createElement("span"); description.textContent = game?.description || "";
+  const controls = document.createElement("span"); controls.textContent = game?.controls || "";
+  $("gameStatus").append(strong, description, controls);
+  $("gameControlHint").textContent = game?.controls || "Select a game.";
+  badge($("gameTerminalBadge"), state.terminal.active ? "success" : "neutral", state.terminal.active ? "Terminal active · controls enabled" : "Terminal inactive");
+}
+
+function renderFpgaStatus(state) {
+  const selected = state.programs.find((program) => program.selector === $("fpgaProgramSelect").value);
+  if (!selected) return;
+  const artifact = selected.mif_reload_ready ? "MIF-reload SOF ready" : selected.full_compile_ready ? "Full-compile SOF ready" : "Run Full Compile first";
+  $("fpgaSelectorStatus").textContent = `${artifact} · Quartus ${state.host.quartus_available ? "available" : "not found"}`;
 }
 
 function renderLoadProgress(state) {
@@ -365,6 +438,8 @@ function renderButtons(state) {
   const terminal = state.terminal.active;
   const halted = state.cpu.state === "halted";
   const imageReady = state.programs.find((program) => program.selector === $("programSelect").value)?.image_ready;
+  const fpgaProgram = state.programs.find((program) => program.selector === $("fpgaProgramSelect").value);
+  const gameProgram = state.programs.find((program) => program.selector === $("gameSelect").value);
 
   $("portSelect").disabled = busy || connected || terminal;
   $("baudSelect").disabled = busy || connected || terminal;
@@ -373,17 +448,26 @@ function renderButtons(state) {
   $("connectButton").disabled = busy || connected || terminal || !$("portSelect").value;
   $("pingButton").disabled = busy || !connected;
   $("disconnectButton").disabled = busy || (!connected && !terminal && state.connection.state !== "error");
-  ["haltCpu", "haltFromBoard", "resetPc", "resumeCpu", "readMemory", "writeMemory"].forEach((id) => $(id).disabled = busy || !connected);
+  ["haltCpu", "haltFromBoard", "resetPc", "resumeCpu"].forEach((id) => $(id).disabled = busy || !connected);
+  ["readMemory", "writeMemory"].forEach((id) => $(id).disabled = busy || !connected || !halted);
   $("resetPc").disabled = busy || !connected || !halted;
-  ["refreshBoard", "refreshVga"].forEach((id) => $(id).disabled = busy || !connected || !halted);
+  $("refreshBoard").disabled = busy || !connected || !halted;
+  $("refreshVga").disabled = busy || !connected;
   $("liveToggle").disabled = (!state.live_update.enabled && (busy || !connected || !halted));
   $("liveInterval").disabled = state.live_update.enabled || busy;
   $("buildSoftware").disabled = busy || terminal;
   $("loadImage").disabled = busy || !connected || !imageReady;
-  ["fullCompile", "mifReload", "programFpga"].forEach((id) => $(id).disabled = busy || terminal);
+  $("fullCompile").disabled = busy || terminal || !state.host.quartus_available;
+  $("mifReload").disabled = busy || terminal || !state.host.quartus_available || !fpgaProgram?.full_compile_ready;
+  $("programFpga").disabled = busy || terminal || !state.host.quartus_available || !fpgaProgram?.program_ready;
   $("terminalToggle").disabled = busy || (!terminal && !connected);
   $("terminalInput").disabled = !terminal || busy;
   $("terminalForm").querySelector("button").disabled = !terminal || busy;
+  $("gameBuild").disabled = busy || terminal;
+  $("gameLoad").disabled = busy || !connected || !gameProgram?.image_ready;
+  $("gameOpenFpga").disabled = busy || terminal;
+  $("gameOpenTerminal").disabled = busy || (!terminal && !connected);
+  document.querySelectorAll(".game-key, .tic-keys button").forEach((button) => button.disabled = !terminal || busy);
   document.querySelectorAll(".lamp button, .seven-seg .segment").forEach((element) => {
     element.style.pointerEvents = connected && halted && !busy ? "auto" : "none";
   });
@@ -404,6 +488,8 @@ function render(state) {
   renderOperation(state);
   renderBoard(state);
   renderPrograms(state);
+  renderGames(state);
+  renderFpgaStatus(state);
   renderLoadProgress(state);
   renderKnownAddresses(state);
   renderTerminal(state);
@@ -454,6 +540,21 @@ async function toggleHexSegment(digit, bit) {
   await startAction("/api/board/write", {register: `hex${digit}`, value});
 }
 
+async function sendGameKey(key, element = null) {
+  if (!app.state?.terminal.active) {
+    showToast("Application Terminal required", "Set SW9=1 while idle, enter the Application Terminal, then use the game controls.", "warning");
+    return;
+  }
+  if (element) element.classList.add("pressed");
+  try {
+    await post("/api/terminal/send", {text: key});
+  } catch (error) {
+    errorToast(error, "Game input failed");
+  } finally {
+    if (element) window.setTimeout(() => element.classList.remove("pressed"), 120);
+  }
+}
+
 function bindEvents() {
   document.querySelectorAll(".nav-item").forEach((item) => item.onclick = () => switchTab(item.dataset.tab));
   $("refreshPorts").onclick = () => startAction("/api/ports/refresh");
@@ -492,6 +593,36 @@ function bindEvents() {
   $("fullCompile").onclick = () => startAction("/api/fpga/full", {selector: $("fpgaProgramSelect").value, toolchain: $("toolchainSelect").value});
   $("mifReload").onclick = () => startAction("/api/fpga/reload", {selector: $("fpgaProgramSelect").value, toolchain: $("toolchainSelect").value});
   $("programFpga").onclick = () => startAction("/api/fpga/program", {selector: $("fpgaProgramSelect").value});
+  $("fpgaProgramSelect").onchange = () => { renderFpgaStatus(app.state); renderButtons(app.state); };
+  $("gameSelect").onchange = () => { app.selectedGame = $("gameSelect").value; renderGames(app.state); renderButtons(app.state); };
+  $("gameBuild").onclick = () => {
+    app.selectedProgram = $("gameSelect").value;
+    $("programSelect").value = app.selectedProgram;
+    startAction("/api/program/build", {selector: app.selectedProgram, toolchain: $("toolchainSelect").value});
+  };
+  $("gameLoad").onclick = () => startAction("/api/program/load", {selector: $("gameSelect").value});
+  $("gameOpenFpga").onclick = () => {
+    $("fpgaProgramSelect").value = $("gameSelect").value;
+    renderFpgaStatus(app.state);
+    renderButtons(app.state);
+    switchTab("fpga");
+  };
+  $("gameOpenTerminal").onclick = async () => {
+    if (!app.state?.terminal.active && !(await startAction("/api/terminal/start"))) return;
+    switchTab("terminal");
+  };
+  document.querySelectorAll(".game-key, .tic-keys button").forEach((button) => {
+    button.onclick = () => sendGameKey(button.dataset.key, button);
+  });
+  $("gameKeyboard").addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
+    const map = {ArrowUp: "w", ArrowDown: "s", ArrowLeft: "a", ArrowRight: "d"};
+    const key = map[event.key] || (event.key === " " ? " " : (/^[wasdprq1-9]$/i.test(event.key) ? event.key.toLowerCase() : null));
+    if (!key) return;
+    event.preventDefault();
+    const button = document.querySelector(`[data-key="${key}"]`);
+    sendGameKey(key, button);
+  });
   $("terminalToggle").onclick = () => app.state?.terminal.active ? startAction("/api/terminal/stop") : startAction("/api/terminal/start");
   $("clearTerminal").onclick = () => startAction("/api/terminal/clear");
   $("terminalForm").onsubmit = async (event) => {
@@ -518,6 +649,7 @@ function bindEvents() {
 async function startup() {
   initializeBoardWidgets();
   bindEvents();
+  app.vgaFontRows = (await request("/api/vga/font")).rows;
   await refreshState();
   app.pollTimer = window.setInterval(refreshState, 600);
 }

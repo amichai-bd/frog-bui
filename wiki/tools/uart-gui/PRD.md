@@ -18,6 +18,8 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
   see DE10-Lite HEX, LEDR, SW, KEY, VGA color/status, and VGA text state.
 - A user can build a registered software selector and choose intentionally
   between UART Load, MIF Reload, Full FPGA Compile, and Program FPGA.
+- A learner can select and play source-built FROG games through the real VGA,
+  PS/2, and application-UART paths rather than an emulated browser game.
 - A CPU application can use the real Issue #184 raw UART terminal without
   translating terminal text into debug writes.
 - A failure explains what happened, where it happened, what to try next, and
@@ -31,7 +33,7 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
 2. **State is visible.** Disconnected, connecting, connected, terminal, busy,
    CPU-running/halted/unknown, success, and error states never depend on reading
    a raw transcript.
-3. **Common first, advanced second.** Board and Program workflows are primary;
+3. **Common first, advanced second.** Board, Games, and Program workflows are primary;
    direct memory writes are isolated in the Debug view with side-effect warnings.
 4. **Long operations are honest.** Progress uses real acknowledgement counts or
    coarse builder phases. The GUI never invents completion or reliability.
@@ -45,7 +47,8 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
 
 | View | User outcome |
 | --- | --- |
-| Board | Realistic six-digit seven-segment view, LEDR, SW, KEY, VGA metadata, and readable 80x30 VGA preview. |
+| Board | Large pixel-exact 640x480 VGA snapshot plus compact six-digit seven-segment, LEDR, SW, KEY, color, and status state. |
+| Games | Source-built Math Challenge, Snake, FROG Runner, and Tic-Tac-Toe catalog with build/program guidance and real terminal/PS2 controls. |
 | Programs | Registered selector, generated-image readiness, Build Software, and acknowledged UART Load progress. |
 | Debug | Explicit CPU controls plus canonical-address memory/MMIO read and warned write forms. |
 | FPGA | Clear Full Compile, MIF Reload, and safe Program FPGA cards with distinct effects. |
@@ -69,9 +72,12 @@ reliability while #164 remains open.
 
 - A second UART protocol, transport implementation, or memory-map parser.
 - Arbitrary SOF/MIF programming, direct `quartus_pgm`, or hidden vendor calls.
-- Implicitly halting the CPU to make polling or reads appear to work.
+- Implicitly halting the CPU for polling or ordinary reads. A user-requested VGA
+  snapshot may perform a visible halt/read/resume handoff because a coherent
+  CPU-visible capture requires it.
 - Source-level debugging, GDB, disassembly, waveforms, or a full IDE.
-- Mentor-demo-specific game key mailboxes without a general FROG contract.
+- Opaque mentor binaries or the mentor-only LEDR key mailbox. FROG games are
+  checked-in sources using the public display and console-input contracts.
 - Aggressive continuous VGA reads or bulk VGA editing while transport
   reliability remains unresolved.
 - Saving generated software images, MIFs, SOFs, or reports as source.

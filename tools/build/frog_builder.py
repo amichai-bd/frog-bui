@@ -1673,6 +1673,15 @@ SOFTWARE_IMAGE_SELECTORS = {
     "frog-welcome": _demo_software_image_selector(
         "frog-welcome", "src/sw/runtime/frog_welcome.c"
     ),
+    "snake-game": _demo_software_image_selector(
+        "snake-game", "src/sw/runtime/snake_game.c"
+    ),
+    "dino-game": _demo_software_image_selector(
+        "dino-game", "src/sw/runtime/dino_game.c"
+    ),
+    "tic-tac-toe": _demo_software_image_selector(
+        "tic-tac-toe", "src/sw/runtime/tic_tac_toe.c"
+    ),
     "illegal-trap-runtime": _illegal_trap_software_image_selector(),
 }
 

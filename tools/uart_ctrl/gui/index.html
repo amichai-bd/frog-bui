@@ -57,6 +57,7 @@
     <div class="workspace">
       <nav class="sidebar" aria-label="Control Center sections">
         <button class="nav-item active" data-tab="board"><span>▦</span><span>Board</span></button>
+        <button class="nav-item" data-tab="games"><span>✦</span><span>Games</span></button>
         <button class="nav-item" data-tab="programs"><span>▶</span><span>Programs</span></button>
         <button class="nav-item" data-tab="debug"><span>⌁</span><span>Debug</span></button>
         <button class="nav-item" data-tab="fpga"><span>◇</span><span>FPGA</span></button>
@@ -81,7 +82,7 @@
 
         <section class="tab-panel active" data-panel="board">
           <div class="page-heading">
-            <div><p class="eyebrow">LIVE HARDWARE VIEW</p><h2>DE10-Lite Board</h2><p>Read the board at a glance. Debug memory reads require an acknowledged CPU halt.</p></div>
+            <div><p class="eyebrow">HARDWARE-BACKED SNAPSHOT</p><h2>DE10-Lite Board</h2><p>See the exact VGA text memory and board I/O. A VGA capture explicitly pauses the CPU when needed and restores a known running state.</p></div>
             <div class="heading-actions">
               <button id="haltFromBoard" class="button button-secondary">Halt CPU</button>
               <button id="refreshBoard" class="button button-primary">Refresh Board</button>
@@ -89,9 +90,25 @@
           </div>
 
           <div class="board-grid">
+            <article class="card vga-card">
+              <div class="card-heading">
+                <div><span class="card-kicker">EXACT 640 × 480 TEXT RASTER</span><h3>VGA Preview</h3></div>
+                <button id="refreshVga" class="button button-primary">Capture VGA Snapshot</button>
+              </div>
+              <div class="snapshot-line"><span id="vgaSnapshotBadge" class="badge badge-neutral"><i></i> No snapshot</span><span id="vgaSnapshotTime">Connect to capture the display.</span></div>
+              <div class="monitor-frame">
+                <div class="monitor-bezel">
+                  <canvas id="vgaScreen" width="640" height="480" aria-label="Exact 80 by 30 CP437 VGA text raster"></canvas>
+                  <div id="vgaPlaceholder" class="vga-placeholder">VGA snapshot is available after connecting.</div>
+                </div>
+                <div class="monitor-foot"><span>FROG TEXT DISPLAY · CP437 8 × 16</span><i></i></div>
+              </div>
+              <p class="hint">The canvas captures the same live font RAM, bit order, 80 × 30 text bytes, and IRGB colors as the FPGA. It is an exact captured memory frame—not a claim of continuous video streaming. A failed capture stops immediately with no retry.</p>
+            </article>
+
             <article class="card board-card">
               <div class="card-heading">
-                <div><span class="card-kicker">PHYSICAL CONTROLS</span><h3>Board I/O</h3></div>
+                <div><span class="card-kicker">COMPACT PHYSICAL CONTROLS</span><h3>Board I/O</h3></div>
                 <span id="boardUpdated" class="muted">Not read yet</span>
               </div>
               <div class="de10-board">
@@ -117,20 +134,6 @@
               </div>
             </article>
 
-            <article class="card vga-card">
-              <div class="card-heading">
-                <div><span class="card-kicker">640 × 480 TEXT MODE</span><h3>VGA Preview</h3></div>
-                <button id="refreshVga" class="button button-ghost">Refresh VGA</button>
-              </div>
-              <div class="monitor-frame">
-                <div class="monitor-bezel">
-                  <pre id="vgaScreen" tabindex="0" aria-label="80 by 30 VGA text preview">VGA preview is available after connecting and halting the CPU.</pre>
-                </div>
-                <div class="monitor-foot"><span>FROG TEXT DISPLAY</span><i></i></div>
-              </div>
-              <p class="hint">VGA refresh is manual because it reads 600 words. Live Update intentionally polls only the compact board-MMIO block.</p>
-            </article>
-
             <article class="card live-card">
               <div class="card-heading">
                 <div><span class="card-kicker">CONSERVATIVE POLLING</span><h3>Live Update</h3></div>
@@ -142,6 +145,47 @@
                 <div class="suffix-input"><input id="liveInterval" value="2.0" inputmode="decimal"><span>s</span></div>
                 <button id="liveToggle" class="button button-secondary">Start Live Update</button>
               </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-panel="games">
+          <div class="page-heading">
+            <div><p class="eyebrow">PLAY ON THE REAL CPU + VGA</p><h2>FROG Arcade</h2><p>Source-built games use the normal software-image, VGA, PS/2, UART terminal, and safe FPGA workflows—never opaque imported MIFs.</p></div>
+          </div>
+          <div id="gameCards" class="game-grid"></div>
+          <div class="game-workspace">
+            <article class="card game-launcher">
+              <span class="card-kicker">SELECTED GAME</span>
+              <label for="gameSelect">Game program</label>
+              <select id="gameSelect"></select>
+              <div id="gameStatus" class="program-status"></div>
+              <div class="button-grid two game-actions">
+                <button id="gameBuild" class="button button-primary">1 · Build Game</button>
+                <button id="gameLoad" class="button button-accent">2A · UART Load</button>
+                <button id="gameOpenFpga" class="button button-secondary">2B · Open FPGA Setup</button>
+                <button id="gameOpenTerminal" class="button button-ghost">3 · Open Play Terminal</button>
+              </div>
+              <div class="notice warning"><strong>Recommended first run</strong><span>Use Full Compile → Program FPGA for the selected game. UART Load is faster but remains subject to Issue #164 and never retries a failed write.</span></div>
+            </article>
+            <article class="card game-controller-card">
+              <div class="card-heading"><div><span class="card-kicker">APPLICATION UART CONTROLLER</span><h3>Play Controls</h3></div><span id="gameTerminalBadge" class="badge badge-neutral"><i></i> Terminal inactive</span></div>
+              <p>After the game is programmed and running, set SW9=1 while UART is idle, enter the Application Terminal, then focus this controller. A PS/2 keyboard can also use the same letter/number controls directly.</p>
+              <div id="gameKeyboard" class="game-keyboard" tabindex="0" aria-label="Game keyboard controller">
+                <button class="game-key up" data-key="w">▲<small>W</small></button>
+                <button class="game-key left" data-key="a">◀<small>A</small></button>
+                <button class="game-key down" data-key="s">▼<small>S</small></button>
+                <button class="game-key right" data-key="d">▶<small>D</small></button>
+                <button class="game-key" data-key="p">Pause<small>P</small></button>
+                <button class="game-key" data-key="r">Restart<small>R</small></button>
+                <button class="game-key danger-key" data-key="q">Quit<small>Q</small></button>
+              </div>
+              <div class="tic-keys" aria-label="Tic-Tac-Toe number keys">
+                <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
+                <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
+                <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
+              </div>
+              <p id="gameControlHint" class="hint">Select a game to see its controls. Keys send one raw application byte; they never become debug writes.</p>
             </article>
           </div>
         </section>
@@ -158,9 +202,11 @@
               <div id="programStatus" class="program-status"></div>
               <label for="toolchainSelect">Software toolchain</label>
               <select id="toolchainSelect">
+                <option value="auto">Auto (recommended)</option>
                 <option value="native">Native host</option>
                 <option value="wsl">WSL (Windows)</option>
               </select>
+              <div id="hostCapabilities" class="host-capabilities"></div>
               <button id="buildSoftware" class="button button-primary button-wide">Build Software Image</button>
               <p class="hint">Compiles C/runtime sources and creates validated IMEM, DMEM, VGA text, and VGA font artifacts. It does not program the FPGA.</p>
             </article>
@@ -231,7 +277,7 @@
           <div class="page-heading">
             <div><p class="eyebrow">BUILDER-OWNED HARDWARE FLOW</p><h2>FPGA Workflow</h2><p>Each action uses repository-owned validation. The GUI never accepts an arbitrary SOF or calls Quartus directly.</p></div>
           </div>
-          <div class="fpga-selector-line"><label for="fpgaProgramSelect">Software selector</label><select id="fpgaProgramSelect"></select><span>All artifact provenance remains selector-bound.</span></div>
+          <div class="fpga-selector-line"><label for="fpgaProgramSelect">Software selector</label><select id="fpgaProgramSelect"></select><span id="fpgaSelectorStatus">All artifact provenance remains selector-bound.</span></div>
           <div class="flow-grid">
             <article class="card flow-card"><span class="flow-number">01</span><span class="card-kicker">HARDWARE + SOFTWARE</span><h3>Full FPGA Compile</h3><p>Run the complete Quartus flow and create a new validated SOF. Does not program the physical board.</p><ul><li>Rebuilds selected software image</li><li>Runs fit and timing checks</li><li>Produces builder-owned SOF</li></ul><button id="fullCompile" class="button button-primary button-wide">Run Full Compile</button></article>
             <article class="card flow-card"><span class="flow-number">02</span><span class="card-kicker">SOFTWARE-ONLY SOF UPDATE</span><h3>MIF Reload</h3><p>Update memory contents in an authenticated same-selector fitted design, then assemble a refreshed SOF.</p><ul><li>Requires current full-compile database</li><li>Validates all declared MIF bindings</li><li>Does not program the board</li></ul><button id="mifReload" class="button button-secondary button-wide">Run MIF Reload</button></article>

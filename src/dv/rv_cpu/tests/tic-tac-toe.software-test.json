@@ -1,0 +1,11 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "tic-tac-toe",
+  "software_manifest": "src/sw/assets/software_images/tic-tac-toe.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/tic-tac-toe/tic-tac-toe.image.json",
+  "imem_mif": "workdir/build/software_images/tic-tac-toe/tic-tac-toe.imem.mif",
+  "dmem_mif": "workdir/build/software_images/tic-tac-toe/tic-tac-toe.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/tic-tac-toe/tic-tac-toe.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/tic-tac-toe/tic-tac-toe.vga_font.mif",
+  "initialized_signature": {"symbol": "frog_demo_signature", "value": "0x54494354"}
+}

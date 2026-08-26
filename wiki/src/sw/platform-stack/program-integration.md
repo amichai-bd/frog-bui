@@ -14,6 +14,9 @@ descriptors. Generated CPU and display memories always come from one build.
 | `vga-pixel-smoke` | VGA text/font runtime plus custom-glyph program and four memory outputs. | Executable level1 SoC test observes signature, written storage, timed pixels, blanking/sync, and CDC status. |
 | `console-demo` | Keyboard/console/VGA runtime; host uses deterministic callback input and target uses nonblocking PS2 MMIO. | Executable level1 SoC test injects deterministic serialized Set-2 input and observes recovery, signature, text/color, and final PS2 state. |
 | `fpga-demo` | Live board-visible UART/VGA math game, line input, LED success chase, continuing heartbeat, and four memory outputs. | Build/reload-capable board acceptance image for true CPU-visible UART RX/TX; debug/load remains selected separately with SW9=0. |
+| `snake-game` | Source-built VGA arena, deterministic game state, LED score, PS/2/raw-UART controls, and four memory outputs. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
+| `dino-game` | Source-built VGA runner, deterministic jump/obstacle state, LED score, PS/2/raw-UART controls, and four memory outputs. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
+| `tic-tac-toe` | Source-built VGA board, deterministic CPU opponent, result LEDs, PS/2/raw-UART controls, and four memory outputs. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
 | `frog-welcome` | Standalone VGA/LEDR/HEX board demo with switch-selected modes, edge-detected `KEY1`, a six-entry SHARON/HILA/AMICHA plus diagnostic-word sequence, and four memory outputs. | Default build/reload/program selector for the base SOF; hosted tests exercise its state transitions and rendered MMIO/text state without claiming FPGA execution. |
 
 `python tools/build/frog_builder.py -software_image -selector <selector>` builds
@@ -44,8 +47,8 @@ final public VGA cells after cursor/clipping exercises.
 UART/debug generated-manifest loading remains a separate packet operation whose
 sustained-traffic reliability is tracked by Issue #164. The `frog-welcome` image uses
 only the existing switch/key/LEDR/HEX/VGA MMIO APIs and leaves UART/debug
-available but unnecessary. `fpga-demo` uses the SW9-selected raw terminal and
-polls application UART MMIO without halting. Its start/exit menu, multi-digit
+available but unnecessary. The four games use the SW9-selected raw terminal and
+poll application UART MMIO without halting. Its start/exit menu, multi-digit
 question loop, RX counters, VGA input/result, UART responses, heartbeat, and
 LEDR success chase are target-owned evidence. `console-demo` keeps its deterministic Issue #25 callback stream
 for the host build; its RISC-V branch uses Issue #27's state-aware
@@ -59,6 +62,7 @@ UART or board execution.
 signature, source, and artifact wiring. Its host C harness executes the finite
 demos and directly exercises both non-returning board demos' state helpers
 against redirected MMIO/text/font memory. Hosted CI installs the
-bare-metal RISC-V toolchain and really builds every selector. A self-hosted
+bare-metal RISC-V toolchain and really builds every selector, including the two
+board-facing game sources. A self-hosted
 simulator executes all five finite SoC selectors named above. Physical-board
 execution remains owned by the FPGA/hardware integration issues.
