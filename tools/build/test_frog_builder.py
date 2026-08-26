@@ -1213,13 +1213,26 @@ class RegressionRunnerTests(unittest.TestCase):
         ).read_text(encoding="utf-8"))
 
         self.assertIn("frog_mmio_api_smoke();", source)
-        self.assertIn("frog_platform_api_smoke();", source)
+        self.assertIn("frog_platform_api_smoke()", source)
+        self.assertIn("frog_console_io_smoke()", source)
         self.assertIn("src/sw/runtime/mmio_api_smoke.c", manifest["sources"])
         for runtime_source in (
             "uart.c", "vga_text.c", "vga_font.c", "keyboard.c", "console_input.c",
-            "platform_api_smoke.c",
+            "console_io.c", "console_io_smoke.c", "platform_api_smoke.c",
         ):
             self.assertIn(f"src/sw/runtime/{runtime_source}", manifest["sources"])
+        c_smoke_selector = frog_builder.SOFTWARE_IMAGE_SELECTORS["c-smoke"]
+        illegal_selector = frog_builder.SOFTWARE_IMAGE_SELECTORS[
+            "illegal-trap-runtime"
+        ]
+        self.assertIn(
+            "src/sw/include/frog/console_io.h",
+            c_smoke_selector["required_files"],
+        )
+        self.assertNotIn(
+            "src/sw/include/frog/console_io.h",
+            illegal_selector["required_files"],
+        )
         self.assertIn("frog_vga_text_color_write", mmio_source)
         self.assertIn("frog_vga_status_read", mmio_source)
         for check in (
@@ -1230,6 +1243,13 @@ class RegressionRunnerTests(unittest.TestCase):
             "frog_uart_status",
         ):
             self.assertIn(check, platform_source)
+
+        simulation = frog_builder.run_software_image_sim(
+            "c-smoke", dry_run=True
+        )
+        self.assertTrue(simulation["ok"], simulation)
+        self.assertEqual(simulation["mode"], "soc-simulation")
+        self.assertEqual(simulation["result"], "planned")
 
     def test_c_smoke_dry_run_checks_every_manifest_input(self):
         manifest = json.loads((
@@ -1394,6 +1414,16 @@ class RegressionRunnerTests(unittest.TestCase):
 
     def test_issue28_level1_software_regression_contracts(self):
         expected = {
+            "cpu-software-image-contract": {
+                "selector": "c-smoke",
+                "builder_action": "-software_image_sim",
+                "args": ["-selector", "c-smoke"],
+                "runner": "self-hosted",
+                "timeout_seconds": 300,
+                "required_log_markers": [
+                    "SoC software TB summary: selector=c-smoke", "RESULT: PASS",
+                ],
+            },
             "mmio-basic-soc-software": {
                 "selector": "mmio-basic",
                 "builder_action": "-software_image_sim",
@@ -1618,14 +1648,17 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("cpu-dv-compile.log", markdown)
         self.assertNotIn("## Failure Diagnostics", markdown)
 
-    def test_contract_only_regression_is_validated_not_executed(self):
+    def test_c_smoke_regression_is_executed(self):
         work_root = frog_builder.REPO_ROOT / "workdir"
         work_root.mkdir(exist_ok=True)
         command_result = {
             "ok": True,
             "returncode": 0,
             "timeout": False,
-            "output": "FROG software image simulation\nRESULT: contract-pass\n",
+            "output": (
+                "SoC software TB summary: selector=c-smoke\n"
+                "RESULT: PASS\n"
+            ),
         }
         with tempfile.TemporaryDirectory(dir=work_root) as temp, \
              mock.patch.object(
@@ -1643,21 +1676,15 @@ class RegressionRunnerTests(unittest.TestCase):
             )
 
         self.assertTrue(report["ok"], report)
-        self.assertEqual(report["tests"][0]["result"], "validated")
+        self.assertEqual(report["tests"][0]["result"], "PASS")
         counts = report["counts"]
-        self.assertEqual(counts["executed"], 0)
-        self.assertEqual(counts["validated"], 1)
-        self.assertEqual(counts["passed"], 0)
+        self.assertEqual(counts["executed"], 1)
+        self.assertEqual(counts["validated"], 0)
+        self.assertEqual(counts["passed"], 1)
         self.assertEqual(counts["failed"], 0)
         rendered = frog_builder._render_regression_text(report)
-        self.assertIn("validated", rendered)
-        self.assertIn("executed=0 validated=1 passed=0 failed=0", rendered)
-        self.assertIn("NOT_RUN (contract validated)", rendered)
-        self.assertIn(
-            "tests: selected=1 PASS=0 FAIL=0 PLANNED=0 NOT_RUN=0 VALIDATED=1",
-            rendered,
-        )
-        self.assertNotIn("tests: 1/1 PASS", rendered)
+        self.assertIn("executed=1 validated=0 passed=1 failed=0", rendered)
+        self.assertIn("tests: selected=1 PASS=1", rendered)
 
     def test_level1_fail_fast_counts_unreached_tests(self):
         work_root = frog_builder.REPO_ROOT / "workdir"

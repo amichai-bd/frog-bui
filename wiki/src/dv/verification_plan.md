@@ -184,7 +184,10 @@ execution of a helper or demo is not CPU/SoC execution evidence.
 
 The `c-smoke` platform checks cover bounded text/font access, Set-2 make/break
 and prefixes, Shift/Caps behavior, extended and unknown keys, console filtering,
-ordering, capacity, and polling. Demo contracts additionally check:
+ordering, capacity, polling, caller-owned cursor/control boundaries, formatted
+output, checked integer parsing, bounded line editing, scan assignment counts,
+and safe `%s`. Its level1 SoC test executes those checks, compares every retire,
+and observes the passing signature plus final VGA state. Demo contracts additionally check:
 
 | Selector | Portable contract evidence |
 | --- | --- |
@@ -200,8 +203,11 @@ from one generated manifest after poisoning memories. It compares every
 supported committed instruction through the same independent model, terminates
 on the declared signature write, and then checks public side effects.
 
-`mmio-basic-soc-software` checks LEDR, HEX0-HEX5, VGA color, and the DMEM
-signature. The illegal trap runtime executes all six CSR encodings and the
+`c-smoke` executes the platform/console self-check and observes its signature
+and bounded VGA effects. Its reference path uses the retired read value for
+live switch, key, VGA-status, UART-status/data, and PS2 words while continuing
+to model writable board mirrors independently. `mmio-basic-soc-software` checks LEDR, HEX0-HEX5, VGA
+color, and the DMEM signature. The illegal trap runtime executes all six CSR encodings and the
 three expected illegal traps. `vga-pixel-soc-software` checks the written text
 and font storage, foreground/background/blank pixels, active-low sync widths,
 and CPU-domain status after CDC settling. `console-demo-soc-software` drives a

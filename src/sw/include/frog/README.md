@@ -19,6 +19,10 @@ Ownership: public software headers for the freestanding platform.
 - `console_input.h` turns caller-provided nonblocking scancodes into characters
   and owns the state-aware PS2 callback adapter. Its context is the caller's
   console state so malformed entries can reset Set-2 translation safely.
+- `console_io.h` owns the caller-provided VGA cursor, generic character
+  callbacks, fixed formatting/scanning subsets, checked 32-bit parsers, and
+  bounded line storage.
 
-Formatted stream I/O remains separate from this low-level UART API. See
+Formatted stream I/O composes with, but remains separate from, the low-level
+UART API. See
 `wiki/src/sw/BKM-sw.md` and `wiki/project/system-architecture.md`.

@@ -2,22 +2,28 @@
   "schema": "frog.dv_smoke.v0",
   "selector": "c-smoke",
   "software_image": "src/sw/assets/software_images/c-smoke.manifest.json",
-  "regression_level": "level0",
-  "test_class": "software-image-smoke",
+  "regression_level": "level1",
+  "test_class": "soc-software-integration",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_c_smoke.sv",
+  "reference_policy": "retire-reference-model",
   "proves": [
     "Python builder can resolve a software-image selector",
-    "DV smoke selection can bind to the software-image manifest",
-    "The selector compiles MMIO, VGA text/font, keyboard, and console-input runtime sources",
-    "The target program carries deterministic display, Set-2 translation, break/shift/caps, extended-key, and bounded-console self-checks for later CPU execution",
-    "The selector declares IMEM, DMEM, VGA text, and VGA font MIF outputs",
-    "Generated reports have enough information for the next CPU/DV issue"
+    "The builder loads all four generated software memory images",
+    "The RV32I retire stream agrees with the independent committed reference model",
+    "The target executes deterministic display, input, cursor, formatting, parsing, line, and scan self-checks",
+    "The target writes the passing signature only after every platform check succeeds",
+    "Final VGA observations prove bounded console output reached public storage"
   ],
   "does_not_prove": [
-    "RISC-V compiler correctness",
-    "RTL CPU execution",
-    "RV32I architectural correctness",
-    "Full reference-model scoreboard behavior",
-    "Implemented PS2 valid, FIFO/pop, error, or ready behavior"
+    "Physical board output",
+    "Live UART or PS2 traffic",
+    "Hosted libc compatibility"
   ],
-  "future_compare_point": "committed-instruction stream from the RTL retirement tracker"
+  "command": "python tools/build/frog_builder.py -software_image_sim -selector c-smoke",
+  "runner": "self-hosted",
+  "required_log_markers": [
+    "SoC software TB summary: selector=c-smoke",
+    "RESULT: PASS"
+  ]
 }

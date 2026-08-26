@@ -62,7 +62,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM/VGA-text/VGA-font MIF, and manifest artifacts for a software selector. `-software_toolchain wsl` explicitly selects the default WSL distribution on Windows. |
 | `-vga_smoke` | self-hosted simulator | Run the directed VGA text/font memory, glyph-pixel, raster-timing, and status simulation. |
 | `-regfile_smoke` | self-hosted simulator | Run focused x0, every-address, dual-read, Q104H bypass, reset, and unknown-address register-file simulation. |
-| `-software_image_sim` | self-hosted simulator | `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` build and run through the reusable SoC RTL harness; `c-smoke` is contract-only and reports validated rather than executed. Fresh and `-prebuilt` images verify manifest/selector/source/header/linker/map/artifact hashes. If the native compiler is absent, normal execution may use that verified prebuilt fallback; compile or input failures never do. |
+| `-software_image_sim` | self-hosted simulator | `c-smoke`, `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` build and run through the reusable SoC RTL harness. Fresh and `-prebuilt` images verify manifest/selector/source/header/linker/map/artifact hashes. If the native compiler is absent, normal execution may use that verified prebuilt fallback; compile or input failures never do. |
 | `-rv32i_conformance -level level0|level1|level2|all` | hosted dry-run / self-hosted simulator | Validate the eleven focused suite descriptors and generated-image plans, or cross-compile and execute the selected programs through the SoC RTL harness and independent retire model. |
 | `-quartus_synth` | self-hosted Quartus | Build the selected image natively or with explicit WSL, materialize the DE10-Lite project, and run native `quartus_map`; require the synthesis report. |
 | `-quartus_full_compile` | self-hosted Quartus | Build the selected image natively or with explicit WSL, materialize the DE10-Lite project, and run native `quartus_sh --flow compile`; require map/fit/timing/flow reports and the SOF. |
@@ -118,7 +118,7 @@ and builder-owned Quartus/reload targets plus planned later families:
 | `uart_debug_smoke` | DV smoke | implemented packet/bridge simulation | self-hosted |
 | `vga_smoke` | DV smoke | implemented text/font/pixel/timing/status simulation | self-hosted |
 | `software_image` | software image | implemented deterministic RV32I artifact build; dry-run needs no toolchain | hosted |
-| `software_image_sim` | software-image simulation test | implemented executable `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` SoC tests plus contract-only `c-smoke` | self-hosted |
+| `software_image_sim` | software-image simulation test | implemented executable `c-smoke`, `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` SoC tests | self-hosted |
 | `rv32i_conformance` | focused RV32I conformance | implemented eleven-program suite with hosted descriptor dry-run and self-hosted execution | hosted/self-hosted |
 | `regression` | regression suite | implemented for cumulative platform level0/level1/level2, including the focused register-file and RV32I conformance gates | self-hosted |
 | `isa_coverage_report` | ISA/coverage report | planned | hosted later |
@@ -434,6 +434,7 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -software_image -selector <name> -dry_run` | Validates every manifest source, linker script, memory map, selector descriptor, and artifact plan without requiring the toolchain or writing output. |
 | `python -m unittest tools.build.test_software_image -v` | Checks little-endian MIF conversion, native/WSL discovery and path translation, missing-toolchain diagnostics, and the `nm` to `objdump -t` fallback. |
 | `python tools/build/frog_builder.py -software_image_sim -selector mmio-basic` | Builds the image, converts all four memory binaries, runs the SoC testbench, and requires retire-reference, signature, side-effect, summary, and PASS checks. |
+| `python tools/build/frog_builder.py -software_image_sim -selector c-smoke` | Builds and executes platform/console self-checks with retire comparison, passing signature, and final bounded VGA oracles. |
 | `python tools/build/frog_builder.py -software_image_sim -selector illegal-trap-runtime` | Builds/runs all six CSR encodings and three recoverable illegal traps with independent retire, exact trap count, signature, and LEDR checks. |
 | `python tools/build/frog_builder.py -software_image_sim -selector vga-pixel-smoke` | Builds/runs the VGA image with hash/load, retire, text/font/color, pixel, blanking, sync-width, and CPU-domain status checks. |
 | `python tools/build/frog_builder.py -software_image_sim -selector console-demo` | Builds/runs the console image with serialized PS2 input, malformed-entry recovery, retire, signature, rendered text/color, and final PS2 state checks. |

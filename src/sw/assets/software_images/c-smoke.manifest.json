@@ -13,6 +13,8 @@
     "src/sw/runtime/vga_font.c",
     "src/sw/runtime/keyboard.c",
     "src/sw/runtime/console_input.c",
+    "src/sw/runtime/console_io.c",
+    "src/sw/runtime/console_io_smoke.c",
     "src/sw/runtime/c_smoke.c",
     "src/sw/runtime/mmio_api_smoke.c",
     "src/sw/runtime/platform_api_smoke.c",

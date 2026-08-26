@@ -123,7 +123,7 @@
     },
     "level1": {
       "purpose": "Broader platform review confidence including level0 and implemented integration contracts.",
-      "runtime_budget_seconds": 3300,
+      "runtime_budget_seconds": 3480,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "nightly, pre-merge on request, or manual on a self-hosted simulator runner",
       "includes": [
@@ -148,7 +148,7 @@
         },
         {
           "label": "cpu-software-image-contract",
-          "_comment": "Runs the c-smoke software-image integration contract; this is not a second RTL simulation.",
+          "_comment": "Builds c-smoke and executes the platform self-check through CPU, memory, VGA, and the retire reference model.",
           "selector": "c-smoke",
           "builder_action": "-software_image_sim",
           "args": [
@@ -156,12 +156,12 @@
             "c-smoke"
           ],
           "runner": "self-hosted",
-          "timeout_seconds": 120,
+          "timeout_seconds": 300,
           "required_log_markers": [
-            "FROG software image simulation",
-            "RESULT: contract-pass"
+            "SoC software TB summary: selector=c-smoke",
+            "RESULT: PASS"
           ],
-          "failure_triage": "Inspect the c-smoke image manifest, compiler artifacts, and software-image contract diagnostics."
+          "failure_triage": "Inspect the c-smoke generated image, target signature, retire mismatch, and console VGA oracle diagnostics."
         },
         {
           "label": "mmio-basic-soc-software",
@@ -249,7 +249,7 @@
     },
     "level2": {
       "purpose": "Configured deep policy confidence; global scheduling and gating remain owned by Issue #39.",
-      "runtime_budget_seconds": 3600,
+      "runtime_budget_seconds": 3780,
       "ci_policy": "manual or scheduled on a self-hosted simulator runner until Issue #39 assigns gating",
       "includes": ["level1"],
       "tests": [
