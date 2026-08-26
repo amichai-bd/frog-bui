@@ -82,7 +82,7 @@
 
         <section class="tab-panel active" data-panel="board">
           <div class="page-heading">
-            <div><p class="eyebrow">HARDWARE-BACKED SNAPSHOT</p><h2>DE10-Lite Board</h2><p>See the exact VGA text memory and board I/O. A VGA capture explicitly pauses the CPU when needed and restores a known running state.</p></div>
+            <div><p class="eyebrow">HARDWARE-BACKED SNAPSHOT</p><h2>DE10-Lite Board</h2><p>Refresh reads the physical switches, keys, LEDs, and HEX displays automatically. The GUI briefly pauses and safely resumes a running program.</p></div>
             <div class="heading-actions">
               <button id="haltFromBoard" class="button button-secondary">Halt CPU</button>
               <button id="refreshBoard" class="button button-primary">Refresh Board</button>
@@ -115,7 +115,7 @@
                 <div class="board-label-row"><span>HEX5</span><span>HEX4</span><span>HEX3</span><span>HEX2</span><span>HEX1</span><span>HEX0</span></div>
                 <div id="hexDisplays" class="hex-displays" aria-label="Six seven-segment displays"></div>
                 <div class="io-section">
-                  <div class="io-label"><span>LEDR</span><small>Click a lamp to toggle while halted</small></div>
+                  <div class="io-label"><span>LEDR</span><small>Click a lamp to update the physical board</small></div>
                   <div id="ledRow" class="lamp-row"></div>
                 </div>
                 <div class="io-section">
@@ -126,6 +126,13 @@
                   <div class="io-label"><span>KEY</span><small>Physical active-low · MMIO normalizes pressed = 1</small></div>
                   <div id="keyRow" class="key-row"></div>
                 </div>
+              </div>
+              <div class="hex-quick-set">
+                <label for="hexDigit">Set display</label>
+                <select id="hexDigit"><option value="5">HEX5</option><option value="4">HEX4</option><option value="3">HEX3</option><option value="2">HEX2</option><option value="1">HEX1</option><option value="0">HEX0</option></select>
+                <label for="hexValue">to</label>
+                <select id="hexValue"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">A</option><option value="11">b</option><option value="12">C</option><option value="13">d</option><option value="14">E</option><option value="15">F</option><option value="blank">blank</option></select>
+                <button id="setHex" class="button button-secondary">Show on FPGA</button>
               </div>
               <div class="board-meta">
                 <div><span>VGA color</span><strong id="vgaColorValue">0xF4</strong><i id="vgaColorChip"></i></div>
@@ -151,26 +158,20 @@
 
         <section class="tab-panel" data-panel="games">
           <div class="page-heading">
-            <div><p class="eyebrow">PLAY ON THE REAL CPU + VGA</p><h2>FROG Arcade</h2><p>Source-built games use the normal software-image, VGA, PS/2, UART terminal, and safe FPGA workflows—never opaque imported MIFs.</p></div>
+            <div><p class="eyebrow">ONE CLICK · REAL CPU + VGA</p><h2>FROG Arcade</h2><p>Choose a game and press Play. The first use prepares one resident FPGA arcade; later game changes are instant and never run MIF Reload.</p></div>
           </div>
           <div id="gameCards" class="game-grid"></div>
           <div class="game-workspace">
             <article class="card game-launcher">
-              <span class="card-kicker">SELECTED GAME</span>
-              <label for="gameSelect">Game program</label>
-              <select id="gameSelect"></select>
+              <span class="card-kicker">SIMPLE WORKFLOW</span>
+              <h3>Arcade readiness</h3>
               <div id="gameStatus" class="program-status"></div>
-              <div class="button-grid two game-actions">
-                <button id="gameBuild" class="button button-primary">1 · Build Game</button>
-                <button id="gameLoad" class="button button-accent">2A · UART Load</button>
-                <button id="gameOpenFpga" class="button button-secondary">2B · Open FPGA Setup</button>
-                <button id="gameOpenTerminal" class="button button-ghost">3 · Open Play Terminal</button>
-              </div>
-              <div class="notice warning"><strong>Recommended first run</strong><span>Use Full Compile → Program FPGA for the selected game. UART Load is faster but remains subject to Issue #164 and never retries a failed write.</span></div>
+              <div class="notice success"><strong>What Play does</strong><span id="arcadeNextPlay">Checking cached FPGA image…</span></div>
+              <p class="hint">A full compile is needed only once when no current arcade SOF exists. Normal GUI launches safely program that cached SOF in seconds; switching games sends one small command.</p>
             </article>
             <article class="card game-controller-card">
-              <div class="card-heading"><div><span class="card-kicker">APPLICATION UART CONTROLLER</span><h3>Play Controls</h3></div><span id="gameTerminalBadge" class="badge badge-neutral"><i></i> Terminal inactive</span></div>
-              <p>After the game is programmed and running, set SW9=1 while UART is idle, enter the Application Terminal, then focus this controller. A PS/2 keyboard can also use the same letter/number controls directly.</p>
+              <div class="card-heading"><div><span class="card-kicker">RESIDENT ARCADE CONTROLLER</span><h3>Play Controls</h3></div><span id="gameTerminalBadge" class="badge badge-neutral"><i></i> Choose a game</span></div>
+              <p>Click these controls or focus the panel and use your laptop keyboard. SW9 stays at 0; the application terminal is not required. A connected PS/2 keyboard also works.</p>
               <div id="gameKeyboard" class="game-keyboard" tabindex="0" aria-label="Game keyboard controller">
                 <button class="game-key up" data-key="w">▲<small>W</small></button>
                 <button class="game-key left" data-key="a">◀<small>A</small></button>
@@ -180,12 +181,13 @@
                 <button class="game-key" data-key="r">Restart<small>R</small></button>
                 <button class="game-key danger-key" data-key="q">Quit<small>Q</small></button>
               </div>
-              <div class="tic-keys" aria-label="Tic-Tac-Toe number keys">
+              <div class="tic-keys" aria-label="Number and submit keys for Tic-Tac-Toe and Math">
                 <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
                 <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
                 <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
+                <button data-key="0">0</button><button class="math-enter" data-key="enter">Enter</button>
               </div>
-              <p id="gameControlHint" class="hint">Select a game to see its controls. Keys send one raw application byte; they never become debug writes.</p>
+              <p id="gameControlHint" class="hint">Choose a game to see its controls.</p>
             </article>
           </div>
         </section>

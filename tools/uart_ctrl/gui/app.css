@@ -165,6 +165,9 @@ input:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 .game-card::after { content: ""; width: 160px; height: 160px; position: absolute; right: -55px; bottom: -75px; border-radius: 50%; background: rgba(77,229,138,.08); }
 .game-card h3 { margin: 8px 0; font-size: 23px; }.game-card p { max-width: 85%; margin: 0; font-size: 11px; }
 .game-card small { display: block; margin-top: 15px; color: var(--cyan); font-size: 10px; }
+.game-card .game-play { position: relative; z-index: 1; margin-top: 16px; }
+.hex-quick-set { margin-top: 12px; display: grid; grid-template-columns: auto 1fr auto 1fr auto; align-items: center; gap: 8px; }
+.hex-quick-set label { margin: 0; }
 .game-workspace { display: grid; grid-template-columns: minmax(360px, .8fr) minmax(500px, 1.2fr); gap: 18px; }
 .game-launcher > label { margin-top: 14px; }.game-actions { margin-top: 14px; }
 .button-grid.two { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -174,7 +177,7 @@ input:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
 .game-key { border: 1px solid #315d4e; border-radius: 10px; color: #d8e9e1; background: linear-gradient(#17382d, #0d211b); cursor: pointer; font-weight: 900; }
 .game-key:hover:not(:disabled), .game-key.pressed { border-color: var(--green); color: var(--green); transform: translateY(-1px); }
 .game-key small { display: block; margin-top: 3px; color: var(--muted); font: 9px var(--mono); }.game-key.up { grid-column: 2; }.game-key.left { grid-column: 1; grid-row: 2; }.game-key.down { grid-column: 2; grid-row: 2; }.game-key.right { grid-column: 3; grid-row: 2; }.danger-key { color: var(--red); }
-.tic-keys { margin-top: 10px; display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }.tic-keys button { min-height: 36px; border: 1px solid var(--border); border-radius: 7px; color: var(--cyan); background: var(--surface-2); cursor: pointer; }
+.tic-keys { margin-top: 10px; display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; }.tic-keys button { min-height: 36px; border: 1px solid var(--border); border-radius: 7px; color: var(--cyan); background: var(--surface-2); cursor: pointer; }.tic-keys .math-enter { grid-column: span 2; color: var(--green); font-weight: 900; }
 .game-key:disabled, .tic-keys button:disabled { opacity: .35; cursor: not-allowed; }
 .host-capabilities { margin-top: 9px; padding: 9px 10px; border: 1px solid var(--border-soft); border-radius: 8px; color: var(--muted); background: #08130f; font-size: 10px; line-height: 1.45; }
 

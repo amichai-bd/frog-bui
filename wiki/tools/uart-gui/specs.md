@@ -71,6 +71,7 @@ preserving their context-manager behavior.
 | `live_update` | Explicit enable, 1..30 second interval, and board-MMIO-only scope. |
 | `programs` | Selectors from `frog_builder.SOFTWARE_IMAGE_SELECTORS` and generated-manifest readiness. |
 | `games` | Curated source-built game selectors, controls, signatures, and play notes. |
+| `arcade` | Resident-image cache/session readiness, active game, next Play cost, and SW9/MIF declarations. |
 | `host` | Platform, recommended software toolchain, WSL availability, and discovered Quartus capability/path. |
 | `memory_map` | Canonical SHA, known addresses, and VGA geometry from `tools.build.memory_map`. |
 | `terminal` | Raw-mode active flag, bounded display buffer, byte counts, and last error. |
@@ -92,9 +93,9 @@ require explicit reconnect because remaining buffered state is uncertain.
 | Ping | Execute the standard `ping` plan on the retained transport. |
 | Halt / Reset PC / Resume | Standard plans; update CPU state only after an acknowledged response. |
 | Read / Write | Standard CLI parser, alignment/byte-enable validation, plan, and response checks; rejected locally unless halt is acknowledged. |
-| Refresh Board | One 11-word burst read from canonical `HEX0` through `VGA_STATUS`; requires an acknowledged halt. |
-| HEX/LEDR control | Standard writes to canonical writable registers and masks; requires an acknowledged halt. |
-| Capture VGA Snapshot | If necessary, an explicit HALT followed by the board snapshot and bounded burst reads covering 600 text words plus 1024 font words. A target previously known running is resumed after the coherent capture; an unknown prior state remains halted for safety. |
+| Refresh Board | Explicit auto-halt, one 11-word burst read from canonical `HEX0` through `VGA_STATUS`, then resume when the GUI paused the CPU. |
+| HEX/LEDR control | Explicit auto-halt, one standard canonical masked write, then resume; HEX also has a novice digit/value control. |
+| Capture VGA Snapshot | Explicit HALT followed by the board snapshot and bounded burst reads covering 600 text words plus 1024 font words. Any CPU the GUI halted is resumed after success or failure, including an unknown prior state. |
 
 HEX visualization treats the raw eight board outputs as active-low, matching
 the DE10-Lite board contract. VGA color treats `[7:4]` as foreground IRGB and
@@ -135,16 +136,18 @@ builder reports prove the prerequisite artifact is ready.
 
 ## Source-Built Games
 
-The Games view contains `fpga-demo` (Math Challenge), `snake-game`,
-`dino-game` (FROG Runner), and `tic-tac-toe`. Snake accepts WASD/P/R/Q; Runner
-accepts Space or W plus P/R/Q; Tic-Tac-Toe accepts 1..9/R/Q. The same
-characters may arrive through the public PS/2 console adapter or
-Issue #184 raw application UART. Browser controller buttons send one raw byte
-through the existing terminal session and never create a debug packet, LEDR
-mailbox, or memory write. Building a game proves its artifacts only; playing
-requires a matching FPGA image (full compile or compatible MIF reload followed
-by safe program), then SW9=1 for UART terminal input. UART Load remains exposed
-with the unmodified backend and the explicit Issue #164 reliability warning.
+The Games view maps four Play buttons to the source-built `frog-arcade`
+selector. Its resident firmware contains Math Challenge, Snake, FROG Runner,
+and Tic-Tac-Toe plus a typed canonical-MMIO command channel. The first Play runs a
+builder-owned full compile only when no current arcade full-compile artifact
+exists, then safe-programs it and reconnects. A normal later GUI launch only
+programs the cached SOF; later selections execute exactly HALT, one HEX5
+command WRITE, and RESUME. Bit 7 marks a command, while bits 6:0 carry a game
+ID or ASCII key; firmware consumes and clears HEX5 before handling it. Normal
+novice HEX presets keep bit 7 clear and are non-commands; the Board API rejects
+HEX5 bit 7 while an arcade session is prepared. Games never invoke
+MIF Reload and no request is retried. SW9 remains zero and the application
+terminal is optional. PS/2 and Issue #184 raw UART input remain supported.
 
 ## Application Terminal
 
@@ -161,7 +164,7 @@ Read-only routes are `/api/health`, `/api/state`, `/api/diagnostics`, and
 `/api/vga/font`.
 Mutation routes are fixed beneath `/api/ports`, `/api/connect`,
 `/api/disconnect`, `/api/ping`, `/api/cpu`, `/api/memory`, `/api/board`,
-`/api/vga`, `/api/live`, `/api/program`, `/api/fpga`, `/api/terminal`,
+`/api/vga`, `/api/arcade`, `/api/live`, `/api/program`, `/api/fpga`, `/api/terminal`,
 `/api/logs`, and `/api/operation`. Long actions return HTTP `202`; completed
 immediate state changes return `200`; invalid state/input returns `400`; busy
 returns `409`. Unknown paths never map to arbitrary functions or commands.

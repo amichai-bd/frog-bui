@@ -203,15 +203,20 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(wait_operation(self.controller)["status"], "passed")
         self.assertEqual(self.controller.state()["board"]["ledr"], 0x154)
 
-    def test_board_refresh_never_halts_cpu_implicitly(self) -> None:
+    def test_board_refresh_auto_pauses_and_restores_unknown_cpu(self) -> None:
         self.controller.connect("COM_TEST", 115200, 0.1)
         wait_operation(self.controller)
         packet_count = len(self.transports[-1].packets)
         self.controller.refresh_board()
         operation = wait_operation(self.controller)
-        self.assertEqual(operation["status"], "failed")
-        self.assertEqual(operation["error"]["kind"], "invalid-state")
-        self.assertEqual(len(self.transports[-1].packets), packet_count)
+        self.assertEqual(operation["status"], "passed")
+        packets = self.transports[-1].packets[packet_count:]
+        self.assertEqual([protocol.Opcode(packet[2]) for packet in packets], [
+            protocol.Opcode.HALT,
+            protocol.Opcode.BURST_READ,
+            protocol.Opcode.RESUME,
+        ])
+        self.assertEqual(self.controller.state()["cpu"]["state"], "running")
 
     def test_memory_actions_fail_before_transport_when_cpu_is_not_halted(self) -> None:
         self.controller.connect("COM_TEST", 115200, 0.1)
@@ -258,14 +263,51 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(state["vga"]["font_rows"][:4], [1, 0, 0, 0])
         self.assertTrue(state["vga"]["exact_raster"])
 
-    def test_vga_snapshot_from_unknown_state_leaves_cpu_safely_halted(self) -> None:
+    def test_vga_snapshot_from_unknown_state_restores_cpu_running(self) -> None:
         self.controller.connect("COM_TEST", 115200, 0.1)
         wait_operation(self.controller)
         transport = self.transports[-1]
         self.controller.refresh_vga()
         self.assertEqual(wait_operation(self.controller)["status"], "passed")
-        self.assertEqual(self.controller.state()["cpu"]["state"], "halted")
-        self.assertNotEqual(protocol.Opcode(transport.packets[-1][2]), protocol.Opcode.RESUME)
+        self.assertEqual(self.controller.state()["cpu"]["state"], "running")
+        self.assertEqual(protocol.Opcode(transport.packets[-1][2]), protocol.Opcode.RESUME)
+
+    def test_one_click_arcade_prepares_once_then_switches_with_sparse_commands(self) -> None:
+        self.controller._programs = lambda: [{
+            "selector": "frog-arcade", "full_compile_ready": False
+        }]
+        self.controller.play_game(
+            "snake", port="COM_TEST", baud=115200, timeout=0.1, toolchain="wsl"
+        )
+        first = wait_operation(self.controller)
+        self.assertEqual(first["status"], "passed")
+        self.assertEqual([call[1] for call in self.builder_calls], [
+            {"dry_run": False, "software_toolchain": "wsl"},
+            {"dry_run": False, "artifact_flow": "auto"},
+        ])
+        transport = self.transports[-1]
+        self.assertEqual([protocol.Opcode(packet[2]) for packet in transport.packets], [
+            protocol.Opcode.PING,
+            protocol.Opcode.HALT,
+            protocol.Opcode.WRITE,
+            protocol.Opcode.RESUME,
+        ])
+        self.assertEqual(transport.memory[0x20000034], 0x82)
+        self.assertTrue(self.controller.state()["arcade"]["prepared_session"])
+
+        self.controller.play_game(
+            "tic-tac-toe", port="COM_TEST", baud=115200, timeout=0.1
+        )
+        second = wait_operation(self.controller)
+        self.assertEqual(second["status"], "passed")
+        self.assertEqual(len(self.builder_calls), 2)
+        self.assertEqual(transport.memory[0x20000034], 0x84)
+
+        self.controller.arcade_command("r")
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.assertEqual(transport.memory[0x20000034], 0x80 | ord("r"))
+        with self.assertRaisesRegex(GuiError, "reserved for resident arcade commands"):
+            self.controller.write_board_register("hex5", 0x80)
 
     def test_failed_vga_snapshot_restores_known_running_state_without_retry(self) -> None:
         transport = self.connect_and_halt()
@@ -398,7 +440,7 @@ class ControllerTests(unittest.TestCase):
         self.assertIn("#164", state["safety"]["bulk_load_reliability"])
         self.assertEqual(
             {game["selector"] for game in state["games"]},
-            {"fpga-demo", "snake-game", "dino-game", "tic-tac-toe"},
+            {"math", "snake", "runner", "tic-tac-toe"},
         )
         font = self.controller.vga_font()
         self.assertEqual(len(font["rows"]), 4096)
@@ -421,22 +463,24 @@ class SharedBackendProgressTests(unittest.TestCase):
 
 
 class HttpAndAssetTests(unittest.TestCase):
-    def setUp(self) -> None:
+    @classmethod
+    def setUpClass(cls) -> None:
         controller = GuiController(port_lister=lambda: [])
 
         class Handler(uart_gui.ControlCenterHandler):
             pass
 
         Handler.controller = controller
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
-        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_address[1]}"
 
-    def tearDown(self) -> None:
-        self.server.shutdown()
-        self.server.server_close()
-        self.thread.join(timeout=1.0)
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=1.0)
 
     def test_index_has_local_assets_and_security_headers(self) -> None:
         with urllib.request.urlopen(self.base + "/", timeout=1.0) as response:
@@ -471,6 +515,19 @@ class HttpAndAssetTests(unittest.TestCase):
             urllib.request.urlopen(request, timeout=1.0)
         self.assertEqual(caught.exception.code, 400)
 
+    def test_arcade_command_route_dispatches_without_hardware(self) -> None:
+        request = urllib.request.Request(
+            self.base + "/api/arcade/command",
+            data=json.dumps({"key": "r"}).encode("utf-8"),
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(request, timeout=1.0) as response:
+            payload = json.loads(response.read())
+            self.assertEqual(response.status, 202)
+        self.assertTrue(payload["ok"])
+        self.assertEqual(payload["data"]["category"], "arcade-control")
+
     def test_frontend_contains_no_remote_dependencies_or_inline_script(self) -> None:
         html = (REPO_ROOT / "tools" / "uart_ctrl" / "gui" / "index.html").read_text(encoding="utf-8")
         self.assertNotIn("https://", html)
@@ -478,8 +535,18 @@ class HttpAndAssetTests(unittest.TestCase):
         self.assertIn("Copy Diagnostics", html)
         self.assertIn("Issue #164", html)
         self.assertIn("FROG Arcade", html)
+        self.assertIn("ONE CLICK", html)
+        self.assertNotIn("1 · Build Game", html)
+        self.assertNotIn("2A · UART Load", html)
+        self.assertIn('data-key="0"', html)
+        self.assertIn('data-key="enter"', html)
         self.assertIn('id="vgaScreen"', html)
         self.assertIn("Capture VGA Snapshot", html)
+        script = (REPO_ROOT / "tools" / "uart_ctrl" / "gui" / "app.js").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('key === "\\r" ? "enter" : key', script)
+        self.assertIn("state.arcade.active_game || state.games[0]?.selector", script)
 
 
 if __name__ == "__main__":

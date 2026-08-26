@@ -37,6 +37,14 @@ MAX_LOG_ENTRIES = 500
 MAX_RECENT_OPERATIONS = 20
 MAX_TERMINAL_BYTES = 65536
 VGA_FONT_BYTES = 256 * 16
+ARCADE_SELECTOR = "frog-arcade"
+ARCADE_COMMAND_FLAG = 0x80
+ARCADE_GAMES = {
+    "math": 1,
+    "snake": 2,
+    "runner": 3,
+    "tic-tac-toe": 4,
+}
 
 
 def _configure_quartus_path() -> tuple[Optional[Path], str]:
@@ -197,6 +205,8 @@ class GuiController:
             "mif-reload": frog_builder.run_mif_reload,
             "program-fpga": frog_builder.run_safe_program,
         }
+        self._arcade_prepared = False
+        self._arcade_active_game: Optional[str] = None
         self._memory_model = memory_map.load_repo_model(REPO_ROOT)
         quartus_bin, quartus_source = _configure_quartus_path()
         self._recommended_toolchain = (
@@ -291,6 +301,7 @@ class GuiController:
                 "vga": copy.deepcopy(self._vga),
                 "host": copy.deepcopy(self._host),
                 "games": self._games(),
+                "arcade": self._arcade_state(),
                 "live_update": {
                     "enabled": self._live_enabled,
                     "interval_seconds": self._live_interval,
@@ -509,8 +520,9 @@ class GuiController:
         )
 
     def _refresh_board_action(self, operation: OperationRecord) -> dict:
-        self._require_halted("Board refresh")
-        return self._read_board_snapshot(operation)
+        return self._while_cpu_paused(
+            operation, "Board refresh", lambda: self._read_board_snapshot(operation)
+        )
 
     def _read_board_snapshot(self, operation: OperationRecord) -> dict:
         board_cfg = self._memory_model.registers["board"]
@@ -544,20 +556,30 @@ class GuiController:
         mask = int(board["write_masks"][mask_name])
         if value & ~mask:
             raise GuiError(f"{name} value 0x{value:x} sets bits outside writable mask 0x{mask:x}")
+        with self._lock:
+            arcade_prepared = self._arcade_prepared
+        if arcade_prepared and name == "hex5" and value & ARCADE_COMMAND_FLAG:
+            raise GuiError(
+                "HEX5 decimal-point bit is reserved for resident arcade commands. "
+                "Use the novice 0-F/blank presets or stop/reprogram the arcade first."
+            )
         address = self._memory_model.region(board["base_region"]).base + int(board["offsets"][name])
 
         def action(operation: OperationRecord) -> dict:
-            self._require_halted("Board write")
-            self._run_uart("write", [str(address), str(value)])
-            with self._lock:
-                if self._board["available"]:
-                    if name.startswith("hex"):
-                        self._board["hex"][int(name[-1])] = value
-                    else:
-                        self._board[name] = value
-                    self._board["updated_at"] = _now_iso()
+            def write() -> dict:
+                self._run_uart("write", [str(address), str(value)])
+                with self._lock:
+                    if self._board["available"]:
+                        if name.startswith("hex"):
+                            self._board["hex"][int(name[-1])] = value
+                        else:
+                            self._board[name] = value
+                        self._board["updated_at"] = _now_iso()
+                return {"register": name, "address": address, "value": value}
+
+            result = self._while_cpu_paused(operation, "Board write", write)
             operation.progress = {"phase": "board write acknowledged", "register": name, "value": value}
-            return {"register": name, "address": address, "value": value}
+            return result
 
         return self.start_operation(f"Set {name.upper()}", "board-write", action)
 
@@ -644,7 +666,7 @@ class GuiController:
                 with self._lock:
                     self._vga = snapshot
             except Exception as capture_error:
-                if prior_cpu_state == "running":
+                if auto_halted:
                     operation.progress = {
                         "phase": "restoring CPU after failed VGA capture",
                         "failure_context": {
@@ -670,18 +692,13 @@ class GuiController:
                             "after capture failed."
                         )
                 raise
-            if prior_cpu_state == "running":
+            if auto_halted:
                 operation.progress = {"phase": "resuming prior CPU run state", "percent": 99}
                 self._run_uart("resume")
                 with self._lock:
                     self._cpu_state = "running"
                     self._cpu_state_basis = (
                         "VGA Snapshot restored the previously acknowledged running state."
-                    )
-            elif auto_halted:
-                with self._lock:
-                    self._cpu_state_basis = (
-                        "VGA Snapshot halted an unknown prior CPU state and left it halted for safety."
                     )
             return {
                 "characters": byte_count,
@@ -768,6 +785,83 @@ class GuiController:
 
     # ----- programs and FPGA flows -------------------------------------
 
+    def play_game(
+        self,
+        game: str,
+        *,
+        port: str,
+        baud: int,
+        timeout: float,
+        toolchain: str = "auto",
+    ) -> dict:
+        if game not in ARCADE_GAMES:
+            raise GuiError(f"Unknown arcade game: {game}")
+        if toolchain == "auto":
+            toolchain = self._recommended_toolchain
+        if toolchain not in {"native", "wsl"}:
+            raise GuiError("Software toolchain must be auto, native, or wsl.")
+
+        def action(operation: OperationRecord) -> dict:
+            setup = "instant-switch"
+            if not self._arcade_prepared:
+                setup = "cached-program"
+                programs = {item["selector"]: item for item in self._programs()}
+                arcade = programs[ARCADE_SELECTOR]
+                if not arcade["full_compile_ready"]:
+                    setup = "one-time-full-compile"
+                    operation.progress = {
+                        "phase": "one-time arcade FPGA preparation",
+                        "detail": "Building all four games into one reusable FPGA image. Later launches skip this compile.",
+                        "selector": ARCADE_SELECTOR,
+                    }
+                    self._execute_builder("full-compile", ARCADE_SELECTOR, toolchain)
+                operation.progress = {
+                    "phase": "programming resident arcade",
+                    "detail": "Loading the validated cached arcade SOF onto the DE10-Lite.",
+                    "selector": ARCADE_SELECTOR,
+                }
+                self._prepare_for_programming()
+                self._execute_builder("program-fpga", ARCADE_SELECTOR, toolchain)
+                with self._lock:
+                    self._cpu_state = "running"
+                    self._cpu_state_basis = "Resident arcade started from FPGA configuration reset."
+                    self._board = self._empty_board_state()
+                    self._vga["available"] = False
+                self._connect_now(port, baud, timeout)
+                self._arcade_prepared = True
+            else:
+                self._require_debug_connection()
+
+            operation.progress = {
+                "phase": f"starting {game}",
+                "detail": "Sending one sparse resident-arcade command; no rebuild or MIF reload.",
+            }
+            self._send_arcade_command(ARCADE_GAMES[game])
+            self._arcade_active_game = game
+            return {
+                "game": game,
+                "setup": setup,
+                "resident_selector": ARCADE_SELECTOR,
+                "ready_to_play": True,
+                "sw9_required": False,
+            }
+
+        return self.start_operation(f"Play {game.replace('-', ' ').title()}", "arcade", action)
+
+    def arcade_command(self, key: str) -> dict:
+        value = str(key)
+        if len(value) != 1 or ord(value) > 0x7F:
+            raise GuiError("Arcade controls send exactly one ASCII key.")
+
+        def action(operation: OperationRecord) -> dict:
+            if not self._arcade_prepared:
+                raise StateError("Choose a game with its Play button before using the controller.")
+            self._send_arcade_command(ord(value))
+            operation.progress = {"phase": "game control acknowledged", "key": repr(value)}
+            return {"key": value, "game": self._arcade_active_game}
+
+        return self.start_operation(f"Game key {repr(value)}", "arcade-control", action, quiet=True)
+
     def builder_flow(self, action_name: str, selector: str, toolchain: str = "auto") -> dict:
         if selector not in frog_builder.SOFTWARE_IMAGE_SELECTORS:
             raise GuiError(f"Unknown registered software selector: {selector}")
@@ -792,44 +886,8 @@ class GuiController:
                 "detail": "The repository-owned builder validates inputs and artifacts.",
             }
             if action_name == "program-fpga":
-                self.stop_live_update()
-                with self._lock:
-                    if self._terminal is not None:
-                        raise StateError("Exit application terminal mode before programming the FPGA.")
-                    self._close_object(self._transport)
-                    self._transport = None
-                    self._connection_state = "disconnected"
-                    self._implementation_id = None
-                    self._cpu_state = "unknown"
-                    self._cpu_state_basis = "UART closed before FPGA programming; reconnect after the board is configured."
-            function = self._builder_actions[action_name]
-            try:
-                if action_name == "build-software":
-                    report = function(selector, dry_run=False, toolchain_backend=toolchain)
-                elif action_name in {"full-compile", "mif-reload"}:
-                    report = function(selector, dry_run=False, software_toolchain=toolchain)
-                else:
-                    report = function(selector, dry_run=False, artifact_flow="auto")
-            except Exception as exc:
-                message = str(exc)
-                if "toolchain" in message.lower() or "gcc" in message.lower():
-                    remediation = (
-                        "Use Software toolchain: Auto/WSL on Windows. In WSL install "
-                        "gcc-riscv64-unknown-elf and binutils-riscv64-unknown-elf."
-                    )
-                elif "quartus" in message.lower() and not self._host["quartus_available"]:
-                    remediation = (
-                        "Install Quartus Programmer/Prime or launch with FROG_QUARTUS_BIN set to "
-                        "the Quartus bin64 directory. The GUI will then route through the builder."
-                    )
-                else:
-                    remediation = "Inspect the named builder prerequisite/report and correct it before retrying."
-                raise BuilderFlowError(message, remediation) from exc
-            if not report.get("ok"):
-                raise BuilderFlowError(
-                    str(report.get("error") or report.get("reason") or "Builder flow failed."),
-                    str(report.get("remediation") or "Inspect the builder report under workdir/ and correct the reported prerequisite."),
-                )
+                self._prepare_for_programming()
+            report = self._execute_builder(action_name, selector, toolchain)
             operation.progress = {"phase": "builder report passed", "selector": selector, "percent": 100}
             with self._lock:
                 if action_name == "program-fpga":
@@ -837,6 +895,8 @@ class GuiController:
                     self._cpu_state_basis = "FPGA was reprogrammed; reconnect/ping and issue CPU controls to establish state."
                     self._board = self._empty_board_state()
                     self._vga["available"] = False
+                    self._arcade_prepared = False
+                    self._arcade_active_game = None
             return self._builder_report_summary(report)
 
         return self.start_operation(f"{titles[action_name]}: {selector}", "builder", action)
@@ -1010,6 +1070,174 @@ class GuiController:
 
     # ----- helpers ------------------------------------------------------
 
+    def _while_cpu_paused(
+        self,
+        operation: OperationRecord,
+        label: str,
+        action: Callable[[], dict],
+        *,
+        resume_if_already_halted: bool = False,
+    ) -> dict:
+        """Run one explicit debug action and never strand an auto-halted CPU."""
+
+        self._require_debug_connection()
+        with self._lock:
+            prior_state = self._cpu_state
+        auto_halted = prior_state != "halted"
+        if auto_halted:
+            operation.progress = {"phase": f"pausing CPU for {label.lower()}"}
+            self._run_uart("halt")
+            with self._lock:
+                self._cpu_state = "halted"
+                self._cpu_state_basis = f"{label} temporarily paused the CPU."
+        try:
+            result = action()
+        except Exception as action_error:
+            if auto_halted or resume_if_already_halted:
+                operation.progress = {
+                    "phase": f"restoring CPU after failed {label.lower()}",
+                    "failure_context": {
+                        "action_error": str(action_error),
+                        "restore_attempted": True,
+                    },
+                }
+                try:
+                    self._run_uart("resume")
+                except Exception as restore_error:
+                    with self._lock:
+                        self._cpu_state = "unknown"
+                        self._cpu_state_basis = (
+                            f"{label} and its one-shot CPU restore both failed; reconnect explicitly."
+                        )
+                    operation.progress["failure_context"]["restore_error"] = str(restore_error)
+                    raise restore_error from action_error
+                with self._lock:
+                    self._cpu_state = "running"
+                    self._cpu_state_basis = f"{label} restored CPU execution after the action failed."
+            raise
+        if auto_halted or resume_if_already_halted:
+            operation.progress = {"phase": f"restoring CPU after {label.lower()}"}
+            self._run_uart("resume")
+            with self._lock:
+                self._cpu_state = "running"
+                self._cpu_state_basis = f"{label} completed and restored CPU execution."
+        return result
+
+    def _send_arcade_command(self, command: int) -> None:
+        operation = self._operation
+        if operation is None:
+            raise StateError("Arcade command has no active operation.")
+        board = self._memory_model.registers["board"]
+        base = self._memory_model.region(board["base_region"]).base
+        command_address = base + int(board["offsets"]["hex5"])
+        encoded = ARCADE_COMMAND_FLAG | (command & 0x7F)
+
+        def write() -> dict:
+            self._run_uart("write", [str(command_address), str(encoded)])
+            return {
+                "command_address": command_address,
+                "command": command & 0xFF,
+                "encoded": encoded,
+            }
+
+        self._while_cpu_paused(
+            operation,
+            "Arcade command",
+            write,
+            resume_if_already_halted=True,
+        )
+
+    def _prepare_for_programming(self) -> None:
+        self.stop_live_update()
+        with self._lock:
+            if self._terminal is not None:
+                raise StateError("Exit application terminal mode before programming the FPGA.")
+            self._close_object(self._transport)
+            self._transport = None
+            self._connection_state = "disconnected"
+            self._implementation_id = None
+            self._cpu_state = "unknown"
+            self._cpu_state_basis = "UART closed before FPGA programming."
+
+    def _execute_builder(self, action_name: str, selector: str, toolchain: str) -> dict:
+        function = self._builder_actions[action_name]
+        try:
+            if action_name == "build-software":
+                report = function(selector, dry_run=False, toolchain_backend=toolchain)
+            elif action_name in {"full-compile", "mif-reload"}:
+                report = function(selector, dry_run=False, software_toolchain=toolchain)
+            else:
+                report = function(selector, dry_run=False, artifact_flow="auto")
+        except Exception as exc:
+            message = str(exc)
+            if "toolchain" in message.lower() or "gcc" in message.lower():
+                remediation = (
+                    "Use Software toolchain: Auto/WSL on Windows. In WSL install "
+                    "gcc-riscv64-unknown-elf and binutils-riscv64-unknown-elf."
+                )
+            elif "quartus" in message.lower() and not self._host["quartus_available"]:
+                remediation = (
+                    "Install Quartus Programmer/Prime or set FROG_QUARTUS_BIN to its bin64 directory."
+                )
+            else:
+                remediation = "Inspect the named builder prerequisite/report and correct it before retrying."
+            raise BuilderFlowError(message, remediation) from exc
+        if not report.get("ok"):
+            raise BuilderFlowError(
+                str(report.get("error") or report.get("reason") or "Builder flow failed."),
+                str(report.get("remediation") or "Inspect the builder report under workdir/."),
+            )
+        return report
+
+    def _connect_now(self, port: str, baud: int, timeout: float) -> dict:
+        selected = str(port or self._selected_port or "").strip()
+        if not selected:
+            ports = self._port_lister()
+            if len(ports) == 1:
+                selected = str(ports[0]["device"])
+        if not selected:
+            raise StateError("Select the board serial port before pressing Play.")
+        transport = self._transport_factory(selected, int(baud), float(timeout))
+        try:
+            args = self._uart_args("ping", port=selected, baud=baud, timeout=timeout)
+            exchanges, _ = uart_ctrl.build_plan(args)
+            responses = uart_ctrl.execute_plan_on_transport(exchanges, transport)
+        except Exception:
+            self._close_object(transport)
+            raise
+        with self._lock:
+            self._close_object(self._transport)
+            self._transport = transport
+            self._selected_port = selected
+            self._baud = int(baud)
+            self._timeout = float(timeout)
+            self._connection_state = "connected"
+            self._connection_error = None
+            self._implementation_id = responses[0]["data"]
+            self._cpu_state = "running"
+            self._cpu_state_basis = "Resident arcade was programmed and pinged while running."
+        return {"port": selected, "implementation_id": responses[0]["data"]}
+
+    def _arcade_state(self) -> dict:
+        full_report = (
+            REPO_ROOT / "workdir" / "fpga" / "rv_cpu" / "de10_lite" /
+            ARCADE_SELECTOR / "quartus_full_compile" / "reports" /
+            "quartus_full_compile.json"
+        )
+        cached = self._successful_report(full_report, ARCADE_SELECTOR)
+        return {
+            "selector": ARCADE_SELECTOR,
+            "prepared_session": self._arcade_prepared,
+            "active_game": self._arcade_active_game,
+            "cached_fpga_image": cached,
+            "next_play": "instant game switch" if self._arcade_prepared else (
+                "program cached arcade (~5 seconds)" if cached else
+                "one-time full FPGA preparation (several minutes)"
+            ),
+            "uses_mif_reload": False,
+            "sw9_required": False,
+        }
+
     def _uart_args(
         self,
         command: str,
@@ -1159,7 +1387,7 @@ class GuiController:
                 "default_fpga_image": selector == "frog-welcome",
                 "description": description,
                 "game": selector in {
-                    "fpga-demo", "snake-game", "dino-game", "tic-tac-toe"
+                    "frog-arcade", "fpga-demo", "snake-game", "dino-game", "tic-tac-toe"
                 },
                 "full_compile_ready": full_ready,
                 "mif_reload_ready": reload_ready,
@@ -1201,21 +1429,21 @@ class GuiController:
     def _games() -> list[dict]:
         return [
             {
-                "selector": "fpga-demo",
+                "selector": "math",
                 "title": "Math Challenge",
                 "description": "Answer an endless set of arithmetic questions and trigger the LED party.",
-                "controls": "Type answers in the Application Terminal; Q returns to the menu.",
+                "controls": "Type numbers and Enter in the GUI; R restarts and Q returns to the arcade.",
                 "accent": "cyan",
             },
             {
-                "selector": "snake-game",
+                "selector": "snake",
                 "title": "FROG Snake",
                 "description": "Guide the snake around the VGA arena, eat apples, and grow without crashing.",
                 "controls": "Arrow keys or WASD; P pauses, R restarts, Q quits.",
                 "accent": "green",
             },
             {
-                "selector": "dino-game",
+                "selector": "runner",
                 "title": "FROG Runner",
                 "description": "Jump over obstacles in a source-built dinosaur-style VGA runner.",
                 "controls": "Space, W, or the Up controller; P pauses, R restarts, Q quits.",

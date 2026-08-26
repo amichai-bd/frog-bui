@@ -1,0 +1,11 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "frog-arcade",
+  "software_manifest": "src/sw/assets/software_images/frog-arcade.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/frog-arcade/frog-arcade.image.json",
+  "imem_mif": "workdir/build/software_images/frog-arcade/frog-arcade.imem.mif",
+  "dmem_mif": "workdir/build/software_images/frog-arcade/frog-arcade.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/frog-arcade/frog-arcade.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/frog-arcade/frog-arcade.vga_font.mif",
+  "initialized_signature": {"symbol": "frog_demo_signature", "value": "0x41524344"}
+}

@@ -18,8 +18,8 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
   see DE10-Lite HEX, LEDR, SW, KEY, VGA color/status, and VGA text state.
 - A user can build a registered software selector and choose intentionally
   between UART Load, MIF Reload, Full FPGA Compile, and Program FPGA.
-- A learner can select and play source-built FROG games through the real VGA,
-  PS/2, and application-UART paths rather than an emulated browser game.
+- A learner can press one Play button for a source-built FROG game, then use
+  the real CPU/VGA with GUI, PS/2, or optional application-UART controls.
 - A CPU application can use the real Issue #184 raw UART terminal without
   translating terminal text into debug writes.
 - A failure explains what happened, where it happened, what to try next, and
@@ -48,7 +48,7 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
 | View | User outcome |
 | --- | --- |
 | Board | Large pixel-exact 640x480 VGA snapshot plus compact six-digit seven-segment, LEDR, SW, KEY, color, and status state. |
-| Games | Source-built Math Challenge, Snake, FROG Runner, and Tic-Tac-Toe catalog with build/program guidance and real terminal/PS2 controls. |
+| Games | One-click resident Math Challenge, Snake, FROG Runner, and Tic-Tac-Toe catalog with GUI/PS2 controls and honest one-time FPGA preparation. |
 | Programs | Registered selector, generated-image readiness, Build Software, and acknowledged UART Load progress. |
 | Debug | Explicit CPU controls plus canonical-address memory/MMIO read and warned write forms. |
 | FPGA | Clear Full Compile, MIF Reload, and safe Program FPGA cards with distinct effects. |
@@ -72,12 +72,12 @@ reliability while #164 remains open.
 
 - A second UART protocol, transport implementation, or memory-map parser.
 - Arbitrary SOF/MIF programming, direct `quartus_pgm`, or hidden vendor calls.
-- Implicitly halting the CPU for polling or ordinary reads. A user-requested VGA
-  snapshot may perform a visible halt/read/resume handoff because a coherent
-  CPU-visible capture requires it.
+- Implicitly halting the CPU for direct Debug reads or background polling.
+  Explicit Board, VGA, and arcade actions may perform a visible bounded
+  halt/action/resume handoff and must restore execution even after failure.
 - Source-level debugging, GDB, disassembly, waveforms, or a full IDE.
-- Opaque mentor binaries or the mentor-only LEDR key mailbox. FROG games are
-  checked-in sources using the public display and console-input contracts.
+- Opaque mentor binaries or the mentor-only LEDR key mailbox. FROG Arcade uses
+  a documented source-owned self-clearing HEX5 command over canonical board MMIO.
 - Aggressive continuous VGA reads or bulk VGA editing while transport
   reliability remains unresolved.
 - Saving generated software images, MIFs, SOFs, or reports as source.

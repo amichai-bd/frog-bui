@@ -61,12 +61,14 @@ locations. This discovery does not call vendor tools directly; all FPGA work
 still goes through the builder. The UI reports missing prerequisites and keeps
 dependent actions disabled instead of starting a known-doomed operation.
 
-The Games view offers the FROG Math Challenge, FROG Snake, FROG Runner, and
-Tic-Tac-Toe as normal source-built selectors. Build first, use Full FPGA Compile (or a
-compatible MIF Reload) and Program FPGA, then set SW9=1 while idle and open the
-Terminal view. Snake accepts WASD/P/R/Q; Runner accepts Space or W plus P/R/Q;
-Tic-Tac-Toe accepts 1-9/R/Q. A PS/2
-keyboard may use the same controls without changing UART mode.
+The Games view offers Math Challenge, FROG Snake, FROG Runner, and Tic-Tac-Toe
+inside the source-built `frog-arcade` resident image. Press one Play button. If
+no current arcade SOF exists, the GUI performs the one-time full compile and
+safe program automatically; normal later launches program the cached SOF in
+seconds, and further game changes are instant sparse commands. Games never use
+MIF Reload and do not require the Application Terminal or SW9=1. Snake accepts
+WASD/P/R/Q; Runner accepts Space or W plus P/R/Q; Tic-Tac-Toe accepts 1-9/R/Q;
+Math accepts digits and Enter. A PS/2 keyboard remains supported.
 
 Connect a 3.3 V USB-UART adapter with crossed data signals: adapter TX to
 DE10-Lite Arduino D0/RX, adapter RX to Arduino D1/TX, and a shared ground. Never

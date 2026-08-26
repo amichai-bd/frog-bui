@@ -6,7 +6,7 @@ const app = {
   lastCompletedOperation: null,
   logFilter: "all",
   selectedProgram: null,
-  selectedGame: "snake-game",
+  selectedGame: null,
   vgaFontRows: null,
   lastTerminalTextLength: 0,
   pollTimer: null,
@@ -312,34 +312,33 @@ function renderPrograms(state) {
 }
 
 function renderGames(state) {
-  const programs = new Map(state.programs.map((program) => [program.selector, program]));
-  const options = state.games.map((game) => ({value: game.selector, label: game.title}));
-  setSelectOptions($("gameSelect"), options, app.selectedGame);
-  app.selectedGame = $("gameSelect").value || state.games[0]?.selector;
+  if (!state.games.some((game) => game.selector === app.selectedGame)) {
+    app.selectedGame = state.arcade.active_game || state.games[0]?.selector;
+  }
   $("gameCards").innerHTML = "";
   state.games.forEach((game) => {
-    const program = programs.get(game.selector);
     const card = document.createElement("article");
     card.className = `card game-card${game.selector === app.selectedGame ? " selected" : ""}`;
     card.tabIndex = 0;
-    const kicker = document.createElement("span"); kicker.className = "card-kicker"; kicker.textContent = `${program?.image_ready ? "IMAGE READY" : "BUILD REQUIRED"} · ${game.selector}`;
+    const kicker = document.createElement("span"); kicker.className = "card-kicker"; kicker.textContent = state.arcade.active_game === game.selector ? "NOW PLAYING" : "RESIDENT ARCADE";
     const title = document.createElement("h3"); title.textContent = game.title;
     const description = document.createElement("p"); description.textContent = game.description;
     const controls = document.createElement("small"); controls.textContent = game.controls;
-    card.append(kicker, title, description, controls);
-    card.onclick = () => { app.selectedGame = game.selector; $("gameSelect").value = game.selector; renderGames(app.state); renderButtons(app.state); };
-    card.onkeydown = (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); card.click(); } };
+    const play = document.createElement("button"); play.className = "button button-primary game-play"; play.dataset.game = game.selector; play.textContent = state.arcade.active_game === game.selector ? `Restart ${game.title}` : `Play ${game.title}`;
+    play.onclick = (event) => { event.stopPropagation(); app.selectedGame = game.selector; startAction("/api/arcade/play", {game: game.selector, port: $("portSelect").value, baud: Number($("baudSelect").value), timeout: Number($("timeoutInput").value), toolchain: $("toolchainSelect").value}); };
+    card.append(kicker, title, description, controls, play);
+    card.onclick = () => { app.selectedGame = game.selector; renderGames(app.state); renderButtons(app.state); };
     $("gameCards").append(card);
   });
   const game = state.games.find((item) => item.selector === app.selectedGame);
-  const program = programs.get(app.selectedGame);
   $("gameStatus").innerHTML = "";
-  const strong = document.createElement("strong"); strong.textContent = program?.image_ready ? "Game image ready" : "Build this game first";
+  const strong = document.createElement("strong"); strong.textContent = state.arcade.prepared_session ? "Arcade is on the FPGA" : (state.arcade.cached_fpga_image ? "Cached arcade is ready to program" : "One-time arcade preparation required");
   const description = document.createElement("span"); description.textContent = game?.description || "";
   const controls = document.createElement("span"); controls.textContent = game?.controls || "";
   $("gameStatus").append(strong, description, controls);
+  $("arcadeNextPlay").textContent = state.arcade.next_play;
   $("gameControlHint").textContent = game?.controls || "Select a game.";
-  badge($("gameTerminalBadge"), state.terminal.active ? "success" : "neutral", state.terminal.active ? "Terminal active · controls enabled" : "Terminal inactive");
+  badge($("gameTerminalBadge"), state.arcade.prepared_session ? "success" : "neutral", state.arcade.prepared_session ? `${state.arcade.active_game || "Arcade"} ready · SW9=0` : "Choose a game");
 }
 
 function renderFpgaStatus(state) {
@@ -439,7 +438,6 @@ function renderButtons(state) {
   const halted = state.cpu.state === "halted";
   const imageReady = state.programs.find((program) => program.selector === $("programSelect").value)?.image_ready;
   const fpgaProgram = state.programs.find((program) => program.selector === $("fpgaProgramSelect").value);
-  const gameProgram = state.programs.find((program) => program.selector === $("gameSelect").value);
 
   $("portSelect").disabled = busy || connected || terminal;
   $("baudSelect").disabled = busy || connected || terminal;
@@ -451,7 +449,7 @@ function renderButtons(state) {
   ["haltCpu", "haltFromBoard", "resetPc", "resumeCpu"].forEach((id) => $(id).disabled = busy || !connected);
   ["readMemory", "writeMemory"].forEach((id) => $(id).disabled = busy || !connected || !halted);
   $("resetPc").disabled = busy || !connected || !halted;
-  $("refreshBoard").disabled = busy || !connected || !halted;
+  $("refreshBoard").disabled = busy || !connected;
   $("refreshVga").disabled = busy || !connected;
   $("liveToggle").disabled = (!state.live_update.enabled && (busy || !connected || !halted));
   $("liveInterval").disabled = state.live_update.enabled || busy;
@@ -463,13 +461,11 @@ function renderButtons(state) {
   $("terminalToggle").disabled = busy || (!terminal && !connected);
   $("terminalInput").disabled = !terminal || busy;
   $("terminalForm").querySelector("button").disabled = !terminal || busy;
-  $("gameBuild").disabled = busy || terminal;
-  $("gameLoad").disabled = busy || !connected || !gameProgram?.image_ready;
-  $("gameOpenFpga").disabled = busy || terminal;
-  $("gameOpenTerminal").disabled = busy || (!terminal && !connected);
-  document.querySelectorAll(".game-key, .tic-keys button").forEach((button) => button.disabled = !terminal || busy);
+  document.querySelectorAll(".game-play").forEach((button) => button.disabled = busy || terminal || !state.host.quartus_available || !$("portSelect").value);
+  document.querySelectorAll(".game-key, .tic-keys button").forEach((button) => button.disabled = !state.arcade.prepared_session || !connected || busy);
+  $("setHex").disabled = busy || !connected;
   document.querySelectorAll(".lamp button, .seven-seg .segment").forEach((element) => {
-    element.style.pointerEvents = connected && halted && !busy ? "auto" : "none";
+    element.style.pointerEvents = connected && !busy ? "auto" : "none";
   });
 }
 
@@ -541,13 +537,13 @@ async function toggleHexSegment(digit, bit) {
 }
 
 async function sendGameKey(key, element = null) {
-  if (!app.state?.terminal.active) {
-    showToast("Application Terminal required", "Set SW9=1 while idle, enter the Application Terminal, then use the game controls.", "warning");
+  if (!app.state?.arcade.prepared_session) {
+    showToast("Choose a game first", "Press a game card's Play button, then use these controls with SW9=0.", "warning");
     return;
   }
   if (element) element.classList.add("pressed");
   try {
-    await post("/api/terminal/send", {text: key});
+    await post("/api/arcade/command", {key});
   } catch (error) {
     errorToast(error, "Game input failed");
   } finally {
@@ -594,35 +590,24 @@ function bindEvents() {
   $("mifReload").onclick = () => startAction("/api/fpga/reload", {selector: $("fpgaProgramSelect").value, toolchain: $("toolchainSelect").value});
   $("programFpga").onclick = () => startAction("/api/fpga/program", {selector: $("fpgaProgramSelect").value});
   $("fpgaProgramSelect").onchange = () => { renderFpgaStatus(app.state); renderButtons(app.state); };
-  $("gameSelect").onchange = () => { app.selectedGame = $("gameSelect").value; renderGames(app.state); renderButtons(app.state); };
-  $("gameBuild").onclick = () => {
-    app.selectedProgram = $("gameSelect").value;
-    $("programSelect").value = app.selectedProgram;
-    startAction("/api/program/build", {selector: app.selectedProgram, toolchain: $("toolchainSelect").value});
-  };
-  $("gameLoad").onclick = () => startAction("/api/program/load", {selector: $("gameSelect").value});
-  $("gameOpenFpga").onclick = () => {
-    $("fpgaProgramSelect").value = $("gameSelect").value;
-    renderFpgaStatus(app.state);
-    renderButtons(app.state);
-    switchTab("fpga");
-  };
-  $("gameOpenTerminal").onclick = async () => {
-    if (!app.state?.terminal.active && !(await startAction("/api/terminal/start"))) return;
-    switchTab("terminal");
-  };
   document.querySelectorAll(".game-key, .tic-keys button").forEach((button) => {
-    button.onclick = () => sendGameKey(button.dataset.key, button);
+    button.onclick = () => sendGameKey(button.dataset.key === "enter" ? "\r" : button.dataset.key, button);
   });
   $("gameKeyboard").addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
     const map = {ArrowUp: "w", ArrowDown: "s", ArrowLeft: "a", ArrowRight: "d"};
-    const key = map[event.key] || (event.key === " " ? " " : (/^[wasdprq1-9]$/i.test(event.key) ? event.key.toLowerCase() : null));
+    const key = map[event.key] || (event.key === " " ? " " : (event.key === "Enter" ? "\r" : (/^[wasdprq0-9]$/i.test(event.key) ? event.key.toLowerCase() : null)));
     if (!key) return;
     event.preventDefault();
-    const button = document.querySelector(`[data-key="${key}"]`);
+    const button = document.querySelector(`[data-key="${key === "\r" ? "enter" : key}"]`);
     sendGameKey(key, button);
   });
+  $("setHex").onclick = () => {
+    const patterns = [0x40,0x79,0x24,0x30,0x19,0x12,0x02,0x78,0x00,0x10,0x08,0x03,0x46,0x21,0x06,0x0e];
+    const selected = $("hexValue").value;
+    const value = selected === "blank" ? 0x7f : patterns[Number(selected)];
+    startAction("/api/board/write", {register: `hex${$("hexDigit").value}`, value});
+  };
   $("terminalToggle").onclick = () => app.state?.terminal.active ? startAction("/api/terminal/stop") : startAction("/api/terminal/start");
   $("clearTerminal").onclick = () => startAction("/api/terminal/clear");
   $("terminalForm").onsubmit = async (event) => {

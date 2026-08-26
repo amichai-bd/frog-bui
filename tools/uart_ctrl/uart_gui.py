@@ -50,7 +50,11 @@ class ControlCenterHandler(BaseHTTPRequestHandler):
     server_version = "FROGControlCenter/1"
 
     def log_message(self, format: str, *args: object) -> None:
-        print(f"FROG GUI HTTP: {format % args}", flush=True)
+        try:
+            print(f"FROG GUI HTTP: {format % args}", flush=True)
+        except (BrokenPipeError, OSError):
+            # A closed launcher console must not break HTTP responses.
+            pass
 
     def _security_headers(self) -> None:
         self.send_header("Cache-Control", "no-store")
@@ -132,8 +136,11 @@ class ControlCenterHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         try:
-            self._validate_local_origin()
             payload = self._read_payload()
+            # Drain the bounded request body before rejecting an Origin. On
+            # Windows, closing a socket with unread request bytes can reset the
+            # connection before the client receives our structured 400 reply.
+            self._validate_local_origin()
             result, asynchronous = self._dispatch(urlparse(self.path).path, payload)
         except (GuiError, ValueError) as exc:
             self._send_json(
@@ -200,6 +207,16 @@ class ControlCenterHandler(BaseHTTPRequestHandler):
             ), True
         if path == "/api/vga/refresh":
             return c.refresh_vga(), True
+        if path == "/api/arcade/play":
+            return c.play_game(
+                str(payload.get("game", "")),
+                port=str(payload.get("port", "")),
+                baud=_integer(payload.get("baud", uart_ctrl.DEFAULT_BAUD), "baud"),
+                timeout=_float(payload.get("timeout", uart_ctrl.DEFAULT_TIMEOUT_SECONDS), "timeout"),
+                toolchain=str(payload.get("toolchain", "auto")),
+            ), True
+        if path == "/api/arcade/command":
+            return c.arcade_command(str(payload.get("key", ""))), True
         if path == "/api/live/start":
             return c.start_live_update(_float(payload.get("interval", 2.0), "interval")), False
         if path == "/api/live/stop":

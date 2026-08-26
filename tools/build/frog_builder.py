@@ -1673,6 +1673,9 @@ SOFTWARE_IMAGE_SELECTORS = {
     "frog-welcome": _demo_software_image_selector(
         "frog-welcome", "src/sw/runtime/frog_welcome.c"
     ),
+    "frog-arcade": _demo_software_image_selector(
+        "frog-arcade", "src/sw/runtime/frog_arcade.c"
+    ),
     "snake-game": _demo_software_image_selector(
         "snake-game", "src/sw/runtime/snake_game.c"
     ),

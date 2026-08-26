@@ -18,6 +18,7 @@ descriptors. Generated CPU and display memories always come from one build.
 | `dino-game` | Source-built VGA runner, deterministic jump/obstacle state, LED score, PS/2/raw-UART controls, and four memory outputs. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
 | `tic-tac-toe` | Source-built VGA board, deterministic CPU opponent, result LEDs, PS/2/raw-UART controls, and four memory outputs. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
 | `frog-welcome` | Standalone VGA/LEDR/HEX board demo with switch-selected modes, edge-detected `KEY1`, a six-entry SHARON/HILA/AMICHA plus diagnostic-word sequence, and four memory outputs. | Default build/reload/program selector for the base SOF; hosted tests exercise its state transitions and rendered MMIO/text state without claiming FPGA execution. |
+| `frog-arcade` | Resident Math, Snake, Runner, and Tic-Tac-Toe state machines with typed self-clearing HEX5 command MMIO, PS/2, raw-UART, VGA, LEDR, and four memory outputs. | One-time compile/cached-program GUI image; sparse source-owned game selection and controls avoid per-game FPGA flows. |
 
 `python tools/build/frog_builder.py -software_image -selector <selector>` builds
 the declared artifact set. `-dry_run` validates every manifest source, linker
@@ -47,8 +48,9 @@ final public VGA cells after cursor/clipping exercises.
 UART/debug generated-manifest loading remains a separate packet operation whose
 sustained-traffic reliability is tracked by Issue #164. The `frog-welcome` image uses
 only the existing switch/key/LEDR/HEX/VGA MMIO APIs and leaves UART/debug
-available but unnecessary. The four games use the SW9-selected raw terminal and
-poll application UART MMIO without halting. Its start/exit menu, multi-digit
+available but unnecessary. Standalone games use the SW9-selected raw terminal;
+`frog-arcade` additionally polls its self-clearing HEX5 command so sparse debug
+commands work with SW9=0. Its start/exit menu, multi-digit
 question loop, RX counters, VGA input/result, UART responses, heartbeat, and
 LEDR success chase are target-owned evidence. `console-demo` keeps its deterministic Issue #25 callback stream
 for the host build; its RISC-V branch uses Issue #27's state-aware
