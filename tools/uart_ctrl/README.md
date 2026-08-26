@@ -7,6 +7,8 @@ Entrypoints:
 - `python tools/uart_ctrl/uart_ctrl.py --help`
 - `cfg/bin/frog-uart-ctrl --help` on POSIX hosts
 - `cfg\bin\frog-uart-ctrl.cmd --help` on Windows
+- `cfg/bin/frog-uart-gui` on POSIX hosts
+- `cfg\bin\frog-uart-gui.cmd` on Windows
 
 The protocol codec and every `--dry-run` path use only the Python standard
 library and never import or open serial hardware. Live commands lazily import
@@ -15,6 +17,34 @@ library and never import or open serial hardware. Live commands lazily import
 ```text
 python -m pip install -r tools/uart_ctrl/requirements.txt
 ```
+
+## FPGA Control Center
+
+Launch the local GUI from the repository root:
+
+```text
+cfg\bin\frog-uart-gui.cmd
+```
+
+or:
+
+```text
+python tools/uart_ctrl/uart_gui.py
+```
+
+The browser application provides Connection, Board, Programs, Debug, FPGA,
+Terminal, and Logs views. It uses the same UART planner/codec/transport and
+builder-owned FPGA functions as the CLIs; it does not accept an arbitrary SOF,
+call Quartus directly, or retry failed writes. Live Update defaults to a
+conservative two-second board-MMIO refresh, excludes VGA bulk reads, and pauses
+while another operation is active. Its first failed poll stops Live Update and
+remains visible without retry. See `wiki/tools/uart-gui/{PRD,specs}.md`.
+
+Connect a 3.3 V USB-UART adapter with crossed data signals: adapter TX to
+DE10-Lite Arduino D0/RX, adapter RX to Arduino D1/TX, and a shared ground. Never
+drive 5 V into FPGA IO. Keep SW9=0 for connection/debug/load operations. The
+Terminal view explains the idle-only transition to SW9=1 and back. The complete
+pin contract is `wiki/src/fpga/de10_lite/pins.md`.
 
 Hardware-free checks:
 

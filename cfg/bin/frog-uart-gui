@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+# Repo-local wrapper for the FROG FPGA Control Center (POSIX).
+set -eu
+HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+REPO=$(CDPATH= cd -- "$HERE/../.." && pwd)
+PYTHON_BIN=${FROG_PYTHON:-python3}
+
+exec "$PYTHON_BIN" "$REPO/tools/uart_ctrl/uart_gui.py" "$@"

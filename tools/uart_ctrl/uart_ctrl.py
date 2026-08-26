@@ -624,6 +624,16 @@ class SerialTransport:
         return self
 
     def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Close the shared serial backend.
+
+        The explicit method lets interactive frontends retain one validated
+        connection across commands while preserving the CLI context-manager
+        behavior.
+        """
+
         self._serial.close()
 
     def _read_exact(self, size: int) -> bytes:
@@ -700,6 +710,11 @@ class SerialTerminal:
         return self
 
     def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Close the raw application-terminal serial backend."""
+
         self._serial.close()
 
     def read(self, size: int) -> bytes:
@@ -801,26 +816,64 @@ def execute_plan(
     exchanges: list[PlannedExchange],
     args: argparse.Namespace,
     transport_factory: TransportFactory,
+    progress: Optional[Callable[[dict], None]] = None,
 ) -> list[dict]:
-    responses: list[dict] = []
     transport_context = transport_factory(args.port, args.baud, args.timeout)
     with transport_context as transport:
-        for exchange in exchanges:
-            packets = transport.exchange(exchange.request.encode(), exchange.response_count)
-            for response_index, packet in enumerate(packets):
-                response = Response.decode(packet, expected_sequence=exchange.request.sequence)
-                response.ensure_ok()
-                _validate_response_echo(exchange, response, response_index)
-                response_json = response.to_dict()
-                response_json["opcode"] = {
-                    "name": OPCODE_NAMES[exchange.request.opcode],
-                    "value": int(exchange.request.opcode),
-                }
-                responses.append(response_json)
-            if len(packets) != exchange.response_count:
-                raise TransportError(
-                    f"transport returned {len(packets)}/{exchange.response_count} response packets"
-                )
+        return execute_plan_on_transport(exchanges, transport, progress=progress)
+
+
+def execute_plan_on_transport(
+    exchanges: list[PlannedExchange],
+    transport: object,
+    progress: Optional[Callable[[dict], None]] = None,
+) -> list[dict]:
+    """Execute a validated plan on an already-open transport.
+
+    The CLI continues to use :func:`execute_plan`. Interactive frontends use
+    this function to retain one serial connection without copying packet,
+    response, CRC, sequence, or target-status logic. ``progress`` is
+    observational only: it is called before and after each exchange and never
+    changes retry behavior. Exceptions stop the plan immediately.
+    """
+
+    responses: list[dict] = []
+    total = len(exchanges)
+    for exchange_index, exchange in enumerate(exchanges, start=1):
+        event = {
+            "state": "started",
+            "exchange_index": exchange_index,
+            "exchange_total": total,
+            "response_index": 0,
+            "response_total": exchange.response_count,
+            "request": exchange.to_dict(),
+        }
+        if progress is not None:
+            progress(dict(event))
+        packets = transport.exchange(exchange.request.encode(), exchange.response_count)
+        for response_index, packet in enumerate(packets, start=1):
+            response = Response.decode(packet, expected_sequence=exchange.request.sequence)
+            response.ensure_ok()
+            _validate_response_echo(exchange, response, response_index - 1)
+            response_json = response.to_dict()
+            response_json["opcode"] = {
+                "name": OPCODE_NAMES[exchange.request.opcode],
+                "value": int(exchange.request.opcode),
+            }
+            responses.append(response_json)
+            if progress is not None:
+                progress({
+                    **event,
+                    "state": "response",
+                    "response_index": response_index,
+                    "response": response_json,
+                })
+        if len(packets) != exchange.response_count:
+            raise TransportError(
+                f"transport returned {len(packets)}/{exchange.response_count} response packets"
+            )
+        if progress is not None:
+            progress({**event, "state": "completed", "response_index": len(packets)})
     return responses
 
 

@@ -206,6 +206,9 @@ assign different runner or log contracts.
   real simulator run may describe those tests as executed passes or failures.
 - Hosted checks must fail with deterministic command output and actionable
   remediation.
+- Hosted UART validation runs both the CLI and FPGA Control Center suites. GUI
+  tests inject serial, terminal, and builder seams; they do not open hardware or
+  relabel a physical operation as passing.
 - Hosted software-image validation really builds `c-smoke`, `mmio-basic`,
   `vga-pixel-smoke`, `console-demo`, and `fpga-demo`. Hosted validation alone
   does not claim CPU execution. The five finite self-hosted level1 selectors
@@ -233,6 +236,7 @@ assign different runner or log contracts.
 | `python tools/build/frog_builder.py -quartus_synth -selector c-smoke -dry_run -json` | Hosted-safe contract result is `planned`; no project or artifact is written. |
 | `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -dry_run -json` | Hosted-safe full-flow plan names every required report and SOF without running Quartus. |
 | `python tools/build/frog_builder.py -mif_reload -selector fpga-demo -dry_run -json` | Hosted-safe reload plan names the same-selector base, both commands, assembler report, and SOF; status remains planned. |
+| `python -m unittest tools.uart_ctrl.test_uart_ctrl tools.uart_ctrl.test_uart_gui -v` | UART CLI and GUI controller/API/static-asset behavior pass with hosted fake transports and no board. |
 | `python tools/build/frog_builder.py -wiki_generation -dry_run -json` | Approved inputs, internal links/assets, navigation, rendering, and output IDs validate without writing output. |
 | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` | Hosted-safe generated wiki artifact is written under ignored `workdir/`. |
 | `python tools/build/frog_builder.py -list_targets` | Lists implemented hosted targets and planned later targets. |
