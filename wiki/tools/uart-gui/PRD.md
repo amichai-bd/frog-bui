@@ -48,7 +48,7 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
 | View | User outcome |
 | --- | --- |
 | Board | Large pixel-exact 640x480 VGA snapshot plus compact six-digit seven-segment, LEDR, SW, KEY, color, and status state. |
-| Games | One-click resident Math Challenge, Snake, FROG Runner, and Tic-Tac-Toe catalog with GUI/PS2 controls and honest one-time FPGA preparation. |
+| Games | Friendly Math Challenge, Snake, FROG Runner, and Tic-Tac-Toe cards backed by normal registered software images and the fast MIF-update path. |
 | Programs | Registered selector, generated-image readiness, Build Software, and acknowledged UART Load progress. |
 | Debug | Explicit CPU controls plus canonical-address memory/MMIO read and warned write forms. |
 | FPGA | Clear Full Compile, MIF Reload, and safe Program FPGA cards with distinct effects. |
@@ -73,11 +73,11 @@ reliability while #164 remains open.
 - A second UART protocol, transport implementation, or memory-map parser.
 - Arbitrary SOF/MIF programming, direct `quartus_pgm`, or hidden vendor calls.
 - Implicitly halting the CPU for direct Debug reads or background polling.
-  Explicit Board, VGA, and arcade actions may perform a visible bounded
+  Explicit Board and VGA actions may perform a visible bounded
   halt/action/resume handoff and must restore execution even after failure.
 - Source-level debugging, GDB, disassembly, waveforms, or a full IDE.
-- Opaque mentor binaries or the mentor-only LEDR key mailbox. FROG Arcade uses
-  a documented source-owned self-clearing HEX5 command over canonical board MMIO.
+- Opaque mentor binaries, the mentor-only LEDR key mailbox, or a resident
+  multi-game FPGA/software architecture.
 - Aggressive continuous VGA reads or bulk VGA editing while transport
   reliability remains unresolved.
 - Saving generated software images, MIFs, SOFs, or reports as source.

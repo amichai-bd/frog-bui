@@ -71,11 +71,12 @@ BIN/HEX, IMEM/DMEM MIFs, VGA text/font MIFs, and one generated image manifest
 below `workdir/build/software_images/<selector>/`. Consumers must load IMEM,
 DMEM, VGA text, and VGA font from that same generated manifest.
 
-The FPGA reload consumer uses the same selector and generated manifest. A real
-`-mif_reload -selector <selector>` accepts only the matching successful current
-full compile, verifies the manifest/map/artifact hashes, replaces IMEM, DMEM,
-VGA text, and VGA font together, and assembles a fresh SOF. It does not alter a
-program's behavior or claim physical-board execution.
+The FPGA reload consumer uses the target selector's generated manifest. A real
+`-mif_reload -selector <target> -base_selector <base>` accepts only the explicit
+compatible successful current fitted base, verifies both base and target
+provenance, replaces IMEM, DMEM, VGA text, and VGA font together, and assembles
+a fresh target-owned SOF. Omitting the base selector retains the original
+same-selector behavior. It does not claim physical-board execution.
 
 UART packet debug/load remains available in SW9=0; the four games use the separate
 SW9=1 CPU application terminal and the public `frog/uart.h` API, while Snake,
@@ -90,8 +91,8 @@ default base-SOF selector and runs locally after reset.
 
 Hosted tests compile and execute `mmio-basic`, `vga-pixel-smoke`, and
 `console-demo` against guarded host memory, and hosted CI really cross-compiles
-all registered C selectors, including both games, with the bare-metal RISC-V
-toolchain. A game build is artifact evidence rather than proof of interactive
+all registered C selectors, including every board-facing game, with the
+bare-metal RISC-V toolchain. A game build is artifact evidence rather than proof of interactive
 CPU/FPGA execution. The
 `illegal-trap-runtime` manifest uses `rv32i_zicsr`/`ilp32` and links the
 public trap entry/runtime. Its level1 SoC simulation loads every declared

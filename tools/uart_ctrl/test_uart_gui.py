@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import tempfile
 import threading
 import time
 import unittest
@@ -8,6 +9,7 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 from tools.uart_ctrl import protocol, uart_ctrl, uart_gui
 from tools.uart_ctrl.gui_controller import BusyError, GuiController, GuiError
@@ -272,42 +274,55 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.state()["cpu"]["state"], "running")
         self.assertEqual(protocol.Opcode(transport.packets[-1][2]), protocol.Opcode.RESUME)
 
-    def test_one_click_arcade_prepares_once_then_switches_with_sparse_commands(self) -> None:
-        self.controller._programs = lambda: [{
-            "selector": "frog-arcade", "full_compile_ready": False
-        }]
+    def test_play_game_reloads_registered_image_from_compatible_base(self) -> None:
+        self.controller._programs = lambda: [
+            {"selector": "frog-welcome", "full_compile_ready": True},
+            {"selector": "snake-game", "full_compile_ready": False},
+            {"selector": "tic-tac-toe", "full_compile_ready": False},
+        ]
         self.controller.play_game(
-            "snake", port="COM_TEST", baud=115200, timeout=0.1, toolchain="wsl"
+            "snake-game", port="COM_TEST", baud=115200, timeout=0.1, toolchain="wsl"
         )
         first = wait_operation(self.controller)
         self.assertEqual(first["status"], "passed")
         self.assertEqual([call[1] for call in self.builder_calls], [
-            {"dry_run": False, "software_toolchain": "wsl"},
-            {"dry_run": False, "artifact_flow": "auto"},
+            {
+                "dry_run": False,
+                "software_toolchain": "wsl",
+                "base_selector": "frog-welcome",
+            },
+            {
+                "dry_run": False,
+                "artifact_flow": "reload",
+                "base_selector": "frog-welcome",
+            },
         ])
         transport = self.transports[-1]
-        self.assertEqual([protocol.Opcode(packet[2]) for packet in transport.packets], [
-            protocol.Opcode.PING,
-            protocol.Opcode.HALT,
-            protocol.Opcode.WRITE,
-            protocol.Opcode.RESUME,
-        ])
-        self.assertEqual(transport.memory[0x20000034], 0x82)
-        self.assertTrue(self.controller.state()["arcade"]["prepared_session"])
+        self.assertEqual(
+            [protocol.Opcode(packet[2]) for packet in transport.packets],
+            [protocol.Opcode.PING],
+        )
+        self.assertEqual(
+            self.controller.state()["game_workflow"]["active_game"],
+            "snake-game",
+        )
+        self.assertTrue(self.controller.state()["game_workflow"]["uses_mif_reload"])
 
         self.controller.play_game(
             "tic-tac-toe", port="COM_TEST", baud=115200, timeout=0.1
         )
         second = wait_operation(self.controller)
         self.assertEqual(second["status"], "passed")
-        self.assertEqual(len(self.builder_calls), 2)
-        self.assertEqual(transport.memory[0x20000034], 0x84)
-
-        self.controller.arcade_command("r")
-        self.assertEqual(wait_operation(self.controller)["status"], "passed")
-        self.assertEqual(transport.memory[0x20000034], 0x80 | ord("r"))
-        with self.assertRaisesRegex(GuiError, "reserved for resident arcade commands"):
-            self.controller.write_board_register("hex5", 0x80)
+        self.assertEqual(len(self.builder_calls), 4)
+        self.assertEqual(
+            self.controller.state()["game_workflow"]["active_game"],
+            "tic-tac-toe",
+        )
+        self.assertNotIn(protocol.Opcode.WRITE, [
+            protocol.Opcode(packet[2])
+            for uart_transport in self.transports
+            for packet in uart_transport.packets
+        ])
 
     def test_failed_vga_snapshot_restores_known_running_state_without_retry(self) -> None:
         transport = self.connect_and_halt()
@@ -377,6 +392,27 @@ class ControllerTests(unittest.TestCase):
         with self.assertRaises(GuiError):
             self.controller.builder_flow("full-compile", "not-a-selector")
 
+    def test_fitted_base_readiness_does_not_depend_on_software_timestamp(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            report = Path(temporary) / "quartus_full_compile.json"
+            report.write_text(
+                json.dumps({
+                    "ok": True,
+                    "status": "success",
+                    "selector": "frog-welcome",
+                }),
+                encoding="utf-8",
+            )
+            with mock.patch.object(
+                GuiController, "_artifact_is_current", return_value=False
+            ):
+                self.assertTrue(GuiController._successful_report(
+                    report, "frog-welcome", require_current_software=False
+                ))
+                self.assertFalse(GuiController._successful_report(
+                    report, "frog-welcome"
+                ))
+
     def test_shutdown_releases_debug_and_terminal_resources(self) -> None:
         debug_transport = self.connect_and_halt()
         self.controller.shutdown()
@@ -440,7 +476,7 @@ class ControllerTests(unittest.TestCase):
         self.assertIn("#164", state["safety"]["bulk_load_reliability"])
         self.assertEqual(
             {game["selector"] for game in state["games"]},
-            {"math", "snake", "runner", "tic-tac-toe"},
+            {"fpga-demo", "snake-game", "dino-game", "tic-tac-toe"},
         )
         font = self.controller.vga_font()
         self.assertEqual(len(font["rows"]), 4096)
@@ -515,18 +551,16 @@ class HttpAndAssetTests(unittest.TestCase):
             urllib.request.urlopen(request, timeout=1.0)
         self.assertEqual(caught.exception.code, 400)
 
-    def test_arcade_command_route_dispatches_without_hardware(self) -> None:
+    def test_resident_arcade_command_route_is_not_exposed(self) -> None:
         request = urllib.request.Request(
             self.base + "/api/arcade/command",
             data=json.dumps({"key": "r"}).encode("utf-8"),
             method="POST",
             headers={"Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(request, timeout=1.0) as response:
-            payload = json.loads(response.read())
-            self.assertEqual(response.status, 202)
-        self.assertTrue(payload["ok"])
-        self.assertEqual(payload["data"]["category"], "arcade-control")
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request, timeout=1.0)
+        self.assertEqual(caught.exception.code, 400)
 
     def test_frontend_contains_no_remote_dependencies_or_inline_script(self) -> None:
         html = (REPO_ROOT / "tools" / "uart_ctrl" / "gui" / "index.html").read_text(encoding="utf-8")
@@ -534,19 +568,18 @@ class HttpAndAssetTests(unittest.TestCase):
         self.assertNotIn("<script>", html)
         self.assertIn("Copy Diagnostics", html)
         self.assertIn("Issue #164", html)
-        self.assertIn("FROG Arcade", html)
-        self.assertIn("ONE CLICK", html)
+        self.assertIn("FROG Games", html)
+        self.assertIn("REGISTERED SOFTWARE", html)
         self.assertNotIn("1 · Build Game", html)
         self.assertNotIn("2A · UART Load", html)
-        self.assertIn('data-key="0"', html)
-        self.assertIn('data-key="enter"', html)
+        self.assertNotIn("resident FPGA arcade", html)
         self.assertIn('id="vgaScreen"', html)
         self.assertIn("Capture VGA Snapshot", html)
         script = (REPO_ROOT / "tools" / "uart_ctrl" / "gui" / "app.js").read_text(
             encoding="utf-8"
         )
-        self.assertIn('key === "\\r" ? "enter" : key', script)
-        self.assertIn("state.arcade.active_game || state.games[0]?.selector", script)
+        self.assertIn("state.game_workflow.active_game || state.games[0]?.selector", script)
+        self.assertNotIn("/api/arcade/command", script)
 
 
 if __name__ == "__main__":

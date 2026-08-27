@@ -70,8 +70,8 @@ preserving their context-manager behavior.
 | `board` / `vga` | Last acknowledged canonical-MMIO snapshot and last manual 80x30 VGA read. |
 | `live_update` | Explicit enable, 1..30 second interval, and board-MMIO-only scope. |
 | `programs` | Selectors from `frog_builder.SOFTWARE_IMAGE_SELECTORS` and generated-manifest readiness. |
-| `games` | Curated source-built game selectors, controls, signatures, and play notes. |
-| `arcade` | Resident-image cache/session readiness, active game, next Play cost, and SW9/MIF declarations. |
+| `games` | Curated registered game selectors, controls, signatures, and play notes. |
+| `game_workflow` | Compatible-base readiness, active game selector, next Play cost, and SW9/MIF declarations. |
 | `host` | Platform, recommended software toolchain, WSL availability, and discovered Quartus capability/path. |
 | `memory_map` | Canonical SHA, known addresses, and VGA geometry from `tools.build.memory_map`. |
 | `terminal` | Raw-mode active flag, bounded display buffer, byte counts, and last error. |
@@ -121,7 +121,7 @@ The GUI accepts only a selector registered by
 | Build Software | `run_software_image()` | Create validated software-memory artifacts; no SOF and no board change. |
 | UART Load | CLI `load-image` plan using the selector's generated `.image.json` | Halt, acknowledged writes, reset PC, resume; changes running CPU-visible memory only. |
 | Full FPGA Compile | `run_quartus_full_compile()` | Complete Quartus flow and new validated SOF; no board programming. |
-| MIF Reload | `run_mif_reload()` | Same-selector fitted-memory update and refreshed validated SOF; no board programming. |
+| MIF Reload | `run_mif_reload(base_selector=...)` | Explicit compatible fitted-base memory update and refreshed target-selector SOF; no board programming. |
 | Program FPGA | `run_safe_program(artifact_flow="auto")` | Authenticate and program only the builder-owned selector artifact. No arbitrary SOF path exists in the GUI. |
 
 The GUI never invokes vendor tools directly. Full Compile, Reload, and Program
@@ -131,23 +131,27 @@ selects the supported WSL software toolchain when `wsl.exe` is available; other
 hosts select native. Quartus is discovered from the current `PATH`,
 `FROG_QUARTUS_BIN`, `QUARTUS_ROOTDIR`, or standard Windows Lite install roots.
 The GUI only extends its own process environment and still calls builder-owned
-flows. MIF Reload and Program remain disabled until their matching normalized
-builder reports prove the prerequisite artifact is ready.
+flows. MIF Reload is enabled when the explicitly selected fitted base has a
+successful selector-bound full-compile report. It intentionally does not compare
+that report's timestamp with software sources because software changes are the
+purpose of reload; the builder re-authenticates all structural inputs, database,
+reports, and hashes before Quartus runs. Program remains disabled until a
+normalized target artifact report exists, and safe programming revalidates it.
 
-## Source-Built Games
+## Registered Software Games
 
-The Games view maps four Play buttons to the source-built `frog-arcade`
-selector. Its resident firmware contains Math Challenge, Snake, FROG Runner,
-and Tic-Tac-Toe plus a typed canonical-MMIO command channel. The first Play runs a
-builder-owned full compile only when no current arcade full-compile artifact
-exists, then safe-programs it and reconnects. A normal later GUI launch only
-programs the cached SOF; later selections execute exactly HALT, one HEX5
-command WRITE, and RESUME. Bit 7 marks a command, while bits 6:0 carry a game
-ID or ASCII key; firmware consumes and clears HEX5 before handling it. Normal
-novice HEX presets keep bit 7 clear and are non-commands; the Board API rejects
-HEX5 bit 7 while an arcade session is prepared. Games never invoke
-MIF Reload and no request is retried. SW9 remains zero and the application
-terminal is optional. PS/2 and Issue #184 raw UART input remain supported.
+The Games view maps its four Play buttons directly to `fpga-demo`, `snake-game`,
+`dino-game`, and `tic-tac-toe`. While #164 is open, Play requires one current
+compatible fitted base, normally `frog-welcome`, then executes one builder-owned
+MIF Reload for the selected software image, reload-only safe programming, and a
+debug reconnect/ping. MIF Reload itself builds the target image and all four MIF
+payloads before updating the copied authenticated fit. There is no resident
+arcade selector, HEX5 command channel, retry, pacing, or UART workaround.
+
+The normal programs accept PS/2 input directly. Raw FTDI application input uses
+the existing Terminal view and its explicit SW9 instructions. After #164 is
+fixed, these same registered images can use the existing UART Load action without
+FPGA reprogramming; no new software or FPGA architecture is required.
 
 ## Application Terminal
 
@@ -164,7 +168,7 @@ Read-only routes are `/api/health`, `/api/state`, `/api/diagnostics`, and
 `/api/vga/font`.
 Mutation routes are fixed beneath `/api/ports`, `/api/connect`,
 `/api/disconnect`, `/api/ping`, `/api/cpu`, `/api/memory`, `/api/board`,
-`/api/vga`, `/api/arcade`, `/api/live`, `/api/program`, `/api/fpga`, `/api/terminal`,
+`/api/vga`, `/api/games`, `/api/live`, `/api/program`, `/api/fpga`, `/api/terminal`,
 `/api/logs`, and `/api/operation`. Long actions return HTTP `202`; completed
 immediate state changes return `200`; invalid state/input returns `400`; busy
 returns `409`. Unknown paths never map to arbitrary functions or commands.

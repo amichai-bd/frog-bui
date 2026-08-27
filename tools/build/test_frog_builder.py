@@ -140,10 +140,12 @@ class FriendlyBuilderCliTests(unittest.TestCase):
             self._resolve(
                 "-ip", "frog_cpu", "-fpga", "program",
                 "-selector", "fpga-demo", "-artifact_flow", "reload",
+                "-base_selector", "frog-welcome",
                 "-quartus_pgm", "C:/intel/quartus_pgm.exe", "-cable", "2",
             ),
             [
                 "-safe_program", "-selector", "fpga-demo",
+                "-base_selector", "frog-welcome",
                 "-artifact_flow", "reload",
                 "-quartus_pgm", "C:/intel/quartus_pgm.exe", "-cable", "2",
             ],
@@ -1331,20 +1333,6 @@ class RegressionRunnerTests(unittest.TestCase):
                 ),
                 "simulation_first": False,
             },
-            "frog-arcade": {
-                "source": "frog_arcade.c",
-                "signature": "0x41524344",
-                "markers": (
-                    "FROG FPGA ARCADE",
-                    "FROG_ARCADE_GUI_COMMAND_FLAG",
-                    "FROG SNAKE",
-                    "FROG RUNNER",
-                    "FROG TIC-TAC-TOE",
-                    "FROG MATH CHALLENGE",
-                    "for (;;)",
-                ),
-                "simulation_first": False,
-            },
             "snake-game": {
                 "source": "snake_game.c",
                 "signature": "0x534e414b",
@@ -1434,7 +1422,7 @@ class RegressionRunnerTests(unittest.TestCase):
             signature_key = (
                 "initialized_signature"
                 if selector in {
-                    "fpga-demo", "frog-welcome", "frog-arcade", "snake-game", "dino-game",
+                    "fpga-demo", "frog-welcome", "snake-game", "dino-game",
                     "tic-tac-toe"
                 }
                 else "pass_signature"

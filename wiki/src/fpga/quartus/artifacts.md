@@ -72,7 +72,7 @@ paths, and matching hashes before copying any MIF. Quartus itself remains a
 native host process. Failure in either side of this split-host boundary fails
 the action and cannot be converted to success by existing files.
 
-Reload accepts only the same selector's successful current full-compile report,
+Reload accepts only the explicitly selected base selector's successful current full-compile report,
 materialization, structural-source hashes, memory-binding evidence, vendor
 artifact SHA-256 values, complete project/database fingerprints, and SOF. It
 rechecks timing/RAM evidence, authenticates the isolated copy, then replaces all
@@ -111,7 +111,7 @@ without replacement output. Safe programming instead writes normalized FAIL
 evidence once its trusted report root is available. Every dry-run writes nothing.
 
 Safe programming never infers provenance from a path alone. It consumes the
-current successful same-selector report, independently rechecks the Issue #32
+current successful selector-bound report, independently rechecks the Issue #32
 or #33 contract, and requires the current SOF hash to match every applicable
 artifact/assembler record before cable discovery and again before programming.
 

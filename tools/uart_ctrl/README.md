@@ -62,13 +62,14 @@ still goes through the builder. The UI reports missing prerequisites and keeps
 dependent actions disabled instead of starting a known-doomed operation.
 
 The Games view offers Math Challenge, FROG Snake, FROG Runner, and Tic-Tac-Toe
-inside the source-built `frog-arcade` resident image. Press one Play button. If
-no current arcade SOF exists, the GUI performs the one-time full compile and
-safe program automatically; normal later launches program the cached SOF in
-seconds, and further game changes are instant sparse commands. Games never use
-MIF Reload and do not require the Application Terminal or SW9=1. Snake accepts
-WASD/P/R/Q; Runner accepts Space or W plus P/R/Q; Tic-Tac-Toe accepts 1-9/R/Q;
-Math accepts digits and Enter. A PS/2 keyboard remains supported.
+as normal registered software images. Pressing Play builds the selected image,
+reloads its MIFs into an authenticated compatible fitted base, safely programs
+the refreshed SOF, and reconnects. A compatible full compile is required once;
+subsequent software/game switches avoid a full FPGA compile. There is no resident
+multi-game SOF or private HEX5 command channel.
+Snake accepts WASD/P/R/Q; Runner accepts Space or W plus P/R/Q; Tic-Tac-Toe
+accepts 1-9/R/Q; Math accepts digits and Enter. Use a PS/2 keyboard directly,
+or follow the Terminal view's explicit SW9 instructions for raw UART input.
 
 Connect a 3.3 V USB-UART adapter with crossed data signals: adapter TX to
 DE10-Lite Arduino D0/RX, adapter RX to Arduino D1/TX, and a shared ground. Never

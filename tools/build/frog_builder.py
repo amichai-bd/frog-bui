@@ -103,8 +103,8 @@ DIRECT_FPGA_ACTION_DESCRIPTIONS = {
     ),
     "mif_reload": (
         "Put the selected software-image MIF contents into an existing "
-        "same-selector fitted design and assemble a new SOF. This does not "
-        "program the physical board."
+        "explicitly selected compatible fitted design and assemble a new SOF. "
+        "This does not program the physical board."
     ),
 }
 
@@ -1673,9 +1673,6 @@ SOFTWARE_IMAGE_SELECTORS = {
     "frog-welcome": _demo_software_image_selector(
         "frog-welcome", "src/sw/runtime/frog_welcome.c"
     ),
-    "frog-arcade": _demo_software_image_selector(
-        "frog-arcade", "src/sw/runtime/frog_arcade.c"
-    ),
     "snake-game": _demo_software_image_selector(
         "snake-game", "src/sw/runtime/snake_game.c"
     ),
@@ -2333,11 +2330,27 @@ def run_mif_reload(
     selector: str,
     dry_run: bool = False,
     software_toolchain: str = "native",
+    base_selector: Optional[str] = None,
 ) -> dict:
+    base_selector = base_selector or selector
+    if base_selector not in SOFTWARE_IMAGE_SELECTORS:
+        supported = ", ".join(sorted(SOFTWARE_IMAGE_SELECTORS))
+        return {
+            "schema": quartus_flow.FLOW_SCHEMA,
+            "target": quartus_flow.RELOAD_FLOW,
+            "selector": selector,
+            "base_selector": base_selector,
+            "dry_run": dry_run,
+            "ok": False,
+            "status": "failed",
+            "reason": f"unsupported FPGA base selector '{base_selector}'; supported: {supported}",
+            "written": [],
+        }
     return quartus_flow.run_mif_reload(
         REPO_ROOT, selector, run_software_image,
         dry_run=dry_run,
         software_toolchain=software_toolchain,
+        base_selector=base_selector,
     )
 
 
@@ -2384,6 +2397,14 @@ def _quartus_action_parser(action: str) -> argparse.ArgumentParser:
         ),
         allow_abbrev=False,
     )
+    if normalized_action == "mif_reload":
+        parser.add_argument(
+            "-base_selector", "--base-selector",
+            help=(
+                "Use this registered selector's authenticated full compile as "
+                "the fitted-design base (default: target selector)."
+            ),
+        )
     parser.add_argument(
         "-selector", "--selector", default=quartus_flow.DEFAULT_SELECTOR,
         help=f"Registered software-image selector (default: {quartus_flow.DEFAULT_SELECTOR}).",
@@ -2414,6 +2435,13 @@ def _safe_program_action_parser(action: str) -> argparse.ArgumentParser:
             "or create a new SOF."
         ),
         allow_abbrev=False,
+    )
+    parser.add_argument(
+        "-base_selector", "--base-selector",
+        help=(
+            "For a reload artifact, authenticate against this registered fitted "
+            "base selector (default: target selector)."
+        ),
     )
     parser.add_argument(
         "-selector", "--selector", default=quartus_flow.DEFAULT_SELECTOR,
@@ -2607,6 +2635,7 @@ def run_safe_program(
     artifact_flow: str = "auto",
     quartus_pgm_path: Optional[str] = None,
     cable: Optional[str] = None,
+    base_selector: Optional[str] = None,
 ) -> dict:
     if selector not in SOFTWARE_IMAGE_SELECTORS:
         supported = ", ".join(sorted(SOFTWARE_IMAGE_SELECTORS))
@@ -2624,6 +2653,21 @@ def run_safe_program(
             "remediation": "Choose a registered software-image selector.",
             "written": [],
         }
+    base_selector = base_selector or selector
+    if base_selector not in SOFTWARE_IMAGE_SELECTORS:
+        supported = ", ".join(sorted(SOFTWARE_IMAGE_SELECTORS))
+        return {
+            "schema": fpga_program.PROGRAM_SCHEMA,
+            "target": quartus_flow.PROGRAM_FLOW,
+            "selector": selector,
+            "base_selector": base_selector,
+            "dry_run": dry_run,
+            "ok": False,
+            "status": "failed",
+            "reason": f"unsupported FPGA base selector '{base_selector}'; supported: {supported}",
+            "remediation": "Choose a registered software-image selector.",
+            "written": [],
+        }
     return fpga_program.run(
         REPO_ROOT,
         selector,
@@ -2632,6 +2676,7 @@ def run_safe_program(
         artifact_flow=artifact_flow,
         quartus_pgm=quartus_pgm_path,
         cable=cable,
+        base_selector=base_selector,
     )
 
 
@@ -5365,6 +5410,8 @@ def _render_quartus_text(report: dict) -> str:
     lines = [
         f"FROG {report.get('target', 'Quartus flow')} ({report.get('selector', 'unknown')})"
     ]
+    if report.get("base_selector"):
+        lines.append("fitted base selector: " + report["base_selector"])
     if report.get("project_dir"):
         lines.append("generated project: " + report["project_dir"])
     if report.get("tool"):
@@ -5396,6 +5443,8 @@ def _render_quartus_text(report: dict) -> str:
 
 def _render_safe_program_text(report: dict) -> str:
     lines = [f"FROG safe FPGA programming ({report.get('selector', 'unknown')})"]
+    if report.get("base_selector"):
+        lines.append("fitted base selector: " + report["base_selector"])
     if report.get("board"):
         lines.append(
             "identity: "
@@ -5586,6 +5635,13 @@ def _friendly_parser() -> argparse.ArgumentParser:
         help="For -fpga program only, choose auto, full, or reload SOF evidence.",
     )
     parser.add_argument(
+        "-base_selector", "--base-selector",
+        help=(
+            "For FPGA reload/program, use this registered selector's full "
+            "compile as the fitted-design base."
+        ),
+    )
+    parser.add_argument(
         "-quartus_pgm", "--quartus-pgm",
         help="For -fpga program only, select the quartus_pgm executable.",
     )
@@ -5630,6 +5686,14 @@ def _resolve_friendly_command(args: argparse.Namespace) -> List[str]:
     fpga_action = FRIENDLY_FPGA_ACTIONS.get(args.fpga)
     if fpga_action == "-safe_program" and args.software_toolchain:
         raise ValueError("-software_toolchain is not used by -fpga program")
+    if args.base_selector and fpga_action not in {"-mif_reload", "-safe_program"}:
+        raise ValueError("-base_selector requires -fpga reload or -fpga program")
+    if args.base_selector and args.base_selector not in SOFTWARE_IMAGE_SELECTORS:
+        supported = ", ".join(sorted(SOFTWARE_IMAGE_SELECTORS))
+        raise ValueError(
+            f"unsupported FPGA base image '{args.base_selector}'; "
+            f"supported images: {supported}"
+        )
     program_options = {
         "-artifact_flow": args.artifact_flow,
         "-quartus_pgm": args.quartus_pgm,
@@ -5651,6 +5715,8 @@ def _resolve_friendly_command(args: argparse.Namespace) -> List[str]:
         command = [fpga_action, "-selector", args.test]
         if args.software_toolchain:
             command.extend(("-software_toolchain", args.software_toolchain))
+        if args.base_selector:
+            command.extend(("-base_selector", args.base_selector))
         for flag, value in program_options.items():
             if value:
                 command.extend((flag, value))
@@ -6081,6 +6147,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             selector=args.selector,
             dry_run=args.dry_run,
             software_toolchain=args.software_toolchain,
+            base_selector=args.base_selector,
         )
         if args.as_json:
             print(json.dumps(report, indent=2))
@@ -6099,6 +6166,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             artifact_flow=args.artifact_flow,
             quartus_pgm_path=args.quartus_pgm,
             cable=args.cable,
+            base_selector=args.base_selector,
         )
         if args.as_json:
             print(json.dumps(report, indent=2, sort_keys=True))

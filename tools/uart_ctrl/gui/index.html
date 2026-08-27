@@ -158,35 +158,21 @@
 
         <section class="tab-panel" data-panel="games">
           <div class="page-heading">
-            <div><p class="eyebrow">ONE CLICK · REAL CPU + VGA</p><h2>FROG Arcade</h2><p>Choose a game and press Play. The first use prepares one resident FPGA arcade; later game changes are instant and never run MIF Reload.</p></div>
+            <div><p class="eyebrow">REGISTERED SOFTWARE · REAL CPU + VGA</p><h2>FROG Games</h2><p>Each Play button builds one normal software image, updates a compatible fitted design through MIF Reload, safely programs it, and runs it.</p></div>
           </div>
           <div id="gameCards" class="game-grid"></div>
           <div class="game-workspace">
             <article class="card game-launcher">
               <span class="card-kicker">SIMPLE WORKFLOW</span>
-              <h3>Arcade readiness</h3>
+              <h3>Game deployment</h3>
               <div id="gameStatus" class="program-status"></div>
-              <div class="notice success"><strong>What Play does</strong><span id="arcadeNextPlay">Checking cached FPGA image…</span></div>
-              <p class="hint">A full compile is needed only once when no current arcade SOF exists. Normal GUI launches safely program that cached SOF in seconds; switching games sends one small command.</p>
+              <div class="notice success"><strong>What Play does</strong><span id="gameNextPlay">Checking fitted FPGA base…</span></div>
+              <p class="hint">A compatible full compile is needed once. Software/game changes then use the fast Quartus MIF-update path; no resident multi-game SOF is used. After #164 is fixed, these same registered images can use UART Load instead.</p>
             </article>
             <article class="card game-controller-card">
-              <div class="card-heading"><div><span class="card-kicker">RESIDENT ARCADE CONTROLLER</span><h3>Play Controls</h3></div><span id="gameTerminalBadge" class="badge badge-neutral"><i></i> Choose a game</span></div>
-              <p>Click these controls or focus the panel and use your laptop keyboard. SW9 stays at 0; the application terminal is not required. A connected PS/2 keyboard also works.</p>
-              <div id="gameKeyboard" class="game-keyboard" tabindex="0" aria-label="Game keyboard controller">
-                <button class="game-key up" data-key="w">▲<small>W</small></button>
-                <button class="game-key left" data-key="a">◀<small>A</small></button>
-                <button class="game-key down" data-key="s">▼<small>S</small></button>
-                <button class="game-key right" data-key="d">▶<small>D</small></button>
-                <button class="game-key" data-key="p">Pause<small>P</small></button>
-                <button class="game-key" data-key="r">Restart<small>R</small></button>
-                <button class="game-key danger-key" data-key="q">Quit<small>Q</small></button>
-              </div>
-              <div class="tic-keys" aria-label="Number and submit keys for Tic-Tac-Toe and Math">
-                <button data-key="1">1</button><button data-key="2">2</button><button data-key="3">3</button>
-                <button data-key="4">4</button><button data-key="5">5</button><button data-key="6">6</button>
-                <button data-key="7">7</button><button data-key="8">8</button><button data-key="9">9</button>
-                <button data-key="0">0</button><button class="math-enter" data-key="enter">Enter</button>
-              </div>
+              <div class="card-heading"><div><span class="card-kicker">NORMAL APPLICATION INPUT</span><h3>Play Controls</h3></div><span id="gameTerminalBadge" class="badge badge-neutral"><i></i> Choose a game</span></div>
+              <p>Use a connected PS/2 keyboard directly. To use the FTDI UART as application input, follow the existing Terminal view’s explicit SW9 mode-switch instructions. Games do not create a private debug-command channel.</p>
+              <div class="notice warning"><strong>No UART workaround</strong><span>Play uses JTAG MIF Reload while #164 is open. It does not retry, pace, flush, or disguise UART load failures.</span></div>
               <p id="gameControlHint" class="hint">Choose a game to see its controls.</p>
             </article>
           </div>
@@ -279,10 +265,10 @@
           <div class="page-heading">
             <div><p class="eyebrow">BUILDER-OWNED HARDWARE FLOW</p><h2>FPGA Workflow</h2><p>Each action uses repository-owned validation. The GUI never accepts an arbitrary SOF or calls Quartus directly.</p></div>
           </div>
-          <div class="fpga-selector-line"><label for="fpgaProgramSelect">Software selector</label><select id="fpgaProgramSelect"></select><span id="fpgaSelectorStatus">All artifact provenance remains selector-bound.</span></div>
+          <div class="fpga-selector-line"><label for="fpgaProgramSelect">Software selector</label><select id="fpgaProgramSelect"></select><label for="fpgaBaseSelect">Fitted base</label><select id="fpgaBaseSelect"></select><span id="fpgaSelectorStatus">All artifact provenance remains selector-bound.</span></div>
           <div class="flow-grid">
             <article class="card flow-card"><span class="flow-number">01</span><span class="card-kicker">HARDWARE + SOFTWARE</span><h3>Full FPGA Compile</h3><p>Run the complete Quartus flow and create a new validated SOF. Does not program the physical board.</p><ul><li>Rebuilds selected software image</li><li>Runs fit and timing checks</li><li>Produces builder-owned SOF</li></ul><button id="fullCompile" class="button button-primary button-wide">Run Full Compile</button></article>
-            <article class="card flow-card"><span class="flow-number">02</span><span class="card-kicker">SOFTWARE-ONLY SOF UPDATE</span><h3>MIF Reload</h3><p>Update memory contents in an authenticated same-selector fitted design, then assemble a refreshed SOF.</p><ul><li>Requires current full-compile database</li><li>Validates all declared MIF bindings</li><li>Does not program the board</li></ul><button id="mifReload" class="button button-secondary button-wide">Run MIF Reload</button></article>
+            <article class="card flow-card"><span class="flow-number">02</span><span class="card-kicker">SOFTWARE-ONLY SOF UPDATE</span><h3>MIF Reload</h3><p>Update memory contents in an explicitly selected authenticated compatible fit, then assemble a target-selector SOF.</p><ul><li>Requires one current fitted-base full compile</li><li>Validates design, database, and all MIF bindings</li><li>Does not program the board</li></ul><button id="mifReload" class="button button-secondary button-wide">Run MIF Reload</button></article>
             <article class="card flow-card featured"><span class="flow-number">03</span><span class="card-kicker">PHYSICAL BOARD</span><h3>Program FPGA</h3><p>Program the exact authenticated builder-owned SOF through the safe USB-Blaster flow.</p><ul><li>No arbitrary SOF path</li><li>Requires unambiguous cable</li><li>Requires affirmative Quartus proof</li></ul><button id="programFpga" class="button button-accent button-wide">Program DE10-Lite Safely</button></article>
           </div>
         </section>

@@ -207,7 +207,7 @@ class ControlCenterHandler(BaseHTTPRequestHandler):
             ), True
         if path == "/api/vga/refresh":
             return c.refresh_vga(), True
-        if path == "/api/arcade/play":
+        if path == "/api/games/play":
             return c.play_game(
                 str(payload.get("game", "")),
                 port=str(payload.get("port", "")),
@@ -215,8 +215,6 @@ class ControlCenterHandler(BaseHTTPRequestHandler):
                 timeout=_float(payload.get("timeout", uart_ctrl.DEFAULT_TIMEOUT_SECONDS), "timeout"),
                 toolchain=str(payload.get("toolchain", "auto")),
             ), True
-        if path == "/api/arcade/command":
-            return c.arcade_command(str(payload.get("key", ""))), True
         if path == "/api/live/start":
             return c.start_live_update(_float(payload.get("interval", 2.0), "interval")), False
         if path == "/api/live/stop":
@@ -233,10 +231,15 @@ class ControlCenterHandler(BaseHTTPRequestHandler):
             ), True
         if path == "/api/fpga/reload":
             return c.builder_flow(
-                "mif-reload", str(payload.get("selector", "")), str(payload.get("toolchain", "auto"))
+                "mif-reload", str(payload.get("selector", "")),
+                str(payload.get("toolchain", "auto")),
+                str(payload.get("base_selector", "")) or None,
             ), True
         if path == "/api/fpga/program":
-            return c.builder_flow("program-fpga", str(payload.get("selector", ""))), True
+            return c.builder_flow(
+                "program-fpga", str(payload.get("selector", "")), "auto",
+                str(payload.get("base_selector", "")) or None,
+            ), True
         if path == "/api/terminal/start":
             return c.enter_terminal(), True
         if path == "/api/terminal/stop":

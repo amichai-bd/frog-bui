@@ -37,13 +37,12 @@ MAX_LOG_ENTRIES = 500
 MAX_RECENT_OPERATIONS = 20
 MAX_TERMINAL_BYTES = 65536
 VGA_FONT_BYTES = 256 * 16
-ARCADE_SELECTOR = "frog-arcade"
-ARCADE_COMMAND_FLAG = 0x80
-ARCADE_GAMES = {
-    "math": 1,
-    "snake": 2,
-    "runner": 3,
-    "tic-tac-toe": 4,
+DEFAULT_FITTED_BASE_SELECTOR = "frog-welcome"
+GAME_SELECTORS = {
+    "fpga-demo",
+    "snake-game",
+    "dino-game",
+    "tic-tac-toe",
 }
 
 
@@ -205,8 +204,7 @@ class GuiController:
             "mif-reload": frog_builder.run_mif_reload,
             "program-fpga": frog_builder.run_safe_program,
         }
-        self._arcade_prepared = False
-        self._arcade_active_game: Optional[str] = None
+        self._active_game_selector: Optional[str] = None
         self._memory_model = memory_map.load_repo_model(REPO_ROOT)
         quartus_bin, quartus_source = _configure_quartus_path()
         self._recommended_toolchain = (
@@ -301,7 +299,7 @@ class GuiController:
                 "vga": copy.deepcopy(self._vga),
                 "host": copy.deepcopy(self._host),
                 "games": self._games(),
-                "arcade": self._arcade_state(),
+                "game_workflow": self._game_workflow_state(),
                 "live_update": {
                     "enabled": self._live_enabled,
                     "interval_seconds": self._live_interval,
@@ -556,13 +554,6 @@ class GuiController:
         mask = int(board["write_masks"][mask_name])
         if value & ~mask:
             raise GuiError(f"{name} value 0x{value:x} sets bits outside writable mask 0x{mask:x}")
-        with self._lock:
-            arcade_prepared = self._arcade_prepared
-        if arcade_prepared and name == "hex5" and value & ARCADE_COMMAND_FLAG:
-            raise GuiError(
-                "HEX5 decimal-point bit is reserved for resident arcade commands. "
-                "Use the novice 0-F/blank presets or stop/reprogram the arcade first."
-            )
         address = self._memory_model.region(board["base_region"]).base + int(board["offsets"][name])
 
         def action(operation: OperationRecord) -> dict:
@@ -794,79 +785,83 @@ class GuiController:
         timeout: float,
         toolchain: str = "auto",
     ) -> dict:
-        if game not in ARCADE_GAMES:
-            raise GuiError(f"Unknown arcade game: {game}")
+        if game not in GAME_SELECTORS:
+            raise GuiError(f"Unknown registered game selector: {game}")
         if toolchain == "auto":
             toolchain = self._recommended_toolchain
         if toolchain not in {"native", "wsl"}:
             raise GuiError("Software toolchain must be auto, native, or wsl.")
 
         def action(operation: OperationRecord) -> dict:
-            setup = "instant-switch"
-            if not self._arcade_prepared:
-                setup = "cached-program"
-                programs = {item["selector"]: item for item in self._programs()}
-                arcade = programs[ARCADE_SELECTOR]
-                if not arcade["full_compile_ready"]:
-                    setup = "one-time-full-compile"
-                    operation.progress = {
-                        "phase": "one-time arcade FPGA preparation",
-                        "detail": "Building all four games into one reusable FPGA image. Later launches skip this compile.",
-                        "selector": ARCADE_SELECTOR,
-                    }
-                    self._execute_builder("full-compile", ARCADE_SELECTOR, toolchain)
-                operation.progress = {
-                    "phase": "programming resident arcade",
-                    "detail": "Loading the validated cached arcade SOF onto the DE10-Lite.",
-                    "selector": ARCADE_SELECTOR,
-                }
-                self._prepare_for_programming()
-                self._execute_builder("program-fpga", ARCADE_SELECTOR, toolchain)
-                with self._lock:
-                    self._cpu_state = "running"
-                    self._cpu_state_basis = "Resident arcade started from FPGA configuration reset."
-                    self._board = self._empty_board_state()
-                    self._vga["available"] = False
-                self._connect_now(port, baud, timeout)
-                self._arcade_prepared = True
-            else:
-                self._require_debug_connection()
-
+            programs = {item["selector"]: item for item in self._programs()}
+            target = programs[game]
+            base_selector = (
+                game if target["full_compile_ready"] else DEFAULT_FITTED_BASE_SELECTOR
+            )
+            base = programs.get(base_selector)
+            if base is None or not base["full_compile_ready"]:
+                raise BuilderFlowError(
+                    f"No current authenticated fitted base is available for {game}.",
+                    "Run one Full FPGA Compile for frog-welcome, then press Play again. "
+                    "Later software/game changes use MIF Reload without another full compile.",
+                )
             operation.progress = {
-                "phase": f"starting {game}",
-                "detail": "Sending one sparse resident-arcade command; no rebuild or MIF reload.",
+                "phase": "building software and reloading fitted memories",
+                "detail": (
+                    f"Building {game}, updating the authenticated {base_selector} fit, "
+                    "and assembling a selector-bound SOF."
+                ),
+                "selector": game,
+                "base_selector": base_selector,
             }
-            self._send_arcade_command(ARCADE_GAMES[game])
-            self._arcade_active_game = game
+            self._execute_builder(
+                "mif-reload", game, toolchain, base_selector=base_selector
+            )
+            operation.progress = {
+                "phase": "programming refreshed software SOF",
+                "detail": "Programming the authenticated MIF-reload artifact through USB-Blaster.",
+                "selector": game,
+                "base_selector": base_selector,
+            }
+            self._prepare_for_programming()
+            self._execute_builder(
+                "program-fpga", game, toolchain,
+                base_selector=base_selector, artifact_flow="reload",
+            )
+            with self._lock:
+                self._cpu_state = "running"
+                self._cpu_state_basis = (
+                    f"{game} started from the refreshed FPGA memory initialization."
+                )
+                self._board = self._empty_board_state()
+                self._vga["available"] = False
+                self._active_game_selector = game
+            self._connect_now(port, baud, timeout)
             return {
-                "game": game,
-                "setup": setup,
-                "resident_selector": ARCADE_SELECTOR,
+                "selector": game,
+                "base_selector": base_selector,
+                "deployment": "mif-reload-and-safe-program",
                 "ready_to_play": True,
                 "sw9_required": False,
             }
 
-        return self.start_operation(f"Play {game.replace('-', ' ').title()}", "arcade", action)
+        title = next(item["title"] for item in self._games() if item["selector"] == game)
+        return self.start_operation(f"Play {title}", "game", action)
 
-    def arcade_command(self, key: str) -> dict:
-        value = str(key)
-        if len(value) != 1 or ord(value) > 0x7F:
-            raise GuiError("Arcade controls send exactly one ASCII key.")
-
-        def action(operation: OperationRecord) -> dict:
-            if not self._arcade_prepared:
-                raise StateError("Choose a game with its Play button before using the controller.")
-            self._send_arcade_command(ord(value))
-            operation.progress = {"phase": "game control acknowledged", "key": repr(value)}
-            return {"key": value, "game": self._arcade_active_game}
-
-        return self.start_operation(f"Game key {repr(value)}", "arcade-control", action, quiet=True)
-
-    def builder_flow(self, action_name: str, selector: str, toolchain: str = "auto") -> dict:
+    def builder_flow(
+        self,
+        action_name: str,
+        selector: str,
+        toolchain: str = "auto",
+        base_selector: Optional[str] = None,
+    ) -> dict:
         if selector not in frog_builder.SOFTWARE_IMAGE_SELECTORS:
             raise GuiError(f"Unknown registered software selector: {selector}")
         if action_name not in self._builder_actions:
             raise GuiError(f"Unsupported builder action: {action_name}")
+        base_selector = base_selector or selector
+        if base_selector not in frog_builder.SOFTWARE_IMAGE_SELECTORS:
+            raise GuiError(f"Unknown registered FPGA base selector: {base_selector}")
         if toolchain == "auto":
             toolchain = self._recommended_toolchain
         if toolchain not in {"native", "wsl"}:
@@ -887,7 +882,9 @@ class GuiController:
             }
             if action_name == "program-fpga":
                 self._prepare_for_programming()
-            report = self._execute_builder(action_name, selector, toolchain)
+            report = self._execute_builder(
+                action_name, selector, toolchain, base_selector=base_selector
+            )
             operation.progress = {"phase": "builder report passed", "selector": selector, "percent": 100}
             with self._lock:
                 if action_name == "program-fpga":
@@ -895,8 +892,7 @@ class GuiController:
                     self._cpu_state_basis = "FPGA was reprogrammed; reconnect/ping and issue CPU controls to establish state."
                     self._board = self._empty_board_state()
                     self._vga["available"] = False
-                    self._arcade_prepared = False
-                    self._arcade_active_game = None
+                    self._active_game_selector = None
             return self._builder_report_summary(report)
 
         return self.start_operation(f"{titles[action_name]}: {selector}", "builder", action)
@@ -1123,30 +1119,6 @@ class GuiController:
                 self._cpu_state_basis = f"{label} completed and restored CPU execution."
         return result
 
-    def _send_arcade_command(self, command: int) -> None:
-        operation = self._operation
-        if operation is None:
-            raise StateError("Arcade command has no active operation.")
-        board = self._memory_model.registers["board"]
-        base = self._memory_model.region(board["base_region"]).base
-        command_address = base + int(board["offsets"]["hex5"])
-        encoded = ARCADE_COMMAND_FLAG | (command & 0x7F)
-
-        def write() -> dict:
-            self._run_uart("write", [str(command_address), str(encoded)])
-            return {
-                "command_address": command_address,
-                "command": command & 0xFF,
-                "encoded": encoded,
-            }
-
-        self._while_cpu_paused(
-            operation,
-            "Arcade command",
-            write,
-            resume_if_already_halted=True,
-        )
-
     def _prepare_for_programming(self) -> None:
         self.stop_live_update()
         with self._lock:
@@ -1159,15 +1131,31 @@ class GuiController:
             self._cpu_state = "unknown"
             self._cpu_state_basis = "UART closed before FPGA programming."
 
-    def _execute_builder(self, action_name: str, selector: str, toolchain: str) -> dict:
+    def _execute_builder(
+        self,
+        action_name: str,
+        selector: str,
+        toolchain: str,
+        *,
+        base_selector: Optional[str] = None,
+        artifact_flow: str = "auto",
+    ) -> dict:
         function = self._builder_actions[action_name]
         try:
             if action_name == "build-software":
                 report = function(selector, dry_run=False, toolchain_backend=toolchain)
-            elif action_name in {"full-compile", "mif-reload"}:
+            elif action_name == "full-compile":
                 report = function(selector, dry_run=False, software_toolchain=toolchain)
+            elif action_name == "mif-reload":
+                report = function(
+                    selector, dry_run=False, software_toolchain=toolchain,
+                    base_selector=base_selector,
+                )
             else:
-                report = function(selector, dry_run=False, artifact_flow="auto")
+                report = function(
+                    selector, dry_run=False, artifact_flow=artifact_flow,
+                    base_selector=base_selector,
+                )
         except Exception as exc:
             message = str(exc)
             if "toolchain" in message.lower() or "gcc" in message.lower():
@@ -1215,26 +1203,25 @@ class GuiController:
             self._connection_error = None
             self._implementation_id = responses[0]["data"]
             self._cpu_state = "running"
-            self._cpu_state_basis = "Resident arcade was programmed and pinged while running."
+            self._cpu_state_basis = "The programmed software image responded to ping while running."
         return {"port": selected, "implementation_id": responses[0]["data"]}
 
-    def _arcade_state(self) -> dict:
-        full_report = (
-            REPO_ROOT / "workdir" / "fpga" / "rv_cpu" / "de10_lite" /
-            ARCADE_SELECTOR / "quartus_full_compile" / "reports" /
-            "quartus_full_compile.json"
+    def _game_workflow_state(self) -> dict:
+        programs = {item["selector"]: item for item in self._programs()}
+        base_ready = bool(
+            programs.get(DEFAULT_FITTED_BASE_SELECTOR, {}).get("full_compile_ready")
         )
-        cached = self._successful_report(full_report, ARCADE_SELECTOR)
         return {
-            "selector": ARCADE_SELECTOR,
-            "prepared_session": self._arcade_prepared,
-            "active_game": self._arcade_active_game,
-            "cached_fpga_image": cached,
-            "next_play": "instant game switch" if self._arcade_prepared else (
-                "program cached arcade (~5 seconds)" if cached else
-                "one-time full FPGA preparation (several minutes)"
+            "default_base_selector": DEFAULT_FITTED_BASE_SELECTOR,
+            "base_ready": base_ready,
+            "active_game": self._active_game_selector,
+            "next_play": (
+                "build selected software → MIF reload → safe program → run"
+                if base_ready else
+                "one compatible frog-welcome full compile is required first"
             ),
-            "uses_mif_reload": False,
+            "uses_mif_reload": True,
+            "resident_arcade": False,
             "sw9_required": False,
         }
 
@@ -1377,7 +1364,9 @@ class GuiController:
             except (OSError, ValueError):
                 description = "Registered FROG software image."
             image_ready = self._artifact_is_current(generated, selector)
-            full_ready = self._successful_report(full_report, selector)
+            full_ready = self._successful_report(
+                full_report, selector, require_current_software=False
+            )
             reload_ready = self._successful_report(reload_report, selector)
             result.append({
                 "selector": selector,
@@ -1386,9 +1375,7 @@ class GuiController:
                 "image_ready": image_ready,
                 "default_fpga_image": selector == "frog-welcome",
                 "description": description,
-                "game": selector in {
-                    "frog-arcade", "fpga-demo", "snake-game", "dino-game", "tic-tac-toe"
-                },
+                "game": selector in GAME_SELECTORS,
                 "full_compile_ready": full_ready,
                 "mif_reload_ready": reload_ready,
                 "program_ready": full_ready or reload_ready,
@@ -1414,7 +1401,13 @@ class GuiController:
             return False
 
     @classmethod
-    def _successful_report(cls, path: Path, selector: str) -> bool:
+    def _successful_report(
+        cls,
+        path: Path,
+        selector: str,
+        *,
+        require_current_software: bool = True,
+    ) -> bool:
         try:
             report = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -1422,28 +1415,32 @@ class GuiController:
         return (
             bool(report.get("ok"))
             and report.get("status") in {None, "success", "passed"}
-            and cls._artifact_is_current(path, selector)
+            and report.get("selector") == selector
+            and (
+                not require_current_software
+                or cls._artifact_is_current(path, selector)
+            )
         )
 
     @staticmethod
     def _games() -> list[dict]:
         return [
             {
-                "selector": "math",
+                "selector": "fpga-demo",
                 "title": "Math Challenge",
                 "description": "Answer an endless set of arithmetic questions and trigger the LED party.",
-                "controls": "Type numbers and Enter in the GUI; R restarts and Q returns to the arcade.",
+                "controls": "Use a PS/2 keyboard, or the Terminal view with SW9=1: numbers, Enter, and Q.",
                 "accent": "cyan",
             },
             {
-                "selector": "snake",
+                "selector": "snake-game",
                 "title": "FROG Snake",
                 "description": "Guide the snake around the VGA arena, eat apples, and grow without crashing.",
                 "controls": "Arrow keys or WASD; P pauses, R restarts, Q quits.",
                 "accent": "green",
             },
             {
-                "selector": "runner",
+                "selector": "dino-game",
                 "title": "FROG Runner",
                 "description": "Jump over obstacles in a source-built dinosaur-style VGA runner.",
                 "controls": "Space, W, or the Up controller; P pauses, R restarts, Q quits.",

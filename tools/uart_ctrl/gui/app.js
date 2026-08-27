@@ -296,6 +296,7 @@ function renderPrograms(state) {
   const current = app.selectedProgram || $("programSelect").value || "frog-welcome";
   setSelectOptions($("programSelect"), items, current);
   setSelectOptions($("fpgaProgramSelect"), items, $("fpgaProgramSelect").value || current);
+  setSelectOptions($("fpgaBaseSelect"), items, $("fpgaBaseSelect").value || state.game_workflow.default_base_selector);
   app.selectedProgram = $("programSelect").value;
   const selected = state.programs.find((program) => program.selector === app.selectedProgram) || state.programs[0];
   if (!selected) return;
@@ -313,39 +314,41 @@ function renderPrograms(state) {
 
 function renderGames(state) {
   if (!state.games.some((game) => game.selector === app.selectedGame)) {
-    app.selectedGame = state.arcade.active_game || state.games[0]?.selector;
+    app.selectedGame = state.game_workflow.active_game || state.games[0]?.selector;
   }
   $("gameCards").innerHTML = "";
   state.games.forEach((game) => {
     const card = document.createElement("article");
     card.className = `card game-card${game.selector === app.selectedGame ? " selected" : ""}`;
     card.tabIndex = 0;
-    const kicker = document.createElement("span"); kicker.className = "card-kicker"; kicker.textContent = state.arcade.active_game === game.selector ? "NOW PLAYING" : "RESIDENT ARCADE";
+    const kicker = document.createElement("span"); kicker.className = "card-kicker"; kicker.textContent = state.game_workflow.active_game === game.selector ? "NOW PLAYING" : "SOFTWARE IMAGE";
     const title = document.createElement("h3"); title.textContent = game.title;
     const description = document.createElement("p"); description.textContent = game.description;
     const controls = document.createElement("small"); controls.textContent = game.controls;
-    const play = document.createElement("button"); play.className = "button button-primary game-play"; play.dataset.game = game.selector; play.textContent = state.arcade.active_game === game.selector ? `Restart ${game.title}` : `Play ${game.title}`;
-    play.onclick = (event) => { event.stopPropagation(); app.selectedGame = game.selector; startAction("/api/arcade/play", {game: game.selector, port: $("portSelect").value, baud: Number($("baudSelect").value), timeout: Number($("timeoutInput").value), toolchain: $("toolchainSelect").value}); };
+    const play = document.createElement("button"); play.className = "button button-primary game-play"; play.dataset.game = game.selector; play.textContent = state.game_workflow.active_game === game.selector ? `Reload ${game.title}` : `Play ${game.title}`;
+    play.onclick = (event) => { event.stopPropagation(); app.selectedGame = game.selector; startAction("/api/games/play", {game: game.selector, port: $("portSelect").value, baud: Number($("baudSelect").value), timeout: Number($("timeoutInput").value), toolchain: $("toolchainSelect").value}); };
     card.append(kicker, title, description, controls, play);
     card.onclick = () => { app.selectedGame = game.selector; renderGames(app.state); renderButtons(app.state); };
     $("gameCards").append(card);
   });
   const game = state.games.find((item) => item.selector === app.selectedGame);
   $("gameStatus").innerHTML = "";
-  const strong = document.createElement("strong"); strong.textContent = state.arcade.prepared_session ? "Arcade is on the FPGA" : (state.arcade.cached_fpga_image ? "Cached arcade is ready to program" : "One-time arcade preparation required");
+  const strong = document.createElement("strong"); strong.textContent = state.game_workflow.active_game ? `${state.game_workflow.active_game} is programmed` : (state.game_workflow.base_ready ? "Compatible fitted base is ready" : "Fitted base required");
   const description = document.createElement("span"); description.textContent = game?.description || "";
   const controls = document.createElement("span"); controls.textContent = game?.controls || "";
   $("gameStatus").append(strong, description, controls);
-  $("arcadeNextPlay").textContent = state.arcade.next_play;
+  $("gameNextPlay").textContent = state.game_workflow.next_play;
   $("gameControlHint").textContent = game?.controls || "Select a game.";
-  badge($("gameTerminalBadge"), state.arcade.prepared_session ? "success" : "neutral", state.arcade.prepared_session ? `${state.arcade.active_game || "Arcade"} ready · SW9=0` : "Choose a game");
+  badge($("gameTerminalBadge"), state.game_workflow.active_game ? "success" : "neutral", state.game_workflow.active_game ? `${state.game_workflow.active_game} running` : "Choose a game");
 }
 
 function renderFpgaStatus(state) {
   const selected = state.programs.find((program) => program.selector === $("fpgaProgramSelect").value);
+  const base = state.programs.find((program) => program.selector === $("fpgaBaseSelect").value);
   if (!selected) return;
-  const artifact = selected.mif_reload_ready ? "MIF-reload SOF ready" : selected.full_compile_ready ? "Full-compile SOF ready" : "Run Full Compile first";
-  $("fpgaSelectorStatus").textContent = `${artifact} · Quartus ${state.host.quartus_available ? "available" : "not found"}`;
+  const artifact = selected.mif_reload_ready ? "MIF-reload SOF ready" : selected.full_compile_ready ? "Full-compile SOF ready" : "No selector SOF yet";
+  const baseStatus = base?.full_compile_ready ? `${base.selector} fitted base ready` : `${base?.selector || "selected"} needs one Full Compile`;
+  $("fpgaSelectorStatus").textContent = `${artifact} · ${baseStatus} · Quartus ${state.host.quartus_available ? "available" : "not found"}`;
 }
 
 function renderLoadProgress(state) {
@@ -438,6 +441,7 @@ function renderButtons(state) {
   const halted = state.cpu.state === "halted";
   const imageReady = state.programs.find((program) => program.selector === $("programSelect").value)?.image_ready;
   const fpgaProgram = state.programs.find((program) => program.selector === $("fpgaProgramSelect").value);
+  const fpgaBase = state.programs.find((program) => program.selector === $("fpgaBaseSelect").value);
 
   $("portSelect").disabled = busy || connected || terminal;
   $("baudSelect").disabled = busy || connected || terminal;
@@ -456,13 +460,12 @@ function renderButtons(state) {
   $("buildSoftware").disabled = busy || terminal;
   $("loadImage").disabled = busy || !connected || !imageReady;
   $("fullCompile").disabled = busy || terminal || !state.host.quartus_available;
-  $("mifReload").disabled = busy || terminal || !state.host.quartus_available || !fpgaProgram?.full_compile_ready;
+  $("mifReload").disabled = busy || terminal || !state.host.quartus_available || !fpgaBase?.full_compile_ready;
   $("programFpga").disabled = busy || terminal || !state.host.quartus_available || !fpgaProgram?.program_ready;
   $("terminalToggle").disabled = busy || (!terminal && !connected);
   $("terminalInput").disabled = !terminal || busy;
   $("terminalForm").querySelector("button").disabled = !terminal || busy;
   document.querySelectorAll(".game-play").forEach((button) => button.disabled = busy || terminal || !state.host.quartus_available || !$("portSelect").value);
-  document.querySelectorAll(".game-key, .tic-keys button").forEach((button) => button.disabled = !state.arcade.prepared_session || !connected || busy);
   $("setHex").disabled = busy || !connected;
   document.querySelectorAll(".lamp button, .seven-seg .segment").forEach((element) => {
     element.style.pointerEvents = connected && !busy ? "auto" : "none";
@@ -536,21 +539,6 @@ async function toggleHexSegment(digit, bit) {
   await startAction("/api/board/write", {register: `hex${digit}`, value});
 }
 
-async function sendGameKey(key, element = null) {
-  if (!app.state?.arcade.prepared_session) {
-    showToast("Choose a game first", "Press a game card's Play button, then use these controls with SW9=0.", "warning");
-    return;
-  }
-  if (element) element.classList.add("pressed");
-  try {
-    await post("/api/arcade/command", {key});
-  } catch (error) {
-    errorToast(error, "Game input failed");
-  } finally {
-    if (element) window.setTimeout(() => element.classList.remove("pressed"), 120);
-  }
-}
-
 function bindEvents() {
   document.querySelectorAll(".nav-item").forEach((item) => item.onclick = () => switchTab(item.dataset.tab));
   $("refreshPorts").onclick = () => startAction("/api/ports/refresh");
@@ -587,21 +575,10 @@ function bindEvents() {
     catch (error) { errorToast(error); }
   };
   $("fullCompile").onclick = () => startAction("/api/fpga/full", {selector: $("fpgaProgramSelect").value, toolchain: $("toolchainSelect").value});
-  $("mifReload").onclick = () => startAction("/api/fpga/reload", {selector: $("fpgaProgramSelect").value, toolchain: $("toolchainSelect").value});
-  $("programFpga").onclick = () => startAction("/api/fpga/program", {selector: $("fpgaProgramSelect").value});
+  $("mifReload").onclick = () => startAction("/api/fpga/reload", {selector: $("fpgaProgramSelect").value, base_selector: $("fpgaBaseSelect").value, toolchain: $("toolchainSelect").value});
+  $("programFpga").onclick = () => startAction("/api/fpga/program", {selector: $("fpgaProgramSelect").value, base_selector: $("fpgaBaseSelect").value});
   $("fpgaProgramSelect").onchange = () => { renderFpgaStatus(app.state); renderButtons(app.state); };
-  document.querySelectorAll(".game-key, .tic-keys button").forEach((button) => {
-    button.onclick = () => sendGameKey(button.dataset.key === "enter" ? "\r" : button.dataset.key, button);
-  });
-  $("gameKeyboard").addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
-    const map = {ArrowUp: "w", ArrowDown: "s", ArrowLeft: "a", ArrowRight: "d"};
-    const key = map[event.key] || (event.key === " " ? " " : (event.key === "Enter" ? "\r" : (/^[wasdprq0-9]$/i.test(event.key) ? event.key.toLowerCase() : null)));
-    if (!key) return;
-    event.preventDefault();
-    const button = document.querySelector(`[data-key="${key === "\r" ? "enter" : key}"]`);
-    sendGameKey(key, button);
-  });
+  $("fpgaBaseSelect").onchange = () => { renderFpgaStatus(app.state); renderButtons(app.state); };
   $("setHex").onclick = () => {
     const patterns = [0x40,0x79,0x24,0x30,0x19,0x12,0x02,0x78,0x00,0x10,0x08,0x03,0x46,0x21,0x06,0x0e];
     const selected = $("hexValue").value;
