@@ -269,6 +269,10 @@ function renderBoard(state) {
   document.querySelectorAll(".key").forEach((item) => item.classList.toggle("pressed", Boolean(board.keys & (1 << Number(item.dataset.bit)))));
   $("vgaColorValue").textContent = `0x${Number(board.vga_text_color).toString(16).padStart(2, "0").toUpperCase()}`;
   $("vgaColorChip").style.background = irgbToCss((Number(board.vga_text_color) >> 4) & 0xf);
+  if (board.available && !$("vgaColorControl").contains(document.activeElement)) {
+    $("vgaForeground").value = String((Number(board.vga_text_color) >> 4) & 0xf);
+    $("vgaBackground").value = String(Number(board.vga_text_color) & 0xf);
+  }
   const vgaStatus = [];
   if (board.vga_status & 1) vgaStatus.push("Visible");
   if (board.vga_status & 2) vgaStatus.push("H blank");
@@ -467,6 +471,7 @@ function renderButtons(state) {
   $("terminalForm").querySelector("button").disabled = !terminal || busy;
   document.querySelectorAll(".game-play").forEach((button) => button.disabled = busy || terminal || !state.host.quartus_available || !$("portSelect").value);
   $("setHex").disabled = busy || !connected;
+  $("setVgaColor").disabled = busy || !connected;
   document.querySelectorAll(".lamp button, .seven-seg .segment").forEach((element) => {
     element.style.pointerEvents = connected && !busy ? "auto" : "none";
   });
@@ -579,11 +584,16 @@ function bindEvents() {
   $("programFpga").onclick = () => startAction("/api/fpga/program", {selector: $("fpgaProgramSelect").value, base_selector: $("fpgaBaseSelect").value});
   $("fpgaProgramSelect").onchange = () => { renderFpgaStatus(app.state); renderButtons(app.state); };
   $("fpgaBaseSelect").onchange = () => { renderFpgaStatus(app.state); renderButtons(app.state); };
+  $("gameOpenTerminal").onclick = () => switchTab("terminal");
   $("setHex").onclick = () => {
     const patterns = [0x40,0x79,0x24,0x30,0x19,0x12,0x02,0x78,0x00,0x10,0x08,0x03,0x46,0x21,0x06,0x0e];
     const selected = $("hexValue").value;
     const value = selected === "blank" ? 0x7f : patterns[Number(selected)];
     startAction("/api/board/write", {register: `hex${$("hexDigit").value}`, value});
+  };
+  $("setVgaColor").onclick = () => {
+    const value = (Number($("vgaForeground").value) << 4) | Number($("vgaBackground").value);
+    startAction("/api/board/write", {register: "vga_text_color", value});
   };
   $("terminalToggle").onclick = () => app.state?.terminal.active ? startAction("/api/terminal/stop") : startAction("/api/terminal/start");
   $("clearTerminal").onclick = () => startAction("/api/terminal/clear");

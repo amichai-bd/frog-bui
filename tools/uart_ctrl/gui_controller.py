@@ -829,20 +829,28 @@ class GuiController:
                 base_selector=base_selector, artifact_flow="reload",
             )
             with self._lock:
-                self._cpu_state = "running"
+                self._cpu_state = "unknown"
                 self._cpu_state_basis = (
-                    f"{game} started from the refreshed FPGA memory initialization."
+                    "FPGA programming completed; reconnecting before an explicit Resume."
                 )
                 self._board = self._empty_board_state()
                 self._vga["available"] = False
                 self._active_game_selector = game
             self._connect_now(port, baud, timeout)
+            self._run_uart("resume")
+            with self._lock:
+                self._cpu_state = "running"
+                self._cpu_state_basis = (
+                    f"{game} started after the target acknowledged Resume."
+                )
             return {
                 "selector": game,
                 "base_selector": base_selector,
                 "deployment": "mif-reload-and-safe-program",
                 "ready_to_play": True,
-                "sw9_required": False,
+                "cpu_state": "running",
+                "deployment_sw9": 0,
+                "application_uart_sw9": 1,
             }
 
         title = next(item["title"] for item in self._games() if item["selector"] == game)
@@ -1202,8 +1210,10 @@ class GuiController:
             self._connection_state = "connected"
             self._connection_error = None
             self._implementation_id = responses[0]["data"]
-            self._cpu_state = "running"
-            self._cpu_state_basis = "The programmed software image responded to ping while running."
+            self._cpu_state = "unknown"
+            self._cpu_state_basis = (
+                "Connected and ping acknowledged; CPU run/halt state is not encoded by ping."
+            )
         return {"port": selected, "implementation_id": responses[0]["data"]}
 
     def _game_workflow_state(self) -> dict:
@@ -1222,7 +1232,8 @@ class GuiController:
             ),
             "uses_mif_reload": True,
             "resident_arcade": False,
-            "sw9_required": False,
+            "deployment_sw9": 0,
+            "application_uart_sw9": 1,
         }
 
     def _uart_args(

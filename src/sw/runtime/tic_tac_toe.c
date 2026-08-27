@@ -123,8 +123,10 @@ static void frog_tic_show_result(const char *message, uint32_t leds)
     (void)frog_vga_text_write_string(21u, 27u, "                          ");
     (void)frog_vga_text_write_string(21u, 27u, message);
     frog_ledr_write(leds);
-    frog_uart_puts(message);
-    frog_uart_puts(" Press R for another game or Q to stop.\r\n");
+    (void)frog_uart_puts_if_active(message);
+    (void)frog_uart_puts_if_active(
+        " Press R for another game or Q to stop.\r\n"
+    );
 }
 
 static bool frog_tic_wait_after_result(void)
@@ -151,7 +153,9 @@ static bool frog_tic_run_game(void)
 
     frog_tic_draw_board(board);
     frog_ledr_write(1u);
-    frog_uart_puts("\r\nTic-Tac-Toe: choose a square 1-9. You are X.\r\n");
+    (void)frog_uart_puts_if_active(
+        "\r\nTic-Tac-Toe: choose a square 1-9. You are X.\r\n"
+    );
     for (;;) {
         char value;
 
@@ -171,7 +175,9 @@ static bool frog_tic_run_game(void)
         {
             size_t cell = (size_t)(value - '1');
             if (board[cell] != ' ') {
-                frog_uart_puts("That square is already occupied.\r\n");
+                (void)frog_uart_puts_if_active(
+                    "That square is already occupied.\r\n"
+                );
                 continue;
             }
             board[cell] = 'X';

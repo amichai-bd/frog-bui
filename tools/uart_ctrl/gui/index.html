@@ -82,7 +82,7 @@
 
         <section class="tab-panel active" data-panel="board">
           <div class="page-heading">
-            <div><p class="eyebrow">HARDWARE-BACKED SNAPSHOT</p><h2>DE10-Lite Board</h2><p>Refresh reads the physical switches, keys, LEDs, and HEX displays automatically. The GUI briefly pauses and safely resumes a running program.</p></div>
+            <div><p class="eyebrow">HARDWARE-BACKED SNAPSHOT</p><h2>DE10-Lite Board</h2><p>Refresh reads the physical board state. LEDR and HEX are writable; SW and KEY are read-only physical inputs. The GUI briefly pauses and safely resumes a running program.</p></div>
             <div class="heading-actions">
               <button id="haltFromBoard" class="button button-secondary">Halt CPU</button>
               <button id="refreshBoard" class="button button-primary">Refresh Board</button>
@@ -96,6 +96,7 @@
                 <button id="refreshVga" class="button button-primary">Capture VGA Snapshot</button>
               </div>
               <div class="snapshot-line"><span id="vgaSnapshotBadge" class="badge badge-neutral"><i></i> No snapshot</span><span id="vgaSnapshotTime">Connect to capture the display.</span></div>
+              <div class="notice warning"><strong>Issue #164 limitation</strong><span>This exact preview requires 1,624 UART/debug words and may stop on the first malformed response. Use the physical VGA monitor for game acceptance; no capture retry is performed.</span></div>
               <div class="monitor-frame">
                 <div class="monitor-bezel">
                   <canvas id="vgaScreen" width="640" height="480" aria-label="Exact 80 by 30 CP437 VGA text raster"></canvas>
@@ -119,11 +120,11 @@
                   <div id="ledRow" class="lamp-row"></div>
                 </div>
                 <div class="io-section">
-                  <div class="io-label"><span>SW</span><small>Physical switch state · SW9 selects terminal/debug mode</small></div>
+                  <div class="io-label"><span>SW · READ ONLY</span><small>Move the physical DE10-Lite switches · SW9 selects terminal/debug mode</small></div>
                   <div id="switchRow" class="switch-row"></div>
                 </div>
                 <div class="io-section key-section">
-                  <div class="io-label"><span>KEY</span><small>Physical active-low · MMIO normalizes pressed = 1</small></div>
+                  <div class="io-label"><span>KEY · READ ONLY</span><small>Press the physical board keys · MMIO normalizes pressed = 1</small></div>
                   <div id="keyRow" class="key-row"></div>
                 </div>
               </div>
@@ -134,8 +135,15 @@
                 <select id="hexValue"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">A</option><option value="11">b</option><option value="12">C</option><option value="13">d</option><option value="14">E</option><option value="15">F</option><option value="blank">blank</option></select>
                 <button id="setHex" class="button button-secondary">Show on FPGA</button>
               </div>
+              <div id="vgaColorControl" class="hex-quick-set">
+                <label for="vgaForeground">VGA text</label>
+                <select id="vgaForeground" aria-label="VGA foreground color"><option value="0">Black</option><option value="1">Blue</option><option value="2">Green</option><option value="3">Cyan</option><option value="4">Red</option><option value="5">Magenta</option><option value="6">Brown</option><option value="7">Light gray</option><option value="8">Dark gray</option><option value="9">Bright blue</option><option value="10">Bright green</option><option value="11">Bright cyan</option><option value="12">Bright red</option><option value="13">Bright magenta</option><option value="14">Yellow</option><option value="15">White</option></select>
+                <label for="vgaBackground">on</label>
+                <select id="vgaBackground" aria-label="VGA background color"><option value="0">Black</option><option value="1">Blue</option><option value="2">Green</option><option value="3">Cyan</option><option value="4">Red</option><option value="5">Magenta</option><option value="6">Brown</option><option value="7">Light gray</option><option value="8">Dark gray</option><option value="9">Bright blue</option><option value="10">Bright green</option><option value="11">Bright cyan</option><option value="12">Bright red</option><option value="13">Bright magenta</option><option value="14">Yellow</option><option value="15">White</option></select>
+                <button id="setVgaColor" class="button button-secondary">Apply VGA color</button>
+              </div>
               <div class="board-meta">
-                <div><span>VGA color</span><strong id="vgaColorValue">0xF4</strong><i id="vgaColorChip"></i></div>
+                <div><span>VGA color · writable; application may replace it</span><strong id="vgaColorValue">0xF4</strong><i id="vgaColorChip"></i></div>
                 <div><span>VGA scan</span><strong id="vgaStatusValue">Unknown</strong></div>
                 <div><span>CPU basis</span><strong id="cpuBasis">No acknowledged state</strong></div>
               </div>
@@ -171,7 +179,8 @@
             </article>
             <article class="card game-controller-card">
               <div class="card-heading"><div><span class="card-kicker">NORMAL APPLICATION INPUT</span><h3>Play Controls</h3></div><span id="gameTerminalBadge" class="badge badge-neutral"><i></i> Choose a game</span></div>
-              <p>Use a connected PS/2 keyboard directly. To use the FTDI UART as application input, follow the existing Terminal view’s explicit SW9 mode-switch instructions. Games do not create a private debug-command channel.</p>
+              <p>A laptop key does nothing unless focus is in the Terminal input box. For laptop controls: finish Play with SW9=0, set SW9=1 while idle, open Terminal below, type into “Send to application,” and press Send. A connected PS/2 keyboard works directly.</p>
+              <button id="gameOpenTerminal" class="button button-secondary button-wide">Open Terminal Controls</button>
               <div class="notice warning"><strong>No UART workaround</strong><span>Play uses JTAG MIF Reload while #164 is open. It does not retry, pace, flush, or disguise UART load failures.</span></div>
               <p id="gameControlHint" class="hint">Choose a game to see its controls.</p>
             </article>
@@ -290,6 +299,7 @@
               <div class="terminal-title"><span><i></i> FROG UART</span><small id="terminalCounters">0 B received · 0 B sent</small></div>
               <pre id="terminalOutput" aria-live="polite">Application terminal is not active.</pre>
               <form id="terminalForm"><label for="terminalInput">Send to application</label><div class="inline-control"><input id="terminalInput" autocomplete="off" placeholder="Type a line and press Enter"><button class="button button-primary" type="submit">Send</button></div></form>
+              <p class="hint">Only text entered in this box is sent to the game. Ordinary laptop keystrokes elsewhere in the GUI are not game controls.</p>
             </article>
           </div>
         </section>

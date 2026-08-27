@@ -1340,6 +1340,7 @@ class RegressionRunnerTests(unittest.TestCase):
                     "FROG SNAKE",
                     "frog_console_input_poll_ps2",
                     "frog_uart_rx_ready",
+                    "frog_uart_puts_if_active",
                     "frog_snake_next_apple",
                     "GAME OVER - R TO RESTART",
                     "for (;;)",
@@ -1353,6 +1354,7 @@ class RegressionRunnerTests(unittest.TestCase):
                     "FROG RUNNER",
                     "frog_console_input_poll_ps2",
                     "frog_uart_rx_ready",
+                    "frog_uart_puts_if_active",
                     "frog_dino_jump_rows",
                     "CRASH!  R TO RESTART",
                     "for (;;)",
@@ -1366,6 +1368,7 @@ class RegressionRunnerTests(unittest.TestCase):
                     "FROG TIC-TAC-TOE",
                     "frog_console_input_poll_ps2",
                     "frog_uart_rx_ready",
+                    "frog_uart_puts_if_active",
                     "frog_tic_winner",
                     "YOU WIN!",
                     "for (;;)",
@@ -1441,6 +1444,12 @@ class RegressionRunnerTests(unittest.TestCase):
             )
             for marker in expected["markers"]:
                 self.assertIn(marker, source)
+
+            if selector in {"snake-game", "dino-game", "tic-tac-toe"}:
+                self.assertEqual(
+                    source.count("frog_uart_puts("), 0,
+                    f"{selector} must route optional output through the platform guard",
+                )
 
             if selector == "console-demo":
                 self.assertIn("frog_ps2_status_read_raw", source)

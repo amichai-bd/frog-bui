@@ -247,7 +247,9 @@ static bool frog_snake_run(void)
                 14u, 28u, "GAME OVER - R TO RESTART"
             );
             frog_ledr_write(0x3ffu);
-            frog_uart_puts("\r\nSnake: game over. Press R to restart or Q to quit.\r\n");
+            (void)frog_uart_puts_if_active(
+                "\r\nSnake: game over. Press R to restart or Q to quit.\r\n"
+            );
             return frog_snake_wait_for_restart();
         }
 
@@ -280,7 +282,9 @@ int main(void)
     frog_uart_clear_errors();
     frog_snake_ticks = 0u;
     frog_demo_signature = FROG_SNAKE_READY;
-    frog_uart_puts("\r\nFROG Snake ready. Use WASD, P, R, and Q.\r\n");
+    (void)frog_uart_puts_if_active(
+        "\r\nFROG Snake ready. Use WASD, P, R, and Q.\r\n"
+    );
     while (frog_snake_run()) {
     }
     frog_vga_text_clear();

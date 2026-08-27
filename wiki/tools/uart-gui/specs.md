@@ -71,7 +71,7 @@ preserving their context-manager behavior.
 | `live_update` | Explicit enable, 1..30 second interval, and board-MMIO-only scope. |
 | `programs` | Selectors from `frog_builder.SOFTWARE_IMAGE_SELECTORS` and generated-manifest readiness. |
 | `games` | Curated registered game selectors, controls, signatures, and play notes. |
-| `game_workflow` | Compatible-base readiness, active game selector, next Play cost, and SW9/MIF declarations. |
+| `game_workflow` | Compatible-base readiness, active game selector, next Play cost, MIF declaration, SW9=0 deployment, and SW9=1 optional application-UART input. |
 | `host` | Platform, recommended software toolchain, WSL availability, and discovered Quartus capability/path. |
 | `memory_map` | Canonical SHA, known addresses, and VGA geometry from `tools.build.memory_map`. |
 | `terminal` | Raw-mode active flag, bounded display buffer, byte counts, and last error. |
@@ -104,6 +104,11 @@ the captured 256-by-16 live font RAM, bit 0 leftmost, into a 640x480 canvas.
 `GET /api/vga/font` exposes the immutable checked-in startup font plus its
 SHA-256 for disconnected fallback and provenance. Snapshot
 failures stop immediately and retain the exact phase/address; no read is retried.
+SW and KEY are labeled as read-only physical inputs. Foreground/background
+selectors write the VGA color register through the existing acknowledged board
+write; running software may later replace that application-owned value. The
+snapshot UI identifies its 1,624-word
+Issue #164 exposure and directs game acceptance to the physical monitor.
 
 Live Update defaults to 2 seconds and accepts 1..30 seconds. It reads only the
 compact board-MMIO block, never VGA. It requires an acknowledged halt, never
@@ -144,12 +149,18 @@ The Games view maps its four Play buttons directly to `fpga-demo`, `snake-game`,
 `dino-game`, and `tic-tac-toe`. While #164 is open, Play requires one current
 compatible fitted base, normally `frog-welcome`, then executes one builder-owned
 MIF Reload for the selected software image, reload-only safe programming, and a
-debug reconnect/ping. MIF Reload itself builds the target image and all four MIF
+debug reconnect/ping followed by one explicitly acknowledged Resume. Ping alone
+does not establish CPU state. MIF Reload itself builds the target image and all four MIF
 payloads before updating the copied authenticated fit. There is no resident
 arcade selector, HEX5 command channel, retry, pacing, or UART workaround.
 
-The normal programs accept PS/2 input directly. Raw FTDI application input uses
-the existing Terminal view and its explicit SW9 instructions. After #164 is
+The normal programs accept PS/2 input directly. Snake, Runner, and Tic-Tac-Toe
+use `frog_uart_puts_if_active()`, which rechecks terminal-active status while
+waiting for each byte, so SW9=0 cannot block their initial VGA draw or game loop.
+Raw FTDI application input uses the existing
+Terminal view and its explicit SW9 instructions. The Games view links directly
+to that view and states that only its `Send to application` field captures
+laptop input. After #164 is
 fixed, these same registered images can use the existing UART Load action without
 FPGA reprogramming; no new software or FPGA architecture is required.
 

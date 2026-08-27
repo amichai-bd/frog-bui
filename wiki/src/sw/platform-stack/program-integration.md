@@ -49,8 +49,11 @@ UART/debug generated-manifest loading remains a separate packet operation whose
 sustained-traffic reliability is tracked by Issue #164. The `frog-welcome` image uses
 only the existing switch/key/LEDR/HEX/VGA MMIO APIs and leaves UART/debug
 available but unnecessary. Standalone games use PS/2 or the SW9-selected raw
-terminal. No resident multi-game selector or debug-MMIO input channel is part of
-the application model. The math game's start/exit menu, multi-digit question
+terminal. Their optional UART messages use `frog_uart_puts_if_active()`, which
+rechecks terminal-active status while waiting for each byte; an inactive terminal
+or an idle-mode switch must never prevent VGA initialization, the game loop, or
+PS/2 input. No resident multi-game selector or debug-MMIO input channel is part
+of the application model. The math game's start/exit menu, multi-digit question
 loop, RX counters, VGA input/result, UART responses, heartbeat, and LEDR success
 chase are target-owned evidence. `console-demo` keeps its deterministic Issue #25 callback stream
 for the host build; its RISC-V branch uses Issue #27's state-aware

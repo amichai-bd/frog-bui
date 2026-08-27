@@ -13,6 +13,7 @@ uint8_t frog_uart_getc(void);
 bool frog_uart_tx_ready(void);
 void frog_uart_putc(uint8_t value);
 void frog_uart_puts(const char *text);
+bool frog_uart_puts_if_active(const char *text);
 size_t frog_uart_getline(char *buffer, size_t capacity);
 void frog_uart_clear_rx(void);
 void frog_uart_clear_errors(void);

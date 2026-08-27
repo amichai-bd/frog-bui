@@ -52,6 +52,29 @@ void frog_uart_puts(const char *text)
     }
 }
 
+bool frog_uart_puts_if_active(const char *text)
+{
+    if (text == NULL) {
+        return true;
+    }
+    while (*text != '\0') {
+        uint32_t status;
+
+        do {
+            status = frog_uart_status();
+            if ((status & FROG_MMIO_UART_STATUS_ACTIVE_MASK) == 0u) {
+                return false;
+            }
+        } while ((status & FROG_MMIO_UART_STATUS_TX_READY_MASK) == 0u);
+        frog_mmio_write32(
+            FROG_MMIO_TX_DATA_OFFSET,
+            (uint32_t)(uint8_t)*text & FROG_MMIO_UART_TX_DATA_MASK
+        );
+        ++text;
+    }
+    return true;
+}
+
 size_t frog_uart_getline(char *buffer, size_t capacity)
 {
     size_t length = 0u;

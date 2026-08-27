@@ -205,6 +205,10 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(wait_operation(self.controller)["status"], "passed")
         self.assertEqual(self.controller.state()["board"]["ledr"], 0x154)
 
+        self.controller.write_board_register("vga_text_color", 0xA0)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.assertEqual(self.controller.state()["board"]["vga_text_color"], 0xA0)
+
     def test_board_refresh_auto_pauses_and_restores_unknown_cpu(self) -> None:
         self.controller.connect("COM_TEST", 115200, 0.1)
         wait_operation(self.controller)
@@ -300,8 +304,11 @@ class ControllerTests(unittest.TestCase):
         transport = self.transports[-1]
         self.assertEqual(
             [protocol.Opcode(packet[2]) for packet in transport.packets],
-            [protocol.Opcode.PING],
+            [protocol.Opcode.PING, protocol.Opcode.RESUME],
         )
+        self.assertEqual(first["result"]["cpu_state"], "running")
+        self.assertEqual(first["result"]["deployment_sw9"], 0)
+        self.assertEqual(first["result"]["application_uart_sw9"], 1)
         self.assertEqual(
             self.controller.state()["game_workflow"]["active_game"],
             "snake-game",
@@ -570,6 +577,11 @@ class HttpAndAssetTests(unittest.TestCase):
         self.assertIn("Issue #164", html)
         self.assertIn("FROG Games", html)
         self.assertIn("REGISTERED SOFTWARE", html)
+        self.assertIn("SW · READ ONLY", html)
+        self.assertIn("Issue #164 limitation", html)
+        self.assertIn('id="gameOpenTerminal"', html)
+        self.assertIn('id="setVgaColor"', html)
+        self.assertIn("Only text entered in this box", html)
         self.assertNotIn("1 · Build Game", html)
         self.assertNotIn("2A · UART Load", html)
         self.assertNotIn("resident FPGA arcade", html)

@@ -20,6 +20,8 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
   between UART Load, MIF Reload, Full FPGA Compile, and Program FPGA.
 - A learner can press one Play button for a source-built FROG game, then use
   the real CPU/VGA with GUI, PS/2, or optional application-UART controls.
+- Optional application-UART output never prevents a game from rendering or
+  accepting PS/2 input while SW9 remains in debug mode.
 - A CPU application can use the real Issue #184 raw UART terminal without
   translating terminal text into debug writes.
 - A failure explains what happened, where it happened, what to try next, and
@@ -47,7 +49,7 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
 
 | View | User outcome |
 | --- | --- |
-| Board | Large pixel-exact 640x480 VGA snapshot plus compact six-digit seven-segment, LEDR, SW, KEY, color, and status state. |
+| Board | Best-effort exact 640x480 UART snapshot plus compact six-digit seven-segment, writable LEDR/HEX/VGA color, read-only physical SW/KEY, and scan status state. |
 | Games | Friendly Math Challenge, Snake, FROG Runner, and Tic-Tac-Toe cards backed by normal registered software images and the fast MIF-update path. |
 | Programs | Registered selector, generated-image readiness, Build Software, and acknowledged UART Load progress. |
 | Debug | Explicit CPU controls plus canonical-address memory/MMIO read and warned write forms. |
@@ -91,3 +93,5 @@ reliability while #164 remains open.
 - Existing UART CLI tests remain green.
 - Physical acceptance records the exact board, port, selector/artifact, actions,
   observed results, and any #164 failure without retrying it away.
+- Physical game acceptance uses the monitor while #164 prevents a reliable
+  1,624-word VGA Preview capture; the GUI labels that limitation explicitly.

@@ -70,12 +70,23 @@ multi-game SOF or private HEX5 command channel.
 Snake accepts WASD/P/R/Q; Runner accepts Space or W plus P/R/Q; Tic-Tac-Toe
 accepts 1-9/R/Q; Math accepts digits and Enter. Use a PS/2 keyboard directly,
 or follow the Terminal view's explicit SW9 instructions for raw UART input.
+Laptop keys are sent only from the Terminal view's `Send to application` field;
+ordinary browser key presses are not game controls. Snake, Runner, and
+Tic-Tac-Toe never wait for optional UART output while SW9=0, so their VGA and
+PS/2 behavior starts before application-terminal mode is selected.
 
 Connect a 3.3 V USB-UART adapter with crossed data signals: adapter TX to
 DE10-Lite Arduino D0/RX, adapter RX to Arduino D1/TX, and a shared ground. Never
 drive 5 V into FPGA IO. Keep SW9=0 for connection/debug/load operations. The
 Terminal view explains the idle-only transition to SW9=1 and back. The complete
 pin contract is `wiki/src/fpga/de10_lite/pins.md`.
+
+Board `SW` and `KEY` indicators are read-only views of physical inputs. The VGA
+foreground/background control writes the hardware color register; a running
+program may replace that application-owned value. Exact VGA Preview requires
+1,624 UART/debug words, so Issue #164
+can stop a capture on its first malformed response. Use the physical monitor
+for game acceptance until that issue is resolved.
 
 Hardware-free checks:
 

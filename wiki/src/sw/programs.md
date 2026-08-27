@@ -27,6 +27,11 @@ means the question/wait state initialized, not that an answer arrived or that
 physical hardware was validated. Its application interaction is raw CPU MMIO
 UART and never uses a debug memory write or answer-ready flag.
 
+Snake, Runner, and Tic-Tac-Toe treat application UART output as optional. With
+SW9=0 they render and accept PS/2 input without waiting for the inactive UART
+transmitter. With SW9=1 they accept raw terminal input and emit messages only
+while that terminal endpoint is active.
+
 `frog-welcome` is also intentionally non-returning and needs no host action.
 Its VGA screen uses white text on a black background. Its modes are word label,
 word hex, low 16 bits, index, switches, walking LED, inverted word, and word XOR

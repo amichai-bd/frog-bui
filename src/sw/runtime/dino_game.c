@@ -132,7 +132,9 @@ static bool frog_dino_run(void)
     (void)frog_vga_text_write(player_row, FROG_DINO_PLAYER_COLUMN, (uint8_t)'F');
     frog_dino_draw_obstacle(obstacle_column, (uint8_t)'#');
     frog_ledr_write(1u);
-    frog_uart_puts("\r\nFROG Runner ready. Press Space or W to jump.\r\n");
+    (void)frog_uart_puts_if_active(
+        "\r\nFROG Runner ready. Press Space or W to jump.\r\n"
+    );
 
     for (;;) {
         char value;
@@ -187,7 +189,9 @@ static bool frog_dino_run(void)
                 14u, 26u, "CRASH!  R TO RESTART  Q TO QUIT"
             );
             frog_ledr_write(0x3ffu);
-            frog_uart_puts("Runner: crash. Press R to restart or Q to quit.\r\n");
+            (void)frog_uart_puts_if_active(
+                "Runner: crash. Press R to restart or Q to quit.\r\n"
+            );
             return frog_dino_wait_for_restart();
         }
         frog_dino_delay();
