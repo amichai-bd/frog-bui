@@ -3,7 +3,7 @@
 Ownership: minimal freestanding runtime support.
 
 - `runtime.c` provides `memset` and `memcpy` without a host C library.
-- `uart.c` provides polling CPU-visible application terminal primitives.
+- `uart.c` provides polling CPU-visible packet application-input primitives.
 - `vga_text.c` and `vga_font.c` provide bounded display-memory primitives.
 - `keyboard.c` and `console_input.c` provide transport-independent input
   translation and polling, plus the bounded adapter for the implemented PS2

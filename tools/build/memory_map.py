@@ -39,12 +39,9 @@ UART_OFFSET_NAMES = (
 )
 UART_ACCESS_NAMES = UART_OFFSET_NAMES
 UART_READ_MASK_NAMES = ("status", "rx_data")
-UART_WRITE_MASK_NAMES = ("control", "tx_data")
+UART_WRITE_MASK_NAMES = ("control",)
 UART_DATA_FIELD_NAMES = ("data",)
-UART_STATUS_FIELD_NAMES = (
-    "rx_ready", "tx_ready", "rx_full", "tx_busy", "rx_count",
-    "rx_overflow_seen", "rx_frame_error_seen", "tx_overflow_seen", "active",
-)
+UART_STATUS_FIELD_NAMES = ("ready", "full", "count", "overflow_seen")
 UART_CONTROL_FIELD_NAMES = ("clear_rx", "clear_errors")
 BOARD_OFFSET_NAMES = (
     "hex0", "hex1", "hex2", "hex3", "hex4", "hex5", "ledr", "switches",
@@ -401,7 +398,7 @@ class MemoryMapModel:
                     block,
                     (
                         "base_region", "access_width", "behavior", "offsets",
-                        "access", "read_masks", "write_masks", "terminal",
+                        "access", "read_masks", "write_masks", "application_input",
                     ),
                     block_key,
                 )
@@ -490,14 +487,14 @@ class MemoryMapModel:
             "status": "ro",
             "control": "wo_w1p",
             "rx_data": "ro_pop_on_read",
-            "tx_data": "wo_push",
+            "tx_data": "reserved",
             "debug_addr": "reserved",
             "debug_data": "reserved",
         }
         if uart_access != expected_uart_access:
             raise MemoryMapError(
                 "register-access",
-                "UART terminal/debug access classes do not match the implemented contract",
+                "UART application-input/debug access classes do not match the implemented contract",
                 yaml_key="registers.uart_debug.access",
             )
         uart_read_masks = _mapping(
@@ -508,45 +505,44 @@ class MemoryMapModel:
             _required(uart, "write_masks", "registers.uart_debug"),
             "registers.uart_debug.write_masks",
         )
-        terminal = _mapping(
-            _required(uart, "terminal", "registers.uart_debug"),
-            "registers.uart_debug.terminal",
+        application_input = _mapping(
+            _required(uart, "application_input", "registers.uart_debug"),
+            "registers.uart_debug.application_input",
         )
         _exact_keys(
-            terminal,
+            application_input,
             ("fifo_depth", "data_fields", "status_fields", "control_fields"),
-            "registers.uart_debug.terminal",
+            "registers.uart_debug.application_input",
         )
         uart_fifo_depth = _integer(
-            _required(terminal, "fifo_depth", "registers.uart_debug.terminal"),
-            "registers.uart_debug.terminal.fifo_depth",
+            _required(application_input, "fifo_depth", "registers.uart_debug.application_input"),
+            "registers.uart_debug.application_input.fifo_depth",
             1,
         )
         if uart_fifo_depth & (uart_fifo_depth - 1):
             raise MemoryMapError(
                 "fifo-depth",
-                "UART terminal FIFO depth must be a power of two",
-                yaml_key="registers.uart_debug.terminal.fifo_depth",
+                "UART application-input FIFO depth must be a power of two",
+                yaml_key="registers.uart_debug.application_input.fifo_depth",
             )
         uart_groups = (
             ("data_fields", UART_DATA_FIELD_NAMES, "rx_data", uart_read_masks),
             ("status_fields", UART_STATUS_FIELD_NAMES, "status", uart_read_masks),
             ("control_fields", UART_CONTROL_FIELD_NAMES, "control", uart_write_masks),
-            ("data_fields", UART_DATA_FIELD_NAMES, "tx_data", uart_write_masks),
         )
         for group_name, expected_names, mask_name, masks in uart_groups:
             fields = _mapping(
-                _required(terminal, group_name, "registers.uart_debug.terminal"),
-                f"registers.uart_debug.terminal.{group_name}",
+                _required(application_input, group_name, "registers.uart_debug.application_input"),
+                f"registers.uart_debug.application_input.{group_name}",
             )
             _exact_keys(
                 fields,
                 expected_names,
-                f"registers.uart_debug.terminal.{group_name}",
+                f"registers.uart_debug.application_input.{group_name}",
             )
             aggregate = 0
             for name, value in fields.items():
-                key = f"registers.uart_debug.terminal.{group_name}.{name}"
+                key = f"registers.uart_debug.application_input.{group_name}.{name}"
                 if isinstance(value, dict):
                     raise MemoryMapError(
                         "schema-type", f"{key} must be a bit or range", yaml_key=key
@@ -566,15 +562,15 @@ class MemoryMapModel:
                     ) + mask_name,
                 )
         uart_count_width = _field(
-            terminal["status_fields"]["rx_count"],
-            "registers.uart_debug.terminal.status_fields.rx_count",
+            application_input["status_fields"]["count"],
+            "registers.uart_debug.application_input.status_fields.count",
             self.data_width,
         )[1]
         if uart_fifo_depth > (1 << uart_count_width) - 1:
             raise MemoryMapError(
                 "fifo-depth",
-                "UART terminal RX count field cannot represent the configured depth",
-                yaml_key="registers.uart_debug.terminal.fifo_depth",
+                "UART application-input count field cannot represent the configured depth",
+                yaml_key="registers.uart_debug.application_input.fifo_depth",
             )
 
         board = _mapping(_required(self.registers, "board", "registers"), "registers.board")
@@ -807,10 +803,10 @@ def _ps2_field(model: MemoryMapModel, group: str, name: str) -> tuple[int, int, 
 
 
 def _uart_field(model: MemoryMapModel, group: str, name: str) -> tuple[int, int, int]:
-    value = model.registers["uart_debug"]["terminal"][group][name]
+    value = model.registers["uart_debug"]["application_input"][group][name]
     return _field(
         value,
-        f"registers.uart_debug.terminal.{group}.{name}",
+        f"registers.uart_debug.application_input.{group}.{name}",
         model.data_width,
     )
 
@@ -879,27 +875,21 @@ def render_sv_block(model: MemoryMapModel) -> str:
         rows.append(f"    parameter logic [31:0] MMIO_{symbol}_OFFSET = {_sv_hex(offsets[name])}; // cfg: registers.{block}.offsets.{name}")
     rd, wr = board["read_masks"], board["write_masks"]
     uart_rd, uart_wr = uart["read_masks"], uart["write_masks"]
-    uart_terminal = uart["terminal"]
+    uart_application_input = uart["application_input"]
     bits = vga["status_bits"]
     rows.extend([
         "    // Writable/readable masks force reserved register bits to zero.",
-        f"    parameter int          UART_TERMINAL_FIFO_DEPTH = {uart_terminal['fifo_depth']}; // cfg: registers.uart_debug.terminal.fifo_depth",
-        "    parameter int          UART_TERMINAL_COUNT_W = $clog2(UART_TERMINAL_FIFO_DEPTH + 1);",
+        f"    parameter int          UART_APPLICATION_INPUT_FIFO_DEPTH = {uart_application_input['fifo_depth']}; // cfg: registers.uart_debug.application_input.fifo_depth",
+        "    parameter int          UART_APPLICATION_INPUT_COUNT_W = $clog2(UART_APPLICATION_INPUT_FIFO_DEPTH + 1);",
         f"    parameter logic [31:0] MMIO_UART_STATUS_RD_MASK = {_sv_hex(uart_rd['status'])}; // cfg: registers.uart_debug.read_masks.status",
-        f"    parameter int          MMIO_UART_STATUS_RX_READY_BIT = {_uart_field(model, 'status_fields', 'rx_ready')[0]}; // cfg: registers.uart_debug.terminal.status_fields.rx_ready",
-        f"    parameter int          MMIO_UART_STATUS_TX_READY_BIT = {_uart_field(model, 'status_fields', 'tx_ready')[0]}; // cfg: registers.uart_debug.terminal.status_fields.tx_ready",
-        f"    parameter int          MMIO_UART_STATUS_RX_FULL_BIT = {_uart_field(model, 'status_fields', 'rx_full')[0]}; // cfg: registers.uart_debug.terminal.status_fields.rx_full",
-        f"    parameter int          MMIO_UART_STATUS_TX_BUSY_BIT = {_uart_field(model, 'status_fields', 'tx_busy')[0]}; // cfg: registers.uart_debug.terminal.status_fields.tx_busy",
-        f"    parameter int          MMIO_UART_STATUS_RX_COUNT_LSB = {_uart_field(model, 'status_fields', 'rx_count')[0]}; // cfg: registers.uart_debug.terminal.status_fields.rx_count",
-        f"    parameter int          MMIO_UART_STATUS_RX_OVERFLOW_BIT = {_uart_field(model, 'status_fields', 'rx_overflow_seen')[0]}; // cfg: registers.uart_debug.terminal.status_fields.rx_overflow_seen",
-        f"    parameter int          MMIO_UART_STATUS_RX_FRAME_ERROR_BIT = {_uart_field(model, 'status_fields', 'rx_frame_error_seen')[0]}; // cfg: registers.uart_debug.terminal.status_fields.rx_frame_error_seen",
-        f"    parameter int          MMIO_UART_STATUS_TX_OVERFLOW_BIT = {_uart_field(model, 'status_fields', 'tx_overflow_seen')[0]}; // cfg: registers.uart_debug.terminal.status_fields.tx_overflow_seen",
-        f"    parameter int          MMIO_UART_STATUS_ACTIVE_BIT = {_uart_field(model, 'status_fields', 'active')[0]}; // cfg: registers.uart_debug.terminal.status_fields.active",
+        f"    parameter int          MMIO_UART_STATUS_INPUT_READY_BIT = {_uart_field(model, 'status_fields', 'ready')[0]}; // cfg: registers.uart_debug.application_input.status_fields.ready",
+        f"    parameter int          MMIO_UART_STATUS_INPUT_FULL_BIT = {_uart_field(model, 'status_fields', 'full')[0]}; // cfg: registers.uart_debug.application_input.status_fields.full",
+        f"    parameter int          MMIO_UART_STATUS_INPUT_COUNT_LSB = {_uart_field(model, 'status_fields', 'count')[0]}; // cfg: registers.uart_debug.application_input.status_fields.count",
+        f"    parameter int          MMIO_UART_STATUS_INPUT_OVERFLOW_BIT = {_uart_field(model, 'status_fields', 'overflow_seen')[0]}; // cfg: registers.uart_debug.application_input.status_fields.overflow_seen",
         f"    parameter logic [31:0] MMIO_UART_RX_DATA_RD_MASK = {_sv_hex(uart_rd['rx_data'])}; // cfg: registers.uart_debug.read_masks.rx_data",
-        f"    parameter logic [31:0] MMIO_UART_TX_DATA_WR_MASK = {_sv_hex(uart_wr['tx_data'])}; // cfg: registers.uart_debug.write_masks.tx_data",
         f"    parameter logic [31:0] MMIO_UART_CONTROL_WR_MASK = {_sv_hex(uart_wr['control'])}; // cfg: registers.uart_debug.write_masks.control",
-        f"    parameter int          MMIO_UART_CONTROL_CLEAR_RX_BIT = {_uart_field(model, 'control_fields', 'clear_rx')[0]}; // cfg: registers.uart_debug.terminal.control_fields.clear_rx",
-        f"    parameter int          MMIO_UART_CONTROL_CLEAR_ERRORS_BIT = {_uart_field(model, 'control_fields', 'clear_errors')[0]}; // cfg: registers.uart_debug.terminal.control_fields.clear_errors",
+        f"    parameter int          MMIO_UART_CONTROL_CLEAR_RX_BIT = {_uart_field(model, 'control_fields', 'clear_rx')[0]}; // cfg: registers.uart_debug.application_input.control_fields.clear_rx",
+        f"    parameter int          MMIO_UART_CONTROL_CLEAR_ERRORS_BIT = {_uart_field(model, 'control_fields', 'clear_errors')[0]}; // cfg: registers.uart_debug.application_input.control_fields.clear_errors",
         f"    parameter logic [31:0] MMIO_HEX_WR_MASK = {_sv_hex(wr['hex0_hex5'])}; // cfg: registers.board.write_masks.hex0_hex5",
         f"    parameter logic [31:0] MMIO_LEDR_WR_MASK = {_sv_hex(wr['ledr'])}; // cfg: registers.board.write_masks.ledr",
         f"    parameter logic [31:0] MMIO_VGA_TEXT_COLOR_WR_MASK = {_sv_hex(wr['vga_text_color'])}; // cfg: registers.board.write_masks.vga_text_color",
@@ -966,23 +956,17 @@ def render_c_header(model: MemoryMapModel) -> str:
     bits = vga["status_bits"]
     rows.extend([
         "", "/* Public masks exclude reserved bits, which hardware reads as zero. */",
-        f"#define FROG_MMIO_UART_STATUS_RX_READY_MASK {_c_hex(_uart_field(model, 'status_fields', 'rx_ready')[2])}",
-        f"#define FROG_MMIO_UART_STATUS_TX_READY_MASK {_c_hex(_uart_field(model, 'status_fields', 'tx_ready')[2])}",
-        f"#define FROG_MMIO_UART_STATUS_RX_FULL_MASK {_c_hex(_uart_field(model, 'status_fields', 'rx_full')[2])}",
-        f"#define FROG_MMIO_UART_STATUS_TX_BUSY_MASK {_c_hex(_uart_field(model, 'status_fields', 'tx_busy')[2])}",
-        f"#define FROG_MMIO_UART_STATUS_RX_COUNT_MASK {_c_hex(_uart_field(model, 'status_fields', 'rx_count')[2])}",
-        f"#define FROG_MMIO_UART_STATUS_RX_COUNT_SHIFT {_uart_field(model, 'status_fields', 'rx_count')[0]}u",
-        f"#define FROG_MMIO_UART_STATUS_RX_OVERFLOW_MASK {_c_hex(_uart_field(model, 'status_fields', 'rx_overflow_seen')[2])}",
-        f"#define FROG_MMIO_UART_STATUS_RX_FRAME_ERROR_MASK {_c_hex(_uart_field(model, 'status_fields', 'rx_frame_error_seen')[2])}",
-        f"#define FROG_MMIO_UART_STATUS_TX_OVERFLOW_MASK {_c_hex(_uart_field(model, 'status_fields', 'tx_overflow_seen')[2])}",
-        f"#define FROG_MMIO_UART_STATUS_ACTIVE_MASK {_c_hex(_uart_field(model, 'status_fields', 'active')[2])}",
+        f"#define FROG_MMIO_UART_STATUS_INPUT_READY_MASK {_c_hex(_uart_field(model, 'status_fields', 'ready')[2])}",
+        f"#define FROG_MMIO_UART_STATUS_INPUT_FULL_MASK {_c_hex(_uart_field(model, 'status_fields', 'full')[2])}",
+        f"#define FROG_MMIO_UART_STATUS_INPUT_COUNT_MASK {_c_hex(_uart_field(model, 'status_fields', 'count')[2])}",
+        f"#define FROG_MMIO_UART_STATUS_INPUT_COUNT_SHIFT {_uart_field(model, 'status_fields', 'count')[0]}u",
+        f"#define FROG_MMIO_UART_STATUS_INPUT_OVERFLOW_MASK {_c_hex(_uart_field(model, 'status_fields', 'overflow_seen')[2])}",
         f"#define FROG_MMIO_UART_STATUS_MASK {_c_hex(uart_rd['status'])}",
         f"#define FROG_MMIO_UART_RX_DATA_MASK {_c_hex(uart_rd['rx_data'])}",
-        f"#define FROG_MMIO_UART_TX_DATA_MASK {_c_hex(uart_wr['tx_data'])}",
         f"#define FROG_MMIO_UART_CONTROL_CLEAR_RX_MASK {_c_hex(_uart_field(model, 'control_fields', 'clear_rx')[2])}",
         f"#define FROG_MMIO_UART_CONTROL_CLEAR_ERRORS_MASK {_c_hex(_uart_field(model, 'control_fields', 'clear_errors')[2])}",
         f"#define FROG_MMIO_UART_CONTROL_WR_MASK {_c_hex(uart_wr['control'])}",
-        f"#define FROG_UART_TERMINAL_FIFO_DEPTH {uart['terminal']['fifo_depth']}u",
+        f"#define FROG_UART_APPLICATION_INPUT_FIFO_DEPTH {uart['application_input']['fifo_depth']}u",
         f"#define FROG_MMIO_HEX_MASK {_c_hex(wr['hex0_hex5'])}",
         f"#define FROG_MMIO_LEDR_MASK {_c_hex(wr['ledr'])}",
         f"#define FROG_MMIO_SWITCHES_MASK {_c_hex(rd['switches'])}",

@@ -31,6 +31,7 @@ class Opcode(IntEnum):
     RESET_PC = 0x11
     RESUME = 0x12
     LOAD_IMAGE = 0x13
+    APPLICATION_INPUT = 0x20
     PING = 0x7F
 
 
@@ -58,6 +59,7 @@ OPCODE_NAMES = {
     Opcode.RESET_PC: "reset-pc",
     Opcode.RESUME: "resume",
     Opcode.LOAD_IMAGE: "load-image",
+    Opcode.APPLICATION_INPUT: "application-input",
     Opcode.PING: "ping",
 }
 
@@ -144,8 +146,8 @@ def _check_common(address: int, data: int, byte_enable: int, burst_length: int) 
     _check_unsigned("address", address, 32)
     _check_unsigned("data", data, 32)
     _check_unsigned("byte enable", byte_enable, 4)
-    if byte_enable not in {0x1, 0x2, 0x4, 0x8, 0x3, 0xC, 0xF}:
-        raise ValueError("byte enable must be one byte lane, 0x3, 0xc, or 0xf")
+    if byte_enable not in {0x1, 0x2, 0x4, 0x8, 0x3, 0x7, 0xC, 0xF}:
+        raise ValueError("byte enable is not a supported protocol value")
     if not 1 <= burst_length <= MAX_BURST_WORDS:
         raise ValueError(f"burst length must be between 1 and {MAX_BURST_WORDS} words")
 

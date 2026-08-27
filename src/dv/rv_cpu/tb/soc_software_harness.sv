@@ -76,8 +76,8 @@ module soc_software_harness
         .core2dmem_ready_Q103H      (core2dmem_ready_Q103H),
         .debug_mem_req              (tb_if.debug_mem_req),
         .fpga_inputs                (fpga_inputs),
-        .uart_terminal_active       (1'b0),
-        .uart_terminal_rx           (1'b1),
+        .application_input_host_req       ('0),
+        .application_input_host_req_valid (1'b0),
         .imem_instruction_Q101H     (imem_instruction_Q101H),
         .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
         .debug_mem_resp             (debug_mem_resp),
@@ -85,7 +85,7 @@ module soc_software_harness
         .mmio_regs                  (mmio_regs),
         .vga_outputs                (vga_outputs),
         .vga_status                 (vga_status),
-        .uart_terminal_tx           ()
+        .application_input_host_resp ()
     );
 
     assign tb_if.load_use_hazard_Q102H = 1'b0;

@@ -33,12 +33,11 @@
 #define FROG_FPGA_DEMO_INPUT_CAPACITY 10u
 
 #define FROG_FPGA_DEMO_WELCOME "WELCOME TO FROG MATH GAME!"
-#define FROG_FPGA_DEMO_INITIAL "SET SW9=1 TO PLAY"
+#define FROG_FPGA_DEMO_INITIAL "SEND APPLICATION INPUT"
 #define FROG_FPGA_DEMO_MENU "START GAME? Y/N"
 #define FROG_FPGA_DEMO_INPUT_LABEL "INPUT: "
 #define FROG_FPGA_DEMO_INSTRUCTION "TYPE Q DURING GAME TO EXIT"
-#define FROG_FPGA_DEMO_MODE_DEBUG "SW9=0: UART DEBUG   "
-#define FROG_FPGA_DEMO_MODE_TERMINAL "SW9=1: UART TERMINAL"
+#define FROG_FPGA_DEMO_UART_READY "PACKET UART READY    "
 #define FROG_FPGA_DEMO_WRONG "WRONG, TRY AGAIN."
 #define FROG_FPGA_DEMO_CORRECT "CORRECT! LED PARTY!"
 #define FROG_FPGA_DEMO_EXITED "GAME EXITED - PRESS Y"
@@ -131,13 +130,12 @@ static void frog_fpga_demo_show_question(const char *text)
     frog_fpga_demo_show_feedback("");
 }
 
-static void frog_fpga_demo_show_uart_mode(bool terminal_active)
+static void frog_fpga_demo_show_uart_status(void)
 {
     (void)frog_vga_text_write_string(
         FROG_FPGA_DEMO_MODE_ROW,
         FROG_FPGA_DEMO_MODE_COLUMN,
-        terminal_active ?
-            FROG_FPGA_DEMO_MODE_TERMINAL : FROG_FPGA_DEMO_MODE_DEBUG
+        FROG_FPGA_DEMO_UART_READY
     );
 }
 
@@ -161,22 +159,12 @@ static void frog_fpga_demo_initialize(void)
         FROG_FPGA_DEMO_INSTRUCTION
     );
     frog_fpga_demo_show_question(FROG_FPGA_DEMO_INITIAL);
-    frog_fpga_demo_show_uart_mode(frog_uart_active());
+    frog_fpga_demo_show_uart_status();
     frog_demo_uart_rx_count = 0u;
     frog_demo_uart_last_rx = 0u;
     frog_demo_run_counter = 0u;
     frog_demo_signature = FROG_FPGA_DEMO_READY;
     frog_ledr_write(FROG_FPGA_DEMO_WAITING);
-}
-
-static void frog_fpga_demo_refresh_uart_mode(bool *terminal_active)
-{
-    bool next_terminal_active = frog_uart_active();
-
-    if (next_terminal_active != *terminal_active) {
-        *terminal_active = next_terminal_active;
-        frog_fpga_demo_show_uart_mode(next_terminal_active);
-    }
 }
 
 static void frog_fpga_demo_waiting_tick(uint32_t *heartbeat)
@@ -192,28 +180,21 @@ static void frog_fpga_demo_waiting_tick(uint32_t *heartbeat)
     }
 }
 
-static bool frog_fpga_demo_wait_for_character(
-    bool *terminal_active,
+static void frog_fpga_demo_wait_for_character(
     uint32_t *heartbeat,
     uint8_t *value
 )
 {
     while (!frog_uart_rx_ready()) {
         frog_fpga_demo_waiting_tick(heartbeat);
-        frog_fpga_demo_refresh_uart_mode(terminal_active);
-        if (!*terminal_active) {
-            return false;
-        }
     }
 
     *value = frog_uart_getc();
     frog_demo_uart_last_rx = *value;
     ++frog_demo_uart_rx_count;
-    return true;
 }
 
-static bool frog_fpga_demo_read_line(
-    bool *terminal_active,
+static void frog_fpga_demo_read_line(
     uint32_t *heartbeat,
     char *buffer,
     size_t capacity
@@ -226,15 +207,10 @@ static bool frog_fpga_demo_read_line(
     for (;;) {
         uint8_t value;
 
-        if (!frog_fpga_demo_wait_for_character(
-                terminal_active,
-                heartbeat,
-                &value)) {
-            return false;
-        }
+        frog_fpga_demo_wait_for_character(heartbeat, &value);
         if (value == (uint8_t)'\r' || value == (uint8_t)'\n') {
             if (length != 0u) {
-                return true;
+                return;
             }
             continue;
         }
@@ -299,41 +275,25 @@ static void frog_fpga_demo_led_party(void)
     frog_ledr_write(FROG_FPGA_DEMO_WAITING);
 }
 
-static bool frog_fpga_demo_run_game(
-    bool *terminal_active,
-    uint32_t *heartbeat
-)
+static void frog_fpga_demo_run_game(uint32_t *heartbeat)
 {
     char input[FROG_FPGA_DEMO_INPUT_CAPACITY];
     size_t question_index = 0u;
 
     frog_fpga_demo_show_question(FROG_FPGA_DEMO_MENU);
-    frog_uart_puts("\r\nWelcome to the FROG Math Game!\r\n");
-    frog_uart_puts("Start game? Type yes or no.\r\n");
 
     for (;;) {
-        if (!frog_fpga_demo_read_line(
-                terminal_active,
-                heartbeat,
-                input,
-                sizeof(input))) {
-            return false;
-        }
+        frog_fpga_demo_read_line(heartbeat, input, sizeof(input));
 
         if (frog_fpga_demo_lower(input[0]) == 'y') {
-            frog_uart_puts("Game started! Type q at any answer to exit.\r\n");
             break;
         }
         if (frog_fpga_demo_lower(input[0]) == 'n' ||
             frog_fpga_demo_lower(input[0]) == 'q') {
             frog_fpga_demo_show_feedback(FROG_FPGA_DEMO_EXITED);
-            frog_uart_puts(
-                "Game exited. Type yes to start, or Ctrl+C to close.\r\n"
-            );
             continue;
         }
         frog_fpga_demo_show_feedback("PLEASE TYPE YES OR NO");
-        frog_uart_puts("Please type yes or no.\r\n");
     }
 
     for (;;) {
@@ -342,31 +302,18 @@ static bool frog_fpga_demo_run_game(
 
         frog_fpga_demo_show_question(question->prompt);
         for (;;) {
-            frog_uart_puts("\r\n");
-            frog_uart_puts(question->prompt);
-            frog_uart_puts("\r\nAnswer (or q to exit): ");
-
-            if (!frog_fpga_demo_read_line(
-                    terminal_active,
-                    heartbeat,
-                    input,
-                    sizeof(input))) {
-                return false;
-            }
+            frog_fpga_demo_read_line(heartbeat, input, sizeof(input));
             if (frog_fpga_demo_lower(input[0]) == 'q') {
                 frog_fpga_demo_show_question(FROG_FPGA_DEMO_MENU);
                 frog_fpga_demo_show_feedback(FROG_FPGA_DEMO_EXITED);
-                frog_uart_puts("Game exited. Type yes to play again.\r\n");
-                return true;
+                return;
             }
             if (!frog_fpga_demo_text_equal(input, question->answer)) {
                 frog_fpga_demo_show_feedback(FROG_FPGA_DEMO_WRONG);
-                frog_uart_puts("Wrong, try again.\r\n");
                 continue;
             }
 
             frog_fpga_demo_show_feedback(FROG_FPGA_DEMO_CORRECT);
-            frog_uart_puts("Correct! LED party!\r\n");
             frog_fpga_demo_led_party();
             break;
         }
@@ -381,25 +328,14 @@ static bool frog_fpga_demo_run_game(
 
 int main(void)
 {
-    bool terminal_active;
     uint32_t heartbeat = 0u;
 
     frog_fpga_demo_initialize();
-    terminal_active = frog_uart_active();
+    frog_uart_clear_rx();
+    frog_uart_clear_errors();
 
     for (;;) {
-        while (!terminal_active) {
-            frog_fpga_demo_waiting_tick(&heartbeat);
-            frog_fpga_demo_refresh_uart_mode(&terminal_active);
-        }
-
-        frog_uart_clear_rx();
-        frog_uart_clear_errors();
-        while (terminal_active) {
-            if (!frog_fpga_demo_run_game(&terminal_active, &heartbeat)) {
-                break;
-            }
-        }
+        frog_fpga_demo_run_game(&heartbeat);
         frog_fpga_demo_show_question(FROG_FPGA_DEMO_INITIAL);
     }
 }

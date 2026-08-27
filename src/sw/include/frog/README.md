@@ -13,8 +13,8 @@ Ownership: public software headers for the freestanding platform.
   helpers; `font_cp437.h` exposes the packed source asset.
 - `ps2.h` provides raw and typed PS2 FIFO/MMIO access, distinct control
   read/write masks, enable/clear controls, and per-entry error flags.
-- `uart.h` provides the polling CPU application-terminal API for byte RX/TX,
-  strings/lines, readiness, and FIFO/error controls.
+- `uart.h` provides the polling CPU application-input API for byte/line reads,
+  readiness, and FIFO/error controls.
 - `keyboard.h` translates a deterministic US-ASCII subset of PS/2 Set-2 input.
 - `console_input.h` turns caller-provided nonblocking scancodes into characters
   and owns the state-aware PS2 callback adapter. Its context is the caller's

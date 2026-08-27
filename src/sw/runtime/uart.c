@@ -8,14 +8,9 @@ uint32_t frog_uart_status(void)
            FROG_MMIO_UART_STATUS_MASK;
 }
 
-bool frog_uart_active(void)
-{
-    return (frog_uart_status() & FROG_MMIO_UART_STATUS_ACTIVE_MASK) != 0u;
-}
-
 bool frog_uart_rx_ready(void)
 {
-    return (frog_uart_status() & FROG_MMIO_UART_STATUS_RX_READY_MASK) != 0u;
+    return (frog_uart_status() & FROG_MMIO_UART_STATUS_INPUT_READY_MASK) != 0u;
 }
 
 uint8_t frog_uart_getc(void)
@@ -24,32 +19,6 @@ uint8_t frog_uart_getc(void)
     }
     return (uint8_t)(frog_mmio_read32(FROG_MMIO_RX_DATA_OFFSET) &
                      FROG_MMIO_UART_RX_DATA_MASK);
-}
-
-bool frog_uart_tx_ready(void)
-{
-    return (frog_uart_status() & FROG_MMIO_UART_STATUS_TX_READY_MASK) != 0u;
-}
-
-void frog_uart_putc(uint8_t value)
-{
-    while (!frog_uart_tx_ready()) {
-    }
-    frog_mmio_write32(
-        FROG_MMIO_TX_DATA_OFFSET,
-        (uint32_t)value & FROG_MMIO_UART_TX_DATA_MASK
-    );
-}
-
-void frog_uart_puts(const char *text)
-{
-    if (text == NULL) {
-        return;
-    }
-    while (*text != '\0') {
-        frog_uart_putc((uint8_t)*text);
-        ++text;
-    }
 }
 
 size_t frog_uart_getline(char *buffer, size_t capacity)

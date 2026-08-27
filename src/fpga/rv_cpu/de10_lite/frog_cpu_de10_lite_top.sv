@@ -46,16 +46,15 @@ module frog_cpu_de10_lite_top
     uart_ctrl_pkg::t_uart_ctrl_debug_req uart_debug_req;
     logic                 uart_debug_req_valid;
     uart_ctrl_pkg::t_uart_ctrl_debug_resp uart_debug_resp;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_req uart_application_input_req;
+    logic                 uart_application_input_req_valid;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_resp uart_application_input_resp;
     uart_ctrl_pkg::t_uart_ctrl_mmio_req  uart_mmio_req;
     logic                 uart_mmio_req_valid;
     uart_ctrl_pkg::t_uart_ctrl_mmio_resp uart_mmio_resp;
     logic [15:0]          uart_crc_error_count;
     logic [15:0]          uart_frame_error_count;
-    logic                 debug_uart_tx;
-    logic                 terminal_uart_tx;
-    logic                 debug_uart_rst;
-    (* ASYNC_REG = "TRUE" *) logic uart_terminal_mode_meta_Q1H;
-    (* ASYNC_REG = "TRUE" *) logic uart_terminal_mode_sync_Q2H;
+    logic                 packet_uart_tx;
 
     logic [rv_pkg::RV_INSN_W-1:0] imem_instruction_Q101H;
     logic [rv_pkg::RV_ADDR_W-1:0] imem_word_addr_Q100H;
@@ -118,22 +117,9 @@ module frog_cpu_de10_lite_top
     assign VGA_HS = vga_outputs.hs;
     assign VGA_VS = vga_outputs.vs;
 
-    // SW9 selects which complete protocol endpoint owns the physical pair:
-    // 0 = packet debug/control, 1 = CPU-visible raw terminal bytes.
-    assign UART_TXD = uart_terminal_mode_sync_Q2H ? terminal_uart_tx : debug_uart_tx;
-    assign debug_uart_rst = rst || uart_terminal_mode_sync_Q2H;
-
-    // FROG_RTL_EXCEPTION: cdc - the asynchronous board switch is observed
-    // through a direct two-stage synchronizer before it selects/reset UART logic.
-    always_ff @(posedge MAX10_CLK1_50) begin
-        if (rst) begin
-            uart_terminal_mode_meta_Q1H <= 1'b0;
-            uart_terminal_mode_sync_Q2H <= 1'b0;
-        end else begin
-            uart_terminal_mode_meta_Q1H <= SW[9];
-            uart_terminal_mode_sync_Q2H <= uart_terminal_mode_meta_Q1H;
-        end
-    end
+    // One packet endpoint permanently owns the physical UART pair. SW9 remains
+    // an ordinary CPU-visible switch and has no UART control function.
+    assign UART_TXD = packet_uart_tx;
 
     //----------------------------------------------------------
     // UART/debug connections
@@ -148,22 +134,25 @@ module frog_cpu_de10_lite_top
         .USE_DEBUG_MEMORY (1'b1)
     ) u_uart_ctrl (
         .clk                (MAX10_CLK1_50),
-        .rst                (debug_uart_rst),
+        .rst                (rst),
         .uart_rx            (UART_RXD),
-        .uart_tx            (debug_uart_tx),
+        .uart_tx            (packet_uart_tx),
         .mmio_req           (uart_mmio_req),
         .mmio_req_valid     (uart_mmio_req_valid),
         .mmio_resp          (uart_mmio_resp),
         .debug_req          (uart_debug_req),
         .debug_req_valid    (uart_debug_req_valid),
         .debug_resp         (uart_debug_resp),
+        .application_input_req       (uart_application_input_req),
+        .application_input_req_valid (uart_application_input_req_valid),
+        .application_input_resp      (uart_application_input_resp),
         .crc_error_count    (uart_crc_error_count),
         .frame_error_count  (uart_frame_error_count)
     );
 
     rv_uart_debug_ctrl u_rv_uart_debug_ctrl (
         .clk                  (MAX10_CLK1_50),
-        .rst                  (debug_uart_rst),
+        .rst                  (rst),
         .uart_req             (uart_debug_req),
         .uart_req_valid       (uart_debug_req_valid),
         .uart_resp            (uart_debug_resp),
@@ -196,9 +185,7 @@ module frog_cpu_de10_lite_top
         .retire_valid_Q104H         (retire_valid_Q104H)
     );
 
-    rv_memory_subsystem #(
-        .UART_CLKS_PER_BIT (UART_CLKS_PER_BIT)
-    ) u_rv_memory_subsystem (
+    rv_memory_subsystem u_rv_memory_subsystem (
         .clk                        (MAX10_CLK1_50),
         .clk_25MHz                  (clk_25MHz),
         .rst                        (rst),
@@ -210,8 +197,8 @@ module frog_cpu_de10_lite_top
         .core2dmem_ready_Q103H      (core2dmem_ready_Q103H),
         .debug_mem_req              (debug_mem_req),
         .fpga_inputs                (fpga_inputs),
-        .uart_terminal_active       (uart_terminal_mode_sync_Q2H),
-        .uart_terminal_rx           (UART_RXD),
+        .application_input_host_req       (uart_application_input_req),
+        .application_input_host_req_valid (uart_application_input_req_valid),
         .imem_instruction_Q101H     (imem_instruction_Q101H),
         .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
         .debug_mem_resp             (debug_mem_resp),
@@ -219,11 +206,9 @@ module frog_cpu_de10_lite_top
         .mmio_regs                  (mmio_regs),
         .vga_outputs                (vga_outputs),
         .vga_status                 (vga_status),
-        .uart_terminal_tx           (terminal_uart_tx)
+        .application_input_host_resp (uart_application_input_resp)
     );
 
-    `FROG_ASSERT_KNOWN(fpga_uart_mode_known, MAX10_CLK1_50, rst,
-                       uart_terminal_mode_sync_Q2H)
     `FROG_ASSERT_KNOWN(fpga_uart_tx_known, MAX10_CLK1_50, rst, UART_TXD)
 
 endmodule

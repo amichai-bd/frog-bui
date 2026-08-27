@@ -37,19 +37,16 @@ module tb_uart_debug_smoke;
     t_uart_ctrl_debug_req integration_debug_req;
     logic integration_debug_req_valid;
     t_uart_ctrl_debug_resp integration_debug_resp;
+    t_uart_ctrl_application_input_req integration_application_input_req;
+    logic integration_application_input_req_valid;
+    t_uart_ctrl_application_input_resp integration_application_input_resp;
     logic [15:0] integration_crc_errors;
     logic [15:0] integration_frame_errors;
     int integration_req_count;
     int integration_fail_count;
-    logic terminal_active;
-    logic terminal_rx;
-    logic terminal_tx;
-    t_uart_terminal_req terminal_request;
-    t_uart_terminal_status terminal_status;
-    logic terminal_decode_valid;
-    logic [7:0] terminal_decode_data;
-    logic terminal_decode_frame_error;
-    int terminal_pass_count;
+    t_uart_application_input_req application_input_cpu_req;
+    t_uart_application_input_status application_input_cpu_status;
+    int application_input_pass_count;
 
     always #5 clk = ~clk;
 
@@ -126,27 +123,21 @@ module tb_uart_debug_smoke;
         .debug_req          (integration_debug_req),
         .debug_req_valid    (integration_debug_req_valid),
         .debug_resp         (integration_debug_resp),
+        .application_input_req       (integration_application_input_req),
+        .application_input_req_valid (integration_application_input_req_valid),
+        .application_input_resp      (integration_application_input_resp),
         .crc_error_count    (integration_crc_errors),
         .frame_error_count  (integration_frame_errors)
     );
 
-    uart_terminal #(.CLKS_PER_BIT(4)) u_uart_terminal (
-        .clk      (clk),
-        .rst      (rst),
-        .active   (terminal_active),
-        .uart_rx  (terminal_rx),
-        .request  (terminal_request),
-        .status   (terminal_status),
-        .uart_tx  (terminal_tx)
-    );
-
-    uart_ctrl_rx #(.CLKS_PER_BIT(4)) u_uart_ctrl_rx_terminal_monitor (
+    uart_application_input u_uart_application_input (
         .clk             (clk),
         .rst             (rst),
-        .uart_rx         (terminal_tx),
-        .rx_valid        (terminal_decode_valid),
-        .rx_data         (terminal_decode_data),
-        .rx_frame_error  (terminal_decode_frame_error)
+        .host_req        (integration_application_input_req),
+        .host_req_valid  (integration_application_input_req_valid),
+        .host_resp       (integration_application_input_resp),
+        .cpu_req         (application_input_cpu_req),
+        .cpu_status      (application_input_cpu_status)
     );
 
     always_ff @(posedge clk) begin
@@ -262,99 +253,112 @@ module tb_uart_debug_smoke;
         repeat (4) @(negedge clk);
     endtask
 
-    task automatic send_terminal_byte(
-        input logic [7:0] value,
-        input logic       good_stop
+    task automatic application_input_pop(input logic [7:0] expected);
+        if (!application_input_cpu_status.ready ||
+            (application_input_cpu_status.data !== expected))
+            $fatal(1, "UART application input mismatch ready=%0b expected=%02x actual=%02x",
+                   application_input_cpu_status.ready, expected,
+                   application_input_cpu_status.data);
+        @(negedge clk);
+        application_input_cpu_req.pop = 1'b1;
+        @(negedge clk);
+        application_input_cpu_req.pop = 1'b0;
+    endtask
+
+    task automatic send_serial_packet(
+        input t_uart_ctrl_opcode opcode,
+        input logic [7:0] seq,
+        input logic [31:0] address,
+        input logic [31:0] data,
+        input logic [3:0] byte_en,
+        input logic [7:0] burst_len,
+        input t_uart_ctrl_status expected_status
     );
-        terminal_rx = 1'b0;
-        repeat (4) @(negedge clk);
-        for (int bit_idx = 0; bit_idx < 8; bit_idx++) begin
-            terminal_rx = value[bit_idx];
-            repeat (4) @(negedge clk);
+        logic [13:0][7:0] bytes;
+        logic [15:0] crc;
+        bytes = '0;
+        bytes[0] = UART_CTRL_REQ_SOF;
+        bytes[1] = UART_CTRL_VERSION;
+        bytes[2] = opcode;
+        bytes[3] = seq;
+        bytes[4] = address[7:0];
+        bytes[5] = address[15:8];
+        bytes[6] = address[23:16];
+        bytes[7] = address[31:24];
+        bytes[8] = data[7:0];
+        bytes[9] = data[15:8];
+        bytes[10] = data[23:16];
+        bytes[11] = data[31:24];
+        bytes[12] = {4'h0, byte_en};
+        bytes[13] = burst_len;
+        crc = UART_CTRL_CRC16_INIT;
+        for (int byte_idx = 0; byte_idx < UART_CTRL_CRC_BYTES; byte_idx++) begin
+            crc = dv_stim_crc16_byte(crc, bytes[byte_idx]);
+            send_serial_byte(bytes[byte_idx]);
         end
-        terminal_rx = good_stop;
-        repeat (4) @(negedge clk);
-        terminal_rx = 1'b1;
-        repeat (2) @(negedge clk);
+        send_serial_byte(crc[7:0]);
+        send_serial_byte(crc[15:8]);
+        wait (u_uart_ctrl.state == UART_CTRL_SEND_RESPONSE);
+        if (u_uart_ctrl.response_status !== expected_status)
+            $fatal(1, "serial response status mismatch opcode=%02x expected=%0d actual=%0d",
+                   opcode, expected_status, u_uart_ctrl.response_status);
+        wait (u_uart_ctrl.state == UART_CTRL_IDLE);
     endtask
 
-    task automatic terminal_pop(input logic [7:0] expected);
-        if (!terminal_status.rx_ready || (terminal_status.rx_data !== expected))
-            $fatal(1, "UART terminal RX mismatch ready=%0b expected=%02x actual=%02x",
-                   terminal_status.rx_ready, expected, terminal_status.rx_data);
-        @(negedge clk);
-        terminal_request.rx_pop = 1'b1;
-        @(negedge clk);
-        terminal_request.rx_pop = 1'b0;
-    endtask
+    task automatic check_application_input_path;
+        int debug_count_before;
 
-    task automatic check_terminal_path;
-        terminal_active = 1'b1;
-        repeat (3) @(posedge clk);
-        if (!terminal_status.active || !terminal_status.tx_ready)
-            $fatal(1, "UART terminal did not activate status=%p", terminal_status);
-        terminal_pass_count++;
+        debug_count_before = integration_req_count;
+        send_serial_packet(UART_CTRL_CMD_APPLICATION_INPUT, 8'h41, 32'h0,
+                           32'h000d_6261, 4'h7, 8'd1, UART_CTRL_STATUS_OK);
+        if ((application_input_cpu_status.count !== 3) ||
+            (integration_req_count != debug_count_before) || debug_halt_req)
+            $fatal(1, "application input confused with debug or halted CPU count=%0d debug=%0d/%0d halt=%0b",
+                   application_input_cpu_status.count, integration_req_count,
+                   debug_count_before, debug_halt_req);
+        application_input_pop(8'h61);
+        application_input_pop(8'h62);
+        application_input_pop(8'h0d);
+        application_input_pass_count++;
 
-        send_terminal_byte(8'h35, 1'b1);
-        send_terminal_byte(8'h34, 1'b1);
-        if (terminal_status.rx_count !== 2)
-            $fatal(1, "UART terminal FIFO count mismatch expected=2 actual=%0d",
-                   terminal_status.rx_count);
-        terminal_pop(8'h35);
-        terminal_pop(8'h34);
-        terminal_pass_count++;
+        send_serial_packet(UART_CTRL_CMD_APPLICATION_INPUT, 8'h42, 32'h4,
+                           32'h0000_0078, 4'h1, 8'd1,
+                           UART_CTRL_STATUS_MALFORMED);
+        send_serial_packet(UART_CTRL_CMD_PING, 8'h43, 32'h0, 32'h0, 4'hf,
+                           8'd1, UART_CTRL_STATUS_OK);
+        if (application_input_cpu_status.ready)
+            $fatal(1, "malformed/debug packet modified application input FIFO");
+        application_input_pass_count++;
 
-        @(negedge clk);
-        terminal_request.tx_data = 8'h57;
-        terminal_request.tx_push = 1'b1;
-        @(negedge clk);
-        terminal_request.tx_data = 8'h58;
-        @(negedge clk);
-        terminal_request.tx_push = 1'b0;
-        wait (terminal_decode_valid);
-        if ((terminal_decode_data !== 8'h57) || terminal_decode_frame_error)
-            $fatal(1, "UART terminal TX mismatch data=%02x frame_error=%0b",
-                   terminal_decode_data, terminal_decode_frame_error);
-        if (!terminal_status.tx_overflow_seen)
-            $fatal(1, "UART terminal did not record rejected busy TX write");
-        terminal_pass_count++;
-
-        send_terminal_byte(8'haa, 1'b0);
-        repeat (8) @(posedge clk);
-        if (!terminal_status.rx_frame_error_seen)
-            $fatal(1, "UART terminal did not record bad stop bit");
-        terminal_pass_count++;
-
-        for (int byte_idx = 0; byte_idx <= UART_TERMINAL_FIFO_DEPTH; byte_idx++)
-            send_terminal_byte(byte_idx[7:0], 1'b1);
-        if ((terminal_status.rx_count !== UART_TERMINAL_FIFO_DEPTH) ||
-            !terminal_status.rx_full || !terminal_status.rx_overflow_seen)
-            $fatal(1, "UART terminal overflow mismatch status=%p", terminal_status);
-        for (int byte_idx = 0; byte_idx < UART_TERMINAL_FIFO_DEPTH; byte_idx++)
-            terminal_pop(byte_idx[7:0]);
-        if (terminal_status.rx_ready)
-            $fatal(1, "UART terminal newest-drop policy retained overflow byte");
-        terminal_pass_count++;
+        for (int packet_idx = 0; packet_idx < 4; packet_idx++) begin
+            send_serial_packet(UART_CTRL_CMD_APPLICATION_INPUT,
+                               8'h50 + packet_idx, 32'h0,
+                               32'h0302_0100 + (packet_idx * 32'h0404_0404),
+                               4'hf, 8'd1, UART_CTRL_STATUS_OK);
+        end
+        send_serial_packet(UART_CTRL_CMD_APPLICATION_INPUT, 8'h54, 32'h0,
+                           32'hdead_beef, 4'hf, 8'd1,
+                           UART_CTRL_STATUS_BUSY);
+        if ((application_input_cpu_status.count !==
+             UART_APPLICATION_INPUT_FIFO_DEPTH) ||
+            !application_input_cpu_status.full ||
+            !application_input_cpu_status.overflow_seen)
+            $fatal(1, "application input atomic overflow mismatch status=%p",
+                   application_input_cpu_status);
+        for (int byte_idx = 0; byte_idx < UART_APPLICATION_INPUT_FIFO_DEPTH;
+             byte_idx++)
+            application_input_pop(byte_idx[7:0]);
+        if (application_input_cpu_status.ready)
+            $fatal(1, "busy application input packet was partially enqueued");
+        application_input_pass_count++;
 
         @(negedge clk);
-        terminal_request.clear_rx = 1'b1;
-        terminal_request.clear_errors = 1'b1;
+        application_input_cpu_req.clear_errors = 1'b1;
         @(negedge clk);
-        terminal_request = '0;
-        if ((terminal_status.rx_count !== 0) ||
-            terminal_status.rx_overflow_seen ||
-            terminal_status.rx_frame_error_seen ||
-            terminal_status.tx_overflow_seen)
-            $fatal(1, "UART terminal clear mismatch status=%p", terminal_status);
-        terminal_pass_count++;
-
-        terminal_active = 1'b0;
-        repeat (2) @(posedge clk);
-        if (terminal_status.active || terminal_status.rx_ready ||
-            terminal_status.tx_ready || (terminal_tx !== 1'b1))
-            $fatal(1, "UART terminal inactive isolation mismatch status=%p tx=%0b",
-                   terminal_status, terminal_tx);
-        terminal_pass_count++;
+        application_input_cpu_req = '0;
+        if (application_input_cpu_status.overflow_seen)
+            $fatal(1, "application input clear-errors failed");
+        application_input_pass_count++;
     endtask
 
     task automatic send_serial_burst_read;
@@ -428,10 +432,8 @@ module tb_uart_debug_smoke;
         debug_halt_ack = 1'b0;
         bridge_pass_count = 0;
         serial_rx = 1'b1;
-        terminal_active = 1'b0;
-        terminal_rx = 1'b1;
-        terminal_request = '0;
-        terminal_pass_count = 0;
+        application_input_cpu_req = '0;
+        application_input_pass_count = 0;
         repeat (3) @(posedge clk);
         @(negedge clk);
         rst = 1'b0;
@@ -454,6 +456,8 @@ module tb_uart_debug_smoke;
                       4'hf, 8'd4, UART_CTRL_STATUS_OK, 1'b0);
         expect_packet(UART_CTRL_CMD_WRITE_BURST, 8'h05, 32'h1000_0020, 32'ha5a5_5a5a,
                       4'hf, 8'd2, UART_CTRL_STATUS_OK, 1'b0);
+        expect_packet(UART_CTRL_CMD_APPLICATION_INPUT, 8'h0c, 32'h0,
+                      32'h000d_6261, 4'h7, 8'd1, UART_CTRL_STATUS_OK, 1'b0);
         expect_packet(UART_CTRL_CMD_HALT, 8'h06, 32'h0, 32'h0,
                       4'hf, 8'd1, UART_CTRL_STATUS_CRC_ERROR, 1'b1);
         // Recovery after a bad CRC, an unsupported opcode, and malformed len.
@@ -519,18 +523,19 @@ module tb_uart_debug_smoke;
         $display("UART debug TB progress: serial request sent");
         wait_for_serial_burst();
         repeat (20) @(posedge clk);
-        check_terminal_path();
+        wait (u_uart_ctrl.state == UART_CTRL_IDLE);
+        check_application_input_path();
 
         repeat (2) @(posedge clk);
-        $display("UART debug TB summary: observed=%0d pass=%0d fail=%0d bridge_pass=%0d burst_beats=%0d burst_fail=%0d terminal_pass=%0d crc_errors=%0d frame_errors=%0d",
+        $display("UART debug TB summary: observed=%0d pass=%0d fail=%0d bridge_pass=%0d burst_beats=%0d burst_fail=%0d application_input_pass=%0d crc_errors=%0d frame_errors=%0d",
                  observed_count, pass_count, fail_count,
                  bridge_pass_count, integration_req_count,
-                 integration_fail_count, terminal_pass_count,
+                 integration_fail_count, application_input_pass_count,
                  crc_error_count, frame_error_count);
-        if ((observed_count == 11) && (pass_count == 11) &&
+        if ((observed_count == 12) && (pass_count == 12) &&
             (fail_count == 0) && (bridge_pass_count == 8) &&
             (integration_req_count == 3) && (integration_fail_count == 0) &&
-            (terminal_pass_count == 7) &&
+            (application_input_pass_count == 4) &&
             (crc_error_count == 1) &&
             (frame_error_count == 0)) begin
             $display("RESULT: PASS");

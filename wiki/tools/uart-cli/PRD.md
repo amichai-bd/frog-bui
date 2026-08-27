@@ -27,7 +27,7 @@ initialized regions produced by the builder software-image flow.
 
 - Provide repeatable command-line access to every Issue #22 opcode: `ping`,
   `read`, `write`, `burst-read`, `burst-write`, `halt`, `reset-pc`, `resume`,
-  and `load-image`, plus raw CPU application access through `terminal`.
+  and `load-image`, plus live CPU input through packetized `application-input`.
 - Make the exact outgoing packet, sequence, address, data, byte enable, burst
   length, and CRC visible in dry-run and JSON.
 - Stop immediately and actionably on timeout, malformed response, CRC failure,
@@ -72,17 +72,15 @@ acknowledgement before the next packet is sent.
 Explicit MIF inputs are also supported with `--imem`, `--dmem`, and the
 checked-in `cfg/memory_map.yaml` region bases.
 
-### Use the CPU application terminal
-
-With the serial line idle, set DE10-Lite SW9=1 and run:
+### Send live CPU application input
 
 ```text
-frog-uart-ctrl --port COM4 terminal
+frog-uart-ctrl --port COM4 application-input 0x79 0x65 0x73 0x0d
 ```
 
-The command copies raw bytes in both directions. It does not encode a packet,
-halt the CPU, or write target memory. Set SW9=0 again while idle before using
-debug commands or `load-image`.
+The command packetizes one-to-four bytes and atomically queues them for CPU
+software. It does not halt the CPU or write target memory. No switch setting is
+required before debug commands, `load-image`, or application input.
 
 ## Safety And Recovery
 

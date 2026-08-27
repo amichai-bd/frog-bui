@@ -1,7 +1,7 @@
 # UART and Debug
 
 This page defines the UART transport, packet protocol, CPU debug bridge, and
-CPU-visible application-terminal contract used by FROG.
+CPU-visible application-input contract used by FROG.
 
 ## Purpose
 
@@ -10,12 +10,10 @@ CRC-16/CCITT checking, command dispatch, deterministic responses, and the
 bridge into CPU halt/reset/debug-memory control. USB-Blaster remains the FPGA
 programming path; UART is the live control path after an image is running.
 
-The DE10-Lite wrapper gives the single physical UART pair to one complete
-endpoint at a time. Synchronized `SW9=0` selects packet debug/control and
-`SW9=1` selects raw CPU application bytes. The inactive endpoint is reset and
-TX is muxed at the wrapper; raw bytes are therefore never interpreted inside a
-debug packet. Change SW9 only while the serial line is idle because a mode
-change intentionally abandons a partial byte or packet.
+The DE10-Lite wrapper permanently gives the single physical UART pair to one
+packet endpoint. `SW9` is an ordinary CPU-visible switch and has no UART
+function. Debug/control and live application input are distinguished by packet
+opcode, never by a hardware mode or UART mux.
 
 The serial format is 8-N-1, LSB first. `CLKS_PER_BIT` defaults to 217; this is
 approximately 115200 baud for a 25 MHz clock (or 230400 baud at 50 MHz). The
@@ -43,8 +41,8 @@ CRC low byte is transmitted first.
 | 14-15 | CRC16 | CRC16 |
 
 Commands are read `0x00`, write `0x01`, burst-read `0x02`, burst-write
-`0x03`, halt `0x10`, reset-PC `0x11`, resume `0x12`, load-image `0x13`, and
-ping `0x7f`. Status values are package-owned and include OK, malformed,
+`0x03`, halt `0x10`, reset-PC `0x11`, resume `0x12`, load-image `0x13`,
+application-input `0x20`, and ping `0x7f`. Status values are package-owned and include OK, malformed,
 unsupported-version, unknown-opcode, misaligned-address, decode-miss,
 read-only-write, illegal-byte-enable, CRC-error, busy, halt-required, and
 memory-error.
@@ -68,6 +66,13 @@ order and stop on the first failed beat. Burst write and load-image are host
 sequences of individually acknowledged packets, so a failed beat ends the
 host sequence. Each beat is decoded independently at region boundaries.
 
+Application-input requires address zero, burst length one, and a contiguous
+low-byte enable of `0x1`, `0x3`, `0x7`, or `0xf`. Enabled bytes from data lanes
+zero through three are enqueued in order as one atomic operation. Insufficient
+FIFO capacity returns busy and enqueues none of the bytes. The command neither
+requests nor requires CPU halt. This byte-oriented payload can carry ordinary
+characters now and PS/2 Set-2 make/break sequences for Issue #180 later.
+
 ## Module contracts
 
 ### `uart_ctrl_rx`
@@ -89,17 +94,17 @@ host sequence. Each beat is decoded independently at region boundaries.
 - Assertions/DV: count range and known ready; the producer holds a byte until
   accepted.
 
-### `uart_terminal`
+### `uart_application_input`
 
-- Interface: physical RX/TX, synchronized mode-active input, and typed
-  `t_uart_terminal_req/status` records connecting CPU MMIO.
-- Behavior/state: reuses `uart_ctrl_rx/tx`; buffers 16 received bytes in FIFO
-  order; pops one byte only for an accepted RX-data read; accepts a TX byte only
-  while ready; and records sticky RX overflow, frame error, and rejected-TX
-  status. Control pulses clear RX or sticky errors. Inactive/reset clears the
-  endpoint and holds TX idle high.
-- Assertions/DV: FIFO count range and known status. The UART smoke covers serial
-  RX/TX, FIFO ordering/overflow, error clear, and inactive isolation.
+- Interface: typed packet payload/response and typed
+  `t_uart_application_input_req/status` records connecting CPU MMIO.
+- Behavior/state: buffers 16 bytes in FIFO order, atomically accepts one to four
+  packet bytes, pops one byte only for an accepted RX-data read, and records a
+  sticky overflow when a complete packet is rejected for capacity. Control
+  pulses clear the FIFO or sticky error.
+- Assertions/DV: FIFO count range and known status. The UART smoke covers packet
+  routing, FIFO ordering, atomic overflow rejection, error clear, and proves
+  malformed/debug packets cannot enqueue application data.
 
 ### `uart_ctrl_packet_rx`
 
@@ -125,8 +130,8 @@ host sequence. Each beat is decoded independently at region boundaries.
 
 ### `uart_ctrl`
 
-- Interface: serial pins, typed MMIO request/response, typed debug
-  request/response, and error counters.
+- Interface: serial pins, typed MMIO, debug, and application-input
+  request/response records, plus error counters.
 - Behavior/state: validates and dispatches one command at a time, holds the
   selected request stable until ready, then sends a response. Ping is local.
   Burst-read increments the address/decrements the remaining count after each
@@ -135,7 +140,7 @@ host sequence. Each beat is decoded independently at region boundaries.
 - Flops: controller state, active command, response status, and response data
   use `DFF_RST*`; reset issues no request or response.
 - Assertions: MMIO request stability while pending and mutual exclusion of
-  MMIO/debug requests.
+  MMIO/debug/application-input requests.
 
 ### `uart_ctrl_cr_mmio`
 
@@ -187,22 +192,21 @@ The instruction-fetch port reads the same `rv_imem` storage, so a connected
 system can execute newly written instructions after resume. The bridge refuses
 loads until confirmed halt, preventing fetch of a partially loaded image.
 Reset-PC ignores packet address and pulses the CPU back to fixed `RV_RESET_PC`;
-resume merely removes halt. In `SW9=0`, the DE10-Lite top connects this bridge,
-CPU, and memory end to end; switching to the application terminal resets and
-isolates the complete packet-debug endpoint.
+resume merely removes halt. The DE10-Lite top keeps this bridge, CPU, memory,
+and application-input FIFO connected through the same packet dispatcher at all
+times.
 
 ## Known deferrals
 
-Packet CLI/load-image and board wiring are implemented. Formatted C I/O remains
-Issue #179, and Issue #180 is outside this terminal layer.
+Packet CLI/load-image, board wiring, and transport-independent formatted C I/O
+are implemented. Issue #180 may add host key mapping and feed resulting PS/2
+Set-2 bytes through application-input; it requires no hardware UART mux.
 
 Issue #164 remains the separate sustained packet-traffic reliability
 investigation. Its recorded evidence shows sparse commands and short reads and
 writes working, while a no-retry 256-packet ping run lost or malformed a
-minority of requests. That does not block normal sparse interactive terminal
-traffic for #184; #184 does not change packet sampling or claim the 1193-word
-load target. Any connected-board terminal corruption would be new evidence to
-reassess that boundary.
+minority of requests. This architecture correction does not change packet
+sampling, add a workaround, or claim the 1193-word load target.
 
 ## Issue #133 CDC Structure
 
