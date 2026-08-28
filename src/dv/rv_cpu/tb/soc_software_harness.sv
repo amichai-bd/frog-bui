@@ -796,6 +796,7 @@ module soc_software_harness
             8'h2b, 8'h44, 8'h29, 8'h44, 8'h1b, 8'h4b
         };
         bit receiver_enabled;
+        bit ps2_recovered;
 
         receiver_enabled = 1'b0;
         for (int cycle = 0; cycle < timeout_cycles; cycle++) begin
@@ -816,6 +817,29 @@ module soc_software_harness
         // Caps Lock make would be consumed as a release and text would stay lower-case.
         drive_ps2_frame(8'hf0, 1'b0, 1'b0);
         drive_ps2_frame(8'hf0, 1'b1, 1'b0);
+
+        // Recovery intentionally flushes the ambiguous PS/2 byte stream. Wait
+        // for the public typed status to show that boundary before starting
+        // the next independent event; this is state synchronization, not delay.
+        ps2_recovered = 1'b0;
+        for (int cycle = 0; cycle < timeout_cycles; cycle++) begin
+            @(posedge clk);
+            #1;
+            if (u_rv_memory_subsystem.ps2_status.fifo_empty &&
+                !u_rv_memory_subsystem.ps2_status.error_seen) begin
+                ps2_recovered = 1'b1;
+                break;
+            end
+        end
+        checks++;
+        if (!ps2_recovered) begin
+            fail_oracle(
+                selector, image_sha256, "ps2-malformed-recovery",
+                "PS/2 FIFO/error state did not reach the recovered boundary",
+                errors
+            );
+            return;
+        end
         drive_ps2_frame(8'h58, 1'b0, 1'b0);
 
         // PS/2 starts an extended event. UART then queues F, but the adapter
