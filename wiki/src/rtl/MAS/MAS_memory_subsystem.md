@@ -221,6 +221,8 @@ Other unmapped offsets read zero and ignore writes.
 delivers only validated application-input payloads; `rv_mmio` converts accepted
 CPU reads/control writes into typed pop and clear pulses. Debug and malformed
 packets have no FIFO path. `SW9` has no relationship to this input layer.
+Issue #180 interprets accepted bytes as Set-2 only in software and adds no RTL
+mux, retry, pacing, terminal mode, or memory-map field.
 
 ## PS2 Relationship
 

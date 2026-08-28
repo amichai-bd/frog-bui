@@ -9,6 +9,8 @@
 CPU software without generating a halt or debug-memory request.
 `interactive-input` is a Windows PowerShell convenience loop over that same
 finite packet operation; it is not another target protocol or UART endpoint.
+`input-key` and `interactive-keyboard` add a Set-2 mapping layer while retaining
+the same codec, endpoint, acknowledgement, and no-retry policy.
 
 For the beginner workflow and its relationship to Quartus/JTAG, see the
 [FPGA Command Guide](../../src/fpga/README.md). UART `load-image` changes the
@@ -40,8 +42,8 @@ cfg/bin/frog-uart-ctrl <global flags> <command> <command flags>
 | `--port <name>` | none | Required for live commands; examples are `COM4` and `/dev/ttyUSB0`. |
 | `--baud <positive decimal>` | `115200` | Passed to the serial backend. |
 | `--timeout <positive seconds>` | `1.0` | Finite maximum wait for each complete response packet; zero, negative, infinity, and NaN are usage errors. |
-| `--json` / `-json` | text | Emits one `frog.uart_cli.v1` JSON envelope for finite commands; incompatible with the unbounded interactive stream. |
-| `--dry-run` / `-dry-run` / `-dry_run` | live | Validates inputs/files and emits exact request packets without importing or opening serial; use finite `application-input` rather than `interactive-input`. |
+| `--json` / `-json` | text | Emits one `frog.uart_cli.v1` JSON envelope for finite commands; incompatible with either unbounded interactive stream. |
+| `--dry-run` / `-dry-run` / `-dry_run` | live | Validates inputs/files and emits exact request packets without importing or opening serial; use finite `application-input` or `input-key` rather than an interactive stream. |
 | `-h` / `--help` | N/A | Prints commands and flags; exits `0`. |
 
 Global flags precede the command. Numeric command values accept decimal or
@@ -61,7 +63,9 @@ must be word aligned.
 | `reset-pc` | none | Sends opcode `0x11`; target may return `halt-required`. |
 | `resume` | none | Sends opcode `0x12`. |
 | `application-input` | `<byte> [<byte>...]` | Sends opcode `0x20` with one-to-four low-order bytes; no halt. |
+| `input-key` | `<key> --action press|release|tap` | Maps one named key to one or two complete Set-2 event packets using opcode `0x20`; no halt. |
 | `interactive-input` | none | Reads PowerShell keys and sends one acknowledged opcode `0x20` packet per byte; no halt. |
+| `interactive-keyboard` | none | Reads PowerShell keys and sends one acknowledged opcode `0x20` packet per complete Set-2 make/break event; no halt. |
 | `load-image` | image inputs below | Sends halt, opcode `0x13` writes, reset-PC, then resume; every packet is acknowledged. |
 
 Memory request byte enables are one byte lane (`0x1`, `0x2`, `0x4`, `0x8`), an
@@ -98,6 +102,36 @@ command fails and reports target acceptance as unknown without retrying.
 `--json` and `--dry-run` are usage errors for this unbounded text stream; use
 finite `application-input` when either deterministic mode is needed.
 
+## Set-2 Keyboard Input
+
+`input-key` accepts the lowercase names listed by its help, including letters,
+number-row keys, punctuation names, whitespace/control keys, Shift/Caps,
+left/right Control/Alt, arrows, Home/End, Insert/Delete, and Page Up/Down.
+`press` emits make, `release` emits break, and `tap` emits make then break.
+
+Nonextended make and break payloads are `code` and `F0 code`. Extended forms
+are `E0 code` and `E0 F0 code`. Each of those complete events is one packet with
+a contiguous low-byte enable matching its length. A tap therefore uses two
+request/acknowledgement transactions; no packet contains a partial event and no
+packet combines make with break.
+
+`interactive-keyboard` opens one live Windows console/serial session. Ordinary
+unshifted characters map to key taps. Uppercase and shifted punctuation map to
+four complete events in the exact order left-Shift make, key make, key break,
+left-Shift break. Supported Windows extended keys map to extended taps. Repeated
+keys produce repeated taps. Ctrl+C exits while waiting for a key; an interrupt
+during a request reports unknown acceptance.
+
+An unsupported key or character is rejected before its packet is sent. The
+first transport/protocol/target failure stops the stream, reports the count of
+acknowledged complete events, and performs no retry, delay, pacing, flush, or
+compensating release. `--json` and `--dry-run` are invalid for the unbounded
+interactive form; finite `input-key` supports both.
+
+Raw `application-input` and `interactive-input` behavior is unchanged. Target
+software must choose raw-byte or Set-2 interpretation for its shared UART FIFO;
+the tool does not tag bytes with a mode.
+
 ## Packet Codec
 
 Application-input uses address zero, burst length one, and contiguous low-byte
@@ -127,7 +161,8 @@ request and validates all returned packets against the request sequence.
 Sequence starts at zero for each CLI invocation and increments modulo 256 for
 each request. Every response must echo its request sequence. Multi-response
 burst-read packets share the one request sequence. An interactive session uses
-one invocation and increments the sequence once per acknowledged key packet.
+one invocation and increments the sequence once per acknowledged packet. A
+shifted keyboard character therefore consumes four sequence values.
 
 There are no automatic retries. Timeout, short response, malformed frame, CRC
 error, sequence mismatch, serial failure, or non-OK status stops the command.
@@ -262,6 +297,7 @@ python tools/uart_ctrl/uart_ctrl.py --help
 python tools/uart_ctrl/uart_ctrl.py --json --dry-run ping
 python tools/uart_ctrl/uart_ctrl.py --json --dry-run read 0x10000000
 python tools/uart_ctrl/uart_ctrl.py --json --dry-run application-input 0x1c 0xf0 0x1c 0x75
+python tools/uart_ctrl/uart_ctrl.py --json --dry-run input-key left --action tap
 python -m unittest tools.uart_ctrl.test_uart_ctrl -v
 python -m py_compile tools/uart_ctrl/protocol.py tools/uart_ctrl/uart_ctrl.py tools/uart_ctrl/test_uart_ctrl.py
 python tools/build/frog_builder.py -bootstrap -tag local

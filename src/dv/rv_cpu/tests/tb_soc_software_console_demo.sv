@@ -1,4 +1,4 @@
-// Executable SoC integration test for serialized PS/2 console-to-VGA behavior.
+// Executable SoC integration test for mixed PS/2/UART console-to-VGA behavior.
 
 `timescale 1ns / 1ps
 

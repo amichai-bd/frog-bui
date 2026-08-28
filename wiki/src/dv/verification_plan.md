@@ -195,7 +195,7 @@ and observes the passing signature plus final VGA state. Demo contracts addition
 | --- | --- |
 | `mmio-basic` | LEDR, six HEX mirrors, VGA color, and signature `0x4d4d494f`. |
 | `vga-pixel-smoke` | Banner, custom glyph data, placed codepoint, VGA color, and signature `0x56474150`; level1 also executes the image and observes timed scanout. |
-| `console-demo` | Host tests retain deterministic callback input; the target build polls PS2 MMIO, and level1 injects serialized Set-2 input before checking `FROG CONSOLE` and signature `0x434f4e53`. |
+| `console-demo` | Host tests exercise strict decode, tri-state sources, ownership/recovery, and source-free event projection; level1 combines serialized PS2 and packet-UART Set-2 input before checking `FROG CONSOLE` and signature `0x434f4e53`. |
 | `uart-application-input` | A focused target image polls UART status, consumes `0xa5` through `frog_uart_getc`, retires before/during/after the serialized packet, and writes signature `0x5541494e`. |
 | `fpga-demo` | Source/artifact wiring and initialized signature symbol `0x46504741`; no simulation selector. |
 
@@ -213,10 +213,11 @@ to model writable board mirrors independently. `mmio-basic-soc-software` checks 
 color, and the DMEM signature. The illegal trap runtime executes all six CSR encodings and the
 three expected illegal traps. `vga-pixel-soc-software` checks the written text
 and font storage, foreground/background/blank pixels, active-low sync widths,
-and CPU-domain status after CDC settling. `console-demo-soc-software` drives a
-deterministic serialized Set-2 sequence through the synchronized PS2 pins,
-including malformed-entry recovery, and checks the translated text, color,
-signature, and final PS2 public state. `uart-application-input-soc-software`
+and CPU-domain status after CDC settling. `console-demo-soc-software` drives
+serialized PS2 frames and packet-UART Set-2 bytes, including malformed-entry
+recovery, a queued source change during PS2 `E0`, and alternating complete
+events, then checks the translated text, color, signature, and final PS2 public
+state. `uart-application-input-soc-software`
 serializes the packet protocol through UART RX and proves live CPU FIFO/MMIO
 consumption without any debug-control side effect. The common harness
 centralizes controlled

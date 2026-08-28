@@ -45,6 +45,7 @@ static guarded_display_memory_t font_memory;
 #include "../../src/sw/runtime/keyboard.c"
 #include "../../src/sw/runtime/console_input.c"
 #include "../../src/sw/runtime/uart.c"
+#include "../../src/sw/runtime/keyboard_input.c"
 
 #define frog_demo_signature frog_mmio_basic_signature
 #define main frog_mmio_basic_main

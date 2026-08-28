@@ -332,7 +332,9 @@ class CLITests(unittest.TestCase):
             "reset-pc",
             "resume",
             "application-input",
+            "input-key",
             "interactive-input",
+            "interactive-keyboard",
             "load-image",
         ):
             self.assertIn(command, help_text)
@@ -389,6 +391,73 @@ class CLITests(unittest.TestCase):
             )
         self.assertEqual(raised.exception.code, 2)
 
+    def test_input_key_left_tap_is_two_complete_set2_packets(self) -> None:
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--json", "--dry-run", "input-key", "left", "--action", "tap"],
+                transport_factory=lambda *_: self.fail("dry-run opened transport"),
+            )
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 0)
+        self.assertEqual(len(result["requests"]), 2)
+        self.assertEqual(
+            [
+                (
+                    request["sequence"],
+                    request["data"],
+                    request["byte_enable"],
+                )
+                for request in result["requests"]
+            ],
+            [(0, 0x00006BE0, 0x3), (1, 0x006BF0E0, 0x7)],
+        )
+
+    def test_input_key_table_matches_decoder_event_bounds(self) -> None:
+        for key_name, make in uart_ctrl.SET2_KEY_MAKE.items():
+            with self.subTest(key=key_name):
+                self.assertIn(len(make), (1, 2))
+                self.assertEqual(
+                    uart_ctrl.set2_key_action(key_name, "press"), [make]
+                )
+                release = uart_ctrl.set2_key_action(key_name, "release")[0]
+                self.assertIn(len(release), (2, 3))
+                self.assertEqual(
+                    uart_ctrl.set2_key_action(key_name, "tap"),
+                    [make, release],
+                )
+
+    def test_input_key_rejects_unknown_name_before_transport(self) -> None:
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+            uart_ctrl.main(
+                ["--dry-run", "input-key", "print-screen", "--action", "tap"],
+                lambda *_: self.fail("unsupported key opened transport"),
+            )
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_input_key_partial_tap_failure_stops_without_retry(self) -> None:
+        captured: list[bytes] = []
+
+        class SecondPacketFailureTransport(FakeTransport):
+            def exchange(self, packet: bytes, response_count: int) -> list[bytes]:
+                self.status = (
+                    protocol.Status.OK
+                    if len(self.captured) == 0
+                    else protocol.Status.MALFORMED
+                )
+                return super().exchange(packet, response_count)
+
+        stderr = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(stderr):
+            return_code = uart_ctrl.main(
+                ["--port", "loopback", "input-key", "a", "--action", "tap"],
+                lambda *_: SecondPacketFailureTransport(captured),
+            )
+        self.assertEqual(return_code, 1)
+        self.assertEqual(len(captured), 2)
+        self.assertIn("after 1 acknowledged Set-2 event packet", stderr.getvalue())
+        self.assertIn("No retry or compensating release", stderr.getvalue())
+
     def test_interactive_input_sends_one_acknowledged_packet_per_key(self) -> None:
         captured: list[bytes] = []
         factory_calls: list[tuple[str, int, float]] = []
@@ -426,6 +495,64 @@ class CLITests(unittest.TestCase):
         )
         self.assertEqual([packet[12] for packet in captured], [0x1] * 4)
         self.assertIn("acknowledged 4 application-input byte(s); no retries", stdout.getvalue())
+
+    def test_interactive_keyboard_maps_shift_extended_and_repeats(self) -> None:
+        captured: list[bytes] = []
+        keys = iter(["A", "\xe0", "K", "a", "a", KeyboardInterrupt()])
+
+        def read_key() -> str:
+            value = next(keys)
+            if isinstance(value, BaseException):
+                raise value
+            return value
+
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--port", "loopback", "interactive-keyboard"],
+                lambda *_: FakeTransport(captured),
+                read_key,
+            )
+        self.assertEqual(return_code, 0)
+        self.assertEqual(len(captured), 10)
+        self.assertEqual([packet[3] for packet in captured], list(range(10)))
+        self.assertEqual(
+            [
+                (
+                    int.from_bytes(packet[8:12], "little"),
+                    packet[12],
+                )
+                for packet in captured[:6]
+            ],
+            [
+                (0x12, 0x1),
+                (0x1C, 0x1),
+                (0x1CF0, 0x3),
+                (0x12F0, 0x3),
+                (0x6BE0, 0x3),
+                (0x6BF0E0, 0x7),
+            ],
+        )
+        self.assertEqual(
+            [int.from_bytes(packet[8:12], "little") for packet in captured[6:]],
+            [0x1C, 0x1CF0, 0x1C, 0x1CF0],
+        )
+        self.assertIn("acknowledged 4 key(s)", stdout.getvalue())
+        self.assertIn("10 complete Set-2 event packet(s)", stdout.getvalue())
+
+    def test_interactive_keyboard_rejects_unknown_extended_key(self) -> None:
+        captured: list[bytes] = []
+        keys = iter(["\xe0", "X"])
+        stderr = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(stderr):
+            return_code = uart_ctrl.main(
+                ["--port", "loopback", "interactive-keyboard"],
+                lambda *_: FakeTransport(captured),
+                lambda: next(keys),
+            )
+        self.assertEqual(return_code, 1)
+        self.assertEqual(captured, [])
+        self.assertIn("unsupported Windows extended key", stderr.getvalue())
 
     def test_interactive_input_ignores_complete_windows_extended_key(self) -> None:
         captured: list[bytes] = []
@@ -516,6 +643,8 @@ class CLITests(unittest.TestCase):
         for arguments in (
             ["--json", "--port", "loopback", "interactive-input"],
             ["--dry-run", "interactive-input"],
+            ["--json", "--port", "loopback", "interactive-keyboard"],
+            ["--dry-run", "interactive-keyboard"],
         ):
             with self.subTest(arguments=arguments):
                 with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:

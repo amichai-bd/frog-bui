@@ -183,10 +183,13 @@ issues one stable debug-memory request, waits for completion or error, and
 retains halt until resume. Load-image is a host-driven sequence of individually
 acknowledged writes, not an autonomous RTL file loader. Application-input
 bypasses this halt path and atomically feeds the CPU-visible
-input FIFO while the CPU runs. Future host keyboard mapping may place PS/2
-Set-2 bytes into the same command without another UART endpoint. Packet details,
+input FIFO while the CPU runs. Host keyboard mapping places complete PS/2
+Set-2 events into the same command without another UART endpoint; software
+arbitrates them with physical PS/2 input and publishes source-free events. Packet details,
 backpressure, burst semantics, and current host/SoC integration boundaries are
 owned by `wiki/src/rtl/MAS/MAS_uart.md`.
+The software ownership/recovery contract is in
+`wiki/src/sw/platform-stack/uart-keyboard-input.md`.
 
 ## VGA Subsystem
 

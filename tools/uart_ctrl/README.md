@@ -43,9 +43,27 @@ sends `0x0d`, Backspace sends `0x08`, and Ctrl+C ends the host command without
 sending a byte. A failed acknowledgement stops immediately; there is no
 automatic retry. `q` remains normal application input and reaches the target.
 
+For software that consumes `frog_keyboard_event_t`, send complete PS/2 Set-2
+events instead of raw characters:
+
+```text
+cfg\bin\frog-uart-ctrl.cmd --port COM4 input-key left --action tap
+python tools/uart_ctrl/uart_ctrl.py --port COM4 interactive-keyboard
+```
+
+Each make or break event is one acknowledged atomic packet. Extended keys use
+`E0` and `E0 F0`; shifted characters order Shift make, key make, key break,
+then Shift break. A failure stops without retry, pacing, or a compensating
+release. Raw `application-input` and `interactive-input` remain unchanged for
+raw-byte consumers such as `fpga-demo`.
+
 The payload is atomically queued in the CPU-visible input FIFO. There is no
 SW9 UART mode and no raw terminal transport; ping, debug, load-image, and live
 input all use the one physical UART packet endpoint.
+
+Issue #164 still tracks intermittent physical UART acceptance. These commands
+add no link-level workaround and host/simulation tests do not substitute for a
+reliable connected-board result.
 
 The copy/paste Windows build, program, play, exit, and debug workflow for the
 FROG Math Game is in the

@@ -12,6 +12,7 @@
     "src/sw/runtime/vga_text.c",
     "src/sw/runtime/vga_font.c",
     "src/sw/runtime/keyboard.c",
+    "src/sw/runtime/keyboard_input.c",
     "src/sw/runtime/console_input.c",
     "src/sw/runtime/console_io.c",
     "src/sw/runtime/console_io_smoke.c",

@@ -13,12 +13,15 @@ Ownership: public software headers for the freestanding platform.
   helpers; `font_cp437.h` exposes the packed source asset.
 - `ps2.h` provides raw and typed PS2 FIFO/MMIO access, distinct control
   read/write masks, enable/clear controls, and per-entry error flags.
-- `uart.h` provides the polling CPU application-input API for byte/line reads,
-  readiness, and FIFO/error controls.
-- `keyboard.h` translates a deterministic US-ASCII subset of PS/2 Set-2 input.
+- `uart.h` provides blocking and nonblocking CPU application-input byte reads,
+  line reads, readiness, and FIFO/error controls.
+- `keyboard.h` strictly decodes a deterministic US-ASCII subset of PS/2 Set-2
+  input into the source-free `frog_keyboard_event_t` API.
+- `keyboard_input.h` arbitrates PS/2 and packet-UART Set-2 sources with explicit
+  EMPTY/BYTE/ERROR results, event ownership, and recovery.
 - `console_input.h` turns caller-provided nonblocking scancodes into characters
-  and owns the state-aware PS2 callback adapter. Its context is the caller's
-  console state so malformed entries can reset Set-2 translation safely.
+  and projects complete `frog_keyboard_event_t` values into characters. Its
+  older state-aware PS2 callback adapter remains available for compatibility.
 - `console_io.h` owns the caller-provided VGA cursor, generic character
   callbacks, fixed formatting/scanning subsets, checked 32-bit parsers, and
   bounded line storage.

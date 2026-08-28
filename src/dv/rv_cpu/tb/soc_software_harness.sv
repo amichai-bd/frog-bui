@@ -789,9 +789,11 @@ module soc_software_harness
         inout int unsigned checks,
         inout int unsigned errors
     );
-        static logic [7:0] text_scancodes [0:11] = '{
-            8'h2b, 8'h2d, 8'h44, 8'h34, 8'h29, 8'h21,
-            8'h44, 8'h31, 8'h1b, 8'h44, 8'h4b, 8'h24
+        static logic [7:0] ps2_text_scancodes [0:5] = '{
+            8'h2d, 8'h34, 8'h21, 8'h31, 8'h44, 8'h24
+        };
+        static logic [7:0] uart_text_scancodes [0:5] = '{
+            8'h2b, 8'h44, 8'h29, 8'h44, 8'h1b, 8'h4b
         };
         bit receiver_enabled;
 
@@ -815,9 +817,27 @@ module soc_software_harness
         drive_ps2_frame(8'hf0, 1'b0, 1'b0);
         drive_ps2_frame(8'hf0, 1'b1, 1'b0);
         drive_ps2_frame(8'h58, 1'b0, 1'b0);
-        for (int index = 0; index < 12; index++)
-            drive_ps2_frame(text_scancodes[index], 1'b0, 1'b0);
-        checks += 15;
+
+        // PS/2 starts an extended event. UART then queues F, but the adapter
+        // must retain PS/2 ownership until 0x6b completes the E0 event. The
+        // arrow is ignored by the console projection and queued F follows.
+        drive_ps2_frame(8'he0, 1'b0, 1'b0);
+        drive_uart_application_input_byte(
+            selector, image_sha256, uart_text_scancodes[0], checks, errors
+        );
+        drive_ps2_frame(8'h6b, 1'b0, 1'b0);
+
+        // Complete single-byte events then alternate sources. The application
+        // observes only source-free keyboard events and renders FROG CONSOLE.
+        for (int index = 0; index < 6; index++) begin
+            if (index != 0)
+                drive_uart_application_input_byte(
+                    selector, image_sha256, uart_text_scancodes[index],
+                    checks, errors
+                );
+            drive_ps2_frame(ps2_text_scancodes[index], 1'b0, 1'b0);
+        end
+        checks += 11;
     endtask
 
     task automatic wait_for_vga_level(

@@ -11,7 +11,7 @@ all four CPU/display memory images from one manifest for each image selector.
 | `c-smoke` | Simulation-first platform self-check | Exercises reusable MMIO, UART, VGA, keyboard, callback-input, caller-owned cursor, formatting, parsing, bounded-line, and scan APIs. `frog_smoke_signature` is `0x46524f47` on zero errors or `0xbad00000 | error_count`. |
 | `mmio-basic` | Simulation-first demo | Writes LEDR `0x155`, HEX0-HEX5 patterns for digits 0-5, and VGA color `0xf4`, then checks the writable mirrors. `frog_demo_signature` is `0x4d4d494f` (`MMIO`) on success. |
 | `vga-pixel-smoke` | Simulation-first demo | Clears the 80x30 text grid, writes `FROG VGA PIXEL SMOKE`, installs a 16-row custom glyph at codepoint `0x01`, places it on row 2, and selects color `0xf1`. `frog_demo_signature` is `0x56474150` (`VGAP`) on success. |
-| `console-demo` | Simulation-first demo | Host validation feeds deterministic Set-2 bytes through the callback API. The RISC-V build enables and polls PS2 MMIO through the same state-aware console translator, rejects a malformed entry, renders `FROG CONSOLE` with color `0xe0`, clears errors, and disables receive. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
+| `console-demo` | Simulation-first demo | Host validation feeds deterministic Set-2 bytes through source callbacks. The RISC-V build arbitrates PS2 and packet-UART Set-2 input into source-free events, recovers malformed input, renders `FROG CONSOLE` with color `0xe0`, clears errors, and disables PS2 receive. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
 | `fpga-demo` | Board-visible UART/VGA demo image | Shows a FROG Math Game welcome screen and `PACKET UART READY`. Packetized application input offers a yes/no start menu, reads complete multi-digit answer lines, accepts `q` to return to the menu, and cycles through six fixed questions of increasing difficulty. Wrong answers retry the same question; correct answers advance and run an LEDR0-to-LEDR9 chase. It writes `0x46504741` (`FPGA`) to `frog_demo_signature`, records input count/last byte, mirrors input/results on VGA, and maintains the waiting heartbeat. |
 | `frog-welcome` | Default standalone board demo image | Boots directly into the FROG-branded VGA status screen, uses `SW[2:0]` for eight display modes, advances a six-entry word table once per `KEY1` press, and updates VGA, LEDR, and all six active-low HEX/decimal-point outputs from one state snapshot. `frog_demo_signature` is `0x57454c43` (`WELC`) after initialization. |
 | `rv32i-smoke` | Directed assembly smoke | Covers arithmetic, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
@@ -78,9 +78,9 @@ VGA text, and VGA font together, and assembles a fresh SOF. It does not alter a
 program's behavior or claim physical-board execution.
 
 UART packet debug/load and live input remain available through the same endpoint;
-`fpga-demo` uses the CPU input FIFO and public `frog/uart.h` API. `console-demo` keeps its
-callback source for host unit coverage and selects the nonblocking PS2 adapter
-for the target build. The executable SoC harness now covers `mmio-basic`,
+`fpga-demo` keeps the raw-byte `frog/uart.h` API. `console-demo` uses
+`frog/keyboard_input.h` so its application loop consumes identical
+`frog_keyboard_event_t` values from physical PS/2 or Set-2 packets. The executable SoC harness now covers `mmio-basic`,
 `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo`. `fpga-demo`
 retains its independent question/answer behavior, while `frog-welcome` is the
 default base-SOF selector and runs locally after reset.
@@ -113,7 +113,8 @@ serialized packet through the real dispatcher/FIFO, observes the CPU's retired
 UART MMIO read, proves retirement before/during/after input, and excludes
 debug-memory, halt, and reset-PC requests. The `c-smoke` test checks the committed stream and final
 public VGA state after its target-side console-I/O self-check. The VGA test
-adds timed digital scanout oracles; the console test injects serialized PS2
-frames and checks translation/recovery and rendered state. `-dry_run` validates
+adds timed digital scanout oracles; the console test combines serialized PS2
+frames and packet-UART Set-2 bytes, checks source retention across `E0`, and
+checks translation/recovery and rendered state. `-dry_run` validates
 only the plan. None of these simulator results is physical display, keyboard,
 FPGA, or board evidence.

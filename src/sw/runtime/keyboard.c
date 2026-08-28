@@ -103,7 +103,7 @@ void frog_keyboard_init(frog_keyboard_state_t *state)
     state->caps_lock = false;
 }
 
-bool frog_keyboard_feed_set2(
+frog_keyboard_decode_result_t frog_keyboard_decode_set2(
     frog_keyboard_state_t *state,
     uint8_t scancode_byte,
     frog_keyboard_event_t *event
@@ -114,15 +114,23 @@ bool frog_keyboard_feed_set2(
     uint8_t shifted_ascii = 0u;
 
     if (state == NULL || event == NULL) {
-        return false;
+        return FROG_KEYBOARD_DECODE_ERROR;
     }
     if (scancode_byte == FROG_PS2_SET2_EXTENDED_PREFIX) {
+        if (state->extended_pending || state->break_pending) {
+            frog_keyboard_init(state);
+            return FROG_KEYBOARD_DECODE_ERROR;
+        }
         state->extended_pending = true;
-        return false;
+        return FROG_KEYBOARD_DECODE_PENDING;
     }
     if (scancode_byte == FROG_PS2_SET2_BREAK_PREFIX) {
+        if (state->break_pending) {
+            frog_keyboard_init(state);
+            return FROG_KEYBOARD_DECODE_ERROR;
+        }
         state->break_pending = true;
-        return false;
+        return FROG_KEYBOARD_DECODE_PENDING;
     }
 
     event->key = FROG_KEY_UNKNOWN;
@@ -135,41 +143,41 @@ bool frog_keyboard_feed_set2(
 
     if (event->extended) {
         event->key = frog_keyboard_lookup_extended(scancode_byte);
-        return true;
+        return FROG_KEYBOARD_DECODE_EVENT;
     }
 
     if (scancode_byte == FROG_PS2_SET2_LEFT_SHIFT) {
         state->left_shift = event->pressed;
         event->key = FROG_KEY_LEFT_SHIFT;
-        return true;
+        return FROG_KEYBOARD_DECODE_EVENT;
     }
     if (scancode_byte == FROG_PS2_SET2_RIGHT_SHIFT) {
         state->right_shift = event->pressed;
         event->key = FROG_KEY_RIGHT_SHIFT;
-        return true;
+        return FROG_KEYBOARD_DECODE_EVENT;
     }
     if (scancode_byte == FROG_PS2_SET2_CAPS_LOCK) {
         if (event->pressed) {
             state->caps_lock = !state->caps_lock;
         }
         event->key = FROG_KEY_CAPS_LOCK;
-        return true;
+        return FROG_KEYBOARD_DECODE_EVENT;
     }
     if (scancode_byte == 0x14u) {
         event->key = FROG_KEY_LEFT_CONTROL;
-        return true;
+        return FROG_KEYBOARD_DECODE_EVENT;
     }
     if (scancode_byte == 0x11u) {
         event->key = FROG_KEY_LEFT_ALT;
-        return true;
+        return FROG_KEYBOARD_DECODE_EVENT;
     }
     if (!frog_keyboard_lookup_ascii(scancode_byte, &plain, &shifted_ascii)) {
-        return true;
+        return FROG_KEYBOARD_DECODE_EVENT;
     }
 
     event->key = (frog_key_code_t)plain;
     if (!event->pressed) {
-        return true;
+        return FROG_KEYBOARD_DECODE_EVENT;
     }
 
     shifted = state->left_shift || state->right_shift;
@@ -178,5 +186,15 @@ bool frog_keyboard_feed_set2(
     } else {
         event->ascii = shifted ? shifted_ascii : plain;
     }
-    return true;
+    return FROG_KEYBOARD_DECODE_EVENT;
+}
+
+bool frog_keyboard_feed_set2(
+    frog_keyboard_state_t *state,
+    uint8_t scancode_byte,
+    frog_keyboard_event_t *event
+)
+{
+    return frog_keyboard_decode_set2(state, scancode_byte, event) ==
+           FROG_KEYBOARD_DECODE_EVENT;
 }

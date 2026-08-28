@@ -48,7 +48,20 @@ typedef struct {
     bool extended;
 } frog_keyboard_event_t;
 
+typedef enum {
+    FROG_KEYBOARD_DECODE_PENDING = 0,
+    FROG_KEYBOARD_DECODE_EVENT,
+    FROG_KEYBOARD_DECODE_ERROR
+} frog_keyboard_decode_result_t;
+
 void frog_keyboard_init(frog_keyboard_state_t *state);
+
+// Strict Set-2 grammar: byte, F0 byte, E0 byte, or E0 F0 byte.
+frog_keyboard_decode_result_t frog_keyboard_decode_set2(
+    frog_keyboard_state_t *state,
+    uint8_t scancode_byte,
+    frog_keyboard_event_t *event
+);
 
 // Prefix bytes return false after updating state; complete codes return events.
 bool frog_keyboard_feed_set2(

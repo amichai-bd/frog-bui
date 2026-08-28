@@ -45,6 +45,60 @@ DEFAULT_BAUD = 115200
 DEFAULT_TIMEOUT_SECONDS = 1.0
 DEFAULT_MEMORY_MAP = REPO_ROOT / "cfg" / "memory_map.yaml"
 
+SET2_KEY_MAKE: dict[str, tuple[int, ...]] = {
+    "a": (0x1C,), "b": (0x32,), "c": (0x21,), "d": (0x23,),
+    "e": (0x24,), "f": (0x2B,), "g": (0x34,), "h": (0x33,),
+    "i": (0x43,), "j": (0x3B,), "k": (0x42,), "l": (0x4B,),
+    "m": (0x3A,), "n": (0x31,), "o": (0x44,), "p": (0x4D,),
+    "q": (0x15,), "r": (0x2D,), "s": (0x1B,), "t": (0x2C,),
+    "u": (0x3C,), "v": (0x2A,), "w": (0x1D,), "x": (0x22,),
+    "y": (0x35,), "z": (0x1A,),
+    "1": (0x16,), "2": (0x1E,), "3": (0x26,), "4": (0x25,),
+    "5": (0x2E,), "6": (0x36,), "7": (0x3D,), "8": (0x3E,),
+    "9": (0x46,), "0": (0x45,),
+    "grave": (0x0E,), "minus": (0x4E,), "equals": (0x55,),
+    "left-bracket": (0x54,), "right-bracket": (0x5B,),
+    "backslash": (0x5D,), "semicolon": (0x4C,),
+    "apostrophe": (0x52,), "comma": (0x41,), "period": (0x49,),
+    "slash": (0x4A,), "space": (0x29,), "enter": (0x5A,),
+    "backspace": (0x66,), "tab": (0x0D,), "escape": (0x76,),
+    "left-shift": (0x12,), "right-shift": (0x59,),
+    "caps-lock": (0x58,), "left-control": (0x14,),
+    "left-alt": (0x11,), "right-control": (0xE0, 0x14),
+    "right-alt": (0xE0, 0x11), "up": (0xE0, 0x75),
+    "down": (0xE0, 0x72), "left": (0xE0, 0x6B),
+    "right": (0xE0, 0x74), "home": (0xE0, 0x6C),
+    "end": (0xE0, 0x69), "insert": (0xE0, 0x70),
+    "delete": (0xE0, 0x71), "page-up": (0xE0, 0x7D),
+    "page-down": (0xE0, 0x7A),
+}
+
+UNSHIFTED_CHARACTER_KEYS = {
+    **{letter: letter for letter in "abcdefghijklmnopqrstuvwxyz"},
+    **{digit: digit for digit in "1234567890"},
+    chr(0x60): "grave", "-": "minus", "=": "equals",
+    "[": "left-bracket", "]": "right-bracket", "\\": "backslash",
+    ";": "semicolon", "'": "apostrophe", ",": "comma",
+    ".": "period", "/": "slash", " ": "space", "\r": "enter",
+    "\n": "enter", "\b": "backspace", "\x7f": "backspace",
+    "\t": "tab", "\x1b": "escape",
+}
+
+SHIFTED_CHARACTER_KEYS = {
+    **{letter.upper(): letter for letter in "abcdefghijklmnopqrstuvwxyz"},
+    "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6",
+    "&": "7", "*": "8", "(": "9", ")": "0", "~": "grave",
+    "_": "minus", "+": "equals", "{": "left-bracket",
+    "}": "right-bracket", "|": "backslash", ":": "semicolon",
+    '"': "apostrophe", "<": "comma", ">": "period", "?": "slash",
+}
+
+WINDOWS_EXTENDED_KEYS = {
+    "H": "up", "P": "down", "K": "left", "M": "right",
+    "G": "home", "O": "end", "R": "insert", "S": "delete",
+    "I": "page-up", "Q": "page-down",
+}
+
 
 class UARTCLIError(Exception):
     kind = "operational-error"
@@ -74,6 +128,63 @@ class InteractiveInputError(UARTCLIError):
     remediation = (
         "Run interactive-input from an interactive Windows PowerShell console "
         "and type characters representable as one byte; press Ctrl+C to exit."
+    )
+
+
+class KeyboardInputError(UARTCLIError):
+    kind = "keyboard-input-error"
+    remediation = (
+        "Correct the key/action or UART failure, then retry explicitly. "
+        "A failed release is not retried or synthesized automatically."
+    )
+
+
+class InteractiveKeyboardError(KeyboardInputError):
+    remediation = (
+        "Run interactive-keyboard from an interactive Windows PowerShell "
+        "console; unsupported keys are rejected and Ctrl+C exits."
+    )
+
+
+def set2_event_bytes(key_name: str, pressed: bool) -> tuple[int, ...]:
+    make = SET2_KEY_MAKE.get(key_name)
+    if make is None:
+        raise ValueError(
+            f"unsupported key {key_name!r}; use a lowercase name listed by input-key --help"
+        )
+    if pressed:
+        return make
+    if make[0] == 0xE0:
+        return (0xE0, 0xF0, make[1])
+    return (0xF0, make[0])
+
+
+def set2_key_action(key_name: str, action: str) -> list[tuple[int, ...]]:
+    make = set2_event_bytes(key_name, True)
+    release = set2_event_bytes(key_name, False)
+    if action == "press":
+        return [make]
+    if action == "release":
+        return [release]
+    if action == "tap":
+        return [make, release]
+    raise ValueError(f"unsupported key action {action!r}")
+
+
+def set2_character_events(character: str) -> list[tuple[int, ...]]:
+    if character in UNSHIFTED_CHARACTER_KEYS:
+        return set2_key_action(UNSHIFTED_CHARACTER_KEYS[character], "tap")
+    if character in SHIFTED_CHARACTER_KEYS:
+        key_name = SHIFTED_CHARACTER_KEYS[character]
+        return [
+            set2_event_bytes("left-shift", True),
+            set2_event_bytes(key_name, True),
+            set2_event_bytes(key_name, False),
+            set2_event_bytes("left-shift", False),
+        ]
+    value = ord(character) if len(character) == 1 else -1
+    raise InteractiveKeyboardError(
+        f"character U+{value:04X} has no supported PS/2 Set-2 mapping"
     )
 
 
@@ -220,6 +331,27 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
         ),
     )
     input_parser.add_argument("bytes", nargs="+", type=parse_input_byte)
+    key_parser = subparsers.add_parser(
+        "input-key",
+        help="send one PS/2 Set-2 key press, release, or tap",
+        description=(
+            "Translate one supported key into PS/2 Set-2. Each complete make "
+            "or break event is one atomically queued application-input packet."
+        ),
+    )
+    key_parser.add_argument(
+        "key",
+        help=(
+            "lowercase key name, for example a, left, enter, space, "
+            "left-shift, or page-down"
+        ),
+    )
+    key_parser.add_argument(
+        "--action",
+        choices=("press", "release", "tap"),
+        required=True,
+        help="press sends make, release sends break, tap sends make then break",
+    )
     subparsers.add_parser(
         "interactive-input",
         help="send acknowledged application-input bytes from the Windows console",
@@ -227,6 +359,15 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
             "Read PowerShell keys and send one existing packetized "
             "application-input command per byte. Enter sends 0x0d, Backspace "
             "sends 0x08, and Ctrl+C exits. The CPU is not halted."
+        ),
+    )
+    subparsers.add_parser(
+        "interactive-keyboard",
+        help="send acknowledged PS/2 Set-2 taps from the Windows console",
+        description=(
+            "Translate PowerShell keys to complete PS/2 Set-2 make/break "
+            "events. Uppercase and shifted punctuation use ordered left-Shift "
+            "events. Ctrl+C exits; the CPU is not halted."
         ),
     )
 
@@ -552,6 +693,21 @@ def _add_packet_sequence(
         )
 
 
+def _add_application_input_events(
+    planner: Planner,
+    events: Iterable[tuple[int, ...]],
+) -> None:
+    for event in events:
+        if not 1 <= len(event) <= 4:
+            raise ValueError("application-input events must contain one to four bytes")
+        data = sum(value << (index * 8) for index, value in enumerate(event))
+        planner.add(
+            Opcode.APPLICATION_INPUT,
+            data=data,
+            byte_enable=(1 << len(event)) - 1,
+        )
+
+
 def build_plan(args: argparse.Namespace) -> tuple[list[PlannedExchange], list[str]]:
     planner = Planner()
     diagnostics: list[str] = []
@@ -599,15 +755,20 @@ def build_plan(args: argparse.Namespace) -> tuple[list[PlannedExchange], list[st
     elif command == "application-input":
         if len(args.bytes) > 4:
             raise ValueError("application-input accepts one to four bytes")
-        data = sum(value << (index * 8) for index, value in enumerate(args.bytes))
-        planner.add(
-            Opcode.APPLICATION_INPUT,
-            data=data,
-            byte_enable=(1 << len(args.bytes)) - 1,
+        _add_application_input_events(planner, [tuple(args.bytes)])
+    elif command == "input-key":
+        events = set2_key_action(args.key, args.action)
+        _add_application_input_events(planner, events)
+        diagnostics.append(
+            f"input-key {args.key} {args.action} planned {len(events)} complete Set-2 event(s)"
         )
     elif command == "interactive-input":
         diagnostics.append(
             "interactive input sends one acknowledged application-input packet per key"
+        )
+    elif command == "interactive-keyboard":
+        diagnostics.append(
+            "interactive keyboard sends one acknowledged packet per complete Set-2 event"
         )
     elif command == "load-image":
         words, sources = load_image_words(args)
@@ -763,13 +924,35 @@ def execute_plan(
     return responses
 
 
+def execute_input_key_plan(
+    exchanges: list[PlannedExchange],
+    args: argparse.Namespace,
+    transport_factory: TransportFactory,
+) -> list[dict]:
+    responses: list[dict] = []
+    acknowledged = 0
+    transport_context = transport_factory(args.port, args.baud, args.timeout)
+    with transport_context as transport:
+        for exchange in exchanges:
+            try:
+                responses.extend(_execute_exchange(exchange, transport))
+            except (UARTCLIError, ProtocolError) as exc:
+                raise KeyboardInputError(
+                    f"input-key stopped after {acknowledged} acknowledged "
+                    f"Set-2 event packet(s): {exc}. No retry or compensating "
+                    "release was attempted"
+                ) from exc
+            acknowledged += 1
+    return responses
+
+
 InteractiveKeyReader = Callable[[], str]
 
 
 def _windows_console_key_reader() -> InteractiveKeyReader:
     if sys.platform != "win32" or not sys.stdin.isatty():
         raise InteractiveInputError(
-            "interactive-input requires an interactive Windows PowerShell console"
+            "interactive input requires an interactive Windows PowerShell console"
         )
     try:
         import msvcrt
@@ -798,6 +981,27 @@ def _read_interactive_byte(key_reader: InteractiveKeyReader) -> int:
                 f"character U+{value:04X} cannot be represented as one application-input byte"
             )
         return value
+
+
+def _read_interactive_keyboard_events(
+    key_reader: InteractiveKeyReader,
+) -> tuple[str, list[tuple[int, ...]]]:
+    key = key_reader()
+    if key in ("\x00", "\xe0"):
+        scan_half = key_reader()
+        key_name = WINDOWS_EXTENDED_KEYS.get(scan_half)
+        if key_name is None:
+            raise InteractiveKeyboardError(
+                f"unsupported Windows extended key scan half {scan_half!r}"
+            )
+        return key_name, set2_key_action(key_name, "tap")
+    if key == "\x03":
+        raise KeyboardInterrupt
+    if len(key) != 1:
+        raise InteractiveKeyboardError(
+            "console input did not return exactly one character"
+        )
+    return key, set2_character_events(key)
 
 
 def _echo_interactive_byte(value: int, visible_columns: int) -> int:
@@ -860,6 +1064,52 @@ def execute_interactive_input(
     return acknowledged_count
 
 
+def execute_interactive_keyboard(
+    args: argparse.Namespace,
+    transport_factory: TransportFactory,
+    key_reader: Optional[InteractiveKeyReader] = None,
+) -> tuple[int, int]:
+    reader = _windows_console_key_reader() if key_reader is None else key_reader
+    sequence = 0
+    acknowledged_keys = 0
+    acknowledged_events = 0
+    print("Interactive Set-2 keyboard active; press Ctrl+C to exit.")
+    transport_context = transport_factory(args.port, args.baud, args.timeout)
+    with transport_context as transport:
+        while True:
+            try:
+                _, events = _read_interactive_keyboard_events(reader)
+            except KeyboardInterrupt:
+                print()
+                break
+            for event in events:
+                data = sum(value << (index * 8) for index, value in enumerate(event))
+                request = Request(
+                    opcode=Opcode.APPLICATION_INPUT,
+                    sequence=sequence,
+                    data=data,
+                    byte_enable=(1 << len(event)) - 1,
+                    burst_length=1,
+                )
+                try:
+                    _execute_exchange(PlannedExchange(request), transport)
+                except KeyboardInterrupt as exc:
+                    raise InteractiveKeyboardError(
+                        "Ctrl+C interrupted an in-flight Set-2 event packet; "
+                        "target acceptance is unknown and no retry was attempted"
+                    ) from exc
+                except (UARTCLIError, ProtocolError) as exc:
+                    raise KeyboardInputError(
+                        "interactive-keyboard stopped after "
+                        f"{acknowledged_events} acknowledged event packet(s); "
+                        f"{exc}. No retry or compensating release was attempted"
+                    ) from exc
+                acknowledged_events += 1
+                sequence = (sequence + 1) & 0xFF
+            acknowledged_keys += 1
+    return acknowledged_keys, acknowledged_events
+
+
 def _emit_success(result: dict, json_output: bool) -> None:
     if json_output:
         print(json.dumps(result, indent=2, sort_keys=True))
@@ -913,13 +1163,13 @@ def main(
     args = parser.parse_args(arguments)
     if not args.dry_run and not args.port:
         parser.error("--port is required for live commands; use --dry-run for hardware-free validation")
-    if args.command == "interactive-input" and args.dry_run:
+    if args.command in {"interactive-input", "interactive-keyboard"} and args.dry_run:
         parser.error(
-            "interactive-input is a live stream; use finite application-input for --dry-run"
+            f"{args.command} is a live stream; use a finite command for --dry-run"
         )
-    if args.command == "interactive-input" and args.json:
+    if args.command in {"interactive-input", "interactive-keyboard"} and args.json:
         parser.error(
-            "interactive-input is text-only; use finite application-input for --json"
+            f"{args.command} is text-only; use a finite command for --json"
         )
     try:
         exchanges, diagnostics = build_plan(args)
@@ -931,6 +1181,19 @@ def main(
                 f"acknowledged {acknowledged_count} application-input byte(s); no retries"
             )
             responses = []
+        elif args.command == "interactive-keyboard":
+            acknowledged_keys, acknowledged_events = execute_interactive_keyboard(
+                args, transport_factory, interactive_key_reader
+            )
+            diagnostics.append(
+                f"acknowledged {acknowledged_keys} key(s) as "
+                f"{acknowledged_events} complete Set-2 event packet(s); no retries"
+            )
+            responses = []
+        elif args.command == "input-key" and not args.dry_run:
+            responses = execute_input_key_plan(
+                exchanges, args, transport_factory
+            )
         else:
             responses = [] if args.dry_run else execute_plan(exchanges, args, transport_factory)
     except ValueError as exc:
