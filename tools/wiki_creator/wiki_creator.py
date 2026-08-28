@@ -57,7 +57,37 @@ LINK_PATTERN = re.compile(r"(?P<image>!)?\[(?P<label>[^]]*)\]\((?P<target>[^)]+)
 HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.+?)\s*$", re.MULTILINE)
 EXECUTION_ATLAS_TEMPLATE = TOOL_ROOT / "templates" / "frog-execution-atlas.html"
 EXECUTION_ATLAS_PAGE_OUTPUT = "execution-atlas.html"
-PRESENTATIONS_DIRECTIVE = "[[frog-presentations-poc]]"
+PRESENTATIONS_DIRECTIVE = "[[frog-presentations-gallery]]"
+PRESENTATION_SERIES = (
+    (
+        "Chip Design",
+        "RTL + Verification",
+        "CPU pipeline, memory-mapped hardware, peripherals, clocks, debug, and retirement-based verification.",
+        "frog-chip-design.html",
+        "chip",
+    ),
+    (
+        "DevOps & Engineering Infrastructure",
+        "Build + CI + Automation",
+        "The evidence-driven path from Issue and worktree through builds, CI, artifacts, FPGA deployment, and Wiki publication.",
+        "frog-devops-engineering-infrastructure.html",
+        "devops",
+    ),
+    (
+        "CPU Software Stack",
+        "Runtime + Libraries",
+        "Reset, linker placement, crt0, traps, MMIO, formatted I/O, text support, and coordinated software images.",
+        "frog-cpu-software-stack.html",
+        "software",
+    ),
+    (
+        "VGA Architecture",
+        "Display Pipeline",
+        "Text and font memories, glyph lookup, raster timing, dual-clock scanout, and timed-pixel verification.",
+        "frog-vga-architecture.html",
+        "vga",
+    ),
+)
 
 
 @dataclass
@@ -401,27 +431,29 @@ def render_markdown(page: Page, page_by_source: dict[Path, Page], assets: dict[P
     body = re.sub(r"<li>\[ \]\s*", '<li class="task-list-item"><input type="checkbox" disabled> ', body)
     body = re.sub(r"<li>\[[xX]\]\s*", '<li class="task-list-item"><input type="checkbox" checked disabled> ', body)
     if page.source == (REPO_ROOT / "wiki" / "presentations" / "README.md").resolve():
-        presentation_source = (REPO_ROOT / "wiki" / "presentations" / "frog-platform-poc.html").resolve()
-        presentation_output = page_by_source[presentation_source].output_name
+        cards = []
+        for title, discipline, description, filename, accent in PRESENTATION_SERIES:
+            presentation_source = (REPO_ROOT / "wiki" / "presentations" / filename).resolve()
+            presentation_output = page_by_source[presentation_source].output_name
+            cards.append(
+                f'<article class="presentation-card presentation-card--{accent}">'
+                f'<p class="presentation-label">{html.escape(discipline)}</p>'
+                f'<h2>{html.escape(title)}</h2>'
+                f'<p>{html.escape(description)}</p>'
+                '<div class="presentation-card-meta"><span>15 slides</span><span>Interactive HTML</span></div>'
+                f'<a class="presentation-link" href="{presentation_output}">Open presentation'
+                f'<span class="sr-only">: {html.escape(title)}</span></a>'
+                '</article>'
+            )
+        legacy_source = (REPO_ROOT / "wiki" / "presentations" / "frog-platform-poc.html").resolve()
+        legacy_output = page_by_source[legacy_source].output_name
         body = body.replace(
             f"<p>{PRESENTATIONS_DIRECTIVE}</p>",
-            '<section class="presentation-gallery" aria-label="F.R.O.G presentations">'
-            '<article class="presentation-feature">'
-            '<div class="presentation-copy">'
-            '<p class="presentation-label">Proof of concept</p>'
-            '<h2>F.R.O.G — From Source To FPGA</h2>'
-            '<p>A short, code-maintained introduction to the software, build, and RTL stack.</p>'
-            f'<a class="presentation-link" href="{presentation_output}">Open the full presentation</a>'
-            '</div>'
-            f'<iframe class="presentation-frame" src="{presentation_output}" '
-            'title="F.R.O.G from source to FPGA presentation"></iframe>'
-            '</article>'
-            '<article class="presentation-placeholder" aria-label="Future presentation placeholder">'
-            '<p class="presentation-label">Coming next</p>'
-            '<h2>FPGA Bring-up Deep Dive</h2>'
-            '<p>This reserved slot demonstrates how another maintained HTML deck will appear.</p>'
-            '</article>'
-            '</section>',
+            '<section class="presentation-gallery" aria-label="F.R.O.G technical presentation series">'
+            + "".join(cards)
+            + '</section>'
+            '<p class="presentation-legacy">Looking for the original proof of concept? '
+            f'<a href="{legacy_output}">Open F.R.O.G — From Source to FPGA</a>.</p>',
         )
     return body
 

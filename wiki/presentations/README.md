@@ -1,8 +1,12 @@
 # Presentations
 
-F.R.O.G presentations are maintained beside the documentation as diffable HTML,
-CSS, and JavaScript. Review a deck directly in the Wiki, or open it as a
-standalone page when presenting.
+Four technical lectures expose the engineering scope of F.R.O.G from distinct
+discipline perspectives. Each deck is a concise, diagram-led walkthrough of
+what the system can do and how its major parts interact.
 
-[[frog-presentations-poc]]
+[[frog-presentations-gallery]]
+
+The presentation sources are maintained beside the documentation as diffable
+HTML, CSS, and JavaScript. Open any deck in a browser and use the on-screen
+controls, arrow keys, Page Up/Page Down, Home/End, or `F` for full screen.
 

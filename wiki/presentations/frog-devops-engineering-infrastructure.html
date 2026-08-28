@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en" data-discipline="devops">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>F.R.O.G — DevOps &amp; Engineering Infrastructure</title>
+  <link rel="stylesheet" href="assets/frog-presentation-series.css">
+  <script src="assets/frog-presentation-series.js" defer></script>
+</head>
+<body>
+  <main class="deck-shell" aria-label="F.R.O.G DevOps and Engineering Infrastructure presentation" aria-describedby="keyboard-help">
+    <div class="slides" aria-live="polite">
+      <section class="slide is-active" data-slide aria-labelledby="slide-1-title" tabindex="-1">
+        <header class="slide-head">
+          <p class="eyebrow">F.R.O.G lecture series · DevOps</p>
+        </header>
+        <div class="slide-canvas hero-layout">
+          <div>
+            <h1 id="slide-1-title" style="max-width: 16ch; font-size: clamp(3rem, 5.4vw, 5rem);">Engineering Infrastructure:<br><span class="accent">From Change to Evidence</span></h1>
+            <p class="lead">One traceable path connects source, automation, FPGA delivery, and the Wiki.</p>
+            <p><a class="hub-link" href="README.md" aria-label="Back to the F.R.O.G Presentations hub">← Presentations</a></p>
+          </div>
+          <div class="hero-mark" aria-label="Change transformed into evidence">
+            <div class="hero-ring"><div class="hero-core">CHANGE<br>→<br>EVIDENCE</div></div>
+          </div>
+        </div>
+        <footer class="slide-foot"><span>DevOps &amp; Engineering Infrastructure</span><span>01 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] AGENTS.md; wiki/devops/BKM-gh.md; wiki/devops/python-builder.md; branch codex/issue-195-mentor-presentations.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-2-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">The capability</p>
+          <h2 id="slide-2-title">What the Infrastructure Enables</h2>
+          <p class="claim">The workflow turns engineering intent into repeatable, reviewable system results.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="capability-strip" aria-label="Five engineering infrastructure capabilities">
+            <article class="capability"><b>Organize</b><span>Bounded issues, focused branches, owned specifications.</span></article>
+            <article class="capability"><b>Build</b><span>Software images, simulation inputs, Quartus projects.</span></article>
+            <article class="capability"><b>Validate</b><span>Portable checks first; licensed and board evidence where needed.</span></article>
+            <article class="capability"><b>Deliver</b><span>Hash-traced FPGA artifacts and explicit deployment paths.</span></article>
+            <article class="capability"><b>Publish</b><span>A generated technical Wiki refreshed from versioned source.</span></article>
+          </div>
+        </div>
+        <footer class="slide-foot"><span>Capability before tooling</span><span>02 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/project/root-layout.md; wiki/devops/python-builder.md; wiki/devops/gh-ci-and-runner.md; wiki/tools/wiki-creator/PRD.md.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-3-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Tracked inputs · disposable outputs</p>
+          <h2 id="slide-3-title">Repository as a Contract</h2>
+          <p class="claim">The tree separates what defines F.R.O.G from what a particular run happens to produce.</p>
+        </header>
+        <div class="slide-canvas split">
+          <article class="panel">
+            <h3>Versioned source</h3>
+            <div class="stack" aria-label="Version-controlled repository layers">
+              <div class="stack-layer"><strong>cfg/</strong><span>Canonical configuration and CI manifests</span></div>
+              <div class="stack-layer"><strong>src/</strong><span>RTL, DV, software, and board integration</span></div>
+              <div class="stack-layer"><strong>tools/</strong><span>Builder, checks, UART, Wiki, statistics</span></div>
+              <div class="stack-layer"><strong>wiki/</strong><span>Architecture, policy, and presentation source</span></div>
+            </div>
+          </article>
+          <article class="panel">
+            <h3>Generated evidence</h3>
+            <p class="big-number mono">workdir/</p>
+            <p>Logs, reports, software images, Quartus databases, MIFs, SOFs, and generated Wiki pages remain reproducible output—not design truth.</p>
+          </article>
+        </div>
+        <footer class="slide-foot"><span>Source stays reviewable; output stays replaceable</span><span>03 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] AGENTS.md; .gitignore; wiki/project/root-layout.md; wiki/src/fpga/quartus/artifacts.md.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-4-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Traceable change lifecycle</p>
+          <h2 id="slide-4-title">Issue → Worktree → Pull Request</h2>
+          <p class="claim">Each change keeps its intent, implementation, validation, and handoff connected.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="loop" aria-label="F.R.O.G issue lifecycle">
+            <article class="node"><strong>Align</strong><span>Scope, dependencies, BKMs, runner need</span></article>
+            <article class="node"><strong>Issue</strong><span>Acceptance criteria and owned specs</span></article>
+            <article class="node accent-node"><strong>Worktree + branch</strong><span>One isolated change surface</span></article>
+            <article class="node"><strong>Code + spec</strong><span>Behavior and contract evolve together</span></article>
+            <article class="node"><strong>PR + review</strong><span>Checks, evidence, independent approval</span></article>
+            <article class="node gold-node"><strong>Merge + closure</strong><span>Outcome, difficulty, resolution, handoff</span></article>
+          </div>
+        </div>
+        <footer class="slide-foot"><span>One focused issue · one focused PR</span><span>04 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/issues/BKM-issues.md; wiki/devops/BKM-gh.md; .github/pull_request_template.md; AGENTS.md.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-5-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Reviewable engineering memory</p>
+          <h2 id="slide-5-title">Evidence at Every Gate</h2>
+          <p class="claim">A reviewer should be able to decide completeness without reconstructing private chat or local machine state.</p>
+        </header>
+        <div class="slide-canvas split three">
+          <article class="panel"><h3>Intent</h3><p>Issue scope, explicit exclusions, governing Wiki paths, and acceptance tests.</p></article>
+          <article class="panel"><h3>Execution</h3><p>Exact commands, results, reports, logs, and honest environment limits.</p></article>
+          <article class="panel"><h3>Handoff</h3><p>Artifact class, remaining risk, review approval, closure summary, next impact.</p></article>
+        </div>
+        <div class="callout">A green local command is useful evidence—but it does not replace required CI or independent review.</div>
+        <footer class="slide-foot"><span>Intent → execution → decision</span><span>05 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] .github/pull_request_template.md; wiki/issues/BKM-issues.md; wiki/devops/BKM-gh.md.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-6-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">CLI-first automation</p>
+          <h2 id="slide-6-title">One CLI, Many Engineering Flows</h2>
+          <p class="claim"><span class="mono">frog-build</span> is a stable control surface; the Python builder owns every backend.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="equation">cfg/bin/frog-build → tools/build/frog_builder.py</div>
+          <div class="capability-strip" aria-label="Builder-owned flow families">
+            <article class="capability"><b>Software</b><span>Compile, link, image, manifest</span></article>
+            <article class="capability"><b>RTL + DV</b><span>Structure, compile, smoke, regression</span></article>
+            <article class="capability"><b>FPGA</b><span>Synth, full, reload, program</span></article>
+            <article class="capability"><b>Evidence</b><span>JSON, Markdown, stable logs</span></article>
+            <article class="capability"><b>Wiki</b><span>Validate, generate, publish</span></article>
+          </div>
+        </div>
+        <footer class="slide-foot"><span>No ad hoc vendor-command sprawl</span><span>06 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] cfg/bin/frog-build; cfg/bin/frog-build.cmd; tools/build/frog_builder.py; wiki/devops/python-builder.md; wiki/tools/frog-build/specs.md.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-7-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">One model · many consumers</p>
+          <h2 id="slide-7-title">Canonical Configuration as the Spine</h2>
+          <p class="claim">Shared values are generated and checked, so hardware and software cannot silently drift apart.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="flow" aria-label="Canonical memory map generation flow">
+            <article class="node accent-node"><strong>cfg/memory_map.yaml</strong><span>Regions, registers, masks, geometry</span></article>
+            <article class="node"><strong>memory_map model</strong><span>Schema + semantic validation</span></article>
+            <article class="node"><strong>RTL package</strong><span>Addresses and typed constants</span></article>
+            <article class="node"><strong>C header</strong><span>MMIO API boundaries</span></article>
+            <article class="node"><strong>Linker script</strong><span>Program section placement</span></article>
+          </div>
+          <div class="callout"><span class="mono">-memory_map_check</span> makes stale generated consumers a build failure.</div>
+        </div>
+        <footer class="slide-foot"><span>Configuration is executable architecture</span><span>07 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; cfg/schema/memory_map.schema.json; tools/build/memory_map.py; wiki/cfg/memory-map.md; src/rtl/rv_cpu/rv_pkg.sv; src/sw/include/frog/memory_map.h; src/sw/frog.ld.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-8-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Deterministic software artifacts</p>
+          <h2 id="slide-8-title">Source to Software Image</h2>
+          <p class="claim">One registered selector produces the program, diagnostics, four memory payloads, and a provenance manifest.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="flow" aria-label="Software image build pipeline">
+            <article class="node"><strong>Selector manifest</strong><span>Sources, entry, expected signature</span></article>
+            <article class="node"><strong>RISC-V GCC + linker</strong><span>Freestanding RV32I program</span></article>
+            <article class="node"><strong>ELF + diagnostics</strong><span>Map, symbols, disassembly, BIN, HEX</span></article>
+            <article class="node accent-node"><strong>Four regions</strong><span>IMEM · DMEM · VGA text · VGA font</span></article>
+            <article class="node gold-node"><strong>MIFs + image manifest</strong><span>Paths, geometry, SHA-256, toolchain</span></article>
+          </div>
+        </div>
+        <footer class="slide-foot"><span>The same image feeds simulation, UART, and FPGA flows</span><span>08 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] tools/build/software_image.py; tools/build/frog_builder.py; src/sw/assets/software_images/*.manifest.json; src/sw/frog.ld; wiki/src/sw/platform-stack/software-image-artifacts.md.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-9-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Right evidence on the right machine</p>
+          <h2 id="slide-9-title">The Validation Ladder</h2>
+          <p class="claim">Portable checks gate every PR; licensed tools and hardware are reserved for the evidence that truly needs them.</p>
+        </header>
+        <div class="slide-canvas">
+          <table class="matrix" aria-label="Validation ladder and runner ownership">
+            <thead><tr><th>Rung</th><th>Hosted automation</th><th>Local / self-hosted evidence</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Docs + config</strong></td><td>Wiki links, schemas, generated drift</td><td>Not required</td></tr>
+              <tr><td><strong>Software</strong></td><td>Real RISC-V image builds</td><td>CPU execution through simulator</td></tr>
+              <tr><td><strong>RTL + DV</strong></td><td>Structure and dry-run contracts</td><td>ModelSim / Questa compile and regression</td></tr>
+              <tr><td><strong>FPGA</strong></td><td>Write-free Quartus plans</td><td>Quartus synth, fit, timing, reload</td></tr>
+              <tr><td><strong>Board</strong></td><td>Never</td><td>USB-Blaster, UART, physical observation</td></tr>
+            </tbody>
+          </table>
+          <div class="callout"><span class="status wip">Manual scheduling</span> The tools exist, but checked-in GitHub workflows currently automate hosted CI and Pages—not self-hosted/nightly execution.</div>
+        </div>
+        <footer class="slide-foot"><span>Hosted by default · hardware only by necessity</span><span>09 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] AGENTS.md; .github/workflows/ci.yml; .github/workflows/pages.yml; wiki/devops/gh-ci-and-runner.md; wiki/src/fpga/BKM-fpga.md.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-10-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Results carry semantics</p>
+          <h2 id="slide-10-title">Honest Results: PASS vs PLANNED</h2>
+          <p class="claim">A validated command plan must never masquerade as executed simulator, Quartus, or board evidence.</p>
+        </header>
+        <div class="slide-canvas split three">
+          <article class="panel"><span class="status implemented">PASS</span><h3>Work ran</h3><p>The requested check or action completed with its required evidence.</p></article>
+          <article class="panel"><span class="status planned">PLANNED</span><h3>Plan validated</h3><p>Inputs and command shape are sound; the expensive or physical action did not run.</p></article>
+          <article class="panel"><span class="status" style="color: var(--danger);">FAIL</span><h3>Failure retained</h3><p>The command, reason, report/log path, and next debug surface remain visible.</p></article>
+        </div>
+        <div class="equation">dry-run contract ≠ execution proof</div>
+        <footer class="slide-foot"><span>Automation should clarify uncertainty, not hide it</span><span>10 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/tools/BKM-tools.md; wiki/devops/python-builder.md; tools/build/frog_builder.py; tools/stats/ci_stats.py; cfg/ci/stats_collection.json.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-11-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Repeatable verification selection</p>
+          <h2 id="slide-11-title">Regression Orchestration</h2>
+          <p class="claim">A checked-in manifest expands stable levels into bounded tests, logs, summaries, and reviewer-facing statistics.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="flow" aria-label="Regression orchestration flow">
+            <article class="node accent-node"><strong>dv_regressions.json</strong><span>Labels, levels, timeouts, markers</span></article>
+            <article class="node"><strong>Level 0</strong><span>Fast component and CPU smoke</span></article>
+            <article class="node"><strong>Level 1 / 2</strong><span>SoC software and wider RV32I policy</span></article>
+            <article class="node"><strong>Fail-fast execution</strong><span>Stop on timeout, exit, or missing marker</span></article>
+            <article class="node gold-node"><strong>Summary + stats</strong><span>JSON, Markdown, logs, first failure</span></article>
+          </div>
+          <div class="split">
+            <article class="panel"><span class="status planned">Hosted</span><h3>Selection contract</h3><p>All three levels are expanded without claiming simulation.</p></article>
+            <article class="panel"><span class="status implemented">Self-hosted tool</span><h3>Executed regression</h3><p>ModelSim/Questa produces per-test verdicts and diagnostic summaries.</p></article>
+          </div>
+        </div>
+        <footer class="slide-foot"><span>Stable names make failures comparable across runs</span><span>11 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] cfg/ci/dv_regressions.json; tools/build/frog_builder.py; wiki/src/dv/regression/manifest-format.md; wiki/src/dv/regression/report-format.md; wiki/devops/gh-ci-and-runner.md.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-12-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">FPGA artifact trust chain</p>
+          <h2 id="slide-12-title">From MIFs to an Authenticated FPGA</h2>
+          <p class="claim">Every transition rechecks identity, compatibility, reports, and hashes before hardware changes.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="flow" aria-label="FPGA build and programming trust chain">
+            <article class="node"><strong>Image manifest</strong><span>Four memories + canonical map hash</span></article>
+            <article class="node"><strong>Full compile</strong><span>Map · fit · timing · flow · SOF</span></article>
+            <article class="node"><strong>MIF reload</strong><span>Compatible fitted database; ten bindings</span></article>
+            <article class="node accent-node"><strong>Authenticated snapshot</strong><span>Exact selector, reports, SHA-256, lock</span></article>
+            <article class="node gold-node"><strong>USB-Blaster</strong><span>Affirmative Quartus proof required</span></article>
+          </div>
+          <div class="split">
+            <article class="panel"><span class="status implemented">Implemented tooling</span><h3>Builder-owned</h3><p>No arbitrary SOF path and no direct vendor shortcut.</p></article>
+            <article class="panel"><span class="status wip">Manual / self-hosted</span><h3>Physical evidence</h3><p>JTAG success and UART sanity are recorded as separate verdicts.</p></article>
+          </div>
+        </div>
+        <footer class="slide-foot"><span>Fast software iteration without weakening provenance</span><span>12 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] tools/build/quartus_flow.py; tools/build/fpga_program.py; src/fpga/rv_cpu/de10_lite/build.yaml; wiki/src/fpga/quartus/full-compile.md; wiki/src/fpga/quartus/mif-reload.md; wiki/src/fpga/de10_lite/programming.md.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-13-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Human and automated control surfaces</p>
+          <h2 id="slide-13-title">Debug and Deployment Surfaces</h2>
+          <p class="claim">Each interface reuses an owned backend and states its current reliability boundary.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="capability-strip" aria-label="Debug and deployment capability status">
+            <article class="capability"><span class="status implemented">Implemented</span><b>Packet UART CLI</b><span>Ping, memory, CPU control, image load; no retries.</span></article>
+            <article class="capability"><span class="status implemented">Implemented</span><b>CPU terminal</b><span>Raw application bytes, separate from debug packets.</span></article>
+            <article class="capability"><span class="status wip">Work in progress</span><b>Control Center</b><span>Board, Programs, Debug, FPGA, Terminal, Logs.</span></article>
+            <article class="capability"><span class="status planned">Planned</span><b>Laptop keys</b><span>Key actions translated into CPU input without halt.</span></article>
+            <article class="capability"><span class="status wip">Work in progress</span><b>Bulk reliability</b><span>Sustained UART corruption remains unresolved.</span></article>
+          </div>
+          <div class="callout">While bulk UART reliability is open, the GUI uses authenticated MIF reload + JTAG for game deployment and never retries corruption away.</div>
+        </div>
+        <footer class="slide-foot"><span>One backend contract · multiple user experiences</span><span>13 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] tools/uart_ctrl/uart_ctrl.py; wiki/tools/uart-cli/specs.md; GitHub Issue #184 and PR #190; GitHub Issue #164 and branch codex/issue-164-uart-transport-reliability; GitHub Issue #167, PR #194, and branch codex/issue-167-fpga-control-gui; GitHub Issue #180.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-14-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Documentation follows the same delivery model</p>
+          <h2 id="slide-14-title">The Wiki Is a Build Product</h2>
+          <p class="claim">Versioned Markdown and standalone HTML become a validated review artifact and, after merge, the public site.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="flow" aria-label="Wiki generation and publication flow">
+            <article class="node"><strong>Wiki source</strong><span>Markdown · HTML · CSS · JS · SVG</span></article>
+            <article class="node accent-node"><strong>Wiki generator</strong><span>Discovery, links, assets, navigation</span></article>
+            <article class="node"><strong>workdir/wiki_site</strong><span>Disposable generated tree</span></article>
+            <article class="node"><strong>PR preview artifact</strong><span>Reviewer-visible for seven days</span></article>
+            <article class="node gold-node"><strong>GitHub Pages</strong><span>Published on every main push</span></article>
+          </div>
+          <div class="callout"><span class="status implemented">Implemented</span> The Presentations tab uses the same pipeline; decks stay diffable repository source.</div>
+        </div>
+        <footer class="slide-foot"><span>Documentation is validated, versioned, and deployable</span><span>14 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] tools/wiki_creator/wiki_creator.py; tools/wiki_creator/test_wiki_creator.py; wiki/tools/wiki-creator/PRD.md; wiki/tools/wiki-creator/specs.md; .github/workflows/ci.yml; .github/workflows/pages.yml; GitHub Issue #159 and PR #161.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-15-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Syllabus perspective</p>
+          <h2 id="slide-15-title">What This Discipline Teaches</h2>
+          <p class="claim">Infrastructure becomes engineering when every capability is reproducible, bounded, and supported by the right evidence.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="concepts" aria-label="DevOps concepts demonstrated by F.R.O.G">
+            <article class="concept"><strong>Traceability</strong>Intent remains connected to code, review, and closure.</article>
+            <article class="concept"><strong>Reproducibility</strong>Checked-in inputs regenerate software, FPGA, and Wiki artifacts.</article>
+            <article class="concept"><strong>Evidence design</strong>PASS, PLANNED, and failure keep distinct meanings.</article>
+            <article class="concept"><strong>Safe delivery</strong>Hashes and provenance guard every hardware transition.</article>
+            <article class="concept"><strong>Automation UX</strong>Stable CLI and JSON contracts serve humans, agents, and CI.</article>
+          </div>
+          <p class="lead">The result is a project whose technical claims can be taught, tested, reviewed, and rebuilt.</p>
+        </div>
+        <footer class="slide-foot"><span>F.R.O.G · DevOps &amp; Engineering Infrastructure</span><span>15 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] AGENTS.md; wiki/devops/BKM-gh.md; wiki/devops/gh-ci-and-runner.md; wiki/devops/python-builder.md; wiki/tools/BKM-tools.md; wiki/issues/BKM-issues.md.</aside>
+      </section>
+    </div>
+
+    <nav class="deck-controls" aria-label="Presentation controls">
+      <button class="control-button" id="previous" type="button">← Previous</button>
+      <div class="progress-wrap">
+        <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+        <span class="counter" id="counter" aria-live="polite">1 / 15</span>
+      </div>
+      <button class="control-button" id="next" type="button">Next →</button>
+      <button class="control-button" id="fullscreen" type="button" aria-label="Toggle full-screen presentation">Full screen</button>
+    </nav>
+    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Home, or End to navigate slides. Press F to toggle full screen.</p>
+  </main>
+</body>
+</html>
