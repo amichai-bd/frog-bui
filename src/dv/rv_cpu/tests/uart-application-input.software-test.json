@@ -1,0 +1,35 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "uart-application-input",
+  "software_manifest": "src/sw/assets/software_images/uart-application-input.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/uart-application-input/uart-application-input.image.json",
+  "imem_mif": "workdir/build/software_images/uart-application-input/uart-application-input.imem.mif",
+  "dmem_mif": "workdir/build/software_images/uart-application-input/uart-application-input.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/uart-application-input/uart-application-input.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/uart-application-input/uart-application-input.vga_font.mif",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_uart_application_input.sv",
+  "top": "tb_soc_software_uart_application_input",
+  "timeout_cycles": 30000,
+  "retire_model": "independent-rv32i-commit",
+  "pass_signature": {
+    "symbol": "frog_demo_signature",
+    "region": "dmem",
+    "offset": "0x0",
+    "value": "0x5541494e"
+  },
+  "completion": {
+    "region": "dmem",
+    "offset": "0x0",
+    "value": "0x5541494e"
+  },
+  "oracles": [
+    "image-poison-load-sentinels",
+    "retire-reference-model",
+    "serialized-uart-application-input",
+    "retirement-before-during-after-input",
+    "retired-uart-rx-data-mmio-read",
+    "application-debug-control-isolation",
+    "completion-signature"
+  ]
+}

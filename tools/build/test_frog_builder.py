@@ -839,6 +839,22 @@ class BuilderUxTests(unittest.TestCase):
         self.assertIn("RESULT: PASS", text)
         self.assertIn("Log: workdir/builder-logs/uart_debug_smoke_latest.log", text)
 
+    def test_tb_summary_extraction_keeps_uart_application_input_evidence(self):
+        extracted = frog_builder._extract_tb_summary_lines(
+            "SoC software TB summary: selector=uart-application-input errors=0\n"
+            "UART application-input evidence: retires_during=946 "
+            "debug_requests=0 halt_cycles=0\n"
+            "RESULT: PASS\n"
+        )
+        self.assertEqual(
+            extracted,
+            [
+                "SoC software TB summary: selector=uart-application-input errors=0",
+                "UART application-input evidence: retires_during=946 "
+                "debug_requests=0 halt_cycles=0",
+            ],
+        )
+
     def test_regression_text_summarizes_pass_fail_without_noise(self):
         report = {
             "level": "level0",
@@ -1310,8 +1326,8 @@ class RegressionRunnerTests(unittest.TestCase):
                     "frog_uart_rx_ready",
                     "frog_uart_getc",
                     "frog_fpga_demo_read_line",
-                    "Wrong, try again.",
-                    "Correct! LED party!",
+                    "WRONG, TRY AGAIN.",
+                    "CORRECT! LED PARTY!",
                     "frog_fpga_demo_led_party",
                     "FROG_FPGA_DEMO_EXITED",
                     "for (;;)",
@@ -1452,6 +1468,18 @@ class RegressionRunnerTests(unittest.TestCase):
                 "timeout_seconds": 240,
                 "required_log_markers": [
                     "SoC software TB summary: selector=console-demo", "RESULT: PASS",
+                ],
+            },
+            "uart-application-input-soc-software": {
+                "selector": "uart-application-input",
+                "builder_action": "-software_image_sim",
+                "args": ["-selector", "uart-application-input"],
+                "runner": "self-hosted",
+                "timeout_seconds": 300,
+                "required_log_markers": [
+                    "SoC software TB summary: selector=uart-application-input",
+                    "UART application-input evidence:",
+                    "RESULT: PASS",
                 ],
             },
         }

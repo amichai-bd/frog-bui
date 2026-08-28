@@ -9,7 +9,7 @@
       "tests": [
         {
           "label": "uart-debug-smoke",
-          "_comment": "Runs debug packet decode/bridge coverage plus application-terminal RX, TX, FIFO, error, and isolation coverage through the builder-owned ModelSim/Questa action.",
+          "_comment": "Runs the unified packet decoder/bridge plus packetized application-input FIFO, backpressure, error, and isolation coverage through the builder-owned ModelSim/Questa action.",
           "selector": "uart-debug-smoke",
           "builder_action": "-uart_debug_smoke",
           "args": [],
@@ -19,7 +19,7 @@
             "UART debug TB summary:",
             "RESULT: PASS"
           ],
-          "failure_triage": "Inspect the UART debug monitor/checker, CPU debug bridge, terminal FIFO/status, serialized TX, and mode-isolation diagnostics in the per-test log."
+          "failure_triage": "Inspect the UART monitor/checker, CPU debug bridge, application-input FIFO/status, serialized packet response, and command-isolation diagnostics in the per-test log."
         },
         {
           "label": "mmio-register-smoke",
@@ -123,7 +123,7 @@
     },
     "level1": {
       "purpose": "Broader platform review confidence including level0 and implemented integration contracts.",
-      "runtime_budget_seconds": 3480,
+      "runtime_budget_seconds": 3780,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "nightly, pre-merge on request, or manual on a self-hosted simulator runner",
       "includes": [
@@ -232,6 +232,24 @@
           "failure_triage": "Inspect the image hash/load sentinels, retire model, serialized PS/2 frames, parity sticky/clear path, signature, and final VGA text/color plus PS/2 state diagnostics."
         },
         {
+          "label": "uart-application-input-soc-software",
+          "_comment": "Builds the focused UART input image and executes a serialized APPLICATION_INPUT packet through the dispatcher, FIFO, MMIO, and actively retiring CPU.",
+          "selector": "uart-application-input",
+          "builder_action": "-software_image_sim",
+          "args": [
+            "-selector",
+            "uart-application-input"
+          ],
+          "runner": "self-hosted",
+          "timeout_seconds": 300,
+          "required_log_markers": [
+            "SoC software TB summary: selector=uart-application-input",
+            "UART application-input evidence:",
+            "RESULT: PASS"
+          ],
+          "failure_triage": "Inspect serialized UART packet reception, application dispatcher count, CPU UART STATUS/RX_DATA retire events, retire progress windows, and zero debug/halt/reset request counters."
+        },
+        {
           "label": "cpu-rv32i-conformance-level1",
           "_comment": "Builds and executes the focused hazard, wrong-path, and illegal/reserved RV32I programs.",
           "selector": "rv32i-conformance-level1",
@@ -249,7 +267,7 @@
     },
     "level2": {
       "purpose": "Configured deep policy confidence; global scheduling and gating remain owned by Issue #39.",
-      "runtime_budget_seconds": 3780,
+      "runtime_budget_seconds": 4080,
       "ci_policy": "manual or scheduled on a self-hosted simulator runner until Issue #39 assigns gating",
       "includes": ["level1"],
       "tests": [

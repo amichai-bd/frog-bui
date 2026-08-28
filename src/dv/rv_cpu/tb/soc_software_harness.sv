@@ -3,6 +3,7 @@
 // public CPU debug, FPGA-input, MMIO, VGA-output, and retire boundaries.
 
 `timescale 1ns / 1ps
+`include "common/macros.svh"
 
 module soc_software_harness
     import rv_pkg::*;
@@ -12,11 +13,34 @@ module soc_software_harness
     localparam logic [7:0]  IMAGE_POISON_BYTE = 8'ha5;
     localparam int DEBUG_WAIT_CYCLES = 64;
     localparam int VGA_FRAME_GUARD_CYCLES = FROG_VGA_H_TOTAL * FROG_VGA_V_TOTAL * 2;
+    localparam int UART_CLKS_PER_BIT = 4;
+    localparam int UART_TRANSACTION_WAIT_CYCLES = 4096;
 
     logic clk;
     logic clk_25MHz;
     logic debug_halt_ack;
     t_debug_mem_resp debug_mem_resp;
+    logic cpu_debug_halt_req;
+    logic cpu_debug_pc_rst;
+    t_debug_mem_req selected_debug_mem_req;
+    t_debug_mem_req uart_debug_mem_req;
+    logic uart_debug_mem_req_valid;
+    logic uart_debug_halt_req;
+    logic uart_debug_pc_rst;
+    uart_ctrl_pkg::t_uart_ctrl_debug_req uart_debug_req;
+    logic uart_debug_req_valid;
+    uart_ctrl_pkg::t_uart_ctrl_debug_resp uart_debug_resp;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_req uart_application_input_req;
+    logic uart_application_input_req_valid;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_resp uart_application_input_resp;
+    uart_ctrl_pkg::t_uart_ctrl_mmio_req uart_mmio_req;
+    logic uart_mmio_req_valid;
+    uart_ctrl_pkg::t_uart_ctrl_mmio_resp uart_mmio_resp;
+    logic [15:0] uart_crc_error_count;
+    logic [15:0] uart_frame_error_count;
+    logic uart_serial_rx;
+    logic uart_serial_tx;
+    logic uart_transaction_active;
     logic [RV_INSN_W-1:0] imem_instruction_Q101H;
     logic [RV_ADDR_W-1:0] imem_word_addr_Q100H;
     logic                 imem_rd_en_Q100H;
@@ -44,14 +68,27 @@ module soc_software_harness
     int unsigned font_sentinel_address;
     logic [7:0] font_sentinel_value;
     logic [7:0] font_last_value;
+    int unsigned retire_count;
+    int unsigned retire_count_during_uart_transaction;
+    int unsigned uart_status_retire_count;
+    int unsigned uart_rx_data_retire_count;
+    logic [7:0] uart_rx_data_retired;
+    logic [3:0] uart_rx_data_retired_byte_en;
+    int unsigned uart_application_request_count;
+    int unsigned uart_debug_request_count;
+    int unsigned uart_mmio_request_count;
+    int unsigned uart_debug_memory_request_count;
+    int unsigned uart_debug_halt_cycle_count;
+    int unsigned uart_debug_pc_reset_count;
+    int unsigned cpu_halt_during_uart_transaction_count;
 
     rv_cpu_tb_if tb_if(clk);
 
     rv_cpu u_rv_cpu (
         .clk                        (clk),
         .rst                        (tb_if.rst),
-        .debug_halt_req             (!tb_if.run_phase),
-        .debug_pc_rst               (tb_if.debug_pc_rst),
+        .debug_halt_req             (cpu_debug_halt_req),
+        .debug_pc_rst               (cpu_debug_pc_rst),
         .debug_halt_ack             (debug_halt_ack),
         .imem_instruction_Q101H     (imem_instruction_Q101H),
         .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
@@ -74,10 +111,10 @@ module soc_software_harness
         .core2dmem_req_Q103H        (core2dmem_req_Q103H),
         .core2dmem_req_valid_Q103H  (core2dmem_req_valid_Q103H),
         .core2dmem_ready_Q103H      (core2dmem_ready_Q103H),
-        .debug_mem_req              (tb_if.debug_mem_req),
+        .debug_mem_req              (selected_debug_mem_req),
         .fpga_inputs                (fpga_inputs),
-        .uart_terminal_active       (1'b0),
-        .uart_terminal_rx           (1'b1),
+        .application_input_host_req       (uart_application_input_req),
+        .application_input_host_req_valid (uart_application_input_req_valid),
         .imem_instruction_Q101H     (imem_instruction_Q101H),
         .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
         .debug_mem_resp             (debug_mem_resp),
@@ -85,7 +122,50 @@ module soc_software_harness
         .mmio_regs                  (mmio_regs),
         .vga_outputs                (vga_outputs),
         .vga_status                 (vga_status),
-        .uart_terminal_tx           ()
+        .application_input_host_resp (uart_application_input_resp)
+    );
+
+    assign cpu_debug_halt_req = !tb_if.run_phase || uart_debug_halt_req;
+    assign cpu_debug_pc_rst = tb_if.debug_pc_rst || uart_debug_pc_rst;
+    assign selected_debug_mem_req = uart_debug_mem_req_valid ?
+                                    uart_debug_mem_req : tb_if.debug_mem_req;
+    assign uart_mmio_resp.ready = uart_mmio_req_valid;
+    assign uart_mmio_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;
+    assign uart_mmio_resp.rd_data = '0;
+
+    uart_ctrl #(
+        .CLKS_PER_BIT     (UART_CLKS_PER_BIT),
+        .USE_DEBUG_MEMORY (1'b1)
+    ) u_uart_ctrl (
+        .clk                         (clk),
+        .rst                         (tb_if.rst),
+        .uart_rx                     (uart_serial_rx),
+        .uart_tx                     (uart_serial_tx),
+        .mmio_req                    (uart_mmio_req),
+        .mmio_req_valid              (uart_mmio_req_valid),
+        .mmio_resp                   (uart_mmio_resp),
+        .debug_req                   (uart_debug_req),
+        .debug_req_valid             (uart_debug_req_valid),
+        .debug_resp                  (uart_debug_resp),
+        .application_input_req       (uart_application_input_req),
+        .application_input_req_valid (uart_application_input_req_valid),
+        .application_input_resp      (uart_application_input_resp),
+        .crc_error_count             (uart_crc_error_count),
+        .frame_error_count           (uart_frame_error_count)
+    );
+
+    rv_uart_debug_ctrl u_rv_uart_debug_ctrl (
+        .clk                  (clk),
+        .rst                  (tb_if.rst),
+        .uart_req             (uart_debug_req),
+        .uart_req_valid       (uart_debug_req_valid),
+        .uart_resp            (uart_debug_resp),
+        .debug_mem_req        (uart_debug_mem_req),
+        .debug_mem_req_valid  (uart_debug_mem_req_valid),
+        .debug_mem_resp       (debug_mem_resp),
+        .debug_halt_ack       (debug_halt_ack),
+        .debug_halt_req       (uart_debug_halt_req),
+        .debug_pc_rst         (uart_debug_pc_rst)
     );
 
     assign tb_if.load_use_hazard_Q102H = 1'b0;
@@ -105,6 +185,64 @@ module soc_software_harness
         fpga_inputs = '0;
         fpga_inputs.ps2_clk = 1'b1;
         fpga_inputs.ps2_data = 1'b1;
+        uart_serial_rx = 1'b1;
+        uart_transaction_active = 1'b0;
+    end
+
+    always_ff @(posedge clk) begin
+        if (tb_if.rst) begin
+            retire_count <= 0;
+            retire_count_during_uart_transaction <= 0;
+            uart_status_retire_count <= 0;
+            uart_rx_data_retire_count <= 0;
+            uart_rx_data_retired <= '0;
+            uart_rx_data_retired_byte_en <= '0;
+            uart_application_request_count <= 0;
+            uart_debug_request_count <= 0;
+            uart_mmio_request_count <= 0;
+            uart_debug_memory_request_count <= 0;
+            uart_debug_halt_cycle_count <= 0;
+            uart_debug_pc_reset_count <= 0;
+            cpu_halt_during_uart_transaction_count <= 0;
+        end else begin
+            if (tb_if.retire_valid_Q104H) begin
+                retire_count <= retire_count + 1;
+                if (uart_transaction_active)
+                    retire_count_during_uart_transaction <=
+                        retire_count_during_uart_transaction + 1;
+                if (tb_if.retire_Q104H.mem_valid &&
+                    !tb_if.retire_Q104H.mem_write &&
+                    (tb_if.retire_Q104H.mem_addr ==
+                     FROG_MMIO_BASE_ADDR + MMIO_STATUS_OFFSET))
+                    uart_status_retire_count <= uart_status_retire_count + 1;
+                if (tb_if.retire_Q104H.mem_valid &&
+                    !tb_if.retire_Q104H.mem_write &&
+                    (tb_if.retire_Q104H.mem_addr ==
+                     FROG_MMIO_BASE_ADDR + MMIO_RX_DATA_OFFSET)) begin
+                    uart_rx_data_retire_count <= uart_rx_data_retire_count + 1;
+                    uart_rx_data_retired <= tb_if.retire_Q104H.mem_rdata[7:0];
+                    uart_rx_data_retired_byte_en <=
+                        tb_if.retire_Q104H.mem_byte_en;
+                end
+            end
+            if (uart_application_input_req_valid)
+                uart_application_request_count <=
+                    uart_application_request_count + 1;
+            if (uart_debug_req_valid)
+                uart_debug_request_count <= uart_debug_request_count + 1;
+            if (uart_mmio_req_valid)
+                uart_mmio_request_count <= uart_mmio_request_count + 1;
+            if (uart_debug_mem_req_valid)
+                uart_debug_memory_request_count <=
+                    uart_debug_memory_request_count + 1;
+            if (uart_debug_halt_req)
+                uart_debug_halt_cycle_count <= uart_debug_halt_cycle_count + 1;
+            if (uart_debug_pc_rst)
+                uart_debug_pc_reset_count <= uart_debug_pc_reset_count + 1;
+            if (uart_transaction_active && cpu_debug_halt_req)
+                cpu_halt_during_uart_transaction_count <=
+                    cpu_halt_during_uart_transaction_count + 1;
+        end
     end
 
     function automatic bit valid_image_sha256(input string value);
@@ -517,6 +655,108 @@ module soc_software_harness
         );
     endtask
 
+    function automatic logic [15:0] dv_uart_crc16_byte(
+        input logic [15:0] current_crc,
+        input logic [7:0] value
+    );
+        logic [15:0] next_crc;
+
+        next_crc = current_crc ^ {value, 8'h00};
+        for (int bit_index = 0; bit_index < 8; bit_index++)
+            next_crc = next_crc[15] ?
+                       (next_crc << 1) ^ 16'h1021 : (next_crc << 1);
+        return next_crc;
+    endfunction
+
+    task automatic drive_uart_serial_byte(input logic [7:0] value);
+        uart_serial_rx = 1'b0;
+        repeat (UART_CLKS_PER_BIT) @(negedge clk);
+        for (int bit_index = 0; bit_index < 8; bit_index++) begin
+            uart_serial_rx = value[bit_index];
+            repeat (UART_CLKS_PER_BIT) @(negedge clk);
+        end
+        uart_serial_rx = 1'b1;
+        repeat (UART_CLKS_PER_BIT) @(negedge clk);
+    endtask
+
+    task automatic drive_uart_application_input_byte(
+        input string selector,
+        input string image_sha256,
+        input logic [7:0] value,
+        inout int unsigned checks,
+        inout int unsigned errors
+    );
+        logic [13:0][7:0] packet_bytes;
+        logic [15:0] crc;
+        int unsigned requests_before;
+        bit request_seen;
+        bit idle_seen;
+
+        packet_bytes = '0;
+        packet_bytes[0] = uart_ctrl_pkg::UART_CTRL_REQ_SOF;
+        packet_bytes[1] = uart_ctrl_pkg::UART_CTRL_VERSION;
+        packet_bytes[2] = uart_ctrl_pkg::UART_CTRL_CMD_APPLICATION_INPUT;
+        packet_bytes[3] = 8'h84;
+        packet_bytes[8] = value;
+        packet_bytes[12] = 8'h01;
+        packet_bytes[13] = 8'h01;
+        crc = 16'hffff;
+        requests_before = uart_application_request_count;
+        uart_transaction_active = 1'b1;
+
+        for (int byte_index = 0;
+             byte_index < uart_ctrl_pkg::UART_CTRL_CRC_BYTES;
+             byte_index++) begin
+            crc = dv_uart_crc16_byte(crc, packet_bytes[byte_index]);
+            drive_uart_serial_byte(packet_bytes[byte_index]);
+        end
+        drive_uart_serial_byte(crc[7:0]);
+        drive_uart_serial_byte(crc[15:8]);
+
+        request_seen = 1'b0;
+        for (int cycle = 0; cycle < UART_TRANSACTION_WAIT_CYCLES; cycle++) begin
+            @(posedge clk);
+            #1;
+            if (uart_application_request_count > requests_before) begin
+                request_seen = 1'b1;
+                break;
+            end
+        end
+        checks++;
+        if (!request_seen) begin
+            fail_oracle(selector, image_sha256, "uart-application-dispatch",
+                        "serialized packet did not publish an application-input request",
+                        errors);
+        end else begin
+            checks++;
+            if (u_uart_ctrl.response_status !==
+                uart_ctrl_pkg::UART_CTRL_STATUS_OK)
+                fail_oracle(
+                    selector, image_sha256, "uart-application-response",
+                    $sformatf("expected=0x%02x observed=0x%02x",
+                              uart_ctrl_pkg::UART_CTRL_STATUS_OK,
+                              u_uart_ctrl.response_status),
+                    errors
+                );
+        end
+
+        idle_seen = 1'b0;
+        for (int cycle = 0; cycle < UART_TRANSACTION_WAIT_CYCLES; cycle++) begin
+            @(posedge clk);
+            #1;
+            if (request_seen &&
+                (u_uart_ctrl.state == uart_ctrl_pkg::UART_CTRL_IDLE)) begin
+                idle_seen = 1'b1;
+                break;
+            end
+        end
+        uart_transaction_active = 1'b0;
+        checks++;
+        if (!idle_seen)
+            fail_oracle(selector, image_sha256, "uart-transaction-completion",
+                        "UART dispatcher did not return to idle", errors);
+    endtask
+
     task automatic drive_ps2_bit(input logic bit_value);
         fpga_inputs.ps2_data = bit_value;
         #17;
@@ -775,4 +1015,8 @@ module soc_software_harness
             32'h0000_0004, 32'h0000_0005, checks, errors
         );
     endtask
+
+    `FROG_ASSERT_NEVER(soc_software_debug_source_collision, clk, tb_if.rst,
+                       uart_debug_mem_req_valid &&
+                       (tb_if.debug_mem_req.cmd != MEM_CMD_NONE))
 endmodule

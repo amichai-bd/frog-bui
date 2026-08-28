@@ -172,15 +172,19 @@ architectural execution from racing an image update.
 
 ## UART And Debug
 
-The UART subsystem provides 8-N-1 transport, fixed packet framing,
-CRC-16/CCITT checking, deterministic command responses, MMIO access, and a
-bridge to CPU halt/reset and debug memory. `uart_ctrl_pkg` owns the protocol
-enums, records, constants, legality helpers, and CRC function.
+The UART subsystem provides one 8-N-1 physical transport, fixed packet framing,
+CRC-16/CCITT checking, deterministic command responses, MMIO/debug access, and
+packetized application input. `uart_ctrl_pkg` owns the protocol enums, records,
+constants, legality helpers, and CRC function. No switch or hardware mode
+selects between command classes.
 
 `rv_uart_debug_ctrl` enforces halt-before-memory and halt-before-PC-reset. It
 issues one stable debug-memory request, waits for completion or error, and
 retains halt until resume. Load-image is a host-driven sequence of individually
-acknowledged writes, not an autonomous RTL file loader. Packet details,
+acknowledged writes, not an autonomous RTL file loader. Application-input
+bypasses this halt path and atomically feeds the CPU-visible
+input FIFO while the CPU runs. Future host keyboard mapping may place PS/2
+Set-2 bytes into the same command without another UART endpoint. Packet details,
 backpressure, burst semantics, and current host/SoC integration boundaries are
 owned by `wiki/src/rtl/MAS/MAS_uart.md`.
 

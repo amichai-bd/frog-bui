@@ -30,6 +30,7 @@ package uart_ctrl_pkg;
         UART_CTRL_CMD_RESET_PC    = 8'h11,
         UART_CTRL_CMD_RESUME      = 8'h12,
         UART_CTRL_CMD_LOAD_IMAGE  = 8'h13,
+        UART_CTRL_CMD_APPLICATION_INPUT = 8'h20,
         UART_CTRL_CMD_PING        = 8'h7f,
         UART_CTRL_CMD_RESERVED    = 8'hff
     } t_uart_ctrl_opcode;
@@ -72,6 +73,7 @@ package uart_ctrl_pkg;
         UART_CTRL_IDLE,
         UART_CTRL_WAIT_MMIO,
         UART_CTRL_WAIT_DEBUG,
+        UART_CTRL_WAIT_APPLICATION_INPUT,
         UART_CTRL_SEND_RESPONSE,
         UART_CTRL_WAIT_RESPONSE_TX
     } t_uart_ctrl_state;
@@ -136,6 +138,17 @@ package uart_ctrl_pkg;
         logic [UART_CTRL_DATA_W-1:0] data;
     } t_uart_ctrl_debug_resp;
 
+    typedef struct packed {
+        logic [UART_CTRL_DATA_W-1:0]    data;
+        logic [UART_CTRL_BYTE_EN_W-1:0] byte_en;
+    } t_uart_ctrl_application_input_req;
+
+    typedef struct packed {
+        logic              ready;
+        t_uart_ctrl_status status;
+        logic [UART_CTRL_DATA_W-1:0] data;
+    } t_uart_ctrl_application_input_resp;
+
     function automatic t_uart_ctrl_opcode uart_ctrl_opcode_from_byte(
         input logic [UART_CTRL_BYTE_W-1:0] opcode_byte
     );
@@ -148,6 +161,7 @@ package uart_ctrl_pkg;
             UART_CTRL_CMD_RESET_PC:    return UART_CTRL_CMD_RESET_PC;
             UART_CTRL_CMD_RESUME:      return UART_CTRL_CMD_RESUME;
             UART_CTRL_CMD_LOAD_IMAGE:  return UART_CTRL_CMD_LOAD_IMAGE;
+            UART_CTRL_CMD_APPLICATION_INPUT: return UART_CTRL_CMD_APPLICATION_INPUT;
             UART_CTRL_CMD_PING:        return UART_CTRL_CMD_PING;
             default:                   return UART_CTRL_CMD_RESERVED;
         endcase
@@ -174,6 +188,15 @@ package uart_ctrl_pkg;
                byte_en == 4'b1000 ||
                byte_en == 4'b0011 ||
                byte_en == 4'b1100 ||
+               byte_en == 4'b1111;
+    endfunction
+
+    function automatic logic uart_ctrl_application_input_byte_en_legal(
+        input logic [3:0] byte_en
+    );
+        return byte_en == 4'b0001 ||
+               byte_en == 4'b0011 ||
+               byte_en == 4'b0111 ||
                byte_en == 4'b1111;
     endfunction
 

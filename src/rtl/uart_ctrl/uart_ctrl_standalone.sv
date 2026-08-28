@@ -23,14 +23,20 @@ module uart_ctrl_standalone
     uart_ctrl_pkg::t_uart_ctrl_mmio_resp mmio_resp;
     uart_ctrl_pkg::t_uart_ctrl_debug_req debug_req;
     uart_ctrl_pkg::t_uart_ctrl_debug_resp debug_resp;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_req application_input_req;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_resp application_input_resp;
     logic mmio_req_valid;
     logic debug_req_valid;
+    logic application_input_req_valid;
     logic [15:0] crc_error_count;
     logic [15:0] frame_error_count;
 
     assign debug_resp.ready = debug_req_valid;
     assign debug_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;
     assign debug_resp.data = '0;
+    assign application_input_resp.ready = application_input_req_valid;
+    assign application_input_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;
+    assign application_input_resp.data = '0;
 
     uart_ctrl #(
         .CLKS_PER_BIT    (CLKS_PER_BIT),
@@ -46,6 +52,9 @@ module uart_ctrl_standalone
         .debug_req          (debug_req),
         .debug_req_valid    (debug_req_valid),
         .debug_resp         (debug_resp),
+        .application_input_req       (application_input_req),
+        .application_input_req_valid (application_input_req_valid),
+        .application_input_resp      (application_input_resp),
         .crc_error_count    (crc_error_count),
         .frame_error_count  (frame_error_count)
     );

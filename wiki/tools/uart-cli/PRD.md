@@ -27,9 +27,11 @@ initialized regions produced by the builder software-image flow.
 
 - Provide repeatable command-line access to every Issue #22 opcode: `ping`,
   `read`, `write`, `burst-read`, `burst-write`, `halt`, `reset-pc`, `resume`,
-  and `load-image`, plus raw CPU application access through `terminal`.
+  and `load-image`, plus live CPU input through packetized `application-input`.
 - Make the exact outgoing packet, sequence, address, data, byte enable, burst
   length, and CRC visible in dry-run and JSON.
+- Let a Windows PowerShell user type application characters normally while the
+  tool translates each key into the existing acknowledged packet command.
 - Stop immediately and actionably on timeout, malformed response, CRC failure,
   sequence/response-echo mismatch, or non-OK target status, including a failed
   beat that terminates a burst read.
@@ -72,17 +74,28 @@ acknowledgement before the next packet is sent.
 Explicit MIF inputs are also supported with `--imem`, `--dmem`, and the
 checked-in `cfg/memory_map.yaml` region bases.
 
-### Use the CPU application terminal
-
-With the serial line idle, set DE10-Lite SW9=1 and run:
+### Send live CPU application input
 
 ```text
-frog-uart-ctrl --port COM4 terminal
+frog-uart-ctrl --port COM4 application-input 0x79 0x65 0x73 0x0d
 ```
 
-The command copies raw bytes in both directions. It does not encode a packet,
-halt the CPU, or write target memory. Set SW9=0 again while idle before using
-debug commands or `load-image`.
+The command packetizes one-to-four bytes and atomically queues them for CPU
+software. It does not halt the CPU or write target memory. No switch setting is
+required before debug commands, `load-image`, or application input.
+
+### Type live CPU application input
+
+```text
+python tools/uart_ctrl/uart_ctrl.py --port COM5 interactive-input
+```
+
+The text-only PowerShell frontend keeps one serial session open and sends one
+ordinary `APPLICATION_INPUT` packet per key, waiting for its acknowledgement
+before reading the next key. Enter maps to carriage return and Backspace maps
+to `0x08`; Ctrl+C exits locally, while `q` is delivered to the CPU like any
+other character. The frontend adds no raw UART transport, retry, delay, or
+hardware mode.
 
 ## Safety And Recovery
 
@@ -92,6 +105,8 @@ debug commands or `load-image`.
 - A failed load stops before reset/resume; the CPU therefore remains halted.
 - The CLI never retries automatically. The error identifies whether the user
   should fix an argument, port, timeout, CRC/link, target status, or image.
+- Interactive input stops on the first failed acknowledgement rather than
+  hiding or resending a character.
 
 ## Non-Goals
 
@@ -107,6 +122,8 @@ debug commands or `load-image`.
 - Protocol, response, image, CLI, and fake-transport unit tests pass.
 - JSON and human output are deterministic and expose actionable failures.
 - Dry-run proves the exact packet stream without importing/opening serial.
+- Interactive tests prove Enter/Backspace mapping, sequence progression,
+  extended-key suppression, one serial open, and failure without retry.
 - PRD, technical spec, wrappers, skill guidance, and implementation agree.
 
 

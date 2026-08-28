@@ -23,7 +23,7 @@ MAS text.
 | IMEM | `FROG_IMEM_BASE_ADDR`, `FROG_IMEM_SIZE_BYTES` | CPU instruction fetch and debug/image-load path. Fetch read is combinational. |
 | DMEM | `FROG_DMEM_BASE_ADDR`, `FROG_DMEM_SIZE_BYTES` | CPU load/store data memory and debug load path. |
 | MMIO | `FROG_MMIO_BASE_ADDR`, `FROG_MMIO_SIZE_BYTES` | Platform control/status aperture owned by `rv_mmio`. |
-| UART terminal/debug | `FROG_UART_DEBUG_BASE_ADDR`, `FROG_UART_DEBUG_SIZE_BYTES` | CPU-visible application-terminal registers at offsets `0x00`-`0x0c`; `0x10`-`0x14` remain reserved. Packet debug uses its typed bridge rather than these registers. |
+| UART application input | `FROG_UART_DEBUG_BASE_ADDR`, `FROG_UART_DEBUG_SIZE_BYTES` | CPU-visible input FIFO registers at offsets `0x00`-`0x0c`; `0x10`-`0x14` remain reserved. Debug/control and application input share the packet endpoint, while debug memory uses its typed bridge rather than CPU MMIO. |
 | VGA text | `FROG_VGA_TEXT_BASE_ADDR`, `FROG_VGA_TEXT_SIZE_BYTES` | Decoded by `rv_ls`; storage and CPU/debug response are owned by `rv_vga_subsystem`. |
 | VGA font | `FROG_VGA_FONT_BASE_ADDR`, `FROG_VGA_FONT_SIZE_BYTES` | Decoded by `rv_ls`; storage and CPU/debug response are owned by `rv_vga_subsystem`. |
 
@@ -182,11 +182,11 @@ repeating those examples.
 
 | Module | Interface | Expected Behavior | Flops And State | Assertions | Package Dependencies | DV Hooks | Known Deferrals |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `rv_memory_subsystem` | CPU IMEM request, core DMEM request + ready, debug request, FPGA inputs, raw terminal RX/TX and active select, `clk`/`rst`, and `clk_25MHz`/`rst_25MHz`; emits instruction, load data, debug response, FPGA/MMIO records, `t_vga_outputs`, and `t_vga_status`. | Top-level fanout for IMEM, DMEM, MMIO, VGA text/font, PS2 input, and `uart_terminal`. Core and debug share one `rv_ls` path; debug wins only while the CPU is halted. | Response/debug tracking flops use `DFF_RST_EN`; VGA, PS2, and UART state are owned by their subsystem modules. Pixel scanout consumes the independently released `rst_25MHz`. | One selected region per request, known response when valid, no core/debug collision, known VGA/PS2/UART outputs after reset. | Memory-map constants, core/debug/FPGA/VGA/PS2/UART records. | Memory scoreboard sees load/store response; `-uart_debug_smoke`, `-mmio_smoke`, `-vga_smoke`, and `-ps2_smoke` cover component boundaries. | #33 post-fit reload remains separate. |
+| `rv_memory_subsystem` | CPU IMEM request, core DMEM request + ready, debug request, FPGA inputs, packet application-input request/response, `clk`/`rst`, and `clk_25MHz`/`rst_25MHz`; emits instruction, load data, debug response, FPGA/MMIO records, `t_vga_outputs`, and `t_vga_status`. | Top-level fanout for IMEM, DMEM, MMIO, VGA text/font, PS2 input, and `uart_application_input`. Core and debug share one `rv_ls` path; debug wins only while the CPU is halted. Application input is independent and remains live. | Response/debug tracking flops use `DFF_RST_EN`; VGA, PS2, and application-input state are owned by their subsystem modules. Pixel scanout consumes the independently released `rst_25MHz`. | One selected region per request, known response when valid, no core/debug collision, known VGA/PS2/input outputs after reset. | Memory-map constants and core/debug/FPGA/VGA/PS2/UART records. | Memory scoreboard sees load/store response; `-uart_debug_smoke`, `-mmio_smoke`, `-vga_smoke`, and `-ps2_smoke` cover component boundaries. | #33 post-fit reload remains separate. |
 | `rv_imem` | Word address, fetch read enable, Q103H `t_mem_word_req`, instruction and Q104H data-word outputs. | Portable simulation provides the combinational Q100H/Q101H fetch contract; the Quartus board realization captures the same fetch word in M9K on the falling edge before rising-edge decode. Data-side reads remain Q103H/Q104H and accept debug/image-load writes. | Portable storage has no `initial`; tagged RAM-port/response blocks preserve its model. `frog_quartus_imem` owns board M9K state under `FROG_QUARTUS`. | Address in range when enabled; instruction known after reset. | `FROG_IMEM_*`, `t_mem_word_req`. | Software-image and instruction-fetch tests plus real Quartus timing. | Physical MIF binding #33. |
 | `rv_dmem_ram` | Q103H `t_mem_word_req`; Q104H read word. | Owns data-memory storage with byte-lane write enables. | Portable storage has no `initial`; tagged RAM-port/response blocks preserve its model. `frog_quartus_dmem` owns board M9K state under `FROG_QUARTUS`. | Byte enable legal, word index in range. | `FROG_DMEM_*`, `t_mem_word_req`. | Load/store directed tests, debug checks, and real synthesis. | Physical MIF binding #33. |
 | `rv_ls` | Core/debug `t_core2mem_req`, region read words; emits per-region `t_mem_word_req` and `t_core2mem_resp`. | Decodes one access into exactly one memory-map region, positions byte lanes, and extracts/sign-extends the Q104H read word. | Region/access/response flops use `DFF_RST_EN`. | Exactly one region or error; no core write to IMEM; known read data when valid. | `t_core2mem_req`, `t_mem_region`, `mem_region_from_addr`, `mmio_*` helpers. | Memory/MMIO/VGA side effects represented in retire trace. | None for VGA decode. |
-| `rv_mmio` | `t_mem_word_req`, FPGA inputs, VGA/PS2/UART status; emits Q104H read word, FPGA outputs, board registers, and typed PS2/UART side effects. | Owns the register table below. UART RX pops and TX/control writes assert only for accepted Q103H accesses and byte lane zero. | Registers use `DFF_RST_VAL`; read response uses `DFF_RST_EN`; VGA status uses its documented synchronizer. | Read-only writes ignored; known state; Q104H stable while held; held PS2/UART requests have no side effects. | FPGA/VGA/PS2/UART records and generated `MMIO_*` constants. | `-mmio_smoke` covers UART accepted-access decode; device smokes cover connected behavior. | None for the implemented table. |
+| `rv_mmio` | `t_mem_word_req`, FPGA inputs, VGA/PS2/application-input status; emits Q104H read word, FPGA outputs, board registers, and typed PS2/input side effects. | Owns the register table below. Application-input pops and control writes assert only for accepted Q103H accesses and byte lane zero. | Registers use `DFF_RST_VAL`; read response uses `DFF_RST_EN`; VGA status uses its documented synchronizer. | Read-only writes ignored; known state; Q104H stable while held; held PS2/input requests have no side effects. | FPGA/VGA/PS2/input records and generated `MMIO_*` constants. | `-mmio_smoke` covers application-input accepted-access decode; device smokes cover connected behavior. | None for the implemented table. |
 | `rv_uart_debug_ctrl` | Typed UART debug request/response, debug-memory request/response, CPU halt ack, halt request, and PC-reset pulse. | Halt latches until resume; reset-PC and memory/image operations require halt acknowledgement. ISSUE_MEMORY presents one stable request cycle and WAIT_MEMORY waits for the corresponding completion/error. | State, active request, response, halt request, and one-cycle PC-reset pulse use `DFF_RST*`; all reset to idle/zero. | No memory or PC reset without halt acknowledgement; exactly one memory issue per request. | `uart_ctrl_pkg::t_uart_ctrl_debug_*`, `t_debug_mem_req`, `t_debug_mem_resp`. | Direct bridge tests and later UART/SoC integration monitor. | Multi-beat host iteration and SoC top wiring: #23. |
 
 ## Board MMIO Register Contract
@@ -198,10 +198,10 @@ untouched lanes and then apply the field mask. Reset is synchronous active-high.
 
 | Offset | Register | Access | Reset | Implemented field / behavior |
 | --- | --- | --- | --- | --- |
-| `0x00` | `UART_STATUS` | RO | `0` | Bit 0 RX ready, bit 1 TX ready, bit 2 RX full, bit 3 TX busy, bits `[8:4]` RX count, bits 9/10/11 sticky RX overflow/frame/TX-reject, bit 12 terminal active. Inactive status is zero. |
+| `0x00` | `UART_STATUS` | RO | `0` | Bit 0 input ready, bit 2 input full, bits `[8:4]` input count, and bit 9 sticky rejected-packet overflow. Other bits read zero. |
 | `0x04` | `UART_CONTROL` | WO/W1P | `0` | Bit 0 clears RX FIFO; bit 1 clears sticky errors. Reads return zero. |
 | `0x08` | `UART_RX_DATA` | RO, pop-on-read | `0` | Oldest byte in `[7:0]`; one accepted ready read pops it. Empty reads return zero without a pop. |
-| `0x0c` | `UART_TX_DATA` | WO | `0` | A byte-lane-zero write presents `[7:0]` to TX. Software writes only when TX ready; a rejected write sets sticky TX overflow. Reads return zero. |
+| `0x0c` | `UART_TX_DATA` | reserved | `0` | Reads return zero and writes are ignored; CPU output uses the display/console abstraction. |
 | `0x10`-`0x14` | reserved debug words | reserved | `0` | Read zero and ignore writes. Packet debug does not use CPU MMIO. |
 | `0x20`-`0x34` | `HEX0`-`HEX5` | RW | `0` | Bits `[7:0]` drive the six seven-segment outputs. |
 | `0x38` | `LEDR` | RW | `0` | Bits `[9:0]` drive the red LEDs. |
@@ -215,15 +215,12 @@ untouched lanes and then apply the field mask. Reset is synchronous active-high.
 
 Other unmapped offsets read zero and ignore writes.
 
-## UART Terminal Relationship
+## UART Application-Input Relationship
 
-`uart_terminal` reuses the proven 8-N-1 byte receiver/transmitter and owns the
-16-byte RX FIFO. `rv_mmio` converts accepted CPU reads/writes into typed pop,
-push, and clear pulses. The board wrapper synchronizes SW9 and selects exactly
-one endpoint: debug at zero, application terminal at one. It resets the inactive
-endpoint and muxes TX, so raw characters never enter the debug parser. Switching
-mode while a byte is in flight intentionally abandons it; change SW9 only while
-the UART line is idle.
+`uart_application_input` owns the 16-byte FIFO. The one packet dispatcher
+delivers only validated application-input payloads; `rv_mmio` converts accepted
+CPU reads/control writes into typed pop and clear pulses. Debug and malformed
+packets have no FIFO path. `SW9` has no relationship to this input layer.
 
 ## PS2 Relationship
 

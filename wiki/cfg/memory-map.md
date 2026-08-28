@@ -16,7 +16,7 @@ The contract owns:
 - address/data widths and endianness;
 - region names, ordering, bases, sizes, containment, access, image roles, and
   linker identities;
-- UART terminal/debug and board MMIO offsets, access classes, masks, reset
+- UART application-input and board MMIO offsets, access classes, masks, reset
   values, FIFO/status metadata, and PS/2 fields;
 - VGA text/font geometry, timing, status fields, and pixel clock; and
 - the declared generated-consumer paths.

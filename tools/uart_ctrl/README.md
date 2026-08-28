@@ -24,17 +24,28 @@ python tools/uart_ctrl/uart_ctrl.py --json --dry-run ping
 python tools/uart_ctrl/uart_ctrl.py --json --dry-run read 0x10000000
 ```
 
-The CPU application terminal is a raw byte stream, deliberately separate from
-debug packets. With the serial line idle, set DE10-Lite `SW9=1`, then run:
+Application input uses the same packet protocol as debug/control and does not
+halt the CPU. Send one to four bytes per command:
 
 ```text
-cfg\bin\frog-uart-ctrl.cmd --port COM4 terminal
+cfg\bin\frog-uart-ctrl.cmd --port COM4 application-input 0x79 0x65 0x73 0x0d
 ```
 
-Typed stdin bytes go directly to CPU MMIO RX and target TX bytes appear on
-stdout. Press Ctrl+C to leave. The command emits no halt, memory-write, or
-packet-debug operation. Return `SW9=0` while idle before running `ping`,
-`load-image`, or another debug command.
+For interactive Windows PowerShell input, keep the same packet endpoint and
+type ordinary characters instead:
+
+```text
+python tools/uart_ctrl/uart_ctrl.py --port COM5 interactive-input
+```
+
+Every character is sent as one acknowledged `APPLICATION_INPUT` packet. Enter
+sends `0x0d`, Backspace sends `0x08`, and Ctrl+C ends the host command without
+sending a byte. A failed acknowledgement stops immediately; there is no
+automatic retry. `q` remains normal application input and reaches the target.
+
+The payload is atomically queued in the CPU-visible input FIFO. There is no
+SW9 UART mode and no raw terminal transport; ping, debug, load-image, and live
+input all use the one physical UART packet endpoint.
 
 The copy/paste Windows build, program, play, exit, and debug workflow for the
 FROG Math Game is in the

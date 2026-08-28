@@ -23,9 +23,9 @@ the scanner can validate the format width before writing.
 
 The generic callback boundary keeps formatting and scanning independent of
 transport. `frog_console_output_init` adapts a VGA `frog_console_t` to
-`frog_output_t`. An application may adapt the Issue #184 UART API with wrappers
-that call `frog_uart_putc` and `frog_uart_getc`; those wrappers reuse the UART
-blocking/readiness/MMIO implementation and add no second UART path. The
+`frog_output_t`. An application may adapt Issue #184 input with a wrapper that
+calls `frog_uart_getc`; it reuses the FIFO blocking/readiness/MMIO implementation
+and adds no second UART path. The
 existing `frog_console_input_poll` and `frog_console_input_poll_ps2` remain the
 nonblocking character layer for games and event loops. This library changes no
 UART, PS/2, VGA storage, or MMIO contract.

@@ -77,26 +77,24 @@ class MemoryMapContractTests(unittest.TestCase):
             {
                 "base_region": "uart_debug",
                 "access_width": 32,
-                "behavior": "switch_selected_application_terminal_with_debug_transport",
+                "behavior": "unified_packet_transport_with_application_input_fifo",
                 "offsets": {
                     "status": 0x00, "control": 0x04, "rx_data": 0x08,
                     "tx_data": 0x0C, "debug_addr": 0x10, "debug_data": 0x14,
                 },
                 "access": {
                     "status": "ro", "control": "wo_w1p",
-                    "rx_data": "ro_pop_on_read", "tx_data": "wo_push",
+                    "rx_data": "ro_pop_on_read", "tx_data": "reserved",
                     "debug_addr": "reserved", "debug_data": "reserved",
                 },
-                "read_masks": {"status": 0x1FFF, "rx_data": 0xFF},
-                "write_masks": {"control": 0x3, "tx_data": 0xFF},
-                "terminal": {
+                "read_masks": {"status": 0x3F5, "rx_data": 0xFF},
+                "write_masks": {"control": 0x3},
+                "application_input": {
                     "fifo_depth": 16,
                     "data_fields": {"data": "7:0"},
                     "status_fields": {
-                        "rx_ready": 0, "tx_ready": 1, "rx_full": 2,
-                        "tx_busy": 3, "rx_count": "8:4",
-                        "rx_overflow_seen": 9, "rx_frame_error_seen": 10,
-                        "tx_overflow_seen": 11, "active": 12,
+                        "ready": 0, "full": 2, "count": "8:4",
+                        "overflow_seen": 9,
                     },
                     "control_fields": {"clear_rx": 0, "clear_errors": 1},
                 },

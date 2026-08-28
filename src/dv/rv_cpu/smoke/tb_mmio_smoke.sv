@@ -10,8 +10,8 @@ module tb_mmio_smoke;
     t_fpga_inputs fpga_inputs = '0;
     t_vga_status vga_status = '0;
     t_mmio_ps2_status ps2_status = '0;
-    t_uart_terminal_status uart_status = '0;
-    t_uart_terminal_req uart_req;
+    t_uart_application_input_status application_input_status = '0;
+    t_uart_application_input_req application_input_req;
     logic [RV_XLEN-1:0] rd_word_Q104H;
     t_fpga_outputs fpga_outputs;
     t_mmio_regs mmio_regs;
@@ -165,15 +165,13 @@ module tb_mmio_smoke;
     endtask
 
     task automatic check_uart_registers;
-        uart_status = '{
-            rx_data:             8'h35,
-            rx_ready:            1'b1,
-            tx_ready:            1'b1,
-            rx_count:            1,
-            active:              1'b1,
+        application_input_status = '{
+            data:                8'h35,
+            ready:               1'b1,
+            count:               1,
             default:             '0
         };
-        drive_read(MMIO_STATUS_OFFSET, 32'h0000_1013);
+        drive_read(MMIO_STATUS_OFFSET, 32'h0000_0011);
 
         @(negedge clk);
         ready_Q103H = 1'b0;
@@ -182,15 +180,15 @@ module tb_mmio_smoke;
                       lane_wr_en: MEM_BYTE_EN_NONE, wr_word: '0};
         @(posedge clk);
         #1;
-        if (uart_req.rx_pop)
+        if (application_input_req.pop)
             $fatal(1, "UART RX popped while MMIO stage was held");
         @(negedge clk);
         ready_Q103H = 1'b1;
         @(posedge clk);
         #1;
-        if (!uart_req.rx_pop || (rd_word_Q104H !== 32'h0000_0035))
+        if (!application_input_req.pop || (rd_word_Q104H !== 32'h0000_0035))
             $fatal(1, "UART RX accepted-read mismatch pop=%0b data=%08x",
-                   uart_req.rx_pop, rd_word_Q104H);
+                   application_input_req.pop, rd_word_Q104H);
         drive_idle();
 
         @(negedge clk);
@@ -199,9 +197,9 @@ module tb_mmio_smoke;
                       lane_wr_en: 4'b0001, wr_word: 32'h0000_0041};
         @(posedge clk);
         #1;
-        if (!uart_req.tx_push || (uart_req.tx_data !== 8'h41))
-            $fatal(1, "UART TX accepted-write mismatch push=%0b data=%02x",
-                   uart_req.tx_push, uart_req.tx_data);
+        if (application_input_req != '0)
+            $fatal(1, "reserved UART TX write produced input side effect request=%p",
+                   application_input_req);
         drive_idle();
 
         @(negedge clk);
@@ -210,8 +208,8 @@ module tb_mmio_smoke;
                       lane_wr_en: 4'b0010, wr_word: 32'h0000_4100};
         @(posedge clk);
         #1;
-        if (uart_req.tx_push)
-            $fatal(1, "UART TX accepted a write without byte lane zero");
+        if (application_input_req != '0)
+            $fatal(1, "reserved UART TX lane write produced input side effect");
         drive_idle();
 
         @(negedge clk);
@@ -220,8 +218,9 @@ module tb_mmio_smoke;
                       lane_wr_en: 4'b0001, wr_word: 32'h0000_0003};
         @(posedge clk);
         #1;
-        if (!uart_req.clear_rx || !uart_req.clear_errors)
-            $fatal(1, "UART control W1P decode mismatch request=%p", uart_req);
+        if (!application_input_req.clear || !application_input_req.clear_errors)
+            $fatal(1, "UART control W1P decode mismatch request=%p",
+                   application_input_req);
         drive_idle();
 
         saved_mmio_regs = mmio_regs;
