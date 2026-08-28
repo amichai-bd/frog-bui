@@ -34,8 +34,6 @@ initialized regions produced by the builder software-image flow.
   tool translates each key into the existing acknowledged packet command.
 - Let a keyboard-event consumer select named or interactive keys translated to
   complete PS/2 Set-2 make/break events on that same command.
-- Let a keyboard-event consumer select named or interactive keys translated to
-  complete PS/2 Set-2 make/break events on that same command.
 - Stop immediately and actionably on timeout, malformed response, CRC failure,
   sequence/response-echo mismatch, or non-OK target status, including a failed
   beat that terminates a burst read.
@@ -115,20 +113,6 @@ characters order left-Shift make, key make, key break, then left-Shift break.
 The target application consumes the same `frog_keyboard_event_t` API used by
 physical PS/2 input and does not know which source supplied the event.
 
-### Send source-agnostic keyboard events
-
-```text
-frog-uart-ctrl --port COM4 input-key left --action tap
-python tools/uart_ctrl/uart_ctrl.py --port COM4 interactive-keyboard
-```
-
-Keyboard mode sends Set-2 rather than raw application characters. Every
-complete make or break event is one atomically queued `APPLICATION_INPUT`
-packet. A tap is make then break; extended releases use `E0 F0 code`. Shifted
-characters order left-Shift make, key make, key break, then left-Shift break.
-The target application consumes the same `frog_keyboard_event_t` API used by
-physical PS/2 input and does not know which source supplied the event.
-
 ## Safety And Recovery
 
 - Live commands require an explicit `--port`.
@@ -139,8 +123,6 @@ physical PS/2 input and does not know which source supplied the event.
   should fix an argument, port, timeout, CRC/link, target status, or image.
 - Interactive input stops on the first failed acknowledgement rather than
   hiding or resending a character.
-- Keyboard input also stops without retry or a compensating release; diagnostics
-  report how many complete event packets were acknowledged.
 - Keyboard input also stops without retry or a compensating release; diagnostics
   report how many complete event packets were acknowledged.
 
@@ -160,8 +142,6 @@ physical PS/2 input and does not know which source supplied the event.
 - Dry-run proves the exact packet stream without importing/opening serial.
 - Interactive tests prove Enter/Backspace mapping, sequence progression,
   extended-key suppression, one serial open, and failure without retry.
-- Keyboard tests prove normal/extended make and break bytes, Shift ordering,
-  repeats, exact packet boundaries, and partial-tap failure without retry.
 - Keyboard tests prove normal/extended make and break bytes, Shift ordering,
   repeats, exact packet boundaries, and partial-tap failure without retry.
 - PRD, technical spec, wrappers, skill guidance, and implementation agree.

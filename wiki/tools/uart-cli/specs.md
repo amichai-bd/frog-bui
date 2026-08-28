@@ -276,7 +276,8 @@ Operational failures return exit `1` and an error object:
 
 Argument failures return exit `2` with `kind: usage-error`. Error kinds include
 `image-error`, `serial-error`, `timeout`, `protocol-error`, `crc-error`,
-`sequence-error`, and `target-status-error`.
+`sequence-error`, `target-status-error`, `interactive-input-error`, and
+`keyboard-input-error`.
 
 ## Text Output And Exit Codes
 

@@ -36,6 +36,13 @@ static void frog_keyboard_recover_source(
     input->next_source = frog_keyboard_other_source(source);
 }
 
+static void frog_keyboard_reset_state(frog_keyboard_input_t *input)
+{
+    frog_keyboard_init(&input->keyboard);
+    input->owner = FROG_KEYBOARD_SOURCE_NONE;
+    input->next_source = FROG_KEYBOARD_SOURCE_PS2;
+}
+
 void frog_keyboard_input_init_sources(
     frog_keyboard_input_t *input,
     frog_scancode_source_config_t ps2,
@@ -47,7 +54,7 @@ void frog_keyboard_input_init_sources(
     }
     input->ps2 = ps2;
     input->uart = uart;
-    frog_keyboard_input_reset(input);
+    frog_keyboard_reset_state(input);
 }
 
 void frog_keyboard_input_init(frog_keyboard_input_t *input)
@@ -67,9 +74,12 @@ void frog_keyboard_input_reset(frog_keyboard_input_t *input)
     if (input == NULL) {
         return;
     }
-    frog_keyboard_init(&input->keyboard);
-    input->owner = FROG_KEYBOARD_SOURCE_NONE;
-    input->next_source = FROG_KEYBOARD_SOURCE_PS2;
+    if (input->owner == FROG_KEYBOARD_SOURCE_PS2 ||
+        input->owner == FROG_KEYBOARD_SOURCE_UART) {
+        frog_keyboard_recover_source(input, input->owner);
+        return;
+    }
+    frog_keyboard_reset_state(input);
 }
 
 void frog_keyboard_input_clear(frog_keyboard_input_t *input)
@@ -83,7 +93,7 @@ void frog_keyboard_input_clear(frog_keyboard_input_t *input)
     if (input->uart.recover != NULL) {
         input->uart.recover(input->uart.context);
     }
-    frog_keyboard_input_reset(input);
+    frog_keyboard_reset_state(input);
 }
 
 frog_keyboard_poll_result_t frog_keyboard_input_poll(

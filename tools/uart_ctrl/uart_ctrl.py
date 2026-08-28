@@ -341,10 +341,7 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
     )
     key_parser.add_argument(
         "key",
-        help=(
-            "lowercase key name, for example a, left, enter, space, "
-            "left-shift, or page-down"
-        ),
+        help="supported key name: " + ", ".join(SET2_KEY_MAKE),
     )
     key_parser.add_argument(
         "--action",
@@ -949,15 +946,18 @@ def execute_input_key_plan(
 InteractiveKeyReader = Callable[[], str]
 
 
-def _windows_console_key_reader() -> InteractiveKeyReader:
+def _windows_console_key_reader(
+    error_type: type[UARTCLIError] = InteractiveInputError,
+    command_name: str = "interactive-input",
+) -> InteractiveKeyReader:
     if sys.platform != "win32" or not sys.stdin.isatty():
-        raise InteractiveInputError(
-            "interactive input requires an interactive Windows PowerShell console"
+        raise error_type(
+            f"{command_name} requires an interactive Windows PowerShell console"
         )
     try:
         import msvcrt
     except ImportError as exc:  # pragma: no cover - guarded by the platform check.
-        raise InteractiveInputError("Windows console input support is unavailable") from exc
+        raise error_type("Windows console input support is unavailable") from exc
     return msvcrt.getwch
 
 
@@ -1069,7 +1069,12 @@ def execute_interactive_keyboard(
     transport_factory: TransportFactory,
     key_reader: Optional[InteractiveKeyReader] = None,
 ) -> tuple[int, int]:
-    reader = _windows_console_key_reader() if key_reader is None else key_reader
+    reader = (
+        _windows_console_key_reader(
+            InteractiveKeyboardError, "interactive-keyboard"
+        )
+        if key_reader is None else key_reader
+    )
     sequence = 0
     acknowledged_keys = 0
     acknowledged_events = 0

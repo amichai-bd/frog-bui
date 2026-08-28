@@ -413,7 +413,36 @@ class CLITests(unittest.TestCase):
             [(0, 0x00006BE0, 0x3), (1, 0x006BF0E0, 0x7)],
         )
 
-    def test_input_key_table_matches_decoder_event_bounds(self) -> None:
+    def test_input_key_table_matches_canonical_literal_mapping(self) -> None:
+        expected = {
+            "a": (0x1C,), "b": (0x32,), "c": (0x21,), "d": (0x23,),
+            "e": (0x24,), "f": (0x2B,), "g": (0x34,), "h": (0x33,),
+            "i": (0x43,), "j": (0x3B,), "k": (0x42,), "l": (0x4B,),
+            "m": (0x3A,), "n": (0x31,), "o": (0x44,), "p": (0x4D,),
+            "q": (0x15,), "r": (0x2D,), "s": (0x1B,), "t": (0x2C,),
+            "u": (0x3C,), "v": (0x2A,), "w": (0x1D,), "x": (0x22,),
+            "y": (0x35,), "z": (0x1A,),
+            "1": (0x16,), "2": (0x1E,), "3": (0x26,), "4": (0x25,),
+            "5": (0x2E,), "6": (0x36,), "7": (0x3D,), "8": (0x3E,),
+            "9": (0x46,), "0": (0x45,),
+            "grave": (0x0E,), "minus": (0x4E,), "equals": (0x55,),
+            "left-bracket": (0x54,), "right-bracket": (0x5B,),
+            "backslash": (0x5D,), "semicolon": (0x4C,),
+            "apostrophe": (0x52,), "comma": (0x41,),
+            "period": (0x49,), "slash": (0x4A,), "space": (0x29,),
+            "enter": (0x5A,), "backspace": (0x66,), "tab": (0x0D,),
+            "escape": (0x76,), "left-shift": (0x12,),
+            "right-shift": (0x59,), "caps-lock": (0x58,),
+            "left-control": (0x14,), "left-alt": (0x11,),
+            "right-control": (0xE0, 0x14),
+            "right-alt": (0xE0, 0x11), "up": (0xE0, 0x75),
+            "down": (0xE0, 0x72), "left": (0xE0, 0x6B),
+            "right": (0xE0, 0x74), "home": (0xE0, 0x6C),
+            "end": (0xE0, 0x69), "insert": (0xE0, 0x70),
+            "delete": (0xE0, 0x71), "page-up": (0xE0, 0x7D),
+            "page-down": (0xE0, 0x7A),
+        }
+        self.assertEqual(uart_ctrl.SET2_KEY_MAKE, expected)
         for key_name, make in uart_ctrl.SET2_KEY_MAKE.items():
             with self.subTest(key=key_name):
                 self.assertIn(len(make), (1, 2))
@@ -663,6 +692,17 @@ class CLITests(unittest.TestCase):
             )
         self.assertEqual(return_code, 1)
         self.assertIn("Windows PowerShell console", stderr.getvalue())
+
+    def test_interactive_keyboard_preflight_names_keyboard_command(self) -> None:
+        stderr = io.StringIO()
+        with mock.patch.object(uart_ctrl.sys, "platform", "linux"), redirect_stderr(stderr):
+            return_code = uart_ctrl.main(
+                ["--port", "loopback", "interactive-keyboard"],
+                lambda *_: self.fail("console preflight opened transport"),
+            )
+        self.assertEqual(return_code, 1)
+        self.assertIn("keyboard-input-error", stderr.getvalue())
+        self.assertIn("interactive-keyboard", stderr.getvalue())
 
     def test_live_ping_uses_fake_transport_and_decodes_json(self) -> None:
         captured: list[bytes] = []

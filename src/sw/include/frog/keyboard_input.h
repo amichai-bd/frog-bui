@@ -53,7 +53,8 @@ void frog_keyboard_input_init_sources(
     frog_scancode_source_config_t uart
 );
 
-// Software-only reset preserves configured sources and releases any owner.
+// Reset preserves configured sources and recovers an active owner before
+// discarding decoder/modifier state. Call only after initialization.
 void frog_keyboard_input_reset(frog_keyboard_input_t *input);
 
 // Recover both configured sources, then reset decoder/modifier/owner state.

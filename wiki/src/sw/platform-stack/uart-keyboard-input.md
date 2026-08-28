@@ -68,6 +68,22 @@ Repeated console keys produce repeated complete taps. The tool stops on an
 unsupported mapping or first failed acknowledgement and does not retry or send
 a compensating release.
 
+The canonical make-byte mapping is:
+
+| Group | Exact `input-key` name and make bytes |
+| --- | --- |
+| Letters | `a=1C`, `b=32`, `c=21`, `d=23`, `e=24`, `f=2B`, `g=34`, `h=33`, `i=43`, `j=3B`, `k=42`, `l=4B`, `m=3A`, `n=31`, `o=44`, `p=4D`, `q=15`, `r=2D`, `s=1B`, `t=2C`, `u=3C`, `v=2A`, `w=1D`, `x=22`, `y=35`, `z=1A` |
+| Number row | `1=16`, `2=1E`, `3=26`, `4=25`, `5=2E`, `6=36`, `7=3D`, `8=3E`, `9=46`, `0=45` |
+| Punctuation | `grave=0E`, `minus=4E`, `equals=55`, `left-bracket=54`, `right-bracket=5B`, `backslash=5D`, `semicolon=4C`, `apostrophe=52`, `comma=41`, `period=49`, `slash=4A` |
+| Basic keys | `space=29`, `enter=5A`, `backspace=66`, `tab=0D`, `escape=76` |
+| Modifiers | `left-shift=12`, `right-shift=59`, `caps-lock=58`, `left-control=14`, `left-alt=11`, `right-control=E0 14`, `right-alt=E0 11` |
+| Navigation | `up=E0 75`, `down=E0 72`, `left=E0 6B`, `right=E0 74`, `home=E0 6C`, `end=E0 69`, `insert=E0 70`, `delete=E0 71`, `page-up=E0 7D`, `page-down=E0 7A` |
+
+Release bytes follow only the grammar above: prepend `F0` to a nonextended
+make, or insert `F0` after `E0` for an extended make. The Python unit test owns
+an independent literal copy of this table so a changed constant cannot validate
+itself.
+
 The older `application-input` and `interactive-input` commands remain raw-byte
 interfaces for programs such as `fpga-demo`; their behavior is unchanged.
 

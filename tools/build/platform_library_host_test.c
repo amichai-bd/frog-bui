@@ -283,6 +283,7 @@ static void scripted_scancode_recover(void *context)
 
     if (source != NULL) {
         ++source->recoveries;
+        source->index = source->count;
     }
 }
 
@@ -331,6 +332,10 @@ static bool test_keyboard_input_arbitration(void)
         FROG_SCANCODE_BYTE, FROG_SCANCODE_ERROR
     };
     static const uint8_t recovery_bytes[] = {0xe0u, 0u};
+    static const frog_scancode_result_t reset_results[] = {
+        FROG_SCANCODE_BYTE, FROG_SCANCODE_EMPTY, FROG_SCANCODE_BYTE
+    };
+    static const uint8_t reset_bytes[] = {0xf0u, 0u, 0x1cu};
     scripted_scancode_source_t ps2;
     scripted_scancode_source_t uart;
     frog_keyboard_input_t input;
@@ -447,6 +452,24 @@ static bool test_keyboard_input_arbitration(void)
     CHECK(input.owner == FROG_KEYBOARD_SOURCE_NONE);
     CHECK(!input.keyboard.extended_pending && !input.keyboard.break_pending);
     CHECK(ps2.recoveries == 1u && uart.recoveries == 1u);
+
+    ps2 = (scripted_scancode_source_t){
+        reset_results, reset_bytes, 3u, 0u, 0u
+    };
+    uart = (scripted_scancode_source_t){NULL, NULL, 0u, 0u, 0u};
+    frog_keyboard_input_init_sources(
+        &input, scripted_scancode_config(&ps2), scripted_scancode_config(&uart)
+    );
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EMPTY);
+    CHECK(input.owner == FROG_KEYBOARD_SOURCE_PS2 &&
+          input.keyboard.break_pending);
+    frog_keyboard_input_reset(&input);
+    CHECK(ps2.recoveries == 1u && ps2.index == ps2.count);
+    CHECK(input.owner == FROG_KEYBOARD_SOURCE_NONE &&
+          !input.keyboard.break_pending);
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EMPTY);
 
     event.key = (frog_key_code_t)'a';
     event.ascii = (uint8_t)'a';
