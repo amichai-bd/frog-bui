@@ -31,6 +31,18 @@ halt the CPU. Send one to four bytes per command:
 cfg\bin\frog-uart-ctrl.cmd --port COM4 application-input 0x79 0x65 0x73 0x0d
 ```
 
+For interactive Windows PowerShell input, keep the same packet endpoint and
+type ordinary characters instead:
+
+```text
+python tools/uart_ctrl/uart_ctrl.py --port COM5 interactive-input
+```
+
+Every character is sent as one acknowledged `APPLICATION_INPUT` packet. Enter
+sends `0x0d`, Backspace sends `0x08`, and Ctrl+C ends the host command without
+sending a byte. A failed acknowledgement stops immediately; there is no
+automatic retry. `q` remains normal application input and reaches the target.
+
 The payload is atomically queued in the CPU-visible input FIFO. There is no
 SW9 UART mode and no raw terminal transport; ping, debug, load-image, and live
 input all use the one physical UART packet endpoint.

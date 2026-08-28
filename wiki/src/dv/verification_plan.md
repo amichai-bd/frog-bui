@@ -149,9 +149,11 @@ packing, reserved TX behavior, and that input pop/control pulses occur only on
 accepted lane-zero MMIO accesses.
 
 Full debug-memory readback and byte-enable scoreboarding and failed-beat burst
-termination remain gaps. Connected CPU application-input execution requires
-the Issue #184 DE10-Lite acceptance sequence; simulator component results alone
-do not satisfy it.
+termination remain gaps. The level1 `uart-application-input-soc-software` test
+serializes a real packet through the dispatcher and FIFO, observes the CPU's
+retired UART RX-data MMIO read, proves retirement before/during/after input, and
+requires zero debug-memory, halt, and reset-PC activity. Physical UART/link and
+DE10-Lite acceptance remain separate hardware evidence.
 
 ### PS/2 Input And FIFO
 
@@ -194,6 +196,7 @@ and observes the passing signature plus final VGA state. Demo contracts addition
 | `mmio-basic` | LEDR, six HEX mirrors, VGA color, and signature `0x4d4d494f`. |
 | `vga-pixel-smoke` | Banner, custom glyph data, placed codepoint, VGA color, and signature `0x56474150`; level1 also executes the image and observes timed scanout. |
 | `console-demo` | Host tests retain deterministic callback input; the target build polls PS2 MMIO, and level1 injects serialized Set-2 input before checking `FROG CONSOLE` and signature `0x434f4e53`. |
+| `uart-application-input` | A focused target image polls UART status, consumes `0xa5` through `frog_uart_getc`, retires before/during/after the serialized packet, and writes signature `0x5541494e`. |
 | `fpga-demo` | Source/artifact wiring and initialized signature symbol `0x46504741`; no simulation selector. |
 
 ### Executable SoC Tests
@@ -213,7 +216,10 @@ and font storage, foreground/background/blank pixels, active-low sync widths,
 and CPU-domain status after CDC settling. `console-demo-soc-software` drives a
 deterministic serialized Set-2 sequence through the synchronized PS2 pins,
 including malformed-entry recovery, and checks the translated text, color,
-signature, and final PS2 public state. The common harness centralizes controlled
+signature, and final PS2 public state. `uart-application-input-soc-software`
+serializes the packet protocol through UART RX and proves live CPU FIFO/MMIO
+consumption without any debug-control side effect. The common harness
+centralizes controlled
 memory hierarchy used only for poison/load/sentinel setup. A verified
 `-prebuilt` path remains split-host diagnostic evidence and must validate
 current selector/source/header/linker/map inputs and artifact hashes before
@@ -291,7 +297,7 @@ Known gaps include:
   closure;
 - the UART/debug end-to-end cases listed in its component section;
 - VGA frame-image comparison and physical-monitor acceptance;
-- connected UART-driven CPU image execution and wider interactive console cases;
+- physical UART-link reliability/board acceptance and wider interactive console cases;
 - full assertion execution when only ModelSim ASE is available; and
 - FPGA timing, programming, and physical-board evidence where the owning board
   and FPGA specifications require it.

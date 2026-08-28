@@ -37,14 +37,13 @@ advance.
 
 ### UART Answer Workflow
 
-Load and resume `fpga-demo`, then send each input line as one or more
-application-input packets, including carriage return:
+Load and resume `fpga-demo`, then start the interactive packet frontend:
 
 ```text
-python tools/uart_ctrl/uart_ctrl.py --port <port> application-input 0x79 0x65 0x73 0x0d
+python tools/uart_ctrl/uart_ctrl.py --port <port> interactive-input
 ```
 
-Send `yes` to start. On the first question send `5` and observe
+Type `yes` and press Enter to start. On the first question type `5` and observe
 `WRONG, TRY AGAIN.`, then send `4` and observe `CORRECT! LED PARTY!` plus the
 LEDR0-to-LEDR9 chase. The next question accepts the multi-digit answer `56` as
 one line. Type `q` at any answer prompt to return to the start menu; `no` keeps
@@ -52,6 +51,12 @@ the game exited until `yes`. While waiting,
 LEDR0 stays on and LEDR8 toggles as the CPU-running heartbeat. The done value
 is replaced by the correct-answer LED chase before the waiting heartbeat
 resumes. Application-input is a normal packet command and does not halt the CPU.
+Each key is sent as one acknowledged packet; Enter maps to `0x0d`, Backspace
+maps to `0x08`, and Ctrl+C exits the host frontend. The finite
+`application-input 0x79 0x65 0x73 0x0d` form remains available for scripts,
+but a batched line plus carriage return can be rendered and cleared between VGA
+scans. Per-key interactive input leaves the typed text visible while software
+waits for Enter.
 
 ## Build And Artifact Contract
 
@@ -101,8 +106,12 @@ Windows simulation uses `-software_toolchain wsl` to cross-compile, then runs
 ModelSim/Questa natively; only that real run is execution evidence.
 
 `-software_image_sim` builds and executes `c-smoke`, `mmio-basic`,
-`illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` through
-CPU/memory/MMIO RTL. The `c-smoke` test checks the committed stream and final
+`illegal-trap-runtime`, `vga-pixel-smoke`, `console-demo`, and
+`uart-application-input` through
+CPU/memory/MMIO RTL. The `uart-application-input` selector additionally sends a
+serialized packet through the real dispatcher/FIFO, observes the CPU's retired
+UART MMIO read, proves retirement before/during/after input, and excludes
+debug-memory, halt, and reset-PC requests. The `c-smoke` test checks the committed stream and final
 public VGA state after its target-side console-I/O self-check. The VGA test
 adds timed digital scanout oracles; the console test injects serialized PS2
 frames and checks translation/recovery and rendered state. `-dry_run` validates

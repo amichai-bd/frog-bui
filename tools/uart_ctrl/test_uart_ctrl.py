@@ -85,6 +85,40 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(protocol.crc16_ccitt(request.encode()[:14]), 0x3730)
         self.assertEqual(request.encode().hex(), "a5017f0000000000000000000f013037")
 
+    def test_application_input_accepts_three_contiguous_bytes(self) -> None:
+        request = protocol.Request(
+            protocol.Opcode.APPLICATION_INPUT,
+            sequence=0x41,
+            data=0x000D6261,
+            byte_enable=0x7,
+        )
+        self.assertEqual(request.encode()[12], 0x7)
+
+    def test_memory_requests_reject_application_only_byte_enable(self) -> None:
+        for opcode in (
+            protocol.Opcode.READ,
+            protocol.Opcode.WRITE,
+            protocol.Opcode.BURST_READ,
+            protocol.Opcode.BURST_WRITE,
+            protocol.Opcode.LOAD_IMAGE,
+        ):
+            with self.subTest(opcode=opcode), self.assertRaisesRegex(
+                ValueError, "not legal"
+            ):
+                protocol.Request(
+                    opcode,
+                    sequence=0x42,
+                    address=0x10000000,
+                    byte_enable=0x7,
+                ).encode()
+
+    def test_response_accepts_application_input_byte_enable_echo(self) -> None:
+        response = protocol.Response.decode(
+            make_response(sequence=0x43, byte_enable=0x7),
+            expected_sequence=0x43,
+        )
+        self.assertEqual(response.byte_enable, 0x7)
+
     def test_response_decodes_little_endian_fields(self) -> None:
         packet = make_response(
             sequence=0x23,
@@ -298,6 +332,7 @@ class CLITests(unittest.TestCase):
             "reset-pc",
             "resume",
             "application-input",
+            "interactive-input",
             "load-image",
         ):
             self.assertIn(command, help_text)
@@ -353,6 +388,152 @@ class CLITests(unittest.TestCase):
                 ["--dry-run", "application-input", "1", "2", "3", "4", "5"]
             )
         self.assertEqual(raised.exception.code, 2)
+
+    def test_interactive_input_sends_one_acknowledged_packet_per_key(self) -> None:
+        captured: list[bytes] = []
+        factory_calls: list[tuple[str, int, float]] = []
+        keys = iter(["q", "\r", "5", "\b", KeyboardInterrupt()])
+
+        def factory(port: str, baud: int, timeout: float) -> FakeTransport:
+            factory_calls.append((port, baud, timeout))
+            return FakeTransport(captured)
+
+        def read_key() -> str:
+            value = next(keys)
+            if isinstance(value, BaseException):
+                raise value
+            return value
+
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--port", "loopback", "interactive-input"],
+                factory,
+                read_key,
+            )
+
+        self.assertEqual(return_code, 0)
+        self.assertEqual(factory_calls, [("loopback", 115200, 1.0)])
+        self.assertEqual(len(captured), 4)
+        self.assertEqual(
+            [packet[2] for packet in captured],
+            [int(protocol.Opcode.APPLICATION_INPUT)] * 4,
+        )
+        self.assertEqual([packet[3] for packet in captured], [0, 1, 2, 3])
+        self.assertEqual(
+            [int.from_bytes(packet[8:12], "little") for packet in captured],
+            [ord("q"), 0x0D, ord("5"), 0x08],
+        )
+        self.assertEqual([packet[12] for packet in captured], [0x1] * 4)
+        self.assertIn("acknowledged 4 application-input byte(s); no retries", stdout.getvalue())
+
+    def test_interactive_input_ignores_complete_windows_extended_key(self) -> None:
+        captured: list[bytes] = []
+        keys = iter(["\xe0", "K", "a", KeyboardInterrupt()])
+
+        def read_key() -> str:
+            value = next(keys)
+            if isinstance(value, BaseException):
+                raise value
+            return value
+
+        with redirect_stdout(io.StringIO()):
+            return_code = uart_ctrl.main(
+                ["--port", "loopback", "interactive-input"],
+                lambda *_: FakeTransport(captured),
+                read_key,
+            )
+
+        self.assertEqual(return_code, 0)
+        self.assertEqual(len(captured), 1)
+        self.assertEqual(int.from_bytes(captured[0][8:12], "little"), ord("a"))
+
+    def test_interactive_input_target_error_stops_without_retry(self) -> None:
+        captured: list[bytes] = []
+        keys = iter(["4", "5"])
+
+        def read_key() -> str:
+            return next(keys)
+
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            return_code = uart_ctrl.main(
+                ["--port", "loopback", "interactive-input"],
+                lambda *_: FakeTransport(captured, protocol.Status.MALFORMED),
+                read_key,
+            )
+
+        self.assertEqual(return_code, 1)
+        self.assertEqual(len(captured), 1)
+        self.assertEqual(int.from_bytes(captured[0][8:12], "little"), ord("4"))
+
+    def test_interactive_input_interrupt_during_ack_is_not_reported_as_pass(self) -> None:
+        captured: list[bytes] = []
+
+        class InterruptedTransport(FakeTransport):
+            def exchange(self, packet: bytes, response_count: int) -> list[bytes]:
+                self.captured.append(packet)
+                raise KeyboardInterrupt
+
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            return_code = uart_ctrl.main(
+                ["--port", "loopback", "interactive-input"],
+                lambda *_: InterruptedTransport(captured),
+                lambda: "4",
+            )
+
+        self.assertEqual(return_code, 1)
+        self.assertEqual(len(captured), 1)
+        self.assertNotIn("RESULT: PASS", stdout.getvalue())
+        self.assertIn("target acceptance is unknown", stderr.getvalue())
+        self.assertIn("no retry was attempted", stderr.getvalue())
+
+    def test_interactive_input_sequence_wraps_modulo_256(self) -> None:
+        captured: list[bytes] = []
+        keys = iter(["a"] * 257 + [KeyboardInterrupt()])
+
+        def read_key() -> str:
+            value = next(keys)
+            if isinstance(value, BaseException):
+                raise value
+            return value
+
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--port", "loopback", "interactive-input"],
+                lambda *_: FakeTransport(captured),
+                read_key,
+            )
+
+        self.assertEqual(return_code, 0)
+        self.assertEqual(len(captured), 257)
+        self.assertEqual([packet[3] for packet in captured[-3:]], [254, 255, 0])
+        self.assertIn("acknowledged 257 application-input byte(s)", stdout.getvalue())
+
+    def test_interactive_input_rejects_json_and_dry_run_before_transport(self) -> None:
+        for arguments in (
+            ["--json", "--port", "loopback", "interactive-input"],
+            ["--dry-run", "interactive-input"],
+        ):
+            with self.subTest(arguments=arguments):
+                with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+                    uart_ctrl.main(
+                        arguments,
+                        lambda *_: self.fail("invalid interactive mode opened transport"),
+                    )
+                self.assertEqual(raised.exception.code, 2)
+
+    def test_interactive_input_requires_windows_console_before_transport(self) -> None:
+        stderr = io.StringIO()
+        with mock.patch.object(uart_ctrl.sys, "platform", "linux"), redirect_stderr(stderr):
+            return_code = uart_ctrl.main(
+                ["--port", "loopback", "interactive-input"],
+                lambda *_: self.fail("console preflight opened transport"),
+            )
+        self.assertEqual(return_code, 1)
+        self.assertIn("Windows PowerShell console", stderr.getvalue())
 
     def test_live_ping_uses_fake_transport_and_decodes_json(self) -> None:
         captured: list[bytes] = []

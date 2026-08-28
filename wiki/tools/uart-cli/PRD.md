@@ -30,6 +30,8 @@ initialized regions produced by the builder software-image flow.
   and `load-image`, plus live CPU input through packetized `application-input`.
 - Make the exact outgoing packet, sequence, address, data, byte enable, burst
   length, and CRC visible in dry-run and JSON.
+- Let a Windows PowerShell user type application characters normally while the
+  tool translates each key into the existing acknowledged packet command.
 - Stop immediately and actionably on timeout, malformed response, CRC failure,
   sequence/response-echo mismatch, or non-OK target status, including a failed
   beat that terminates a burst read.
@@ -82,6 +84,19 @@ The command packetizes one-to-four bytes and atomically queues them for CPU
 software. It does not halt the CPU or write target memory. No switch setting is
 required before debug commands, `load-image`, or application input.
 
+### Type live CPU application input
+
+```text
+python tools/uart_ctrl/uart_ctrl.py --port COM5 interactive-input
+```
+
+The text-only PowerShell frontend keeps one serial session open and sends one
+ordinary `APPLICATION_INPUT` packet per key, waiting for its acknowledgement
+before reading the next key. Enter maps to carriage return and Backspace maps
+to `0x08`; Ctrl+C exits locally, while `q` is delivered to the CPU like any
+other character. The frontend adds no raw UART transport, retry, delay, or
+hardware mode.
+
 ## Safety And Recovery
 
 - Live commands require an explicit `--port`.
@@ -90,6 +105,8 @@ required before debug commands, `load-image`, or application input.
 - A failed load stops before reset/resume; the CPU therefore remains halted.
 - The CLI never retries automatically. The error identifies whether the user
   should fix an argument, port, timeout, CRC/link, target status, or image.
+- Interactive input stops on the first failed acknowledgement rather than
+  hiding or resending a character.
 
 ## Non-Goals
 
@@ -105,6 +122,8 @@ required before debug commands, `load-image`, or application input.
 - Protocol, response, image, CLI, and fake-transport unit tests pass.
 - JSON and human output are deterministic and expose actionable failures.
 - Dry-run proves the exact packet stream without importing/opening serial.
+- Interactive tests prove Enter/Backspace mapping, sequence progression,
+  extended-key suppression, one serial open, and failure without retry.
 - PRD, technical spec, wrappers, skill guidance, and implementation agree.
 
 

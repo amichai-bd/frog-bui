@@ -3,7 +3,8 @@
 ## Purpose
 
 SoC integration tests execute generated freestanding software through the real
-CPU, memory subsystem, MMIO, VGA, and PS/2 boundaries. They are level1 tests:
+CPU, memory subsystem, MMIO, VGA, PS/2, and packet-UART boundaries. They are
+level1 tests:
 component tests own exhaustive protocol corner cases, while this harness proves
 that a named image executes and causes its declared public architectural effects.
 
@@ -11,7 +12,8 @@ that a named image executes and causes its declared public architectural effects
 
 `src/dv/rv_cpu/tb/soc_software_harness.sv` is the sole sanctioned adapter for
 SoC image setup. It owns clocks, reset, the CPU/memory-subsystem composition,
-debug-memory requests, serialized PS/2 pins, VGA outputs/status, and the
+debug-memory requests, serialized PS/2 pins, the real UART packet
+receiver/dispatcher/application-input backend, VGA outputs/status, and the
 controlled hierarchy references needed to poison and initialize storage. A
 hierarchy rename therefore changes this adapter, not the program-specific test
 tops or scoreboards. Deep DUT paths are setup/inspection mechanisms and are
@@ -78,6 +80,7 @@ self-check must reach the passing signature and final public VGA oracles.
 | `illegal-trap-runtime` | `0x54524150` at DMEM offset zero | Three illegal traps, saved cause/PC/value state, LEDR `3`, and full retire comparison. |
 | `vga-pixel-smoke` | `0x56474150` at DMEM offset zero | Text cells, selected custom-glyph rows, placed glyph, color `0xf1`, foreground/background/blank pixels, active-low HSYNC/VSYNC widths, and CPU-domain visible/hblank/vblank status after low-to-high phase anchoring and CDC settling. |
 | `console-demo` | `0x434f4e53` at DMEM offset zero | Serialized Set-2 pins, break-prefix plus parity-error recovery, Caps translation, `FROG CONSOLE` cells, color `0xe0`, cleared error state, disabled receiver, and full retire comparison. |
+| `uart-application-input` | `0x5541494e` at DMEM offset zero | A serialized UART packet reaches the application-input backend and is consumed by one retired UART RX-data MMIO read; retirement advances before, during, and after the packet while debug, debug-memory, halt, and reset-PC activity remain zero. |
 
 `vga-display-smoke` and `ps2-keyboard-smoke` remain the fast level0 component
 owners. The full VGA/console image tests are level1 integration evidence and do
@@ -97,6 +100,7 @@ Stable commands are:
 ```text
 python tools/build/frog_builder.py -software_image_sim -selector vga-pixel-smoke
 python tools/build/frog_builder.py -software_image_sim -selector console-demo
+python tools/build/frog_builder.py -software_image_sim -selector uart-application-input
 python tools/build/frog_builder.py -software_image_sim -selector c-smoke
 python tools/build/frog_builder.py -software_image_sim -selector <selector> -prebuilt
 ```
@@ -104,7 +108,8 @@ python tools/build/frog_builder.py -software_image_sim -selector <selector> -pre
 ## Evidence Boundary
 
 These tests prove generated-image execution through CPU/memory/MMIO RTL,
-committed architectural behavior, serialized digital PS/2 input, and selected
-digital VGA scanout/timing. They do not prove analog video quality, a physical
-keyboard/monitor, FPGA timing, MIF reload, programming, or DE10-Lite behavior.
+committed architectural behavior, serialized digital PS/2 and UART input, and
+selected digital VGA scanout/timing. They do not prove analog video quality, a
+physical keyboard/monitor, FPGA timing, MIF reload, programming, or DE10-Lite
+behavior.
 Those remain builder-owned FPGA and hardware-acceptance evidence.

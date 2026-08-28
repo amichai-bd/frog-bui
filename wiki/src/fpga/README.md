@@ -56,28 +56,34 @@ new SOF on the board.
 
 ### Play the game
 
-1. Send a line as one-to-four-byte application-input packets. For `yes` plus
-   carriage return, run:
+1. Start the packetized interactive-input frontend:
 
    ```powershell
-   python tools\uart_ctrl\uart_ctrl.py --port COM5 application-input 0x79 0x65 0x73 0x0d
+   python tools\uart_ctrl\uart_ctrl.py --port COM5 interactive-input
    ```
 
-2. The VGA status line remains `PACKET UART READY` with any SW9 value.
-3. Send an answer followed by `0x0d`. For the first question, `5` produces
+2. Type `yes` and press Enter normally. Each character is one acknowledged
+   `APPLICATION_INPUT` packet; Enter sends `0x0d` and Backspace sends `0x08`.
+3. The VGA status line remains `PACKET UART READY` with any SW9 value. The
+   current line remains visible while the CPU waits for Enter.
+4. For the first question, type `5` and press Enter to produce
    `WRONG, TRY AGAIN.` and `4` produces `CORRECT! LED PARTY!`.
-4. Watch LEDR0 through LEDR9 chase after a correct answer. The next question
+5. Watch LEDR0 through LEDR9 chase after a correct answer. The next question
    accepts a whole line, so `56` is one answer rather than two answers.
-5. Send `q` at an answer prompt to return to the start menu. Send `no` at the
+6. Type `q` at an answer prompt to return to the start menu. Type `no` at the
    start menu to stay out of the game, or send `yes` to play again.
+7. Press Ctrl+C to close the host frontend. Ctrl+C is not sent to the CPU.
 
-Each application-input command is packetized and acknowledged. The running
-FROG CPU reads the bytes from application-input MMIO; the host does not halt
-the CPU or write an answer flag.
+The running FROG CPU reads the bytes from application-input MMIO; the host does
+not halt the CPU or write an answer flag. The finite `application-input` command
+remains available for scripts. If it batches a complete line and carriage
+return into one packet, intermediate VGA input text may be rendered and cleared
+between display scans; that is expected rather than a missing FIFO/VGA write.
 
 ### Return to debug commands
 
-Run packet debug commands at any time; no UART mode switch is required:
+After ending `interactive-input` with Ctrl+C, run packet debug commands on the
+same port; no UART mode switch is required:
 
 ```powershell
 python tools\uart_ctrl\uart_ctrl.py --port COM5 ping

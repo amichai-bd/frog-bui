@@ -94,7 +94,8 @@ module uart_application_input
 
         if (cpu_req.clear_errors) begin
             next_overflow_seen = 1'b0;
-        end else if (host_req_valid && host_byte_en_legal && !host_accepted) begin
+        end
+        if (host_req_valid && host_byte_en_legal && !host_accepted) begin
             next_overflow_seen = 1'b1;
         end
     end

@@ -69,6 +69,14 @@ class TransportTimeoutError(TransportError):
     remediation = "Check --timeout and the target baud/clock settings, then retry explicitly."
 
 
+class InteractiveInputError(UARTCLIError):
+    kind = "interactive-input-error"
+    remediation = (
+        "Run interactive-input from an interactive Windows PowerShell console "
+        "and type characters representable as one byte; press Ctrl+C to exit."
+    )
+
+
 class FrogArgumentParser(argparse.ArgumentParser):
     json_errors = False
 
@@ -212,6 +220,15 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
         ),
     )
     input_parser.add_argument("bytes", nargs="+", type=parse_input_byte)
+    subparsers.add_parser(
+        "interactive-input",
+        help="send acknowledged application-input bytes from the Windows console",
+        description=(
+            "Read PowerShell keys and send one existing packetized "
+            "application-input command per byte. Enter sends 0x0d, Backspace "
+            "sends 0x08, and Ctrl+C exits. The CPU is not halted."
+        ),
+    )
 
     load_parser = subparsers.add_parser(
         "load-image",
@@ -588,6 +605,10 @@ def build_plan(args: argparse.Namespace) -> tuple[list[PlannedExchange], list[st
             data=data,
             byte_enable=(1 << len(args.bytes)) - 1,
         )
+    elif command == "interactive-input":
+        diagnostics.append(
+            "interactive input sends one acknowledged application-input packet per key"
+        )
     elif command == "load-image":
         words, sources = load_image_words(args)
         planner.add(Opcode.HALT)
@@ -709,6 +730,26 @@ def _validate_response_echo(
         raise ProtocolError("OK response echo mismatch: " + "; ".join(mismatches))
 
 
+def _execute_exchange(exchange: PlannedExchange, transport: object) -> list[dict]:
+    responses: list[dict] = []
+    packets = transport.exchange(exchange.request.encode(), exchange.response_count)
+    for response_index, packet in enumerate(packets):
+        response = Response.decode(packet, expected_sequence=exchange.request.sequence)
+        response.ensure_ok()
+        _validate_response_echo(exchange, response, response_index)
+        response_json = response.to_dict()
+        response_json["opcode"] = {
+            "name": OPCODE_NAMES[exchange.request.opcode],
+            "value": int(exchange.request.opcode),
+        }
+        responses.append(response_json)
+    if len(packets) != exchange.response_count:
+        raise TransportError(
+            f"transport returned {len(packets)}/{exchange.response_count} response packets"
+        )
+    return responses
+
+
 def execute_plan(
     exchanges: list[PlannedExchange],
     args: argparse.Namespace,
@@ -718,22 +759,105 @@ def execute_plan(
     transport_context = transport_factory(args.port, args.baud, args.timeout)
     with transport_context as transport:
         for exchange in exchanges:
-            packets = transport.exchange(exchange.request.encode(), exchange.response_count)
-            for response_index, packet in enumerate(packets):
-                response = Response.decode(packet, expected_sequence=exchange.request.sequence)
-                response.ensure_ok()
-                _validate_response_echo(exchange, response, response_index)
-                response_json = response.to_dict()
-                response_json["opcode"] = {
-                    "name": OPCODE_NAMES[exchange.request.opcode],
-                    "value": int(exchange.request.opcode),
-                }
-                responses.append(response_json)
-            if len(packets) != exchange.response_count:
-                raise TransportError(
-                    f"transport returned {len(packets)}/{exchange.response_count} response packets"
-                )
+            responses.extend(_execute_exchange(exchange, transport))
     return responses
+
+
+InteractiveKeyReader = Callable[[], str]
+
+
+def _windows_console_key_reader() -> InteractiveKeyReader:
+    if sys.platform != "win32" or not sys.stdin.isatty():
+        raise InteractiveInputError(
+            "interactive-input requires an interactive Windows PowerShell console"
+        )
+    try:
+        import msvcrt
+    except ImportError as exc:  # pragma: no cover - guarded by the platform check.
+        raise InteractiveInputError("Windows console input support is unavailable") from exc
+    return msvcrt.getwch
+
+
+def _read_interactive_byte(key_reader: InteractiveKeyReader) -> int:
+    while True:
+        key = key_reader()
+        if key in ("\x00", "\xe0"):
+            key_reader()  # Consume the scan-code half of a Windows extended key.
+            continue
+        if key == "\x03":
+            raise KeyboardInterrupt
+        if len(key) != 1:
+            raise InteractiveInputError("console input did not return exactly one character")
+        if key in ("\r", "\n"):
+            return 0x0D
+        if key in ("\b", "\x7f"):
+            return 0x08
+        value = ord(key)
+        if value > 0xFF:
+            raise InteractiveInputError(
+                f"character U+{value:04X} cannot be represented as one application-input byte"
+            )
+        return value
+
+
+def _echo_interactive_byte(value: int, visible_columns: int) -> int:
+    if value == 0x0D:
+        print()
+        return 0
+    if value == 0x08:
+        if visible_columns != 0:
+            sys.stdout.write("\b \b")
+            sys.stdout.flush()  # Local console echo only; no UART operation.
+            return visible_columns - 1
+        return 0
+    if 0x20 <= value <= 0x7E:
+        sys.stdout.write(chr(value))
+        sys.stdout.flush()  # Local console echo only; no UART operation.
+        return visible_columns + 1
+    return visible_columns
+
+
+def execute_interactive_input(
+    args: argparse.Namespace,
+    transport_factory: TransportFactory,
+    key_reader: Optional[InteractiveKeyReader] = None,
+) -> int:
+    reader = _windows_console_key_reader() if key_reader is None else key_reader
+    sequence = 0
+    acknowledged_count = 0
+    visible_columns = 0
+    print("Interactive application input active; press Ctrl+C to exit.")
+    transport_context = transport_factory(args.port, args.baud, args.timeout)
+    with transport_context as transport:
+        while True:
+            try:
+                value = _read_interactive_byte(reader)
+            except KeyboardInterrupt:
+                print()
+                break
+            request = Request(
+                opcode=Opcode.APPLICATION_INPUT,
+                sequence=sequence,
+                data=value,
+                byte_enable=0x1,
+                burst_length=1,
+            )
+            exchange = PlannedExchange(request)
+            try:
+                _execute_exchange(exchange, transport)
+            except KeyboardInterrupt as exc:
+                raise InteractiveInputError(
+                    "Ctrl+C interrupted an in-flight application-input packet; "
+                    "target acceptance is unknown and no retry was attempted"
+                ) from exc
+            acknowledged_count += 1
+            sequence = (sequence + 1) & 0xFF
+            try:
+                visible_columns = _echo_interactive_byte(value, visible_columns)
+            except KeyboardInterrupt:
+                print()
+                break
+    return acknowledged_count
 
 
 def _emit_success(result: dict, json_output: bool) -> None:
@@ -782,15 +906,33 @@ def _emit_failure(args: argparse.Namespace, exc: Exception) -> None:
 def main(
     argv: Optional[list[str]] = None,
     transport_factory: TransportFactory = SerialTransport,
+    interactive_key_reader: Optional[InteractiveKeyReader] = None,
 ) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
     parser = build_parser(json_errors="--json" in arguments or "-json" in arguments)
     args = parser.parse_args(arguments)
     if not args.dry_run and not args.port:
         parser.error("--port is required for live commands; use --dry-run for hardware-free validation")
+    if args.command == "interactive-input" and args.dry_run:
+        parser.error(
+            "interactive-input is a live stream; use finite application-input for --dry-run"
+        )
+    if args.command == "interactive-input" and args.json:
+        parser.error(
+            "interactive-input is text-only; use finite application-input for --json"
+        )
     try:
         exchanges, diagnostics = build_plan(args)
-        responses = [] if args.dry_run else execute_plan(exchanges, args, transport_factory)
+        if args.command == "interactive-input":
+            acknowledged_count = execute_interactive_input(
+                args, transport_factory, interactive_key_reader
+            )
+            diagnostics.append(
+                f"acknowledged {acknowledged_count} application-input byte(s); no retries"
+            )
+            responses = []
+        else:
+            responses = [] if args.dry_run else execute_plan(exchanges, args, transport_factory)
     except ValueError as exc:
         parser.error(str(exc))
     except (UARTCLIError, ProtocolError) as exc:

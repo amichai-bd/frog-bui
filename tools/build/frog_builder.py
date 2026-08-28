@@ -712,7 +712,10 @@ def _extract_tb_summary_lines(output: str) -> List[str]:
         if not stripped:
             continue
         lower = stripped.lower()
-        if "tb summary:" in lower:
+        if (
+            "tb summary:" in lower
+            or lower.startswith("uart application-input evidence:")
+        ):
             summaries.append(stripped)
     return summaries
 
@@ -885,6 +888,7 @@ CONFIG_REQUIREMENTS = {
         '"label": "mmio-basic-soc-software"',
         '"label": "vga-pixel-soc-software"',
         '"label": "console-demo-soc-software"',
+        '"label": "uart-application-input-soc-software"',
         '"required_log_markers"',
         '"output_root": "workdir/regression"',
     ],
@@ -1666,6 +1670,10 @@ SOFTWARE_IMAGE_SELECTORS = {
     "console-demo": _demo_software_image_selector(
         "console-demo", "src/sw/runtime/console_demo.c"
     ),
+    "uart-application-input": _demo_software_image_selector(
+        "uart-application-input",
+        "src/sw/runtime/uart_application_input_smoke.c",
+    ),
     "fpga-demo": _demo_software_image_selector(
         "fpga-demo", "src/sw/runtime/fpga_demo.c"
     ),
@@ -1736,6 +1744,10 @@ SOFTWARE_IMAGE_SIM_SELECTORS = {
     ),
     "console-demo": _soc_software_image_sim_selector(
         "console-demo", "tb_soc_software_console_demo"
+    ),
+    "uart-application-input": _soc_software_image_sim_selector(
+        "uart-application-input",
+        "tb_soc_software_uart_application_input",
     ),
     "illegal-trap-runtime": {
         "execution": "soc-simulation",
@@ -2784,6 +2796,7 @@ def run_software_image_sim(
                 "module soc_software_harness",
                 "prepare_image",
                 "drive_console_sequence",
+                "drive_uart_application_input_byte",
                 "expect_vga_pixels",
                 "expect_vga_sync_and_blanking",
             ],
@@ -2943,6 +2956,7 @@ def run_software_image_sim(
         "rv_pkg.sv", "rv_regfile.sv", "rv_ctrl.sv", "rv_if.sv", "rv_dec.sv",
         "rv_exe.sv", "rv_csr.sv", "rv_ma.sv", "rv_wb.sv", "rv_cpu.sv", "rv_imem.sv",
         "rv_dmem_ram.sv", "rv_mmio.sv", "rv_ls.sv", "rv_memory_subsystem.sv",
+        "rv_uart_debug_ctrl.sv",
     ]
     vga_sources = [
         "rv_vga_text_ram.sv", "rv_vga_text_mem_wrap.sv", "rv_vga_font_ram.sv",
@@ -2958,8 +2972,10 @@ def run_software_image_sim(
             for name in ("ps2_keyboard_rx.sv", "ps2_keyboard.sv")
         ]
         + [str(vga_root / name) for name in vga_sources]
-        + [str(uart_root / name) for name in
-           ("uart_ctrl_rx.sv", "uart_ctrl_tx.sv", "uart_application_input.sv")]
+        + [str(uart_root / name) for name in (
+            "uart_ctrl_rx.sv", "uart_ctrl_tx.sv", "uart_application_input.sv",
+            "uart_ctrl_packet_rx.sv", "uart_ctrl_packet_tx.sv", "uart_ctrl.sv",
+        )]
         + [
             str(REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb" / "rv_cpu_tb_if.sv"),
             str(REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb" / "rv_cpu_tb_pkg.sv"),
@@ -4745,6 +4761,8 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         "illegal-trap-runtime": soc_test_root / "tb_soc_software_illegal_trap_runtime.sv",
         "vga-pixel-smoke": soc_test_root / "tb_soc_software_vga_pixel_smoke.sv",
         "console-demo": soc_test_root / "tb_soc_software_console_demo.sv",
+        "uart-application-input":
+            soc_test_root / "tb_soc_software_uart_application_input.sv",
     }
     regression_config = REPO_ROOT / "cfg" / "ci" / "dv_regressions.json"
     uart_tb_root = REPO_ROOT / "src" / "dv" / "uart_ctrl" / "tb"
@@ -4803,6 +4821,14 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
             ["module tb_soc_software_console_demo", "SoC software TB summary:", "RESULT: PASS"],
         ),
         _check_file_markers(
+            _repo_relative(soc_tb_paths["uart-application-input"]),
+            [
+                "module tb_soc_software_uart_application_input",
+                "UART application-input evidence:",
+                "RESULT: PASS",
+            ],
+        ),
+        _check_file_markers(
             _repo_relative(uart_monitor),
             ["module uart_ctrl_monitor", "t_uart_ctrl_cmd", "observed_count"],
         ),
@@ -4837,6 +4863,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
                 '"label": "mmio-basic-soc-software"',
                 '"label": "vga-pixel-soc-software"',
                 '"label": "console-demo-soc-software"',
+                '"label": "uart-application-input-soc-software"',
             ],
         ),
     ]

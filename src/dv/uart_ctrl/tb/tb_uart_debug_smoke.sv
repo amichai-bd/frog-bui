@@ -345,6 +345,27 @@ module tb_uart_debug_smoke;
             !application_input_cpu_status.overflow_seen)
             $fatal(1, "application input atomic overflow mismatch status=%p",
                    application_input_cpu_status);
+
+        fork
+            send_serial_packet(UART_CTRL_CMD_APPLICATION_INPUT, 8'h55, 32'h0,
+                               32'h1234_5678, 4'hf, 8'd1,
+                               UART_CTRL_STATUS_BUSY);
+            begin
+                wait (integration_application_input_req_valid);
+                @(negedge clk);
+                application_input_cpu_req.clear_errors = 1'b1;
+                @(negedge clk);
+                application_input_cpu_req.clear_errors = 1'b0;
+            end
+        join
+        if ((application_input_cpu_status.count !==
+             UART_APPLICATION_INPUT_FIFO_DEPTH) ||
+            !application_input_cpu_status.full ||
+            !application_input_cpu_status.overflow_seen)
+            $fatal(1, "new application input overflow did not dominate simultaneous clear status=%p",
+                   application_input_cpu_status);
+        application_input_pass_count++;
+
         for (int byte_idx = 0; byte_idx < UART_APPLICATION_INPUT_FIFO_DEPTH;
              byte_idx++)
             application_input_pop(byte_idx[7:0]);
@@ -535,7 +556,7 @@ module tb_uart_debug_smoke;
         if ((observed_count == 12) && (pass_count == 12) &&
             (fail_count == 0) && (bridge_pass_count == 8) &&
             (integration_req_count == 3) && (integration_fail_count == 0) &&
-            (application_input_pass_count == 4) &&
+            (application_input_pass_count == 5) &&
             (crc_error_count == 1) &&
             (frame_error_count == 0)) begin
             $display("RESULT: PASS");

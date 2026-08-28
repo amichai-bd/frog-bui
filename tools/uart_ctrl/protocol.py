@@ -20,6 +20,9 @@ CRC_BYTES = 14
 CRC16_INITIAL = 0xFFFF
 CRC16_POLYNOMIAL = 0x1021
 MAX_BURST_WORDS = 16
+MEMORY_BYTE_ENABLES = frozenset({0x1, 0x2, 0x4, 0x8, 0x3, 0xC, 0xF})
+APPLICATION_INPUT_BYTE_ENABLES = frozenset({0x1, 0x3, 0x7, 0xF})
+RESPONSE_BYTE_ENABLES = MEMORY_BYTE_ENABLES | APPLICATION_INPUT_BYTE_ENABLES
 
 
 class Opcode(IntEnum):
@@ -62,6 +65,14 @@ OPCODE_NAMES = {
     Opcode.APPLICATION_INPUT: "application-input",
     Opcode.PING: "ping",
 }
+
+MEMORY_OPCODES = frozenset({
+    Opcode.READ,
+    Opcode.WRITE,
+    Opcode.BURST_READ,
+    Opcode.BURST_WRITE,
+    Opcode.LOAD_IMAGE,
+})
 
 STATUS_NAMES = {
     Status.OK: "ok",
@@ -146,10 +157,23 @@ def _check_common(address: int, data: int, byte_enable: int, burst_length: int) 
     _check_unsigned("address", address, 32)
     _check_unsigned("data", data, 32)
     _check_unsigned("byte enable", byte_enable, 4)
-    if byte_enable not in {0x1, 0x2, 0x4, 0x8, 0x3, 0x7, 0xC, 0xF}:
+    if byte_enable not in RESPONSE_BYTE_ENABLES:
         raise ValueError("byte enable is not a supported protocol value")
     if not 1 <= burst_length <= MAX_BURST_WORDS:
         raise ValueError(f"burst length must be between 1 and {MAX_BURST_WORDS} words")
+
+
+def _check_request_byte_enable(opcode: Opcode, byte_enable: int) -> None:
+    if opcode == Opcode.APPLICATION_INPUT:
+        legal_values = APPLICATION_INPUT_BYTE_ENABLES
+    elif opcode in MEMORY_OPCODES:
+        legal_values = MEMORY_BYTE_ENABLES
+    else:
+        legal_values = RESPONSE_BYTE_ENABLES
+    if byte_enable not in legal_values:
+        raise ValueError(
+            f"byte enable 0x{byte_enable:x} is not legal for {OPCODE_NAMES[opcode]}"
+        )
 
 
 @dataclass(frozen=True)
@@ -164,6 +188,7 @@ class Request:
     def encode(self) -> bytes:
         _check_unsigned("sequence", self.sequence, 8)
         _check_common(self.address, self.data, self.byte_enable, self.burst_length)
+        _check_request_byte_enable(self.opcode, self.byte_enable)
         packet = bytearray(PACKET_BYTES)
         packet[0] = REQUEST_SOF
         packet[1] = PROTOCOL_VERSION

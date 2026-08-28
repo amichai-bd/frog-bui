@@ -23,7 +23,7 @@
     "debug-memory-read-write",
     "application-input-one-to-four-byte-order-and-pop",
     "application-input-cpu-pop-while-running",
-    "application-input-atomic-busy-reject-and-overflow-clear",
+    "application-input-atomic-busy-reject-and-new-overflow-dominates-clear",
     "application-input-command-isolation"
   ],
   "components": ["uart_ctrl_monitor", "uart_ctrl_checker"],

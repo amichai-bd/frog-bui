@@ -101,10 +101,12 @@ characters now and PS/2 Set-2 make/break sequences for Issue #180 later.
 - Behavior/state: buffers 16 bytes in FIFO order, atomically accepts one to four
   packet bytes, pops one byte only for an accepted RX-data read, and records a
   sticky overflow when a complete packet is rejected for capacity. Control
-  pulses clear the FIFO or sticky error.
+  pulses clear the FIFO or sticky error; a newly rejected full-FIFO packet
+  dominates a simultaneous sticky-error clear so the new event remains visible.
 - Assertions/DV: FIFO count range and known status. The UART smoke covers packet
-  routing, FIFO ordering, atomic overflow rejection, error clear, and proves
-  malformed/debug packets cannot enqueue application data.
+  routing, FIFO ordering, atomic overflow rejection, same-cycle new-error-over-
+  clear priority, error clear, and proves malformed/debug packets cannot enqueue
+  application data.
 
 ### `uart_ctrl_packet_rx`
 
