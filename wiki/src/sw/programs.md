@@ -14,6 +14,7 @@ all four CPU/display memory images from one manifest for each image selector.
 | `console-demo` | Simulation-first demo | Host validation feeds deterministic Set-2 bytes through the callback API. The RISC-V build enables and polls PS2 MMIO through the same state-aware console translator, rejects a malformed entry, renders `FROG CONSOLE` with color `0xe0`, clears errors, and disables receive. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
 | `fpga-demo` | Board-visible UART/VGA demo image | Shows a FROG Math Game welcome screen and `PACKET UART READY`. Packetized application input offers a yes/no start menu, reads complete multi-digit answer lines, accepts `q` to return to the menu, and cycles through six fixed questions of increasing difficulty. Wrong answers retry the same question; correct answers advance and run an LEDR0-to-LEDR9 chase. It writes `0x46504741` (`FPGA`) to `frog_demo_signature`, records input count/last byte, mirrors input/results on VGA, and maintains the waiting heartbeat. |
 | `frog-welcome` | Default standalone board demo image | Boots directly into the FROG-branded VGA status screen, uses `SW[2:0]` for eight display modes, advances a six-entry word table once per `KEY1` press, and updates VGA, LEDR, and all six active-low HEX/decimal-point outputs from one state snapshot. `frog_demo_signature` is `0x57454c43` (`WELC`) after initialization. |
+| `snake-game` | Board-visible unified-input game | Draws Snake on VGA and accepts W/A/S/D, P, R, and Q from either packetized `APPLICATION_INPUT` ASCII bytes or the existing physical PS/2 console adapter. `frog_demo_signature` is `0x534e414b` (`SNAK`) after initialization. |
 | `rv32i-smoke` | Directed assembly smoke | Covers arithmetic, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
 | `rv32i-conformance-*` | Focused DV assembly programs | Eleven descriptor-owned programs cover the claimed base integer instruction matrix, hazards, wrong-path suppression, reserved encodings, FENCE/FENCE.I policy, and precise alignment traps. Run them through `-rv32i_conformance -level level0|level1|level2|all`; generated selector manifests stay below ignored `workdir/build/rv32i_conformance/`. |
 | `illegal-trap-runtime` | Executable CSR/trap self-check | Executes CSRRW/CSRRS/CSRRC and all three immediate forms, zero-source/`rd=x0` cases, then three illegal encodings. Logs cause/PC/instruction, advances `mepc`, resumes through `mret`, writes signature `0x54524150`, and exposes LEDR `3` on success. |
@@ -71,11 +72,24 @@ BIN/HEX, IMEM/DMEM MIFs, VGA text/font MIFs, and one generated image manifest
 below `workdir/build/software_images/<selector>/`. Consumers must load IMEM,
 DMEM, VGA text, and VGA font from that same generated manifest.
 
-The FPGA reload consumer uses the same selector and generated manifest. A real
-`-mif_reload -selector <selector>` accepts only the matching successful current
-full compile, verifies the manifest/map/artifact hashes, replaces IMEM, DMEM,
-VGA text, and VGA font together, and assembles a fresh SOF. It does not alter a
-program's behavior or claim physical-board execution.
+The FPGA reload consumer uses the target selector and generated manifest. A real
+`-mif_reload -selector <selector>` defaults to the matching successful current
+full compile; `-base_selector <base>` may name a different registered fit only
+when its complete structural/project/database evidence remains current. Reload
+verifies the manifest/map/artifact hashes, replaces IMEM, DMEM, VGA text, and
+VGA font together, and assembles a fresh SOF. It does not alter a program's
+behavior or claim physical-board execution.
+
+For unified-UART board validation, build/reload Snake on the current math-game fit:
+
+```text
+python tools/build/frog_builder.py -mif_reload -selector snake-game -base_selector fpga-demo -software_toolchain wsl
+python tools/build/frog_builder.py -safe_program -selector snake-game -base_selector fpga-demo -artifact_flow reload
+python tools/uart_ctrl/uart_ctrl.py --port <port> interactive-input
+```
+
+The interactive frontend sends one acknowledged `APPLICATION_INPUT` packet per
+key; it is not a raw UART endpoint and does not halt the CPU.
 
 UART packet debug/load and live input remain available through the same endpoint;
 `fpga-demo` uses the CPU input FIFO and public `frog/uart.h` API. `console-demo` keeps its

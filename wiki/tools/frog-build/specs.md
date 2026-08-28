@@ -95,6 +95,7 @@ without executing it.
 | `-fpga synth\|full\|reload\|program` | Select a builder-owned FPGA operation. It requires `-selector <image>`. Aliases `full-compile`, `mif-reload`, and `safe-program` are accepted. |
 | `-software_toolchain native\|wsl` | For software-image, FPGA synth/full/reload, or a software-backed regression, build the selected software image on the native host (default) or in the default WSL distribution. Programming rejects this option because it consumes authenticated existing artifacts. |
 | `-artifact_flow auto\|full\|reload` | For FPGA program only, choose the authenticated SOF evidence source. |
+| `-base_selector <image>` | For FPGA reload/program, explicitly choose the registered full-compile fit used as the reload base; default is the target selector. |
 | `-quartus_pgm <path-or-name>` | For FPGA program only, override Quartus Programmer executable discovery. |
 | `-cable <name-or-index>` | For FPGA program only, resolve ambiguous USB-Blaster discovery. |
 | `-stats` | Collect builder-owned project and CI statistics. |
@@ -181,10 +182,10 @@ A WSL failure or incomplete output stops the FPGA action before Quartus. The
 flag is rejected outside friendly software-image, FPGA, and software-backed
 regression forms; programming rejects it. Direct `-software_image`, `-quartus_synth`,
 `-quartus_full_compile`, and `-mif_reload` accept it.
-Reload is implemented through the same builder: it requires the same selector's
-compatible successful full compile, runs `quartus_cdb --update_mif` then
+Reload is implemented through the same builder: it requires the explicitly
+selected base selector's compatible successful full compile, runs `quartus_cdb --update_mif` then
 `quartus_asm`, and requires a fresh SOF. Programming accepts no caller-selected
-SOF: it authenticates the exact same-selector full-compile or reload artifact,
+SOF: it authenticates the exact target full-compile or reload artifact and the reload's recorded base selector,
 discovers one unambiguous USB-Blaster (or requires an explicit matching cable),
 and accepts success only from a zero-return `quartus_pgm` run with affirmative
 configuration evidence and no error text: the legacy `100% (successful)` marker, or both `Configuration succeeded -- <N> device(s) configured` and `Successfully performed operation(s)`. Friendly `-dry_run` only prints
@@ -246,6 +247,7 @@ root.
 | `frog-build -ip frog_cpu -fpga full-compile -selector fpga-demo` | `-quartus_full_compile -selector fpga-demo` |
 | `frog-build -ip frog_cpu -fpga full -selector fpga-demo -software_toolchain wsl` | `-quartus_full_compile -selector fpga-demo -software_toolchain wsl` |
 | `frog-build -ip frog_cpu -fpga reload -selector fpga-demo` | `-mif_reload -selector fpga-demo` |
+| `frog-build -ip frog_cpu -fpga reload -selector snake-game -base_selector fpga-demo` | `-mif_reload -selector snake-game -base_selector fpga-demo` |
 | `frog-build -ip frog_cpu -fpga program -selector fpga-demo` | `-safe_program -selector fpga-demo` |
 | `frog-build -ip frog_cpu -fpga program -selector fpga-demo -artifact_flow reload -cable 2` | `-safe_program -selector fpga-demo -artifact_flow reload -cable 2` |
 | `frog-build -ip frog_cpu -stats` | `-stats_collection` |
@@ -270,6 +272,7 @@ executed action.
   software-backed child actions, and program mode rejects it.
 - `-artifact_flow`, `-quartus_pgm`, and `-cable` require FPGA program mode and
   are forwarded unchanged to `-safe_program`.
+- `-base_selector` requires FPGA reload or program mode and is forwarded unchanged.
 - Unknown IPs, tests, levels, FPGA flows, flags, missing flag values, and
   conflicting modes return exit code `2` with an actionable error. This applies
   to direct `-quartus_synth`/`-quartus_full_compile`/`-mif_reload`/

@@ -18,6 +18,12 @@ The direct automation command is:
 python tools/build/frog_builder.py -mif_reload -selector fpga-demo
 ```
 
+To put a different target image into an explicitly selected compatible fit:
+
+```text
+python tools/build/frog_builder.py -mif_reload -selector snake-game -base_selector fpga-demo
+```
+
 The equivalent friendly command is:
 
 ```text
@@ -30,25 +36,28 @@ and assembly. A real action requires `quartus_cdb` and `quartus_asm` on
 `runner:self-hosted`. Licensed Quartus is required, but a physical board is
 not.
 
-## Same-Selector Base Rule
+## Explicit Compatible-Base Rule
 
-A real reload for selector `<image>` consumes only this base:
+A real reload for target selector `<image>` defaults to this base:
 
 ```text
 workdir/fpga/rv_cpu/de10_lite/<image>/quartus_full_compile/
 ```
 
-The base must be a successful current `-quartus_full_compile` result for the
-same selector. The builder does not guess another selector, accept an arbitrary
-SOF, or search vendor output directories. To reload `c-smoke`, first full
-compile `c-smoke`; to reload `fpga-demo`, first full compile `fpga-demo`.
+The base must be a successful current `-quartus_full_compile` result. The
+optional `-base_selector <base>` explicitly chooses another registered
+selector's fit; for example, Snake may reuse a current `fpga-demo` fit because
+only initialized memories change. The target selector continues to own the new
+software manifest, reload output root, report, materialization, and SOF. The
+builder never guesses a base, accepts an arbitrary SOF, or searches vendor
+output directories.
 
 Software sources and their generated MIF payloads may change between the base
 compile and reload. Structural inputs may not. Compatibility checks require:
 
 - a valid `frog.quartus_flow.v1` base report with successful tool exit, timing,
   and all ten RAM bindings;
-- a valid `frog.quartus_materialization.v1` record for the requested selector,
+- a valid `frog.quartus_materialization.v1` record for the selected base selector,
   project, and full-compile flow;
 - the same checked-in board manifest, QPF, QSF, SDC, every QSF RTL source, and
   every recursively included SystemVerilog header, verified by SHA-256;
@@ -67,8 +76,9 @@ for `LAST_QUARTUS_VERSION` and `RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND`; any
 other post-tool QSF addition or edit requires a new full compile.
 
 A missing report, stale source, changed binding, substituted file, crossed
-hierarchy, missing database input, or different selector is incompatible. The
-remediation is to run a new full compile for that selector; reload never
+hierarchy, missing database input, or mismatched recorded base selector is
+incompatible. The remediation is to run a new full compile for the selected
+base; reload never
 weakens the compatibility gate.
 
 ## Image And Memory Binding
@@ -163,8 +173,8 @@ All are ignored generated output and must not be committed.
 
 ## Dry Run And Validation
 
-Direct `-dry_run` is write-free. It validates the board/selector contract,
-stable same-selector base path, required output paths, and both command shapes
+Direct `-dry_run` is write-free. It validates the board/target/base-selector
+contract, stable explicit base path, required output paths, and both command shapes
 without requiring tools or claiming the base was inspected. Real execution is
 the authoritative compatibility and vendor-tool check.
 

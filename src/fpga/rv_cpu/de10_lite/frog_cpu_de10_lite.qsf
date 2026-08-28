@@ -13,6 +13,8 @@ set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
 set_global_assignment -name ENABLE_OCT_DONE OFF
 set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 256
 set_global_assignment -name OPTIMIZATION_MODE "AGGRESSIVE PERFORMANCE"
+# Seed 2 restores positive 50 MHz CPU setup slack for the current unified-UART fit.
+set_global_assignment -name SEED 2
 set_global_assignment -name VERILOG_MACRO FROG_DISABLE_ASSERTIONS
 set_global_assignment -name VERILOG_MACRO FROG_QUARTUS
 

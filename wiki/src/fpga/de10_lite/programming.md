@@ -26,6 +26,7 @@ Direct options are:
 | --- | --- |
 | `-selector <image>` | Must name a registered software image; default `frog-welcome`. |
 | `-artifact_flow auto\|full\|reload` | `auto` prefers any declared reload root and otherwise selects full compile. An invalid selected artifact fails; there is no silent fallback. |
+| `-base_selector <image>` | For a reload artifact, authenticate the recorded fitted base against this registered selector; default is the target selector. |
 | `-quartus_pgm <path-or-name>` | Optional absolute, repository-relative, or PATH-resolved executable. |
 | `-cable <name-or-index>` | Required only when discovery finds multiple USB-Blasters; it must match exactly. |
 | `-dry_run` | Write-free plan validation; does not inspect hardware or claim an artifact/programming pass. |
@@ -50,13 +51,13 @@ Before `quartus_pgm -l` or any board operation, the action:
 
 1. validates the checked-in board/device/project/top, generated root, selector,
    and `safe_program` configuration in `build.yaml`;
-2. loads the current same-selector source report and materialization mapping;
+2. loads the current target source report, materialization mapping, and any explicit fitted-base identity;
 3. requires successful status, clean native tool exits, and the exact
    `frog_cpu_de10_lite` artifact paths;
 4. reuses the Issue #32 full-compile compatibility verifier, including source,
    complete project/database, required-artifact, timing, and ten-RAM-binding
    fingerprints;
-5. for reload, also requires the Issue #33 passing base-compatibility,
+5. for reload, also requires the Issue #33 passing base-compatibility and exact recorded base selector,
    database/assembler command evidence, memory-initialization evidence, current
    zero-error assembler report, reload materialization, and SOF hashes;
 6. validates the current registered generated software-image manifest and its

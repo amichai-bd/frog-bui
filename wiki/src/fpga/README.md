@@ -242,7 +242,7 @@ python tools/uart_ctrl/uart_ctrl.py load-image --help
 | Problem | What to do |
 | :--- | :--- |
 | I changed RTL, but `-safe_program` did not rebuild it. | Run `-quartus_full_compile` first. Programming never compiles. |
-| Reload says its base is missing or incompatible. | Run a new full compile for the same selector. |
+| Reload says its base is missing or incompatible. | Run a new full compile for the selected base selector, or omit `-base_selector` to use the target selector. |
 | More than one USB-Blaster was found. | Add `-cable <name-or-index>` to `-safe_program`. |
 | UART cannot open `COM4`. | Replace `COM4` with the port shown by Windows Device Manager. |
 | A Quartus command is not found. | Run on a machine with Quartus installed and available on `PATH`. |

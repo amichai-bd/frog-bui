@@ -101,8 +101,10 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     tool process group. Those timed-out descendants must not survive to create
     late artifacts after the FPGA action returns failure. Simulator/regression
     timeout ownership remains with its existing builder contracts.
-22. Keep `-mif_reload` builder-owned and same-selector fail-closed. Authenticate
-    the complete full-compile project/database and every required artifact,
+22. Keep `-mif_reload` builder-owned and explicit-base fail-closed. Default the
+    fitted base to the target selector, but permit a caller to name another
+    registered selector whose complete full-compile project/database and every
+    required artifact are authenticated against the current structural design.
     independently recheck current timing/RAM reports, and recheck the isolated
     copy before staging. Bind staged MIFs to the generated-image manifest, require
     exactly ten unique affirmative Quartus processed-MIF records, delete copied
@@ -110,7 +112,7 @@ Read before editing covered paths (`tools/build/`, `tools/ci_check/`, `cfg/ci/`,
     assembler report plus a nontruncated SOF. Missing-MIF diagnostics or an
     unchanged SOF when the payload changed are failures.
 23. Keep `-safe_program` builder-owned and fail-closed. Accept only the exact
-    current same-selector full-compile or MIF-reload SOF whose report,
+    current target full-compile or target reload SOF whose recorded fitted-base report,
     materialization, required outputs, and hashes remain valid. Program only an
     exact-hash private snapshot under an exclusive selector lock. Accept no arbitrary SOF path, reject ambiguous or absent
     USB-Blaster discovery, reject zero-exit runs without affirmative 100%

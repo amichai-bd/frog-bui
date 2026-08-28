@@ -62,6 +62,11 @@ yet declare external I/O delays. Reviewers still inspect that warning and timing
 detail; the machine check is the minimum clock-closure gate, not a replacement
 for board-level I/O review.
 
+The checked-in QSF fixes the fitter seed at `2`. For the current unified-UART
+design this seed closes the 50 MHz CPU setup requirement; the default seed
+missed by 0.110 ns while seed 2 produced positive slack in the diagnostic fit.
+The normal full-compile timing gate remains authoritative for every source change.
+
 A new real invocation first invalidates the prior generated root for the same
 selector and flow. An early tool, software-image, or materialization failure
 therefore cannot leave an older PASS report or SOF at the stable paths.
@@ -77,7 +82,7 @@ host.
 
 Full compile is manual and hardware-licensed-only. Hosted CI validates the
 Python tests, board/config contracts, and dry-run path; it does not execute the
-licensed flow. The successful same-selector project/database and normalized
+licensed flow. The successful project/database and normalized
 evidence are the only base accepted by the [MIF-reload flow](mif-reload.md).
 They are also an accepted authenticated base for the
 [safe programming flow](../de10_lite/programming.md).

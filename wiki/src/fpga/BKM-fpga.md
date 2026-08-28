@@ -71,7 +71,7 @@ copy vendor manuals into the wiki.
 
 | Pattern | Requirement |
 | --- | --- |
-| Build before program | `safe_program` consumes only the current successful same-selector full-compile or reload report and a SOF whose current SHA-256 matches all owning artifact evidence. |
+| Build before program | `safe_program` consumes only the current successful target full-compile or target reload report, including its explicit authenticated fitted-base identity, and a SOF whose current SHA-256 matches all owning artifact evidence. |
 | Pin assignments are source | Board pin and project constraints are checked-in inputs, not generated state. |
 | Generated state is disposable | Quartus databases, reports, output files, and local project caches are not source of truth. |
 | Software image is explicit | FPGA builds state which RISC-V software image is embedded or reloaded. |
@@ -135,6 +135,6 @@ clock against `cfg/memory_map.yaml`. A generated software image is accepted only
 when its canonical schema/hash/region metadata matches the current model.
 Issue #33 reload imports `tools.build.memory_map` indirectly through the same
 validated board/image contract and consumes the generated manifest. It proves
-same-selector full-compile compatibility, replaces all declared bound MIFs,
+explicit selected-base full-compile compatibility, replaces all declared bound MIFs,
 and records database/SOF evidence without adding addresses, another parser, or
 a second source of truth.

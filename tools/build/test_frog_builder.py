@@ -140,10 +140,12 @@ class FriendlyBuilderCliTests(unittest.TestCase):
             self._resolve(
                 "-ip", "frog_cpu", "-fpga", "program",
                 "-selector", "fpga-demo", "-artifact_flow", "reload",
+                "-base_selector", "frog-welcome",
                 "-quartus_pgm", "C:/intel/quartus_pgm.exe", "-cable", "2",
             ),
             [
                 "-safe_program", "-selector", "fpga-demo",
+                "-base_selector", "frog-welcome",
                 "-artifact_flow", "reload",
                 "-quartus_pgm", "C:/intel/quartus_pgm.exe", "-cable", "2",
             ],
@@ -1347,6 +1349,20 @@ class RegressionRunnerTests(unittest.TestCase):
                 ),
                 "simulation_first": False,
             },
+            "snake-game": {
+                "source": "snake_game.c",
+                "signature": "0x534e414b",
+                "markers": (
+                    "FROG SNAKE",
+                    "frog_console_input_poll_ps2",
+                    "frog_uart_rx_ready",
+                    "frog_uart_getc",
+                    "frog_snake_next_apple",
+                    "GAME OVER - R TO RESTART",
+                    "for (;;)",
+                ),
+                "simulation_first": False,
+            },
         }
         signatures = set()
 
@@ -1396,7 +1412,7 @@ class RegressionRunnerTests(unittest.TestCase):
             )
             signature_key = (
                 "initialized_signature"
-                if selector in {"fpga-demo", "frog-welcome"}
+                if selector in {"fpga-demo", "frog-welcome", "snake-game"}
                 else "pass_signature"
             )
             self.assertEqual(software_test["selector"], selector)
@@ -1414,6 +1430,9 @@ class RegressionRunnerTests(unittest.TestCase):
             for marker in expected["markers"]:
                 self.assertIn(marker, source)
 
+            if selector == "snake-game":
+                self.assertNotIn("frog_uart_active", source)
+                self.assertNotIn("frog_uart_puts", source)
             if selector == "console-demo":
                 self.assertIn("frog_ps2_status_read_raw", source)
             if expected["simulation_first"]:

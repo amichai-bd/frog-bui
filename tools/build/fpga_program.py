@@ -158,6 +158,7 @@ def build_plan(
     artifact_flow: str = "auto",
     quartus_pgm: Optional[str] = None,
     cable: Optional[str] = None,
+    base_selector: Optional[str] = None,
 ) -> dict:
     if artifact_flow not in ARTIFACT_FLOWS:
         raise ProgrammingError(
@@ -172,7 +173,9 @@ def build_plan(
     full_plan = quartus_flow.build_plan(
         repo_root, selector, "quartus_full_compile"
     )
-    reload_plan = quartus_flow.build_reload_plan(repo_root, selector)
+    reload_plan = quartus_flow.build_reload_plan(
+        repo_root, selector, base_selector=base_selector
+    )
     if artifact_flow == "auto":
         reload_present = any(
             path.exists()
@@ -188,6 +191,11 @@ def build_plan(
             "full": "quartus_full_compile",
             "reload": "mif_reload",
         }[artifact_flow]
+    if (
+        selected_flow == "quartus_full_compile"
+        and reload_plan["base_selector"] != selector
+    ):
+        reload_plan = quartus_flow.build_reload_plan(repo_root, selector)
     source_plan = reload_plan if selected_flow == "mif_reload" else full_plan
     sof_name = f"{manifest['project']}.sof"
     sof = source_plan["outputs"][sof_name]
@@ -195,6 +203,7 @@ def build_plan(
         "manifest": manifest,
         "manifest_path": manifest_path,
         "selector": selector,
+        "base_selector": reload_plan["base_selector"],
         "artifact_selection": artifact_flow,
         "artifact_flow": selected_flow,
         "source_plan": source_plan,
@@ -221,6 +230,7 @@ def _base_report(repo_root: Path, plan: dict, dry_run: bool) -> dict:
         "schema": PROGRAM_SCHEMA,
         "target": quartus_flow.PROGRAM_FLOW,
         "selector": plan["selector"],
+        "base_selector": plan["base_selector"],
         "board": manifest["board"],
         "device": manifest["device"],
         "project": manifest["project"],
@@ -440,6 +450,8 @@ def _validate_artifact(
         "status": "success",
         "ok": True,
     }
+    if plan["artifact_flow"] == "mif_reload":
+        expected_identity["base_selector"] = plan["base_selector"]
     _validate_identity(flow_report, expected_identity, "artifact report", failures)
     if flow_report.get("returncode") != 0 or flow_report.get("timed_out"):
         failures.append("artifact report does not record a clean Quartus exit")
@@ -480,8 +492,9 @@ def _validate_artifact(
             failures.append("reload report lacks passing base compatibility")
         else:
             for key in (
-                "design_fingerprint", "project_fingerprint", "database_sha256",
-                "base_sof_sha256",
+                "selector", "report", "materialization_manifest",
+                "design_fingerprint", "project_fingerprint",
+                "database_sha256", "base_sof_sha256",
             ):
                 if recorded_compatibility.get(key) != compatibility.get(key):
                     failures.append(
@@ -530,6 +543,7 @@ def _validate_artifact(
             "schema": quartus_flow.RELOAD_MATERIALIZATION_SCHEMA,
             "flow": quartus_flow.RELOAD_FLOW,
             "selector": plan["selector"],
+            "base_selector": plan["base_selector"],
             "project": plan["manifest"]["project"],
             "project_dir": _repo_relative(repo_root, source["project_dir"]),
         }
@@ -757,6 +771,8 @@ def _markdown(report: dict) -> str:
         f"- Remediation: {report.get('remediation') or 'none'}",
         "",
     ]
+    if report.get("base_selector"):
+        lines.insert(4, f"- Fitted base selector: `{report['base_selector']}`")
     if verification.get("failures"):
         lines.extend(["## Verification Failures", ""])
         lines.extend(f"- {item}" for item in verification["failures"])
@@ -793,6 +809,7 @@ def _run_locked(
     cable: Optional[str] = None,
     tool_resolver: Callable[[str], Optional[str]] = shutil.which,
     command_runner: Callable[[List[str], Path, int], dict] = process_runner.run_command,
+    base_selector: Optional[str] = None,
 ) -> dict:
     invalidated = False
     if not dry_run:
@@ -817,7 +834,8 @@ def _run_locked(
             }
     try:
         plan = build_plan(
-            repo_root, selector, artifact_flow, quartus_pgm=quartus_pgm, cable=cable
+            repo_root, selector, artifact_flow, quartus_pgm=quartus_pgm,
+            cable=cable, base_selector=base_selector
         )
     except (OSError, ProgrammingError, quartus_flow.QuartusFlowError) as exc:
         return {
@@ -1146,6 +1164,7 @@ def run(
     cable: Optional[str] = None,
     tool_resolver: Callable[[str], Optional[str]] = shutil.which,
     command_runner: Callable[[List[str], Path, int], dict] = process_runner.run_command,
+    base_selector: Optional[str] = None,
 ) -> dict:
     if dry_run:
         return _run_locked(
@@ -1158,6 +1177,7 @@ def run(
             cable=cable,
             tool_resolver=tool_resolver,
             command_runner=command_runner,
+            base_selector=base_selector,
         )
     try:
         lock_path = _acquire_program_lock(repo_root, selector)
@@ -1188,6 +1208,7 @@ def run(
             cable=cable,
             tool_resolver=tool_resolver,
             command_runner=command_runner,
+            base_selector=base_selector,
         )
     finally:
         try:

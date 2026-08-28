@@ -40,7 +40,7 @@ own a second backend.
 | Select an FPGA flow | Map synth/full/reload/program plus an explicit image to a builder-owned FPGA action. |
 | Build software only | Map a friendly software-image request plus selector to `-software_image` without Quartus, SOF creation, or hardware access. |
 | Understand `-test` | Accept clearer `-selector` spelling for FPGA/software images while keeping `-test` backward-compatible. |
-| Program safely | Accept no arbitrary SOF path; authenticate the same-selector full/reload artifact, select one USB-Blaster, and require strict Quartus configuration proof. |
+| Program safely | Accept no arbitrary SOF path; authenticate the target full/reload artifact and any explicit fitted-base identity, select one USB-Blaster, and require strict Quartus configuration proof. |
 | Collect statistics | Map `-stats` to the builder statistics action. |
 | Inspect safely | `-dry_run` reports `PLANNED`, prints the resolved command, and performs no selected action or write. |
 | Consume safely | Keep canonical `-json` reports compatible for CI, tests, and scripts while normal text remains concise. |
