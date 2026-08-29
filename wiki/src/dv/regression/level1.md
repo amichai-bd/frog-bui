@@ -25,7 +25,7 @@ python tools/build/frog_builder.py -regression -level level1
 | `mmio-basic-soc-software` | Execute MMIO software through CPU/memory/MMIO RTL. |
 | `illegal-trap-runtime-soc-software` | Build and execute all six CSR encodings plus three illegal traps, independent retire checking, signature, and LEDR result. |
 | `vga-pixel-soc-software` | Build and execute the VGA demo with image, retire, memory, pixel, blanking, sync, and CDC-status oracles. |
-| `console-demo-soc-software` | Build and execute the console demo with serialized PS2, malformed-entry recovery, retire, signature, text/color, and final-state oracles. |
+| `console-demo-soc-software` | Build and execute the console demo with serialized PS2/UART Set-2 input, malformed-entry recovery, pending-event ownership, event-level source alternation, retire, signature, text/color, and final-state oracles. |
 | `uart-application-input-soc-software` | Serialize one application-input packet through the real dispatcher/FIFO/MMIO path, require CPU retirement before/during/after consumption, and exclude debug-memory, halt, and reset-PC activity. |
 
 A clean expanded Level 1 run selects sixteen entries and all sixteen execute

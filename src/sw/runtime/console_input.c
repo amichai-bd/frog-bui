@@ -19,15 +19,25 @@ bool frog_console_input_feed_scancode(
     if (input == NULL) {
         return false;
     }
-    if (!frog_keyboard_feed_set2(&input->keyboard, scancode_byte, &event) ||
-        !event.pressed || event.ascii == 0u) {
+    if (!frog_keyboard_feed_set2(&input->keyboard, scancode_byte, &event)) {
+        return false;
+    }
+    return frog_console_input_feed_event(&event, character);
+}
+
+bool frog_console_input_feed_event(
+    const frog_keyboard_event_t *event,
+    char *character
+)
+{
+    if (event == NULL || !event->pressed || event->ascii == 0u) {
         return false;
     }
     if (character == NULL) {
         return false;
     }
 
-    *character = (char)event.ascii;
+    *character = (char)event->ascii;
     return true;
 }
 

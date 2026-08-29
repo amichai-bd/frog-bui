@@ -1233,7 +1233,8 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("frog_console_io_smoke()", source)
         self.assertIn("src/sw/runtime/mmio_api_smoke.c", manifest["sources"])
         for runtime_source in (
-            "uart.c", "vga_text.c", "vga_font.c", "keyboard.c", "console_input.c",
+            "uart.c", "vga_text.c", "vga_font.c", "keyboard.c",
+            "keyboard_input.c", "console_input.c",
             "console_io.c", "console_io_smoke.c", "platform_api_smoke.c",
         ):
             self.assertIn(f"src/sw/runtime/{runtime_source}", manifest["sources"])
@@ -1243,6 +1244,10 @@ class RegressionRunnerTests(unittest.TestCase):
         ]
         self.assertIn(
             "src/sw/include/frog/console_io.h",
+            c_smoke_selector["required_files"],
+        )
+        self.assertIn(
+            "src/sw/include/frog/keyboard_input.h",
             c_smoke_selector["required_files"],
         )
         self.assertNotIn(
@@ -1306,8 +1311,8 @@ class RegressionRunnerTests(unittest.TestCase):
                 "source": "console_demo.c",
                 "signature": "0x434f4e53",
                 "markers": (
-                    "frog_console_input_poll",
-                    "frog_console_input_poll_ps2",
+                    "frog_keyboard_input_poll",
+                    "frog_console_input_feed_event",
                     "frog_console_demo_read",
                     "frog_ps2_set_enabled",
                     "FROG CONSOLE",
@@ -1415,7 +1420,10 @@ class RegressionRunnerTests(unittest.TestCase):
                 self.assertIn(marker, source)
 
             if selector == "console-demo":
-                self.assertIn("frog_ps2_status_read_raw", source)
+                self.assertIn(
+                    "src/sw/runtime/keyboard_input.c", manifest["sources"]
+                )
+                self.assertIn("src/sw/runtime/uart.c", manifest["sources"])
             if expected["simulation_first"]:
                 sim_report = frog_builder.run_software_image_sim(
                     selector, dry_run=True

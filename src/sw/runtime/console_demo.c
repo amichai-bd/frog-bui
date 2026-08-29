@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include <frog/console_input.h>
+#include <frog/keyboard_input.h>
 #include <frog/mmio.h>
 #include <frog/ps2.h>
 #include <frog/vga_text.h>
@@ -19,16 +20,29 @@ typedef struct {
     size_t index;
 } frog_console_demo_source_t;
 
-static bool frog_console_demo_read(void *context, uint8_t *scancode_byte)
+static frog_scancode_result_t frog_console_demo_read(
+    void *context,
+    uint8_t *scancode_byte
+)
 {
     frog_console_demo_source_t *source =
         (frog_console_demo_source_t *)context;
 
     if (source->index >= source->count) {
-        return false;
+        return FROG_SCANCODE_EMPTY;
     }
     *scancode_byte = source->bytes[source->index++];
-    return true;
+    return FROG_SCANCODE_BYTE;
+}
+
+static frog_scancode_result_t frog_console_demo_empty(
+    void *context,
+    uint8_t *scancode_byte
+)
+{
+    (void)context;
+    (void)scancode_byte;
+    return FROG_SCANCODE_EMPTY;
 }
 #endif
 
@@ -40,55 +54,48 @@ int main(void)
         0x2bu, 0x2du, 0x44u, 0x34u, 0x29u,
         0x21u, 0x44u, 0x31u, 0x1bu, 0x44u, 0x4bu, 0x24u
     };
+    frog_console_demo_source_t source = {
+        scancodes,
+        sizeof(scancodes) / sizeof(scancodes[0]),
+        0u
+    };
 #endif
     static const char expected[] = "FROG CONSOLE";
-    frog_console_input_t console;
+    frog_keyboard_input_t keyboard_input;
+    frog_keyboard_event_t event;
     char output[sizeof(expected)] = {0};
     size_t count;
     size_t index;
     uint32_t errors = 0u;
 
-    frog_console_input_init(&console);
 #if defined(__riscv)
-    uint32_t ps2_status;
-    count = 0u;
-    frog_ps2_clear_fifo();
-    frog_ps2_clear_errors();
     frog_ps2_set_enabled(true);
+    frog_keyboard_input_init(&keyboard_input);
+    frog_keyboard_input_clear(&keyboard_input);
+#else
+    const frog_scancode_source_config_t ps2 = {
+        frog_console_demo_read, NULL, &source
+    };
+    const frog_scancode_source_config_t uart = {
+        frog_console_demo_empty, NULL, NULL
+    };
+
+    frog_keyboard_input_init_sources(&keyboard_input, ps2, uart);
+#endif
+    count = 0u;
     while (count < sizeof(expected) - 1u) {
-        count += frog_console_input_poll_ps2(
-            &console,
-            &output[count],
-            sizeof(expected) - 1u - count
-        );
+        frog_keyboard_poll_result_t result =
+            frog_keyboard_input_poll(&keyboard_input, &event);
+        if (result == FROG_KEYBOARD_POLL_EVENT &&
+            frog_console_input_feed_event(&event, &output[count])) {
+            ++count;
+        }
     }
-    ps2_status = frog_ps2_status_read_raw();
-    if ((ps2_status & FROG_MMIO_PS2_STATUS_PARITY_MASK) == 0u) {
-        ++errors;
-    }
-    frog_ps2_clear_errors();
-    if ((frog_ps2_status_read_raw() & FROG_MMIO_PS2_STATUS_ERROR_MASK) != 0u) {
-        ++errors;
-    }
+#if defined(__riscv)
     frog_ps2_set_enabled(false);
 #else
-    {
-        frog_console_demo_source_t source = {
-            scancodes,
-            sizeof(scancodes) / sizeof(scancodes[0]),
-            0u
-        };
-
-        count = frog_console_input_poll(
-            &console,
-            frog_console_demo_read,
-            &source,
-            output,
-            sizeof(expected) - 1u
-        );
-        if (source.index != source.count) {
-            ++errors;
-        }
+    if (source.index != source.count) {
+        ++errors;
     }
 #endif
     output[count] = '\0';

@@ -3,11 +3,12 @@
 Ownership: minimal freestanding runtime support.
 
 - `runtime.c` provides `memset` and `memcpy` without a host C library.
-- `uart.c` provides polling CPU-visible packet application-input primitives.
+- `uart.c` provides blocking and nonblocking CPU-visible packet
+  application-input primitives.
 - `vga_text.c` and `vga_font.c` provide bounded display-memory primitives.
-- `keyboard.c` and `console_input.c` provide transport-independent input
-  translation and polling, plus the bounded adapter for the implemented PS2
-  MMIO FIFO.
+- `keyboard.c`, `keyboard_input.c`, and `console_input.c` provide strict Set-2
+  decoding, event-level PS2/UART arbitration and recovery, and source-free
+  event-to-character projection.
 - `console_io.c` provides caller-owned cursor, callback I/O, fixed formatting
   and scanning, checked parsing, and bounded line editing.
 - `c_smoke.c`, `mmio_api_smoke.c`, `platform_api_smoke.c`, and

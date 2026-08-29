@@ -12,7 +12,7 @@ descriptors. Generated CPU and display memories always come from one build.
 | `c-smoke` | Platform-library sources plus target-side self-checks. | Executable level1 SoC coverage checks signature, retire behavior, and final bounded-console VGA effects. |
 | `mmio-basic` | Board MMIO write/readback program and four memory outputs. | Executable level1 SoC test observes the signature and MMIO effects. |
 | `vga-pixel-smoke` | VGA text/font runtime plus custom-glyph program and four memory outputs. | Executable level1 SoC test observes signature, written storage, timed pixels, blanking/sync, and CDC status. |
-| `console-demo` | Keyboard/console/VGA runtime; host uses deterministic callback input and target uses nonblocking PS2 MMIO. | Executable level1 SoC test injects deterministic serialized Set-2 input and observes recovery, signature, text/color, and final PS2 state. |
+| `console-demo` | Source-aware keyboard/console/VGA runtime; host uses deterministic sources and target arbitrates nonblocking PS2/UART Set-2 input. | Executable level1 SoC test injects malformed PS/2 input, ownership contention, and alternating complete PS/2/UART events before observing signature, text/color, and final PS2 state. |
 | `fpga-demo` | Live board-visible UART/VGA math game, line input, LED success chase, continuing heartbeat, and four memory outputs. | Build/reload-capable board acceptance image for packetized CPU-visible application input while debug/load remains available on the same endpoint. |
 | `frog-welcome` | Standalone VGA/LEDR/HEX board demo with switch-selected modes, edge-detected `KEY1`, a six-entry SHARON/HILA/AMICHA plus diagnostic-word sequence, and four memory outputs. | Default build/reload/program selector for the base SOF; hosted tests exercise its state transitions and rendered MMIO/text state without claiming FPGA execution. |
 
@@ -47,11 +47,12 @@ only the existing switch/key/LEDR/HEX/VGA MMIO APIs and leaves UART/debug
 available but unnecessary. `fpga-demo` uses packetized application input and
 polls its MMIO FIFO without halting. Its start/exit menu, multi-digit
 question loop, input counters, VGA input/result, heartbeat, and
-LEDR success chase are target-owned evidence. `console-demo` keeps its deterministic Issue #25 callback stream
-for the host build; its RISC-V branch uses Issue #27's state-aware
-`frog_console_input_poll_ps2` with `frog_console_input_t` context. The SoC test
-serializes Set-2 frames at the public pins; it is simulator evidence, not CPU
-UART or board execution.
+LEDR success chase are target-owned evidence. `console-demo` consumes only
+`frog_keyboard_event_t` in its application loop. The target initializes the
+source-aware adapter over the physical PS/2 FIFO and packet-UART input FIFO;
+the host substitutes deterministic tri-state sources. The SoC test serializes
+both interfaces, including an attempted UART source change during a PS/2 `E0`
+event. It is simulator evidence, not physical UART or board execution.
 
 ## Validation
 

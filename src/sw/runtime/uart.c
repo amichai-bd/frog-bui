@@ -13,12 +13,23 @@ bool frog_uart_rx_ready(void)
     return (frog_uart_status() & FROG_MMIO_UART_STATUS_INPUT_READY_MASK) != 0u;
 }
 
+bool frog_uart_try_getc(uint8_t *value)
+{
+    if (value == NULL || !frog_uart_rx_ready()) {
+        return false;
+    }
+    *value = (uint8_t)(frog_mmio_read32(FROG_MMIO_RX_DATA_OFFSET) &
+                       FROG_MMIO_UART_RX_DATA_MASK);
+    return true;
+}
+
 uint8_t frog_uart_getc(void)
 {
-    while (!frog_uart_rx_ready()) {
+    uint8_t value;
+
+    while (!frog_uart_try_getc(&value)) {
     }
-    return (uint8_t)(frog_mmio_read32(FROG_MMIO_RX_DATA_OFFSET) &
-                     FROG_MMIO_UART_RX_DATA_MASK);
+    return value;
 }
 
 size_t frog_uart_getline(char *buffer, size_t capacity)

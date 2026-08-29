@@ -216,7 +216,7 @@
         },
         {
           "label": "console-demo-soc-software",
-          "_comment": "Builds console-demo and executes serialized PS/2 frames through the receiver, MMIO FIFO, software decoder, VGA text/color RAM, and CPU with independent retire checking.",
+          "_comment": "Builds console-demo and executes serialized PS/2 plus packet-UART Set-2 input through both FIFOs, event-owner arbitration, the software decoder, VGA text/color RAM, and CPU with independent retire checking.",
           "selector": "console-demo",
           "builder_action": "-software_image_sim",
           "args": [
@@ -229,7 +229,7 @@
             "SoC software TB summary: selector=console-demo",
             "RESULT: PASS"
           ],
-          "failure_triage": "Inspect the image hash/load sentinels, retire model, serialized PS/2 frames, parity sticky/clear path, signature, and final VGA text/color plus PS/2 state diagnostics."
+          "failure_triage": "Inspect the image hash/load sentinels, retire model, serialized PS/2 frames, UART dispatcher/input FIFO, pending-event owner, parity sticky/clear path, signature, and final VGA text/color plus PS/2 state diagnostics."
         },
         {
           "label": "uart-application-input-soc-software",
