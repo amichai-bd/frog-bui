@@ -1670,6 +1670,12 @@ SOFTWARE_IMAGE_SELECTORS = {
     "console-demo": _demo_software_image_selector(
         "console-demo", "src/sw/runtime/console_demo.c"
     ),
+    "ps2-scanf": _demo_software_image_selector(
+        "ps2-scanf", "src/sw/runtime/ps2_scanf_experiment.c"
+    ),
+    "hello-name-explicit": _demo_software_image_selector(
+        "hello-name-explicit", "src/sw/runtime/hello_name_explicit.c"
+    ),
     "uart-application-input": _demo_software_image_selector(
         "uart-application-input",
         "src/sw/runtime/uart_application_input_smoke.c",
@@ -1744,6 +1750,12 @@ SOFTWARE_IMAGE_SIM_SELECTORS = {
     ),
     "console-demo": _soc_software_image_sim_selector(
         "console-demo", "tb_soc_software_console_demo"
+    ),
+    "ps2-scanf": _soc_software_image_sim_selector(
+        "ps2-scanf", "tb_soc_software_ps2_scanf"
+    ),
+    "hello-name-explicit": _soc_software_image_sim_selector(
+        "hello-name-explicit", "tb_soc_software_hello_name_explicit"
     ),
     "uart-application-input": _soc_software_image_sim_selector(
         "uart-application-input",
@@ -2993,7 +3005,7 @@ def run_software_image_sim(
             *sources,
         ],
         [
-            vsim, "-c", "-quiet", "-work", str(work_lib),
+            vsim, "-c", "-quiet", "-work", "work",
             selected.get("top", "tb_soc_software_mmio_basic"),
             f"+IMAGE_SHA256={image_sha256}",
             f"+SELECTOR={selector}",
@@ -3971,7 +3983,7 @@ def run_ps2_smoke(dry_run: bool = False) -> dict:
             "-c",
             "-quiet",
             "-work",
-            str(work_lib),
+            "work",
             "tb_ps2_keyboard_smoke",
             "-do",
             "run -all; quit -f",
@@ -3982,7 +3994,8 @@ def run_ps2_smoke(dry_run: bool = False) -> dict:
     sim_output = ""
     for index, command in enumerate(commands):
         timeout = 120 if index == 2 else 60
-        result = _run_command(command, REPO_ROOT, timeout=timeout)
+        cwd = work_root if index == 2 else REPO_ROOT
+        result = _run_command(command, cwd, timeout=timeout)
         report["commands"].append(result)
         sim_output += result.get("output", "")
         if not result["ok"]:

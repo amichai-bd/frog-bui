@@ -820,6 +820,20 @@ module soc_software_harness
         checks += 15;
     endtask
 
+    task automatic wait_ps2_fifo_empty(
+        input int unsigned timeout_cycles,
+        output bit observed
+    );
+        observed = 1'b0;
+        for (int cycle = 0; cycle < timeout_cycles; cycle++) begin
+            @(posedge clk);
+            if (u_rv_memory_subsystem.ps2_status.fifo_empty === 1'b1) begin
+                observed = 1'b1;
+                break;
+            end
+        end
+    endtask
+
     task automatic wait_for_vga_level(
         input logic expected,
         input string field_name,

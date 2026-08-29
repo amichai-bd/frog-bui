@@ -1101,7 +1101,18 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertTrue(report["ok"])
         attach_sim_log.assert_called_once()
         compile_command = run_command.call_args_list[1].args[0]
-        self.assertEqual(run_command.call_args_list[2].kwargs["timeout"], 120)
+        simulation_call = run_command.call_args_list[2]
+        self.assertEqual(simulation_call.kwargs["timeout"], 120)
+        self.assertEqual(
+            simulation_call.args[1],
+            frog_builder.REPO_ROOT / "workdir" / "ps2-smoke",
+        )
+        self.assertEqual(
+            simulation_call.args[0][
+                simulation_call.args[0].index("-work") + 1
+            ],
+            "work",
+        )
 
         for source in (
             "rv_pkg.sv", "ps2_keyboard_rx.sv", "ps2_keyboard.sv",

@@ -1,0 +1,30 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "ps2-scanf",
+  "software_manifest": "src/sw/assets/software_images/ps2-scanf.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/ps2-scanf/ps2-scanf.image.json",
+  "imem_mif": "workdir/build/software_images/ps2-scanf/ps2-scanf.imem.mif",
+  "dmem_mif": "workdir/build/software_images/ps2-scanf/ps2-scanf.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/ps2-scanf/ps2-scanf.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/ps2-scanf/ps2-scanf.vga_font.mif",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_ps2_scanf.sv",
+  "top": "tb_soc_software_ps2_scanf",
+  "timeout_cycles": 150000,
+  "retire_model": "independent-rv32i-commit",
+  "pass_signature": {
+    "symbol": "frog_demo_signature",
+    "value": "0x50533253"
+  },
+  "completion": {
+    "region": "dmem",
+    "offset": "0x0",
+    "value": "0x50533253"
+  },
+  "oracles": [
+    "image-poison-load-sentinels",
+    "retire-reference-model",
+    "serialized-ps2-session-input",
+    "completion-signature"
+  ]
+}

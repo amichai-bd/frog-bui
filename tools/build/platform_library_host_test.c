@@ -362,13 +362,65 @@ static bool test_ps2_adapter_behavior(void)
     return true;
 }
 
+static bool test_ps2_input_session_behavior(void)
+{
+    frog_ps2_input_session_t session;
+    char character = 0;
+
+    memset(mmio_words, 0, sizeof(mmio_words));
+    frog_ps2_input_init(&session);
+    CHECK(!session.active && !session.discarding);
+    CHECK(session.last_error == FROG_PS2_INPUT_ERROR_NONE);
+    CHECK(frog_ps2_input_try_getc(NULL, &character) ==
+          FROG_PS2_CHAR_INVALID_ARGUMENT);
+    CHECK(frog_ps2_input_try_getc(&session, NULL) ==
+          FROG_PS2_CHAR_INVALID_ARGUMENT);
+    CHECK(frog_ps2_input_try_getc(&session, &character) ==
+          FROG_PS2_CHAR_DISABLED);
+
+    session.console.keyboard.left_shift = true;
+    session.last_error = FROG_PS2_INPUT_ERROR_FRAME;
+    CHECK(frog_ps2_input_begin(&session));
+    CHECK(frog_ps2_input_begin(&session));
+    CHECK(session.active && !session.discarding);
+    CHECK(!session.console.keyboard.left_shift);
+    CHECK(session.last_error == FROG_PS2_INPUT_ERROR_NONE);
+    CHECK(mmio_words[FROG_MMIO_PS2_CONTROL_OFFSET / sizeof(uint32_t)] ==
+          FROG_MMIO_PS2_CONTROL_ENABLE_MASK);
+
+    mmio_words[FROG_MMIO_PS2_STATUS_OFFSET / sizeof(uint32_t)] =
+        FROG_MMIO_PS2_STATUS_VALID_MASK |
+        (1u << FROG_MMIO_PS2_STATUS_COUNT_SHIFT);
+    mmio_words[FROG_MMIO_PS2_DATA_OFFSET / sizeof(uint32_t)] = 0x1cu;
+    CHECK(frog_ps2_input_try_getc(&session, &character) ==
+          FROG_PS2_CHAR_READY);
+    CHECK(character == 'a');
+
+    mmio_words[FROG_MMIO_PS2_DATA_OFFSET / sizeof(uint32_t)] = 0x32u;
+    CHECK(frog_ps2_input_getc(&session, &character));
+    CHECK(character == 'b');
+
+    session.last_error = FROG_PS2_INPUT_ERROR_OVERFLOW;
+    frog_ps2_input_end(&session);
+    frog_ps2_input_end(&session);
+    CHECK(!session.active);
+    CHECK(session.last_error == FROG_PS2_INPUT_ERROR_OVERFLOW);
+    CHECK(mmio_words[FROG_MMIO_PS2_CONTROL_OFFSET / sizeof(uint32_t)] == 0u);
+    CHECK(frog_ps2_input_try_getc(&session, &character) ==
+          FROG_PS2_CHAR_DISABLED);
+    frog_ps2_input_end(NULL);
+    CHECK(!frog_ps2_input_begin(NULL));
+    return true;
+}
+
 int main(void)
 {
     if (!test_vga_text_boundaries() ||
         !test_vga_font_boundaries() ||
         !test_keyboard_behavior() ||
         !test_console_behavior() ||
-        !test_ps2_adapter_behavior()) {
+        !test_ps2_adapter_behavior() ||
+        !test_ps2_input_session_behavior()) {
         return 1;
     }
     if (frog_console_cursor_smoke() != 0u) {

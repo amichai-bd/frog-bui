@@ -1,0 +1,22 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "hello-name-explicit",
+  "software_image": "src/sw/assets/software_images/hello-name-explicit.manifest.json",
+  "regression_level": "level1",
+  "test_class": "soc-software-integration",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_hello_name_explicit.sv",
+  "proves": [
+    "The self-contained program is loaded into the connected FROG SoC",
+    "Serialized Set-2 frames enter through the public PS/2 pins",
+    "The program scans Ada and writes Hello Ada! into VGA text memory"
+  ],
+  "does_not_prove": [
+    "Physical FPGA or keyboard operation"
+  ],
+  "builder_action": "-software_image_sim -selector hello-name-explicit",
+  "required_markers": [
+    "SoC software TB summary: selector=hello-name-explicit",
+    "RESULT: PASS"
+  ]
+}

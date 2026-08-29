@@ -1,0 +1,31 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "hello-name-explicit",
+  "software_manifest": "src/sw/assets/software_images/hello-name-explicit.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/hello-name-explicit/hello-name-explicit.image.json",
+  "imem_mif": "workdir/build/software_images/hello-name-explicit/hello-name-explicit.imem.mif",
+  "dmem_mif": "workdir/build/software_images/hello-name-explicit/hello-name-explicit.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/hello-name-explicit/hello-name-explicit.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/hello-name-explicit/hello-name-explicit.vga_font.mif",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_hello_name_explicit.sv",
+  "top": "tb_soc_software_hello_name_explicit",
+  "timeout_cycles": 150000,
+  "retire_model": "independent-rv32i-commit",
+  "pass_signature": {
+    "symbol": "frog_demo_signature",
+    "value": "0x48454c4f"
+  },
+  "completion": {
+    "region": "dmem",
+    "offset": "0x0",
+    "value": "0x48454c4f"
+  },
+  "oracles": [
+    "image-poison-load-sentinels",
+    "retire-reference-model",
+    "serialized-ps2-name-input",
+    "vga-greeting",
+    "completion-signature"
+  ]
+}

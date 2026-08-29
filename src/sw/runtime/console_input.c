@@ -94,3 +94,125 @@ size_t frog_console_input_poll_ps2(
         capacity
     );
 }
+
+void frog_ps2_input_init(frog_ps2_input_session_t *session)
+{
+    if (session == NULL) {
+        return;
+    }
+    frog_console_input_init(&session->console);
+    session->active = false;
+    session->discarding = false;
+    session->overflow_observed = false;
+    session->last_error = FROG_PS2_INPUT_ERROR_NONE;
+}
+
+bool frog_ps2_input_begin(frog_ps2_input_session_t *session)
+{
+    if (session == NULL) {
+        return false;
+    }
+
+    frog_ps2_set_enabled(false);
+    frog_ps2_clear_fifo();
+    frog_ps2_clear_errors();
+    frog_console_input_init(&session->console);
+    session->discarding = false;
+    session->overflow_observed = false;
+    session->last_error = FROG_PS2_INPUT_ERROR_NONE;
+    session->active = true;
+    frog_ps2_set_enabled(true);
+    return true;
+}
+
+void frog_ps2_input_end(frog_ps2_input_session_t *session)
+{
+    if (session == NULL) {
+        return;
+    }
+    frog_ps2_set_enabled(false);
+    session->active = false;
+}
+
+static void frog_ps2_input_invalidate(
+    frog_ps2_input_session_t *session,
+    frog_ps2_input_error_t error
+)
+{
+    session->discarding = true;
+    session->last_error = error;
+    frog_console_input_init(&session->console);
+}
+
+frog_ps2_char_result_t frog_ps2_input_try_getc(
+    frog_ps2_input_session_t *session,
+    char *character
+)
+{
+    frog_ps2_entry_t entry;
+    uint32_t status;
+
+    if (session == NULL || character == NULL) {
+        return FROG_PS2_CHAR_INVALID_ARGUMENT;
+    }
+    if (!session->active ||
+        (frog_ps2_control_read_raw() &
+         FROG_MMIO_PS2_CONTROL_ENABLE_MASK) == 0u) {
+        return FROG_PS2_CHAR_DISABLED;
+    }
+
+    status = frog_ps2_status_read_raw();
+    if ((status & FROG_MMIO_PS2_STATUS_OVERFLOW_MASK) != 0u &&
+        !session->overflow_observed) {
+        session->overflow_observed = true;
+        frog_ps2_input_invalidate(session, FROG_PS2_INPUT_ERROR_OVERFLOW);
+    }
+
+    while (frog_ps2_try_read(&entry)) {
+        char translated;
+
+        if (entry.frame_error) {
+            frog_ps2_input_invalidate(session, FROG_PS2_INPUT_ERROR_FRAME);
+            continue;
+        }
+        if (entry.parity_error) {
+            frog_ps2_input_invalidate(session, FROG_PS2_INPUT_ERROR_PARITY);
+            continue;
+        }
+        if (!frog_console_input_feed_scancode(
+                &session->console,
+                entry.scan_code,
+                &translated
+            )) {
+            continue;
+        }
+        if (session->discarding) {
+            if (translated == '\r' || translated == '\n') {
+                session->discarding = false;
+                return FROG_PS2_CHAR_LINE_INVALID;
+            }
+            continue;
+        }
+        *character = translated;
+        return FROG_PS2_CHAR_READY;
+    }
+    return FROG_PS2_CHAR_NONE;
+}
+
+bool frog_ps2_input_getc(void *context, char *character)
+{
+    frog_ps2_input_session_t *session =
+        (frog_ps2_input_session_t *)context;
+
+    for (;;) {
+        frog_ps2_char_result_t result =
+            frog_ps2_input_try_getc(session, character);
+
+        if (result == FROG_PS2_CHAR_READY) {
+            return true;
+        }
+        if (result != FROG_PS2_CHAR_NONE) {
+            return false;
+        }
+    }
+}
