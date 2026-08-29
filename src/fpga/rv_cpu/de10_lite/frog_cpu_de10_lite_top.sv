@@ -6,7 +6,7 @@
 
 module frog_cpu_de10_lite_top
 #(
-    parameter int UART_CLKS_PER_BIT = 217
+    parameter int UART_CLKS_PER_BIT = 25
 ) (
     input  logic       MAX10_CLK1_50,
     input  logic [9:0] SW,

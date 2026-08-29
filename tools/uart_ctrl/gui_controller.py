@@ -189,7 +189,7 @@ class GuiController:
     def __init__(
         self,
         *,
-        transport_factory: Callable[[str, int, float], object] = uart_ctrl.SerialTransport,
+        transport_factory: Optional[Callable[[str, int, float], object]] = None,
         port_lister: Callable[[], list[dict]] = _default_port_lister,
         builder_actions: Optional[dict[str, Callable[..., dict]]] = None,
     ) -> None:
@@ -228,6 +228,8 @@ class GuiController:
         self._selected_port: Optional[str] = None
         self._baud = uart_ctrl.DEFAULT_BAUD
         self._timeout = uart_ctrl.DEFAULT_TIMEOUT_SECONDS
+        self._transport_choice = "auto"
+        self._transport_backend: Optional[str] = None
         self._connection_state = "disconnected"
         self._connection_error: Optional[dict] = None
         self._implementation_id: Optional[int] = None
@@ -280,6 +282,8 @@ class GuiController:
                     "port": self._selected_port,
                     "baud": self._baud,
                     "timeout_seconds": self._timeout,
+                    "transport": self._transport_choice,
+                    "transport_backend": self._transport_backend,
                     "implementation_id": self._implementation_id,
                     "error": copy.deepcopy(self._connection_error),
                 },
@@ -393,12 +397,16 @@ class GuiController:
 
     # ----- connection and UART commands --------------------------------
 
-    def connect(self, port: str, baud: int, timeout: float) -> dict:
+    def connect(
+        self, port: str, baud: int, timeout: float, transport: str = "auto"
+    ) -> dict:
         port = str(port).strip()
         if not port:
             raise GuiError("Select a serial port before connecting.")
         if baud <= 0 or timeout <= 0:
             raise GuiError("Baud and timeout must be greater than zero.")
+        if transport not in {"auto", "d2xx", "serial"}:
+            raise GuiError("Transport must be auto, d2xx, or serial.")
 
         def action(operation: OperationRecord) -> dict:
             with self._lock:
@@ -407,24 +415,37 @@ class GuiController:
                 self._selected_port = port
                 self._baud = int(baud)
                 self._timeout = float(timeout)
-            transport = self._transport_factory(port, int(baud), float(timeout))
+                self._transport_choice = transport
+            connection = self._create_transport(
+                transport, port, int(baud), float(timeout)
+            )
             try:
-                args = self._uart_args("ping", port=port, baud=baud, timeout=timeout)
+                args = self._uart_args(
+                    "ping", port=port, baud=baud, timeout=timeout,
+                    transport=transport,
+                )
                 exchanges, _ = uart_ctrl.build_plan(args)
-                responses = uart_ctrl.execute_plan_on_transport(exchanges, transport)
+                responses = uart_ctrl.execute_plan_on_transport(exchanges, connection)
             except Exception:
-                self._close_object(transport)
+                self._close_object(connection)
                 raise
             implementation_id = responses[0]["data"]
+            backend = str(getattr(connection, "backend", transport))
             with self._lock:
                 self._close_object(self._transport)
-                self._transport = transport
+                self._transport = connection
+                self._transport_backend = backend
                 self._connection_state = "connected"
                 self._implementation_id = implementation_id
                 self._cpu_state = "unknown"
                 self._cpu_state_basis = "Connected and ping acknowledged; CPU run/halt state is not encoded by ping."
             operation.progress = {"phase": "ping acknowledged", "implementation_id": implementation_id}
-            return {"port": port, "implementation_id": implementation_id}
+            return {
+                "port": port,
+                "transport": transport,
+                "transport_backend": backend,
+                "implementation_id": implementation_id,
+            }
 
         return self.start_operation(f"Connect to {port}", "connection", action)
 
@@ -434,6 +455,7 @@ class GuiController:
             with self._lock:
                 self._close_object(self._transport)
                 self._transport = None
+                self._transport_backend = None
                 self._connection_state = "disconnected"
                 self._connection_error = None
                 self._implementation_id = None
@@ -775,6 +797,7 @@ class GuiController:
         port: str,
         baud: int,
         timeout: float,
+        transport: str = "auto",
         toolchain: str = "auto",
     ) -> dict:
         if game not in GAME_SELECTORS:
@@ -828,7 +851,7 @@ class GuiController:
                 self._board = self._empty_board_state()
                 self._vga["available"] = False
                 self._active_game_selector = game
-            self._connect_now(port, baud, timeout)
+            self._connect_now(port, baud, timeout, transport)
             self._run_uart("resume")
             with self._lock:
                 self._cpu_state = "running"
@@ -1156,7 +1179,9 @@ class GuiController:
             )
         return report
 
-    def _connect_now(self, port: str, baud: int, timeout: float) -> dict:
+    def _connect_now(
+        self, port: str, baud: int, timeout: float, transport: str = "auto"
+    ) -> dict:
         selected = str(port or self._selected_port or "").strip()
         if not selected:
             ports = self._port_lister()
@@ -1164,20 +1189,28 @@ class GuiController:
                 selected = str(ports[0]["device"])
         if not selected:
             raise StateError("Select the board serial port before pressing Play.")
-        transport = self._transport_factory(selected, int(baud), float(timeout))
+        connection = self._create_transport(
+            transport, selected, int(baud), float(timeout)
+        )
         try:
-            args = self._uart_args("ping", port=selected, baud=baud, timeout=timeout)
+            args = self._uart_args(
+                "ping", port=selected, baud=baud, timeout=timeout,
+                transport=transport,
+            )
             exchanges, _ = uart_ctrl.build_plan(args)
-            responses = uart_ctrl.execute_plan_on_transport(exchanges, transport)
+            responses = uart_ctrl.execute_plan_on_transport(exchanges, connection)
         except Exception:
-            self._close_object(transport)
+            self._close_object(connection)
             raise
+        backend = str(getattr(connection, "backend", transport))
         with self._lock:
             self._close_object(self._transport)
-            self._transport = transport
+            self._transport = connection
             self._selected_port = selected
             self._baud = int(baud)
             self._timeout = float(timeout)
+            self._transport_choice = transport
+            self._transport_backend = backend
             self._connection_state = "connected"
             self._connection_error = None
             self._implementation_id = responses[0]["data"]
@@ -1185,7 +1218,12 @@ class GuiController:
             self._cpu_state_basis = (
                 "Connected and ping acknowledged; CPU run/halt state is not encoded by ping."
             )
-        return {"port": selected, "implementation_id": responses[0]["data"]}
+        return {
+            "port": selected,
+            "transport": transport,
+            "transport_backend": backend,
+            "implementation_id": responses[0]["data"],
+        }
 
     def _game_workflow_state(self) -> dict:
         programs = {item["selector"]: item for item in self._programs()}
@@ -1214,19 +1252,28 @@ class GuiController:
         port: Optional[str] = None,
         baud: Optional[int] = None,
         timeout: Optional[float] = None,
+        transport: Optional[str] = None,
     ) -> argparse.Namespace:
         with self._lock:
             selected_port = port or self._selected_port
             selected_baud = int(baud or self._baud)
             selected_timeout = float(timeout or self._timeout)
+            selected_transport = transport or self._transport_choice
         arguments = [
             "--port", str(selected_port),
             "--baud", str(selected_baud),
             "--timeout", str(selected_timeout),
+            "--transport", selected_transport,
             command,
             *(extra or []),
         ]
         return uart_ctrl.build_parser().parse_args(arguments)
+
+    def _create_transport(
+        self, name: str, port: str, baud: int, timeout: float
+    ) -> object:
+        factory = self._transport_factory or uart_ctrl.transport_factory_for(name)
+        return factory(port, baud, timeout)
 
     def _run_uart(self, command: str, extra: Optional[list[str]] = None) -> list[dict]:
         self._require_debug_connection()
@@ -1262,6 +1309,7 @@ class GuiController:
     def _drop_debug_connection(self, error: dict) -> None:
         self._close_object(self._transport)
         self._transport = None
+        self._transport_backend = None
         self._connection_state = "error"
         self._connection_error = copy.deepcopy(error)
         self._implementation_id = None

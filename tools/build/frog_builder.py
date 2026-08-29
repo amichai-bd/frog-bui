@@ -4333,13 +4333,14 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
             str(paths["uart_ctrl"]), str(paths["debug_ctrl"]),
             str(paths["monitor"]), str(paths["checker"]), str(paths["tb"]),
         ],
-        [vsim, "-c", "-quiet", "-work", str(work_lib),
+        [vsim, "-c", "-quiet", "-lib", "work",
          "tb_uart_debug_smoke", "-do", "run -all; quit -f"],
     ]
     sim_ok = True
     sim_output = ""
     for index, command in enumerate(commands):
-        result = _run_command(command, REPO_ROOT, timeout=120 if index == 2 else 60)
+        command_cwd = work_root if index == 2 else REPO_ROOT
+        result = _run_command(command, command_cwd, timeout=120 if index == 2 else 60)
         report["commands"].append(result)
         sim_output += result.get("output", "")
         if not result["ok"]:

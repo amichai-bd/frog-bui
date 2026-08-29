@@ -15,8 +15,9 @@ packet endpoint. `SW9` is an ordinary CPU-visible switch and has no UART
 function. Debug/control and live application input are distinguished by packet
 opcode, never by a hardware mode or UART mux.
 
-The serial format is 8-N-1, LSB first. `CLKS_PER_BIT` defaults to 217; this is
-approximately 115200 baud for a 25 MHz clock (or 230400 baud at 50 MHz). The
+The serial format is 8-N-1, LSB first. The board uses 25 clocks per bit, which
+is exactly 1 Mbaud at 25 MHz. The reusable receiver default remains 217 clocks
+per bit for component simulation and integrators may select either value. The
 integrator must choose the parameter for the actual clock/baud pair. RX uses a
 two-flop synchronizer, validates start at mid-bit, then samples data/stop at
 one-bit intervals. Reset abandons an RX/TX byte; TX returns idle high.

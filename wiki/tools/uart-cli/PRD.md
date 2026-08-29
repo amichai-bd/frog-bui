@@ -50,7 +50,7 @@ frog-uart-ctrl --json --dry-run read 0x10000000
 ```
 
 The command validates inputs and reports the exact 16-byte request and CRC. It
-does not import the serial backend or open a port.
+does not import a live transport backend or open a port.
 
 ### Run a live command
 
@@ -58,8 +58,11 @@ does not import the serial backend or open a port.
 frog-uart-ctrl --port COM4 --timeout 1.0 --json ping
 ```
 
-Live use requires the pinned `pyserial` dependency. Success reports both the
-request and decoded response; any protocol or target failure returns nonzero.
+Live use defaults to `--transport auto`: on Windows it prefers the low-latency
+FTDI D2XX driver and otherwise falls back to the pinned `pyserial` dependency.
+`--transport d2xx` and `--transport serial` force either backend. Success
+reports the requested and actual backend plus the decoded response; any
+protocol or target failure returns nonzero.
 
 ### Load a builder-generated software image
 
@@ -138,6 +141,8 @@ physical PS/2 input and does not know which source supplied the event.
 
 - Help lists every command and stable global flag.
 - Protocol, response, image, CLI, and fake-transport unit tests pass.
+- A connected Windows FTDI board run proves 1 Mbaud, 1 ms D2XX latency, bulk
+  VGA/DMEM reads, and complete software-image loading without retries.
 - JSON and human output are deterministic and expose actionable failures.
 - Dry-run proves the exact packet stream without importing/opening serial.
 - Interactive tests prove Enter/Backspace mapping, sequence progression,

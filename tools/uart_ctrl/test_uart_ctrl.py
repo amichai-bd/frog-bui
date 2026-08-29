@@ -511,7 +511,7 @@ class CLITests(unittest.TestCase):
             )
 
         self.assertEqual(return_code, 0)
-        self.assertEqual(factory_calls, [("loopback", 115200, 1.0)])
+        self.assertEqual(factory_calls, [("loopback", 1000000, 1.0)])
         self.assertEqual(len(captured), 4)
         self.assertEqual(
             [packet[2] for packet in captured],
@@ -708,7 +708,7 @@ class CLITests(unittest.TestCase):
         captured: list[bytes] = []
 
         def factory(port: str, baud: int, timeout: float) -> FakeTransport:
-            self.assertEqual((port, baud, timeout), ("loopback", 115200, 1.0))
+            self.assertEqual((port, baud, timeout), ("loopback", 1000000, 1.0))
             return FakeTransport(captured)
 
         stdout = io.StringIO()
@@ -719,6 +719,64 @@ class CLITests(unittest.TestCase):
         self.assertEqual(len(captured), 1)
         self.assertEqual(result["responses"][0]["status"]["name"], "ok")
         self.assertEqual(result["responses"][0]["opcode"]["name"], "ping")
+        self.assertEqual(result["transport"], "auto")
+        self.assertEqual(result["transport_used"], "auto")
+
+    def test_d2xx_backend_uses_the_shared_packet_codec(self) -> None:
+        captured: list[bytes] = []
+        factory = mock.Mock(return_value=FakeTransport(captured))
+        stdout = io.StringIO()
+        with mock.patch.object(
+            uart_ctrl, "d2xx_transport_factory", factory
+        ), redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--json", "--transport", "d2xx", "--port", "COM3", "ping"]
+            )
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 0)
+        factory.assert_called_once_with("COM3", 1000000, 1.0)
+        self.assertEqual(result["transport"], "d2xx")
+        self.assertEqual(len(captured), 1)
+
+    def test_auto_transport_prefers_d2xx_and_falls_back_to_serial(self) -> None:
+        preferred = object()
+        with mock.patch.object(
+            uart_ctrl, "d2xx_transport_factory", return_value=preferred
+        ) as d2xx, mock.patch.object(uart_ctrl, "SerialTransport") as serial:
+            self.assertIs(
+                uart_ctrl.auto_transport_factory("COM3", 1000000, 1.0),
+                preferred,
+            )
+        d2xx.assert_called_once_with("COM3", 1000000, 1.0)
+        serial.assert_not_called()
+
+        fallback = object()
+        with mock.patch.object(
+            uart_ctrl,
+            "d2xx_transport_factory",
+            side_effect=uart_ctrl.TransportError("D2XX unavailable"),
+        ), mock.patch.object(
+            uart_ctrl, "SerialTransport", return_value=fallback
+        ) as serial:
+            self.assertIs(
+                uart_ctrl.auto_transport_factory("COM3", 1000000, 1.0),
+                fallback,
+            )
+        serial.assert_called_once_with("COM3", 1000000, 1.0)
+
+    def test_d2xx_dry_run_does_not_open_hardware(self) -> None:
+        stdout = io.StringIO()
+        with mock.patch.object(
+            uart_ctrl,
+            "d2xx_transport_factory",
+            side_effect=AssertionError("dry-run opened D2XX"),
+        ), redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--json", "--dry-run", "--transport", "d2xx", "ping"]
+            )
+        self.assertEqual(return_code, 0)
+        self.assertEqual(json.loads(stdout.getvalue())["transport"], "d2xx")
+        self.assertIsNone(json.loads(stdout.getvalue())["transport_used"])
 
     def test_target_status_failure_is_actionable_json(self) -> None:
         stdout = io.StringIO()

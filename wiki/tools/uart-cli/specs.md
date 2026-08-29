@@ -3,7 +3,7 @@
 `frog-uart-ctrl` implements the version-1, fixed 16-byte UART/debug protocol in
 `wiki/src/rtl/MAS/MAS_uart.md`. The Python codec is hardware-independent;
 `--dry-run` validates and prints exact packets, while live commands lazily use
-`pyserial` and require an explicit port.
+the selected D2XX or pyserial backend and require an explicit port.
 
 `application-input` uses the same packet codec and enqueues bytes for running
 CPU software without generating a halt or debug-memory request.
@@ -23,6 +23,7 @@ logic.
 | --- | --- |
 | `tools/uart_ctrl/protocol.py` | Opcode/status enums, CRC, request encoding, response validation. No serial dependency. |
 | `tools/uart_ctrl/uart_ctrl.py` | Argument parsing, image/MIF planning, live transport, output, and exit policy. |
+| `tools/uart_ctrl/d2xx_transport.py` | Lazy Windows FTDI D2XX binding, COM mapping, 1 ms latency, and fixed-packet exchange. |
 | `tools/uart_ctrl/test_uart_ctrl.py` | Hosted-safe protocol, image, CLI, JSON, and fake-transport tests. |
 | `tools/uart_ctrl/requirements.txt` | Pins the live-only `pyserial` dependency. |
 | `cfg/bin/frog-uart-ctrl` | POSIX wrapper. |
@@ -40,7 +41,8 @@ cfg/bin/frog-uart-ctrl <global flags> <command> <command flags>
 | Flag | Default | Behavior |
 | --- | --- | --- |
 | `--port <name>` | none | Required for live commands; examples are `COM4` and `/dev/ttyUSB0`. |
-| `--baud <positive decimal>` | `115200` | Passed to the serial backend. |
+| `--baud <positive decimal>` | `1000000` | Passed to the selected transport backend. |
+| `--transport <auto\|d2xx\|serial>` | `auto` | Auto prefers a supported Windows FTDI D2XX adapter and falls back to pyserial. |
 | `--timeout <positive seconds>` | `1.0` | Finite maximum wait for each complete response packet; zero, negative, infinity, and NaN are usage errors. |
 | `--json` / `-json` | text | Emits one `frog.uart_cli.v1` JSON envelope for finite commands; incompatible with either unbounded interactive stream. |
 | `--dry-run` / `-dry-run` / `-dry_run` | live | Validates inputs/files and emits exact request packets without importing or opening serial; use finite `application-input` or `input-key` rather than an interactive stream. |
@@ -208,9 +210,9 @@ This flow is not Quartus MIF reload. FPGA reload creates a target-selector SOF
 from an explicitly selected compatible fitted design, while safe programming sends an authenticated SOF
 to the board over JTAG. Neither operation is performed by `load-image`.
 
-## Serial Dependency
+## Transport Dependencies
 
-Live access lazily imports `pyserial==3.5` from
+The serial backend lazily imports `pyserial==3.5` from
 `tools/uart_ctrl/requirements.txt`:
 
 ```text
@@ -221,6 +223,12 @@ Missing dependency, unavailable port, partial write, read failure, and timeout
 are distinct operational errors. The timeout is one total deadline per response
 packet, including partial reads. Help, parsing, codec tests, MIF planning, JSON,
 and dry-run do not import `pyserial` and require no hardware.
+
+On Windows, D2XX lazily loads the installed `ftd2xx.dll`, maps a COM-port name
+or FTDI serial number to the adapter, excludes USB-Blaster devices from the
+single-UART fallback, selects 8-N-1, configures 64 KiB USB transfers, and keeps
+the FTDI latency timer at 1 ms. `auto` falls back only while opening/configuring
+the backend; packet or target failures never switch transports or retry.
 
 ## JSON Contract
 
@@ -233,7 +241,9 @@ Every successful finite JSON invocation uses this stable envelope:
   "command": "read",
   "mode": "dry-run",
   "port": null,
-  "baud": 115200,
+  "baud": 1000000,
+  "transport": "auto",
+  "transport_used": null,
   "timeout_seconds": 1.0,
   "requests": [
     {

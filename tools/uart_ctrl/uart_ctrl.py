@@ -41,7 +41,7 @@ except ImportError:  # pragma: no cover - exercised by CLI subprocess checks.
 
 
 SCHEMA = "frog.uart_cli.v1"
-DEFAULT_BAUD = 115200
+DEFAULT_BAUD = 1000000
 DEFAULT_TIMEOUT_SECONDS = 1.0
 DEFAULT_MEMORY_MAP = REPO_ROOT / "cfg" / "memory_map.yaml"
 
@@ -278,6 +278,12 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
     parser.add_argument(
         "--baud", type=positive_integer, default=DEFAULT_BAUD,
         help=f"serial baud rate (default: {DEFAULT_BAUD})",
+    )
+    parser.add_argument(
+        "--transport",
+        choices=("auto", "d2xx", "serial"),
+        default="auto",
+        help="live transport backend (default: auto; prefers D2XX on Windows)",
     )
     parser.add_argument(
         "--timeout",
@@ -794,6 +800,8 @@ def build_plan(args: argparse.Namespace) -> tuple[list[PlannedExchange], list[st
 class SerialTransport:
     """Small pyserial adapter; import and device open happen only in live mode."""
 
+    backend = "serial"
+
     def __init__(self, port: str, baud: int, timeout: float) -> None:
         try:
             import serial  # type: ignore
@@ -814,6 +822,9 @@ class SerialTransport:
         return self
 
     def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+        self.close()
+
+    def close(self) -> None:
         self._serial.close()
 
     def _read_exact(self, size: int) -> bytes:
@@ -863,6 +874,45 @@ class SerialTransport:
 
 
 TransportFactory = Callable[[str, int, float], object]
+
+
+def d2xx_transport_factory(port: str, baud: int, timeout: float) -> object:
+    try:
+        from tools.uart_ctrl.d2xx_transport import D2XXTransport
+    except ImportError as exc:
+        raise TransportError(f"cannot load the D2XX transport: {exc}") from exc
+    return D2XXTransport(
+        port,
+        baud,
+        timeout,
+        error_type=TransportError,
+        timeout_type=TransportTimeoutError,
+    )
+
+
+def auto_transport_factory(port: str, baud: int, timeout: float) -> object:
+    try:
+        return d2xx_transport_factory(port, baud, timeout)
+    except TransportError as d2xx_error:
+        try:
+            return SerialTransport(port, baud, timeout)
+        except TransportError as serial_error:
+            raise TransportError(
+                f"auto transport could not open D2XX ({d2xx_error}) or serial "
+                f"({serial_error})"
+            ) from serial_error
+
+
+def transport_factory_for(name: str) -> TransportFactory:
+    factories: dict[str, TransportFactory] = {
+        "auto": auto_transport_factory,
+        "d2xx": d2xx_transport_factory,
+        "serial": SerialTransport,
+    }
+    try:
+        return factories[name]
+    except KeyError as exc:
+        raise ValueError(f"unsupported transport backend: {name}") from exc
 
 
 def _validate_response_echo(
@@ -917,6 +967,7 @@ def execute_plan(
     progress: Optional[Callable[[dict], None]] = None,
 ) -> list[dict]:
     transport_context = transport_factory(args.port, args.baud, args.timeout)
+    args.transport_used = getattr(transport_context, "backend", args.transport)
     with transport_context as transport:
         return execute_plan_on_transport(exchanges, transport, progress=progress)
 
@@ -967,6 +1018,7 @@ def execute_input_key_plan(
     responses: list[dict] = []
     acknowledged = 0
     transport_context = transport_factory(args.port, args.baud, args.timeout)
+    args.transport_used = getattr(transport_context, "backend", args.transport)
     with transport_context as transport:
         for exchange in exchanges:
             try:
@@ -1070,6 +1122,7 @@ def execute_interactive_input(
     visible_columns = 0
     print("Interactive application input active; press Ctrl+C to exit.")
     transport_context = transport_factory(args.port, args.baud, args.timeout)
+    args.transport_used = getattr(transport_context, "backend", args.transport)
     with transport_context as transport:
         while True:
             try:
@@ -1118,6 +1171,7 @@ def execute_interactive_keyboard(
     acknowledged_events = 0
     print("Interactive Set-2 keyboard active; press Ctrl+C to exit.")
     transport_context = transport_factory(args.port, args.baud, args.timeout)
+    args.transport_used = getattr(transport_context, "backend", args.transport)
     with transport_context as transport:
         while True:
             try:
@@ -1198,12 +1252,13 @@ def _emit_failure(args: argparse.Namespace, exc: Exception) -> None:
 
 def main(
     argv: Optional[list[str]] = None,
-    transport_factory: TransportFactory = SerialTransport,
+    transport_factory: Optional[TransportFactory] = None,
     interactive_key_reader: Optional[InteractiveKeyReader] = None,
 ) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
     parser = build_parser(json_errors="--json" in arguments or "-json" in arguments)
     args = parser.parse_args(arguments)
+    selected_factory = transport_factory or transport_factory_for(args.transport)
     if not args.dry_run and not args.port:
         parser.error("--port is required for live commands; use --dry-run for hardware-free validation")
     if args.command in {"interactive-input", "interactive-keyboard"} and args.dry_run:
@@ -1218,7 +1273,7 @@ def main(
         exchanges, diagnostics = build_plan(args)
         if args.command == "interactive-input":
             acknowledged_count = execute_interactive_input(
-                args, transport_factory, interactive_key_reader
+                args, selected_factory, interactive_key_reader
             )
             diagnostics.append(
                 f"acknowledged {acknowledged_count} application-input byte(s); no retries"
@@ -1226,7 +1281,7 @@ def main(
             responses = []
         elif args.command == "interactive-keyboard":
             acknowledged_keys, acknowledged_events = execute_interactive_keyboard(
-                args, transport_factory, interactive_key_reader
+                args, selected_factory, interactive_key_reader
             )
             diagnostics.append(
                 f"acknowledged {acknowledged_keys} key(s) as "
@@ -1235,10 +1290,10 @@ def main(
             responses = []
         elif args.command == "input-key" and not args.dry_run:
             responses = execute_input_key_plan(
-                exchanges, args, transport_factory
+                exchanges, args, selected_factory
             )
         else:
-            responses = [] if args.dry_run else execute_plan(exchanges, args, transport_factory)
+            responses = [] if args.dry_run else execute_plan(exchanges, args, selected_factory)
     except ValueError as exc:
         parser.error(str(exc))
     except (UARTCLIError, ProtocolError) as exc:
@@ -1251,6 +1306,8 @@ def main(
         "mode": "dry-run" if args.dry_run else "live",
         "port": None if args.dry_run else args.port,
         "baud": args.baud,
+        "transport": args.transport,
+        "transport_used": None if args.dry_run else getattr(args, "transport_used", args.transport),
         "timeout_seconds": args.timeout,
         "requests": [exchange.to_dict() for exchange in exchanges],
         "responses": responses,

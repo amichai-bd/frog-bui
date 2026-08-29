@@ -26,7 +26,7 @@ platform records to physical DE10-Lite IO.
 | `KEY[1:0]` | input | Board buttons are active-low; software sees active-high pressed bits. `KEY[0]` also asserts system reset. `KEY[1]` is application input only. |
 | `LEDR[9:0]` | output | `t_fpga_outputs.ledr`. |
 | `HEX0`-`HEX5` | output | Eight active-low segment bits from the six `t_fpga_outputs.hex*` fields. |
-| `UART_RXD/TXD` | input/output | 115200 8-N-1 unified packet transport at 217 clocks/bit for debug/control and application input. |
+| `UART_RXD/TXD` | input/output | 1000000 8-N-1 unified packet transport at 25 clocks/bit for debug/control and application input. |
 | `PS2_CLK/PS2_DAT` | input | Receive-only PS/2 clock/data, synchronized inside `ps2_keyboard`. |
 | `VGA_R/G/B[3:0]`, `VGA_HS/VS` | output | Direct binding of `t_vga_outputs`; sync remains active-low and blanking remains owned by VGA RTL. |
 

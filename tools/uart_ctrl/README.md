@@ -11,8 +11,9 @@ Entrypoints:
 - `cfg\bin\frog-uart-gui.cmd` on Windows
 
 The protocol codec and every `--dry-run` path use only the Python standard
-library and never import or open serial hardware. Live commands lazily import
-`pyserial`; install the pinned dependency with:
+library and never import or open serial hardware. Live commands default to
+`--transport auto`, which prefers the installed Windows FTDI D2XX driver and
+falls back to pyserial. Install the pinned serial fallback dependency with:
 
 ```text
 python -m pip install -r tools/uart_ctrl/requirements.txt

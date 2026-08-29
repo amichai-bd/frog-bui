@@ -215,7 +215,8 @@ UART options must appear before `load-image`.
 | :--- | :--- |
 | `--port COM4` | Selects the USB-UART serial port. Replace `COM4` with your port. |
 | `--image-manifest <path>` | Selects the builder-generated software image to load. |
-| `--baud <rate>` | Changes the UART rate from the default `115200`. |
+| `--baud <rate>` | Changes the UART rate from the default `1000000`. |
+| `--transport auto\|d2xx\|serial` | Auto prefers low-latency D2XX on Windows and falls back to pyserial. |
 | `--timeout <seconds>` | Changes the default `1.0` second response timeout. |
 | `--dry-run` | Prints the UART packets without opening a serial port. |
 | `--json` | Prints machine-readable output. |

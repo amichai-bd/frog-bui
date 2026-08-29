@@ -43,6 +43,8 @@ def make_response(
 
 
 class FakeTransport:
+    backend = "fake"
+
     def __init__(self) -> None:
         self.closed = False
         self.packets: list[bytes] = []
@@ -152,6 +154,8 @@ class ControllerTests(unittest.TestCase):
         state = self.controller.state()
         self.assertEqual(state["connection"]["state"], "connected")
         self.assertEqual(state["connection"]["implementation_id"], 0x46524F47)
+        self.assertEqual(state["connection"]["transport"], "auto")
+        self.assertEqual(state["connection"]["transport_backend"], "fake")
         self.assertEqual(protocol.Opcode(self.transports[0].packets[0][2]), protocol.Opcode.PING)
 
     def test_board_refresh_uses_one_canonical_contiguous_burst(self) -> None:
@@ -536,6 +540,7 @@ class HttpAndAssetTests(unittest.TestCase):
         self.assertIn("REGISTERED SOFTWARE", html)
         self.assertIn("SW · READ ONLY", html)
         self.assertIn("No retries", html)
+        self.assertIn('id="transportSelect"', html)
         self.assertIn('id="gameOpenTerminal"', html)
         self.assertIn('id="setVgaColor"', html)
         self.assertIn("Only submitted text is sent", html)

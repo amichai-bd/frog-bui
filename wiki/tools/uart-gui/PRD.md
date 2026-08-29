@@ -56,18 +56,17 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
 | Keyboard Input | Submitted text mapped to acknowledged Set-2 events on the connected packet UART. |
 | Logs | Structured events, recent operations, remediation, and Copy Diagnostics. |
 
-## UART Load And Issue #164
+## Fast UART Load
 
-Issue #164 does not block the application architecture or ordinary UART
-controls. UART Load uses the existing `load-image` backend exactly and exposes
+UART Load uses the existing `load-image` backend exactly and exposes
 Halt, region word counts, Reset PC, and Resume progress from real acknowledged
 exchanges.
 
 Malformed, CRC, sequence, timeout, transport, and target-status failures stop
 immediately. The failed phase/region/word/address is retained when available.
-No side-effecting request is retried automatically. A successful attempt proves
-only that attempt; the product must not claim sustained physical bulk-load
-reliability while #164 remains open.
+No side-effecting request is retried automatically. The GUI uses the shared
+`auto`/D2XX/serial resolver, reports the actual backend, and defaults to the
+validated 1 Mbaud board rate.
 
 ## Non-Goals
 
@@ -79,8 +78,7 @@ reliability while #164 remains open.
 - Source-level debugging, GDB, disassembly, waveforms, or a full IDE.
 - Opaque mentor binaries, the mentor-only LEDR key mailbox, or a resident
   multi-game FPGA/software architecture.
-- Aggressive continuous VGA reads or bulk VGA editing while transport
-  reliability remains unresolved.
+- Aggressive continuous VGA reads or bulk VGA editing.
 - Saving generated software images, MIFs, SOFs, or reports as source.
 
 ## Acceptance
@@ -90,7 +88,5 @@ reliability while #164 remains open.
 - Hosted tests use fake transports for connection, state, error, operation,
   terminal, builder-routing, HTTP, and static-asset behavior.
 - Existing UART CLI tests remain green.
-- Physical acceptance records the exact board, port, selector/artifact, actions,
-  observed results, and any #164 failure without retrying it away.
-- Physical game acceptance uses the monitor while #164 prevents a reliable
-  1,624-word VGA Preview capture; the GUI labels that limitation explicitly.
+- Physical acceptance records the exact board, port, selected/actual transport,
+  selector/artifact, actions, timings, and any failure without retrying it away.
