@@ -15,6 +15,8 @@
     "src/sw/runtime/keyboard_input.c",
     "src/sw/runtime/console_input.c",
     "src/sw/runtime/console_io.c",
+    "src/sw/runtime/stdio.c",
+    "src/sw/runtime/stdio_smoke.c",
     "src/sw/runtime/console_io_smoke.c",
     "src/sw/runtime/c_smoke.c",
     "src/sw/runtime/mmio_api_smoke.c",

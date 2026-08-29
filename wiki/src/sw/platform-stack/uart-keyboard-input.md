@@ -10,6 +10,9 @@ laptop key -> Python Set-2 mapping -> packet APPLICATION_INPUT -> UART FIFO --+
 physical keyboard -> PS/2 receiver -> PS/2 FIFO ----------------------------+
                                                                            v
                  source-aware Set-2 adapter -> frog_keyboard_event_t
+                                                   |
+                                                   v
+                           FROG polling stdio -> bounded program objects
 ```
 
 The packet dispatcher and both hardware FIFOs remain unchanged. Software that
@@ -87,6 +90,14 @@ itself.
 The older `application-input` and `interactive-input` commands remain raw-byte
 interfaces for programs such as `fpga-demo`; their behavior is unchanged.
 
+`frog/stdio.h` is the blocking consumer for simple programs. It polls this
+same event API, filters to pressed ASCII characters, echoes through VGA, and
+feeds the bounded callback scanner. It has no source branch and no separate
+PS/2 or UART character memory: hardware FIFOs hold Set-2 bytes only until
+software pops them, the decoder holds only prefix/modifier state, the stdio
+line buffer holds editable ASCII until Enter, and successful conversion copies
+the final value into caller-owned program memory.
+
 ## Validation And Limits
 
 Hosted Python tests cover normal and extended make/break bytes, Shift ordering,
@@ -94,7 +105,9 @@ repeats, unsupported keys, exact packet masks/data, and partial-tap failure
 without retry. The C host harness covers event-level alternation, ownership
 across `E0` and `E0 F0`, empty/error distinction, source recovery, explicit
 clear during a pending event, modifier recovery, and source-free console
-projection. The `console-demo` level1 SoC test combines malformed PS/2 input,
+projection plus identical default stdio lines from either source. The
+`c-smoke` target self-check repeats that equivalence through the real RV32I
+image. The `console-demo` level1 SoC test combines malformed PS/2 input,
 an attempted UART source change during a PS/2 `E0` event, and alternating
 complete PS/2/UART events.
 

@@ -8,6 +8,7 @@
 #include <frog/console_io.h>
 #include <frog/keyboard.h>
 #include <frog/keyboard_input.h>
+#include <frog/stdio.h>
 #include <frog/uart.h>
 #include <frog/vga_font.h>
 #include <frog/vga_text.h>
@@ -42,6 +43,8 @@ static uint32_t mmio_words[FROG_MMIO_SIZE / sizeof(uint32_t)];
 #include "../../src/sw/runtime/keyboard_input.c"
 #include "../../src/sw/runtime/console_input.c"
 #include "../../src/sw/runtime/console_io.c"
+#include "../../src/sw/runtime/stdio.c"
+#include "../../src/sw/runtime/stdio_smoke.c"
 #include "../../src/sw/runtime/console_io_smoke.c"
 
 #define CHECK(condition)                                                      \
@@ -297,6 +300,76 @@ static frog_scancode_source_config_t scripted_scancode_config(
         source
     };
     return config;
+}
+
+static bool test_default_stdio_source(
+    scripted_scancode_source_t *ps2,
+    scripted_scancode_source_t *uart
+)
+{
+    frog_scan_string_t name;
+    char name_bytes[4] = {0};
+
+    memset(text_memory.bytes, ' ', sizeof(text_memory.bytes));
+    frog_stdio_init_sources(
+        scripted_scancode_config(ps2), scripted_scancode_config(uart)
+    );
+    name.data = name_bytes;
+    name.capacity = sizeof(name_bytes);
+
+    CHECK(frog_printf("Name? ") == 6);
+    CHECK(frog_scanf("%3s", &name) == 1);
+    CHECK(strcmp(name_bytes, "ada") == 0);
+    CHECK(frog_printf("Hello %s!", name_bytes) == 10);
+    CHECK(memcmp(&text_memory.bytes[0], "Name? ada", 9u) == 0);
+    CHECK(memcmp(
+        &text_memory.bytes[FROG_VGA_TEXT_COLS], "Hello ada!", 10u
+    ) == 0);
+    return true;
+}
+
+static bool test_default_stdio_facade(void)
+{
+    static const frog_scancode_result_t results[] = {
+        FROG_SCANCODE_BYTE, FROG_SCANCODE_BYTE,
+        FROG_SCANCODE_BYTE, FROG_SCANCODE_BYTE
+    };
+    static const uint8_t bytes[] = {0x1cu, 0x23u, 0x1cu, 0x5au};
+    scripted_scancode_source_t ps2 = {
+        results, bytes, 4u, 0u, 0u
+    };
+    scripted_scancode_source_t empty_uart = {
+        NULL, NULL, 0u, 0u, 0u
+    };
+    scripted_scancode_source_t empty_ps2 = {
+        NULL, NULL, 0u, 0u, 0u
+    };
+    scripted_scancode_source_t uart = {
+        results, bytes, 4u, 0u, 0u
+    };
+    static const frog_scancode_result_t error_results[] = {
+        FROG_SCANCODE_ERROR
+    };
+    static const uint8_t error_bytes[] = {0u};
+    scripted_scancode_source_t error = {
+        error_results, error_bytes, 1u, 0u, 0u
+    };
+    char character = 0;
+
+    CHECK(test_default_stdio_source(&ps2, &empty_uart));
+    CHECK(test_default_stdio_source(&empty_ps2, &uart));
+    frog_stdio_init_sources(
+        scripted_scancode_config(&error),
+        scripted_scancode_config(&empty_uart)
+    );
+    CHECK(frog_scanf("%c", &character) == FROG_IO_ERROR_INPUT);
+    CHECK(error.recoveries == 1u && character == 0);
+
+    memset(mmio_words, 0, sizeof(mmio_words));
+    frog_stdio_init();
+    CHECK((mmio_words[FROG_MMIO_PS2_CONTROL_OFFSET / sizeof(uint32_t)] &
+           FROG_MMIO_PS2_CONTROL_ENABLE_MASK) != 0u);
+    return true;
 }
 
 static bool test_keyboard_input_arbitration(void)
@@ -644,6 +717,7 @@ int main(void)
         !test_vga_font_boundaries() ||
         !test_keyboard_behavior() ||
         !test_keyboard_input_arbitration() ||
+        !test_default_stdio_facade() ||
         !test_platform_scancode_sources() ||
         !test_console_behavior() ||
         !test_ps2_adapter_behavior()) {
@@ -664,7 +738,7 @@ int main(void)
         frog_output_init(
             &debug_output, frog_smoke_output_putc, &debug_sink
         );
-        debug_count = frog_printf(
+        debug_count = frog_output_printf(
             &debug_output,
             "%c %s %d %u %x %x %X %%",
             'Z', "frog", (int32_t)(-2147483647 - 1), UINT32_MAX,
@@ -680,6 +754,10 @@ int main(void)
     }
     if (frog_line_and_scan_smoke() != 0u) {
         fprintf(stderr, "console line/scan smoke failed\n");
+        return 1;
+    }
+    if (frog_stdio_smoke() != 0u) {
+        fprintf(stderr, "default stdio smoke failed\n");
         return 1;
     }
     return 0;

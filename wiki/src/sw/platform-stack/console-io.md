@@ -5,9 +5,10 @@ character input/output callbacks, a fixed formatting and scanning subset, and
 checked 32-bit conversion. It is a small freestanding application library, not
 a hosted `stdio` implementation.
 
-The public API is `frog/console_io.h`; the implementation is
+The reusable callback API is `frog/console_io.h`; the implementation is
 `src/sw/runtime/console_io.c`. It allocates no memory, uses no files, owns no
-global cursor or line buffer, and does not require a hosted C library.
+global cursor or line buffer, and does not require a hosted C library. The
+default platform facade is `frog/stdio.h` with `src/sw/runtime/stdio.c`.
 
 ## Types And Backend Boundary
 
@@ -32,9 +33,11 @@ UART, PS/2, VGA storage, or MMIO contract.
 
 ## Return And Error Contract
 
-Successful `frog_printf`/`frog_vprintf` calls return the number of characters
-accepted by the output callback. Successful `frog_scanf`/`frog_vscanf` calls
-return the number of assignments. The negative I/O errors are:
+Successful `frog_output_printf`/`frog_output_vprintf` calls return the number
+of characters accepted by the output callback. Successful
+`frog_input_scanf`/`frog_input_vscanf` calls return the number of assignments.
+The default `frog_printf`/`frog_vprintf` and `frog_scanf`/`frog_vscanf` preserve
+those return contracts. The negative I/O errors are:
 
 | Value | Meaning |
 | --- | --- |
@@ -78,7 +81,8 @@ cell outside the visible grid.
 
 ## Formatted Output
 
-`frog_printf(output, format, ...)` and `frog_vprintf` support exactly:
+`frog_output_printf(output, format, ...)` and `frog_output_vprintf` support
+exactly:
 
 - `%c` from an `int` argument;
 - `%s` from a non-null NUL-terminated string;
@@ -117,8 +121,8 @@ returns `FROG_IO_ERROR_TRUNCATED`; this prevents leftover bytes from becoming a
 second partial scan. Backspace first removes discarded overflow characters and
 then stored characters, so editing back within bounds can recover success.
 
-`frog_scanf` and `frog_vscanf` first validate the complete format and then block
-in `frog_readline`. They support:
+`frog_input_scanf` and `frog_input_vscanf` first validate the complete format
+and then block in `frog_readline`. They support:
 
 - `%c`, which consumes one character without skipping whitespace;
 - `%d`, `%u`, and `%x`, which skip leading whitespace and use the checked
@@ -134,6 +138,38 @@ zero capacity, or width that cannot fit performs no string assignment.
 Unsupported flags, suppression, precision, length modifiers, unbounded `%s`,
 and other conversions return `FROG_IO_ERROR_FORMAT` without consuming input.
 
+## Default FROG Stdio Facade
+
+`frog/stdio.h` exposes `frog_printf`, `frog_vprintf`, `frog_scanf`, and
+`frog_vscanf` with no explicit context argument. `frog_stdio_init` binds one
+static 128-byte line buffer and one VGA cursor to the existing output engine,
+and binds one `frog_keyboard_input_t` to physical PS/2 plus packet-UART Set-2
+sources. Initialization enables the physical PS/2 receiver and clears stale
+source FIFO/error state but does not clear VGA memory.
+`frog_stdio_init_sources` replaces only the two source callbacks for
+deterministic tests.
+
+The input callback polls until the unified keyboard layer returns a pressed
+ASCII event. Empty is ordinary blocking wait. A source or decoder error is
+recovered by `frog_keyboard_input_poll` and surfaces as
+`FROG_IO_ERROR_INPUT`; the facade does not retry it. Accepted characters echo
+through the same VGA cursor. Set-2 Enter remains CR for line termination but is
+echoed as LF, while Backspace uses the console's erase behavior. This is the
+project's small polling line discipline.
+
+The familiar names do not imply libc compatibility. There are no `FILE`
+objects, descriptors, streams, allocation, filesystem, locale, floating point,
+interrupts, scheduler, or unbounded strings. Programs that need alternate
+backends or nonblocking behavior continue to use `frog/console_io.h` and
+`frog/keyboard_input.h` directly.
+
+This facade deliberately migrates the former context-bearing short names:
+`frog_printf(&output, ...)` becomes `frog_output_printf(&output, ...)`,
+`frog_vprintf` becomes `frog_output_vprintf`, `frog_scanf(&input, ...)` becomes
+`frog_input_scanf(&input, ...)`, and `frog_vscanf` becomes
+`frog_input_vscanf`. All checked-in consumers use the explicit names; the short
+names now always mean default VGA/unified-keyboard stdio.
+
 ## RV32I And Validation Contract
 
 Formatting and parsing use comparisons, subtraction, addition, multiplication
@@ -145,7 +181,8 @@ symbols in addition to compiling the source.
 
 The `c-smoke` image executes cursor/control boundaries, every output
 conversion, `INT32_MIN`, zero, unsigned maxima, parser error classes, line
-editing/truncation, scan assignment counts, unsafe formats, and bounded strings.
+editing/truncation, scan assignment counts, unsafe formats, bounded strings,
+and the same default-facade `ada` scan through PS/2 and UART source adapters.
 Its SoC test loads all four image memories, compares the committed RV32I stream
 with the independent model, requires signature `0x46524f47`, and observes final
 VGA cells. Host execution of the same self-check supplies a fast guarded-memory

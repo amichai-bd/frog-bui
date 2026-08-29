@@ -188,7 +188,8 @@ The `c-smoke` platform checks cover bounded text/font access, Set-2 make/break
 and prefixes, Shift/Caps behavior, extended and unknown keys, console filtering,
 ordering, capacity, polling, caller-owned cursor/control boundaries, formatted
 output, checked integer parsing, bounded line editing, scan assignment counts,
-and safe `%s`. Its level1 SoC test executes those checks, compares every retire,
+safe `%s`, and default stdio equivalence for PS/2/UART source adapters. Its
+level1 SoC test executes those checks, compares every retire,
 and observes the passing signature plus final VGA state. Demo contracts additionally check:
 
 | Selector | Portable contract evidence |

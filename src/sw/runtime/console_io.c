@@ -358,7 +358,7 @@ static int frog_emit_hex(
     return 0;
 }
 
-int frog_vprintf(
+int frog_output_vprintf(
     frog_output_t *output,
     const char *format,
     va_list arguments
@@ -432,13 +432,13 @@ int frog_vprintf(
     return count;
 }
 
-int frog_printf(frog_output_t *output, const char *format, ...)
+int frog_output_printf(frog_output_t *output, const char *format, ...)
 {
     va_list arguments;
     int result;
 
     va_start(arguments, format);
-    result = frog_vprintf(output, format, arguments);
+    result = frog_output_vprintf(output, format, arguments);
     va_end(arguments);
     return result;
 }
@@ -815,7 +815,7 @@ static int frog_scan_line(
     return assignments;
 }
 
-int frog_vscanf(
+int frog_input_vscanf(
     frog_input_t *input,
     const char *format,
     va_list arguments
@@ -838,13 +838,13 @@ int frog_vscanf(
     return frog_scan_line(input->line_buffer, format, arguments);
 }
 
-int frog_scanf(frog_input_t *input, const char *format, ...)
+int frog_input_scanf(frog_input_t *input, const char *format, ...)
 {
     va_list arguments;
     int result;
 
     va_start(arguments, format);
-    result = frog_vscanf(input, format, arguments);
+    result = frog_input_vscanf(input, format, arguments);
     va_end(arguments);
     return result;
 }
