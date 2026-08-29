@@ -80,6 +80,7 @@ self-check must reach the passing signature and final public VGA oracles.
 | `illegal-trap-runtime` | `0x54524150` at DMEM offset zero | Three illegal traps, saved cause/PC/value state, LEDR `3`, and full retire comparison. |
 | `vga-pixel-smoke` | `0x56474150` at DMEM offset zero | Text cells, selected custom-glyph rows, placed glyph, color `0xf1`, foreground/background/blank pixels, active-low HSYNC/VSYNC widths, and CPU-domain visible/hblank/vblank status after low-to-high phase anchoring and CDC settling. |
 | `console-demo` | `0x434f4e53` at DMEM offset zero | Serialized PS/2 and packet-UART Set-2 input, break-prefix plus parity-error recovery, PS/2 ownership across `E0` while UART is queued, alternating complete events, Caps translation, `FROG CONSOLE` cells, color `0xe0`, cleared error state, disabled receiver, and full retire comparison. |
+| `hello-name` / `hello-name-explicit` | `0x48454c4f` at DMEM offset zero | Two independent SoCs run the selected image. Serialized physical PS/2 and packet-UART Set-2 streams both type `Ada`; each must retire cleanly and render exact prompt, echo, and `Hello Ada!` VGA cells. |
 | `uart-application-input` | `0x5541494e` at DMEM offset zero | A serialized UART packet reaches the application-input backend and is consumed by one retired UART RX-data MMIO read; retirement advances before, during, and after the packet while debug, debug-memory, halt, and reset-PC activity remain zero. |
 
 `vga-display-smoke` and `ps2-keyboard-smoke` remain the fast level0 component
@@ -102,6 +103,8 @@ python tools/build/frog_builder.py -software_image_sim -selector vga-pixel-smoke
 python tools/build/frog_builder.py -software_image_sim -selector console-demo
 python tools/build/frog_builder.py -software_image_sim -selector uart-application-input
 python tools/build/frog_builder.py -software_image_sim -selector c-smoke
+python tools/build/frog_builder.py -software_image_sim -selector hello-name
+python tools/build/frog_builder.py -software_image_sim -selector hello-name-explicit
 python tools/build/frog_builder.py -software_image_sim -selector <selector> -prebuilt
 ```
 

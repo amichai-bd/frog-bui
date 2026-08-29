@@ -857,6 +857,22 @@ class BuilderUxTests(unittest.TestCase):
             ],
         )
 
+    def test_tb_summary_extraction_keeps_hello_name_input_evidence(self):
+        extracted = frog_builder._extract_tb_summary_lines(
+            "Hello-name input evidence: ps2=serialized-set2 "
+            "uart=application-input-set2 expected_name=Ada\n"
+            "SoC software TB summary: selector=hello-name errors=0\n"
+            "RESULT: PASS\n"
+        )
+        self.assertEqual(
+            extracted,
+            [
+                "Hello-name input evidence: ps2=serialized-set2 "
+                "uart=application-input-set2 expected_name=Ada",
+                "SoC software TB summary: selector=hello-name errors=0",
+            ],
+        )
+
     def test_regression_text_summarizes_pass_fail_without_noise(self):
         report = {
             "level": "level0",
@@ -1527,6 +1543,67 @@ class RegressionRunnerTests(unittest.TestCase):
 
         self.assertEqual(len(signatures), len(demos))
 
+    def test_issue208_hello_name_selector_and_source_contracts(self):
+        expected = {
+            "hello-name": "src/sw/runtime/hello_name_minimal.c",
+            "hello-name-explicit": "src/sw/runtime/hello_name_explicit.c",
+        }
+
+        for selector, source_path in expected.items():
+            manifest = json.loads((
+                frog_builder.REPO_ROOT / "src" / "sw" / "assets"
+                / "software_images" / f"{selector}.manifest.json"
+            ).read_text(encoding="utf-8"))
+            software_test = json.loads((
+                frog_builder.REPO_ROOT / "src" / "dv" / "rv_cpu" / "tests"
+                / f"{selector}.software-test.json"
+            ).read_text(encoding="utf-8"))
+            source = (frog_builder.REPO_ROOT / source_path).read_text(
+                encoding="utf-8"
+            )
+
+            self.assertTrue(
+                frog_builder.run_software_image(selector, dry_run=True)["ok"]
+            )
+            self.assertTrue(
+                frog_builder.run_software_image_sim(selector, dry_run=True)["ok"]
+            )
+            self.assertIn(source_path, manifest["sources"])
+            self.assertEqual(
+                software_test["pass_signature"]["value"], "0x48454c4f"
+            )
+            self.assertEqual(
+                frog_builder.SOFTWARE_IMAGE_SIM_SELECTORS[selector]["testbench"],
+                "src/dv/rv_cpu/tests/tb_soc_software_hello_name.sv",
+            )
+
+        minimal = (frog_builder.REPO_ROOT / expected["hello-name"]).read_text(
+            encoding="utf-8"
+        )
+        explicit = (
+            frog_builder.REPO_ROOT / expected["hello-name-explicit"]
+        ).read_text(encoding="utf-8")
+        self.assertEqual(minimal.count("#include"), 1)
+        self.assertIn("#include <frog/stdio.h>", minimal)
+        self.assertIn("frog_printf(\"What is your name? \")", minimal)
+        self.assertIn("frog_scanf(\"%15s\", &name)", minimal)
+        self.assertNotIn("frog_ps2_", minimal)
+        self.assertNotIn("frog_uart_", minimal)
+
+        self.assertNotIn("#include", explicit)
+        for marker in (
+            "Two flip-flops synchronize asynchronous PS2_CLK",
+            "serial-to-parallel register",
+            "eight-entry FIFO",
+            "APPLICATION_INPUT payload bytes",
+            "static int ps2_poll",
+            "static int uart_poll",
+            "static int keyboard_decode",
+            "static int frog_vscanf",
+            "char name_bytes[16]",
+        ):
+            self.assertIn(marker, explicit)
+
     def test_issue28_level1_software_regression_contracts(self):
         expected = {
             "cpu-software-image-contract": {
@@ -1567,6 +1644,18 @@ class RegressionRunnerTests(unittest.TestCase):
                 "timeout_seconds": 240,
                 "required_log_markers": [
                     "SoC software TB summary: selector=console-demo", "RESULT: PASS",
+                ],
+            },
+            "hello-name-soc-software": {
+                "selector": "hello-name",
+                "builder_action": "-software_image_sim",
+                "args": ["-selector", "hello-name"],
+                "runner": "self-hosted",
+                "timeout_seconds": 300,
+                "required_log_markers": [
+                    "SoC software TB summary: selector=hello-name",
+                    "Hello-name input evidence:",
+                    "RESULT: PASS",
                 ],
             },
             "uart-application-input-soc-software": {

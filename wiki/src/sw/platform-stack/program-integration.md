@@ -13,6 +13,8 @@ descriptors. Generated CPU and display memories always come from one build.
 | `mmio-basic` | Board MMIO write/readback program and four memory outputs. | Executable level1 SoC test observes the signature and MMIO effects. |
 | `vga-pixel-smoke` | VGA text/font runtime plus custom-glyph program and four memory outputs. | Executable level1 SoC test observes signature, written storage, timed pixels, blanking/sync, and CDC status. |
 | `console-demo` | Source-aware keyboard/console/VGA runtime; host uses deterministic sources and target arbitrates nonblocking PS2/UART Set-2 input. | Executable level1 SoC test injects malformed PS/2 input, ownership contention, and alternating complete PS/2/UART events before observing signature, text/color, and final PS2 state. |
+| `hello-name` | Minimal `frog/stdio.h` consumer with bounded `%s` input and VGA output. | Executable level1 SoC test runs two SoCs and proves exact `Ada` output through serialized PS/2 and packet-UART input. |
+| `hello-name-explicit` | No-include teaching version containing the polling, translation, VGA, line, format, and scan layers while retaining CRT0/linker integration. | Uses the same reusable dual-source SoC test on demand; kept out of the routine regression to avoid duplicating equivalent RTL coverage. |
 | `fpga-demo` | Live board-visible UART/VGA math game, line input, LED success chase, continuing heartbeat, and four memory outputs. | Build/reload-capable board acceptance image for packetized CPU-visible application input while debug/load remains available on the same endpoint. |
 | `snake-game` | Source-built VGA arena, deterministic game state, LED score, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
 | `dino-game` | Source-built VGA runner, deterministic jump/obstacle state, LED score, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
@@ -23,9 +25,11 @@ descriptors. Generated CPU and display memories always come from one build.
 the declared artifact set. `-dry_run` validates every manifest source, linker
 script, memory map, DV software-test descriptor, and output plan without a
 toolchain. `-software_image_sim -selector <selector> -dry_run` is registered for
-`c-smoke`, `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo`. Dry-run validates
+`c-smoke`, `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`,
+`console-demo`, `hello-name`, and `hello-name-explicit`. Dry-run validates
 DV/SW wiring and reports planned. Non-dry `c-smoke`, `mmio-basic`,
-`illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` build and execute
+`illegal-trap-runtime`, `vga-pixel-smoke`, `console-demo`, `hello-name`, and
+`hello-name-explicit` build and execute
 through the reusable SoC harness.
 
 For any registered selector, the FPGA flow consumes all four memory outputs from
@@ -59,6 +63,12 @@ event. Snake, Runner, and Tic-Tac-Toe use the same adapter, so PS/2 and
 acknowledged packet-UART events reach one application input path without SW9
 mode switching. Their output remains VGA/LED-backed. This is simulator evidence,
 not physical UART or board execution.
+
+The hello-name application sees characters only. Hardware receives and queues
+raw Set-2 bytes; the default stdio adapter polls MMIO, owns multi-byte scan-code
+sequences, translates key events, and echoes ASCII to VGA. The scanner edits a
+bounded local line and copies the accepted word into caller-owned program
+memory. The explicit selector lays those same layers out in one source file.
 
 ## Validation
 

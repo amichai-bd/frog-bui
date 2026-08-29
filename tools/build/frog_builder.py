@@ -715,6 +715,7 @@ def _extract_tb_summary_lines(output: str) -> List[str]:
         if (
             "tb summary:" in lower
             or lower.startswith("uart application-input evidence:")
+            or lower.startswith("hello-name input evidence:")
         ):
             summaries.append(stripped)
     return summaries
@@ -1677,6 +1678,12 @@ SOFTWARE_IMAGE_SELECTORS = {
     "console-demo": _demo_software_image_selector(
         "console-demo", "src/sw/runtime/console_demo.c"
     ),
+    "hello-name": _demo_software_image_selector(
+        "hello-name", "src/sw/runtime/hello_name_minimal.c"
+    ),
+    "hello-name-explicit": _demo_software_image_selector(
+        "hello-name-explicit", "src/sw/runtime/hello_name_explicit.c"
+    ),
     "uart-application-input": _demo_software_image_selector(
         "uart-application-input",
         "src/sw/runtime/uart_application_input_smoke.c",
@@ -1761,6 +1768,15 @@ SOFTWARE_IMAGE_SIM_SELECTORS = {
     "console-demo": _soc_software_image_sim_selector(
         "console-demo", "tb_soc_software_console_demo"
     ),
+    "hello-name": _soc_software_image_sim_selector(
+        "hello-name", "tb_soc_software_hello_name"
+    ),
+    "hello-name-explicit": {
+        **_soc_software_image_sim_selector(
+            "hello-name-explicit", "tb_soc_software_hello_name"
+        ),
+        "testbench": "src/dv/rv_cpu/tests/tb_soc_software_hello_name.sv",
+    },
     "uart-application-input": _soc_software_image_sim_selector(
         "uart-application-input",
         "tb_soc_software_uart_application_input",
