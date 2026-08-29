@@ -684,6 +684,7 @@ class SerialTransport:
             ) from exc
         try:
             self._serial = serial.Serial(port=port, baudrate=baud, timeout=timeout)
+            self._serial.reset_input_buffer()
         except Exception as exc:  # pyserial exposes platform-specific subclasses.
             raise TransportError(f"cannot open serial port {port}: {exc}") from exc
         self.port = port
@@ -704,7 +705,8 @@ class SerialTransport:
                 raise TransportTimeoutError(
                     f"timed out on {self.port} after receiving {len(received)}/{size} response bytes"
                 )
-            self._serial.timeout = remaining
+            if received:
+                self._serial.timeout = remaining
             try:
                 chunk = self._serial.read(size - len(received))
             except Exception as exc:

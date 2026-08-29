@@ -726,9 +726,8 @@ class CLITests(unittest.TestCase):
         transport.timeout = 1.0
         with mock.patch.object(uart_ctrl.time, "monotonic", side_effect=[10.0, 10.1, 10.6]):
             self.assertEqual(transport._read_exact(16), b"a" * 8 + b"b" * 8)
-        self.assertEqual(len(serial.assigned_timeouts), 2)
-        self.assertAlmostEqual(serial.assigned_timeouts[0], 0.9)
-        self.assertAlmostEqual(serial.assigned_timeouts[1], 0.4)
+        self.assertEqual(len(serial.assigned_timeouts), 1)
+        self.assertAlmostEqual(serial.assigned_timeouts[0], 0.4)
 
     def test_serial_read_exception_is_actionable(self) -> None:
         class BrokenSerial:
@@ -748,7 +747,11 @@ class CLITests(unittest.TestCase):
         class WriteSerial:
             timeout = 1.0
 
+            def __init__(self) -> None:
+                self.writes: list[bytes] = []
+
             def write(self, packet: bytes) -> int:
+                self.writes.append(packet)
                 return len(packet)
 
             def flush(self) -> None:
@@ -761,7 +764,8 @@ class CLITests(unittest.TestCase):
             burst_length=3,
         ).encode()
         transport = uart_ctrl.SerialTransport.__new__(uart_ctrl.SerialTransport)
-        transport._serial = WriteSerial()
+        serial = WriteSerial()
+        transport._serial = serial
         transport.port = "loopback"
         transport.timeout = 1.0
         transport._read_exact = mock.Mock(
@@ -782,6 +786,7 @@ class CLITests(unittest.TestCase):
         responses = transport.exchange(request, response_count=3)
         self.assertEqual(len(responses), 2)
         self.assertEqual(transport._read_exact.call_count, 2)
+        self.assertEqual(serial.writes, [request])
 
         planner = uart_ctrl.Planner()
         planner.add(
