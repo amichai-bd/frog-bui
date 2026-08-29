@@ -190,7 +190,10 @@ python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto input-key left-
 python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto input-key d --action tap
 python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto input-key a --action tap
 python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto input-key enter --action tap
+python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto halt
 python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto burst-read 0x20001000 16
+python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto burst-read 0x20001040 16
+python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto resume
 ```
 
 The first VGA row must begin `What is your name? Ada`; the second must begin
