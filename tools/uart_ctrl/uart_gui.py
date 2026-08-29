@@ -181,6 +181,7 @@ class ControlCenterHandler(BaseHTTPRequestHandler):
                 str(payload.get("port", "")),
                 _integer(payload.get("baud", uart_ctrl.DEFAULT_BAUD), "baud"),
                 _float(payload.get("timeout", uart_ctrl.DEFAULT_TIMEOUT_SECONDS), "timeout"),
+                str(payload.get("transport", "auto")),
             ), True
         if path == "/api/disconnect":
             return c.disconnect(), True
@@ -213,6 +214,7 @@ class ControlCenterHandler(BaseHTTPRequestHandler):
                 port=str(payload.get("port", "")),
                 baud=_integer(payload.get("baud", uart_ctrl.DEFAULT_BAUD), "baud"),
                 timeout=_float(payload.get("timeout", uart_ctrl.DEFAULT_TIMEOUT_SECONDS), "timeout"),
+                transport=str(payload.get("transport", "auto")),
                 toolchain=str(payload.get("toolchain", "auto")),
             ), True
         if path == "/api/live/start":

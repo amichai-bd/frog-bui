@@ -102,7 +102,7 @@ function renderConnection(state) {
   $("connectionDetail").textContent = connection.error
     ? `${connection.error.kind}: ${connection.error.message}`
     : connection.state === "connected"
-      ? `Ping acknowledged at ${connection.baud} baud.`
+      ? `Ping acknowledged at ${connection.baud} baud via ${connection.transport_backend || connection.transport}.`
       : "Choose a port to begin.";
 
   const remembered = localStorage.getItem("frog-uart-port");
@@ -327,7 +327,7 @@ function renderGames(state) {
     const description = document.createElement("p"); description.textContent = game.description;
     const controls = document.createElement("small"); controls.textContent = game.controls;
     const play = document.createElement("button"); play.className = "button button-primary game-play"; play.dataset.game = game.selector; play.textContent = state.game_workflow.active_game === game.selector ? `Reload ${game.title}` : `Play ${game.title}`;
-    play.onclick = (event) => { event.stopPropagation(); app.selectedGame = game.selector; startAction("/api/games/play", {game: game.selector, port: $("portSelect").value, baud: Number($("baudSelect").value), timeout: Number($("timeoutInput").value), toolchain: $("toolchainSelect").value}); };
+    play.onclick = (event) => { event.stopPropagation(); app.selectedGame = game.selector; startAction("/api/games/play", {game: game.selector, port: $("portSelect").value, baud: Number($("baudSelect").value), timeout: Number($("timeoutInput").value), transport: $("transportSelect").value, toolchain: $("toolchainSelect").value}); };
     card.append(kicker, title, description, controls, play);
     card.onclick = () => { app.selectedGame = game.selector; renderGames(app.state); renderButtons(app.state); };
     $("gameCards").append(card);
@@ -444,6 +444,7 @@ function renderButtons(state) {
 
   $("portSelect").disabled = busy || connected;
   $("baudSelect").disabled = busy || connected;
+  $("transportSelect").disabled = busy || connected;
   $("timeoutInput").disabled = busy || connected;
   $("refreshPorts").disabled = busy || connected;
   $("connectButton").disabled = busy || connected || !$("portSelect").value;
@@ -544,7 +545,7 @@ function bindEvents() {
   $("portSelect").onchange = () => localStorage.setItem("frog-uart-port", $("portSelect").value);
   $("connectButton").onclick = async () => {
     localStorage.setItem("frog-uart-port", $("portSelect").value);
-    await startAction("/api/connect", {port: $("portSelect").value, baud: Number($("baudSelect").value), timeout: Number($("timeoutInput").value)});
+    await startAction("/api/connect", {port: $("portSelect").value, baud: Number($("baudSelect").value), timeout: Number($("timeoutInput").value), transport: $("transportSelect").value});
   };
   $("pingButton").onclick = () => startAction("/api/ping");
   $("disconnectButton").onclick = () => startAction("/api/disconnect");

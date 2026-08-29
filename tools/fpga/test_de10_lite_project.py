@@ -134,7 +134,7 @@ class De10LiteProjectContractTests(unittest.TestCase):
         self.assertIn("-divide_by 2", sdc)
         self.assertIn("UART_RXD PS2_CLK PS2_DAT", sdc)
 
-        self.assertIn("parameter int UART_CLKS_PER_BIT = 217", top)
+        self.assertIn("parameter int UART_CLKS_PER_BIT = 25", top)
         for instance in (
             "u_uart_ctrl", "u_rv_uart_debug_ctrl", "u_rv_cpu",
             "u_rv_memory_subsystem",

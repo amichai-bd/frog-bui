@@ -35,7 +35,15 @@
       <div class="connection-field compact-field">
         <label for="baudSelect">UART</label>
         <select id="baudSelect" title="Must match the FPGA UART configuration">
-          <option value="115200">115200 · 8N1</option>
+          <option value="1000000">1 Mbaud · 8N1</option>
+        </select>
+      </div>
+      <div class="connection-field compact-field">
+        <label for="transportSelect">Transport</label>
+        <select id="transportSelect" title="Auto prefers low-latency D2XX on Windows">
+          <option value="auto">Auto</option>
+          <option value="d2xx">D2XX</option>
+          <option value="serial">Serial</option>
         </select>
       </div>
       <div class="connection-field compact-field">
@@ -174,13 +182,13 @@
               <h3>Game deployment</h3>
               <div id="gameStatus" class="program-status"></div>
               <div class="notice success"><strong>What Play does</strong><span id="gameNextPlay">Checking fitted FPGA base…</span></div>
-              <p class="hint">A compatible full compile is needed once. Software/game changes then use the fast Quartus MIF-update path; no resident multi-game SOF is used. After #164 is fixed, these same registered images can use UART Load instead.</p>
+              <p class="hint">A compatible full compile is needed once. Software/game changes can use the fast Quartus MIF-update path or UART Load; no resident multi-game SOF is used.</p>
             </article>
             <article class="card game-controller-card">
               <div class="card-heading"><div><span class="card-kicker">NORMAL APPLICATION INPUT</span><h3>Play Controls</h3></div><span id="gameTerminalBadge" class="badge badge-neutral"><i></i> Choose a game</span></div>
               <p>A laptop key does nothing unless it is submitted through Keyboard Input below. The GUI maps text to acknowledged Set-2 events on the connected packet UART; a physical PS/2 keyboard works through the same game input API.</p>
               <button id="gameOpenTerminal" class="button button-secondary button-wide">Open Keyboard Controls</button>
-              <div class="notice warning"><strong>No UART workaround</strong><span>Play uses JTAG MIF Reload while #164 is open. It does not retry, pace, flush, or disguise UART load failures.</span></div>
+              <div class="notice warning"><strong>No automatic retry</strong><span>Play keeps every UART or FPGA failure visible. It does not retry, pace, or disguise a failed operation.</span></div>
               <p id="gameControlHint" class="hint">Choose a game to see its controls.</p>
             </article>
           </div>

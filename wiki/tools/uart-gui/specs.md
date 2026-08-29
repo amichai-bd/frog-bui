@@ -54,9 +54,9 @@ CLI/protocol modules. Exceptions stop immediately; the callback cannot request
 a retry.
 
 The CLI still calls `execute_plan()`, which opens its normal context-managed
-transport and delegates to the shared interactive hook. `SerialTransport`
-exposes explicit `close()` behavior for the retained GUI session while
-preserving its context-manager behavior.
+transport and delegates to the shared interactive hook. The GUI uses the same
+`auto`/D2XX/serial resolver as the CLI; both concrete transports expose explicit
+`close()` behavior for the retained session.
 
 ## State And Operation Model
 
@@ -76,7 +76,7 @@ preserving its context-manager behavior.
 | `memory_map` | Canonical SHA, known addresses, and VGA geometry from `tools.build.memory_map`. |
 | `terminal` | Connected packet-input readiness, bounded submitted-text history, acknowledgement count, and output-not-supported declaration. |
 | `recent_operations` / `logs` | Bounded structured history used by the UI and Copy Diagnostics. |
-| `safety` | No-retry, #164, and polling declarations. |
+| `safety` | No-retry, validated bulk-load, and polling declarations. |
 
 Operations run on background threads so HTTP/UI polling remains responsive.
 Starting a second operation returns `busy`. Every completed record is `passed`
@@ -89,7 +89,7 @@ require explicit reconnect because remaining buffered state is uncertain.
 
 | UI action | Shared backend behavior |
 | --- | --- |
-| Connect & Ping | Open `SerialTransport`; execute the standard `ping` plan; retain only after validation passes. |
+| Connect & Ping | Resolve auto/D2XX/serial, execute the standard `ping` plan, and retain the selected backend only after validation passes. |
 | Ping | Execute the standard `ping` plan on the retained transport. |
 | Halt / Reset PC / Resume | Standard plans; update CPU state only after an acknowledged response. |
 | Read / Write | Standard CLI parser, alignment/byte-enable validation, plan, and response checks; rejected locally unless halt is acknowledged. |
@@ -107,8 +107,7 @@ failures stop immediately and retain the exact phase/address; no read is retried
 SW and KEY are labeled as read-only physical inputs. Foreground/background
 selectors write the VGA color register through the existing acknowledged board
 write; running software may later replace that application-owned value. The
-snapshot UI identifies its 1,624-word
-Issue #164 exposure and directs game acceptance to the physical monitor.
+snapshot UI keeps failures visible and performs no read retry.
 
 Live Update defaults to 2 seconds and accepts 1..30 seconds. It reads only the
 compact board-MMIO block, never VGA. It requires an acknowledged halt, never
@@ -146,7 +145,7 @@ normalized target artifact report exists, and safe programming revalidates it.
 ## Registered Software Games
 
 The Games view maps its four Play buttons directly to `fpga-demo`, `snake-game`,
-`dino-game`, and `tic-tac-toe`. While #164 is open, Play requires one current
+`dino-game`, and `tic-tac-toe`. Play requires one current
 compatible fitted base, normally `frog-welcome`, then executes one builder-owned
 MIF Reload for the selected software image, reload-only safe programming, and a
 debug reconnect/ping followed by one explicitly acknowledged Resume. Ping alone
@@ -158,9 +157,9 @@ The normal programs accept PS/2 input directly. Snake, Runner, and Tic-Tac-Toe
 also consume source-agnostic keyboard events from packet-UART Set-2 input. The
 Keyboard Input view maps only submitted text into complete acknowledged events;
 ordinary browser keystrokes are not captured. Game output remains VGA/LED-backed,
-and no SW9 UART mode exists. After #164 is
-fixed, these same registered images can use the existing UART Load action without
-FPGA reprogramming; no new software or FPGA architecture is required.
+and no SW9 UART mode exists. These same registered images can use the existing
+UART Load action without FPGA reprogramming; no new software or FPGA
+architecture is required.
 
 ## Packetized Keyboard Input
 
@@ -200,5 +199,5 @@ remote-dependency-free assets.
 
 Physical acceptance uses a DE10-Lite and explicit port. Record ping, CPU
 controls, board/MMIO reads/writes, VGA view, terminal, and safe FPGA actions that
-can be exercised. A UART Load failure caused by #164 remains a failure and is
-recorded at its exact region/word; it is never retried into a claimed pass.
+can be exercised. A UART Load failure remains recorded at its exact
+region/word and is never retried into a claimed pass.

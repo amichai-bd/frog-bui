@@ -933,12 +933,20 @@ class RegressionRunnerTests(unittest.TestCase):
         report = frog_builder.run_uart_debug_smoke()
         self.assertTrue(report["ok"])
         compile_command = run_command.call_args_list[1].args[0]
+        simulate_command = run_command.call_args_list[2].args[0]
 
         for source in ("uart_ctrl_rx.sv", "uart_ctrl_tx.sv",
                        "uart_ctrl_packet_rx.sv", "uart_ctrl_packet_tx.sv",
                        "uart_ctrl.sv", "rv_uart_debug_ctrl.sv"):
             self.assertTrue(any(str(item).endswith(source)
                                 for item in compile_command), source)
+        self.assertIn("-lib", simulate_command)
+        self.assertNotIn("-work", simulate_command)
+        self.assertEqual(simulate_command[simulate_command.index("-lib") + 1], "work")
+        self.assertEqual(
+            run_command.call_args_list[2].args[1],
+            frog_builder.REPO_ROOT / "workdir" / "uart-debug-smoke",
+        )
 
     @mock.patch.object(frog_builder.shutil, "which", side_effect=lambda name: name)
     @mock.patch.object(frog_builder, "_run_command")
