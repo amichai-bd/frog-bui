@@ -1,9 +1,9 @@
 # Platform Software Library Contract
 
 The FROG platform library is a small freestanding C interface over the shared
-memory map. Display helpers are bounds-safe, keyboard translation owns only
-caller-provided PS/2 Set-2 bytes, and console polling depends on an explicit
-nonblocking source callback rather than undocumented hardware readiness.
+memory map. Display helpers are bounds-safe, keyboard translation consumes
+caller-provided Set-2 bytes, and the source-aware adapter arbitrates physical
+PS/2 and packet-UART input without exposing either source to applications.
 
 ## Public Header Ownership
 
@@ -14,28 +14,27 @@ nonblocking source callback rather than undocumented hardware readiness.
 | `frog/vga_font.h` | 256-glyph x 16-row font layout and bounded row/glyph operations. |
 | `frog/font_cp437.h` | Declaration of the complete packed CP437 source asset in `.vga_font`. |
 | `frog/ps2.h` | Raw PS2 data/status/control words, typed FIFO entries, distinct control read/write masks, enable/clear controls, FIFO count, and nonblocking pop. |
-| `frog/uart.h` | CPU application-terminal status/readiness, blocking byte RX/TX, strings/lines, and FIFO/error clear controls. |
-| `frog/keyboard.h` | Caller-owned PS/2 Set-2 prefix/modifier state and typed key events. |
-| `frog/console_input.h` | Caller-owned keyboard state, callback-driven nonblocking character polling, and the state-aware PS2 callback adapter. |
+| `frog/uart.h` | CPU application-input FIFO status/readiness, blocking and nonblocking byte reads, line reads, and FIFO/error clear controls. |
+| `frog/keyboard.h` | Caller-owned strict Set-2 prefix/modifier state and source-free typed key events. |
+| `frog/keyboard_input.h` | PS/2/UART tri-state sources, event-level arbitration/ownership, and explicit recovery. |
+| `frog/console_input.h` | Source-free event-to-character projection plus the older callback-driven polling adapters. |
 | `frog/console_io.h` | Caller-owned VGA cursor, generic character backends, fixed `printf`/`scanf`, checked 32-bit parsing, and bounded line storage. |
 
 Public declarations stay in `src/sw/include/frog/`. Nontrivial implementations
 stay in `src/sw/runtime/`; they do not allocate memory, call host services, keep
 hidden global state, or depend on a hosted C library.
 
-## Application UART
+## UART Application Input
 
-`frog_uart_rx_ready` and `frog_uart_tx_ready` are polling predicates.
-`frog_uart_getc` and `frog_uart_putc` block until their respective predicate is
-true; `frog_uart_puts` sends bytes through the same handshake. `frog_uart_getline`
+`frog_uart_try_getc` is the nonblocking byte read, `frog_uart_rx_ready` is the
+polling predicate, and `frog_uart_getc` blocks until input is available. `frog_uart_getline`
 reads through CR/LF, stores at most `capacity-1` bytes, and always NUL-terminates
 a non-null, nonzero-capacity buffer. The API is allocation-free and does not
-provide formatted I/O; `printf`/`scanf` remain outside Issue #184.
+provide formatted I/O; formatting/scanning use the transport-independent console APIs.
 
-`frog_uart_active` reflects the synchronized board mode. On DE10-Lite SW9 must
-be one for application I/O. RX data reads pop exactly one buffered byte; clear
-helpers emit write-one pulses. Software can inspect sticky overflow/frame/TX
-reject fields through `frog_uart_status`.
+RX data reads pop exactly one packet-delivered byte; clear helpers emit
+write-one pulses. Software can inspect sticky rejected-packet overflow through
+`frog_uart_status`. SW9 has no UART role and CPU output remains display-backed.
 
 ## Display Behavior
 
@@ -53,9 +52,13 @@ Font row helpers use one byte per row, bit 0 first, as specified by
 
 ## Keyboard Translation
 
-`frog_keyboard_feed_set2` consumes one raw PS/2 Set-2 byte. Prefix bytes `E0`
-and `F0` update caller-owned state and do not publish an event. The next scan
-code publishes one make or break event, then clears the pending prefixes.
+`frog_keyboard_decode_set2` consumes one Set-2 byte and distinguishes pending,
+complete event, and malformed grammar. Prefix bytes `E0` and `F0` update
+caller-owned state and do not publish an event. The next scan code publishes
+one make or break event, then clears the pending prefixes. Only byte, `F0 byte`,
+`E0 byte`, and `E0 F0 byte` forms are accepted; repeated or misordered prefixes
+reset the decoder and report error. `frog_keyboard_feed_set2` remains the
+boolean compatibility wrapper.
 Break events and modifier events never publish a character.
 
 For printable keys, `event.key` is the unshifted ASCII identity while
@@ -73,9 +76,27 @@ so a caller can distinguish an unknown key from an incomplete prefix.
 Typematic filtering, alternate layouts, Unicode, compose/dead keys, and full
 keyboard identity coverage are not part of this API.
 
+## Source-Aware Keyboard Input
+
+`frog_keyboard_input_poll` combines two explicit nonblocking sources. A source
+returns EMPTY, BYTE, or ERROR. Round-robin selection occurs only between
+complete events. Once a source supplies `E0` or `F0`, it owns the decoder across
+empty polls until that event completes or recovery resets the state. The other
+source cannot interleave a byte into the pending event.
+
+Source or decoder errors recover the owning source, reset prefixes/modifiers,
+release ownership, and return `FROG_KEYBOARD_POLL_ERROR`. Explicit clear
+recovers both sources. PS/2 error recovery clears its byte FIFO and diagnostics;
+UART drains atomically accepted bytes before surfacing a rejected-packet
+overflow and then clears its input FIFO/diagnostics. Applications consume only
+`frog_keyboard_event_t` and never branch on source. Exact semantics and host
+packet mapping are in [`uart-keyboard-input.md`](uart-keyboard-input.md).
+
 ## Console Polling And PS2 Transport
 
-`frog_console_input_feed_scancode` returns a character only for a pressed event
+`frog_console_input_feed_event` projects a complete event to a character only
+for a pressed event with nonzero ASCII. `frog_console_input_feed_scancode`
+retains the older single-source decoder path and returns a character only for a pressed event
 with nonzero ASCII. `frog_console_input_poll` repeatedly calls a source callback
 until the callback reports no byte or the output capacity is full. It consumes
 no additional source byte after reaching capacity and never blocks internally.
@@ -104,19 +125,21 @@ the existing bounded VGA text primitives with an explicit cursor and clipped
 end-of-screen state. Scanning uses caller-owned line storage and
 `frog_scan_string_t` capacity metadata; unbounded `%s` is rejected.
 
-The Issue #184 `frog_uart_getc`/`frog_uart_putc` functions may be wrapped as
-callbacks without changing or duplicating their MMIO/readiness behavior. The
+The Issue #184 `frog_uart_getc` function may be wrapped as an input callback
+without changing or duplicating its MMIO/readiness behavior. The
 older `frog_console_input_poll*` APIs remain nonblocking and separate from the
 complete-line blocking boundary used by `frog_scanf`.
 
 ## Software-Image Self-Check
 
 The `c-smoke` selector explicitly compiles `uart.c`, `vga_text.c`, `vga_font.c`,
-`keyboard.c`, `console_input.c`, `console_io.c`, and both platform/console
+`keyboard.c`, `keyboard_input.c`, `console_input.c`, `console_io.c`, and both platform/console
 self-check sources. The target program:
 
 - writes and reads representative text/font bytes and rejects invalid bounds;
 - checks plain, shifted, caps-lock, break, extended, and unknown Set-2 paths;
+- checks strict prefix errors, source ownership, fair complete-event
+  arbitration, EMPTY/BYTE/ERROR distinction, clear, and recovery;
 - checks that console polling suppresses releases/modifiers and stops exactly
   at caller capacity; and
 - checks cursor/control boundaries, every supported format conversion, checked

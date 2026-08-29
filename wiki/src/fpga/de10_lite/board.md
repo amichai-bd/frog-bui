@@ -26,7 +26,7 @@ to physical DE10-Lite IO.
 | `KEY[1:0]` | input | Board buttons are active-low; software sees active-high pressed bits. `KEY[0]` also asserts system reset. `KEY[1]` is application input only. |
 | `LEDR[9:0]` | output | `t_fpga_outputs.ledr`. |
 | `HEX0`-`HEX5` | output | Eight active-low segment bits from the six `t_fpga_outputs.hex*` fields. |
-| `UART_RXD/TXD` | input/output | 115200 8-N-1 selected transport at 434 clocks/bit: packet debug when SW9=0, raw CPU application terminal when SW9=1. |
+| `UART_RXD/TXD` | input/output | 115200 8-N-1 unified packet transport at 434 clocks/bit for debug/control and application input. |
 | `PS2_CLK/PS2_DAT` | input | Receive-only PS/2 clock/data, synchronized inside `ps2_keyboard`. |
 | `VGA_R/G/B[3:0]`, `VGA_HS/VS` | output | Direct binding of `t_vga_outputs`; sync remains active-low and blanking remains owned by VGA RTL. |
 
@@ -37,23 +37,20 @@ The top instantiates `rv_cpu`, `rv_memory_subsystem`, `uart_ctrl`, and
 the memory subsystem debug port. The wrapper does not recreate memory decode,
 VGA timing, PS/2 decode, UART packets, or MMIO behavior.
 
-SW9 is synchronized into the 50 MHz domain. It selects one complete UART
-endpoint and resets the other: zero preserves all existing debug commands and
-`load-image`; one connects raw bytes to `uart_terminal` and its CPU MMIO path.
-Change SW9 only while the serial line is idle. A mode change abandons partial
-bytes/packets by design, and terminal mode cannot issue a debug halt or memory
-request.
+One `uart_ctrl` endpoint owns the physical pair continuously. Debug/control
+commands route to `rv_uart_debug_ctrl`; application-input routes atomically to
+`uart_application_input` and CPU MMIO. SW9 remains an ordinary CPU-visible
+switch and cannot reset, select, or isolate UART logic.
 
-Physical acceptance for `fpga-demo` first uses `SW9=0` to run packet `ping`,
-halt/read/write/resume smoke, and `load-image`. After the CPU is resumed, move
-`SW9` to one while idle and use the raw terminal. Type `yes`, send `5` and
-require `Wrong, try again.`, then send `4` and require `Correct! LED party!`.
+Physical acceptance for `fpga-demo` runs packet `ping`,
+halt/read/write/resume smoke, and `load-image`, then sends packetized
+application input while the CPU is resumed. Send `yes`, then `5` and require
+`WRONG, TRY AGAIN.`, then `4` and require `CORRECT! LED PARTY!`.
 Observe the ten-LED chase, answer the next question with multi-digit `56`, and
 type `q` to return to the menu. Observe
-the VGA mode line change from `SW9=0: UART DEBUG` to
-`SW9=1: UART TERMINAL`. LEDR0 remains the waiting marker and LEDR8 toggles as
+the VGA status line remain `PACKET UART READY`. LEDR0 remains the waiting marker and LEDR8 toggles as
 the CPU-running heartbeat while waiting. The transcript proves physical RX/TX; the
-heartbeat plus the terminal-mode reset/isolation of `rv_uart_debug_ctrl` prove
+heartbeat plus successful application input prove the CPU remains running and
 the application exchange contains no debug halt or host memory transaction.
 
 `frog-welcome` is the default board image. It boots without a host, shows the

@@ -22,6 +22,10 @@ bool frog_console_input_feed_scancode(
     uint8_t scancode_byte,
     char *character
 );
+bool frog_console_input_feed_event(
+    const frog_keyboard_event_t *event,
+    char *character
+);
 
 // Stop when the source is empty or exactly capacity characters exist.
 size_t frog_console_input_poll(

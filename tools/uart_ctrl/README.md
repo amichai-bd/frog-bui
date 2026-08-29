@@ -69,17 +69,14 @@ subsequent software/game switches avoid a full FPGA compile. There is no residen
 multi-game SOF or private HEX5 command channel.
 Snake accepts WASD/P/R/Q; Runner accepts Space or W plus P/R/Q; Tic-Tac-Toe
 accepts 1-9/R/Q; Math accepts digits and Enter. Use a PS/2 keyboard directly,
-or follow the Terminal view's explicit SW9 instructions for raw UART input.
-Laptop keys are sent only from the Terminal view's `Send to application` field;
-ordinary browser key presses are not game controls. Snake, Runner, and
-Tic-Tac-Toe never wait for optional UART output while SW9=0, so their VGA and
-PS/2 behavior starts before application-terminal mode is selected.
+or submit text through the Keyboard Input view. The GUI maps it to acknowledged
+Set-2 events on the same packet UART; ordinary browser key presses are not game
+controls. Game output remains VGA/LED-backed.
 
 Connect a 3.3 V USB-UART adapter with crossed data signals: adapter TX to
 DE10-Lite Arduino D0/RX, adapter RX to Arduino D1/TX, and a shared ground. Never
-drive 5 V into FPGA IO. Keep SW9=0 for connection/debug/load operations. The
-Terminal view explains the idle-only transition to SW9=1 and back. The complete
-pin contract is `wiki/src/fpga/de10_lite/pins.md`.
+drive 5 V into FPGA IO. SW9 is an ordinary CPU-visible input and has no UART
+mode role. The complete pin contract is `wiki/src/fpga/de10_lite/pins.md`.
 
 Board `SW` and `KEY` indicators are read-only views of physical inputs. The VGA
 foreground/background control writes the hardware color register; a running
@@ -96,17 +93,46 @@ python tools/uart_ctrl/uart_ctrl.py --json --dry-run ping
 python tools/uart_ctrl/uart_ctrl.py --json --dry-run read 0x10000000
 ```
 
-The CPU application terminal is a raw byte stream, deliberately separate from
-debug packets. With the serial line idle, set DE10-Lite `SW9=1`, then run:
+Application input uses the same packet protocol as debug/control and does not
+halt the CPU. Send one to four bytes per command:
 
 ```text
-cfg\bin\frog-uart-ctrl.cmd --port COM4 terminal
+cfg\bin\frog-uart-ctrl.cmd --port COM4 application-input 0x79 0x65 0x73 0x0d
 ```
 
-Typed stdin bytes go directly to CPU MMIO RX and target TX bytes appear on
-stdout. Press Ctrl+C to leave. The command emits no halt, memory-write, or
-packet-debug operation. Return `SW9=0` while idle before running `ping`,
-`load-image`, or another debug command.
+For interactive Windows PowerShell input, keep the same packet endpoint and
+type ordinary characters instead:
+
+```text
+python tools/uart_ctrl/uart_ctrl.py --port COM5 interactive-input
+```
+
+Every character is sent as one acknowledged `APPLICATION_INPUT` packet. Enter
+sends `0x0d`, Backspace sends `0x08`, and Ctrl+C ends the host command without
+sending a byte. A failed acknowledgement stops immediately; there is no
+automatic retry. `q` remains normal application input and reaches the target.
+
+For software that consumes `frog_keyboard_event_t`, send complete PS/2 Set-2
+events instead of raw characters:
+
+```text
+cfg\bin\frog-uart-ctrl.cmd --port COM4 input-key left --action tap
+python tools/uart_ctrl/uart_ctrl.py --port COM4 interactive-keyboard
+```
+
+Each make or break event is one acknowledged atomic packet. Extended keys use
+`E0` and `E0 F0`; shifted characters order Shift make, key make, key break,
+then Shift break. A failure stops without retry, pacing, or a compensating
+release. Raw `application-input` and `interactive-input` remain unchanged for
+raw-byte consumers such as `fpga-demo`.
+
+The payload is atomically queued in the CPU-visible input FIFO. There is no
+SW9 UART mode and no raw terminal transport; ping, debug, load-image, and live
+input all use the one physical UART packet endpoint.
+
+Issue #164 still tracks intermittent physical UART acceptance. These commands
+add no link-level workaround and host/simulation tests do not substitute for a
+reliable connected-board result.
 
 The copy/paste Windows build, program, play, exit, and debug workflow for the
 FROG Math Game is in the

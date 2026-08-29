@@ -1,7 +1,7 @@
 {
   "schema": "frog.software_image.v1",
   "selector": "tic-tac-toe",
-  "description": "Source-built single-player FROG Tic-Tac-Toe for VGA with UART-terminal and PS/2 controls.",
+  "description": "Source-built single-player FROG Tic-Tac-Toe for VGA with packet-UART and PS/2 keyboard controls.",
   "entry": "_start",
   "architecture": "rv32i",
   "abi": "ilp32",
@@ -11,6 +11,7 @@
     "src/sw/runtime/vga_text.c",
     "src/sw/runtime/uart.c",
     "src/sw/runtime/keyboard.c",
+    "src/sw/runtime/keyboard_input.c",
     "src/sw/runtime/console_input.c",
     "src/sw/runtime/tic_tac_toe.c",
     "src/sw/assets/frog_vga_text_seed.c",

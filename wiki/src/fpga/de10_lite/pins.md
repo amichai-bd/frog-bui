@@ -40,9 +40,9 @@ and adapter RX connects to Arduino D1/TX. The pin locations follow the DE10-Lite
 board template; FROG-specific allocation of those header positions is owned by
 this spec and QSF.
 
-The same pins carry either protocol. Set SW9=0 for debug commands and
-`load-image`, or SW9=1 for the CPU application terminal. Change the switch only
-while RX/TX are idle; no second cable or pin map is involved.
+The same pins carry the one packet protocol for debug/control, `load-image`,
+and application input. SW9 has no UART function; no second cable, mode, or pin
+map is involved.
 
 ## Reference Evidence
 

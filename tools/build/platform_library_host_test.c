@@ -7,6 +7,8 @@
 #include <frog/console_input.h>
 #include <frog/console_io.h>
 #include <frog/keyboard.h>
+#include <frog/keyboard_input.h>
+#include <frog/uart.h>
 #include <frog/vga_font.h>
 #include <frog/vga_text.h>
 
@@ -36,6 +38,8 @@ static uint32_t mmio_words[FROG_MMIO_SIZE / sizeof(uint32_t)];
 #include "../../src/sw/runtime/vga_text.c"
 #include "../../src/sw/runtime/vga_font.c"
 #include "../../src/sw/runtime/keyboard.c"
+#include "../../src/sw/runtime/uart.c"
+#include "../../src/sw/runtime/keyboard_input.c"
 #include "../../src/sw/runtime/console_input.c"
 #include "../../src/sw/runtime/console_io.c"
 #include "../../src/sw/runtime/console_io_smoke.c"
@@ -233,6 +237,278 @@ static bool test_keyboard_behavior(void)
     CHECK(event.key == FROG_KEY_UNKNOWN && event.ascii == 0u);
     CHECK(frog_keyboard_feed_set2(&second, 0x1cu, &event));
     CHECK(event.ascii == (uint8_t)'a');
+    CHECK(frog_keyboard_decode_set2(&first, 0xf0u, &event) ==
+          FROG_KEYBOARD_DECODE_PENDING);
+    CHECK(frog_keyboard_decode_set2(&first, 0xe0u, &event) ==
+          FROG_KEYBOARD_DECODE_ERROR);
+    CHECK(!first.break_pending && !first.extended_pending);
+    return true;
+}
+
+typedef struct {
+    const frog_scancode_result_t *results;
+    const uint8_t *bytes;
+    size_t count;
+    size_t index;
+    size_t recoveries;
+} scripted_scancode_source_t;
+
+static frog_scancode_result_t scripted_scancode_poll(
+    void *context,
+    uint8_t *scancode_byte
+)
+{
+    scripted_scancode_source_t *source =
+        (scripted_scancode_source_t *)context;
+    frog_scancode_result_t result;
+
+    if (source == NULL || scancode_byte == NULL) {
+        return FROG_SCANCODE_ERROR;
+    }
+    if (source->index >= source->count) {
+        return FROG_SCANCODE_EMPTY;
+    }
+    result = source->results[source->index];
+    if (result == FROG_SCANCODE_BYTE) {
+        *scancode_byte = source->bytes[source->index];
+    }
+    ++source->index;
+    return result;
+}
+
+static void scripted_scancode_recover(void *context)
+{
+    scripted_scancode_source_t *source =
+        (scripted_scancode_source_t *)context;
+
+    if (source != NULL) {
+        ++source->recoveries;
+        source->index = source->count;
+    }
+}
+
+static frog_scancode_source_config_t scripted_scancode_config(
+    scripted_scancode_source_t *source
+)
+{
+    frog_scancode_source_config_t config = {
+        scripted_scancode_poll,
+        scripted_scancode_recover,
+        source
+    };
+    return config;
+}
+
+static bool test_keyboard_input_arbitration(void)
+{
+    static const frog_scancode_result_t ps2_owner_results[] = {
+        FROG_SCANCODE_BYTE, FROG_SCANCODE_EMPTY, FROG_SCANCODE_BYTE
+    };
+    static const uint8_t ps2_owner_bytes[] = {0xe0u, 0u, 0x6bu};
+    static const frog_scancode_result_t uart_wait_results[] = {
+        FROG_SCANCODE_BYTE
+    };
+    static const uint8_t uart_wait_bytes[] = {0x1cu};
+    static const frog_scancode_result_t uart_owner_results[] = {
+        FROG_SCANCODE_BYTE, FROG_SCANCODE_BYTE,
+        FROG_SCANCODE_EMPTY, FROG_SCANCODE_BYTE
+    };
+    static const uint8_t uart_owner_bytes[] = {0xe0u, 0xf0u, 0u, 0x6bu};
+    static const frog_scancode_result_t alternating_results[] = {
+        FROG_SCANCODE_BYTE, FROG_SCANCODE_BYTE
+    };
+    static const uint8_t ps2_alternating_bytes[] = {0x1cu, 0x32u};
+    static const uint8_t uart_alternating_bytes[] = {0x21u, 0x23u};
+    static const frog_scancode_result_t shift_results[] = {
+        FROG_SCANCODE_BYTE, FROG_SCANCODE_BYTE, FROG_SCANCODE_BYTE,
+        FROG_SCANCODE_BYTE, FROG_SCANCODE_BYTE, FROG_SCANCODE_BYTE,
+        FROG_SCANCODE_BYTE, FROG_SCANCODE_BYTE, FROG_SCANCODE_BYTE
+    };
+    static const uint8_t shift_bytes[] = {
+        0x12u, 0x1cu, 0xf0u, 0x1cu, 0xf0u, 0x12u,
+        0x1cu, 0x1cu, 0x1cu
+    };
+    static const frog_scancode_result_t recovery_results[] = {
+        FROG_SCANCODE_BYTE, FROG_SCANCODE_ERROR
+    };
+    static const uint8_t recovery_bytes[] = {0xe0u, 0u};
+    static const frog_scancode_result_t reset_results[] = {
+        FROG_SCANCODE_BYTE, FROG_SCANCODE_EMPTY, FROG_SCANCODE_BYTE
+    };
+    static const uint8_t reset_bytes[] = {0xf0u, 0u, 0x1cu};
+    scripted_scancode_source_t ps2;
+    scripted_scancode_source_t uart;
+    frog_keyboard_input_t input;
+    frog_keyboard_event_t event;
+    char character;
+
+    ps2 = (scripted_scancode_source_t){
+        ps2_owner_results, ps2_owner_bytes, 3u, 0u, 0u
+    };
+    uart = (scripted_scancode_source_t){
+        uart_wait_results, uart_wait_bytes, 1u, 0u, 0u
+    };
+    frog_keyboard_input_init_sources(
+        &input, scripted_scancode_config(&ps2), scripted_scancode_config(&uart)
+    );
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EMPTY);
+    CHECK(input.owner == FROG_KEYBOARD_SOURCE_PS2 && uart.index == 0u);
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT);
+    CHECK(event.key == FROG_KEY_ARROW_LEFT && event.pressed && event.extended);
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT);
+    CHECK(event.key == (frog_key_code_t)'a' && uart.index == 1u);
+
+    ps2 = (scripted_scancode_source_t){
+        uart_wait_results, uart_wait_bytes, 1u, 0u, 0u
+    };
+    uart = (scripted_scancode_source_t){
+        uart_owner_results, uart_owner_bytes, 4u, 0u, 0u
+    };
+    frog_keyboard_input_init_sources(
+        &input, scripted_scancode_config(&ps2), scripted_scancode_config(&uart)
+    );
+    input.next_source = FROG_KEYBOARD_SOURCE_UART;
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EMPTY);
+    CHECK(input.owner == FROG_KEYBOARD_SOURCE_UART && ps2.index == 0u);
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT);
+    CHECK(event.key == FROG_KEY_ARROW_LEFT && !event.pressed && event.extended);
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT);
+    CHECK(event.key == (frog_key_code_t)'a' && ps2.index == 1u);
+
+    ps2 = (scripted_scancode_source_t){
+        alternating_results, ps2_alternating_bytes, 2u, 0u, 0u
+    };
+    uart = (scripted_scancode_source_t){
+        alternating_results, uart_alternating_bytes, 2u, 0u, 0u
+    };
+    frog_keyboard_input_init_sources(
+        &input, scripted_scancode_config(&ps2), scripted_scancode_config(&uart)
+    );
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT && event.key == (frog_key_code_t)'a');
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT && event.key == (frog_key_code_t)'c');
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT && event.key == (frog_key_code_t)'b');
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT && event.key == (frog_key_code_t)'d');
+
+    ps2 = (scripted_scancode_source_t){
+        shift_results, shift_bytes, 9u, 0u, 0u
+    };
+    uart = (scripted_scancode_source_t){NULL, NULL, 0u, 0u, 0u};
+    frog_keyboard_input_init_sources(
+        &input, scripted_scancode_config(&ps2), scripted_scancode_config(&uart)
+    );
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT && event.key == FROG_KEY_LEFT_SHIFT &&
+          event.pressed);
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT && event.ascii == (uint8_t)'A');
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT && event.key == (frog_key_code_t)'a' &&
+          !event.pressed);
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT && event.key == FROG_KEY_LEFT_SHIFT &&
+          !event.pressed);
+    CHECK(!input.keyboard.left_shift);
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT && event.ascii == (uint8_t)'a');
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT && event.ascii == (uint8_t)'a');
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EVENT && event.ascii == (uint8_t)'a');
+
+    ps2 = (scripted_scancode_source_t){
+        recovery_results, recovery_bytes, 2u, 0u, 0u
+    };
+    uart = (scripted_scancode_source_t){NULL, NULL, 0u, 0u, 0u};
+    frog_keyboard_input_init_sources(
+        &input, scripted_scancode_config(&ps2), scripted_scancode_config(&uart)
+    );
+    input.keyboard.left_shift = true;
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_ERROR);
+    CHECK(ps2.recoveries == 1u);
+    CHECK(input.owner == FROG_KEYBOARD_SOURCE_NONE);
+    CHECK(!input.keyboard.left_shift && !input.keyboard.extended_pending);
+
+    ps2 = (scripted_scancode_source_t){
+        ps2_owner_results, ps2_owner_bytes, 2u, 0u, 0u
+    };
+    uart = (scripted_scancode_source_t){NULL, NULL, 0u, 0u, 0u};
+    frog_keyboard_input_init_sources(
+        &input, scripted_scancode_config(&ps2), scripted_scancode_config(&uart)
+    );
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EMPTY);
+    frog_keyboard_input_clear(&input);
+    CHECK(input.owner == FROG_KEYBOARD_SOURCE_NONE);
+    CHECK(!input.keyboard.extended_pending && !input.keyboard.break_pending);
+    CHECK(ps2.recoveries == 1u && uart.recoveries == 1u);
+
+    ps2 = (scripted_scancode_source_t){
+        reset_results, reset_bytes, 3u, 0u, 0u
+    };
+    uart = (scripted_scancode_source_t){NULL, NULL, 0u, 0u, 0u};
+    frog_keyboard_input_init_sources(
+        &input, scripted_scancode_config(&ps2), scripted_scancode_config(&uart)
+    );
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EMPTY);
+    CHECK(input.owner == FROG_KEYBOARD_SOURCE_PS2 &&
+          input.keyboard.break_pending);
+    frog_keyboard_input_reset(&input);
+    CHECK(ps2.recoveries == 1u && ps2.index == ps2.count);
+    CHECK(input.owner == FROG_KEYBOARD_SOURCE_NONE &&
+          !input.keyboard.break_pending);
+    CHECK(frog_keyboard_input_poll(&input, &event) ==
+          FROG_KEYBOARD_POLL_EMPTY);
+
+    event.key = (frog_key_code_t)'a';
+    event.ascii = (uint8_t)'a';
+    event.pressed = true;
+    CHECK(frog_console_input_feed_event(&event, &character));
+    CHECK(character == 'a');
+    event.pressed = false;
+    CHECK(!frog_console_input_feed_event(&event, &character));
+    event.pressed = true;
+    event.ascii = 0u;
+    CHECK(!frog_console_input_feed_event(&event, &character));
+    return true;
+}
+
+static bool test_platform_scancode_sources(void)
+{
+    uint8_t scancode = 0u;
+
+    memset(mmio_words, 0, sizeof(mmio_words));
+    CHECK(frog_uart_scancode_poll(NULL, &scancode) == FROG_SCANCODE_EMPTY);
+    mmio_words[FROG_MMIO_STATUS_OFFSET / sizeof(uint32_t)] =
+        FROG_MMIO_UART_STATUS_INPUT_READY_MASK |
+        FROG_MMIO_UART_STATUS_INPUT_OVERFLOW_MASK;
+    mmio_words[FROG_MMIO_RX_DATA_OFFSET / sizeof(uint32_t)] = 0xe0u;
+    CHECK(frog_uart_scancode_poll(NULL, &scancode) == FROG_SCANCODE_BYTE);
+    CHECK(scancode == 0xe0u);
+    mmio_words[FROG_MMIO_STATUS_OFFSET / sizeof(uint32_t)] =
+        FROG_MMIO_UART_STATUS_INPUT_OVERFLOW_MASK;
+    CHECK(frog_uart_scancode_poll(NULL, &scancode) == FROG_SCANCODE_ERROR);
+
+    mmio_words[FROG_MMIO_PS2_STATUS_OFFSET / sizeof(uint32_t)] =
+        FROG_MMIO_PS2_STATUS_ERROR_MASK;
+    CHECK(frog_ps2_scancode_poll(NULL, &scancode) == FROG_SCANCODE_ERROR);
+    mmio_words[FROG_MMIO_PS2_STATUS_OFFSET / sizeof(uint32_t)] =
+        FROG_MMIO_PS2_STATUS_VALID_MASK;
+    mmio_words[FROG_MMIO_PS2_DATA_OFFSET / sizeof(uint32_t)] = 0x1cu;
+    CHECK(frog_ps2_scancode_poll(NULL, &scancode) == FROG_SCANCODE_BYTE);
+    CHECK(scancode == 0x1cu);
+    CHECK(frog_uart_try_getc(NULL) == false);
     return true;
 }
 
@@ -367,6 +643,8 @@ int main(void)
     if (!test_vga_text_boundaries() ||
         !test_vga_font_boundaries() ||
         !test_keyboard_behavior() ||
+        !test_keyboard_input_arbitration() ||
+        !test_platform_scancode_sources() ||
         !test_console_behavior() ||
         !test_ps2_adapter_behavior()) {
         return 1;

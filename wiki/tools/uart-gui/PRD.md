@@ -19,11 +19,10 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
 - A user can build a registered software selector and choose intentionally
   between UART Load, MIF Reload, Full FPGA Compile, and Program FPGA.
 - A learner can press one Play button for a source-built FROG game, then use
-  the real CPU/VGA with GUI, PS/2, or optional application-UART controls.
-- Optional application-UART output never prevents a game from rendering or
-  accepting PS/2 input while SW9 remains in debug mode.
-- A CPU application can use the real Issue #184 raw UART terminal without
-  translating terminal text into debug writes.
+  the real CPU/VGA with physical PS/2 or packetized GUI keyboard controls.
+- GUI text maps to acknowledged Set-2 events on the existing packet UART; it
+  neither halts the CPU nor becomes a debug memory write.
+- Game output remains VGA/LED-backed and no SW9 UART mode switch is required.
 - A failure explains what happened, where it happened, what to try next, and
   that no automatic retry hid the failure.
 
@@ -32,7 +31,7 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
 1. **One FROG application, shared backends.** The GUI does not own packet CRC,
    response decoding, image parsing, selector registration, SOF selection, or
    vendor programming.
-2. **State is visible.** Disconnected, connecting, connected, terminal, busy,
+2. **State is visible.** Disconnected, connecting, connected, busy,
    CPU-running/halted/unknown, success, and error states never depend on reading
    a raw transcript.
 3. **Common first, advanced second.** Board, Games, and Program workflows are primary;
@@ -54,7 +53,7 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
 | Programs | Registered selector, generated-image readiness, Build Software, and acknowledged UART Load progress. |
 | Debug | Explicit CPU controls plus canonical-address memory/MMIO read and warned write forms. |
 | FPGA | Clear Full Compile, MIF Reload, and safe Program FPGA cards with distinct effects. |
-| Terminal | Raw CPU application byte stream with SW9 mode-switch instructions. |
+| Keyboard Input | Submitted text mapped to acknowledged Set-2 events on the connected packet UART. |
 | Logs | Structured events, recent operations, remediation, and Copy Diagnostics. |
 
 ## UART Load And Issue #164

@@ -24,6 +24,10 @@ module uart_ctrl
     output logic                  debug_req_valid,
     input  uart_ctrl_pkg::t_uart_ctrl_debug_resp debug_resp,
 
+    output uart_ctrl_pkg::t_uart_ctrl_application_input_req application_input_req,
+    output logic                  application_input_req_valid,
+    input  uart_ctrl_pkg::t_uart_ctrl_application_input_resp application_input_resp,
+
     output logic [15:0]           crc_error_count,
     output logic [15:0]           frame_error_count
 );
@@ -77,6 +81,20 @@ module uart_ctrl
                         next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
                     else if (cmd.opcode == uart_ctrl_pkg::UART_CTRL_CMD_PING)
                         next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
+                    else if (cmd.opcode ==
+                             uart_ctrl_pkg::UART_CTRL_CMD_APPLICATION_INPUT) begin
+                        if ((cmd.address != '0) || (cmd.burst_len != 8'd1)) begin
+                            next_response_status = uart_ctrl_pkg::UART_CTRL_STATUS_MALFORMED;
+                            next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
+                        end else if (!uart_ctrl_pkg::uart_ctrl_application_input_byte_en_legal(
+                                         cmd.byte_en)) begin
+                            next_response_status =
+                                uart_ctrl_pkg::UART_CTRL_STATUS_ILLEGAL_BYTE_EN;
+                            next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
+                        end else begin
+                            next_state = uart_ctrl_pkg::UART_CTRL_WAIT_APPLICATION_INPUT;
+                        end
+                    end
                     else if (!uart_ctrl_pkg::uart_ctrl_byte_en_legal(cmd.byte_en) &&
                              opcode_is_memory(cmd.opcode)) begin
                         next_response_status = uart_ctrl_pkg::UART_CTRL_STATUS_ILLEGAL_BYTE_EN;
@@ -108,6 +126,13 @@ module uart_ctrl
                 if (debug_resp.ready) begin
                     next_response_status = debug_resp.status;
                     next_response_data = debug_resp.data;
+                    next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
+                end
+            end
+            uart_ctrl_pkg::UART_CTRL_WAIT_APPLICATION_INPUT: begin
+                if (application_input_resp.ready) begin
+                    next_response_status = application_input_resp.status;
+                    next_response_data = application_input_resp.data;
                     next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
                 end
             end
@@ -151,6 +176,11 @@ module uart_ctrl
     assign debug_req.byte_en = active_cmd.byte_en;
     assign debug_req.burst_len = active_cmd.burst_len;
     assign debug_req_valid = state == uart_ctrl_pkg::UART_CTRL_WAIT_DEBUG;
+
+    assign application_input_req.data = active_cmd.data;
+    assign application_input_req.byte_en = active_cmd.byte_en;
+    assign application_input_req_valid =
+        state == uart_ctrl_pkg::UART_CTRL_WAIT_APPLICATION_INPUT;
 
     assign packet_resp.status = response_status;
     assign packet_resp.seq = active_cmd.seq;
@@ -200,6 +230,8 @@ module uart_ctrl
     `FROG_ASSERT_STABLE_WHEN(uart_mmio_req_stable, clk, rst,
                              mmio_req_valid && !mmio_resp.ready, mmio_req)
     `FROG_ASSERT_NEVER(uart_no_dual_request, clk, rst,
-                       mmio_req_valid && debug_req_valid)
+                       (mmio_req_valid && debug_req_valid) ||
+                       (mmio_req_valid && application_input_req_valid) ||
+                       (debug_req_valid && application_input_req_valid))
 
 endmodule

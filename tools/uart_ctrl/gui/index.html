@@ -61,7 +61,7 @@
         <button class="nav-item" data-tab="programs"><span>▶</span><span>Programs</span></button>
         <button class="nav-item" data-tab="debug"><span>⌁</span><span>Debug</span></button>
         <button class="nav-item" data-tab="fpga"><span>◇</span><span>FPGA</span></button>
-        <button class="nav-item" data-tab="terminal"><span>&gt;_</span><span>Terminal</span></button>
+        <button class="nav-item" data-tab="terminal"><span>&gt;_</span><span>Keyboard</span></button>
         <button class="nav-item" data-tab="logs"><span>≡</span><span>Logs</span><b id="errorCount" class="nav-count hidden">0</b></button>
         <div class="sidebar-foot">
           <span class="safety-dot"></span>
@@ -120,7 +120,7 @@
                   <div id="ledRow" class="lamp-row"></div>
                 </div>
                 <div class="io-section">
-                  <div class="io-label"><span>SW · READ ONLY</span><small>Move the physical DE10-Lite switches · SW9 selects terminal/debug mode</small></div>
+                  <div class="io-label"><span>SW · READ ONLY</span><small>Move the physical DE10-Lite switches · SW9 is ordinary application input</small></div>
                   <div id="switchRow" class="switch-row"></div>
                 </div>
                 <div class="io-section key-section">
@@ -179,8 +179,8 @@
             </article>
             <article class="card game-controller-card">
               <div class="card-heading"><div><span class="card-kicker">NORMAL APPLICATION INPUT</span><h3>Play Controls</h3></div><span id="gameTerminalBadge" class="badge badge-neutral"><i></i> Choose a game</span></div>
-              <p>A laptop key does nothing unless focus is in the Terminal input box. For laptop controls: finish Play with SW9=0, set SW9=1 while idle, open Terminal below, type into “Send to application,” and press Send. A connected PS/2 keyboard works directly.</p>
-              <button id="gameOpenTerminal" class="button button-secondary button-wide">Open Terminal Controls</button>
+              <p>A laptop key does nothing unless it is submitted through Keyboard Input below. The GUI maps text to acknowledged Set-2 events on the connected packet UART; a physical PS/2 keyboard works through the same game input API.</p>
+              <button id="gameOpenTerminal" class="button button-secondary button-wide">Open Keyboard Controls</button>
               <div class="notice warning"><strong>No UART workaround</strong><span>Play uses JTAG MIF Reload while #164 is open. It does not retry, pace, flush, or disguise UART load failures.</span></div>
               <p id="gameControlHint" class="hint">Choose a game to see its controls.</p>
             </article>
@@ -284,22 +284,21 @@
 
         <section class="tab-panel" data-panel="terminal">
           <div class="page-heading">
-            <div><p class="eyebrow">REAL CPU APPLICATION UART</p><h2>Terminal</h2><p>Raw byte terminal backed by merged Issue #184. It never translates text into debug memory writes.</p></div>
-            <span id="terminalModeBadge" class="badge badge-neutral"><i></i> Debug mode</span>
+            <div><p class="eyebrow">ACKNOWLEDGED CPU APPLICATION INPUT</p><h2>Keyboard Input</h2><p>Text is mapped to PS/2 Set-2 events and sent through the existing packet UART without halting the CPU.</p></div>
+            <span id="terminalModeBadge" class="badge badge-neutral"><i></i> Connect first</span>
           </div>
           <div class="terminal-layout">
             <article class="card terminal-instructions">
-              <span class="card-kicker">SAFE MODE SWITCH</span><h3>Before entering terminal mode</h3>
-              <ol><li>Finish any active operation.</li><li>While the serial line is idle, set DE10-Lite <strong>SW9 = 1</strong>.</li><li>Click Enter Terminal. Packet-debug controls will be disabled.</li></ol>
-              <div class="notice warning"><strong>To return to Debug</strong><span>Exit Terminal, set SW9 = 0 while idle, then Connect &amp; Ping again.</span></div>
-              <button id="terminalToggle" class="button button-accent button-wide">Enter Application Terminal</button>
-              <button id="clearTerminal" class="button button-ghost button-wide">Clear Terminal View</button>
+              <span class="card-kicker">ONE SHARED UART</span><h3>How input works</h3>
+              <ol><li>Connect and Ping the board.</li><li>Keep the CPU running.</li><li>Type into “Send to application” and press Send.</li></ol>
+              <div class="notice warning"><strong>No hidden retry</strong><span>Each complete Set-2 event is acknowledged once. The first protocol failure stops the send and remains visible.</span></div>
+              <button id="clearTerminal" class="button button-ghost button-wide">Clear Input History</button>
             </article>
             <article class="card terminal-card">
-              <div class="terminal-title"><span><i></i> FROG UART</span><small id="terminalCounters">0 B received · 0 B sent</small></div>
-              <pre id="terminalOutput" aria-live="polite">Application terminal is not active.</pre>
+              <div class="terminal-title"><span><i></i> FROG PACKET KEYBOARD</span><small id="terminalCounters">0 characters sent · CPU output is VGA-backed</small></div>
+              <pre id="terminalOutput" aria-live="polite">Connect and ping before sending keyboard input.</pre>
               <form id="terminalForm"><label for="terminalInput">Send to application</label><div class="inline-control"><input id="terminalInput" autocomplete="off" placeholder="Type a line and press Enter"><button class="button button-primary" type="submit">Send</button></div></form>
-              <p class="hint">Only text entered in this box is sent to the game. Ordinary laptop keystrokes elsewhere in the GUI are not game controls.</p>
+              <p class="hint">Only submitted text is sent. It is converted to the same Set-2 key events consumed from the physical PS/2 keyboard; CPU output remains visible on VGA.</p>
             </article>
           </div>
         </section>

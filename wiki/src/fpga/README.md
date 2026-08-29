@@ -20,12 +20,12 @@ connected USB-UART on `COM5`.
 ### One-time preparation
 
 ```powershell
-cd C:\git_proj\frog-bui\worktrees\issue-184-cpu-uart-terminal
+cd C:\git_proj\frog-bui
 python -m pip install -r tools\uart_ctrl\requirements.txt
 $env:PATH = "C:\altera_lite\25.1std\quartus\bin64;$env:PATH"
 ```
 
-- `cd` selects the Issue #184 checkout containing the game.
+- `cd` selects the repository checkout containing the game.
 - `pip install` installs the serial-port library used by the UART tool.
 - the `PATH` line lets the builder find Quartus in this PowerShell window.
 
@@ -56,32 +56,34 @@ new SOF on the board.
 
 ### Play the game
 
-1. Put `SW9` in position `0` before opening the serial port.
-2. Run:
+1. Start the packetized interactive-input frontend:
 
    ```powershell
-   python tools\uart_ctrl\uart_ctrl.py --port COM5 terminal
+   python tools\uart_ctrl\uart_ctrl.py --port COM5 interactive-input
    ```
 
-3. Move `SW9` to `1`. The VGA mode line must change to
-   `SW9=1: UART TERMINAL`, and the terminal prints the welcome/start prompt.
-4. Type `yes` and press Enter.
-5. Type an answer and press Enter. For the first question, `5` produces
-   `Wrong, try again.` and `4` produces `Correct! LED party!`.
-6. Watch LEDR0 through LEDR9 chase after a correct answer. The next question
+2. Type `yes` and press Enter normally. Each character is one acknowledged
+   `APPLICATION_INPUT` packet; Enter sends `0x0d` and Backspace sends `0x08`.
+3. The VGA status line remains `PACKET UART READY` with any SW9 value. The
+   current line remains visible while the CPU waits for Enter.
+4. For the first question, type `5` and press Enter to produce
+   `WRONG, TRY AGAIN.` and `4` produces `CORRECT! LED PARTY!`.
+5. Watch LEDR0 through LEDR9 chase after a correct answer. The next question
    accepts a whole line, so `56` is one answer rather than two answers.
-7. Type `q` at an answer prompt to return to the start menu. Type `no` at the
-   start menu to stay out of the game, or type `yes` to play again.
-8. Press `Ctrl+C` on the laptop to close the terminal command.
+6. Type `q` at an answer prompt to return to the start menu. Type `no` at the
+   start menu to stay out of the game, or send `yes` to play again.
+7. Press Ctrl+C to close the host frontend. Ctrl+C is not sent to the CPU.
 
-The terminal command transfers raw characters only. The running FROG CPU reads
-them from application UART MMIO and sends its own reply; the host does not halt
-the CPU or write an answer flag.
+The running FROG CPU reads the bytes from application-input MMIO; the host does
+not halt the CPU or write an answer flag. The finite `application-input` command
+remains available for scripts. If it batches a complete line and carriage
+return into one packet, intermediate VGA input text may be rendered and cleared
+between display scans; that is expected rather than a missing FIFO/VGA write.
 
 ### Return to debug commands
 
-Close the terminal with `Ctrl+C`, move `SW9` back to `0`, and then run packet
-debug commands such as:
+After ending `interactive-input` with Ctrl+C, run packet debug commands on the
+same port; no UART mode switch is required:
 
 ```powershell
 python tools\uart_ctrl\uart_ctrl.py --port COM5 ping
@@ -90,9 +92,7 @@ python tools\uart_ctrl\uart_ctrl.py --port COM5 read 0x20000018
 python tools\uart_ctrl\uart_ctrl.py --port COM5 resume
 ```
 
-Do not run a debug command with `SW9=1`: in that position its packet bytes
-belong to the running application instead. Do not type game characters with
-`SW9=0`: in that position the UART expects complete debug packets.
+SW9 is an ordinary CPU-visible input and does not select UART behavior.
 
 ## Which Command Do I Run?
 

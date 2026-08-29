@@ -45,6 +45,7 @@ static guarded_display_memory_t font_memory;
 #include "../../src/sw/runtime/keyboard.c"
 #include "../../src/sw/runtime/console_input.c"
 #include "../../src/sw/runtime/uart.c"
+#include "../../src/sw/runtime/keyboard_input.c"
 
 #define frog_demo_signature frog_mmio_basic_signature
 #define main frog_mmio_basic_main
@@ -207,7 +208,7 @@ static bool test_console_demo(void)
     return true;
 }
 
-static bool test_fpga_demo_terminal_logic(void)
+static bool test_fpga_demo_application_input_logic(void)
 {
     uint8_t expected_text[FROG_VGA_TEXT_VISIBLE_BYTES];
     uint32_t run_counter_before_party;
@@ -254,37 +255,10 @@ static bool test_fpga_demo_terminal_logic(void)
     memcpy(
         &expected_text[FROG_FPGA_DEMO_MODE_ROW * FROG_VGA_TEXT_COLS +
                        FROG_FPGA_DEMO_MODE_COLUMN],
-        FROG_FPGA_DEMO_MODE_DEBUG,
-        sizeof(FROG_FPGA_DEMO_MODE_DEBUG) - 1u
+        FROG_FPGA_DEMO_UART_READY,
+        sizeof(FROG_FPGA_DEMO_UART_READY) - 1u
     );
     CHECK(memcmp(text_bytes, expected_text, sizeof(expected_text)) == 0);
-
-    {
-        bool terminal_active = false;
-
-        MMIO_WORD(FROG_MMIO_STATUS_OFFSET) =
-            FROG_MMIO_UART_STATUS_ACTIVE_MASK;
-        frog_fpga_demo_refresh_uart_mode(&terminal_active);
-        memcpy(
-            &expected_text[FROG_FPGA_DEMO_MODE_ROW * FROG_VGA_TEXT_COLS +
-                           FROG_FPGA_DEMO_MODE_COLUMN],
-            FROG_FPGA_DEMO_MODE_TERMINAL,
-            sizeof(FROG_FPGA_DEMO_MODE_TERMINAL) - 1u
-        );
-        CHECK(terminal_active);
-        CHECK(memcmp(text_bytes, expected_text, sizeof(expected_text)) == 0);
-
-        MMIO_WORD(FROG_MMIO_STATUS_OFFSET) = 0u;
-        frog_fpga_demo_refresh_uart_mode(&terminal_active);
-        memcpy(
-            &expected_text[FROG_FPGA_DEMO_MODE_ROW * FROG_VGA_TEXT_COLS +
-                           FROG_FPGA_DEMO_MODE_COLUMN],
-            FROG_FPGA_DEMO_MODE_DEBUG,
-            sizeof(FROG_FPGA_DEMO_MODE_DEBUG) - 1u
-        );
-        CHECK(!terminal_active);
-        CHECK(memcmp(text_bytes, expected_text, sizeof(expected_text)) == 0);
-    }
 
     frog_fpga_demo_show_question(frog_fpga_demo_questions[0].prompt);
     memset(
@@ -486,7 +460,7 @@ int main(void)
     if (!test_mmio_basic() ||
         !test_vga_pixel_smoke() ||
         !test_console_demo() ||
-        !test_fpga_demo_terminal_logic() ||
+        !test_fpga_demo_application_input_logic() ||
         !test_frog_welcome_board_demo()) {
         return 1;
     }

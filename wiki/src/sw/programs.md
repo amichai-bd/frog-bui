@@ -11,11 +11,11 @@ all four CPU/display memory images from one manifest for each image selector.
 | `c-smoke` | Simulation-first platform self-check | Exercises reusable MMIO, UART, VGA, keyboard, callback-input, caller-owned cursor, formatting, parsing, bounded-line, and scan APIs. `frog_smoke_signature` is `0x46524f47` on zero errors or `0xbad00000 | error_count`. |
 | `mmio-basic` | Simulation-first demo | Writes LEDR `0x155`, HEX0-HEX5 patterns for digits 0-5, and VGA color `0xf4`, then checks the writable mirrors. `frog_demo_signature` is `0x4d4d494f` (`MMIO`) on success. |
 | `vga-pixel-smoke` | Simulation-first demo | Clears the 80x30 text grid, writes `FROG VGA PIXEL SMOKE`, installs a 16-row custom glyph at codepoint `0x01`, places it on row 2, and selects color `0xf1`. `frog_demo_signature` is `0x56474150` (`VGAP`) on success. |
-| `console-demo` | Simulation-first demo | Host validation feeds deterministic Set-2 bytes through the callback API. The RISC-V build enables and polls PS2 MMIO through the same state-aware console translator, rejects a malformed entry, renders `FROG CONSOLE` with color `0xe0`, clears errors, and disables receive. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
-| `fpga-demo` | Board-visible UART/VGA demo image | Shows a FROG Math Game welcome screen plus `SW9=0: UART DEBUG` or `SW9=1: UART TERMINAL` from the synchronized CPU-visible mode. Terminal mode offers a yes/no start menu, reads complete multi-digit answer lines, accepts `q` to return to the menu, and cycles through six fixed questions of increasing difficulty. Wrong answers retry the same question; correct answers advance and run an LEDR0-to-LEDR9 chase. It writes `0x46504741` (`FPGA`) to `frog_demo_signature`, records RX count/last byte, mirrors input/results on VGA, and maintains the waiting heartbeat. |
-| `snake-game` | Board-visible VGA game | Runs a 44x21 bounded Snake arena with deterministic apples, LED score, pause/restart/quit, and collision/game-over state. WASD/P/R/Q arrives through either PS/2 console input or SW9-selected raw application UART. `frog_demo_signature` is `0x534e414b` (`SNAK`) after initialization. |
-| `dino-game` | Board-visible VGA game | Runs a dinosaur-style endless FROG Runner with a jump arc, deterministic obstacle spacing, score/LED progress, pause/restart/quit, and persistent crash state. Space or W plus P/R/Q arrives through either PS/2 console input or SW9-selected raw application UART. `frog_demo_signature` is `0x44494e4f` (`DINO`) after initialization. |
-| `tic-tac-toe` | Board-visible VGA game | Runs a single-player X-versus-CPU board with numbered cells, persistent win/draw state, restart/quit, and result LEDs. Keys 1-9/R/Q arrive through either PS/2 console input or SW9-selected raw application UART. `frog_demo_signature` is `0x54494354` (`TICT`) after initialization. |
+| `console-demo` | Simulation-first demo | Host validation feeds deterministic Set-2 bytes through source callbacks. The RISC-V build arbitrates PS2 and packet-UART Set-2 input into source-free events, recovers malformed input, renders `FROG CONSOLE` with color `0xe0`, clears errors, and disables PS2 receive. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
+| `fpga-demo` | Board-visible UART/VGA demo image | Shows a FROG Math Game welcome screen and `PACKET UART READY`. Packetized application input offers a yes/no start menu, reads complete multi-digit answer lines, accepts `q` to return to the menu, and cycles through six fixed questions of increasing difficulty. Wrong answers retry the same question; correct answers advance and run an LEDR0-to-LEDR9 chase. It writes `0x46504741` (`FPGA`) to `frog_demo_signature`, records input count/last byte, mirrors input/results on VGA, and maintains the waiting heartbeat. |
+| `snake-game` | Board-visible VGA game | Runs a 44x21 bounded Snake arena with deterministic apples, LED score, pause/restart/quit, and collision/game-over state. WASD/P/R/Q arrives as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x534e414b` (`SNAK`) after initialization. |
+| `dino-game` | Board-visible VGA game | Runs a dinosaur-style endless FROG Runner with a jump arc, deterministic obstacle spacing, score/LED progress, pause/restart/quit, and persistent crash state. Space or W plus P/R/Q arrives as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x44494e4f` (`DINO`) after initialization. |
+| `tic-tac-toe` | Board-visible VGA game | Runs a single-player X-versus-CPU board with numbered cells, persistent win/draw state, restart/quit, and result LEDs. Keys 1-9/R/Q arrive as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x54494354` (`TICT`) after initialization. |
 | `frog-welcome` | Default standalone board demo image | Boots directly into the FROG-branded VGA status screen, uses `SW[2:0]` for eight display modes, advances a six-entry word table once per `KEY1` press, and updates VGA, LEDR, and all six active-low HEX/decimal-point outputs from one state snapshot. `frog_demo_signature` is `0x57454c43` (`WELC`) after initialization. |
 | `rv32i-smoke` | Directed assembly smoke | Covers arithmetic, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
 | `rv32i-conformance-*` | Focused DV assembly programs | Eleven descriptor-owned programs cover the claimed base integer instruction matrix, hazards, wrong-path suppression, reserved encodings, FENCE/FENCE.I policy, and precise alignment traps. Run them through `-rv32i_conformance -level level0|level1|level2|all`; generated selector manifests stay below ignored `workdir/build/rv32i_conformance/`. |
@@ -24,13 +24,8 @@ all four CPU/display memory images from one manifest for each image selector.
 The three deterministic demos write `0xbad00000 | error_count` when a local
 readback check fails. `fpga-demo` is intentionally non-returning; its signature
 means the question/wait state initialized, not that an answer arrived or that
-physical hardware was validated. Its application interaction is raw CPU MMIO
-UART and never uses a debug memory write or answer-ready flag.
-
-Snake, Runner, and Tic-Tac-Toe treat application UART output as optional. With
-SW9=0 they render and accept PS/2 input without waiting for the inactive UART
-transmitter. With SW9=1 they accept raw terminal input and emit messages only
-while that terminal endpoint is active.
+physical hardware was validated. Its application interaction consumes the CPU
+MMIO input FIFO and never uses a debug memory write or answer-ready flag.
 
 `frog-welcome` is also intentionally non-returning and needs no host action.
 Its VGA screen uses white text on a black background. Its modes are word label,
@@ -45,23 +40,26 @@ advance.
 
 ### UART Answer Workflow
 
-Load and resume `fpga-demo` with SW9=0 so packet debug remains selected. With
-the serial line idle, set SW9=1 and open the raw terminal:
+Load and resume `fpga-demo`, then start the interactive packet frontend:
 
 ```text
-python tools/uart_ctrl/uart_ctrl.py --port <port> terminal
+python tools/uart_ctrl/uart_ctrl.py --port <port> interactive-input
 ```
 
-Type `yes` to start. On the first question send `5` and observe
-`Wrong, try again.`, then send `4` and observe `Correct! LED party!` plus the
+Type `yes` and press Enter to start. On the first question type `5` and observe
+`WRONG, TRY AGAIN.`, then send `4` and observe `CORRECT! LED PARTY!` plus the
 LEDR0-to-LEDR9 chase. The next question accepts the multi-digit answer `56` as
 one line. Type `q` at any answer prompt to return to the start menu; `no` keeps
-the game exited until `yes`, while `Ctrl+C` closes the host terminal command.
-The VGA mode line follows the synchronized UART selection. While waiting,
+the game exited until `yes`. While waiting,
 LEDR0 stays on and LEDR8 toggles as the CPU-running heartbeat. The done value
 is replaced by the correct-answer LED chase before the waiting heartbeat
-resumes. The terminal command creates no debug packet. Return SW9
-to zero while idle before using `ping`, `load-image`, or another debug command.
+resumes. Application-input is a normal packet command and does not halt the CPU.
+Each key is sent as one acknowledged packet; Enter maps to `0x0d`, Backspace
+maps to `0x08`, and Ctrl+C exits the host frontend. The finite
+`application-input 0x79 0x65 0x73 0x0d` form remains available for scripts,
+but a batched line plus carriage return can be rendered and cleared between VGA
+scans. Per-key interactive input leaves the typed text visible while software
+waits for Enter.
 
 ## Build And Artifact Contract
 
@@ -76,29 +74,27 @@ BIN/HEX, IMEM/DMEM MIFs, VGA text/font MIFs, and one generated image manifest
 below `workdir/build/software_images/<selector>/`. Consumers must load IMEM,
 DMEM, VGA text, and VGA font from that same generated manifest.
 
-The FPGA reload consumer uses the target selector's generated manifest. A real
-`-mif_reload -selector <target> -base_selector <base>` accepts only the explicit
-compatible successful current fitted base, verifies both base and target
-provenance, replaces IMEM, DMEM, VGA text, and VGA font together, and assembles
-a fresh target-owned SOF. Omitting the base selector retains the original
-same-selector behavior. It does not claim physical-board execution.
+The FPGA reload consumer uses the same selector and generated manifest. A real
+`-mif_reload -selector <selector>` accepts only the matching successful current
+full compile, verifies the manifest/map/artifact hashes, replaces IMEM, DMEM,
+VGA text, and VGA font together, and assembles a fresh SOF. It does not alter a
+program's behavior or claim physical-board execution.
 
-UART packet debug/load remains available in SW9=0; the four games use the separate
-SW9=1 CPU application terminal and the public `frog/uart.h` API, while Snake,
-Runner, and Tic-Tac-Toe also poll the public PS/2 console adapter. `console-demo` keeps its
-callback source for host unit coverage and selects the nonblocking PS2 adapter
-for the target build. The executable SoC harness now covers `mmio-basic`,
+UART packet debug/load and live input remain available through the same endpoint;
+`fpga-demo` keeps the raw-byte `frog/uart.h` API. `console-demo` uses
+`frog/keyboard_input.h` so its application loop consumes identical
+`frog_keyboard_event_t` values from physical PS/2 or Set-2 packets. The three
+additional games use the same source-aware keyboard API. The executable SoC
+harness now covers `mmio-basic`,
 `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo`. `fpga-demo`
-and the three additional interactive games retain independent board-facing behavior, while `frog-welcome` is the
+retains its independent question/answer behavior, while `frog-welcome` is the
 default base-SOF selector and runs locally after reset.
 
 ## Validation Boundary
 
 Hosted tests compile and execute `mmio-basic`, `vga-pixel-smoke`, and
 `console-demo` against guarded host memory, and hosted CI really cross-compiles
-all registered C selectors, including every board-facing game, with the
-bare-metal RISC-V toolchain. A game build is artifact evidence rather than proof of interactive
-CPU/FPGA execution. The
+the five executable SoC selectors with the bare-metal RISC-V toolchain. The
 `illegal-trap-runtime` manifest uses `rv32i_zicsr`/`ilp32` and links the
 public trap entry/runtime. Its level1 SoC simulation loads every declared
 region, compares all commits with the independent model, requires exactly
@@ -115,10 +111,15 @@ Windows simulation uses `-software_toolchain wsl` to cross-compile, then runs
 ModelSim/Questa natively; only that real run is execution evidence.
 
 `-software_image_sim` builds and executes `c-smoke`, `mmio-basic`,
-`illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` through
-CPU/memory/MMIO RTL. The `c-smoke` test checks the committed stream and final
+`illegal-trap-runtime`, `vga-pixel-smoke`, `console-demo`, and
+`uart-application-input` through
+CPU/memory/MMIO RTL. The `uart-application-input` selector additionally sends a
+serialized packet through the real dispatcher/FIFO, observes the CPU's retired
+UART MMIO read, proves retirement before/during/after input, and excludes
+debug-memory, halt, and reset-PC requests. The `c-smoke` test checks the committed stream and final
 public VGA state after its target-side console-I/O self-check. The VGA test
-adds timed digital scanout oracles; the console test injects serialized PS2
-frames and checks translation/recovery and rendered state. `-dry_run` validates
+adds timed digital scanout oracles; the console test combines serialized PS2
+frames and packet-UART Set-2 bytes, checks source retention across `E0`, and
+checks translation/recovery and rendered state. `-dry_run` validates
 only the plan. None of these simulator results is physical display, keyboard,
 FPGA, or board evidence.

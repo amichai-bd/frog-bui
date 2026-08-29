@@ -7,7 +7,6 @@ import json
 import math
 import re
 import sys
-import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -46,6 +45,60 @@ DEFAULT_BAUD = 115200
 DEFAULT_TIMEOUT_SECONDS = 1.0
 DEFAULT_MEMORY_MAP = REPO_ROOT / "cfg" / "memory_map.yaml"
 
+SET2_KEY_MAKE: dict[str, tuple[int, ...]] = {
+    "a": (0x1C,), "b": (0x32,), "c": (0x21,), "d": (0x23,),
+    "e": (0x24,), "f": (0x2B,), "g": (0x34,), "h": (0x33,),
+    "i": (0x43,), "j": (0x3B,), "k": (0x42,), "l": (0x4B,),
+    "m": (0x3A,), "n": (0x31,), "o": (0x44,), "p": (0x4D,),
+    "q": (0x15,), "r": (0x2D,), "s": (0x1B,), "t": (0x2C,),
+    "u": (0x3C,), "v": (0x2A,), "w": (0x1D,), "x": (0x22,),
+    "y": (0x35,), "z": (0x1A,),
+    "1": (0x16,), "2": (0x1E,), "3": (0x26,), "4": (0x25,),
+    "5": (0x2E,), "6": (0x36,), "7": (0x3D,), "8": (0x3E,),
+    "9": (0x46,), "0": (0x45,),
+    "grave": (0x0E,), "minus": (0x4E,), "equals": (0x55,),
+    "left-bracket": (0x54,), "right-bracket": (0x5B,),
+    "backslash": (0x5D,), "semicolon": (0x4C,),
+    "apostrophe": (0x52,), "comma": (0x41,), "period": (0x49,),
+    "slash": (0x4A,), "space": (0x29,), "enter": (0x5A,),
+    "backspace": (0x66,), "tab": (0x0D,), "escape": (0x76,),
+    "left-shift": (0x12,), "right-shift": (0x59,),
+    "caps-lock": (0x58,), "left-control": (0x14,),
+    "left-alt": (0x11,), "right-control": (0xE0, 0x14),
+    "right-alt": (0xE0, 0x11), "up": (0xE0, 0x75),
+    "down": (0xE0, 0x72), "left": (0xE0, 0x6B),
+    "right": (0xE0, 0x74), "home": (0xE0, 0x6C),
+    "end": (0xE0, 0x69), "insert": (0xE0, 0x70),
+    "delete": (0xE0, 0x71), "page-up": (0xE0, 0x7D),
+    "page-down": (0xE0, 0x7A),
+}
+
+UNSHIFTED_CHARACTER_KEYS = {
+    **{letter: letter for letter in "abcdefghijklmnopqrstuvwxyz"},
+    **{digit: digit for digit in "1234567890"},
+    chr(0x60): "grave", "-": "minus", "=": "equals",
+    "[": "left-bracket", "]": "right-bracket", "\\": "backslash",
+    ";": "semicolon", "'": "apostrophe", ",": "comma",
+    ".": "period", "/": "slash", " ": "space", "\r": "enter",
+    "\n": "enter", "\b": "backspace", "\x7f": "backspace",
+    "\t": "tab", "\x1b": "escape",
+}
+
+SHIFTED_CHARACTER_KEYS = {
+    **{letter.upper(): letter for letter in "abcdefghijklmnopqrstuvwxyz"},
+    "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6",
+    "&": "7", "*": "8", "(": "9", ")": "0", "~": "grave",
+    "_": "minus", "+": "equals", "{": "left-bracket",
+    "}": "right-bracket", "|": "backslash", ":": "semicolon",
+    '"': "apostrophe", "<": "comma", ">": "period", "?": "slash",
+}
+
+WINDOWS_EXTENDED_KEYS = {
+    "H": "up", "P": "down", "K": "left", "M": "right",
+    "G": "home", "O": "end", "R": "insert", "S": "delete",
+    "I": "page-up", "Q": "page-down",
+}
+
 
 class UARTCLIError(Exception):
     kind = "operational-error"
@@ -68,6 +121,71 @@ class TransportError(UARTCLIError):
 class TransportTimeoutError(TransportError):
     kind = "timeout"
     remediation = "Check --timeout and the target baud/clock settings, then retry explicitly."
+
+
+class InteractiveInputError(UARTCLIError):
+    kind = "interactive-input-error"
+    remediation = (
+        "Run interactive-input from an interactive Windows PowerShell console "
+        "and type characters representable as one byte; press Ctrl+C to exit."
+    )
+
+
+class KeyboardInputError(UARTCLIError):
+    kind = "keyboard-input-error"
+    remediation = (
+        "Correct the key/action or UART failure, then retry explicitly. "
+        "A failed release is not retried or synthesized automatically."
+    )
+
+
+class InteractiveKeyboardError(KeyboardInputError):
+    remediation = (
+        "Run interactive-keyboard from an interactive Windows PowerShell "
+        "console; unsupported keys are rejected and Ctrl+C exits."
+    )
+
+
+def set2_event_bytes(key_name: str, pressed: bool) -> tuple[int, ...]:
+    make = SET2_KEY_MAKE.get(key_name)
+    if make is None:
+        raise ValueError(
+            f"unsupported key {key_name!r}; use a lowercase name listed by input-key --help"
+        )
+    if pressed:
+        return make
+    if make[0] == 0xE0:
+        return (0xE0, 0xF0, make[1])
+    return (0xF0, make[0])
+
+
+def set2_key_action(key_name: str, action: str) -> list[tuple[int, ...]]:
+    make = set2_event_bytes(key_name, True)
+    release = set2_event_bytes(key_name, False)
+    if action == "press":
+        return [make]
+    if action == "release":
+        return [release]
+    if action == "tap":
+        return [make, release]
+    raise ValueError(f"unsupported key action {action!r}")
+
+
+def set2_character_events(character: str) -> list[tuple[int, ...]]:
+    if character in UNSHIFTED_CHARACTER_KEYS:
+        return set2_key_action(UNSHIFTED_CHARACTER_KEYS[character], "tap")
+    if character in SHIFTED_CHARACTER_KEYS:
+        key_name = SHIFTED_CHARACTER_KEYS[character]
+        return [
+            set2_event_bytes("left-shift", True),
+            set2_event_bytes(key_name, True),
+            set2_event_bytes(key_name, False),
+            set2_event_bytes("left-shift", False),
+        ]
+    value = ord(character) if len(character) == 1 else -1
+    raise InteractiveKeyboardError(
+        f"character U+{value:04X} has no supported PS/2 Set-2 mapping"
+    )
 
 
 class FrogArgumentParser(argparse.ArgumentParser):
@@ -135,6 +253,13 @@ def positive_float(text: str) -> float:
     return value
 
 
+def parse_input_byte(text: str) -> int:
+    value = parse_integer(text)
+    if value > 0xFF:
+        raise argparse.ArgumentTypeError("application input byte must be in the range 0..0xff")
+    return value
+
+
 def build_parser(json_errors: bool = False) -> FrogArgumentParser:
     FrogArgumentParser.json_errors = json_errors
     parser = FrogArgumentParser(
@@ -197,13 +322,49 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
     subparsers.add_parser("halt", help="halt the CPU and wait for acknowledgement")
     subparsers.add_parser("reset-pc", help="reset the halted CPU PC to its fixed reset vector")
     subparsers.add_parser("resume", help="remove the CPU halt request")
-    subparsers.add_parser(
-        "terminal",
-        help="bridge stdin/stdout to raw application UART bytes (set DE10-Lite SW9=1)",
+    input_parser = subparsers.add_parser(
+        "application-input",
+        help="enqueue one to four bytes for running CPU software",
         description=(
-            "Bridge stdin and stdout to the CPU-visible raw UART terminal. "
-            "Set DE10-Lite SW9=1 while the serial line is idle. This command "
-            "does not packetize bytes, halt the CPU, or access target memory."
+            "Send one packetized application-input command. The bytes are "
+            "enqueued atomically for CPU software without halting the CPU."
+        ),
+    )
+    input_parser.add_argument("bytes", nargs="+", type=parse_input_byte)
+    key_parser = subparsers.add_parser(
+        "input-key",
+        help="send one PS/2 Set-2 key press, release, or tap",
+        description=(
+            "Translate one supported key into PS/2 Set-2. Each complete make "
+            "or break event is one atomically queued application-input packet."
+        ),
+    )
+    key_parser.add_argument(
+        "key",
+        help="supported key name: " + ", ".join(SET2_KEY_MAKE),
+    )
+    key_parser.add_argument(
+        "--action",
+        choices=("press", "release", "tap"),
+        required=True,
+        help="press sends make, release sends break, tap sends make then break",
+    )
+    subparsers.add_parser(
+        "interactive-input",
+        help="send acknowledged application-input bytes from the Windows console",
+        description=(
+            "Read PowerShell keys and send one existing packetized "
+            "application-input command per byte. Enter sends 0x0d, Backspace "
+            "sends 0x08, and Ctrl+C exits. The CPU is not halted."
+        ),
+    )
+    subparsers.add_parser(
+        "interactive-keyboard",
+        help="send acknowledged PS/2 Set-2 taps from the Windows console",
+        description=(
+            "Translate PowerShell keys to complete PS/2 Set-2 make/break "
+            "events. Uppercase and shifted punctuation use ordered left-Shift "
+            "events. Ctrl+C exits; the CPU is not halted."
         ),
     )
 
@@ -529,6 +690,21 @@ def _add_packet_sequence(
         )
 
 
+def _add_application_input_events(
+    planner: Planner,
+    events: Iterable[tuple[int, ...]],
+) -> None:
+    for event in events:
+        if not 1 <= len(event) <= 4:
+            raise ValueError("application-input events must contain one to four bytes")
+        data = sum(value << (index * 8) for index, value in enumerate(event))
+        planner.add(
+            Opcode.APPLICATION_INPUT,
+            data=data,
+            byte_enable=(1 << len(event)) - 1,
+        )
+
+
 def build_plan(args: argparse.Namespace) -> tuple[list[PlannedExchange], list[str]]:
     planner = Planner()
     diagnostics: list[str] = []
@@ -573,6 +749,24 @@ def build_plan(args: argparse.Namespace) -> tuple[list[PlannedExchange], list[st
         planner.add(Opcode.RESET_PC)
     elif command == "resume":
         planner.add(Opcode.RESUME)
+    elif command == "application-input":
+        if len(args.bytes) > 4:
+            raise ValueError("application-input accepts one to four bytes")
+        _add_application_input_events(planner, [tuple(args.bytes)])
+    elif command == "input-key":
+        events = set2_key_action(args.key, args.action)
+        _add_application_input_events(planner, events)
+        diagnostics.append(
+            f"input-key {args.key} {args.action} planned {len(events)} complete Set-2 event(s)"
+        )
+    elif command == "interactive-input":
+        diagnostics.append(
+            "interactive input sends one acknowledged application-input packet per key"
+        )
+    elif command == "interactive-keyboard":
+        diagnostics.append(
+            "interactive keyboard sends one acknowledged packet per complete Set-2 event"
+        )
     elif command == "load-image":
         words, sources = load_image_words(args)
         planner.add(Opcode.HALT)
@@ -592,11 +786,6 @@ def build_plan(args: argparse.Namespace) -> tuple[list[PlannedExchange], list[st
             f"load-image planned {len(words)} explicit words from {len(sources)} MIF file(s)"
         )
         diagnostics.extend(f"image source: {source}" for source in sources)
-    elif command == "terminal":
-        diagnostics.append(
-            "raw terminal mode selected: set DE10-Lite SW9=1; no debug packets, "
-            "CPU halt, or host memory writes are generated"
-        )
     else:  # Defensive: argparse requires a known subcommand.
         raise ValueError(f"unsupported command: {command}")
     return planner.exchanges, diagnostics
@@ -624,16 +813,6 @@ class SerialTransport:
         return self
 
     def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
-        self.close()
-
-    def close(self) -> None:
-        """Close the shared serial backend.
-
-        The explicit method lets interactive frontends retain one validated
-        connection across commands while preserving the CLI context-manager
-        behavior.
-        """
-
         self._serial.close()
 
     def _read_exact(self, size: int) -> bytes:
@@ -684,109 +863,6 @@ class SerialTransport:
 TransportFactory = Callable[[str, int, float], object]
 
 
-class SerialTerminal:
-    """Raw pyserial adapter used only by the application-terminal command."""
-
-    def __init__(self, port: str, baud: int, timeout: float) -> None:
-        try:
-            import serial  # type: ignore
-        except ImportError as exc:
-            raise TransportError(
-                "pyserial is not installed; run python -m pip install -r "
-                "tools/uart_ctrl/requirements.txt"
-            ) from exc
-        try:
-            self._serial = serial.Serial(
-                port=port,
-                baudrate=baud,
-                timeout=min(timeout, 0.1),
-                write_timeout=timeout,
-            )
-        except Exception as exc:
-            raise TransportError(f"cannot open serial port {port}: {exc}") from exc
-        self.port = port
-
-    def __enter__(self) -> "SerialTerminal":
-        return self
-
-    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
-        self.close()
-
-    def close(self) -> None:
-        """Close the raw application-terminal serial backend."""
-
-        self._serial.close()
-
-    def read(self, size: int) -> bytes:
-        try:
-            return bytes(self._serial.read(size))
-        except Exception as exc:
-            raise TransportError(f"terminal read failed on {self.port}: {exc}") from exc
-
-    def write(self, data: bytes) -> None:
-        try:
-            written = self._serial.write(data)
-            self._serial.flush()
-        except Exception as exc:
-            raise TransportError(f"terminal write failed on {self.port}: {exc}") from exc
-        if written != len(data):
-            raise TransportError(
-                f"terminal write on {self.port} accepted {written}/{len(data)} bytes"
-            )
-
-
-TerminalFactory = Callable[[str, int, float], object]
-
-
-def run_terminal_session(
-    args: argparse.Namespace,
-    terminal_factory: TerminalFactory,
-) -> tuple[int, int]:
-    """Copy raw bytes in both directions until stdin closes or Ctrl+C."""
-
-    stdin = getattr(sys.stdin, "buffer", sys.stdin)
-    stdout = getattr(sys.stdout, "buffer", sys.stdout)
-    stop = threading.Event()
-    read_errors: list[Exception] = []
-    received = 0
-    sent = 0
-
-    with terminal_factory(args.port, args.baud, args.timeout) as terminal:
-        def copy_target_to_host() -> None:
-            nonlocal received
-            try:
-                while not stop.is_set():
-                    chunk = terminal.read(256)
-                    if chunk:
-                        stdout.write(chunk)
-                        stdout.flush()
-                        received += len(chunk)
-            except Exception as exc:  # Forward worker failures in the caller.
-                read_errors.append(exc)
-                stop.set()
-
-        reader = threading.Thread(target=copy_target_to_host, daemon=True)
-        reader.start()
-        try:
-            while not stop.is_set():
-                chunk = stdin.read(1)
-                if not chunk:
-                    break
-                if isinstance(chunk, str):
-                    chunk = chunk.encode()
-                terminal.write(bytes(chunk))
-                sent += len(chunk)
-        except KeyboardInterrupt:
-            pass
-        finally:
-            time.sleep(min(args.timeout, 0.2))
-            stop.set()
-            reader.join(timeout=1.0)
-        if read_errors:
-            raise read_errors[0]
-    return sent, received
-
-
 def _validate_response_echo(
     exchange: PlannedExchange,
     response: Response,
@@ -812,6 +888,26 @@ def _validate_response_echo(
         raise ProtocolError("OK response echo mismatch: " + "; ".join(mismatches))
 
 
+def _execute_exchange(exchange: PlannedExchange, transport: object) -> list[dict]:
+    responses: list[dict] = []
+    packets = transport.exchange(exchange.request.encode(), exchange.response_count)
+    for response_index, packet in enumerate(packets):
+        response = Response.decode(packet, expected_sequence=exchange.request.sequence)
+        response.ensure_ok()
+        _validate_response_echo(exchange, response, response_index)
+        response_json = response.to_dict()
+        response_json["opcode"] = {
+            "name": OPCODE_NAMES[exchange.request.opcode],
+            "value": int(exchange.request.opcode),
+        }
+        responses.append(response_json)
+    if len(packets) != exchange.response_count:
+        raise TransportError(
+            f"transport returned {len(packets)}/{exchange.response_count} response packets"
+        )
+    return responses
+
+
 def execute_plan(
     exchanges: list[PlannedExchange],
     args: argparse.Namespace,
@@ -828,14 +924,7 @@ def execute_plan_on_transport(
     transport: object,
     progress: Optional[Callable[[dict], None]] = None,
 ) -> list[dict]:
-    """Execute a validated plan on an already-open transport.
-
-    The CLI continues to use :func:`execute_plan`. Interactive frontends use
-    this function to retain one serial connection without copying packet,
-    response, CRC, sequence, or target-status logic. ``progress`` is
-    observational only: it is called before and after each exchange and never
-    changes retry behavior. Exceptions stop the plan immediately.
-    """
+    """Execute a validated plan on an already-open packet transport."""
 
     responses: list[dict] = []
     total = len(exchanges)
@@ -850,31 +939,216 @@ def execute_plan_on_transport(
         }
         if progress is not None:
             progress(dict(event))
-        packets = transport.exchange(exchange.request.encode(), exchange.response_count)
-        for response_index, packet in enumerate(packets, start=1):
-            response = Response.decode(packet, expected_sequence=exchange.request.sequence)
-            response.ensure_ok()
-            _validate_response_echo(exchange, response, response_index - 1)
-            response_json = response.to_dict()
-            response_json["opcode"] = {
-                "name": OPCODE_NAMES[exchange.request.opcode],
-                "value": int(exchange.request.opcode),
-            }
-            responses.append(response_json)
-            if progress is not None:
+        exchange_responses = _execute_exchange(exchange, transport)
+        responses.extend(exchange_responses)
+        if progress is not None:
+            for response_index, response in enumerate(exchange_responses, start=1):
                 progress({
                     **event,
                     "state": "response",
                     "response_index": response_index,
-                    "response": response_json,
+                    "response": response,
                 })
-        if len(packets) != exchange.response_count:
-            raise TransportError(
-                f"transport returned {len(packets)}/{exchange.response_count} response packets"
-            )
-        if progress is not None:
-            progress({**event, "state": "completed", "response_index": len(packets)})
+            progress({
+                **event,
+                "state": "completed",
+                "response_index": len(exchange_responses),
+            })
     return responses
+
+
+def execute_input_key_plan(
+    exchanges: list[PlannedExchange],
+    args: argparse.Namespace,
+    transport_factory: TransportFactory,
+) -> list[dict]:
+    responses: list[dict] = []
+    acknowledged = 0
+    transport_context = transport_factory(args.port, args.baud, args.timeout)
+    with transport_context as transport:
+        for exchange in exchanges:
+            try:
+                responses.extend(_execute_exchange(exchange, transport))
+            except (UARTCLIError, ProtocolError) as exc:
+                raise KeyboardInputError(
+                    f"input-key stopped after {acknowledged} acknowledged "
+                    f"Set-2 event packet(s): {exc}. No retry or compensating "
+                    "release was attempted"
+                ) from exc
+            acknowledged += 1
+    return responses
+
+
+InteractiveKeyReader = Callable[[], str]
+
+
+def _windows_console_key_reader(
+    error_type: type[UARTCLIError] = InteractiveInputError,
+    command_name: str = "interactive-input",
+) -> InteractiveKeyReader:
+    if sys.platform != "win32" or not sys.stdin.isatty():
+        raise error_type(
+            f"{command_name} requires an interactive Windows PowerShell console"
+        )
+    try:
+        import msvcrt
+    except ImportError as exc:  # pragma: no cover - guarded by the platform check.
+        raise error_type("Windows console input support is unavailable") from exc
+    return msvcrt.getwch
+
+
+def _read_interactive_byte(key_reader: InteractiveKeyReader) -> int:
+    while True:
+        key = key_reader()
+        if key in ("\x00", "\xe0"):
+            key_reader()  # Consume the scan-code half of a Windows extended key.
+            continue
+        if key == "\x03":
+            raise KeyboardInterrupt
+        if len(key) != 1:
+            raise InteractiveInputError("console input did not return exactly one character")
+        if key in ("\r", "\n"):
+            return 0x0D
+        if key in ("\b", "\x7f"):
+            return 0x08
+        value = ord(key)
+        if value > 0xFF:
+            raise InteractiveInputError(
+                f"character U+{value:04X} cannot be represented as one application-input byte"
+            )
+        return value
+
+
+def _read_interactive_keyboard_events(
+    key_reader: InteractiveKeyReader,
+) -> tuple[str, list[tuple[int, ...]]]:
+    key = key_reader()
+    if key in ("\x00", "\xe0"):
+        scan_half = key_reader()
+        key_name = WINDOWS_EXTENDED_KEYS.get(scan_half)
+        if key_name is None:
+            raise InteractiveKeyboardError(
+                f"unsupported Windows extended key scan half {scan_half!r}"
+            )
+        return key_name, set2_key_action(key_name, "tap")
+    if key == "\x03":
+        raise KeyboardInterrupt
+    if len(key) != 1:
+        raise InteractiveKeyboardError(
+            "console input did not return exactly one character"
+        )
+    return key, set2_character_events(key)
+
+
+def _echo_interactive_byte(value: int, visible_columns: int) -> int:
+    if value == 0x0D:
+        print()
+        return 0
+    if value == 0x08:
+        if visible_columns != 0:
+            sys.stdout.write("\b \b")
+            sys.stdout.flush()  # Local console echo only; no UART operation.
+            return visible_columns - 1
+        return 0
+    if 0x20 <= value <= 0x7E:
+        sys.stdout.write(chr(value))
+        sys.stdout.flush()  # Local console echo only; no UART operation.
+        return visible_columns + 1
+    return visible_columns
+
+
+def execute_interactive_input(
+    args: argparse.Namespace,
+    transport_factory: TransportFactory,
+    key_reader: Optional[InteractiveKeyReader] = None,
+) -> int:
+    reader = _windows_console_key_reader() if key_reader is None else key_reader
+    sequence = 0
+    acknowledged_count = 0
+    visible_columns = 0
+    print("Interactive application input active; press Ctrl+C to exit.")
+    transport_context = transport_factory(args.port, args.baud, args.timeout)
+    with transport_context as transport:
+        while True:
+            try:
+                value = _read_interactive_byte(reader)
+            except KeyboardInterrupt:
+                print()
+                break
+            request = Request(
+                opcode=Opcode.APPLICATION_INPUT,
+                sequence=sequence,
+                data=value,
+                byte_enable=0x1,
+                burst_length=1,
+            )
+            exchange = PlannedExchange(request)
+            try:
+                _execute_exchange(exchange, transport)
+            except KeyboardInterrupt as exc:
+                raise InteractiveInputError(
+                    "Ctrl+C interrupted an in-flight application-input packet; "
+                    "target acceptance is unknown and no retry was attempted"
+                ) from exc
+            acknowledged_count += 1
+            sequence = (sequence + 1) & 0xFF
+            try:
+                visible_columns = _echo_interactive_byte(value, visible_columns)
+            except KeyboardInterrupt:
+                print()
+                break
+    return acknowledged_count
+
+
+def execute_interactive_keyboard(
+    args: argparse.Namespace,
+    transport_factory: TransportFactory,
+    key_reader: Optional[InteractiveKeyReader] = None,
+) -> tuple[int, int]:
+    reader = (
+        _windows_console_key_reader(
+            InteractiveKeyboardError, "interactive-keyboard"
+        )
+        if key_reader is None else key_reader
+    )
+    sequence = 0
+    acknowledged_keys = 0
+    acknowledged_events = 0
+    print("Interactive Set-2 keyboard active; press Ctrl+C to exit.")
+    transport_context = transport_factory(args.port, args.baud, args.timeout)
+    with transport_context as transport:
+        while True:
+            try:
+                _, events = _read_interactive_keyboard_events(reader)
+            except KeyboardInterrupt:
+                print()
+                break
+            for event in events:
+                data = sum(value << (index * 8) for index, value in enumerate(event))
+                request = Request(
+                    opcode=Opcode.APPLICATION_INPUT,
+                    sequence=sequence,
+                    data=data,
+                    byte_enable=(1 << len(event)) - 1,
+                    burst_length=1,
+                )
+                try:
+                    _execute_exchange(PlannedExchange(request), transport)
+                except KeyboardInterrupt as exc:
+                    raise InteractiveKeyboardError(
+                        "Ctrl+C interrupted an in-flight Set-2 event packet; "
+                        "target acceptance is unknown and no retry was attempted"
+                    ) from exc
+                except (UARTCLIError, ProtocolError) as exc:
+                    raise KeyboardInputError(
+                        "interactive-keyboard stopped after "
+                        f"{acknowledged_events} acknowledged event packet(s); "
+                        f"{exc}. No retry or compensating release was attempted"
+                    ) from exc
+                acknowledged_events += 1
+                sequence = (sequence + 1) & 0xFF
+            acknowledged_keys += 1
+    return acknowledged_keys, acknowledged_events
 
 
 def _emit_success(result: dict, json_output: bool) -> None:
@@ -923,21 +1197,44 @@ def _emit_failure(args: argparse.Namespace, exc: Exception) -> None:
 def main(
     argv: Optional[list[str]] = None,
     transport_factory: TransportFactory = SerialTransport,
-    terminal_factory: TerminalFactory = SerialTerminal,
+    interactive_key_reader: Optional[InteractiveKeyReader] = None,
 ) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
     parser = build_parser(json_errors="--json" in arguments or "-json" in arguments)
     args = parser.parse_args(arguments)
     if not args.dry_run and not args.port:
         parser.error("--port is required for live commands; use --dry-run for hardware-free validation")
-    if args.command == "terminal" and args.json and not args.dry_run:
-        parser.error("--json cannot be combined with a live terminal byte stream")
+    if args.command in {"interactive-input", "interactive-keyboard"} and args.dry_run:
+        parser.error(
+            f"{args.command} is a live stream; use a finite command for --dry-run"
+        )
+    if args.command in {"interactive-input", "interactive-keyboard"} and args.json:
+        parser.error(
+            f"{args.command} is text-only; use a finite command for --json"
+        )
     try:
         exchanges, diagnostics = build_plan(args)
-        if args.command == "terminal" and not args.dry_run:
-            sent, received = run_terminal_session(args, terminal_factory)
-            diagnostics.append(f"terminal bytes sent={sent} received={received}")
+        if args.command == "interactive-input":
+            acknowledged_count = execute_interactive_input(
+                args, transport_factory, interactive_key_reader
+            )
+            diagnostics.append(
+                f"acknowledged {acknowledged_count} application-input byte(s); no retries"
+            )
             responses = []
+        elif args.command == "interactive-keyboard":
+            acknowledged_keys, acknowledged_events = execute_interactive_keyboard(
+                args, transport_factory, interactive_key_reader
+            )
+            diagnostics.append(
+                f"acknowledged {acknowledged_keys} key(s) as "
+                f"{acknowledged_events} complete Set-2 event packet(s); no retries"
+            )
+            responses = []
+        elif args.command == "input-key" and not args.dry_run:
+            responses = execute_input_key_plan(
+                exchanges, args, transport_factory
+            )
         else:
             responses = [] if args.dry_run else execute_plan(exchanges, args, transport_factory)
     except ValueError as exc:

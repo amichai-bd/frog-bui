@@ -5,7 +5,7 @@
 // 3. Drive the FPGA-visible outputs and read back the FPGA-visible inputs.
 //----------------------------------------------------------
 // The UART/debug window is a register subset of this aperture rather than a
-// separate fanout target. Its low four words expose the application terminal;
+// separate fanout target. Its low words expose packetized application input;
 // the remaining legacy debug words stay reserved because packet debug bypasses
 // CPU MMIO.
 //----------------------------------------------------------
@@ -21,14 +21,14 @@ module rv_mmio
     input  rv_pkg::t_fpga_inputs       fpga_inputs,
     input  rv_pkg::t_vga_status        vga_status,
     input  rv_pkg::t_mmio_ps2_status   ps2_status,
-    input  rv_pkg::t_uart_terminal_status uart_status,
+    input  rv_pkg::t_uart_application_input_status application_input_status,
 
     output logic [rv_pkg::RV_XLEN-1:0] rd_word_Q104H,
     output rv_pkg::t_fpga_outputs      fpga_outputs,
     output rv_pkg::t_mmio_regs         mmio_regs,
     output rv_pkg::t_mmio_ps2_pulses   ps2_pulses,
     output logic                       ps2_pop,
-    output rv_pkg::t_uart_terminal_req uart_req
+    output rv_pkg::t_uart_application_input_req application_input_req
 );
 
     //----------------------------------------------------------
@@ -45,7 +45,6 @@ module rv_mmio
     logic [rv_pkg::RV_XLEN-1:0] uart_rx_data_word;
     logic               ps2_control_write_accepted;
     logic               uart_control_write_accepted;
-    logic               uart_tx_write_accepted;
     rv_pkg::t_mmio_regs next_mmio_regs;
     (* ASYNC_REG = "TRUE" *) rv_pkg::t_vga_status vga_status_meta_Q1H;
     (* ASYNC_REG = "TRUE" *) rv_pkg::t_vga_status vga_status_sync_Q2H;
@@ -74,22 +73,18 @@ module rv_mmio
     } & rv_pkg::MMIO_PS2_STATUS_RD_MASK;
     always_comb begin
         uart_status_word = '0;
-        uart_status_word[rv_pkg::MMIO_UART_STATUS_RX_READY_BIT] = uart_status.rx_ready;
-        uart_status_word[rv_pkg::MMIO_UART_STATUS_TX_READY_BIT] = uart_status.tx_ready;
-        uart_status_word[rv_pkg::MMIO_UART_STATUS_RX_FULL_BIT] = uart_status.rx_full;
-        uart_status_word[rv_pkg::MMIO_UART_STATUS_TX_BUSY_BIT] = uart_status.tx_busy;
-        uart_status_word[rv_pkg::MMIO_UART_STATUS_RX_COUNT_LSB +:
-                         rv_pkg::UART_TERMINAL_COUNT_W] = uart_status.rx_count;
-        uart_status_word[rv_pkg::MMIO_UART_STATUS_RX_OVERFLOW_BIT] =
-            uart_status.rx_overflow_seen;
-        uart_status_word[rv_pkg::MMIO_UART_STATUS_RX_FRAME_ERROR_BIT] =
-            uart_status.rx_frame_error_seen;
-        uart_status_word[rv_pkg::MMIO_UART_STATUS_TX_OVERFLOW_BIT] =
-            uart_status.tx_overflow_seen;
-        uart_status_word[rv_pkg::MMIO_UART_STATUS_ACTIVE_BIT] = uart_status.active;
+        uart_status_word[rv_pkg::MMIO_UART_STATUS_INPUT_READY_BIT] =
+            application_input_status.ready;
+        uart_status_word[rv_pkg::MMIO_UART_STATUS_INPUT_FULL_BIT] =
+            application_input_status.full;
+        uart_status_word[rv_pkg::MMIO_UART_STATUS_INPUT_COUNT_LSB +:
+                         rv_pkg::UART_APPLICATION_INPUT_COUNT_W] =
+            application_input_status.count;
+        uart_status_word[rv_pkg::MMIO_UART_STATUS_INPUT_OVERFLOW_BIT] =
+            application_input_status.overflow_seen;
         uart_status_word = uart_status_word & rv_pkg::MMIO_UART_STATUS_RD_MASK;
     end
-    assign uart_rx_data_word = {24'b0, uart_status.rx_data} &
+    assign uart_rx_data_word = {24'b0, application_input_status.data} &
                                rv_pkg::MMIO_UART_RX_DATA_RD_MASK;
 
     //----------------------------------------------------------
@@ -134,22 +129,16 @@ module rv_mmio
         merged_word_Q103H[rv_pkg::MMIO_PS2_CONTROL_CLEAR_FIFO_BIT];
     assign ps2_pulses.clear_errors = ps2_control_write_accepted &&
         merged_word_Q103H[rv_pkg::MMIO_PS2_CONTROL_CLEAR_ERRORS_BIT];
-    assign uart_req.rx_pop = ready_Q103H && req_Q103H.rd_en &&
+    assign application_input_req.pop = ready_Q103H && req_Q103H.rd_en &&
                              (reg_offset_Q103H == rv_pkg::MMIO_RX_DATA_OFFSET) &&
-                             uart_status.rx_ready;
+                             application_input_status.ready;
     assign uart_control_write_accepted = ready_Q103H && req_Q103H.wr_en &&
                                          req_Q103H.lane_wr_en[0] &&
                                          (reg_offset_Q103H == rv_pkg::MMIO_CONTROL_OFFSET);
-    assign uart_tx_write_accepted = ready_Q103H && req_Q103H.wr_en &&
-                                    req_Q103H.lane_wr_en[0] &&
-                                    (reg_offset_Q103H == rv_pkg::MMIO_TX_DATA_OFFSET);
-    assign uart_req.clear_rx = uart_control_write_accepted &&
+    assign application_input_req.clear = uart_control_write_accepted &&
         merged_word_Q103H[rv_pkg::MMIO_UART_CONTROL_CLEAR_RX_BIT];
-    assign uart_req.clear_errors = uart_control_write_accepted &&
+    assign application_input_req.clear_errors = uart_control_write_accepted &&
         merged_word_Q103H[rv_pkg::MMIO_UART_CONTROL_CLEAR_ERRORS_BIT];
-    assign uart_req.tx_push = uart_tx_write_accepted;
-    assign uart_req.tx_data = req_Q103H.wr_word[7:0] &
-                              rv_pkg::MMIO_UART_TX_DATA_WR_MASK[7:0];
 
     //----------------------------------------------------------
     // Register write
@@ -229,8 +218,10 @@ module rv_mmio
     `FROG_ASSERT_KNOWN(mmio_ps2_status_known, clk, rst, ps2_status)
     `FROG_ASSERT_KNOWN(mmio_ps2_side_effects_known, clk, rst,
                        {ps2_pop, ps2_pulses})
-    `FROG_ASSERT_KNOWN(mmio_uart_status_known, clk, rst, uart_status)
-    `FROG_ASSERT_KNOWN(mmio_uart_side_effects_known, clk, rst, uart_req)
+    `FROG_ASSERT_KNOWN(mmio_uart_input_status_known, clk, rst,
+                       application_input_status)
+    `FROG_ASSERT_KNOWN(mmio_uart_input_side_effects_known, clk, rst,
+                       application_input_req)
     `FROG_ASSERT_STABLE_WHEN(mmio_rd_word_stable_when_held, clk, rst,
                              !ready_Q103H, rd_word_Q104H)
 

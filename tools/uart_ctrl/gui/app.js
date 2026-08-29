@@ -92,7 +92,6 @@ function renderConnection(state) {
     disconnected: ["neutral", "Disconnected"],
     connecting: ["info", "Connecting"],
     connected: ["success", `${connection.port} connected`],
-    terminal: ["warning", `${connection.port} terminal`],
     error: ["error", "Connection error"],
   };
   const [kind, label] = descriptions[connection.state] || ["neutral", connection.state];
@@ -104,9 +103,7 @@ function renderConnection(state) {
     ? `${connection.error.kind}: ${connection.error.message}`
     : connection.state === "connected"
       ? `Ping acknowledged at ${connection.baud} baud.`
-      : connection.state === "terminal"
-        ? "Raw application bytes; packet debug is inactive."
-        : "Choose a port to begin.";
+      : "Choose a port to begin.";
 
   const remembered = localStorage.getItem("frog-uart-port");
   const ports = state.ports.map((port) => ({value: port.device, label: `${port.device} · ${port.description}`}));
@@ -387,10 +384,9 @@ function renderKnownAddresses(state) {
 
 function renderTerminal(state) {
   const terminal = state.terminal;
-  badge($("terminalModeBadge"), terminal.active ? "success" : "neutral", terminal.active ? "Application terminal active" : "Debug mode");
-  $("terminalToggle").textContent = terminal.active ? "Exit Application Terminal" : "Enter Application Terminal";
-  $("terminalCounters").textContent = `${terminal.received_bytes} B received · ${terminal.sent_bytes} B sent`;
-  const output = terminal.active ? (terminal.text || "Terminal active. Waiting for application output…") : "Application terminal is not active.";
+  badge($("terminalModeBadge"), terminal.active ? "success" : "neutral", terminal.active ? "Packet input ready" : "Connect first");
+  $("terminalCounters").textContent = `${terminal.sent_bytes} character(s) sent · CPU output is VGA-backed`;
+  const output = terminal.text || (terminal.active ? "No keyboard input sent in this session." : "Connect and ping before sending keyboard input.");
   const shouldScroll = $("terminalOutput").scrollHeight - $("terminalOutput").scrollTop - $("terminalOutput").clientHeight < 45;
   $("terminalOutput").textContent = output;
   if (shouldScroll || output.length > app.lastTerminalTextLength) $("terminalOutput").scrollTop = $("terminalOutput").scrollHeight;
@@ -441,19 +437,18 @@ function renderLogs(state) {
 function renderButtons(state) {
   const busy = state.busy;
   const connected = state.connection.state === "connected";
-  const terminal = state.terminal.active;
   const halted = state.cpu.state === "halted";
   const imageReady = state.programs.find((program) => program.selector === $("programSelect").value)?.image_ready;
   const fpgaProgram = state.programs.find((program) => program.selector === $("fpgaProgramSelect").value);
   const fpgaBase = state.programs.find((program) => program.selector === $("fpgaBaseSelect").value);
 
-  $("portSelect").disabled = busy || connected || terminal;
-  $("baudSelect").disabled = busy || connected || terminal;
-  $("timeoutInput").disabled = busy || connected || terminal;
-  $("refreshPorts").disabled = busy || connected || terminal;
-  $("connectButton").disabled = busy || connected || terminal || !$("portSelect").value;
+  $("portSelect").disabled = busy || connected;
+  $("baudSelect").disabled = busy || connected;
+  $("timeoutInput").disabled = busy || connected;
+  $("refreshPorts").disabled = busy || connected;
+  $("connectButton").disabled = busy || connected || !$("portSelect").value;
   $("pingButton").disabled = busy || !connected;
-  $("disconnectButton").disabled = busy || (!connected && !terminal && state.connection.state !== "error");
+  $("disconnectButton").disabled = busy || (!connected && state.connection.state !== "error");
   ["haltCpu", "haltFromBoard", "resetPc", "resumeCpu"].forEach((id) => $(id).disabled = busy || !connected);
   ["readMemory", "writeMemory"].forEach((id) => $(id).disabled = busy || !connected || !halted);
   $("resetPc").disabled = busy || !connected || !halted;
@@ -461,15 +456,14 @@ function renderButtons(state) {
   $("refreshVga").disabled = busy || !connected;
   $("liveToggle").disabled = (!state.live_update.enabled && (busy || !connected || !halted));
   $("liveInterval").disabled = state.live_update.enabled || busy;
-  $("buildSoftware").disabled = busy || terminal;
+  $("buildSoftware").disabled = busy;
   $("loadImage").disabled = busy || !connected || !imageReady;
-  $("fullCompile").disabled = busy || terminal || !state.host.quartus_available;
-  $("mifReload").disabled = busy || terminal || !state.host.quartus_available || !fpgaBase?.full_compile_ready;
-  $("programFpga").disabled = busy || terminal || !state.host.quartus_available || !fpgaProgram?.program_ready;
-  $("terminalToggle").disabled = busy || (!terminal && !connected);
-  $("terminalInput").disabled = !terminal || busy;
-  $("terminalForm").querySelector("button").disabled = !terminal || busy;
-  document.querySelectorAll(".game-play").forEach((button) => button.disabled = busy || terminal || !state.host.quartus_available || !$("portSelect").value);
+  $("fullCompile").disabled = busy || !state.host.quartus_available;
+  $("mifReload").disabled = busy || !state.host.quartus_available || !fpgaBase?.full_compile_ready;
+  $("programFpga").disabled = busy || !state.host.quartus_available || !fpgaProgram?.program_ready;
+  $("terminalInput").disabled = !connected || busy;
+  $("terminalForm").querySelector("button").disabled = !connected || busy;
+  document.querySelectorAll(".game-play").forEach((button) => button.disabled = busy || !state.host.quartus_available || !$("portSelect").value);
   $("setHex").disabled = busy || !connected;
   $("setVgaColor").disabled = busy || !connected;
   document.querySelectorAll(".lamp button, .seven-seg .segment").forEach((element) => {
@@ -595,7 +589,6 @@ function bindEvents() {
     const value = (Number($("vgaForeground").value) << 4) | Number($("vgaBackground").value);
     startAction("/api/board/write", {register: "vga_text_color", value});
   };
-  $("terminalToggle").onclick = () => app.state?.terminal.active ? startAction("/api/terminal/stop") : startAction("/api/terminal/start");
   $("clearTerminal").onclick = () => startAction("/api/terminal/clear");
   $("terminalForm").onsubmit = async (event) => {
     event.preventDefault();

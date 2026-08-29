@@ -47,21 +47,20 @@ evidence remain separate.
 ## Interactive Demo Image
 
 `fpga-demo` displays a FROG Math Game welcome/menu in black on white, then uses
-the CPU-visible application UART selected by `SW9=1`. The CPU receives complete
-answer lines from the UART RX FIFO, mirrors them on VGA, retries wrong answers,
+the CPU-visible application-input FIFO. The CPU receives complete
+answer lines from packet payloads, mirrors them on VGA, retries wrong answers,
 and advances through six questions after correct answers. `q` returns to the
 start menu. Correct answers run an LEDR0-to-LEDR9 chase; otherwise LEDR0 is the
-waiting marker and LEDR8 is the toggling CPU-running heartbeat. Its VGA mode
-line is live: synchronized debug mode displays `SW9=0: UART DEBUG`, and
-terminal mode displays `SW9=1: UART TERMINAL`. No debug halt, host
+waiting marker and LEDR8 is the toggling CPU-running heartbeat. Its VGA status
+line displays `PACKET UART READY`. No debug halt, host
 memory write, or answer flag participates in this path. Its
 `frog_demo_signature` value `0x46504741` means initialization completed; the
 real UART transcript and board heartbeat are the physical acceptance evidence.
 
 The standard builder also produces `mmio-basic`, `vga-pixel-smoke`, and
 `console-demo`. All selectors publish IMEM, DMEM, VGA text, and VGA font MIFs
-from one generated manifest. UART/debug remains the host load/control path in
-`SW9=0`; `fpga-demo` uses the mode-isolated application terminal in `SW9=1`.
+from one generated manifest. UART/debug and application input share the one
+packet endpoint; `fpga-demo` needs no UART mode switch.
 Issue #27 implements
 connected keyboard transport; `console-demo` keeps its deterministic
 callback-fed scancodes so its software-image contract remains host-testable.

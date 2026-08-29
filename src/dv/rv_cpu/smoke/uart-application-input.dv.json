@@ -1,0 +1,26 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "uart-application-input",
+  "software_image": "src/sw/assets/software_images/uart-application-input.manifest.json",
+  "regression_level": "level1",
+  "test_class": "soc-software-integration",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_uart_application_input.sv",
+  "reference_policy": "retire-reference-model",
+  "proves": [
+    "A serialized APPLICATION_INPUT packet crosses the real UART receiver, packet parser, dispatcher, FIFO, MMIO, and CPU load path",
+    "The CPU retires instructions before, throughout, and after the live input transaction",
+    "The retired RX_DATA load returns the injected byte and performs exactly one FIFO pop",
+    "APPLICATION_INPUT publishes no debug, legacy MMIO backend, debug-memory, halt, or reset-PC request"
+  ],
+  "does_not_prove": [
+    "Physical board UART behavior",
+    "Issue #180 keyboard-event convergence"
+  ],
+  "builder_action": "-software_image_sim -selector uart-application-input",
+  "required_markers": [
+    "SoC software TB summary: selector=uart-application-input",
+    "UART application-input evidence:",
+    "RESULT: PASS"
+  ]
+}

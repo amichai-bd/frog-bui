@@ -3,8 +3,9 @@
 #include <stdint.h>
 
 #include <frog/console_input.h>
+#include <frog/keyboard_input.h>
 #include <frog/mmio.h>
-#include <frog/uart.h>
+#include <frog/ps2.h>
 #include <frog/vga_text.h>
 
 #define FROG_TIC_TAC_TOE_READY 0x54494354u
@@ -28,15 +29,16 @@ volatile uint32_t frog_demo_signature
     __attribute__((section(".frog_signature")));
 volatile uint32_t frog_tic_games;
 
-static frog_console_input_t frog_tic_input;
+static frog_keyboard_input_t frog_tic_input;
 
 static bool frog_tic_read_character(char *character)
 {
-    if (frog_uart_active() && frog_uart_rx_ready()) {
-        *character = (char)frog_uart_getc();
-        return true;
-    }
-    return frog_console_input_poll_ps2(&frog_tic_input, character, 1u) == 1u;
+    frog_keyboard_event_t event;
+    frog_keyboard_poll_result_t result =
+        frog_keyboard_input_poll(&frog_tic_input, &event);
+
+    return result == FROG_KEYBOARD_POLL_EVENT &&
+           frog_console_input_feed_event(&event, character);
 }
 
 static char frog_tic_lower(char value)
@@ -123,10 +125,6 @@ static void frog_tic_show_result(const char *message, uint32_t leds)
     (void)frog_vga_text_write_string(21u, 27u, "                          ");
     (void)frog_vga_text_write_string(21u, 27u, message);
     frog_ledr_write(leds);
-    (void)frog_uart_puts_if_active(message);
-    (void)frog_uart_puts_if_active(
-        " Press R for another game or Q to stop.\r\n"
-    );
 }
 
 static bool frog_tic_wait_after_result(void)
@@ -153,9 +151,6 @@ static bool frog_tic_run_game(void)
 
     frog_tic_draw_board(board);
     frog_ledr_write(1u);
-    (void)frog_uart_puts_if_active(
-        "\r\nTic-Tac-Toe: choose a square 1-9. You are X.\r\n"
-    );
     for (;;) {
         char value;
 
@@ -175,9 +170,6 @@ static bool frog_tic_run_game(void)
         {
             size_t cell = (size_t)(value - '1');
             if (board[cell] != ' ') {
-                (void)frog_uart_puts_if_active(
-                    "That square is already occupied.\r\n"
-                );
                 continue;
             }
             board[cell] = 'X';
@@ -206,9 +198,9 @@ static bool frog_tic_run_game(void)
 
 int main(void)
 {
-    frog_console_input_init(&frog_tic_input);
-    frog_uart_clear_rx();
-    frog_uart_clear_errors();
+    frog_ps2_set_enabled(true);
+    frog_keyboard_input_init(&frog_tic_input);
+    frog_keyboard_input_clear(&frog_tic_input);
     frog_tic_games = 0u;
     frog_demo_signature = FROG_TIC_TAC_TOE_READY;
     for (;;) {

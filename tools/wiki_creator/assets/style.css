@@ -82,17 +82,30 @@ figcaption { color: var(--muted); font-size: .9rem; text-align: center; }
 body.atlas-view-open { overflow: hidden; }
 
 .article.presentations-article { max-width: none; }
-.presentation-gallery { display: grid; gap: var(--space-6); }
-.presentation-feature, .presentation-placeholder { border: 1px solid var(--border); border-radius: .75rem; background: var(--surface-alt); overflow: hidden; }
-.presentation-copy, .presentation-placeholder { padding: var(--space-6); }
-.presentation-copy h2, .presentation-placeholder h2 { margin-top: 0; }
+.presentation-gallery { display: grid; gap: var(--space-5); margin: var(--space-6) 0; }
+.presentation-card { --deck-accent: var(--accent); position: relative; min-height: 18rem; display: flex; flex-direction: column; padding: var(--space-6); border: 1px solid var(--border); border-radius: .9rem; background: linear-gradient(145deg, color-mix(in srgb, var(--deck-accent) 10%, var(--surface-alt)), var(--surface)); overflow: hidden; }
+.presentation-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: .32rem; background: var(--deck-accent); }
+.presentation-card--chip { --deck-accent: #50d6ff; }
+.presentation-card--devops { --deck-accent: #ffb454; }
+.presentation-card--software { --deck-accent: #72e39f; }
+.presentation-card--vga { --deck-accent: #b695ff; }
+.presentation-card h2 { margin: var(--space-2) 0 var(--space-3); font-size: clamp(1.4rem, 2.7vw, 2rem); }
+.presentation-card > p:not(.presentation-label) { max-width: 58ch; color: var(--muted); }
 .presentation-label { margin: 0 0 var(--space-2); color: var(--accent); font-size: .82rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.presentation-link { display: inline-block; margin-top: var(--space-2); font-weight: 700; }
-.presentation-frame { display: block; width: 100%; min-height: 38rem; border: 0; border-top: 1px solid var(--border); background: #07121d; }
-.presentation-placeholder { min-height: 13rem; display: grid; align-content: center; border-style: dashed; }
+.presentation-card-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; padding-top: var(--space-5); color: var(--muted); font-size: .83rem; }
+.presentation-card-meta span { padding: .3rem .55rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-alt); }
+.presentation-link { display: inline-block; margin-top: var(--space-4); color: var(--deck-accent, var(--accent)); font-weight: 800; }
+.presentation-link:hover { text-decoration-thickness: .14em; }
+.presentation-legacy { margin-top: var(--space-6); color: var(--muted); font-size: .9rem; }
+.presentation-legacy a { color: inherit; }
+
+@media (min-width: 64rem) {
+  .presentation-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 @media (max-width: 48rem) {
   .execution-atlas-frame { min-height: 44rem; }
   .atlas-viewer { min-height: 36rem; }
-  .presentation-frame { min-height: 34rem; }
+  .presentation-gallery { gap: var(--space-4); }
+  .presentation-card { min-height: 15rem; padding: var(--space-5); }
 }

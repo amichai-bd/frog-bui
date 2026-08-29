@@ -15,7 +15,7 @@ package rv_pkg;
     parameter logic [RV_ADDR_W-1:0] RV_RESET_PC = 32'h0000_0000;
 
     // BEGIN GENERATED FROG MEMORY MAP
-    // Generated from cfg/memory_map.yaml (20e20775ff805992970ecbd0f9b3929b365418439046ce60162a354247ea8a19); do not edit.
+    // Generated from cfg/memory_map.yaml (9eed5babbf7a6ea0bb4820e072903f1c95757ff4a9c2dea9d37ce7bb565842eb); do not edit.
     parameter int FROG_IMEM_SIZE_BYTES = 32'h0001_0000; // cfg: regions.imem.size
     parameter int FROG_DMEM_SIZE_BYTES = 32'h0001_0000; // cfg: regions.dmem.size
     parameter int FROG_IMEM_SIZE_WORDS = FROG_IMEM_SIZE_BYTES / 4;
@@ -77,23 +77,17 @@ package rv_pkg;
     parameter logic [31:0] MMIO_PS2_STATUS_OFFSET = 32'h0000_0050; // cfg: registers.board.offsets.ps2_status
     parameter logic [31:0] MMIO_PS2_CONTROL_OFFSET = 32'h0000_0054; // cfg: registers.board.offsets.ps2_control
     // Writable/readable masks force reserved register bits to zero.
-    parameter int          UART_TERMINAL_FIFO_DEPTH = 16; // cfg: registers.uart_debug.terminal.fifo_depth
-    parameter int          UART_TERMINAL_COUNT_W = $clog2(UART_TERMINAL_FIFO_DEPTH + 1);
-    parameter logic [31:0] MMIO_UART_STATUS_RD_MASK = 32'h0000_1fff; // cfg: registers.uart_debug.read_masks.status
-    parameter int          MMIO_UART_STATUS_RX_READY_BIT = 0; // cfg: registers.uart_debug.terminal.status_fields.rx_ready
-    parameter int          MMIO_UART_STATUS_TX_READY_BIT = 1; // cfg: registers.uart_debug.terminal.status_fields.tx_ready
-    parameter int          MMIO_UART_STATUS_RX_FULL_BIT = 2; // cfg: registers.uart_debug.terminal.status_fields.rx_full
-    parameter int          MMIO_UART_STATUS_TX_BUSY_BIT = 3; // cfg: registers.uart_debug.terminal.status_fields.tx_busy
-    parameter int          MMIO_UART_STATUS_RX_COUNT_LSB = 4; // cfg: registers.uart_debug.terminal.status_fields.rx_count
-    parameter int          MMIO_UART_STATUS_RX_OVERFLOW_BIT = 9; // cfg: registers.uart_debug.terminal.status_fields.rx_overflow_seen
-    parameter int          MMIO_UART_STATUS_RX_FRAME_ERROR_BIT = 10; // cfg: registers.uart_debug.terminal.status_fields.rx_frame_error_seen
-    parameter int          MMIO_UART_STATUS_TX_OVERFLOW_BIT = 11; // cfg: registers.uart_debug.terminal.status_fields.tx_overflow_seen
-    parameter int          MMIO_UART_STATUS_ACTIVE_BIT = 12; // cfg: registers.uart_debug.terminal.status_fields.active
+    parameter int          UART_APPLICATION_INPUT_FIFO_DEPTH = 16; // cfg: registers.uart_debug.application_input.fifo_depth
+    parameter int          UART_APPLICATION_INPUT_COUNT_W = $clog2(UART_APPLICATION_INPUT_FIFO_DEPTH + 1);
+    parameter logic [31:0] MMIO_UART_STATUS_RD_MASK = 32'h0000_03f5; // cfg: registers.uart_debug.read_masks.status
+    parameter int          MMIO_UART_STATUS_INPUT_READY_BIT = 0; // cfg: registers.uart_debug.application_input.status_fields.ready
+    parameter int          MMIO_UART_STATUS_INPUT_FULL_BIT = 2; // cfg: registers.uart_debug.application_input.status_fields.full
+    parameter int          MMIO_UART_STATUS_INPUT_COUNT_LSB = 4; // cfg: registers.uart_debug.application_input.status_fields.count
+    parameter int          MMIO_UART_STATUS_INPUT_OVERFLOW_BIT = 9; // cfg: registers.uart_debug.application_input.status_fields.overflow_seen
     parameter logic [31:0] MMIO_UART_RX_DATA_RD_MASK = 32'h0000_00ff; // cfg: registers.uart_debug.read_masks.rx_data
-    parameter logic [31:0] MMIO_UART_TX_DATA_WR_MASK = 32'h0000_00ff; // cfg: registers.uart_debug.write_masks.tx_data
     parameter logic [31:0] MMIO_UART_CONTROL_WR_MASK = 32'h0000_0003; // cfg: registers.uart_debug.write_masks.control
-    parameter int          MMIO_UART_CONTROL_CLEAR_RX_BIT = 0; // cfg: registers.uart_debug.terminal.control_fields.clear_rx
-    parameter int          MMIO_UART_CONTROL_CLEAR_ERRORS_BIT = 1; // cfg: registers.uart_debug.terminal.control_fields.clear_errors
+    parameter int          MMIO_UART_CONTROL_CLEAR_RX_BIT = 0; // cfg: registers.uart_debug.application_input.control_fields.clear_rx
+    parameter int          MMIO_UART_CONTROL_CLEAR_ERRORS_BIT = 1; // cfg: registers.uart_debug.application_input.control_fields.clear_errors
     parameter logic [31:0] MMIO_HEX_WR_MASK = 32'h0000_00ff; // cfg: registers.board.write_masks.hex0_hex5
     parameter logic [31:0] MMIO_LEDR_WR_MASK = 32'h0000_03ff; // cfg: registers.board.write_masks.ledr
     parameter logic [31:0] MMIO_VGA_TEXT_COLOR_WR_MASK = 32'h0000_00ff; // cfg: registers.board.write_masks.vga_text_color
@@ -583,25 +577,18 @@ package rv_pkg;
     } t_mmio_ps2_pulses;
 
     typedef struct packed {
-        logic [7:0]                         rx_data;
-        logic                               rx_ready;
-        logic                               tx_ready;
-        logic                               rx_full;
-        logic                               tx_busy;
-        logic [UART_TERMINAL_COUNT_W-1:0]  rx_count;
-        logic                               rx_overflow_seen;
-        logic                               rx_frame_error_seen;
-        logic                               tx_overflow_seen;
-        logic                               active;
-    } t_uart_terminal_status;
+        logic [7:0] data;
+        logic       ready;
+        logic       full;
+        logic [UART_APPLICATION_INPUT_COUNT_W-1:0] count;
+        logic       overflow_seen;
+    } t_uart_application_input_status;
 
     typedef struct packed {
-        logic       rx_pop;
-        logic       tx_push;
-        logic [7:0] tx_data;
-        logic       clear_rx;
-        logic       clear_errors;
-    } t_uart_terminal_req;
+        logic pop;
+        logic clear;
+        logic clear_errors;
+    } t_uart_application_input_req;
 
     typedef struct packed {
         t_ps2_fifo_entry rd_entry;

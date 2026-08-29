@@ -712,7 +712,10 @@ def _extract_tb_summary_lines(output: str) -> List[str]:
         if not stripped:
             continue
         lower = stripped.lower()
-        if "tb summary:" in lower:
+        if (
+            "tb summary:" in lower
+            or lower.startswith("uart application-input evidence:")
+        ):
             summaries.append(stripped)
     return summaries
 
@@ -885,6 +888,7 @@ CONFIG_REQUIREMENTS = {
         '"label": "mmio-basic-soc-software"',
         '"label": "vga-pixel-soc-software"',
         '"label": "console-demo-soc-software"',
+        '"label": "uart-application-input-soc-software"',
         '"required_log_markers"',
         '"output_root": "workdir/regression"',
     ],
@@ -1136,7 +1140,7 @@ RTL_STATIC_REQUIREMENTS = {
         "MMIO_VGA_STATUS_OFFSET",
         "MMIO_PS2_DATA_OFFSET",
         "MMIO_STATUS_OFFSET",
-        "t_uart_terminal_req",
+        "t_uart_application_input_req",
         "t_mmio_ps2_pulses",
         "ps2_pop",
         "MMIO_REGS_RESET_VALUE",
@@ -1183,7 +1187,7 @@ RTL_STATIC_REQUIREMENTS = {
         "rv_mmio",
         "rv_vga_subsystem",
         "ps2_keyboard",
-        "uart_terminal",
+        "uart_application_input",
         "t_debug_mem_req",
         "t_debug_mem_resp",
         "DEBUG_MEM_STATUS_DONE",
@@ -1254,13 +1258,12 @@ RTL_STATIC_REQUIREMENTS = {
         "tx_ready",
         "DFF_RST_VAL",
     ],
-    "src/rtl/uart_ctrl/uart_terminal.sv": [
-        "module uart_terminal",
-        "UART_TERMINAL_FIFO_DEPTH",
-        "t_uart_terminal_status",
-        "rx_overflow_seen",
-        "u_uart_ctrl_rx_terminal",
-        "u_uart_ctrl_tx_terminal",
+    "src/rtl/uart_ctrl/uart_application_input.sv": [
+        "module uart_application_input",
+        "UART_APPLICATION_INPUT_FIFO_DEPTH",
+        "t_uart_application_input_status",
+        "host_req_valid",
+        "UART_CTRL_STATUS_BUSY",
     ],
     "src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv": [
         "module uart_ctrl_packet_rx",
@@ -1635,6 +1638,7 @@ SOFTWARE_IMAGE_SELECTORS = {
             "src/sw/runtime/console_io.c",
             "src/sw/runtime/console_io_smoke.c",
             "src/sw/include/frog/console_io.h",
+            "src/sw/include/frog/keyboard_input.h",
             "src/sw/include/frog/mmio.h",
             "src/sw/include/frog/vga_text.h",
             "src/sw/include/frog/vga_font.h",
@@ -1654,6 +1658,7 @@ SOFTWARE_IMAGE_SELECTORS = {
             '"src/sw/runtime/mmio_api_smoke.c"',
             '"src/sw/runtime/console_io.c"',
             '"src/sw/runtime/console_io_smoke.c"',
+            '"src/sw/runtime/keyboard_input.c"',
             '"vga_text_mif"',
             '"vga_font_mif"',
         ],
@@ -1666,6 +1671,10 @@ SOFTWARE_IMAGE_SELECTORS = {
     ),
     "console-demo": _demo_software_image_selector(
         "console-demo", "src/sw/runtime/console_demo.c"
+    ),
+    "uart-application-input": _demo_software_image_selector(
+        "uart-application-input",
+        "src/sw/runtime/uart_application_input_smoke.c",
     ),
     "fpga-demo": _demo_software_image_selector(
         "fpga-demo", "src/sw/runtime/fpga_demo.c"
@@ -1746,6 +1755,10 @@ SOFTWARE_IMAGE_SIM_SELECTORS = {
     ),
     "console-demo": _soc_software_image_sim_selector(
         "console-demo", "tb_soc_software_console_demo"
+    ),
+    "uart-application-input": _soc_software_image_sim_selector(
+        "uart-application-input",
+        "tb_soc_software_uart_application_input",
     ),
     "illegal-trap-runtime": {
         "execution": "soc-simulation",
@@ -1962,7 +1975,7 @@ def _run_optional_rtl_simulator_compile() -> dict:
     uart_sources = [
         "uart_ctrl_rx.sv",
         "uart_ctrl_tx.sv",
-        "uart_terminal.sv",
+        "uart_application_input.sv",
         "uart_ctrl_packet_rx.sv",
         "uart_ctrl_packet_tx.sv",
         "uart_ctrl.sv",
@@ -2842,6 +2855,7 @@ def run_software_image_sim(
                 "module soc_software_harness",
                 "prepare_image",
                 "drive_console_sequence",
+                "drive_uart_application_input_byte",
                 "expect_vga_pixels",
                 "expect_vga_sync_and_blanking",
             ],
@@ -3001,6 +3015,7 @@ def run_software_image_sim(
         "rv_pkg.sv", "rv_regfile.sv", "rv_ctrl.sv", "rv_if.sv", "rv_dec.sv",
         "rv_exe.sv", "rv_csr.sv", "rv_ma.sv", "rv_wb.sv", "rv_cpu.sv", "rv_imem.sv",
         "rv_dmem_ram.sv", "rv_mmio.sv", "rv_ls.sv", "rv_memory_subsystem.sv",
+        "rv_uart_debug_ctrl.sv",
     ]
     vga_sources = [
         "rv_vga_text_ram.sv", "rv_vga_text_mem_wrap.sv", "rv_vga_font_ram.sv",
@@ -3016,8 +3031,10 @@ def run_software_image_sim(
             for name in ("ps2_keyboard_rx.sv", "ps2_keyboard.sv")
         ]
         + [str(vga_root / name) for name in vga_sources]
-        + [str(uart_root / name) for name in
-           ("uart_ctrl_rx.sv", "uart_ctrl_tx.sv", "uart_terminal.sv")]
+        + [str(uart_root / name) for name in (
+            "uart_ctrl_rx.sv", "uart_ctrl_tx.sv", "uart_application_input.sv",
+            "uart_ctrl_packet_rx.sv", "uart_ctrl_packet_tx.sv", "uart_ctrl.sv",
+        )]
         + [
             str(REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb" / "rv_cpu_tb_if.sv"),
             str(REPO_ROOT / "src" / "dv" / "rv_cpu" / "tb" / "rv_cpu_tb_pkg.sv"),
@@ -3409,7 +3426,7 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
         ]
         + [str(vga_root / name) for name in vga_sources]
         + [str(uart_root / name) for name in
-           ("uart_ctrl_rx.sv", "uart_ctrl_tx.sv", "uart_terminal.sv")]
+           ("uart_ctrl_rx.sv", "uart_ctrl_tx.sv", "uart_application_input.sv")]
         + [
         str(tb_if_path),
         str(tb_pkg_path),
@@ -4157,7 +4174,7 @@ def run_vga_smoke(dry_run: bool = False) -> dict:
         ]
         + [str(vga_root / name) for name in vga_sources]
         + [str(uart_root / name) for name in
-           ("uart_ctrl_rx.sv", "uart_ctrl_tx.sv", "uart_terminal.sv")]
+           ("uart_ctrl_rx.sv", "uart_ctrl_tx.sv", "uart_application_input.sv")]
         + [str(rtl_cpu / "rv_memory_subsystem.sv"), str(tb_path)]
     )
     commands = [
@@ -4228,7 +4245,7 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
         "pkg": uart_root / "uart_ctrl_pkg.sv",
         "rx": uart_root / "uart_ctrl_rx.sv",
         "tx": uart_root / "uart_ctrl_tx.sv",
-        "terminal": uart_root / "uart_terminal.sv",
+        "application_input": uart_root / "uart_application_input.sv",
         "packet_rx": uart_root / "uart_ctrl_packet_rx.sv",
         "packet_tx": uart_root / "uart_ctrl_packet_tx.sv",
         "uart_ctrl": uart_root / "uart_ctrl.sv",
@@ -4252,8 +4269,8 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
             "u_rv_uart_debug_ctrl",
             "complete_memory",
             "send_serial_burst_read",
-            "check_terminal_path",
-            "terminal_pass_count",
+            "check_application_input_path",
+            "application_input_pass_count",
             "UART debug TB summary:",
             "RESULT: PASS",
         ]),
@@ -4311,7 +4328,7 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
             f"+incdir+{rtl_root}", f"+incdir+{rtl_root / 'common'}",
             str(paths["rv_pkg"]), str(paths["pkg"]),
             str(paths["rx"]), str(paths["tx"]),
-            str(paths["terminal"]),
+            str(paths["application_input"]),
             str(paths["packet_rx"]), str(paths["packet_tx"]),
             str(paths["uart_ctrl"]), str(paths["debug_ctrl"]),
             str(paths["monitor"]), str(paths["checker"]), str(paths["tb"]),
@@ -4803,6 +4820,8 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         "illegal-trap-runtime": soc_test_root / "tb_soc_software_illegal_trap_runtime.sv",
         "vga-pixel-smoke": soc_test_root / "tb_soc_software_vga_pixel_smoke.sv",
         "console-demo": soc_test_root / "tb_soc_software_console_demo.sv",
+        "uart-application-input":
+            soc_test_root / "tb_soc_software_uart_application_input.sv",
     }
     regression_config = REPO_ROOT / "cfg" / "ci" / "dv_regressions.json"
     uart_tb_root = REPO_ROOT / "src" / "dv" / "uart_ctrl" / "tb"
@@ -4861,6 +4880,14 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
             ["module tb_soc_software_console_demo", "SoC software TB summary:", "RESULT: PASS"],
         ),
         _check_file_markers(
+            _repo_relative(soc_tb_paths["uart-application-input"]),
+            [
+                "module tb_soc_software_uart_application_input",
+                "UART application-input evidence:",
+                "RESULT: PASS",
+            ],
+        ),
+        _check_file_markers(
             _repo_relative(uart_monitor),
             ["module uart_ctrl_monitor", "t_uart_ctrl_cmd", "observed_count"],
         ),
@@ -4895,6 +4922,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
                 '"label": "mmio-basic-soc-software"',
                 '"label": "vga-pixel-soc-software"',
                 '"label": "console-demo-soc-software"',
+                '"label": "uart-application-input-soc-software"',
             ],
         ),
     ]
@@ -4950,7 +4978,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
     uart_rtl = REPO_ROOT / "src" / "rtl" / "uart_ctrl"
     uart_sources = [
         "uart_ctrl_pkg.sv", "uart_ctrl_rx.sv", "uart_ctrl_tx.sv",
-        "uart_terminal.sv",
+        "uart_application_input.sv",
         "uart_ctrl_packet_rx.sv", "uart_ctrl_packet_tx.sv", "uart_ctrl.sv",
         "uart_ctrl_cr_mmio.sv", "uart_ctrl_standalone.sv",
     ]

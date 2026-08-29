@@ -182,7 +182,18 @@ class WikiCreatorTests(unittest.TestCase):
             atlas = (output / "frog-execution-atlas.html").read_text(encoding="utf-8")
             atlas_page = (output / "execution-atlas.html").read_text(encoding="utf-8")
             presentations = (output / "wiki-presentations-readme.html").read_text(encoding="utf-8")
-            presentation_deck = (output / "wiki" / "presentations" / "frog-platform-poc.html").read_text(encoding="utf-8")
+            deck_names = (
+                "frog-chip-design.html",
+                "frog-devops-engineering-infrastructure.html",
+                "frog-cpu-software-stack.html",
+                "frog-vga-architecture.html",
+            )
+            presentation_decks = {
+                name: (output / "wiki" / "presentations" / name).read_text(encoding="utf-8")
+                for name in deck_names
+            }
+            series_css = (output / "wiki" / "presentations" / "assets" / "frog-presentation-series.css").read_text(encoding="utf-8")
+            series_js = (output / "wiki" / "presentations" / "assets" / "frog-presentation-series.js").read_text(encoding="utf-8")
             architecture = (output / "wiki-project-system-architecture.html").read_text(encoding="utf-8")
             rtl_has = (output / "wiki-src-rtl-has.html").read_text(encoding="utf-8")
             devops_bkm = (output / "wiki-devops-bkm-gh.html").read_text(encoding="utf-8")
@@ -215,14 +226,35 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn('src="frog-execution-atlas.html"', atlas_page)
             self.assertIn('href="wiki-presentations-readme.html">Presentations</a>', landing)
             self.assertNotIn('id="sidebar"', presentations)
-            self.assertIn('class="presentation-frame"', presentations)
-            self.assertIn('src="wiki/presentations/frog-platform-poc.html"', presentations)
-            self.assertIn("FPGA Bring-up Deep Dive", presentations)
-            self.assertEqual(presentation_deck.count('data-slide aria-labelledby'), 4)
-            self.assertIn('id="previous"', presentation_deck)
-            self.assertIn('id="next"', presentation_deck)
-            self.assertIn('event.key === "ArrowRight"', presentation_deck)
-            self.assertNotIn("<img", presentation_deck)
+            self.assertEqual(presentations.count('class="presentation-card presentation-card--'), 4)
+            self.assertNotIn("<iframe", presentations)
+            for name, title in (
+                ("frog-chip-design.html", "Chip Design"),
+                ("frog-devops-engineering-infrastructure.html", "DevOps &amp; Engineering Infrastructure"),
+                ("frog-cpu-software-stack.html", "CPU Software Stack"),
+                ("frog-vga-architecture.html", "VGA Architecture"),
+            ):
+                self.assertIn(f'href="wiki/presentations/{name}"', presentations)
+                self.assertIn(title, presentations)
+            self.assertIn('href="wiki/presentations/frog-platform-poc.html"', presentations)
+            for name, deck in presentation_decks.items():
+                self.assertEqual(deck.count('<section class="slide'), 15, name)
+                self.assertEqual(deck.count('<aside class="speaker-notes">[Sources]'), 15, name)
+                self.assertIn('href="assets/frog-presentation-series.css"', deck)
+                self.assertIn('src="assets/frog-presentation-series.js"', deck)
+                self.assertIn('id="previous"', deck)
+                self.assertIn('id="next"', deck)
+                self.assertIn('id="counter"', deck)
+                self.assertIn('id="progress-bar"', deck)
+                self.assertIn('id="fullscreen"', deck)
+                self.assertIn('href="../../wiki-presentations-readme.html"', deck)
+                self.assertNotIn("<img", deck)
+            self.assertIn("ArrowRight", series_js)
+            self.assertIn("PageDown", series_js)
+            self.assertIn('event.key === "Home"', series_js)
+            self.assertIn('event.key === "End"', series_js)
+            self.assertIn("requestFullscreen", series_js)
+            self.assertIn("@media (max-width: 52rem)", series_css)
             self.assertNotIn("FROG_CODE_TEMPLATES", atlas)
             self.assertIn('data-file="tools/build/memory_map.py"', atlas)
             self.assertIn('data-file="src/rtl/rv_cpu/rv_uart_debug_ctrl.sv"', atlas)

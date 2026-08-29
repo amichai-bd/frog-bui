@@ -240,12 +240,8 @@ class ControlCenterHandler(BaseHTTPRequestHandler):
                 "program-fpga", str(payload.get("selector", "")), "auto",
                 str(payload.get("base_selector", "")) or None,
             ), True
-        if path == "/api/terminal/start":
-            return c.enter_terminal(), True
-        if path == "/api/terminal/stop":
-            return c.exit_terminal(), True
         if path == "/api/terminal/send":
-            return c.terminal_send(str(payload.get("text", ""))), False
+            return c.terminal_send(str(payload.get("text", ""))), True
         if path == "/api/terminal/clear":
             return c.clear_terminal(), False
         if path == "/api/logs/clear":

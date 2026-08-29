@@ -54,9 +54,9 @@ CLI/protocol modules. Exceptions stop immediately; the callback cannot request
 a retry.
 
 The CLI still calls `execute_plan()`, which opens its normal context-managed
-transport and delegates to the shared interactive hook. `SerialTransport` and
-`SerialTerminal` expose explicit `close()` methods for retained sessions while
-preserving their context-manager behavior.
+transport and delegates to the shared interactive hook. `SerialTransport`
+exposes explicit `close()` behavior for the retained GUI session while
+preserving its context-manager behavior.
 
 ## State And Operation Model
 
@@ -64,17 +64,17 @@ preserving their context-manager behavior.
 
 | Field | Meaning |
 | --- | --- |
-| `connection` | `disconnected`, `connecting`, `connected`, `terminal`, or `error`; selected port/config, ping implementation ID, and last error. |
+| `connection` | `disconnected`, `connecting`, `connected`, or `error`; selected port/config, ping implementation ID, and last error. |
 | `cpu` | Last acknowledged `running`, `halted`, or `unknown` state plus its evidence basis. Ping does not imply CPU state. |
 | `operation` / `busy` | At most one UART, builder, programming, or connection operation is active. |
 | `board` / `vga` | Last acknowledged canonical-MMIO snapshot and last manual 80x30 VGA read. |
 | `live_update` | Explicit enable, 1..30 second interval, and board-MMIO-only scope. |
 | `programs` | Selectors from `frog_builder.SOFTWARE_IMAGE_SELECTORS` and generated-manifest readiness. |
 | `games` | Curated registered game selectors, controls, signatures, and play notes. |
-| `game_workflow` | Compatible-base readiness, active game selector, next Play cost, MIF declaration, SW9=0 deployment, and SW9=1 optional application-UART input. |
+| `game_workflow` | Compatible-base readiness, active game selector, next Play cost, MIF declaration, and packetized Set-2 application-input mode. |
 | `host` | Platform, recommended software toolchain, WSL availability, and discovered Quartus capability/path. |
 | `memory_map` | Canonical SHA, known addresses, and VGA geometry from `tools.build.memory_map`. |
-| `terminal` | Raw-mode active flag, bounded display buffer, byte counts, and last error. |
+| `terminal` | Connected packet-input readiness, bounded submitted-text history, acknowledgement count, and output-not-supported declaration. |
 | `recent_operations` / `logs` | Bounded structured history used by the UI and Copy Diagnostics. |
 | `safety` | No-retry, #164, and polling declarations. |
 
@@ -155,23 +155,21 @@ payloads before updating the copied authenticated fit. There is no resident
 arcade selector, HEX5 command channel, retry, pacing, or UART workaround.
 
 The normal programs accept PS/2 input directly. Snake, Runner, and Tic-Tac-Toe
-use `frog_uart_puts_if_active()`, which rechecks terminal-active status while
-waiting for each byte, so SW9=0 cannot block their initial VGA draw or game loop.
-Raw FTDI application input uses the existing
-Terminal view and its explicit SW9 instructions. The Games view links directly
-to that view and states that only its `Send to application` field captures
-laptop input. After #164 is
+also consume source-agnostic keyboard events from packet-UART Set-2 input. The
+Keyboard Input view maps only submitted text into complete acknowledged events;
+ordinary browser keystrokes are not captured. Game output remains VGA/LED-backed,
+and no SW9 UART mode exists. After #164 is
 fixed, these same registered images can use the existing UART Load action without
 FPGA reprogramming; no new software or FPGA architecture is required.
 
-## Application Terminal
+## Packetized Keyboard Input
 
-Entering terminal mode requires an established debug connection and instructs
-the user to change SW9 only while idle. The controller closes packet debug,
-opens the existing `SerialTerminal`, and exposes raw read/write byte buffers.
-All debug/board/programming actions are disabled while terminal mode is active.
-Exit closes the raw port; the user returns SW9 to zero and reconnects explicitly.
-No terminal input becomes a debug packet or memory write.
+Keyboard Input requires an established packet connection. Submitted text is
+mapped with the same Set-2 table as `interactive-keyboard`; each complete make
+or break event is sent as one acknowledged `APPLICATION_INPUT` packet while the
+CPU keeps running. The first failure stops the operation. There is no retry,
+raw serial mode, SW9 transition, target-output stream, or debug-memory write.
+CPU application output remains visible through VGA/LED state.
 
 ## HTTP API
 
@@ -196,8 +194,8 @@ python tools/uart_ctrl/uart_gui.py --no-browser
 
 The controller tests cover canonical board burst reads, memory state gating,
 explicit VGA halt/capture/resume behavior, exact font metadata, CRC failure/no
-retry, session invalidation, operation exclusion, builder routing, raw terminal
-mode, live-update floor, shared progress events, HTTP security, and
+retry, session invalidation, operation exclusion, builder routing, packetized
+keyboard input, live-update floor, shared progress events, HTTP security, and
 remote-dependency-free assets.
 
 Physical acceptance uses a DE10-Lite and explicit port. Record ping, CPU

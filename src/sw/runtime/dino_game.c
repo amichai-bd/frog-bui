@@ -3,8 +3,9 @@
 #include <stdint.h>
 
 #include <frog/console_input.h>
+#include <frog/keyboard_input.h>
 #include <frog/mmio.h>
-#include <frog/uart.h>
+#include <frog/ps2.h>
 #include <frog/vga_text.h>
 
 #define FROG_DINO_READY 0x44494e4fu
@@ -22,17 +23,16 @@ volatile uint32_t frog_demo_signature
     __attribute__((section(".frog_signature")));
 volatile uint32_t frog_dino_score;
 
-static frog_console_input_t frog_dino_input;
+static frog_keyboard_input_t frog_dino_input;
 
 static bool frog_dino_read_character(char *character)
 {
-    if (frog_uart_active() && frog_uart_rx_ready()) {
-        *character = (char)frog_uart_getc();
-        return true;
-    }
-    return frog_console_input_poll_ps2(
-        &frog_dino_input, character, 1u
-    ) == 1u;
+    frog_keyboard_event_t event;
+    frog_keyboard_poll_result_t result =
+        frog_keyboard_input_poll(&frog_dino_input, &event);
+
+    return result == FROG_KEYBOARD_POLL_EVENT &&
+           frog_console_input_feed_event(&event, character);
 }
 
 static char frog_dino_lower(char value)
@@ -132,9 +132,6 @@ static bool frog_dino_run(void)
     (void)frog_vga_text_write(player_row, FROG_DINO_PLAYER_COLUMN, (uint8_t)'F');
     frog_dino_draw_obstacle(obstacle_column, (uint8_t)'#');
     frog_ledr_write(1u);
-    (void)frog_uart_puts_if_active(
-        "\r\nFROG Runner ready. Press Space or W to jump.\r\n"
-    );
 
     for (;;) {
         char value;
@@ -189,9 +186,6 @@ static bool frog_dino_run(void)
                 14u, 26u, "CRASH!  R TO RESTART  Q TO QUIT"
             );
             frog_ledr_write(0x3ffu);
-            (void)frog_uart_puts_if_active(
-                "Runner: crash. Press R to restart or Q to quit.\r\n"
-            );
             return frog_dino_wait_for_restart();
         }
         frog_dino_delay();
@@ -200,9 +194,9 @@ static bool frog_dino_run(void)
 
 int main(void)
 {
-    frog_console_input_init(&frog_dino_input);
-    frog_uart_clear_rx();
-    frog_uart_clear_errors();
+    frog_ps2_set_enabled(true);
+    frog_keyboard_input_init(&frog_dino_input);
+    frog_keyboard_input_clear(&frog_dino_input);
     frog_demo_signature = FROG_DINO_READY;
     while (frog_dino_run()) {
     }

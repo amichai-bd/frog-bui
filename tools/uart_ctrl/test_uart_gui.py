@@ -99,30 +99,6 @@ class FakeTransport:
         return responses
 
 
-class FakeTerminal:
-    def __init__(self) -> None:
-        self.closed = False
-        self.output = bytearray(b"FROG ready\r\n")
-        self.input = bytearray()
-
-    def close(self) -> None:
-        self.closed = True
-
-    def read(self, size: int) -> bytes:
-        if self.closed:
-            return b""
-        if self.output:
-            chunk = self.output[:size]
-            del self.output[:size]
-            return bytes(chunk)
-        time.sleep(0.002)
-        return b""
-
-    def write(self, data: bytes) -> None:
-        if self.closed:
-            raise uart_ctrl.TransportError("fake terminal is closed")
-        self.input.extend(data)
-
 
 def wait_operation(controller: GuiController, timeout: float = 2.0) -> dict:
     deadline = time.monotonic() + timeout
@@ -137,17 +113,10 @@ def wait_operation(controller: GuiController, timeout: float = 2.0) -> dict:
 class ControllerTests(unittest.TestCase):
     def setUp(self) -> None:
         self.transports: list[FakeTransport] = []
-        self.terminals: list[FakeTerminal] = []
-
         def transport_factory(port: str, baud: int, timeout: float) -> FakeTransport:
             transport = FakeTransport()
             self.transports.append(transport)
             return transport
-
-        def terminal_factory(port: str, baud: int, timeout: float) -> FakeTerminal:
-            terminal = FakeTerminal()
-            self.terminals.append(terminal)
-            return terminal
 
         self.builder_calls: list[tuple] = []
 
@@ -157,7 +126,6 @@ class ControllerTests(unittest.TestCase):
 
         self.controller = GuiController(
             transport_factory=transport_factory,
-            terminal_factory=terminal_factory,
             port_lister=lambda: [{"device": "COM_TEST", "description": "Mock FROG", "hwid": "FAKE"}],
             builder_actions={
                 "build-software": builder,
@@ -307,8 +275,7 @@ class ControllerTests(unittest.TestCase):
             [protocol.Opcode.PING, protocol.Opcode.RESUME],
         )
         self.assertEqual(first["result"]["cpu_state"], "running")
-        self.assertEqual(first["result"]["deployment_sw9"], 0)
-        self.assertEqual(first["result"]["application_uart_sw9"], 1)
+        self.assertIn("packetized Set-2", first["result"]["application_input"])
         self.assertEqual(
             self.controller.state()["game_workflow"]["active_game"],
             "snake-game",
@@ -420,38 +387,27 @@ class ControllerTests(unittest.TestCase):
                     report, "frog-welcome"
                 ))
 
-    def test_shutdown_releases_debug_and_terminal_resources(self) -> None:
+    def test_shutdown_releases_packet_transport(self) -> None:
         debug_transport = self.connect_and_halt()
         self.controller.shutdown()
         self.assertTrue(debug_transport.closed)
         self.assertEqual(self.controller.state()["connection"]["state"], "disconnected")
 
+    def test_keyboard_input_uses_connected_packet_transport(self) -> None:
         self.controller.connect("COM_TEST", 115200, 0.1)
         wait_operation(self.controller)
-        self.controller.enter_terminal()
-        wait_operation(self.controller)
-        terminal = self.terminals[-1]
-        self.controller.shutdown()
-        self.assertTrue(terminal.closed)
-        self.assertFalse(self.controller.state()["terminal"]["active"])
-
-    def test_terminal_switch_uses_raw_terminal_backend(self) -> None:
-        self.controller.connect("COM_TEST", 115200, 0.1)
-        wait_operation(self.controller)
-        debug_transport = self.transports[-1]
-        self.controller.enter_terminal()
+        transport = self.transports[-1]
+        self.controller.terminal_send("a\r")
         operation = wait_operation(self.controller)
         self.assertEqual(operation["status"], "passed")
-        time.sleep(0.02)
+        packets = transport.packets[-4:]
+        self.assertEqual([protocol.Opcode(packet[2]) for packet in packets], [protocol.Opcode.APPLICATION_INPUT] * 4)
+        self.assertEqual([int.from_bytes(packet[8:12], "little") for packet in packets], [0x1C, 0x1CF0, 0x5A, 0x5AF0])
         state = self.controller.state()
+        self.assertEqual(state["connection"]["state"], "connected")
         self.assertTrue(state["terminal"]["active"])
-        self.assertIn("FROG ready", state["terminal"]["text"])
-        self.assertTrue(debug_transport.closed)
-        self.controller.terminal_send("hello\r")
-        self.assertEqual(bytes(self.terminals[-1].input), b"hello\r")
-        self.controller.exit_terminal()
-        self.assertEqual(wait_operation(self.controller)["status"], "passed")
-        self.assertEqual(self.controller.state()["connection"]["state"], "disconnected")
+        self.assertEqual(state["terminal"]["sent_bytes"], 2)
+        self.assertEqual(state["terminal"]["text"], "a\n")
 
     def test_live_update_has_conservative_interval_floor(self) -> None:
         self.connect_and_halt()
@@ -581,7 +537,7 @@ class HttpAndAssetTests(unittest.TestCase):
         self.assertIn("Issue #164 limitation", html)
         self.assertIn('id="gameOpenTerminal"', html)
         self.assertIn('id="setVgaColor"', html)
-        self.assertIn("Only text entered in this box", html)
+        self.assertIn("Only submitted text is sent", html)
         self.assertNotIn("1 · Build Game", html)
         self.assertNotIn("2A · UART Load", html)
         self.assertNotIn("resident FPGA arcade", html)
@@ -592,6 +548,7 @@ class HttpAndAssetTests(unittest.TestCase):
         )
         self.assertIn("state.game_workflow.active_game || state.games[0]?.selector", script)
         self.assertNotIn("/api/arcade/command", script)
+        self.assertNotIn("!terminal", script)
 
 
 if __name__ == "__main__":

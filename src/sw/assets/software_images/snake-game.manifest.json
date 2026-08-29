@@ -1,7 +1,7 @@
 {
   "schema": "frog.software_image.v1",
   "selector": "snake-game",
-  "description": "Source-built FROG Snake game for VGA with UART-terminal and PS/2 WASD controls.",
+  "description": "Source-built FROG Snake game for VGA with packet-UART and PS/2 keyboard WASD controls.",
   "entry": "_start",
   "architecture": "rv32i",
   "abi": "ilp32",
@@ -11,6 +11,7 @@
     "src/sw/runtime/vga_text.c",
     "src/sw/runtime/uart.c",
     "src/sw/runtime/keyboard.c",
+    "src/sw/runtime/keyboard_input.c",
     "src/sw/runtime/console_input.c",
     "src/sw/runtime/snake_game.c",
     "src/sw/assets/frog_vga_text_seed.c",

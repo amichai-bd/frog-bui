@@ -132,13 +132,12 @@
     "uartWriteMasks": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["control", "tx_data"],
+      "required": ["control"],
       "properties": {
-        "control": {"$ref": "#/$defs/unsigned"},
-        "tx_data": {"$ref": "#/$defs/unsigned"}
+        "control": {"$ref": "#/$defs/unsigned"}
       }
     },
-    "uartTerminal": {
+    "uartApplicationInput": {
       "type": "object",
       "additionalProperties": false,
       "required": ["fifo_depth", "data_fields", "status_fields", "control_fields"],
@@ -151,17 +150,12 @@
         },
         "status_fields": {
           "type": "object", "additionalProperties": false,
-          "required": ["rx_ready", "tx_ready", "rx_full", "tx_busy", "rx_count", "rx_overflow_seen", "rx_frame_error_seen", "tx_overflow_seen", "active"],
+          "required": ["ready", "full", "count", "overflow_seen"],
           "properties": {
-            "rx_ready": {"$ref": "#/$defs/field"},
-            "tx_ready": {"$ref": "#/$defs/field"},
-            "rx_full": {"$ref": "#/$defs/field"},
-            "tx_busy": {"$ref": "#/$defs/field"},
-            "rx_count": {"$ref": "#/$defs/field"},
-            "rx_overflow_seen": {"$ref": "#/$defs/field"},
-            "rx_frame_error_seen": {"$ref": "#/$defs/field"},
-            "tx_overflow_seen": {"$ref": "#/$defs/field"},
-            "active": {"$ref": "#/$defs/field"}
+            "ready": {"$ref": "#/$defs/field"},
+            "full": {"$ref": "#/$defs/field"},
+            "count": {"$ref": "#/$defs/field"},
+            "overflow_seen": {"$ref": "#/$defs/field"}
           }
         },
         "control_fields": {
@@ -305,7 +299,7 @@
     "uartBlock": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["base_region", "access_width", "behavior", "offsets", "access", "read_masks", "write_masks", "terminal"],
+      "required": ["base_region", "access_width", "behavior", "offsets", "access", "read_masks", "write_masks", "application_input"],
       "properties": {
         "base_region": {"type": "string"},
         "access_width": {"enum": [8, 16, 32]},
@@ -314,7 +308,7 @@
         "access": {"$ref": "#/$defs/uartAccess"},
         "read_masks": {"$ref": "#/$defs/uartReadMasks"},
         "write_masks": {"$ref": "#/$defs/uartWriteMasks"},
-        "terminal": {"$ref": "#/$defs/uartTerminal"}
+        "application_input": {"$ref": "#/$defs/uartApplicationInput"}
       }
     },
     "boardBlock": {

@@ -113,6 +113,17 @@ class De10LiteProjectContractTests(unittest.TestCase):
         ):
             self.assertIn(instance, top)
         self.assertIn(".rst_25MHz", top)
+        self.assertIn("assign UART_TXD = packet_uart_tx", top)
+        self.assertIn("uart_application_input_req", top)
+        for removed_mode_marker in (
+            "uart_terminal_mode", "terminal_uart_tx", "debug_uart_rst",
+            "SW[9] ?", "? terminal_uart_tx",
+        ):
+            self.assertNotIn(removed_mode_marker, top)
+
+        qsf = (BOARD_ROOT / "frog_cpu_de10_lite.qsf").read_text(encoding="utf-8")
+        self.assertIn("uart_application_input.sv", qsf)
+        self.assertNotIn("uart_terminal.sv", qsf)
 
         sdc = (BOARD_ROOT / "frog_cpu_de10_lite.sdc").read_text(
             encoding="utf-8"

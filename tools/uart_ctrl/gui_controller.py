@@ -35,7 +35,7 @@ MIN_LIVE_INTERVAL_SECONDS = 1.0
 MAX_LIVE_INTERVAL_SECONDS = 30.0
 MAX_LOG_ENTRIES = 500
 MAX_RECENT_OPERATIONS = 20
-MAX_TERMINAL_BYTES = 65536
+MAX_INPUT_HISTORY_CHARS = 65536
 VGA_FONT_BYTES = 256 * 16
 DEFAULT_FITTED_BASE_SELECTOR = "frog-welcome"
 GAME_SELECTORS = {
@@ -190,13 +190,11 @@ class GuiController:
         self,
         *,
         transport_factory: Callable[[str, int, float], object] = uart_ctrl.SerialTransport,
-        terminal_factory: Callable[[str, int, float], object] = uart_ctrl.SerialTerminal,
         port_lister: Callable[[], list[dict]] = _default_port_lister,
         builder_actions: Optional[dict[str, Callable[..., dict]]] = None,
     ) -> None:
         self._lock = threading.RLock()
         self._transport_factory = transport_factory
-        self._terminal_factory = terminal_factory
         self._port_lister = port_lister
         self._builder_actions = builder_actions or {
             "build-software": frog_builder.run_software_image,
@@ -220,13 +218,8 @@ class GuiController:
         }
         self._font_rows = _load_vga_font_rows()
         self._transport: Optional[object] = None
-        self._terminal: Optional[object] = None
-        self._terminal_stop = threading.Event()
-        self._terminal_thread: Optional[threading.Thread] = None
-        self._terminal_bytes = bytearray()
+        self._terminal_text = ""
         self._terminal_sent = 0
-        self._terminal_received = 0
-        self._terminal_error: Optional[dict] = None
         self._operation: Optional[OperationRecord] = None
         self._recent: deque[dict] = deque(maxlen=MAX_RECENT_OPERATIONS)
         self._logs: deque[dict] = deque(maxlen=MAX_LOG_ENTRIES)
@@ -309,11 +302,13 @@ class GuiController:
                 "programs": self._programs(),
                 "memory_map": self._memory_map_view(),
                 "terminal": {
-                    "active": self._terminal is not None,
-                    "text": bytes(self._terminal_bytes).decode("utf-8", errors="replace"),
+                    "active": self._transport is not None and self._connection_state == "connected",
+                    "mode": "packet-keyboard-input",
+                    "text": self._terminal_text,
                     "sent_bytes": self._terminal_sent,
-                    "received_bytes": self._terminal_received,
-                    "error": copy.deepcopy(self._terminal_error),
+                    "received_bytes": 0,
+                    "output_supported": False,
+                    "error": None,
                 },
                 "recent_operations": copy.deepcopy(list(self._recent)),
                 "logs": copy.deepcopy(list(self._logs)),
@@ -407,8 +402,6 @@ class GuiController:
 
         def action(operation: OperationRecord) -> dict:
             with self._lock:
-                if self._terminal is not None:
-                    raise StateError("Exit application terminal mode before connecting debug transport.")
                 self._connection_state = "connecting"
                 self._connection_error = None
                 self._selected_port = port
@@ -439,7 +432,6 @@ class GuiController:
         def action(operation: OperationRecord) -> dict:
             self.stop_live_update()
             with self._lock:
-                self._stop_terminal_locked()
                 self._close_object(self._transport)
                 self._transport = None
                 self._connection_state = "disconnected"
@@ -849,8 +841,7 @@ class GuiController:
                 "deployment": "mif-reload-and-safe-program",
                 "ready_to_play": True,
                 "cpu_state": "running",
-                "deployment_sw9": 0,
-                "application_uart_sw9": 1,
+                "application_input": "packetized Set-2 over the connected UART; no SW9 mode switch",
             }
 
         title = next(item["title"] for item in self._games() if item["selector"] == game)
@@ -991,63 +982,46 @@ class GuiController:
 
         return self.start_operation(f"UART Load: {selector}", "uart-load", action)
 
-    # ----- application terminal ----------------------------------------
-
-    def enter_terminal(self) -> dict:
-        def action(operation: OperationRecord) -> dict:
-            self.stop_live_update()
-            with self._lock:
-                if self._terminal is not None:
-                    raise StateError("Application terminal mode is already active.")
-                if not self._selected_port or self._transport is None:
-                    raise StateError("Select and connect a serial port before entering terminal mode.")
-                port, baud, timeout = self._selected_port, self._baud, self._timeout
-                self._close_object(self._transport)
-                self._transport = None
-                self._connection_state = "terminal"
-                self._implementation_id = None
-            terminal = self._terminal_factory(port, baud, timeout)
-            with self._lock:
-                self._terminal = terminal
-                self._terminal_stop.clear()
-                self._terminal_error = None
-                self._cpu_state = "running"
-                self._cpu_state_basis = "Application terminal mode does not expose packet-debug CPU state; running is expected."
-            self._start_terminal_reader()
-            operation.progress = {"phase": "raw terminal open", "port": port}
-            return {"port": port, "mode": "raw-application-uart", "debug_packets": False}
-
-        return self.start_operation("Enter application terminal", "terminal", action)
-
-    def exit_terminal(self) -> dict:
-        def action(operation: OperationRecord) -> dict:
-            with self._lock:
-                self._stop_terminal_locked()
-                self._connection_state = "disconnected"
-                self._connection_error = None
-                self._cpu_state = "unknown"
-                self._cpu_state_basis = "Terminal closed; set SW9=0 while idle, then reconnect debug transport."
-            operation.progress = {"phase": "terminal closed"}
-            return {"terminal_active": False, "reconnect_required": True}
-
-        return self.start_operation("Exit application terminal", "terminal", action)
+    # ----- packetized application input -------------------------------
 
     def terminal_send(self, text: str) -> dict:
-        data = str(text).encode("utf-8")
-        if not data:
-            return {"sent": 0}
-        with self._lock:
-            if self._terminal is None:
-                raise StateError("Application terminal mode is not active.")
-            terminal = self._terminal
-        terminal.write(data)
-        with self._lock:
-            self._terminal_sent += len(data)
-        return {"sent": len(data)}
+        value = str(text)
+        if not value:
+            return {"sent": 0, "acknowledged_events": 0}
+
+        def action(operation: OperationRecord) -> dict:
+            self._require_debug_connection()
+            planner = uart_ctrl.Planner()
+            event_count = 0
+            for character in value:
+                for event in uart_ctrl.set2_character_events(character):
+                    data = sum(byte << (index * 8) for index, byte in enumerate(event))
+                    planner.add(
+                        Opcode.APPLICATION_INPUT,
+                        data=data,
+                        byte_enable=(1 << len(event)) - 1,
+                    )
+                    event_count += 1
+            operation.progress = {
+                "phase": "sending acknowledged Set-2 events",
+                "events": event_count,
+            }
+            responses = self._run_exchanges(planner.exchanges)
+            with self._lock:
+                self._terminal_text += value.replace("\r", "\n")
+                self._terminal_text = self._terminal_text[-MAX_INPUT_HISTORY_CHARS:]
+                self._terminal_sent += len(value)
+            return {
+                "sent": len(value),
+                "acknowledged_events": len(responses),
+                "automatic_retry": False,
+            }
+
+        return self.start_operation("Send application keyboard input", "terminal", action)
 
     def clear_terminal(self) -> dict:
         with self._lock:
-            self._terminal_bytes.clear()
+            self._terminal_text = ""
         return {"cleared": True}
 
     # ----- logs ---------------------------------------------------------
@@ -1063,7 +1037,6 @@ class GuiController:
 
         self.stop_live_update()
         with self._lock:
-            self._stop_terminal_locked()
             self._close_object(self._transport)
             self._transport = None
             self._connection_state = "disconnected"
@@ -1130,8 +1103,6 @@ class GuiController:
     def _prepare_for_programming(self) -> None:
         self.stop_live_update()
         with self._lock:
-            if self._terminal is not None:
-                raise StateError("Exit application terminal mode before programming the FPGA.")
             self._close_object(self._transport)
             self._transport = None
             self._connection_state = "disconnected"
@@ -1232,8 +1203,7 @@ class GuiController:
             ),
             "uses_mif_reload": True,
             "resident_arcade": False,
-            "deployment_sw9": 0,
-            "application_uart_sw9": 1,
+            "application_input": "packetized Set-2 over the connected debug transport; no SW9 mode switch",
         }
 
     def _uart_args(
@@ -1311,39 +1281,6 @@ class GuiController:
         exit_method = getattr(value, "__exit__", None)
         if callable(exit_method):
             exit_method(None, None, None)
-
-    def _start_terminal_reader(self) -> None:
-        def reader() -> None:
-            while not self._terminal_stop.is_set():
-                with self._lock:
-                    terminal = self._terminal
-                if terminal is None:
-                    return
-                try:
-                    chunk = terminal.read(256)
-                except Exception as exc:
-                    error = _error_dict(exc)
-                    with self._lock:
-                        self._terminal_error = error
-                        self._stop_terminal_locked()
-                        self._connection_state = "error"
-                        self._connection_error = error
-                    self._log("error", "terminal", f"Terminal read failed: {exc}", details=error)
-                    return
-                if chunk:
-                    with self._lock:
-                        self._terminal_bytes.extend(chunk)
-                        if len(self._terminal_bytes) > MAX_TERMINAL_BYTES:
-                            del self._terminal_bytes[:-MAX_TERMINAL_BYTES]
-                        self._terminal_received += len(chunk)
-
-        self._terminal_thread = threading.Thread(target=reader, name="frog-gui-terminal", daemon=True)
-        self._terminal_thread.start()
-
-    def _stop_terminal_locked(self) -> None:
-        self._terminal_stop.set()
-        self._close_object(self._terminal)
-        self._terminal = None
 
     def _log(self, level: str, category: str, message: str, *, details: Optional[dict] = None) -> None:
         entry = {
@@ -1440,7 +1377,7 @@ class GuiController:
                 "selector": "fpga-demo",
                 "title": "Math Challenge",
                 "description": "Answer an endless set of arithmetic questions and trigger the LED party.",
-                "controls": "Use a PS/2 keyboard, or the Terminal view with SW9=1: numbers, Enter, and Q.",
+                "controls": "Use a PS/2 keyboard or the GUI Keyboard Input view: numbers, Enter, and Q.",
                 "accent": "cyan",
             },
             {

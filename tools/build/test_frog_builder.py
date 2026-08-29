@@ -841,6 +841,22 @@ class BuilderUxTests(unittest.TestCase):
         self.assertIn("RESULT: PASS", text)
         self.assertIn("Log: workdir/builder-logs/uart_debug_smoke_latest.log", text)
 
+    def test_tb_summary_extraction_keeps_uart_application_input_evidence(self):
+        extracted = frog_builder._extract_tb_summary_lines(
+            "SoC software TB summary: selector=uart-application-input errors=0\n"
+            "UART application-input evidence: retires_during=946 "
+            "debug_requests=0 halt_cycles=0\n"
+            "RESULT: PASS\n"
+        )
+        self.assertEqual(
+            extracted,
+            [
+                "SoC software TB summary: selector=uart-application-input errors=0",
+                "UART application-input evidence: retires_during=946 "
+                "debug_requests=0 halt_cycles=0",
+            ],
+        )
+
     def test_regression_text_summarizes_pass_fail_without_noise(self):
         report = {
             "level": "level0",
@@ -1219,7 +1235,8 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("frog_console_io_smoke()", source)
         self.assertIn("src/sw/runtime/mmio_api_smoke.c", manifest["sources"])
         for runtime_source in (
-            "uart.c", "vga_text.c", "vga_font.c", "keyboard.c", "console_input.c",
+            "uart.c", "vga_text.c", "vga_font.c", "keyboard.c",
+            "keyboard_input.c", "console_input.c",
             "console_io.c", "console_io_smoke.c", "platform_api_smoke.c",
         ):
             self.assertIn(f"src/sw/runtime/{runtime_source}", manifest["sources"])
@@ -1229,6 +1246,10 @@ class RegressionRunnerTests(unittest.TestCase):
         ]
         self.assertIn(
             "src/sw/include/frog/console_io.h",
+            c_smoke_selector["required_files"],
+        )
+        self.assertIn(
+            "src/sw/include/frog/keyboard_input.h",
             c_smoke_selector["required_files"],
         )
         self.assertNotIn(
@@ -1292,8 +1313,8 @@ class RegressionRunnerTests(unittest.TestCase):
                 "source": "console_demo.c",
                 "signature": "0x434f4e53",
                 "markers": (
-                    "frog_console_input_poll",
-                    "frog_console_input_poll_ps2",
+                    "frog_keyboard_input_poll",
+                    "frog_console_input_feed_event",
                     "frog_console_demo_read",
                     "frog_ps2_set_enabled",
                     "FROG CONSOLE",
@@ -1312,8 +1333,8 @@ class RegressionRunnerTests(unittest.TestCase):
                     "frog_uart_rx_ready",
                     "frog_uart_getc",
                     "frog_fpga_demo_read_line",
-                    "Wrong, try again.",
-                    "Correct! LED party!",
+                    "WRONG, TRY AGAIN.",
+                    "CORRECT! LED PARTY!",
                     "frog_fpga_demo_led_party",
                     "FROG_FPGA_DEMO_EXITED",
                     "for (;;)",
@@ -1338,9 +1359,9 @@ class RegressionRunnerTests(unittest.TestCase):
                 "signature": "0x534e414b",
                 "markers": (
                     "FROG SNAKE",
-                    "frog_console_input_poll_ps2",
-                    "frog_uart_rx_ready",
-                    "frog_uart_puts_if_active",
+                    "frog_keyboard_input_poll",
+                    "frog_console_input_feed_event",
+                    "frog_keyboard_input_clear",
                     "frog_snake_next_apple",
                     "GAME OVER - R TO RESTART",
                     "for (;;)",
@@ -1352,9 +1373,9 @@ class RegressionRunnerTests(unittest.TestCase):
                 "signature": "0x44494e4f",
                 "markers": (
                     "FROG RUNNER",
-                    "frog_console_input_poll_ps2",
-                    "frog_uart_rx_ready",
-                    "frog_uart_puts_if_active",
+                    "frog_keyboard_input_poll",
+                    "frog_console_input_feed_event",
+                    "frog_keyboard_input_clear",
                     "frog_dino_jump_rows",
                     "CRASH!  R TO RESTART",
                     "for (;;)",
@@ -1366,9 +1387,9 @@ class RegressionRunnerTests(unittest.TestCase):
                 "signature": "0x54494354",
                 "markers": (
                     "FROG TIC-TAC-TOE",
-                    "frog_console_input_poll_ps2",
-                    "frog_uart_rx_ready",
-                    "frog_uart_puts_if_active",
+                    "frog_keyboard_input_poll",
+                    "frog_console_input_feed_event",
+                    "frog_keyboard_input_clear",
                     "frog_tic_winner",
                     "YOU WIN!",
                     "for (;;)",
@@ -1447,12 +1468,19 @@ class RegressionRunnerTests(unittest.TestCase):
 
             if selector in {"snake-game", "dino-game", "tic-tac-toe"}:
                 self.assertEqual(
-                    source.count("frog_uart_puts("), 0,
-                    f"{selector} must route optional output through the platform guard",
+                    source.count("frog_uart_puts"), 0,
+                    f"{selector} output must remain VGA/LED-backed",
                 )
+                self.assertIn(
+                    "src/sw/runtime/keyboard_input.c", manifest["sources"]
+                )
+                self.assertIn("src/sw/runtime/uart.c", manifest["sources"])
 
             if selector == "console-demo":
-                self.assertIn("frog_ps2_status_read_raw", source)
+                self.assertIn(
+                    "src/sw/runtime/keyboard_input.c", manifest["sources"]
+                )
+                self.assertIn("src/sw/runtime/uart.c", manifest["sources"])
             if expected["simulation_first"]:
                 sim_report = frog_builder.run_software_image_sim(
                     selector, dry_run=True
@@ -1505,6 +1533,18 @@ class RegressionRunnerTests(unittest.TestCase):
                 "timeout_seconds": 240,
                 "required_log_markers": [
                     "SoC software TB summary: selector=console-demo", "RESULT: PASS",
+                ],
+            },
+            "uart-application-input-soc-software": {
+                "selector": "uart-application-input",
+                "builder_action": "-software_image_sim",
+                "args": ["-selector", "uart-application-input"],
+                "runner": "self-hosted",
+                "timeout_seconds": 300,
+                "required_log_markers": [
+                    "SoC software TB summary: selector=uart-application-input",
+                    "UART application-input evidence:",
+                    "RESULT: PASS",
                 ],
             },
         }
