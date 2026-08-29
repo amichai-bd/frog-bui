@@ -1705,6 +1705,9 @@ SOFTWARE_IMAGE_SELECTORS = {
     "tic-tac-toe": _demo_software_image_selector(
         "tic-tac-toe", "src/sw/runtime/tic_tac_toe.c"
     ),
+    "tetris-game": _demo_software_image_selector(
+        "tetris-game", "src/sw/runtime/tetris_game.c"
+    ),
     "illegal-trap-runtime": _illegal_trap_software_image_selector(),
 }
 

@@ -1447,6 +1447,23 @@ class RegressionRunnerTests(unittest.TestCase):
                 ),
                 "simulation_first": False,
             },
+            "tetris-game": {
+                "source": "tetris_game.c",
+                "signature": "0x54455452",
+                "markers": (
+                    "FROG TETRIS",
+                    "frog_keyboard_input_poll",
+                    "frog_console_input_feed_event",
+                    "frog_keyboard_input_clear",
+                    "frog_tetris_masks",
+                    "frog_tetris_clear_lines",
+                    "frog_tetris_update_level",
+                    "LEVEL 01",
+                    "DETERMINISTIC PRACTICE BAG",
+                    "for (;;)",
+                ),
+                "simulation_first": False,
+            },
         }
         signatures = set()
 
@@ -1498,7 +1515,7 @@ class RegressionRunnerTests(unittest.TestCase):
                 "initialized_signature"
                 if selector in {
                     "fpga-demo", "frog-welcome", "snake-game", "dino-game",
-                    "tic-tac-toe"
+                    "tic-tac-toe", "tetris-game"
                 }
                 else "pass_signature"
             )
@@ -1517,7 +1534,9 @@ class RegressionRunnerTests(unittest.TestCase):
             for marker in expected["markers"]:
                 self.assertIn(marker, source)
 
-            if selector in {"snake-game", "dino-game", "tic-tac-toe"}:
+            if selector in {
+                "snake-game", "dino-game", "tic-tac-toe", "tetris-game"
+            }:
                 self.assertEqual(
                     source.count("frog_uart_puts"), 0,
                     f"{selector} output must remain VGA/LED-backed",

@@ -19,6 +19,7 @@ descriptors. Generated CPU and display memories always come from one build.
 | `snake-game` | Source-built VGA arena, deterministic game state, LED score, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
 | `dino-game` | Source-built VGA runner, deterministic jump/obstacle state, LED score, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
 | `tic-tac-toe` | Source-built two-player VGA match with scanned names/round count, alternating turns, scores, result LEDs, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
+| `tetris-game` | Source-built deterministic 10x18 VGA Tetris game with all tetrominoes, line clearing, scoring, level-based gravity, visible drop speed, and source-agnostic PS/2/packet-UART keyboard controls. | Build/load/program-capable board game; hosted checks prove descriptor/artifact wiring while connected-board acceptance measures complete VGA reads and demonstrates autonomous live play. |
 | `frog-welcome` | Standalone VGA/LEDR/HEX board demo with switch-selected modes, edge-detected `KEY1`, a six-entry SHARON/HILA/AMICHA plus diagnostic-word sequence, and four memory outputs. | Default build/reload/program selector for the base SOF; hosted tests exercise its state transitions and rendered MMIO/text state without claiming FPGA execution. |
 
 `python tools/build/frog_builder.py -software_image -selector <selector>` builds
@@ -59,7 +60,7 @@ LEDR success chase are target-owned evidence. `console-demo` consumes only
 source-aware adapter over the physical PS/2 FIFO and packet-UART input FIFO;
 the host substitutes deterministic tri-state sources. The SoC test serializes
 both interfaces, including an attempted UART source change during a PS/2 `E0`
-event. Snake, Runner, and Tic-Tac-Toe use the same adapter, so PS/2 and
+event. Snake, Runner, Tic-Tac-Toe, and Tetris use the same adapter, so PS/2 and
 acknowledged packet-UART events reach one application input path without SW9
 mode switching. Their output remains VGA/LED-backed. This is simulator evidence,
 not physical UART or board execution.

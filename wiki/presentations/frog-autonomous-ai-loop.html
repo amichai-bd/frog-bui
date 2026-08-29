@@ -236,34 +236,34 @@
             <div class="screen-word">Player X name:</div>
           </div>
           <div class="stack" aria-label="VGA observation path">
-            <div class="stack-layer"><strong>Peek</strong><span>UART burst-reads VGA text memory while the CPU runs</span></div>
+            <div class="stack-layer"><strong>Peek</strong><span>38 UART bursts read all 2,400 VGA cells in about 150 ms</span></div>
             <div class="stack-layer"><strong>Decode</strong><span>Translate character cells into rows of terminal text</span></div>
-            <div class="stack-layer"><strong>Reason</strong><span>Compare the observed screen with the expected program state</span></div>
-            <div class="stack-layer"><strong>Act</strong><span>Send the next key or revise hardware/software</span></div>
+            <div class="stack-layer"><strong>Reason</strong><span>Plan a complete Tetris placement from one full-screen snapshot</span></div>
+            <div class="stack-layer"><strong>Act</strong><span>Send paced keys, then observe again after lock or line clear</span></div>
           </div>
         </div>
         <footer class="slide-foot"><span>Visible pixels become agent-readable evidence</span><span>12 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/display.md; wiki/src/rtl/MAS/MAS_vga.md; wiki/src/rtl/MAS/MAS_memory_subsystem.md; GitHub Issue #216.</aside>
+        <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/display.md; wiki/src/rtl/MAS/MAS_vga.md; wiki/src/rtl/MAS/MAS_memory_subsystem.md; GitHub Issues #216 and #220. [Board evidence] 20 complete-screen samples averaged about 149.8 ms on the connected DE10-Lite.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-13-title" tabindex="-1" hidden>
         <header class="slide-head">
           <p class="eyebrow">Closed-loop execution</p>
           <h2 id="slide-13-title">Change → Run → Observe → Decide</h2>
-          <p class="claim">Each observation supplies the context for the next autonomous engineering action.</p>
+          <p class="claim">A real Tetris run joins implementation, review, deployment, live observation, and control into one autonomous engineering task.</p>
         </header>
         <div class="slide-canvas">
           <div class="loop" aria-label="Autonomous AI engineering feedback loop">
-            <article class="node"><strong>1 · Implement</strong><span>RTL, DV, software, specs, or tools</span></article>
-            <article class="node"><strong>2 · Verify</strong><span>Static checks, build, simulation, regression</span></article>
-            <article class="node accent-node"><strong>3 · Deploy</strong><span>Synthesize/program or load a new image</span></article>
-            <article class="node"><strong>4 · Stimulate</strong><span>UART packets, keyboard events, program choices</span></article>
-            <article class="node gold-node"><strong>5 · Observe</strong><span>Responses, memory, MMIO, signatures, VGA text</span></article>
-            <article class="node"><strong>6 · Decide</strong><span>Pass, diagnose, revise, or escalate uncertainty</span></article>
+            <article class="node"><strong>1 · Implement</strong><span>Tetris C, selector, DV contract, specs</span></article>
+            <article class="node"><strong>2 · Verify</strong><span>RV32I build, contract tests, code review</span></article>
+            <article class="node accent-node"><strong>3 · Deploy</strong><span>UART-load the image onto the DE10-Lite</span></article>
+            <article class="node"><strong>4 · Stimulate</strong><span>Inject paced Set-2 placement sequences</span></article>
+            <article class="node gold-node"><strong>5 · Observe</strong><span>Read the whole board, score, lines, level, speed</span></article>
+            <article class="node"><strong>6 · Decide</strong><span>Choose the next placement or revise the code</span></article>
           </div>
         </div>
         <footer class="slide-foot"><span>The target participates in its own verification</span><span>13 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] AGENTS.md; wiki/tools/BKM-tools.md; wiki/devops/python-builder.md; wiki/tools/uart-cli/specs.md; wiki/src/sw/programs.md.</aside>
+        <aside class="speaker-notes">[Sources] AGENTS.md; wiki/tools/BKM-tools.md; wiki/devops/python-builder.md; wiki/tools/uart-cli/specs.md; wiki/src/sw/programs.md; src/sw/runtime/tetris_game.c; GitHub Issue #220.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-14-title" tabindex="-1" hidden>
@@ -303,10 +303,10 @@
             <article class="concept"><strong>Observable</strong>Memory, MMIO, responses, and VGA text become machine-readable evidence.</article>
             <article class="concept"><strong>Accountable</strong>Tests, reports, review, and explicit limits keep the result trustworthy.</article>
           </div>
-          <p class="lead">The important artifact is not only a programmed FPGA. It is a repeatable loop that can understand a goal, change the system, operate it, see the outcome, and keep improving it.</p>
+          <p class="lead">The important artifact is not only a programmed FPGA. The Tetris case shows a repeatable AI loop that codes and reviews the stack, deploys through the CLI, reads the live VGA state, plays through UART, and improves from physical evidence.</p>
         </div>
         <footer class="slide-foot"><span>F.R.O.G · Autonomous AI-to-FPGA Engineering Loop</span><span>15 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] AGENTS.md; wiki/project/system-architecture.md; wiki/devops/python-builder.md; wiki/tools/uart-cli/specs.md; wiki/src/sw/programs.md; GitHub Issues #214 and #216.</aside>
+        <aside class="speaker-notes">[Sources] AGENTS.md; wiki/project/system-architecture.md; wiki/devops/python-builder.md; wiki/tools/uart-cli/specs.md; wiki/src/sw/programs.md; GitHub Issues #214, #216, and #220.</aside>
       </section>
     </div>
 

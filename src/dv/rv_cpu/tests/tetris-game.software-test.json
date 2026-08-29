@@ -1,0 +1,11 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "tetris-game",
+  "software_manifest": "src/sw/assets/software_images/tetris-game.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/tetris-game/tetris-game.image.json",
+  "imem_mif": "workdir/build/software_images/tetris-game/tetris-game.imem.mif",
+  "dmem_mif": "workdir/build/software_images/tetris-game/tetris-game.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/tetris-game/tetris-game.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/tetris-game/tetris-game.vga_font.mif",
+  "initialized_signature": {"symbol": "frog_demo_signature", "value": "0x54455452"}
+}
