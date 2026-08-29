@@ -92,8 +92,8 @@ bool frog_console_output_init(
 
 // Required subset: %c, %s, %d, %u, %x, %X, and %%. Unsupported syntax is
 // rejected before output. Success returns the accepted character count.
-int frog_printf(frog_output_t *output, const char *format, ...);
-int frog_vprintf(
+int frog_output_printf(frog_output_t *output, const char *format, ...);
+int frog_output_vprintf(
     frog_output_t *output,
     const char *format,
     va_list arguments
@@ -109,8 +109,8 @@ int frog_readline(frog_input_t *input, size_t *length);
 
 // Required subset: %c, %d, %u, %x, and width-bounded %s. A %s argument is a
 // frog_scan_string_t *, not a bare pointer, and width must be below capacity.
-int frog_scanf(frog_input_t *input, const char *format, ...);
-int frog_vscanf(
+int frog_input_scanf(frog_input_t *input, const char *format, ...);
+int frog_input_vscanf(
     frog_input_t *input,
     const char *format,
     va_list arguments

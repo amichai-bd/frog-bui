@@ -75,7 +75,7 @@ self-check must reach the passing signature and final public VGA oracles.
 
 | Selector | Completion | Required program-specific evidence |
 | --- | --- | --- |
-| `c-smoke` | `0x46524f47` at DMEM offset zero | Cursor/control, formatting, parsing, bounded-line, and scan checks complete in target software; final `=0` VGA cells, final-cell clipping safety, and full retire comparison pass. |
+| `c-smoke` | `0x46524f47` at DMEM offset zero | Cursor/control, formatting, parsing, bounded-line, scan, and PS/2/UART default-stdio equivalence checks complete in target software; final `=0` VGA cells, final-cell clipping safety, and full retire comparison pass. |
 | `mmio-basic` | `0x4d4d494f` at DMEM offset zero | LEDR `0x155`, HEX0-HEX5, VGA color, and full retire comparison. |
 | `illegal-trap-runtime` | `0x54524150` at DMEM offset zero | Three illegal traps, saved cause/PC/value state, LEDR `3`, and full retire comparison. |
 | `vga-pixel-smoke` | `0x56474150` at DMEM offset zero | Text cells, selected custom-glyph rows, placed glyph, color `0xf1`, foreground/background/blank pixels, active-low HSYNC/VSYNC widths, and CPU-domain visible/hblank/vblank status after low-to-high phase anchoring and CDC settling. |

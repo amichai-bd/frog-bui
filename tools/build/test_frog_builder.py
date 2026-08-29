@@ -942,7 +942,9 @@ class RegressionRunnerTests(unittest.TestCase):
                                 for item in compile_command), source)
         self.assertIn("-lib", simulate_command)
         self.assertNotIn("-work", simulate_command)
-        self.assertEqual(simulate_command[simulate_command.index("-lib") + 1], "work")
+        self.assertEqual(
+            simulate_command[simulate_command.index("-lib") + 1], "work"
+        )
         self.assertEqual(
             run_command.call_args_list[2].args[1],
             frog_builder.REPO_ROOT / "workdir" / "uart-debug-smoke",
@@ -1241,11 +1243,13 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("frog_mmio_api_smoke();", source)
         self.assertIn("frog_platform_api_smoke()", source)
         self.assertIn("frog_console_io_smoke()", source)
+        self.assertIn("frog_stdio_smoke()", source)
         self.assertIn("src/sw/runtime/mmio_api_smoke.c", manifest["sources"])
         for runtime_source in (
             "uart.c", "vga_text.c", "vga_font.c", "keyboard.c",
             "keyboard_input.c", "console_input.c",
-            "console_io.c", "console_io_smoke.c", "platform_api_smoke.c",
+            "console_io.c", "stdio.c", "stdio_smoke.c", "console_io_smoke.c",
+            "platform_api_smoke.c",
         ):
             self.assertIn(f"src/sw/runtime/{runtime_source}", manifest["sources"])
         c_smoke_selector = frog_builder.SOFTWARE_IMAGE_SELECTORS["c-smoke"]
@@ -1260,6 +1264,28 @@ class RegressionRunnerTests(unittest.TestCase):
             "src/sw/include/frog/keyboard_input.h",
             c_smoke_selector["required_files"],
         )
+        self.assertIn(
+            "src/sw/include/frog/stdio.h",
+            c_smoke_selector["required_files"],
+        )
+        stdio_header = (
+            frog_builder.REPO_ROOT
+            / "src" / "sw" / "include" / "frog" / "stdio.h"
+        ).read_text(encoding="utf-8")
+        stdio_source = (
+            frog_builder.REPO_ROOT / "src" / "sw" / "runtime" / "stdio.c"
+        ).read_text(encoding="utf-8")
+        for marker in (
+            "frog_printf", "frog_vprintf", "frog_scanf", "frog_vscanf",
+            "frog_stdio_init_sources",
+        ):
+            self.assertIn(marker, stdio_header)
+        for marker in (
+            "frog_keyboard_input_poll", "frog_console_input_feed_event",
+            "frog_output_vprintf", "frog_input_vscanf",
+            "frog_ps2_set_enabled(true)",
+        ):
+            self.assertIn(marker, stdio_source)
         self.assertNotIn(
             "src/sw/include/frog/console_io.h",
             illegal_selector["required_files"],
@@ -2163,6 +2189,10 @@ class RegressionRunnerTests(unittest.TestCase):
                       run_command.call_args_list[2].args[0])
         self.assertIn("+FONT_LAST_VALUE=7e",
                       run_command.call_args_list[2].args[0])
+        simulate_command = run_command.call_args_list[2].args[0]
+        self.assertIn("-lib", simulate_command)
+        self.assertNotIn("-work", simulate_command)
+        self.assertEqual(simulate_command[simulate_command.index("-lib") + 1], "work")
         _attach_sim_log.assert_called_once()
 
     def test_fresh_software_image_must_pass_generated_manifest_verification(self):

@@ -128,13 +128,21 @@ end-of-screen state. Scanning uses caller-owned line storage and
 The Issue #184 `frog_uart_getc` function may be wrapped as an input callback
 without changing or duplicating its MMIO/readiness behavior. The
 older `frog_console_input_poll*` APIs remain nonblocking and separate from the
-complete-line blocking boundary used by `frog_scanf`.
+complete-line blocking boundary used by the callback-based
+`frog_input_scanf` engine and default `frog_scanf` facade.
+
+`frog/stdio.h` owns one default VGA cursor, one bounded line buffer, and one
+unified keyboard-input state. Its familiar FROG-prefixed formatted functions
+delegate to the callback engine; the only platform policy it adds is polling,
+VGA echo, CR-to-LF echo for Enter, and explicit propagation of recovered source
+errors. Applications still use the source-free keyboard event API and cannot
+tell whether PS/2 or UART supplied a line.
 
 ## Software-Image Self-Check
 
 The `c-smoke` selector explicitly compiles `uart.c`, `vga_text.c`, `vga_font.c`,
-`keyboard.c`, `keyboard_input.c`, `console_input.c`, `console_io.c`, and both platform/console
-self-check sources. The target program:
+`keyboard.c`, `keyboard_input.c`, `console_input.c`, `console_io.c`, `stdio.c`,
+and the platform/console/stdio self-check sources. The target program:
 
 - writes and reads representative text/font bytes and rejects invalid bounds;
 - checks plain, shifted, caps-lock, break, extended, and unknown Set-2 paths;
@@ -144,7 +152,7 @@ self-check sources. The target program:
   at caller capacity; and
 - checks cursor/control boundaries, every supported format conversion, checked
   parse failures and overflow, bounded line editing, scan assignment counts,
-  and width-bounded strings; and
+  width-bounded strings, and identical default scanning from PS/2/UART; and
 - writes `frog_smoke_signature = 0x46524f47` only when all platform checks pass.
 
 A failure writes `0xbad00000 | error_count`. Builder dry-run and source-contract

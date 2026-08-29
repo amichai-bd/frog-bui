@@ -134,7 +134,7 @@ static uint32_t frog_console_cursor_smoke(void)
         ++errors;
     }
     if (!frog_console_output_init(&output, &console) ||
-        frog_printf(&output, "=%u", 0u) != 2 ||
+        frog_output_printf(&output, "=%u", 0u) != 2 ||
         !frog_vga_text_read(6u, 2u, &codepoint) || codepoint != (uint8_t)'0') {
         ++errors;
     }
@@ -160,7 +160,7 @@ static uint32_t frog_format_smoke(void)
         frog_output_init(&output, NULL, &sink)) {
         return 1u;
     }
-    count = frog_printf(
+    count = frog_output_printf(
         &output,
         "%c %s %d %u %x %x %X %%",
         'Z',
@@ -179,7 +179,7 @@ static uint32_t frog_format_smoke(void)
     }
     sink.length = 0u;
     buffer[0] = '\0';
-    if (frog_printf(
+    if (frog_output_printf(
             &output,
             "%d %d %u",
             (int32_t)0,
@@ -190,11 +190,11 @@ static uint32_t frog_format_smoke(void)
     }
     sink.length = 0u;
     buffer[0] = '\0';
-    if (frog_printf(&output, "%08x", 1u) != FROG_IO_ERROR_FORMAT ||
+    if (frog_output_printf(&output, "%08x", 1u) != FROG_IO_ERROR_FORMAT ||
         sink.length != 0u ||
-        frog_printf(&output, "%s", (const char *)NULL) !=
+        frog_output_printf(&output, "%s", (const char *)NULL) !=
             FROG_IO_ERROR_INVALID_ARGUMENT ||
-        frog_printf(&limited, "%s", "AB") != FROG_IO_ERROR_OUTPUT ||
+        frog_output_printf(&limited, "%s", "AB") != FROG_IO_ERROR_OUTPUT ||
         tiny_sink.length != 1u || tiny[0] != 'A') {
         ++errors;
     }
@@ -351,7 +351,7 @@ static uint32_t frog_line_and_scan_smoke(void)
     if (!frog_smoke_init_input(
             &input, &source, scan_line, sizeof(scan_line) - 1u,
             line, sizeof(line)
-        ) || frog_scanf(
+        ) || frog_input_scanf(
             &input,
             "%c %d %u %x %4s",
             &character,
@@ -369,7 +369,7 @@ static uint32_t frog_line_and_scan_smoke(void)
     if (!frog_smoke_init_input(
             &input, &source, partial_line, sizeof(partial_line) - 1u,
             line, sizeof(line)
-        ) || frog_scanf(&input, "%u %u", &unsigned_value, &second) != 1 ||
+        ) || frog_input_scanf(&input, "%u %u", &unsigned_value, &second) != 1 ||
         unsigned_value != 7u || second != 88u) {
         ++errors;
     }
@@ -377,29 +377,29 @@ static uint32_t frog_line_and_scan_smoke(void)
     if (!frog_smoke_init_input(
             &input, &source, overflow_line, sizeof(overflow_line) - 1u,
             line, sizeof(line)
-        ) || frog_scanf(&input, "%u", &unsigned_value) != 0 ||
+        ) || frog_input_scanf(&input, "%u", &unsigned_value) != 0 ||
         unsigned_value != 77u) {
         ++errors;
     }
     if (!frog_smoke_init_input(
             &input, &source, negative_line, sizeof(negative_line) - 1u,
             line, sizeof(line)
-        ) || frog_scanf(&input, "%u", &unsigned_value) != 0) {
+        ) || frog_input_scanf(&input, "%u", &unsigned_value) != 0) {
         ++errors;
     }
     if (!frog_smoke_init_input(
             &input, &source, word_line, sizeof(word_line) - 1u,
             line, sizeof(line)
-        ) || frog_scanf(&input, "%s", &bounded_word) !=
+        ) || frog_input_scanf(&input, "%s", &bounded_word) !=
             FROG_IO_ERROR_FORMAT || source.index != 0u ||
-        frog_scanf(&input, "%2u", &unsigned_value) != FROG_IO_ERROR_FORMAT ||
-        frog_scanf(&input, "%ld", &signed_value) != FROG_IO_ERROR_FORMAT) {
+        frog_input_scanf(&input, "%2u", &unsigned_value) != FROG_IO_ERROR_FORMAT ||
+        frog_input_scanf(&input, "%ld", &signed_value) != FROG_IO_ERROR_FORMAT) {
         ++errors;
     }
     if (!frog_smoke_init_input(
             &input, &source, word_line, sizeof(word_line) - 1u,
             line, sizeof(line)
-        ) || frog_scanf(&input, "%4s", &too_small) != 0 ||
+        ) || frog_input_scanf(&input, "%4s", &too_small) != 0 ||
         !frog_smoke_string_equal(small_word, "yyy")) {
         ++errors;
     }
