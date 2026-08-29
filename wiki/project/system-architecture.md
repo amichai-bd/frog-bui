@@ -85,8 +85,10 @@ CPU, memory map, MMIO records, unified packet UART endpoint, application-input
 FIFO, PS/2 receiver, and VGA
 records proven in simulation. It does not define an FPGA-only architecture.
 
-The CPU/platform runs from 50 MHz and VGA scanout runs from 25 MHz. Reset
-asserts from active-low `KEY[0]` and releases synchronously in each domain.
+The board derives one 25 MHz SoC clock from its 50 MHz reference. CPU/platform,
+UART/debug, PS/2, and VGA all use that clock, avoiding board-level functional
+clock crossings. Reset asserts from active-low `KEY[0]` and releases
+synchronously after the generated clock locks.
 Quartus execution and every generated database/report/bitstream remain
 builder-owned follow-up work.
 

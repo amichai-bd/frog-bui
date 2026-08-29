@@ -37,6 +37,7 @@ class De10LiteProjectContractTests(unittest.TestCase):
             "schema: frog.fpga_board.v1",
             "device: 10M50DAF484C7G",
             "top: frog_cpu_de10_lite_top",
+            "system_hz: 25000000",
             "default_selector: frog-welcome",
             "required_memories: [imem, dmem, vga_text, vga_font]",
             "generated_root: workdir/fpga/rv_cpu/de10_lite",
@@ -108,8 +109,8 @@ class De10LiteProjectContractTests(unittest.TestCase):
         for instance in (
             "u_rv_cpu", "u_rv_memory_subsystem", "u_uart_ctrl",
             "u_rv_uart_debug_ctrl", "u_frog_de10_25mhz_pll",
-            "u_rv_button_reset_sync_cpu",
-            "u_rv_button_reset_sync_pixel",
+            "u_rv_button_reset_sync_ref",
+            "u_rv_button_reset_sync_soc",
         ):
             self.assertIn(instance, top)
         self.assertIn(".rst_25MHz", top)
@@ -129,8 +130,18 @@ class De10LiteProjectContractTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("-period 20.000", sdc)
+        self.assertIn("-name soc_clk_25", sdc)
         self.assertIn("-divide_by 2", sdc)
         self.assertIn("UART_RXD PS2_CLK PS2_DAT", sdc)
+
+        self.assertIn("parameter int UART_CLKS_PER_BIT = 217", top)
+        for instance in (
+            "u_uart_ctrl", "u_rv_uart_debug_ctrl", "u_rv_cpu",
+            "u_rv_memory_subsystem",
+        ):
+            instance_body = top.split(instance, 1)[1].split(");", 1)[0]
+            self.assertIn("(clk_25MHz)", instance_body)
+            self.assertIn("(rst_soc)", instance_body)
 
 
 if __name__ == "__main__":

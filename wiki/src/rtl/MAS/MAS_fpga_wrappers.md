@@ -17,8 +17,8 @@ not own CPU/platform behavior, VGA raster timing, Quartus execution, post-fit MI
 `frog_cpu_de10_lite_top` exposes the ports listed in
 `wiki/src/fpga/de10_lite/board.md` and maps them to `t_fpga_inputs`,
 `t_fpga_outputs`, and `t_vga_outputs`. It integrates `rv_cpu`,
-`rv_memory_subsystem`, `uart_ctrl`, and `rv_uart_debug_ctrl` at 50 MHz and
-supplies a separate 25 MHz VGA clock/reset.
+`rv_memory_subsystem`, `uart_ctrl`, and `rv_uart_debug_ctrl` on one
+lock-qualified 25 MHz SoC clock/reset derived from the 50 MHz reference.
 
 `frog_de10_25mhz_pll(ref_clk_50MHz, rst, clk_25MHz, locked)` is the stable
 vendor-neutral clock wrapper interface. `frog_clock_divider(clk, rst, clk_out)`
@@ -27,8 +27,8 @@ rst)` provides asynchronous assertion and synchronous release.
 
 ## Expected Behavior
 
-- `KEY[0] == 0` resets both domains; pixel reset remains asserted until clock
-  lock and two pixel edges.
+- `KEY[0] == 0` resets both domains; SoC reset remains asserted until clock
+  lock and two SoC-clock edges.
 - Switches pass unchanged; key pressed state is inverted to active-high.
 - MMIO LED/HEX fields and VGA fields pass directly to their pins.
 - One packet controller permanently owns UART RX/TX. Debug requests retain the

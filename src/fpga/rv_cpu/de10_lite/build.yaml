@@ -16,13 +16,15 @@ project_files:
 clock_contract:
   reference_port: MAX10_CLK1_50
   reference_hz: 50000000
+  system_hz: 25000000
   pixel_hz: 25000000
   wrapper: frog_de10_25mhz_pll
 reset_contract:
   button: KEY[0]
   active: low
-  cpu_synchronizer: rv_button_reset_sync
-  pixel_release_requires_clock_lock: true
+  reference_synchronizer: rv_button_reset_sync
+  system_synchronizer: rv_button_reset_sync
+  system_release_requires_clock_lock: true
 # One generated image manifest supplies every initialized memory.
 software_image:
   default_selector: frog-welcome

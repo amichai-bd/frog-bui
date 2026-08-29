@@ -98,7 +98,7 @@ projection. The `console-demo` level1 SoC test combines malformed PS/2 input,
 an attempted UART source change during a PS/2 `E0` event, and alternating
 complete PS/2/UART events.
 
-Issue #164 remains the separate physical UART reliability blocker. Simulation,
-host, and packet-contract success do not claim reliable DE10-Lite UART keyboard
-acceptance while that issue remains open. Issue #180 adds no retry, pacing,
-terminal mode, or other workaround for it.
+Connected DE10-Lite acceptance separately covers sustained no-retry packet
+traffic, complete image loads, and full VGA text-memory overwrite/readback.
+The keyboard adapter adds no retry, pacing, terminal mode, or hardware-source
+workaround.

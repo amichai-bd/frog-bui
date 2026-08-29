@@ -279,6 +279,12 @@ Argument failures return exit `2` with `kind: usage-error`. Error kinds include
 `sequence-error`, `target-status-error`, `interactive-input-error`, and
 `keyboard-input-error`.
 
+Live serial transport clears stale receive bytes when opening a session and
+transmits each 16-byte request as one contiguous write. It does not retry or
+duplicate a packet. The configured timeout remains unchanged for the first
+response read; only a partial read may shorten the remaining deadline. This
+avoids reconfiguring an open Windows COM handle for every normal packet.
+
 ## Text Output And Exit Codes
 
 | Exit | Meaning |

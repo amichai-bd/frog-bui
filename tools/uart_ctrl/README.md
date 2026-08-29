@@ -81,9 +81,8 @@ mode role. The complete pin contract is `wiki/src/fpga/de10_lite/pins.md`.
 Board `SW` and `KEY` indicators are read-only views of physical inputs. The VGA
 foreground/background control writes the hardware color register; a running
 program may replace that application-owned value. Exact VGA Preview requires
-1,624 UART/debug words, so Issue #164
-can stop a capture on its first malformed response. Use the physical monitor
-for game acceptance until that issue is resolved.
+1,624 UART/debug words. A malformed response stops the capture immediately and
+remains visible to the user; the transport performs no automatic retry.
 
 Hardware-free checks:
 
@@ -130,9 +129,9 @@ The payload is atomically queued in the CPU-visible input FIFO. There is no
 SW9 UART mode and no raw terminal transport; ping, debug, load-image, and live
 input all use the one physical UART packet endpoint.
 
-Issue #164 still tracks intermittent physical UART acceptance. These commands
-add no link-level workaround and host/simulation tests do not substitute for a
-reliable connected-board result.
+Connected-board acceptance covers sustained pings, reversible burst memory
+traffic, and three complete no-retry image loads. These commands still add no
+link-level retry or duplicate-write workaround.
 
 The copy/paste Windows build, program, play, exit, and debug workflow for the
 FROG Math Game is in the

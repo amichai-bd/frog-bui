@@ -115,5 +115,5 @@ physical keyboard/monitor, FPGA timing, MIF reload, programming, or DE10-Lite
 behavior.
 Those remain builder-owned FPGA and hardware-acceptance evidence.
 
-Issue #164 remains the separate physical UART reliability boundary; this
-simulation result neither works around it nor claims reliable board acceptance.
+Connected-board UART reliability remains separate evidence; this simulation
+result neither replaces nor weakens that physical acceptance boundary.
