@@ -60,6 +60,13 @@ EXECUTION_ATLAS_PAGE_OUTPUT = "execution-atlas.html"
 PRESENTATIONS_DIRECTIVE = "[[frog-presentations-gallery]]"
 PRESENTATION_SERIES = (
     (
+        "Autonomous AI-to-FPGA Loop",
+        "AI + Full Stack",
+        "How one delegated agent can implement RTL, DV, and embedded software, deploy to the FPGA, interact through UART, observe VGA, and close the evidence loop.",
+        "frog-autonomous-ai-loop.html",
+        "autonomy",
+    ),
+    (
         "Chip Design",
         "RTL + Verification",
         "CPU pipeline, memory-mapped hardware, peripherals, clocks, debug, and retirement-based verification.",

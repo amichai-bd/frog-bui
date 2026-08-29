@@ -1,8 +1,10 @@
 # Presentations
 
-Four technical lectures expose the engineering scope of F.R.O.G from distinct
-discipline perspectives. Each deck is a concise, diagram-led walkthrough of
-what the system can do and how its major parts interact.
+Five technical lectures expose the engineering scope of F.R.O.G from distinct
+discipline perspectives. The autonomous AI-to-FPGA deck connects those
+disciplines into one delegated design, deployment, interaction, and observation
+loop. Each deck is a concise, diagram-led walkthrough of what the system can do
+and how its major parts interact.
 
 [[frog-presentations-gallery]]
 

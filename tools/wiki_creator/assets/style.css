@@ -86,6 +86,7 @@ body.atlas-view-open { overflow: hidden; }
 .presentation-card { --deck-accent: var(--accent); position: relative; min-height: 18rem; display: flex; flex-direction: column; padding: var(--space-6); border: 1px solid var(--border); border-radius: .9rem; background: linear-gradient(145deg, color-mix(in srgb, var(--deck-accent) 10%, var(--surface-alt)), var(--surface)); overflow: hidden; }
 .presentation-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: .32rem; background: var(--deck-accent); }
 .presentation-card--chip { --deck-accent: #50d6ff; }
+.presentation-card--autonomy { --deck-accent: #ff719a; }
 .presentation-card--devops { --deck-accent: #ffb454; }
 .presentation-card--software { --deck-accent: #72e39f; }
 .presentation-card--vga { --deck-accent: #b695ff; }
