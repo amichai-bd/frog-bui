@@ -7,6 +7,9 @@
 
 `application-input` uses the same packet codec and enqueues bytes for running
 CPU software without generating a halt or debug-memory request.
+`ps2-input` injects raw Set-2 bytes into the target PS/2 FIFO, while `ps2-type`
+translates supported host text into Set-2 make/break bytes before using that
+same acknowledged operation.
 `interactive-input` is a Windows PowerShell convenience loop over that same
 finite packet operation; it is not another target protocol or UART endpoint.
 
@@ -62,12 +65,20 @@ must be word aligned.
 | `resume` | none | Sends opcode `0x12`. |
 | `application-input` | `<byte> [<byte>...]` | Sends opcode `0x20` with one-to-four low-order bytes; no halt. |
 | `interactive-input` | none | Reads PowerShell keys and sends one acknowledged opcode `0x20` packet per byte; no halt. |
+| `ps2-input` | `<byte> [<byte>...]` | Sends opcode `0x21` with one-to-four raw low-order Set-2 bytes; no halt. |
+| `ps2-type` | `<text> [--enter]` | Encodes supported text as Set-2 make/break bytes, chunks them into acknowledged opcode `0x21` packets, and optionally appends Enter make/break. |
 | `load-image` | image inputs below | Sends halt, opcode `0x13` writes, reset-PC, then resume; every packet is acknowledged. |
 
 Memory request byte enables are one byte lane (`0x1`, `0x2`, `0x4`, `0x8`), an
 aligned halfword (`0x3`, `0xc`), or all lanes (`0xf`, the default). Memory
-read/write operations reject `0x7`. Application input instead requires a
+read/write operations reject `0x7`. Application and PS/2 input instead require a
 contiguous low-byte mask: `0x1`, `0x3`, `0x7`, or `0xf`.
+
+PS/2-input uses address zero and burst length one. The target accepts the full
+payload into its existing PS/2 FIFO or returns busy without a partial enqueue.
+It returns busy while target software has PS/2 reception disabled. Injected
+entries carry no parity/frame error; physical pin reception remains available
+and uses the same FIFO and MMIO interface.
 
 ## Interactive Input
 

@@ -33,6 +33,9 @@ module soc_software_harness
     uart_ctrl_pkg::t_uart_ctrl_application_input_req uart_application_input_req;
     logic uart_application_input_req_valid;
     uart_ctrl_pkg::t_uart_ctrl_application_input_resp uart_application_input_resp;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_req uart_ps2_input_req;
+    logic uart_ps2_input_req_valid;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_resp uart_ps2_input_resp;
     uart_ctrl_pkg::t_uart_ctrl_mmio_req uart_mmio_req;
     logic uart_mmio_req_valid;
     uart_ctrl_pkg::t_uart_ctrl_mmio_resp uart_mmio_resp;
@@ -75,6 +78,7 @@ module soc_software_harness
     logic [7:0] uart_rx_data_retired;
     logic [3:0] uart_rx_data_retired_byte_en;
     int unsigned uart_application_request_count;
+    int unsigned uart_ps2_input_request_count;
     int unsigned uart_debug_request_count;
     int unsigned uart_mmio_request_count;
     int unsigned uart_debug_memory_request_count;
@@ -115,6 +119,8 @@ module soc_software_harness
         .fpga_inputs                (fpga_inputs),
         .application_input_host_req       (uart_application_input_req),
         .application_input_host_req_valid (uart_application_input_req_valid),
+        .ps2_input_host_req               (uart_ps2_input_req),
+        .ps2_input_host_req_valid         (uart_ps2_input_req_valid),
         .imem_instruction_Q101H     (imem_instruction_Q101H),
         .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
         .debug_mem_resp             (debug_mem_resp),
@@ -122,7 +128,8 @@ module soc_software_harness
         .mmio_regs                  (mmio_regs),
         .vga_outputs                (vga_outputs),
         .vga_status                 (vga_status),
-        .application_input_host_resp (uart_application_input_resp)
+        .application_input_host_resp (uart_application_input_resp),
+        .ps2_input_host_resp          (uart_ps2_input_resp)
     );
 
     assign cpu_debug_halt_req = !tb_if.run_phase || uart_debug_halt_req;
@@ -150,6 +157,9 @@ module soc_software_harness
         .application_input_req       (uart_application_input_req),
         .application_input_req_valid (uart_application_input_req_valid),
         .application_input_resp      (uart_application_input_resp),
+        .ps2_input_req               (uart_ps2_input_req),
+        .ps2_input_req_valid         (uart_ps2_input_req_valid),
+        .ps2_input_resp              (uart_ps2_input_resp),
         .crc_error_count             (uart_crc_error_count),
         .frame_error_count           (uart_frame_error_count)
     );
@@ -198,6 +208,7 @@ module soc_software_harness
             uart_rx_data_retired <= '0;
             uart_rx_data_retired_byte_en <= '0;
             uart_application_request_count <= 0;
+            uart_ps2_input_request_count <= 0;
             uart_debug_request_count <= 0;
             uart_mmio_request_count <= 0;
             uart_debug_memory_request_count <= 0;
@@ -228,6 +239,9 @@ module soc_software_harness
             if (uart_application_input_req_valid)
                 uart_application_request_count <=
                     uart_application_request_count + 1;
+            if (uart_ps2_input_req_valid)
+                uart_ps2_input_request_count <=
+                    uart_ps2_input_request_count + 1;
             if (uart_debug_req_valid)
                 uart_debug_request_count <= uart_debug_request_count + 1;
             if (uart_mmio_req_valid)
@@ -679,6 +693,89 @@ module soc_software_harness
         repeat (UART_CLKS_PER_BIT) @(negedge clk);
     endtask
 
+    task automatic drive_uart_ps2_input(
+        input string selector,
+        input string image_sha256,
+        input logic [31:0] scan_codes,
+        input logic [3:0] byte_en,
+        input logic [7:0] seq,
+        inout int unsigned checks,
+        inout int unsigned errors
+    );
+        logic [13:0][7:0] packet_bytes;
+        logic [15:0] crc;
+        int unsigned requests_before;
+        bit request_seen;
+        bit idle_seen;
+
+        packet_bytes = '0;
+        packet_bytes[0] = uart_ctrl_pkg::UART_CTRL_REQ_SOF;
+        packet_bytes[1] = uart_ctrl_pkg::UART_CTRL_VERSION;
+        packet_bytes[2] = uart_ctrl_pkg::UART_CTRL_CMD_PS2_INPUT;
+        packet_bytes[3] = seq;
+        packet_bytes[8] = scan_codes[7:0];
+        packet_bytes[9] = scan_codes[15:8];
+        packet_bytes[10] = scan_codes[23:16];
+        packet_bytes[11] = scan_codes[31:24];
+        packet_bytes[12] = {4'h0, byte_en};
+        packet_bytes[13] = 8'h01;
+        crc = uart_ctrl_pkg::UART_CTRL_CRC16_INIT;
+        requests_before = uart_ps2_input_request_count;
+        uart_transaction_active = 1'b1;
+
+        for (int byte_index = 0;
+             byte_index < uart_ctrl_pkg::UART_CTRL_CRC_BYTES;
+             byte_index++) begin
+            crc = dv_uart_crc16_byte(crc, packet_bytes[byte_index]);
+            drive_uart_serial_byte(packet_bytes[byte_index]);
+        end
+        drive_uart_serial_byte(crc[7:0]);
+        drive_uart_serial_byte(crc[15:8]);
+
+        request_seen = 1'b0;
+        for (int cycle = 0; cycle < UART_TRANSACTION_WAIT_CYCLES; cycle++) begin
+            @(posedge clk);
+            #1;
+            if (uart_ps2_input_request_count > requests_before) begin
+                request_seen = 1'b1;
+                break;
+            end
+        end
+        checks++;
+        if (!request_seen)
+            fail_oracle(selector, image_sha256, "uart-ps2-dispatch",
+                        "serialized packet did not publish a PS/2-input request",
+                        errors);
+        else begin
+            checks++;
+            if (u_uart_ctrl.response_status !==
+                uart_ctrl_pkg::UART_CTRL_STATUS_OK)
+                fail_oracle(
+                    selector, image_sha256, "uart-ps2-response",
+                    $sformatf("expected=0x%02x observed=0x%02x",
+                              uart_ctrl_pkg::UART_CTRL_STATUS_OK,
+                              u_uart_ctrl.response_status),
+                    errors
+                );
+        end
+
+        idle_seen = 1'b0;
+        for (int cycle = 0; cycle < UART_TRANSACTION_WAIT_CYCLES; cycle++) begin
+            @(posedge clk);
+            #1;
+            if (request_seen &&
+                (u_uart_ctrl.state == uart_ctrl_pkg::UART_CTRL_IDLE)) begin
+                idle_seen = 1'b1;
+                break;
+            end
+        end
+        uart_transaction_active = 1'b0;
+        checks++;
+        if (!idle_seen)
+            fail_oracle(selector, image_sha256, "uart-ps2-completion",
+                        "UART dispatcher did not return to idle", errors);
+    endtask
+
     task automatic drive_uart_application_input_byte(
         input string selector,
         input string image_sha256,
@@ -782,6 +879,20 @@ module soc_software_harness
         repeat (4) @(posedge clk);
     endtask
 
+    task automatic wait_ps2_fifo_empty(
+        input int unsigned timeout_cycles,
+        output bit observed
+    );
+        observed = 1'b0;
+        for (int cycle = 0; cycle < timeout_cycles; cycle++) begin
+            @(posedge clk);
+            if (u_rv_memory_subsystem.ps2_status.fifo_empty === 1'b1) begin
+                observed = 1'b1;
+                break;
+            end
+        end
+    endtask
+
     task automatic drive_console_sequence(
         input string selector,
         input string image_sha256,
@@ -818,20 +929,6 @@ module soc_software_harness
         for (int index = 0; index < 12; index++)
             drive_ps2_frame(text_scancodes[index], 1'b0, 1'b0);
         checks += 15;
-    endtask
-
-    task automatic wait_ps2_fifo_empty(
-        input int unsigned timeout_cycles,
-        output bit observed
-    );
-        observed = 1'b0;
-        for (int cycle = 0; cycle < timeout_cycles; cycle++) begin
-            @(posedge clk);
-            if (u_rv_memory_subsystem.ps2_status.fifo_empty === 1'b1) begin
-                observed = 1'b1;
-                break;
-            end
-        end
     endtask
 
     task automatic wait_for_vga_level(

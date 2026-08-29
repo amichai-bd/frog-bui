@@ -16,8 +16,11 @@ module ps2_keyboard
     input  logic              ps2_data,
     input  logic              pop_entry,
     input  rv_pkg::t_mmio_ps2_pulses  control_pulses,
+    input  uart_ctrl_pkg::t_uart_ctrl_application_input_req inject_req,
+    input  logic              inject_req_valid,
 
     output rv_pkg::t_mmio_ps2_status  status,
+    output uart_ctrl_pkg::t_uart_ctrl_application_input_resp inject_resp,
     output rv_pkg::t_ps2_fifo_entry   debug_rx_entry,
     output logic              debug_rx_valid,
     output logic [3:0]        debug_rx_bit_count
@@ -53,13 +56,43 @@ module ps2_keyboard
     logic       push_requested;
     logic       push_accepted;
     logic       overflow_event;
+    logic       inject_byte_en_legal;
+    logic [2:0] inject_byte_count;
+    logic       inject_accepted;
+    logic [4:0] count_after_pop;
 
     assign pop_accepted = pop_entry && (fifo_count != 4'd0);
     // The receiver already qualifies frame assembly with enable. Preserve a
     // completed event even when software disables reception on that boundary.
     assign push_requested = rx_scan_code_valid;
-    assign push_accepted = push_requested &&
-                           ((fifo_count < rv_pkg::PS2_FIFO_DEPTH) || pop_accepted);
+    assign count_after_pop = {1'b0, fifo_count} - (pop_accepted ? 5'd1 : 5'd0);
+    assign push_accepted = push_requested && !control_pulses.clear_fifo &&
+                           (count_after_pop < rv_pkg::PS2_FIFO_DEPTH);
+    assign inject_byte_en_legal =
+        uart_ctrl_pkg::uart_ctrl_application_input_byte_en_legal(
+            inject_req.byte_en
+        );
+    always_comb begin
+        unique case (inject_req.byte_en)
+            4'b0001: inject_byte_count = 3'd1;
+            4'b0011: inject_byte_count = 3'd2;
+            4'b0111: inject_byte_count = 3'd3;
+            4'b1111: inject_byte_count = 3'd4;
+            default: inject_byte_count = 3'd0;
+        endcase
+    end
+    assign inject_accepted = inject_req_valid && inject_byte_en_legal &&
+        enable && !control_pulses.clear_fifo &&
+        (count_after_pop + (push_accepted ? 5'd1 : 5'd0) +
+         inject_byte_count <= rv_pkg::PS2_FIFO_DEPTH);
+    assign inject_resp.ready = inject_req_valid;
+    assign inject_resp.status = !inject_byte_en_legal ?
+        uart_ctrl_pkg::UART_CTRL_STATUS_ILLEGAL_BYTE_EN :
+        inject_accepted ? uart_ctrl_pkg::UART_CTRL_STATUS_OK :
+                          uart_ctrl_pkg::UART_CTRL_STATUS_BUSY;
+    assign inject_resp.data = {27'b0, count_after_pop} +
+        (push_accepted ? 32'd1 : 32'd0) +
+        (inject_accepted ? inject_byte_count : 3'd0);
 
     //----------------------------------------------------------
     // Receiver
@@ -111,11 +144,29 @@ module ps2_keyboard
                     parity_error: rx_parity_error,
                     scan_code:    rx_scan_code
                 };
-                next_write_ptr = (write_ptr == rv_pkg::PS2_FIFO_DEPTH - 1) ?
-                                 '0 : write_ptr + 1'b1;
-                next_fifo_count = pop_accepted ?
-                                  fifo_count : fifo_count + 1'b1;
-            end else if (push_requested) begin
+            end
+            if (inject_accepted) begin
+                for (int lane = 0;
+                     lane < uart_ctrl_pkg::UART_CTRL_BYTE_EN_W;
+                     lane++) begin
+                    if (inject_req.byte_en[lane]) begin
+                        next_fifo_mem[FIFO_PTR_W'(
+                            write_ptr + lane + (push_accepted ? 1 : 0)
+                        )] = '{
+                            frame_error:  1'b0,
+                            parity_error: 1'b0,
+                            scan_code:    inject_req.data[lane * 8 +: 8]
+                        };
+                    end
+                end
+            end
+            next_write_ptr = write_ptr + FIFO_PTR_W'(push_accepted) +
+                             FIFO_PTR_W'(inject_accepted ? inject_byte_count : 3'd0);
+            next_fifo_count = count_after_pop + (push_accepted ? 5'd1 : 5'd0) +
+                              (inject_accepted ? inject_byte_count : 3'd0);
+            if ((push_requested && !push_accepted) ||
+                (inject_req_valid && inject_byte_en_legal && enable &&
+                 !inject_accepted)) begin
                 overflow_event = 1'b1;
             end
         end

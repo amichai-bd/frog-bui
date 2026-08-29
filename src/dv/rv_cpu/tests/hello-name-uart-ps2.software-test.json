@@ -1,0 +1,32 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "hello-name-uart-ps2",
+  "software_manifest": "src/sw/assets/software_images/hello-name-uart-ps2.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/hello-name-uart-ps2/hello-name-uart-ps2.image.json",
+  "imem_mif": "workdir/build/software_images/hello-name-uart-ps2/hello-name-uart-ps2.imem.mif",
+  "dmem_mif": "workdir/build/software_images/hello-name-uart-ps2/hello-name-uart-ps2.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/hello-name-uart-ps2/hello-name-uart-ps2.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/hello-name-uart-ps2/hello-name-uart-ps2.vga_font.mif",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_hello_name_uart_ps2.sv",
+  "top": "tb_soc_software_hello_name_uart_ps2",
+  "timeout_cycles": 150000,
+  "retire_model": "independent-rv32i-commit",
+  "pass_signature": {
+    "symbol": "frog_demo_signature",
+    "value": "0x48454c4f"
+  },
+  "completion": {
+    "region": "dmem",
+    "offset": "0x0",
+    "value": "0x48454c4f"
+  },
+  "oracles": [
+    "image-poison-load-sentinels",
+    "retire-reference-model",
+    "serialized-uart-ps2-name-input",
+    "physical-ps2-pins-idle",
+    "vga-greeting",
+    "completion-signature"
+  ]
+}

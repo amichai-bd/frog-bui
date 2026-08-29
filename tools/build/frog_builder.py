@@ -1676,6 +1676,9 @@ SOFTWARE_IMAGE_SELECTORS = {
     "hello-name-explicit": _demo_software_image_selector(
         "hello-name-explicit", "src/sw/runtime/hello_name_explicit.c"
     ),
+    "hello-name-uart-ps2": _demo_software_image_selector(
+        "hello-name-uart-ps2", "src/sw/runtime/hello_name_explicit.c"
+    ),
     "uart-application-input": _demo_software_image_selector(
         "uart-application-input",
         "src/sw/runtime/uart_application_input_smoke.c",
@@ -1756,6 +1759,9 @@ SOFTWARE_IMAGE_SIM_SELECTORS = {
     ),
     "hello-name-explicit": _soc_software_image_sim_selector(
         "hello-name-explicit", "tb_soc_software_hello_name_explicit"
+    ),
+    "hello-name-uart-ps2": _soc_software_image_sim_selector(
+        "hello-name-uart-ps2", "tb_soc_software_hello_name_uart_ps2"
     ),
     "uart-application-input": _soc_software_image_sim_selector(
         "uart-application-input",
@@ -3858,6 +3864,7 @@ def run_ps2_smoke(dry_run: bool = False) -> dict:
     ps2_root = rtl_root / "ps2_keyboard"
     paths = {
         "pkg": rtl_cpu / "rv_pkg.sv",
+        "uart_pkg": rtl_root / "uart_ctrl" / "uart_ctrl_pkg.sv",
         "rx": ps2_root / "ps2_keyboard_rx.sv",
         "fifo": ps2_root / "ps2_keyboard.sv",
         "mmio": rtl_cpu / "rv_mmio.sv",
@@ -3962,6 +3969,7 @@ def run_ps2_smoke(dry_run: bool = False) -> dict:
 
     vlog_files = [
         str(paths["pkg"]),
+        str(paths["uart_pkg"]),
         str(paths["rx"]),
         str(paths["fifo"]),
         str(paths["mmio"]),
@@ -4287,13 +4295,14 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
             str(paths["uart_ctrl"]), str(paths["debug_ctrl"]),
             str(paths["monitor"]), str(paths["checker"]), str(paths["tb"]),
         ],
-        [vsim, "-c", "-quiet", "-work", str(work_lib),
+        [vsim, "-c", "-quiet", "-work", "work",
          "tb_uart_debug_smoke", "-do", "run -all; quit -f"],
     ]
     sim_ok = True
     sim_output = ""
     for index, command in enumerate(commands):
-        result = _run_command(command, REPO_ROOT, timeout=120 if index == 2 else 60)
+        cwd = work_root if index == 2 else REPO_ROOT
+        result = _run_command(command, cwd, timeout=120 if index == 2 else 60)
         report["commands"].append(result)
         sim_output += result.get("output", "")
         if not result["ok"]:

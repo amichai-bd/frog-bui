@@ -35,6 +35,7 @@ class Opcode(IntEnum):
     RESUME = 0x12
     LOAD_IMAGE = 0x13
     APPLICATION_INPUT = 0x20
+    PS2_INPUT = 0x21
     PING = 0x7F
 
 
@@ -63,6 +64,7 @@ OPCODE_NAMES = {
     Opcode.RESUME: "resume",
     Opcode.LOAD_IMAGE: "load-image",
     Opcode.APPLICATION_INPUT: "application-input",
+    Opcode.PS2_INPUT: "ps2-input",
     Opcode.PING: "ping",
 }
 
@@ -164,7 +166,7 @@ def _check_common(address: int, data: int, byte_enable: int, burst_length: int) 
 
 
 def _check_request_byte_enable(opcode: Opcode, byte_enable: int) -> None:
-    if opcode == Opcode.APPLICATION_INPUT:
+    if opcode in (Opcode.APPLICATION_INPUT, Opcode.PS2_INPUT):
         legal_values = APPLICATION_INPUT_BYTE_ENABLES
     elif opcode in MEMORY_OPCODES:
         legal_values = MEMORY_BYTE_ENABLES

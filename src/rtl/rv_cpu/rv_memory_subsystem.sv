@@ -27,6 +27,8 @@ module rv_memory_subsystem
     input  rv_pkg::t_fpga_inputs         fpga_inputs,
     input  uart_ctrl_pkg::t_uart_ctrl_application_input_req application_input_host_req,
     input  logic application_input_host_req_valid,
+    input  uart_ctrl_pkg::t_uart_ctrl_application_input_req ps2_input_host_req,
+    input  logic ps2_input_host_req_valid,
 
     output logic [rv_pkg::RV_INSN_W-1:0] imem_instruction_Q101H,
     output logic [rv_pkg::RV_XLEN-1:0]   dmem_rd_data_Q104H,
@@ -35,7 +37,8 @@ module rv_memory_subsystem
     output rv_pkg::t_mmio_regs           mmio_regs,
     output rv_pkg::t_vga_outputs         vga_outputs,
     output rv_pkg::t_vga_status          vga_status,
-    output uart_ctrl_pkg::t_uart_ctrl_application_input_resp application_input_host_resp
+    output uart_ctrl_pkg::t_uart_ctrl_application_input_resp application_input_host_resp,
+    output uart_ctrl_pkg::t_uart_ctrl_application_input_resp ps2_input_host_resp
 );
 
     //----------------------------------------------------------
@@ -179,7 +182,10 @@ module rv_memory_subsystem
         .ps2_data            (fpga_inputs.ps2_data),
         .pop_entry           (ps2_pop),
         .control_pulses      (ps2_pulses),
+        .inject_req          (ps2_input_host_req),
+        .inject_req_valid    (ps2_input_host_req_valid),
         .status              (ps2_status),
+        .inject_resp         (ps2_input_host_resp),
         .debug_rx_entry      (ps2_debug_rx_entry),
         .debug_rx_valid      (ps2_debug_rx_valid),
         .debug_rx_bit_count  (ps2_debug_rx_bit_count)

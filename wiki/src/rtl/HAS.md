@@ -174,7 +174,7 @@ architectural execution from racing an image update.
 
 The UART subsystem provides one 8-N-1 physical transport, fixed packet framing,
 CRC-16/CCITT checking, deterministic command responses, MMIO/debug access, and
-packetized application input. `uart_ctrl_pkg` owns the protocol enums, records,
+packetized application input and host PS/2 injection. `uart_ctrl_pkg` owns the protocol enums, records,
 constants, legality helpers, and CRC function. No switch or hardware mode
 selects between command classes.
 
@@ -183,8 +183,9 @@ issues one stable debug-memory request, waits for completion or error, and
 retains halt until resume. Load-image is a host-driven sequence of individually
 acknowledged writes, not an autonomous RTL file loader. Application-input
 bypasses this halt path and atomically feeds the CPU-visible
-input FIFO while the CPU runs. Future host keyboard mapping may place PS/2
-Set-2 bytes into the same command without another UART endpoint. Packet details,
+input FIFO while the CPU runs. The separate PS/2-input opcode feeds Set-2 bytes
+into the same FIFO used by the physical PS/2 receiver, so target software keeps
+using only PS/2 MMIO and cannot observe which transport supplied a clean entry. Packet details,
 backpressure, burst semantics, and current host/SoC integration boundaries are
 owned by `wiki/src/rtl/MAS/MAS_uart.md`.
 
@@ -215,7 +216,7 @@ frame-error flags. Sticky overflow/parity/frame diagnostics remain visible
 until cleared.
 
 `ps2_keyboard_rx` owns pin synchronization and frame decode;
-`ps2_keyboard` owns FIFO ordering and clear/pop behavior; `rv_mmio` owns the
+`ps2_keyboard` owns FIFO ordering, source arbitration, and clear/pop behavior; `rv_mmio` owns the
 software-visible register accesses. An accepted `PS2_DATA` read pops the oldest
 entry, while held requests produce no repeated side effect. Transmit, keyboard
 commands, interrupts, layout translation, timeout, and hot-plug recovery are

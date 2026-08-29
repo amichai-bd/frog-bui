@@ -81,6 +81,7 @@ self-check must reach the passing signature and final public VGA oracles.
 | `vga-pixel-smoke` | `0x56474150` at DMEM offset zero | Text cells, selected custom-glyph rows, placed glyph, color `0xf1`, foreground/background/blank pixels, active-low HSYNC/VSYNC widths, and CPU-domain visible/hblank/vblank status after low-to-high phase anchoring and CDC settling. |
 | `console-demo` | `0x434f4e53` at DMEM offset zero | Serialized Set-2 pins, break-prefix plus parity-error recovery, Caps translation, `FROG CONSOLE` cells, color `0xe0`, cleared error state, disabled receiver, and full retire comparison. |
 | `uart-application-input` | `0x5541494e` at DMEM offset zero | A serialized UART packet reaches the application-input backend and is consumed by one retired UART RX-data MMIO read; retirement advances before, during, and after the packet while debug, debug-memory, halt, and reset-PC activity remain zero. |
+| `hello-name-uart-ps2` | `0x48454c4f` at DMEM offset zero | Four serialized UART `PS2_INPUT` packets carry the host encoder's `Ada` plus Enter Set-2 stream into the shared PS/2 FIFO. Physical PS/2 pins remain idle, the unchanged target program renders `Hello Ada!`, and no application-input/debug request occurs. |
 
 `vga-display-smoke` and `ps2-keyboard-smoke` remain the fast level0 component
 owners. The full VGA/console image tests are level1 integration evidence and do
@@ -101,6 +102,7 @@ Stable commands are:
 python tools/build/frog_builder.py -software_image_sim -selector vga-pixel-smoke
 python tools/build/frog_builder.py -software_image_sim -selector console-demo
 python tools/build/frog_builder.py -software_image_sim -selector uart-application-input
+python tools/build/frog_builder.py -software_image_sim -selector hello-name-uart-ps2 -software_toolchain wsl
 python tools/build/frog_builder.py -software_image_sim -selector c-smoke
 python tools/build/frog_builder.py -software_image_sim -selector <selector> -prebuilt
 ```

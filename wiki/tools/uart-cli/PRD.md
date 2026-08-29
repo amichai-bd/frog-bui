@@ -28,6 +28,8 @@ initialized regions produced by the builder software-image flow.
 - Provide repeatable command-line access to every Issue #22 opcode: `ping`,
   `read`, `write`, `burst-read`, `burst-write`, `halt`, `reset-pc`, `resume`,
   and `load-image`, plus live CPU input through packetized `application-input`.
+- Let a host inject raw PS/2 Set-2 bytes or type supported text through UART
+  while target software continues to consume only the existing PS/2 MMIO API.
 - Make the exact outgoing packet, sequence, address, data, byte enable, burst
   length, and CRC visible in dry-run and JSON.
 - Let a Windows PowerShell user type application characters normally while the
@@ -94,8 +96,19 @@ The text-only PowerShell frontend keeps one serial session open and sends one
 ordinary `APPLICATION_INPUT` packet per key, waiting for its acknowledgement
 before reading the next key. Enter maps to carriage return and Backspace maps
 to `0x08`; Ctrl+C exits locally, while `q` is delivered to the CPU like any
-other character. The frontend adds no raw UART transport, retry, delay, or
-hardware mode.
+other character. The frontend relies on the shared retry-free transport and
+adds no separate hardware mode.
+
+### Drive PS/2 software without a keyboard
+
+```text
+python tools/uart_ctrl/uart_ctrl.py --port COM5 ps2-type "Ada" --enter
+```
+
+The host translates text into Set-2 make/break bytes and sends acknowledged
+`PS2_INPUT` packets. `ps2-input 0x12 0x1c 0xf0 0x1c` is the raw scan-code form.
+Target software sees ordinary clean entries in its PS/2 FIFO and does not use
+the UART application-input MMIO path.
 
 ## Safety And Recovery
 

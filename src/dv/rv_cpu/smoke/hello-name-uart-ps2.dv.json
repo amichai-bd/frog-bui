@@ -1,0 +1,22 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "hello-name-uart-ps2",
+  "software_image": "src/sw/assets/software_images/hello-name-uart-ps2.manifest.json",
+  "regression_level": "level1",
+  "test_class": "soc-software-integration",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_hello_name_uart_ps2.sv",
+  "proves": [
+    "The unchanged self-contained PS/2 program is loaded into the connected FROG SoC",
+    "Serialized UART opcode 0x21 packets inject Set-2 bytes into the PS/2 FIFO",
+    "The program scans Ada and writes Hello Ada! while physical PS/2 pins remain idle"
+  ],
+  "does_not_prove": [
+    "Physical FPGA, UART adapter, or keyboard operation"
+  ],
+  "builder_action": "-software_image_sim -selector hello-name-uart-ps2",
+  "required_markers": [
+    "SoC software TB summary: selector=hello-name-uart-ps2",
+    "RESULT: PASS"
+  ]
+}

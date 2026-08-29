@@ -49,6 +49,9 @@ module frog_cpu_de10_lite_top
     uart_ctrl_pkg::t_uart_ctrl_application_input_req uart_application_input_req;
     logic                 uart_application_input_req_valid;
     uart_ctrl_pkg::t_uart_ctrl_application_input_resp uart_application_input_resp;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_req uart_ps2_input_req;
+    logic                 uart_ps2_input_req_valid;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_resp uart_ps2_input_resp;
     uart_ctrl_pkg::t_uart_ctrl_mmio_req  uart_mmio_req;
     logic                 uart_mmio_req_valid;
     uart_ctrl_pkg::t_uart_ctrl_mmio_resp uart_mmio_resp;
@@ -146,6 +149,9 @@ module frog_cpu_de10_lite_top
         .application_input_req       (uart_application_input_req),
         .application_input_req_valid (uart_application_input_req_valid),
         .application_input_resp      (uart_application_input_resp),
+        .ps2_input_req               (uart_ps2_input_req),
+        .ps2_input_req_valid         (uart_ps2_input_req_valid),
+        .ps2_input_resp              (uart_ps2_input_resp),
         .crc_error_count    (uart_crc_error_count),
         .frame_error_count  (uart_frame_error_count)
     );
@@ -199,6 +205,8 @@ module frog_cpu_de10_lite_top
         .fpga_inputs                (fpga_inputs),
         .application_input_host_req       (uart_application_input_req),
         .application_input_host_req_valid (uart_application_input_req_valid),
+        .ps2_input_host_req               (uart_ps2_input_req),
+        .ps2_input_host_req_valid         (uart_ps2_input_req_valid),
         .imem_instruction_Q101H     (imem_instruction_Q101H),
         .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
         .debug_mem_resp             (debug_mem_resp),
@@ -206,7 +214,8 @@ module frog_cpu_de10_lite_top
         .mmio_regs                  (mmio_regs),
         .vga_outputs                (vga_outputs),
         .vga_status                 (vga_status),
-        .application_input_host_resp (uart_application_input_resp)
+        .application_input_host_resp (uart_application_input_resp),
+        .ps2_input_host_resp          (uart_ps2_input_resp)
     );
 
     `FROG_ASSERT_KNOWN(fpga_uart_tx_known, MAX10_CLK1_50, rst, UART_TXD)

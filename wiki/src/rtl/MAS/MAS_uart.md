@@ -42,7 +42,7 @@ CRC low byte is transmitted first.
 
 Commands are read `0x00`, write `0x01`, burst-read `0x02`, burst-write
 `0x03`, halt `0x10`, reset-PC `0x11`, resume `0x12`, load-image `0x13`,
-application-input `0x20`, and ping `0x7f`. Status values are package-owned and include OK, malformed,
+application-input `0x20`, PS/2-input `0x21`, and ping `0x7f`. Status values are package-owned and include OK, malformed,
 unsupported-version, unknown-opcode, misaligned-address, decode-miss,
 read-only-write, illegal-byte-enable, CRC-error, busy, halt-required, and
 memory-error.
@@ -66,12 +66,15 @@ order and stop on the first failed beat. Burst write and load-image are host
 sequences of individually acknowledged packets, so a failed beat ends the
 host sequence. Each beat is decoded independently at region boundaries.
 
-Application-input requires address zero, burst length one, and a contiguous
+Application-input and PS/2-input require address zero, burst length one, and a contiguous
 low-byte enable of `0x1`, `0x3`, `0x7`, or `0xf`. Enabled bytes from data lanes
-zero through three are enqueued in order as one atomic operation. Insufficient
-FIFO capacity returns busy and enqueues none of the bytes. The command neither
-requests nor requires CPU halt. This byte-oriented payload can carry ordinary
-characters now and PS/2 Set-2 make/break sequences for Issue #180 later.
+zero through three are consumed in order as one atomic operation. Application
+input targets its dedicated 16-byte CPU FIFO. PS/2-input targets the existing
+eight-entry PS/2 FIFO as clean Set-2 entries with parity/frame flags clear.
+Insufficient destination capacity returns busy and enqueues none of the bytes.
+PS/2-input also returns busy while PS/2 reception is disabled, making software
+ownership of an input session the acceptance gate. Neither command requests or
+requires CPU halt.
 
 ## Module contracts
 
@@ -132,7 +135,7 @@ characters now and PS/2 Set-2 make/break sequences for Issue #180 later.
 
 ### `uart_ctrl`
 
-- Interface: serial pins, typed MMIO, debug, and application-input
+- Interface: serial pins, typed MMIO, debug, application-input, and PS/2-input
   request/response records, plus error counters.
 - Behavior/state: validates and dispatches one command at a time, holds the
   selected request stable until ready, then sends a response. Ping is local.
@@ -142,7 +145,7 @@ characters now and PS/2 Set-2 make/break sequences for Issue #180 later.
 - Flops: controller state, active command, response status, and response data
   use `DFF_RST*`; reset issues no request or response.
 - Assertions: MMIO request stability while pending and mutual exclusion of
-  MMIO/debug/application-input requests.
+  MMIO/debug/application-input/PS2-input requests.
 
 ### `uart_ctrl_cr_mmio`
 

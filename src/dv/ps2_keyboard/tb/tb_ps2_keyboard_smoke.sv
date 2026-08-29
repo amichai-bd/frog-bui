@@ -20,9 +20,13 @@ module tb_ps2_keyboard_smoke;
     t_ps2_fifo_entry debug_rx_entry;
     logic debug_rx_valid;
     logic [3:0] debug_rx_bit_count;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_req inject_req = '0;
+    logic inject_req_valid = 1'b0;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_resp inject_resp;
     int unsigned frame_checks = 0;
     int unsigned mmio_checks = 0;
     int unsigned negative_checks = 0;
+    int unsigned injection_checks = 0;
 
     always #5 clk = ~clk;
 
@@ -51,7 +55,10 @@ module tb_ps2_keyboard_smoke;
         .ps2_data            (fpga_inputs.ps2_data),
         .pop_entry           (ps2_pop),
         .control_pulses      (ps2_pulses),
+        .inject_req          (inject_req),
+        .inject_req_valid    (inject_req_valid),
         .status              (ps2_status),
+        .inject_resp         (inject_resp),
         .debug_rx_entry      (debug_rx_entry),
         .debug_rx_valid      (debug_rx_valid),
         .debug_rx_bit_count  (debug_rx_bit_count)
@@ -127,6 +134,79 @@ module tb_ps2_keyboard_smoke;
                    case_name, offset, expected, actual);
         end
         mmio_checks++;
+    endtask
+
+    task automatic inject_bytes(
+        input logic [31:0] data,
+        input logic [3:0] byte_en,
+        input uart_ctrl_pkg::t_uart_ctrl_status expected_status
+    );
+        @(negedge clk);
+        inject_req.data = data;
+        inject_req.byte_en = byte_en;
+        inject_req_valid = 1'b1;
+        @(posedge clk);
+        if (!inject_resp.ready || inject_resp.status !== expected_status) begin
+            $fatal(1, "PS2 injection response data=%08x enable=%0b count=%0d ready=%0b expected_status=%02x actual=%02x",
+                   data, mmio_regs.ps2_enable, ps2_status.fifo_count,
+                   inject_resp.ready, expected_status, inject_resp.status);
+        end
+        @(negedge clk);
+        inject_req = '0;
+        inject_req_valid = 1'b0;
+        injection_checks++;
+    endtask
+
+    task automatic check_uart_injection_path;
+        clear_fifo_and_errors();
+        inject_bytes(
+            32'h00f0_1c12, 4'b0111,
+            uart_ctrl_pkg::UART_CTRL_STATUS_OK
+        );
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0019,
+                    "three injected entries");
+        drive_ps2_frame(8'h23, 1'b0, 1'b0);
+        inject_bytes(
+            32'h0000_001c, 4'b0001,
+            uart_ctrl_pkg::UART_CTRL_STATUS_OK
+        );
+        expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_0012,
+                    "injected Shift first");
+        expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_001c,
+                    "injected make second");
+        expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_00f0,
+                    "injected break prefix third");
+        expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_0023,
+                    "physical event shares FIFO order");
+        expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_001c,
+                    "later injection reaches FIFO tail");
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
+                    "mixed-source FIFO drains empty");
+
+        mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0000);
+        inject_bytes(
+            32'h0000_0032, 4'b0001,
+            uart_ctrl_pkg::UART_CTRL_STATUS_BUSY
+        );
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
+                    "disabled injection is not retained");
+        mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0001);
+
+        inject_bytes(
+            32'h2321_321c, 4'b1111,
+            uart_ctrl_pkg::UART_CTRL_STATUS_OK
+        );
+        inject_bytes(
+            32'h3334_2b24, 4'b1111,
+            uart_ctrl_pkg::UART_CTRL_STATUS_OK
+        );
+        inject_bytes(
+            32'h0000_0043, 4'b0001,
+            uart_ctrl_pkg::UART_CTRL_STATUS_BUSY
+        );
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_04c5,
+                    "injection overflow uses PS2 diagnostics");
+        clear_fifo_and_errors();
     endtask
 
     task automatic drive_ps2_bit(input logic bit_value);
@@ -661,9 +741,10 @@ module tb_ps2_keyboard_smoke;
         check_full_pop_and_receive();
         check_simultaneous_clear_priorities();
         check_held_control_and_disable_boundary();
+        check_uart_injection_path();
 
-        $display("PS2 TB summary: frame_checks=%0d mmio_checks=%0d negative_checks=%0d",
-                 frame_checks, mmio_checks, negative_checks);
+        $display("PS2 TB summary: frame_checks=%0d mmio_checks=%0d negative_checks=%0d injection_checks=%0d",
+                 frame_checks, mmio_checks, negative_checks, injection_checks);
         $display("RESULT: PASS");
         $finish;
     end

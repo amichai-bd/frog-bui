@@ -42,7 +42,7 @@ aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `rv_memory_subsystem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#24/#27/#184 | implemented | IMEM, core memory + ready, debug memory, FPGA, VGA, PS2, and application-UART typed records, 25 MHz scanout clock. | #34 | IMEM, DMEM, MMIO, VGA storage/scanout, packetized application-input FIFO, debug-memory integration, and builder-owned fitted MIF reload are complete; safe programming remains separate. |
+| `rv_memory_subsystem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#24/#27/#184 | implemented | IMEM, core memory + ready, debug memory, FPGA, VGA, PS2, application-UART, and UART-to-PS2 typed records, 25 MHz scanout clock. | #34 | IMEM, DMEM, MMIO, VGA storage/scanout, packetized application input, PS/2 host injection, debug-memory integration, and builder-owned fitted MIF reload are complete; safe programming remains separate. |
 | `rv_imem` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | Combinational fetch word plus Q103H word request/Q104H data response. | #19 | Instruction memory and debug/image-load access. |
 | `rv_dmem_ram` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14 | implemented | Word-address RAM with byte enables. | #15 | Data-memory storage array. |
 | `rv_ls` | `wiki/src/rtl/MAS/MAS_memory_subsystem.md` | #14/#24 | implemented | `t_core2mem_req` fanout to IMEM/DMEM/MMIO/VGA regions with lane positioning. | None | Load/store region decode; folded former `rv_dmem_wrap` shaping. |
@@ -65,7 +65,7 @@ aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `uart_ctrl` | `wiki/src/rtl/MAS/MAS_uart.md` | #22/#184 | implemented | UART pins plus typed packet/MMIO/debug/application-input request-response records. | none | One packet dispatcher owns debug/control and live application input. |
+| `uart_ctrl` | `wiki/src/rtl/MAS/MAS_uart.md` | #22/#184 | implemented | UART pins plus typed packet/MMIO/debug/application-input/PS2-input request-response records. | none | One packet dispatcher owns debug/control, live application input, and host PS/2 injection. |
 | `uart_ctrl_rx` | `wiki/src/rtl/MAS/MAS_uart.md` | #22 | implemented | UART RX pin to byte-valid/data/frame-error. | none | 8-N-1 receive timing and frame-error reporting. |
 | `uart_ctrl_tx` | `wiki/src/rtl/MAS/MAS_uart.md` | #22 | implemented | Byte-valid/data to UART TX pin with ready. | none | 8-N-1 transmit timing. |
 | `uart_application_input` | `wiki/src/rtl/MAS/MAS_uart.md` | #184 | implemented | Validated packet payload to typed CPU-MMIO input FIFO request/status. | #180 key mapping | Atomically enqueues one-to-four bytes; CPU may pop while running; full FIFO returns busy without partial enqueue. |
@@ -78,7 +78,7 @@ aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `ps2_keyboard` | `wiki/src/rtl/MAS/MAS_ps2.md` | #27 | implemented | PS2 pins, enable/typed clear/pop controls, eight-entry FIFO/status outputs, and receiver debug event. | #28/FPGA integration | FIFO ordering, per-entry flags, sticky errors, clear, and overflow behavior implemented. |
+| `ps2_keyboard` | `wiki/src/rtl/MAS/MAS_ps2.md` | #27 | implemented | PS2 pins, UART injection, enable/typed clear/pop controls, eight-entry FIFO/status outputs, and receiver debug event. | FPGA integration | Physical and injected Set-2 entries share FIFO ordering, flags, sticky errors, clear, and overflow behavior. |
 | `ps2_keyboard_rx` | `wiki/src/rtl/MAS/MAS_ps2.md` | #27 | implemented | Synchronized PS2 pins to scan-code valid/data, parity/frame error, and bit-count debug outputs. | FPGA integration | Receive-only 11-bit frame decode implemented; transmit/commands/timeouts deferred. |
 
 ## FPGA Wrapper Group

@@ -17,6 +17,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tools.build import memory_map
+from tools.uart_ctrl import ps2_set2
 
 try:  # Support both ``python file.py`` and package imports in unit tests.
     from .protocol import (
@@ -220,6 +221,19 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
         ),
     )
     input_parser.add_argument("bytes", nargs="+", type=parse_input_byte)
+    ps2_input_parser = subparsers.add_parser(
+        "ps2-input",
+        help="inject one to four raw Set-2 bytes into the PS/2 FIFO",
+    )
+    ps2_input_parser.add_argument("bytes", nargs="+", type=parse_input_byte)
+    ps2_type_parser = subparsers.add_parser(
+        "ps2-type",
+        help="convert text to acknowledged Set-2 make/break packets",
+    )
+    ps2_type_parser.add_argument("text")
+    ps2_type_parser.add_argument(
+        "--enter", action="store_true", help="append an Enter make/break sequence"
+    )
     subparsers.add_parser(
         "interactive-input",
         help="send acknowledged application-input bytes from the Windows console",
@@ -604,6 +618,30 @@ def build_plan(args: argparse.Namespace) -> tuple[list[PlannedExchange], list[st
             Opcode.APPLICATION_INPUT,
             data=data,
             byte_enable=(1 << len(args.bytes)) - 1,
+        )
+    elif command == "ps2-input":
+        if len(args.bytes) > 4:
+            raise ValueError("ps2-input accepts one to four Set-2 bytes")
+        data = sum(value << (index * 8) for index, value in enumerate(args.bytes))
+        planner.add(
+            Opcode.PS2_INPUT,
+            data=data,
+            byte_enable=(1 << len(args.bytes)) - 1,
+        )
+    elif command == "ps2-type":
+        scan_codes = ps2_set2.encode_text(args.text, append_enter=args.enter)
+        if not scan_codes:
+            raise ValueError("ps2-type requires non-empty text or --enter")
+        for chunk in ps2_set2.packet_chunks(scan_codes):
+            data = sum(value << (index * 8) for index, value in enumerate(chunk))
+            planner.add(
+                Opcode.PS2_INPUT,
+                data=data,
+                byte_enable=(1 << len(chunk)) - 1,
+            )
+        diagnostics.append(
+            f"ps2-type encoded {len(scan_codes)} Set-2 byte(s) in "
+            f"{len(ps2_set2.packet_chunks(scan_codes))} acknowledged packet(s)"
         )
     elif command == "interactive-input":
         diagnostics.append(

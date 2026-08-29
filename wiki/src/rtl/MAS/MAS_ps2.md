@@ -7,8 +7,8 @@ sticky error state through the memory subsystem's MMIO bridge.
 ## Purpose And Scope
 
 `ps2_keyboard_rx` owns asynchronous pin synchronization and serial frame
-decoding. `ps2_keyboard` owns FIFO ordering, pop/clear behavior, and sticky
-diagnostics. `rv_mmio` owns software-visible register access; the PS/2 modules
+decoding. `ps2_keyboard` owns FIFO ordering, pop/clear behavior, host-injection
+arbitration, and sticky diagnostics. `rv_mmio` owns software-visible register access; the PS/2 modules
 do not decode CPU addresses.
 
 Receive-only Set-2 input is implemented. Host-to-keyboard commands, transmit,
@@ -49,10 +49,12 @@ cleared or reset.
 
 | Area | Contract |
 | --- | --- |
-| Interface | Inputs are the PS/2 pins, persistent enable, pop request, and typed clear pulses. Output `t_mmio_ps2_status` carries the oldest entry, valid/empty/full/count, and sticky errors. Debug outputs mirror the receiver event and bit count. |
+| Interface | Inputs are the PS/2 pins, persistent enable, pop request, typed clear pulses, and a typed UART PS/2-injection request. Output `t_mmio_ps2_status` carries the oldest entry, valid/empty/full/count, and sticky errors; the injection response reports acceptance and resulting count. Debug outputs mirror only the physical receiver event and bit count. |
 | FIFO | Eight `t_ps2_fifo_entry` elements preserve arrival order. An entry contains frame error, parity error, and the eight-bit scan code. |
 | Pop | `pop_entry` removes the oldest entry only when non-empty. Pop while empty is inert. A simultaneous full-FIFO pop and receive accepts the new entry and keeps the count full. |
 | Overflow | A receive event while full and without a simultaneous pop drops the newest event and sets `overflow_seen`. Existing queued entries are unchanged. |
+| Host injection | Opcode `0x21` contributes one to four clean Set-2 entries directly to the same FIFO. The operation is atomic, requires persistent enable, and returns busy when disabled or short of space. Injected entries are indistinguishable through PS/2 MMIO from valid physical entries. |
+| Arbitration | A simultaneous accepted pop frees capacity first. A simultaneous physical event is ordered before injected bytes; injection is accepted only when the complete physical-plus-injected group fits. |
 | Clear | `clear_fifo` dominates simultaneous pop/receive and resets contents, pointers, and count. `clear_errors` clears sticky flags, but a new error on that same edge is retained. |
 
 ## Flops And State
@@ -106,7 +108,11 @@ non-harmonic pin timing and checks good/invalid-start decode, empty and occupied
 accepted/held reads, every FIFO count, complete order, simultaneous full-FIFO
 pop/receive, parity/stop errors, independent and same-edge clear priorities,
 low-lane partial writes, read-only writes, queued-state preservation while
-disabled, completion/partial-frame disable boundaries, and overflow. Run it with:
+disabled, completion/partial-frame disable boundaries, atomic UART injection,
+physical/injected ordering, disabled/full busy behavior, and overflow. The
+connected `hello-name-uart-ps2` SoC test serializes UART packets while leaving
+both PS/2 pins idle, then proves unchanged PS/2 software consumes the injected
+Set-2 stream. Run the component test with:
 
 ```text
 python tools/build/frog_builder.py -ps2_smoke

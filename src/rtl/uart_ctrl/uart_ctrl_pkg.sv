@@ -31,6 +31,7 @@ package uart_ctrl_pkg;
         UART_CTRL_CMD_RESUME      = 8'h12,
         UART_CTRL_CMD_LOAD_IMAGE  = 8'h13,
         UART_CTRL_CMD_APPLICATION_INPUT = 8'h20,
+        UART_CTRL_CMD_PS2_INPUT   = 8'h21,
         UART_CTRL_CMD_PING        = 8'h7f,
         UART_CTRL_CMD_RESERVED    = 8'hff
     } t_uart_ctrl_opcode;
@@ -74,6 +75,7 @@ package uart_ctrl_pkg;
         UART_CTRL_WAIT_MMIO,
         UART_CTRL_WAIT_DEBUG,
         UART_CTRL_WAIT_APPLICATION_INPUT,
+        UART_CTRL_WAIT_PS2_INPUT,
         UART_CTRL_SEND_RESPONSE,
         UART_CTRL_WAIT_RESPONSE_TX
     } t_uart_ctrl_state;
@@ -162,6 +164,7 @@ package uart_ctrl_pkg;
             UART_CTRL_CMD_RESUME:      return UART_CTRL_CMD_RESUME;
             UART_CTRL_CMD_LOAD_IMAGE:  return UART_CTRL_CMD_LOAD_IMAGE;
             UART_CTRL_CMD_APPLICATION_INPUT: return UART_CTRL_CMD_APPLICATION_INPUT;
+            UART_CTRL_CMD_PS2_INPUT:   return UART_CTRL_CMD_PS2_INPUT;
             UART_CTRL_CMD_PING:        return UART_CTRL_CMD_PING;
             default:                   return UART_CTRL_CMD_RESERVED;
         endcase

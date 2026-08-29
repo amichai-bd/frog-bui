@@ -1115,7 +1115,7 @@ class RegressionRunnerTests(unittest.TestCase):
         )
 
         for source in (
-            "rv_pkg.sv", "ps2_keyboard_rx.sv", "ps2_keyboard.sv",
+            "rv_pkg.sv", "uart_ctrl_pkg.sv", "ps2_keyboard_rx.sv", "ps2_keyboard.sv",
             "rv_mmio.sv", "tb_ps2_keyboard_smoke.sv",
         ):
             self.assertTrue(
@@ -2095,6 +2095,13 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(report["simulator"], "modelsim")
         self.assertEqual(report["result"], "PASS")
         self.assertEqual(len(report["commands"]), 3)
+        simulation_call = run_command.call_args_list[2]
+        self.assertEqual(
+            simulation_call.args[0][
+                simulation_call.args[0].index("-work") + 1
+            ],
+            "work",
+        )
         self.assertIn("+IMEM_INITIAL_WORD=00000013",
                       run_command.call_args_list[2].args[0])
         self.assertIn("+IMEM_LOADED_WORDS=1",

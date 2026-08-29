@@ -8,7 +8,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from tools.uart_ctrl import protocol, uart_ctrl
+from tools.uart_ctrl import protocol, ps2_set2, uart_ctrl
 
 
 def make_response(
@@ -93,6 +93,27 @@ class ProtocolTests(unittest.TestCase):
             byte_enable=0x7,
         )
         self.assertEqual(request.encode()[12], 0x7)
+
+    def test_ps2_input_packet_has_distinct_opcode(self) -> None:
+        request = protocol.Request(
+            protocol.Opcode.PS2_INPUT,
+            sequence=0x42,
+            data=0x001CF012,
+            byte_enable=0x7,
+        )
+        self.assertEqual(request.encode()[2], 0x21)
+        self.assertEqual(request.encode()[12], 0x7)
+
+    def test_ps2_text_encoder_emits_complete_shift_and_break_sequences(self) -> None:
+        self.assertEqual(
+            ps2_set2.encode_text("Ada", append_enter=True),
+            [
+                0x12, 0x1C, 0xF0, 0x1C, 0xF0, 0x12,
+                0x23, 0xF0, 0x23,
+                0x1C, 0xF0, 0x1C,
+                0x5A, 0xF0, 0x5A,
+            ],
+        )
 
     def test_memory_requests_reject_application_only_byte_enable(self) -> None:
         for opcode in (
@@ -332,6 +353,8 @@ class CLITests(unittest.TestCase):
             "reset-pc",
             "resume",
             "application-input",
+            "ps2-input",
+            "ps2-type",
             "interactive-input",
             "load-image",
         ):
@@ -388,6 +411,43 @@ class CLITests(unittest.TestCase):
                 ["--dry-run", "application-input", "1", "2", "3", "4", "5"]
             )
         self.assertEqual(raised.exception.code, 2)
+
+    def test_ps2_input_dry_run_packs_raw_set2_bytes(self) -> None:
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--json", "--dry-run", "ps2-input", "0x12", "0x1c", "0xf0"],
+                transport_factory=lambda *_: self.fail("dry-run opened transport"),
+            )
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 0)
+        request = result["requests"][0]
+        self.assertEqual(request["opcode"]["name"], "ps2-input")
+        self.assertEqual(request["data"], 0x00F01C12)
+        self.assertEqual(request["byte_enable"], 0x7)
+
+    def test_ps2_type_dry_run_chunks_ada_and_enter(self) -> None:
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            return_code = uart_ctrl.main(
+                ["--json", "--dry-run", "ps2-type", "Ada", "--enter"],
+                transport_factory=lambda *_: self.fail("dry-run opened transport"),
+            )
+        result = json.loads(stdout.getvalue())
+        self.assertEqual(return_code, 0)
+        self.assertEqual(len(result["requests"]), 4)
+        self.assertTrue(all(
+            request["opcode"]["name"] == "ps2-input"
+            for request in result["requests"]
+        ))
+        payload = []
+        for request in result["requests"]:
+            count = request["byte_enable"].bit_count()
+            payload.extend(
+                (request["data"] >> (8 * index)) & 0xFF
+                for index in range(count)
+            )
+        self.assertEqual(payload, ps2_set2.encode_text("Ada", append_enter=True))
 
     def test_interactive_input_sends_one_acknowledged_packet_per_key(self) -> None:
         captured: list[bytes] = []

@@ -28,6 +28,9 @@ module uart_ctrl_standalone
     logic mmio_req_valid;
     logic debug_req_valid;
     logic application_input_req_valid;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_req ps2_input_req;
+    uart_ctrl_pkg::t_uart_ctrl_application_input_resp ps2_input_resp;
+    logic ps2_input_req_valid;
     logic [15:0] crc_error_count;
     logic [15:0] frame_error_count;
 
@@ -37,6 +40,9 @@ module uart_ctrl_standalone
     assign application_input_resp.ready = application_input_req_valid;
     assign application_input_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;
     assign application_input_resp.data = '0;
+    assign ps2_input_resp.ready = ps2_input_req_valid;
+    assign ps2_input_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;
+    assign ps2_input_resp.data = '0;
 
     uart_ctrl #(
         .CLKS_PER_BIT    (CLKS_PER_BIT),
@@ -55,6 +61,9 @@ module uart_ctrl_standalone
         .application_input_req       (application_input_req),
         .application_input_req_valid (application_input_req_valid),
         .application_input_resp      (application_input_resp),
+        .ps2_input_req               (ps2_input_req),
+        .ps2_input_req_valid         (ps2_input_req_valid),
+        .ps2_input_resp              (ps2_input_resp),
         .crc_error_count    (crc_error_count),
         .frame_error_count  (frame_error_count)
     );

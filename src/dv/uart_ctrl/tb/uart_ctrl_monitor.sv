@@ -46,6 +46,7 @@ module uart_ctrl_monitor
             8'h12: return UART_CTRL_CMD_RESUME;
             8'h13: return UART_CTRL_CMD_LOAD_IMAGE;
             8'h20: return UART_CTRL_CMD_APPLICATION_INPUT;
+            8'h21: return UART_CTRL_CMD_PS2_INPUT;
             8'h7f: return UART_CTRL_CMD_PING;
             default: return UART_CTRL_CMD_RESERVED;
         endcase

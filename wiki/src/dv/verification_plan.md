@@ -148,6 +148,11 @@ ping, and debug traffic cannot enqueue input. `-mmio_smoke` checks status
 packing, reserved TX behavior, and that input pop/control pulses occur only on
 accepted lane-zero MMIO accesses.
 
+The UART smoke also independently decodes opcode `0x21` and proves its payload
+is dispatched only to the PS/2 injection backend. The PS/2 component smoke
+checks atomic injection, mixed physical/injected order, software-enable gating,
+full-FIFO busy/drop behavior, and sticky overflow.
+
 Full debug-memory readback and byte-enable scoreboarding and failed-beat burst
 termination remain gaps. The level1 `uart-application-input-soc-software` test
 serializes a real packet through the dispatcher and FIFO, observes the CPU's
@@ -197,6 +202,7 @@ and observes the passing signature plus final VGA state. Demo contracts addition
 | `vga-pixel-smoke` | Banner, custom glyph data, placed codepoint, VGA color, and signature `0x56474150`; level1 also executes the image and observes timed scanout. |
 | `console-demo` | Host tests retain deterministic callback input; the target build polls PS2 MMIO, and level1 injects serialized Set-2 input before checking `FROG CONSOLE` and signature `0x434f4e53`. |
 | `uart-application-input` | A focused target image polls UART status, consumes `0xa5` through `frog_uart_getc`, retires before/during/after the serialized packet, and writes signature `0x5541494e`. |
+| `hello-name-uart-ps2` | The unchanged explicit PS/2 program receives host-generated Set-2 `Ada` plus Enter through serialized UART packets, renders `Hello Ada!`, and writes signature `0x48454c4f` while physical PS/2 pins stay idle. |
 | `fpga-demo` | Source/artifact wiring and initialized signature symbol `0x46504741`; no simulation selector. |
 
 ### Executable SoC Tests

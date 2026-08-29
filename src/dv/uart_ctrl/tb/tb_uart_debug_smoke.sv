@@ -40,6 +40,9 @@ module tb_uart_debug_smoke;
     t_uart_ctrl_application_input_req integration_application_input_req;
     logic integration_application_input_req_valid;
     t_uart_ctrl_application_input_resp integration_application_input_resp;
+    t_uart_ctrl_application_input_req integration_ps2_input_req;
+    logic integration_ps2_input_req_valid;
+    t_uart_ctrl_application_input_resp integration_ps2_input_resp;
     logic [15:0] integration_crc_errors;
     logic [15:0] integration_frame_errors;
     int integration_req_count;
@@ -47,6 +50,8 @@ module tb_uart_debug_smoke;
     t_uart_application_input_req application_input_cpu_req;
     t_uart_application_input_status application_input_cpu_status;
     int application_input_pass_count;
+    int ps2_input_request_count;
+    t_uart_ctrl_application_input_req captured_ps2_input_req;
 
     always #5 clk = ~clk;
 
@@ -111,6 +116,9 @@ module tb_uart_debug_smoke;
     assign integration_debug_resp.ready = integration_debug_req_valid;
     assign integration_debug_resp.status = UART_CTRL_STATUS_OK;
     assign integration_debug_resp.data = integration_debug_req.address;
+    assign integration_ps2_input_resp.ready = integration_ps2_input_req_valid;
+    assign integration_ps2_input_resp.status = UART_CTRL_STATUS_OK;
+    assign integration_ps2_input_resp.data = 32'h0000_0001;
 
     uart_ctrl #(.CLKS_PER_BIT(4)) u_uart_ctrl (
         .clk                (clk),
@@ -126,6 +134,9 @@ module tb_uart_debug_smoke;
         .application_input_req       (integration_application_input_req),
         .application_input_req_valid (integration_application_input_req_valid),
         .application_input_resp      (integration_application_input_resp),
+        .ps2_input_req               (integration_ps2_input_req),
+        .ps2_input_req_valid         (integration_ps2_input_req_valid),
+        .ps2_input_resp              (integration_ps2_input_resp),
         .crc_error_count    (integration_crc_errors),
         .frame_error_count  (integration_frame_errors)
     );
@@ -144,6 +155,8 @@ module tb_uart_debug_smoke;
         if (rst) begin
             integration_req_count <= 0;
             integration_fail_count <= 0;
+            ps2_input_request_count <= 0;
+            captured_ps2_input_req <= '0;
         end else if (integration_debug_req_valid) begin
             if (integration_debug_req.address !=
                 (32'h1000_0100 + (integration_req_count * 4))) begin
@@ -153,6 +166,10 @@ module tb_uart_debug_smoke;
             end
             integration_req_count <= integration_req_count + 1;
         end
+        if (!rst && integration_ps2_input_req_valid) begin
+            ps2_input_request_count <= ps2_input_request_count + 1;
+            captured_ps2_input_req <= integration_ps2_input_req;
+        end
     end
 
     task automatic send_byte(input logic [7:0] value);
@@ -161,6 +178,28 @@ module tb_uart_debug_smoke;
         rx_valid = 1'b1;
         @(negedge clk);
         rx_valid = 1'b0;
+    endtask
+
+    task automatic check_ps2_input_dispatch;
+        int debug_count_before;
+        int application_count_before;
+
+        debug_count_before = integration_req_count;
+        application_count_before = application_input_cpu_status.count;
+        send_serial_packet(UART_CTRL_CMD_PS2_INPUT, 8'h60, 32'h0,
+                           32'hf01c_1c12, 4'hf, 8'd1,
+                           UART_CTRL_STATUS_OK);
+        if ((ps2_input_request_count != 1) ||
+            (captured_ps2_input_req.data !== 32'hf01c_1c12) ||
+            (captured_ps2_input_req.byte_en !== 4'hf) ||
+            (integration_req_count != debug_count_before) ||
+            (application_input_cpu_status.count != application_count_before) ||
+            debug_halt_req)
+            $fatal(1, "PS/2 input dispatch mismatch count=%0d req=%p debug=%0d/%0d application=%0d/%0d halt=%0b",
+                   ps2_input_request_count, captured_ps2_input_req,
+                   integration_req_count, debug_count_before,
+                   application_input_cpu_status.count,
+                   application_count_before, debug_halt_req);
     endtask
 
     function automatic logic [15:0] dv_stim_crc16_byte(
@@ -479,6 +518,8 @@ module tb_uart_debug_smoke;
                       4'hf, 8'd2, UART_CTRL_STATUS_OK, 1'b0);
         expect_packet(UART_CTRL_CMD_APPLICATION_INPUT, 8'h0c, 32'h0,
                       32'h000d_6261, 4'h7, 8'd1, UART_CTRL_STATUS_OK, 1'b0);
+        expect_packet(UART_CTRL_CMD_PS2_INPUT, 8'h0d, 32'h0,
+                      32'hf01c_1c12, 4'hf, 8'd1, UART_CTRL_STATUS_OK, 1'b0);
         expect_packet(UART_CTRL_CMD_HALT, 8'h06, 32'h0, 32'h0,
                       4'hf, 8'd1, UART_CTRL_STATUS_CRC_ERROR, 1'b1);
         // Recovery after a bad CRC, an unsupported opcode, and malformed len.
@@ -546,6 +587,7 @@ module tb_uart_debug_smoke;
         repeat (20) @(posedge clk);
         wait (u_uart_ctrl.state == UART_CTRL_IDLE);
         check_application_input_path();
+        check_ps2_input_dispatch();
 
         repeat (2) @(posedge clk);
         $display("UART debug TB summary: observed=%0d pass=%0d fail=%0d bridge_pass=%0d burst_beats=%0d burst_fail=%0d application_input_pass=%0d crc_errors=%0d frame_errors=%0d",
@@ -553,10 +595,11 @@ module tb_uart_debug_smoke;
                  bridge_pass_count, integration_req_count,
                  integration_fail_count, application_input_pass_count,
                  crc_error_count, frame_error_count);
-        if ((observed_count == 12) && (pass_count == 12) &&
+        if ((observed_count == 13) && (pass_count == 13) &&
             (fail_count == 0) && (bridge_pass_count == 8) &&
             (integration_req_count == 3) && (integration_fail_count == 0) &&
             (application_input_pass_count == 5) &&
+            (ps2_input_request_count == 1) &&
             (crc_error_count == 1) &&
             (frame_error_count == 0)) begin
             $display("RESULT: PASS");
