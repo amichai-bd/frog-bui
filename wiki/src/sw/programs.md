@@ -12,6 +12,8 @@ all four CPU/display memory images from one manifest for each image selector.
 | `mmio-basic` | Simulation-first demo | Writes LEDR `0x155`, HEX0-HEX5 patterns for digits 0-5, and VGA color `0xf4`, then checks the writable mirrors. `frog_demo_signature` is `0x4d4d494f` (`MMIO`) on success. |
 | `vga-pixel-smoke` | Simulation-first demo | Clears the 80x30 text grid, writes `FROG VGA PIXEL SMOKE`, installs a 16-row custom glyph at codepoint `0x01`, places it on row 2, and selects color `0xf1`. `frog_demo_signature` is `0x56474150` (`VGAP`) on success. |
 | `console-demo` | Simulation-first demo | Host validation feeds deterministic Set-2 bytes through source callbacks. The RISC-V build arbitrates PS2 and packet-UART Set-2 input into source-free events, recovers malformed input, renders `FROG CONSOLE` with color `0xe0`, clears errors, and disables PS2 receive. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
+| `hello-name` | Minimal FROG stdio reference | Includes only `frog/stdio.h`, prints `What is your name? `, scans one bounded word, and prints `Hello <name>!`. The same application accepts physical PS/2 or packet-UART Set-2 input without a source branch. `frog_demo_signature` is `0x48454c4f` (`HELO`) on success. |
+| `hello-name-explicit` | Self-contained teaching reference | Reimplements the exact polling stack locally, with no includes: PS/2/UART FIFO adapters, source arbitration, Set-2 decoding, VGA output, line editing, and the small `%s` formatter/scanner. It retains the normal CRT0 and linker script and has the same behavior/signature as `hello-name`. |
 | `fpga-demo` | Board-visible UART/VGA demo image | Shows a FROG Math Game welcome screen and `PACKET UART READY`. Packetized application input offers a yes/no start menu, reads complete multi-digit answer lines, accepts `q` to return to the menu, and cycles through six fixed questions of increasing difficulty. Wrong answers retry the same question; correct answers advance and run an LEDR0-to-LEDR9 chase. It writes `0x46504741` (`FPGA`) to `frog_demo_signature`, records input count/last byte, mirrors input/results on VGA, and maintains the waiting heartbeat. |
 | `snake-game` | Board-visible VGA game | Runs a 44x21 bounded Snake arena with deterministic apples, LED score, pause/restart/quit, and collision/game-over state. WASD/P/R/Q arrives as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x534e414b` (`SNAK`) after initialization. |
 | `dino-game` | Board-visible VGA game | Runs a dinosaur-style endless FROG Runner with a jump arc, deterministic obstacle spacing, score/LED progress, pause/restart/quit, and persistent crash state. Space or W plus P/R/Q arrives as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x44494e4f` (`DINO`) after initialization. |
@@ -26,6 +28,12 @@ readback check fails. `fpga-demo` is intentionally non-returning; its signature
 means the question/wait state initialized, not that an answer arrived or that
 physical hardware was validated. Its application interaction consumes the CPU
 MMIO input FIFO and never uses a debug memory write or answer-ready flag.
+
+For both hello-name selectors, hardware stores raw Set-2 bytes in its PS/2 or
+UART application-input FIFO until software polls and pops them through MMIO.
+Software owns prefix/state translation and VGA echo. Editable ASCII first lives
+in the scanner's bounded stack line, then `%15s` copies the first word into
+`main`'s caller-owned 16-byte `name_bytes` array. No heap or interrupt is used.
 
 `frog-welcome` is also intentionally non-returning and needs no host action.
 Its VGA screen uses white text on a black background. Its modes are word label,

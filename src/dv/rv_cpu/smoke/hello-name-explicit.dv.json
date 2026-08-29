@@ -1,0 +1,22 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "hello-name-explicit",
+  "software_image": "src/sw/assets/software_images/hello-name-explicit.manifest.json",
+  "regression_level": "level1",
+  "test_class": "soc-software-integration",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_hello_name.sv",
+  "proves": [
+    "The self-contained no-include implementation executes through the same dual-source SoC test as the minimal image",
+    "Serialized physical PS/2 and serialized UART Set-2 input both produce Hello Ada!",
+    "The explicit stack retains source ownership and never branches in main"
+  ],
+  "does_not_prove": [
+    "A physical keyboard is electrically connected"
+  ],
+  "builder_action": "-software_image_sim -selector hello-name-explicit",
+  "required_markers": [
+    "SoC software TB summary: selector=hello-name-explicit",
+    "RESULT: PASS"
+  ]
+}

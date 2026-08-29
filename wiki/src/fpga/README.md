@@ -176,6 +176,28 @@ UART loading does **not** create a SOF, run Quartus, or change the FPGA logic.
 software image -> USB-UART -> running CPU memory changes
 ```
 
+### Try The Hello-Name Program
+
+With the current 25 MHz FROG design programmed and its USB-UART visible as
+`COM3`, build and load the minimal public-API example:
+
+```powershell
+python tools/build/frog_builder.py -software_image -selector hello-name -software_toolchain wsl
+python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto load-image --image-manifest workdir/build/software_images/hello-name/hello-name.image.json
+python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto input-key left-shift --action press
+python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto input-key a --action tap
+python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto input-key left-shift --action release
+python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto input-key d --action tap
+python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto input-key a --action tap
+python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto input-key enter --action tap
+python tools/uart_ctrl/uart_ctrl.py --port COM3 --transport auto burst-read 0x20001000 16
+```
+
+The first VGA row must begin `What is your name? Ada`; the second must begin
+`Hello Ada!`. UART carries PS/2 Set-2 key events here, so the application uses
+the same `frog_scanf` path as a physical keyboard. Use selector
+`hello-name-explicit` to run the no-include teaching version instead.
+
 ## What Do The Flags Mean?
 
 ### Builder actions
