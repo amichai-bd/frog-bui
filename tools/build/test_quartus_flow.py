@@ -1989,6 +1989,97 @@ generated_ignored:
             "base-sof\n",
         )
 
+    def test_cross_selector_reload_and_safe_program_preserve_explicit_base(self):
+        self._create_full_compile_base(selector="frog-welcome")
+
+        def reload_runner(command, cwd, timeout):
+            del timeout
+            if "--update_mif" in command:
+                return {
+                    "ok": True,
+                    "returncode": 0,
+                    "cleanup_ok": True,
+                    "output": self._reload_mif_output(),
+                }
+            self._write_reload_outputs(cwd)
+            return {
+                "ok": True,
+                "returncode": 0,
+                "cleanup_ok": True,
+                "output": "Assembler successful\n",
+            }
+
+        reload_report = quartus_flow.run_mif_reload(
+            self.repo,
+            "fpga-demo",
+            self._changed_software_image,
+            base_selector="frog-welcome",
+            tool_resolver=lambda name: f"X:/quartus/{name}",
+            command_runner=reload_runner,
+        )
+        self.assertTrue(reload_report["ok"], reload_report)
+        self.assertEqual(reload_report["base_selector"], "frog-welcome")
+        self.assertEqual(
+            reload_report["base_compatibility"]["selector"], "frog-welcome"
+        )
+        materialization = json.loads(
+            (self.repo / reload_report["materialization_manifest"]).read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(materialization["selector"], "fpga-demo")
+        self.assertEqual(materialization["base_selector"], "frog-welcome")
+
+        program_report = fpga_program.run(
+            self.repo,
+            "fpga-demo",
+            lambda selector: self._changed_software_image(
+                selector=selector, dry_run=False
+            ),
+            artifact_flow="reload",
+            base_selector="frog-welcome",
+            quartus_pgm=str(self._fake_programmer()),
+            command_runner=self._successful_program_runner,
+        )
+        self.assertTrue(program_report["ok"], program_report)
+        self.assertEqual(program_report["base_selector"], "frog-welcome")
+
+        report_path = self.repo / reload_report["log"]
+        report_path = report_path.parent / "mif_reload.json"
+        tampered_report = json.loads(report_path.read_text(encoding="utf-8"))
+        tampered_report["base_compatibility"]["selector"] = "fpga-demo"
+        report_path.write_text(json.dumps(tampered_report), encoding="utf-8")
+        tampered_program = fpga_program.run(
+            self.repo,
+            "fpga-demo",
+            lambda selector: self._changed_software_image(
+                selector=selector, dry_run=False
+            ),
+            artifact_flow="reload",
+            base_selector="frog-welcome",
+            quartus_pgm=str(self._fake_programmer()),
+            command_runner=mock.Mock(),
+        )
+        self.assertFalse(tampered_program["ok"])
+        self.assertIn(
+            "reload base compatibility selector is stale or substituted",
+            tampered_program["reason"],
+        )
+
+        wrong_base = fpga_program.run(
+            self.repo,
+            "fpga-demo",
+            lambda selector: self._changed_software_image(
+                selector=selector, dry_run=False
+            ),
+            artifact_flow="reload",
+            base_selector="fpga-demo",
+            quartus_pgm=str(self._fake_programmer()),
+            command_runner=mock.Mock(),
+        )
+        self.assertFalse(wrong_base["ok"])
+        self.assertIn("base full-compile report", wrong_base["reason"])
+
     def test_mif_reload_rejects_paths_reported_only_by_warnings(self):
         self._create_full_compile_base()
         calls = []
@@ -2426,6 +2517,7 @@ class QuartusBuilderCliTests(unittest.TestCase):
                 rc = frog_builder.main([
                     "-safe_program",
                     "-selector", "fpga-demo",
+                    "-base_selector", "frog-welcome",
                     "-artifact_flow", "reload",
                     "-quartus_pgm", "workdir/build/quartus/bin/quartus_pgm",
                     "-cable", "USB-Blaster [USB-0]",
@@ -2439,6 +2531,7 @@ class QuartusBuilderCliTests(unittest.TestCase):
             artifact_flow="reload",
             quartus_pgm_path="workdir/build/quartus/bin/quartus_pgm",
             cable="USB-Blaster [USB-0]",
+            base_selector="frog-welcome",
         )
         self.assertEqual(json.loads(stdout.getvalue())["status"], "planned")
 
@@ -2501,6 +2594,7 @@ class QuartusBuilderCliTests(unittest.TestCase):
         ) as output:
             result = frog_builder.main([
                 "-mif_reload", "-selector", "fpga-demo",
+                "-base_selector", "frog-welcome",
                 "-software_toolchain", "wsl", "-dry_run", "-json",
             ])
         self.assertEqual(result, 0)
@@ -2509,6 +2603,7 @@ class QuartusBuilderCliTests(unittest.TestCase):
             selector="fpga-demo",
             dry_run=True,
             software_toolchain="wsl",
+            base_selector="frog-welcome",
         )
 
     def test_direct_quartus_actions_share_manifest_default_selector(self):

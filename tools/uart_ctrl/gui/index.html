@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>FROG FPGA Control Center</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">F</div>
+        <div>
+          <p class="eyebrow">FROG DEVELOPMENT TOOLS</p>
+          <h1>FPGA Control Center</h1>
+        </div>
+      </div>
+      <div class="top-status" aria-live="polite">
+        <span id="connectionBadge" class="badge badge-neutral"><i></i> Disconnected</span>
+        <span id="cpuBadge" class="badge badge-neutral"><i></i> CPU unknown</span>
+        <span id="operationBadge" class="badge badge-neutral"><i></i> Idle</span>
+      </div>
+    </header>
+
+    <section class="connection-strip" aria-label="Connection controls">
+      <div class="connection-field port-field">
+        <label for="portSelect">Serial port</label>
+        <div class="inline-control">
+          <select id="portSelect" title="Detected serial ports"></select>
+          <button id="refreshPorts" class="button button-ghost" title="Scan for serial ports">Refresh</button>
+        </div>
+      </div>
+      <div class="connection-field compact-field">
+        <label for="baudSelect">UART</label>
+        <select id="baudSelect" title="Must match the FPGA UART configuration">
+          <option value="115200">115200 · 8N1</option>
+        </select>
+      </div>
+      <div class="connection-field compact-field">
+        <label for="timeoutInput">Timeout</label>
+        <div class="suffix-input"><input id="timeoutInput" value="1.0" inputmode="decimal"><span>s</span></div>
+      </div>
+      <div class="connection-actions">
+        <button id="connectButton" class="button button-primary">Connect &amp; Ping</button>
+        <button id="pingButton" class="button button-ghost" title="Verify the existing debug connection">Ping</button>
+        <button id="disconnectButton" class="button button-ghost">Disconnect</button>
+      </div>
+      <div class="connection-summary">
+        <span class="summary-label">FPGA implementation</span>
+        <strong id="implementationId">Not identified</strong>
+        <span id="connectionDetail">Choose a port to begin.</span>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <nav class="sidebar" aria-label="Control Center sections">
+        <button class="nav-item active" data-tab="board"><span>▦</span><span>Board</span></button>
+        <button class="nav-item" data-tab="games"><span>✦</span><span>Games</span></button>
+        <button class="nav-item" data-tab="programs"><span>▶</span><span>Programs</span></button>
+        <button class="nav-item" data-tab="debug"><span>⌁</span><span>Debug</span></button>
+        <button class="nav-item" data-tab="fpga"><span>◇</span><span>FPGA</span></button>
+        <button class="nav-item" data-tab="terminal"><span>&gt;_</span><span>Keyboard</span></button>
+        <button class="nav-item" data-tab="logs"><span>≡</span><span>Logs</span><b id="errorCount" class="nav-count hidden">0</b></button>
+        <div class="sidebar-foot">
+          <span class="safety-dot"></span>
+          <p><strong>No automatic retries</strong><br>Protocol failures stop immediately.</p>
+        </div>
+      </nav>
+
+      <main class="content">
+        <section id="operationBanner" class="operation-banner hidden" aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <div class="operation-copy">
+            <strong id="operationTitle">Operation running</strong>
+            <span id="operationPhase">Preparing…</span>
+          </div>
+          <div class="progress-track"><span id="operationProgress"></span></div>
+          <span id="operationPercent">0%</span>
+        </section>
+
+        <section class="tab-panel active" data-panel="board">
+          <div class="page-heading">
+            <div><p class="eyebrow">HARDWARE-BACKED SNAPSHOT</p><h2>DE10-Lite Board</h2><p>Refresh reads the physical board state. LEDR and HEX are writable; SW and KEY are read-only physical inputs. The GUI briefly pauses and safely resumes a running program.</p></div>
+            <div class="heading-actions">
+              <button id="haltFromBoard" class="button button-secondary">Halt CPU</button>
+              <button id="refreshBoard" class="button button-primary">Refresh Board</button>
+            </div>
+          </div>
+
+          <div class="board-grid">
+            <article class="card vga-card">
+              <div class="card-heading">
+                <div><span class="card-kicker">EXACT 640 × 480 TEXT RASTER</span><h3>VGA Preview</h3></div>
+                <button id="refreshVga" class="button button-primary">Capture VGA Snapshot</button>
+              </div>
+              <div class="snapshot-line"><span id="vgaSnapshotBadge" class="badge badge-neutral"><i></i> No snapshot</span><span id="vgaSnapshotTime">Connect to capture the display.</span></div>
+              <div class="notice warning"><strong>Issue #164 limitation</strong><span>This exact preview requires 1,624 UART/debug words and may stop on the first malformed response. Use the physical VGA monitor for game acceptance; no capture retry is performed.</span></div>
+              <div class="monitor-frame">
+                <div class="monitor-bezel">
+                  <canvas id="vgaScreen" width="640" height="480" aria-label="Exact 80 by 30 CP437 VGA text raster"></canvas>
+                  <div id="vgaPlaceholder" class="vga-placeholder">VGA snapshot is available after connecting.</div>
+                </div>
+                <div class="monitor-foot"><span>FROG TEXT DISPLAY · CP437 8 × 16</span><i></i></div>
+              </div>
+              <p class="hint">The canvas captures the same live font RAM, bit order, 80 × 30 text bytes, and IRGB colors as the FPGA. It is an exact captured memory frame—not a claim of continuous video streaming. A failed capture stops immediately with no retry.</p>
+            </article>
+
+            <article class="card board-card">
+              <div class="card-heading">
+                <div><span class="card-kicker">COMPACT PHYSICAL CONTROLS</span><h3>Board I/O</h3></div>
+                <span id="boardUpdated" class="muted">Not read yet</span>
+              </div>
+              <div class="de10-board">
+                <div class="board-label-row"><span>HEX5</span><span>HEX4</span><span>HEX3</span><span>HEX2</span><span>HEX1</span><span>HEX0</span></div>
+                <div id="hexDisplays" class="hex-displays" aria-label="Six seven-segment displays"></div>
+                <div class="io-section">
+                  <div class="io-label"><span>LEDR</span><small>Click a lamp to update the physical board</small></div>
+                  <div id="ledRow" class="lamp-row"></div>
+                </div>
+                <div class="io-section">
+                  <div class="io-label"><span>SW · READ ONLY</span><small>Move the physical DE10-Lite switches · SW9 is ordinary application input</small></div>
+                  <div id="switchRow" class="switch-row"></div>
+                </div>
+                <div class="io-section key-section">
+                  <div class="io-label"><span>KEY · READ ONLY</span><small>Press the physical board keys · MMIO normalizes pressed = 1</small></div>
+                  <div id="keyRow" class="key-row"></div>
+                </div>
+              </div>
+              <div class="hex-quick-set">
+                <label for="hexDigit">Set display</label>
+                <select id="hexDigit"><option value="5">HEX5</option><option value="4">HEX4</option><option value="3">HEX3</option><option value="2">HEX2</option><option value="1">HEX1</option><option value="0">HEX0</option></select>
+                <label for="hexValue">to</label>
+                <select id="hexValue"><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">A</option><option value="11">b</option><option value="12">C</option><option value="13">d</option><option value="14">E</option><option value="15">F</option><option value="blank">blank</option></select>
+                <button id="setHex" class="button button-secondary">Show on FPGA</button>
+              </div>
+              <div id="vgaColorControl" class="hex-quick-set">
+                <label for="vgaForeground">VGA text</label>
+                <select id="vgaForeground" aria-label="VGA foreground color"><option value="0">Black</option><option value="1">Blue</option><option value="2">Green</option><option value="3">Cyan</option><option value="4">Red</option><option value="5">Magenta</option><option value="6">Brown</option><option value="7">Light gray</option><option value="8">Dark gray</option><option value="9">Bright blue</option><option value="10">Bright green</option><option value="11">Bright cyan</option><option value="12">Bright red</option><option value="13">Bright magenta</option><option value="14">Yellow</option><option value="15">White</option></select>
+                <label for="vgaBackground">on</label>
+                <select id="vgaBackground" aria-label="VGA background color"><option value="0">Black</option><option value="1">Blue</option><option value="2">Green</option><option value="3">Cyan</option><option value="4">Red</option><option value="5">Magenta</option><option value="6">Brown</option><option value="7">Light gray</option><option value="8">Dark gray</option><option value="9">Bright blue</option><option value="10">Bright green</option><option value="11">Bright cyan</option><option value="12">Bright red</option><option value="13">Bright magenta</option><option value="14">Yellow</option><option value="15">White</option></select>
+                <button id="setVgaColor" class="button button-secondary">Apply VGA color</button>
+              </div>
+              <div class="board-meta">
+                <div><span>VGA color · writable; application may replace it</span><strong id="vgaColorValue">0xF4</strong><i id="vgaColorChip"></i></div>
+                <div><span>VGA scan</span><strong id="vgaStatusValue">Unknown</strong></div>
+                <div><span>CPU basis</span><strong id="cpuBasis">No acknowledged state</strong></div>
+              </div>
+            </article>
+
+            <article class="card live-card">
+              <div class="card-heading">
+                <div><span class="card-kicker">CONSERVATIVE POLLING</span><h3>Live Update</h3></div>
+                <span id="liveBadge" class="badge badge-neutral"><i></i> Stopped</span>
+              </div>
+              <p>Poll board MMIO at a bounded interval. Polling pauses while any UART, load, terminal, or FPGA operation owns the session.</p>
+              <div class="live-controls">
+                <label for="liveInterval">Refresh every</label>
+                <div class="suffix-input"><input id="liveInterval" value="2.0" inputmode="decimal"><span>s</span></div>
+                <button id="liveToggle" class="button button-secondary">Start Live Update</button>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-panel="games">
+          <div class="page-heading">
+            <div><p class="eyebrow">REGISTERED SOFTWARE · REAL CPU + VGA</p><h2>FROG Games</h2><p>Each Play button builds one normal software image, updates a compatible fitted design through MIF Reload, safely programs it, and runs it.</p></div>
+          </div>
+          <div id="gameCards" class="game-grid"></div>
+          <div class="game-workspace">
+            <article class="card game-launcher">
+              <span class="card-kicker">SIMPLE WORKFLOW</span>
+              <h3>Game deployment</h3>
+              <div id="gameStatus" class="program-status"></div>
+              <div class="notice success"><strong>What Play does</strong><span id="gameNextPlay">Checking fitted FPGA base…</span></div>
+              <p class="hint">A compatible full compile is needed once. Software/game changes then use the fast Quartus MIF-update path; no resident multi-game SOF is used. After #164 is fixed, these same registered images can use UART Load instead.</p>
+            </article>
+            <article class="card game-controller-card">
+              <div class="card-heading"><div><span class="card-kicker">NORMAL APPLICATION INPUT</span><h3>Play Controls</h3></div><span id="gameTerminalBadge" class="badge badge-neutral"><i></i> Choose a game</span></div>
+              <p>A laptop key does nothing unless it is submitted through Keyboard Input below. The GUI maps text to acknowledged Set-2 events on the connected packet UART; a physical PS/2 keyboard works through the same game input API.</p>
+              <button id="gameOpenTerminal" class="button button-secondary button-wide">Open Keyboard Controls</button>
+              <div class="notice warning"><strong>No UART workaround</strong><span>Play uses JTAG MIF Reload while #164 is open. It does not retry, pace, flush, or disguise UART load failures.</span></div>
+              <p id="gameControlHint" class="hint">Choose a game to see its controls.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-panel="programs">
+          <div class="page-heading">
+            <div><p class="eyebrow">SOFTWARE WORKFLOW</p><h2>Programs</h2><p>Build a registered FROG program, then choose how to put it on the running system.</p></div>
+          </div>
+          <div class="program-layout">
+            <article class="card program-selector-card">
+              <span class="card-kicker">REGISTERED SOFTWARE IMAGE</span>
+              <label for="programSelect">Program</label>
+              <select id="programSelect"></select>
+              <div id="programStatus" class="program-status"></div>
+              <label for="toolchainSelect">Software toolchain</label>
+              <select id="toolchainSelect">
+                <option value="auto">Auto (recommended)</option>
+                <option value="native">Native host</option>
+                <option value="wsl">WSL (Windows)</option>
+              </select>
+              <div id="hostCapabilities" class="host-capabilities"></div>
+              <button id="buildSoftware" class="button button-primary button-wide">Build Software Image</button>
+              <p class="hint">Compiles C/runtime sources and creates validated IMEM, DMEM, VGA text, and VGA font artifacts. It does not program the FPGA.</p>
+            </article>
+
+            <article class="card workflow-card">
+              <div class="workflow-step complete-style"><span>1</span><div><strong>Build Software</strong><p>Create the selected program's memory artifacts.</p></div></div>
+              <div class="workflow-line"></div>
+              <div class="workflow-choice">
+                <div class="workflow-step"><span>2A</span><div><strong>UART Load</strong><p>Replace CPU-visible memory on the running FPGA.</p></div></div>
+                <div class="choice-or">OR</div>
+                <div class="workflow-step"><span>2B</span><div><strong>FPGA workflow</strong><p>Build/reload a validated SOF, then program through JTAG.</p></div></div>
+              </div>
+            </article>
+
+            <article class="card uart-load-card">
+              <div class="card-heading"><div><span class="card-kicker">FAST RUNTIME UPDATE</span><h3>Load over UART</h3></div><span class="badge badge-warning"><i></i> #164 limitation</span></div>
+              <p>Uses the existing <code>load-image</code> plan: Halt → acknowledged region writes → Reset PC → Resume. It never retries a failed write automatically.</p>
+              <div id="loadProgress" class="region-progress"></div>
+              <button id="loadImage" class="button button-accent button-wide">UART Load Selected Program</button>
+              <div class="notice warning"><strong>Current limitation</strong><span>Sustained physical bulk-load reliability is not claimed until Issue #164 is resolved. Every failure remains visible and stops the load.</span></div>
+            </article>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-panel="debug">
+          <div class="page-heading">
+            <div><p class="eyebrow">ADVANCED CONTROLS</p><h2>CPU &amp; Memory Debug</h2><p>Direct controls use the exact UART CLI validation and packet semantics.</p></div>
+          </div>
+          <div class="debug-grid">
+            <article class="card cpu-card">
+              <span class="card-kicker">PROCESSOR CONTROL</span><h3>CPU</h3>
+              <div id="cpuStateLarge" class="state-orb"><i></i><div><strong>Unknown</strong><span>No command acknowledged</span></div></div>
+              <div class="button-grid three">
+                <button id="haltCpu" class="button button-secondary">Halt</button>
+                <button id="resetPc" class="button button-ghost">Reset PC</button>
+                <button id="resumeCpu" class="button button-primary">Resume</button>
+              </div>
+              <p class="hint">Reset PC requires a halted CPU. The GUI reports the last acknowledged control state; ping does not encode CPU run state.</p>
+            </article>
+
+            <article class="card memory-card">
+              <div class="card-heading"><div><span class="card-kicker">NON-DESTRUCTIVE</span><h3>Read Memory / MMIO</h3></div><span class="read-pill">READ</span></div>
+              <label for="knownAddress">Known canonical address</label>
+              <select id="knownAddress"></select>
+              <div class="form-row two">
+                <div><label for="readAddress">Address</label><input id="readAddress" value="0x20000038" spellcheck="false"></div>
+                <div><label for="readByteEnable">Byte enable</label><select id="readByteEnable"><option value="0xf">0xF · word</option><option value="0x3">0x3 · low half</option><option value="0xc">0xC · high half</option><option value="0x1">0x1 · byte 0</option><option value="0x2">0x2 · byte 1</option><option value="0x4">0x4 · byte 2</option><option value="0x8">0x8 · byte 3</option></select></div>
+              </div>
+              <button id="readMemory" class="button button-primary button-wide">Read Address</button>
+              <div id="readResult" class="value-result empty"><span>Result</span><strong>—</strong><small>Hex · decimal · binary</small></div>
+            </article>
+
+            <article class="card memory-card write-card">
+              <div class="card-heading"><div><span class="card-kicker danger-text">SIDE EFFECT</span><h3>Write Memory / MMIO</h3></div><span class="write-pill">WRITE</span></div>
+              <div class="notice danger"><strong>Writes change live target state</strong><span>Check the address, writable mask, and CPU halt state. No automatic retry is performed.</span></div>
+              <div class="form-row two">
+                <div><label for="writeAddress">Address</label><input id="writeAddress" value="0x20000038" spellcheck="false"></div>
+                <div><label for="writeData">Data</label><input id="writeData" value="0x00000000" spellcheck="false"></div>
+              </div>
+              <label for="writeByteEnable">Byte enable</label>
+              <select id="writeByteEnable"><option value="0xf">0xF · word</option><option value="0x3">0x3 · low half</option><option value="0xc">0xC · high half</option><option value="0x1">0x1 · byte 0</option><option value="0x2">0x2 · byte 1</option><option value="0x4">0x4 · byte 2</option><option value="0x8">0x8 · byte 3</option></select>
+              <button id="writeMemory" class="button button-danger button-wide">Write Address</button>
+            </article>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-panel="fpga">
+          <div class="page-heading">
+            <div><p class="eyebrow">BUILDER-OWNED HARDWARE FLOW</p><h2>FPGA Workflow</h2><p>Each action uses repository-owned validation. The GUI never accepts an arbitrary SOF or calls Quartus directly.</p></div>
+          </div>
+          <div class="fpga-selector-line"><label for="fpgaProgramSelect">Software selector</label><select id="fpgaProgramSelect"></select><label for="fpgaBaseSelect">Fitted base</label><select id="fpgaBaseSelect"></select><span id="fpgaSelectorStatus">All artifact provenance remains selector-bound.</span></div>
+          <div class="flow-grid">
+            <article class="card flow-card"><span class="flow-number">01</span><span class="card-kicker">HARDWARE + SOFTWARE</span><h3>Full FPGA Compile</h3><p>Run the complete Quartus flow and create a new validated SOF. Does not program the physical board.</p><ul><li>Rebuilds selected software image</li><li>Runs fit and timing checks</li><li>Produces builder-owned SOF</li></ul><button id="fullCompile" class="button button-primary button-wide">Run Full Compile</button></article>
+            <article class="card flow-card"><span class="flow-number">02</span><span class="card-kicker">SOFTWARE-ONLY SOF UPDATE</span><h3>MIF Reload</h3><p>Update memory contents in an explicitly selected authenticated compatible fit, then assemble a target-selector SOF.</p><ul><li>Requires one current fitted-base full compile</li><li>Validates design, database, and all MIF bindings</li><li>Does not program the board</li></ul><button id="mifReload" class="button button-secondary button-wide">Run MIF Reload</button></article>
+            <article class="card flow-card featured"><span class="flow-number">03</span><span class="card-kicker">PHYSICAL BOARD</span><h3>Program FPGA</h3><p>Program the exact authenticated builder-owned SOF through the safe USB-Blaster flow.</p><ul><li>No arbitrary SOF path</li><li>Requires unambiguous cable</li><li>Requires affirmative Quartus proof</li></ul><button id="programFpga" class="button button-accent button-wide">Program DE10-Lite Safely</button></article>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-panel="terminal">
+          <div class="page-heading">
+            <div><p class="eyebrow">ACKNOWLEDGED CPU APPLICATION INPUT</p><h2>Keyboard Input</h2><p>Text is mapped to PS/2 Set-2 events and sent through the existing packet UART without halting the CPU.</p></div>
+            <span id="terminalModeBadge" class="badge badge-neutral"><i></i> Connect first</span>
+          </div>
+          <div class="terminal-layout">
+            <article class="card terminal-instructions">
+              <span class="card-kicker">ONE SHARED UART</span><h3>How input works</h3>
+              <ol><li>Connect and Ping the board.</li><li>Keep the CPU running.</li><li>Type into “Send to application” and press Send.</li></ol>
+              <div class="notice warning"><strong>No hidden retry</strong><span>Each complete Set-2 event is acknowledged once. The first protocol failure stops the send and remains visible.</span></div>
+              <button id="clearTerminal" class="button button-ghost button-wide">Clear Input History</button>
+            </article>
+            <article class="card terminal-card">
+              <div class="terminal-title"><span><i></i> FROG PACKET KEYBOARD</span><small id="terminalCounters">0 characters sent · CPU output is VGA-backed</small></div>
+              <pre id="terminalOutput" aria-live="polite">Connect and ping before sending keyboard input.</pre>
+              <form id="terminalForm"><label for="terminalInput">Send to application</label><div class="inline-control"><input id="terminalInput" autocomplete="off" placeholder="Type a line and press Enter"><button class="button button-primary" type="submit">Send</button></div></form>
+              <p class="hint">Only submitted text is sent. It is converted to the same Set-2 key events consumed from the physical PS/2 keyboard; CPU output remains visible on VGA.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="tab-panel" data-panel="logs">
+          <div class="page-heading">
+            <div><p class="eyebrow">TRACEABLE OPERATIONS</p><h2>Logs &amp; Diagnostics</h2><p>Structured events, failures, remediation, and recent-operation history.</p></div>
+            <div class="heading-actions"><button id="copyDiagnostics" class="button button-primary">Copy Diagnostics</button><button id="clearLogs" class="button button-ghost">Clear Logs</button></div>
+          </div>
+          <div class="log-grid">
+            <article class="card recent-card"><span class="card-kicker">RECENT OPERATIONS</span><div id="recentOperations" class="recent-list"></div></article>
+            <article class="card log-card"><div class="log-toolbar"><div class="filter-group"><button class="filter active" data-filter="all">All</button><button class="filter" data-filter="error">Errors</button><button class="filter" data-filter="uart-load">Loads</button><button class="filter" data-filter="builder">FPGA</button></div><span id="logCount">0 entries</span></div><div id="logList" class="log-list"></div></article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toastRegion" class="toast-region" aria-live="assertive"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -204,8 +204,8 @@ halt -> load-image word acknowledgements -> reset-pc -> resume
 Failure stops immediately. In particular, a failed word or reset prevents
 resume so the CPU remains halted with a clearly reported partial load.
 
-This flow is not Quartus MIF reload. FPGA reload creates a new SOF from a
-same-selector fitted design, while safe programming sends an authenticated SOF
+This flow is not Quartus MIF reload. FPGA reload creates a target-selector SOF
+from an explicitly selected compatible fitted design, while safe programming sends an authenticated SOF
 to the board over JTAG. Neither operation is performed by `load-image`.
 
 ## Serial Dependency

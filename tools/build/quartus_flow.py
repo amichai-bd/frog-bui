@@ -570,8 +570,11 @@ def build_plan(repo_root: Path, selector: str, flow: str) -> dict:
     }
 
 
-def build_reload_plan(repo_root: Path, selector: str) -> dict:
-    """Build the stable, same-selector MIF-reload execution plan."""
+def build_reload_plan(
+    repo_root: Path, selector: str, base_selector: Optional[str] = None
+) -> dict:
+    """Build a stable MIF-reload plan with an explicit fitted-design base."""
+    base_selector = base_selector or selector
     flow_root = _flow_root_for_attempt(repo_root, selector, RELOAD_FLOW)
     manifest_path = repo_root / BOARD_MANIFEST
     manifest = validate_board_manifest(
@@ -601,7 +604,7 @@ def build_reload_plan(repo_root: Path, selector: str) -> dict:
     for memory, binding in manifest["software_image"]["init_bindings"].items():
         values = binding.get("lane_init_files") or [binding["init_file"]]
         bound_mifs[memory] = [project_dir / Path(value) for value in values]
-    base_plan = build_plan(repo_root, selector, contract["base_flow"])
+    base_plan = build_plan(repo_root, base_selector, contract["base_flow"])
     commands = {
         "database": [
             RELOAD_TOOLS["database"], project, "--update_mif", f"--rev={project}",
@@ -615,6 +618,7 @@ def build_reload_plan(repo_root: Path, selector: str) -> dict:
         "manifest_path": manifest_path,
         "flow": RELOAD_FLOW,
         "selector": selector,
+        "base_selector": base_selector,
         "project": project,
         "flow_root": flow_root,
         "project_root": project_root,
@@ -1007,13 +1011,13 @@ def _mif_was_processed(
 
 
 def _base_compile_compatibility(repo_root: Path, plan: dict) -> Tuple[dict, dict]:
-    """Prove that the same-selector full-compile database is current and usable."""
+    """Prove that the selected full-compile database is current and usable."""
     base = plan["base_plan"]
     evidence = {
         "required": True,
         "checked": True,
         "ok": False,
-        "selector": plan["selector"],
+        "selector": plan["base_selector"],
         "flow": base["flow"],
         "report": _repo_relative(repo_root, plan["base_report"]),
         "materialization_manifest": _repo_relative(
@@ -1041,7 +1045,7 @@ def _base_compile_compatibility(repo_root: Path, plan: dict) -> Tuple[dict, dict
         "schema": FLOW_SCHEMA,
         "target": "quartus_full_compile",
         "flow": "quartus_full_compile",
-        "selector": plan["selector"],
+        "selector": plan["base_selector"],
         "project": plan["project"],
         "status": "success",
         "ok": True,
@@ -1069,7 +1073,7 @@ def _base_compile_compatibility(repo_root: Path, plan: dict) -> Tuple[dict, dict
     expected_materialized = {
         "schema": MATERIALIZATION_SCHEMA,
         "flow": "quartus_full_compile",
-        "selector": plan["selector"],
+        "selector": plan["base_selector"],
         "project": plan["project"],
         "project_dir": _repo_relative(repo_root, base["project_dir"]),
     }
@@ -1335,6 +1339,7 @@ def _stage_reload_image(
         "schema": RELOAD_MATERIALIZATION_SCHEMA,
         "flow": RELOAD_FLOW,
         "selector": plan["selector"],
+        "base_selector": plan["base_selector"],
         "project": plan["project"],
         "project_dir": _repo_relative(repo_root, plan["project_dir"]),
         "base_flow": "quartus_full_compile",
@@ -1589,6 +1594,8 @@ def _report_markdown(report: dict) -> str:
         "| Artifact | Path | Present |",
         "| --- | --- | --- |",
     ]
+    if report.get("base_selector"):
+        lines.insert(4, f"- Fitted base selector: `{report['base_selector']}`")
     for name, artifact in report["artifacts"].items():
         lines.append(
             f"| `{name}` | `{artifact['path']}` | "
@@ -1983,8 +1990,10 @@ def run_mif_reload(
     software_toolchain: str = "native",
     tool_resolver: Callable[[str], Optional[str]] = shutil.which,
     command_runner: Callable[[List[str], Path, int], dict] = _run_command,
+    base_selector: Optional[str] = None,
 ) -> dict:
-    """Refresh initialized memories in a compatible same-selector fit database."""
+    """Refresh initialized memories in an explicitly selected compatible fit."""
+    base_selector = base_selector or selector
     invalidated_previous_output = False
     if not dry_run:
         try:
@@ -2006,7 +2015,7 @@ def run_mif_reload(
                 "written": [],
             }
     try:
-        plan = build_reload_plan(repo_root, selector)
+        plan = build_reload_plan(repo_root, selector, base_selector)
         planned_image = software_image_action(
             selector=selector,
             dry_run=True,
@@ -2018,6 +2027,7 @@ def run_mif_reload(
             "target": RELOAD_FLOW,
             "flow": RELOAD_FLOW,
             "selector": selector,
+            "base_selector": base_selector,
             "runner": "self-hosted",
             "dry_run": dry_run,
             "ok": False,
@@ -2042,6 +2052,7 @@ def run_mif_reload(
         "target": RELOAD_FLOW,
         "flow": RELOAD_FLOW,
         "selector": selector,
+        "base_selector": base_selector,
         "project": plan["project"],
         "runner": "self-hosted",
         "dry_run": dry_run,
@@ -2087,7 +2098,7 @@ def run_mif_reload(
             "required": True,
             "checked": False,
             "ok": None,
-            "selector": selector,
+            "selector": base_selector,
             "flow": "quartus_full_compile",
             "report": _repo_relative(repo_root, plan["base_report"]),
             "materialization_manifest": _repo_relative(
@@ -2119,7 +2130,7 @@ def run_mif_reload(
             status="planned",
             reason=(
                 "dry-run validated the selected image, board reload contract, stable "
-                "same-selector base path, and quartus_cdb/quartus_asm commands; "
+                "explicit compatible base path, and quartus_cdb/quartus_asm commands; "
                 "real execution will require a passing compatible full compile"
             ),
         )

@@ -181,10 +181,10 @@ A WSL failure or incomplete output stops the FPGA action before Quartus. The
 flag is rejected outside friendly software-image, FPGA, and software-backed
 regression forms; programming rejects it. Direct `-software_image`, `-quartus_synth`,
 `-quartus_full_compile`, and `-mif_reload` accept it.
-Reload is implemented through the same builder: it requires the same selector's
-compatible successful full compile, runs `quartus_cdb --update_mif` then
+Reload is implemented through the same builder: it requires an explicit
+compatible successful base full compile, runs `quartus_cdb --update_mif` then
 `quartus_asm`, and requires a fresh SOF. Programming accepts no caller-selected
-SOF: it authenticates the exact same-selector full-compile or reload artifact,
+SOF: it authenticates the exact target artifact and explicit reload base,
 discovers one unambiguous USB-Blaster (or requires an explicit matching cable),
 and accepts success only from a zero-return `quartus_pgm` run with affirmative
 configuration evidence and no error text: the legacy `100% (successful)` marker, or both `Configuration succeeded -- <N> device(s) configured` and `Successfully performed operation(s)`. Friendly `-dry_run` only prints

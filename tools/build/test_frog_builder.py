@@ -140,10 +140,12 @@ class FriendlyBuilderCliTests(unittest.TestCase):
             self._resolve(
                 "-ip", "frog_cpu", "-fpga", "program",
                 "-selector", "fpga-demo", "-artifact_flow", "reload",
+                "-base_selector", "frog-welcome",
                 "-quartus_pgm", "C:/intel/quartus_pgm.exe", "-cable", "2",
             ),
             [
                 "-safe_program", "-selector", "fpga-demo",
+                "-base_selector", "frog-welcome",
                 "-artifact_flow", "reload",
                 "-quartus_pgm", "C:/intel/quartus_pgm.exe", "-cable", "2",
             ],
@@ -1352,6 +1354,48 @@ class RegressionRunnerTests(unittest.TestCase):
                 ),
                 "simulation_first": False,
             },
+            "snake-game": {
+                "source": "snake_game.c",
+                "signature": "0x534e414b",
+                "markers": (
+                    "FROG SNAKE",
+                    "frog_keyboard_input_poll",
+                    "frog_console_input_feed_event",
+                    "frog_keyboard_input_clear",
+                    "frog_snake_next_apple",
+                    "GAME OVER - R TO RESTART",
+                    "for (;;)",
+                ),
+                "simulation_first": False,
+            },
+            "dino-game": {
+                "source": "dino_game.c",
+                "signature": "0x44494e4f",
+                "markers": (
+                    "FROG RUNNER",
+                    "frog_keyboard_input_poll",
+                    "frog_console_input_feed_event",
+                    "frog_keyboard_input_clear",
+                    "frog_dino_jump_rows",
+                    "CRASH!  R TO RESTART",
+                    "for (;;)",
+                ),
+                "simulation_first": False,
+            },
+            "tic-tac-toe": {
+                "source": "tic_tac_toe.c",
+                "signature": "0x54494354",
+                "markers": (
+                    "FROG TIC-TAC-TOE",
+                    "frog_keyboard_input_poll",
+                    "frog_console_input_feed_event",
+                    "frog_keyboard_input_clear",
+                    "frog_tic_winner",
+                    "YOU WIN!",
+                    "for (;;)",
+                ),
+                "simulation_first": False,
+            },
         }
         signatures = set()
 
@@ -1401,7 +1445,10 @@ class RegressionRunnerTests(unittest.TestCase):
             )
             signature_key = (
                 "initialized_signature"
-                if selector in {"fpga-demo", "frog-welcome"}
+                if selector in {
+                    "fpga-demo", "frog-welcome", "snake-game", "dino-game",
+                    "tic-tac-toe"
+                }
                 else "pass_signature"
             )
             self.assertEqual(software_test["selector"], selector)
@@ -1418,6 +1465,16 @@ class RegressionRunnerTests(unittest.TestCase):
             )
             for marker in expected["markers"]:
                 self.assertIn(marker, source)
+
+            if selector in {"snake-game", "dino-game", "tic-tac-toe"}:
+                self.assertEqual(
+                    source.count("frog_uart_puts"), 0,
+                    f"{selector} output must remain VGA/LED-backed",
+                )
+                self.assertIn(
+                    "src/sw/runtime/keyboard_input.c", manifest["sources"]
+                )
+                self.assertIn("src/sw/runtime/uart.c", manifest["sources"])
 
             if selector == "console-demo":
                 self.assertIn(

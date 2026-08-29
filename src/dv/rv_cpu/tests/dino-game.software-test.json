@@ -1,0 +1,11 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "dino-game",
+  "software_manifest": "src/sw/assets/software_images/dino-game.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/dino-game/dino-game.image.json",
+  "imem_mif": "workdir/build/software_images/dino-game/dino-game.imem.mif",
+  "dmem_mif": "workdir/build/software_images/dino-game/dino-game.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/dino-game/dino-game.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/dino-game/dino-game.vga_font.mif",
+  "initialized_signature": {"symbol": "frog_demo_signature", "value": "0x44494e4f"}
+}

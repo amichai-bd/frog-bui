@@ -13,6 +13,9 @@ all four CPU/display memory images from one manifest for each image selector.
 | `vga-pixel-smoke` | Simulation-first demo | Clears the 80x30 text grid, writes `FROG VGA PIXEL SMOKE`, installs a 16-row custom glyph at codepoint `0x01`, places it on row 2, and selects color `0xf1`. `frog_demo_signature` is `0x56474150` (`VGAP`) on success. |
 | `console-demo` | Simulation-first demo | Host validation feeds deterministic Set-2 bytes through source callbacks. The RISC-V build arbitrates PS2 and packet-UART Set-2 input into source-free events, recovers malformed input, renders `FROG CONSOLE` with color `0xe0`, clears errors, and disables PS2 receive. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
 | `fpga-demo` | Board-visible UART/VGA demo image | Shows a FROG Math Game welcome screen and `PACKET UART READY`. Packetized application input offers a yes/no start menu, reads complete multi-digit answer lines, accepts `q` to return to the menu, and cycles through six fixed questions of increasing difficulty. Wrong answers retry the same question; correct answers advance and run an LEDR0-to-LEDR9 chase. It writes `0x46504741` (`FPGA`) to `frog_demo_signature`, records input count/last byte, mirrors input/results on VGA, and maintains the waiting heartbeat. |
+| `snake-game` | Board-visible VGA game | Runs a 44x21 bounded Snake arena with deterministic apples, LED score, pause/restart/quit, and collision/game-over state. WASD/P/R/Q arrives as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x534e414b` (`SNAK`) after initialization. |
+| `dino-game` | Board-visible VGA game | Runs a dinosaur-style endless FROG Runner with a jump arc, deterministic obstacle spacing, score/LED progress, pause/restart/quit, and persistent crash state. Space or W plus P/R/Q arrives as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x44494e4f` (`DINO`) after initialization. |
+| `tic-tac-toe` | Board-visible VGA game | Runs a single-player X-versus-CPU board with numbered cells, persistent win/draw state, restart/quit, and result LEDs. Keys 1-9/R/Q arrive as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x54494354` (`TICT`) after initialization. |
 | `frog-welcome` | Default standalone board demo image | Boots directly into the FROG-branded VGA status screen, uses `SW[2:0]` for eight display modes, advances a six-entry word table once per `KEY1` press, and updates VGA, LEDR, and all six active-low HEX/decimal-point outputs from one state snapshot. `frog_demo_signature` is `0x57454c43` (`WELC`) after initialization. |
 | `rv32i-smoke` | Directed assembly smoke | Covers arithmetic, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
 | `rv32i-conformance-*` | Focused DV assembly programs | Eleven descriptor-owned programs cover the claimed base integer instruction matrix, hazards, wrong-path suppression, reserved encodings, FENCE/FENCE.I policy, and precise alignment traps. Run them through `-rv32i_conformance -level level0|level1|level2|all`; generated selector manifests stay below ignored `workdir/build/rv32i_conformance/`. |
@@ -80,7 +83,9 @@ program's behavior or claim physical-board execution.
 UART packet debug/load and live input remain available through the same endpoint;
 `fpga-demo` keeps the raw-byte `frog/uart.h` API. `console-demo` uses
 `frog/keyboard_input.h` so its application loop consumes identical
-`frog_keyboard_event_t` values from physical PS/2 or Set-2 packets. The executable SoC harness now covers `mmio-basic`,
+`frog_keyboard_event_t` values from physical PS/2 or Set-2 packets. The three
+additional games use the same source-aware keyboard API. The executable SoC
+harness now covers `mmio-basic`,
 `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo`. `fpga-demo`
 retains its independent question/answer behavior, while `frog-welcome` is the
 default base-SOF selector and runs locally after reset.

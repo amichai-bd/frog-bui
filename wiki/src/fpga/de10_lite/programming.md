@@ -50,7 +50,8 @@ Before `quartus_pgm -l` or any board operation, the action:
 
 1. validates the checked-in board/device/project/top, generated root, selector,
    and `safe_program` configuration in `build.yaml`;
-2. loads the current same-selector source report and materialization mapping;
+2. loads the current target artifact report/materialization and its explicit
+   fitted-base selector when the artifact is a reload;
 3. requires successful status, clean native tool exits, and the exact
    `frog_cpu_de10_lite` artifact paths;
 4. reuses the Issue #32 full-compile compatibility verifier, including source,
@@ -64,7 +65,7 @@ Before `quartus_pgm -l` or any board operation, the action:
 7. re-hashes every required output and rejects missing, truncated, stale,
    substituted, linked/reparse, escaped, or source-tree artifacts.
 
-The action acquires a same-selector programming lock before invalidating stale
+The action acquires a target-selector programming lock before invalidating stale
 output. It records SHA-256 for the selected SOF, source artifact report, and
 materialization manifest, then copies those authenticated bytes once into a
 private `safe_program/authenticated/` snapshot. The copy must hash identically
@@ -121,7 +122,7 @@ workdir/fpga/rv_cpu/de10_lite/<image>/safe_program/
 
 Symlink/reparse or generated-root escape checks run before recursive removal.
 An exclusive `.safe_program.lock` beside the flow root rejects overlapping
-same-selector attempts; a proven-stale generated lock requires explicit
+target-selector attempts; a proven-stale generated lock requires explicit
 operator removal. An early failure cannot leave a previous PASS current.
 
 A real attempt may write:

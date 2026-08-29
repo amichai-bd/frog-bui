@@ -1,0 +1,11 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "snake-game",
+  "software_manifest": "src/sw/assets/software_images/snake-game.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/snake-game/snake-game.image.json",
+  "imem_mif": "workdir/build/software_images/snake-game/snake-game.imem.mif",
+  "dmem_mif": "workdir/build/software_images/snake-game/snake-game.dmem.mif",
+  "vga_text_mif": "workdir/build/software_images/snake-game/snake-game.vga_text.mif",
+  "vga_font_mif": "workdir/build/software_images/snake-game/snake-game.vga_font.mif",
+  "initialized_signature": {"symbol": "frog_demo_signature", "value": "0x534e414b"}
+}

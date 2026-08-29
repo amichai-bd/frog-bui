@@ -71,7 +71,7 @@ copy vendor manuals into the wiki.
 
 | Pattern | Requirement |
 | --- | --- |
-| Build before program | `safe_program` consumes only the current successful same-selector full-compile or reload report and a SOF whose current SHA-256 matches all owning artifact evidence. |
+| Build before program | `safe_program` consumes only the current successful target full-compile/reload report, re-authenticates an explicit reload base when applicable, and requires the SOF SHA-256 to match all owning evidence. |
 | Pin assignments are source | Board pin and project constraints are checked-in inputs, not generated state. |
 | Generated state is disposable | Quartus databases, reports, output files, and local project caches are not source of truth. |
 | Software image is explicit | FPGA builds state which RISC-V software image is embedded or reloaded. |
@@ -100,7 +100,7 @@ copy vendor manuals into the wiki.
 | `wiki/src/fpga/quartus/synthesis.md` | Builder-owned analysis/synthesis command and evidence contract. |
 | `wiki/src/fpga/quartus/full-compile.md` | Builder-owned full-compile, timing-report, and SOF contract. |
 | `wiki/src/fpga/quartus/artifacts.md` | Generated materialization, report schema, naming, and retention contract. |
-| `wiki/src/fpga/quartus/mif-reload.md` | Same-selector fitted-database refresh, false-PASS gates, and fresh-SOF handoff contract. |
+| `wiki/src/fpga/quartus/mif-reload.md` | Explicit compatible fitted-base refresh, false-PASS gates, and target-selector fresh-SOF handoff contract. |
 | `src/fpga/rv_cpu/de10_lite/` | DE10-Lite board project sources. |
 | `tools/fpga/` | Builder-owned FPGA wrapper helpers. |
 
@@ -135,6 +135,6 @@ clock against `cfg/memory_map.yaml`. A generated software image is accepted only
 when its canonical schema/hash/region metadata matches the current model.
 Issue #33 reload imports `tools.build.memory_map` indirectly through the same
 validated board/image contract and consumes the generated manifest. It proves
-same-selector full-compile compatibility, replaces all declared bound MIFs,
+explicit fitted-base full-compile compatibility, replaces all declared bound MIFs,
 and records database/SOF evidence without adding addresses, another parser, or
 a second source of truth.

@@ -77,8 +77,8 @@ host.
 
 Full compile is manual and hardware-licensed-only. Hosted CI validates the
 Python tests, board/config contracts, and dry-run path; it does not execute the
-licensed flow. The successful same-selector project/database and normalized
-evidence are the only base accepted by the [MIF-reload flow](mif-reload.md).
+licensed flow. A successful selector-bound project/database and normalized
+evidence may be named explicitly as the base for the [MIF-reload flow](mif-reload.md).
 They are also an accepted authenticated base for the
 [safe programming flow](../de10_lite/programming.md).
 

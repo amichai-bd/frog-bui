@@ -198,6 +198,9 @@ and observes the passing signature plus final VGA state. Demo contracts addition
 | `console-demo` | Host tests exercise strict decode, tri-state sources, ownership/recovery, and source-free event projection; level1 combines serialized PS2 and packet-UART Set-2 input before checking `FROG CONSOLE` and signature `0x434f4e53`. |
 | `uart-application-input` | A focused target image polls UART status, consumes `0xa5` through `frog_uart_getc`, retires before/during/after the serialized packet, and writes signature `0x5541494e`. |
 | `fpga-demo` | Source/artifact wiring and initialized signature symbol `0x46504741`; no simulation selector. |
+| `snake-game` | Source/artifact wiring, public console/display dependencies, and initialized signature symbol `0x534e414b`; no simulation selector. |
+| `dino-game` | Source/artifact wiring, public console/display dependencies, and initialized signature symbol `0x44494e4f`; no simulation selector. |
+| `tic-tac-toe` | Source/artifact wiring, public console/display dependencies, and initialized signature symbol `0x54494354`; no simulation selector. |
 
 ### Executable SoC Tests
 

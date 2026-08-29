@@ -67,7 +67,7 @@ Gating levels:
 | CI statistics | Tools | `runner:hosted` | required-pr | Normalizes available builder reports; hosted regression inputs remain dry-run contracts. |
 | Quartus synthesis | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-quartus_synth -selector <image>` materializes the project, runs `quartus_map`, and retains the map report plus normalized evidence. |
 | Full FPGA compile | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-quartus_full_compile -selector <image>` runs the complete flow and retains map/fit/timing/flow reports plus the SOF. |
-| MIF reload | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-mif_reload -selector <image>` validates the same-selector base, runs `quartus_cdb --update_mif` plus `quartus_asm`, and retains compatibility/MIF/SOF evidence; no board required. |
+| MIF reload | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-mif_reload -selector <target> -base_selector <base>` validates the explicit compatible base, runs `quartus_cdb --update_mif` plus `quartus_asm`, and retains target/base/MIF/SOF evidence; no board required. |
 | Safe programming | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-safe_program -selector <image>` authenticates a builder-owned SOF, selects one USB-Blaster, and requires strict Quartus success proof. |
 | Board/UART validation | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | Requires physical board and UART access. |
 
@@ -206,8 +206,12 @@ assign different runner or log contracts.
   real simulator run may describe those tests as executed passes or failures.
 - Hosted checks must fail with deterministic command output and actionable
   remediation.
+- Hosted UART validation runs both the CLI and FPGA Control Center suites. GUI
+  tests inject serial, terminal, and builder seams; they do not open hardware or
+  relabel a physical operation as passing.
 - Hosted software-image validation really builds `c-smoke`, `mmio-basic`,
-  `vga-pixel-smoke`, `console-demo`, and `fpga-demo`. Hosted validation alone
+  `vga-pixel-smoke`, `console-demo`, `fpga-demo`, `snake-game`, `dino-game`,
+  and `tic-tac-toe`. Hosted validation alone
   does not claim CPU execution. The five finite self-hosted level1 selectors
   named above are executable SoC evidence; `fpga-demo` remains independently
   build/board-facing and does not claim board execution.
@@ -232,7 +236,8 @@ assign different runner or log contracts.
 | `python tools/build/frog_builder.py -regression -level level2 -dry_run -json` | Hosted-safe cumulative Level 2 selection is valid and every nested test remains `planned`. |
 | `python tools/build/frog_builder.py -quartus_synth -selector c-smoke -dry_run -json` | Hosted-safe contract result is `planned`; no project or artifact is written. |
 | `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -dry_run -json` | Hosted-safe full-flow plan names every required report and SOF without running Quartus. |
-| `python tools/build/frog_builder.py -mif_reload -selector fpga-demo -dry_run -json` | Hosted-safe reload plan names the same-selector base, both commands, assembler report, and SOF; status remains planned. |
+| `python tools/build/frog_builder.py -mif_reload -selector snake-game -base_selector frog-welcome -dry_run -json` | Hosted-safe reload plan names the explicit base and target, both commands, assembler report, and SOF; status remains planned. |
+| `python -m unittest tools.uart_ctrl.test_uart_ctrl tools.uart_ctrl.test_uart_gui -v` | UART CLI and GUI controller/API/static-asset behavior pass with hosted fake transports and no board. |
 | `python tools/build/frog_builder.py -wiki_generation -dry_run -json` | Approved inputs, internal links/assets, navigation, rendering, and output IDs validate without writing output. |
 | `python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site` | Hosted-safe generated wiki artifact is written under ignored `workdir/`. |
 | `python tools/build/frog_builder.py -list_targets` | Lists implemented hosted targets and planned later targets. |

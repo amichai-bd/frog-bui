@@ -124,7 +124,7 @@ and builder-owned Quartus/reload targets plus planned later families:
 | `isa_coverage_report` | ISA/coverage report | planned | hosted later |
 | `quartus_synth` | Quartus synthesis | implemented project materialization, selected-image staging, `quartus_map`, and report checks | self-hosted |
 | `quartus_full_compile` | Quartus full compile | implemented project materialization, selected-image staging, complete flow, report checks, and SOF check | self-hosted |
-| `mif_reload` | MIF reload | implemented same-selector compatibility check, fitted-database update, assembler, and fresh-SOF checks | self-hosted |
+| `mif_reload` | MIF reload | implemented explicit compatible-base check, fitted-database update, assembler, and target-selector fresh-SOF checks | self-hosted |
 | `safe_program` | safe programming | implemented authenticated artifact selection, USB-Blaster discovery, strict Quartus proof, and normalized status | self-hosted |
 | `stats_collection` | stats collection | implemented JSON/Markdown CI report | hosted |
 | `wiki_generation` | wiki generation | implemented | hosted |
@@ -283,7 +283,7 @@ prebuilt fallback and no weakened PASS condition.
 return code, a missing output, or explicit timing-failure/negative-slack evidence
 fails the action. The normalized JSON records the machine timing decision.
 
-`mif_reload` requires that same selector's successful current full-compile
+`mif_reload` requires the explicit base selector's successful current full-compile
 project/report/materialization. It authenticates complete project/database and
 required-artifact fingerprints, independently rechecks timing/RAM reports, and
 rechecks the isolated base copy. Every staged MIF remains bound to the generated
@@ -293,7 +293,7 @@ affirmative processed-MIF records, a zero-error assembler report, and a
 nontruncated fresh SOF are mandatory; warnings/path mentions, missing or extra
 bindings, interrupted commands, and unchanged SOF content after a changed
 payload fail. Issue #33 performs no board programming. The detailed
-same-selector, isolation, false-PASS, and safe-program handoff contract is
+explicit-base, isolation, false-PASS, and safe-program handoff contract is
 `wiki/src/fpga/quartus/mif-reload.md`.
 
 `safe_program` accepts no SOF path. It selects the exact builder-declared
@@ -446,8 +446,8 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -quartus_synth -selector c-smoke -software_toolchain wsl` | Builds the image with WSL GCC/binutils, verifies the handoff, runs native Windows Quartus synthesis, and requires the map report. |
 | `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo` | On a licensed self-hosted machine, runs the complete flow and requires all declared reports, accepted timing evidence, and `frog_cpu_de10_lite.sof`. |
 | `python tools/build/frog_builder.py -quartus_full_compile -selector fpga-demo -software_toolchain wsl` | Builds the image with WSL, runs native Windows full compile, and enforces return code, required reports, timing evidence, and SOF. |
-| `python tools/build/frog_builder.py -mif_reload -selector fpga-demo -dry_run -json` | Write-free reload plan names the same-selector base path, both vendor commands, materialization, assembler report, and SOF without claiming compatibility was checked. |
-| `python tools/build/frog_builder.py -mif_reload -selector fpga-demo -software_toolchain wsl` | On the split host, builds the selected image in WSL, verifies a same-selector native full compile, updates all fitted MIFs with native Quartus, and assembles a fresh SOF. |
+| `python tools/build/frog_builder.py -mif_reload -selector snake-game -base_selector frog-welcome -dry_run -json` | Write-free reload plan names the explicit fitted base, target output, both vendor commands, materialization, assembler report, and SOF without claiming compatibility was checked. |
+| `python tools/build/frog_builder.py -mif_reload -selector snake-game -base_selector frog-welcome -software_toolchain wsl` | On the split host, builds the target image in WSL, verifies the explicit native full compile, updates all fitted MIFs with native Quartus, and assembles a target-selector SOF. |
 | `python tools/build/frog_builder.py -safe_program -selector fpga-demo -dry_run -json` | Write-free plan validates identity, selector, builder-only SOF/report paths, and discovery/program command shapes; status remains planned. |
 | `python tools/build/frog_builder.py -safe_program -selector fpga-demo` | On a hardware-capable self-hosted machine, authenticates the selected SOF, discovers one USB-Blaster, programs through JTAG, and requires strict configuration success evidence. |
 | `python -m unittest tools.build.test_quartus_flow -v` | Covers exact output/selector contracts, native/WSL forwarding, write-free dry-run, include/MIF materialization, authenticated base/copy provenance, exact ten-record processing, assembler false-PASS gates, interrupted commands, staged-image substitution, stale-output/SOF rejection, reports/timing, and missing tools. |

@@ -15,13 +15,13 @@ then running the Assembler to create new programming files. See Intel's
 The direct automation command is:
 
 ```text
-python tools/build/frog_builder.py -mif_reload -selector fpga-demo
+python tools/build/frog_builder.py -mif_reload -selector snake-game -base_selector frog-welcome
 ```
 
 The equivalent friendly command is:
 
 ```text
-frog-build -ip frog_cpu -fpga reload -test fpga-demo
+frog-build -ip frog_cpu -fpga reload -selector snake-game -base_selector frog-welcome
 ```
 
 Both forms accept `-software_toolchain native|wsl`; WSL changes only the
@@ -30,25 +30,27 @@ and assembly. A real action requires `quartus_cdb` and `quartus_asm` on
 `runner:self-hosted`. Licensed Quartus is required, but a physical board is
 not.
 
-## Same-Selector Base Rule
+## Explicit Compatible-Base Rule
 
-A real reload for selector `<image>` consumes only this base:
+A real reload for target selector `<target>` and base selector `<base>` consumes:
 
 ```text
-workdir/fpga/rv_cpu/de10_lite/<image>/quartus_full_compile/
+workdir/fpga/rv_cpu/de10_lite/<base>/quartus_full_compile/
 ```
 
 The base must be a successful current `-quartus_full_compile` result for the
-same selector. The builder does not guess another selector, accept an arbitrary
-SOF, or search vendor output directories. To reload `c-smoke`, first full
-compile `c-smoke`; to reload `fpga-demo`, first full compile `fpga-demo`.
+explicit registered base selector. Omitting `-base_selector` defaults it to the
+target selector for backward compatibility. The builder never guesses a base,
+accepts an arbitrary SOF, or searches vendor output directories. A GUI may
+choose `frog-welcome` explicitly after proving its normalized full-compile
+report is current.
 
 Software sources and their generated MIF payloads may change between the base
 compile and reload. Structural inputs may not. Compatibility checks require:
 
 - a valid `frog.quartus_flow.v1` base report with successful tool exit, timing,
   and all ten RAM bindings;
-- a valid `frog.quartus_materialization.v1` record for the requested selector,
+- a valid `frog.quartus_materialization.v1` record for the explicit base selector,
   project, and full-compile flow;
 - the same checked-in board manifest, QPF, QSF, SDC, every QSF RTL source, and
   every recursively included SystemVerilog header, verified by SHA-256;
@@ -67,8 +69,9 @@ for `LAST_QUARTUS_VERSION` and `RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND`; any
 other post-tool QSF addition or edit requires a new full compile.
 
 A missing report, stale source, changed binding, substituted file, crossed
-hierarchy, missing database input, or different selector is incompatible. The
-remediation is to run a new full compile for that selector; reload never
+hierarchy, missing database input, or different recorded base selector is
+incompatible. The remediation is to run a new full compile for the chosen base;
+reload never
 weakens the compatibility gate.
 
 ## Image And Memory Binding
@@ -92,7 +95,7 @@ parser, or alternate source of truth.
 Reload never mutates its full-compile evidence. It first invalidates only:
 
 ```text
-workdir/fpga/rv_cpu/de10_lite/<image>/mif_reload/
+workdir/fpga/rv_cpu/de10_lite/<target>/mif_reload/
 ```
 
 After compatibility passes, the builder rejects links/reparse entries in the
@@ -141,7 +144,7 @@ Issue #33 stops at the generated SOF and never invokes `quartus_pgm`, discovers
 hardware, or changes board state. The
 [safe programming action](../de10_lite/programming.md) may consume a reload
 artifact only when `reports/mif_reload.json` is successful for
-the requested selector, `base_compatibility.ok`,
+the requested target and explicit base selectors, `base_compatibility.ok`,
 `memory_initialization.ok`, and `assembler.ok` are true, and the current SOF
 SHA-256 equals both `artifacts.frog_cpu_de10_lite.sof.sha256` and
 `assembler.sof_sha256`. Otherwise it must request a new full compile/reload.
@@ -149,7 +152,7 @@ SHA-256 equals both `artifacts.frog_cpu_de10_lite.sof.sha256` and
 Generated evidence is written below:
 
 ```text
-workdir/fpga/rv_cpu/de10_lite/<image>/mif_reload/
+workdir/fpga/rv_cpu/de10_lite/<target>/mif_reload/
   materialization.json
   project/src/fpga/rv_cpu/de10_lite/mif/
   project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.asm.rpt
@@ -164,7 +167,7 @@ All are ignored generated output and must not be committed.
 ## Dry Run And Validation
 
 Direct `-dry_run` is write-free. It validates the board/selector contract,
-stable same-selector base path, required output paths, and both command shapes
+stable explicit base path, required output paths, and both command shapes
 without requiring tools or claiming the base was inspected. Real execution is
 the authoritative compatibility and vendor-tool check.
 
@@ -175,5 +178,5 @@ python -m unittest tools.build.test_quartus_flow -v
 python tools/build/frog_builder.py -mif_reload -selector fpga-demo -dry_run -json
 ```
 
-A real self-hosted validation first produces the matching full compile, then
+A real self-hosted validation first produces the chosen compatible full compile, then
 runs the non-dry reload and retains both normalized reports plus vendor output.

@@ -14,6 +14,9 @@ descriptors. Generated CPU and display memories always come from one build.
 | `vga-pixel-smoke` | VGA text/font runtime plus custom-glyph program and four memory outputs. | Executable level1 SoC test observes signature, written storage, timed pixels, blanking/sync, and CDC status. |
 | `console-demo` | Source-aware keyboard/console/VGA runtime; host uses deterministic sources and target arbitrates nonblocking PS2/UART Set-2 input. | Executable level1 SoC test injects malformed PS/2 input, ownership contention, and alternating complete PS/2/UART events before observing signature, text/color, and final PS2 state. |
 | `fpga-demo` | Live board-visible UART/VGA math game, line input, LED success chase, continuing heartbeat, and four memory outputs. | Build/reload-capable board acceptance image for packetized CPU-visible application input while debug/load remains available on the same endpoint. |
+| `snake-game` | Source-built VGA arena, deterministic game state, LED score, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
+| `dino-game` | Source-built VGA runner, deterministic jump/obstacle state, LED score, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
+| `tic-tac-toe` | Source-built VGA board, deterministic CPU opponent, result LEDs, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
 | `frog-welcome` | Standalone VGA/LEDR/HEX board demo with switch-selected modes, edge-detected `KEY1`, a six-entry SHARON/HILA/AMICHA plus diagnostic-word sequence, and four memory outputs. | Default build/reload/program selector for the base SOF; hosted tests exercise its state transitions and rendered MMIO/text state without claiming FPGA execution. |
 
 `python tools/build/frog_builder.py -software_image -selector <selector>` builds
@@ -52,7 +55,10 @@ LEDR success chase are target-owned evidence. `console-demo` consumes only
 source-aware adapter over the physical PS/2 FIFO and packet-UART input FIFO;
 the host substitutes deterministic tri-state sources. The SoC test serializes
 both interfaces, including an attempted UART source change during a PS/2 `E0`
-event. It is simulator evidence, not physical UART or board execution.
+event. Snake, Runner, and Tic-Tac-Toe use the same adapter, so PS/2 and
+acknowledged packet-UART events reach one application input path without SW9
+mode switching. Their output remains VGA/LED-backed. This is simulator evidence,
+not physical UART or board execution.
 
 ## Validation
 

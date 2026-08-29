@@ -912,12 +912,48 @@ def execute_plan(
     exchanges: list[PlannedExchange],
     args: argparse.Namespace,
     transport_factory: TransportFactory,
+    progress: Optional[Callable[[dict], None]] = None,
 ) -> list[dict]:
-    responses: list[dict] = []
     transport_context = transport_factory(args.port, args.baud, args.timeout)
     with transport_context as transport:
-        for exchange in exchanges:
-            responses.extend(_execute_exchange(exchange, transport))
+        return execute_plan_on_transport(exchanges, transport, progress=progress)
+
+
+def execute_plan_on_transport(
+    exchanges: list[PlannedExchange],
+    transport: object,
+    progress: Optional[Callable[[dict], None]] = None,
+) -> list[dict]:
+    """Execute a validated plan on an already-open packet transport."""
+
+    responses: list[dict] = []
+    total = len(exchanges)
+    for exchange_index, exchange in enumerate(exchanges, start=1):
+        event = {
+            "state": "started",
+            "exchange_index": exchange_index,
+            "exchange_total": total,
+            "response_index": 0,
+            "response_total": exchange.response_count,
+            "request": exchange.to_dict(),
+        }
+        if progress is not None:
+            progress(dict(event))
+        exchange_responses = _execute_exchange(exchange, transport)
+        responses.extend(exchange_responses)
+        if progress is not None:
+            for response_index, response in enumerate(exchange_responses, start=1):
+                progress({
+                    **event,
+                    "state": "response",
+                    "response_index": response_index,
+                    "response": response,
+                })
+            progress({
+                **event,
+                "state": "completed",
+                "response_index": len(exchange_responses),
+            })
     return responses
 
 
