@@ -40,12 +40,13 @@ module frog_cpu_de10_lite_top
     logic                 debug_halt_req;
     logic                 debug_pc_rst;
     logic                 debug_halt_ack;
-    rv_pkg::t_debug_mem_req       debug_mem_req;
-    logic                 debug_mem_req_valid;
-    rv_pkg::t_debug_mem_resp      debug_mem_resp;
-    uart_ctrl_pkg::t_uart_ctrl_debug_req uart_debug_req;
-    logic                 uart_debug_req_valid;
-    uart_ctrl_pkg::t_uart_ctrl_debug_resp uart_debug_resp;
+    rv_pkg::t_host_mem_req       host_mem_req;
+    logic                 host_mem_req_valid;
+    logic                 host_mem_req_ready;
+    rv_pkg::t_host_mem_resp      host_mem_resp;
+    uart_ctrl_pkg::t_uart_ctrl_host_req uart_host_req;
+    logic                 uart_host_req_valid;
+    uart_ctrl_pkg::t_uart_ctrl_host_resp uart_host_resp;
     uart_ctrl_pkg::t_uart_ctrl_application_input_req uart_application_input_req;
     logic                 uart_application_input_req_valid;
     uart_ctrl_pkg::t_uart_ctrl_application_input_resp uart_application_input_resp;
@@ -122,7 +123,7 @@ module frog_cpu_de10_lite_top
     assign UART_TXD = packet_uart_tx;
 
     //----------------------------------------------------------
-    // UART/debug connections
+    // UART host/control connections
     //----------------------------------------------------------
 
     assign uart_mmio_resp.ready   = uart_mmio_req_valid;
@@ -131,7 +132,7 @@ module frog_cpu_de10_lite_top
 
     uart_ctrl #(
         .CLKS_PER_BIT     (UART_CLKS_PER_BIT),
-        .USE_DEBUG_MEMORY (1'b1)
+        .USE_HOST_MEMORY (1'b1)
     ) u_uart_ctrl (
         .clk                (clk_25MHz),
         .rst                (rst_soc),
@@ -140,9 +141,9 @@ module frog_cpu_de10_lite_top
         .mmio_req           (uart_mmio_req),
         .mmio_req_valid     (uart_mmio_req_valid),
         .mmio_resp          (uart_mmio_resp),
-        .debug_req          (uart_debug_req),
-        .debug_req_valid    (uart_debug_req_valid),
-        .debug_resp         (uart_debug_resp),
+        .host_req          (uart_host_req),
+        .host_req_valid    (uart_host_req_valid),
+        .host_resp         (uart_host_resp),
         .application_input_req       (uart_application_input_req),
         .application_input_req_valid (uart_application_input_req_valid),
         .application_input_resp      (uart_application_input_resp),
@@ -150,15 +151,16 @@ module frog_cpu_de10_lite_top
         .frame_error_count  (uart_frame_error_count)
     );
 
-    rv_uart_debug_ctrl u_rv_uart_debug_ctrl (
+    rv_uart_host_ctrl u_rv_uart_host_ctrl (
         .clk                  (clk_25MHz),
         .rst                  (rst_soc),
-        .uart_req             (uart_debug_req),
-        .uart_req_valid       (uart_debug_req_valid),
-        .uart_resp            (uart_debug_resp),
-        .debug_mem_req        (debug_mem_req),
-        .debug_mem_req_valid  (debug_mem_req_valid),
-        .debug_mem_resp       (debug_mem_resp),
+        .uart_req             (uart_host_req),
+        .uart_req_valid       (uart_host_req_valid),
+        .uart_resp            (uart_host_resp),
+        .host_mem_req        (host_mem_req),
+        .host_mem_req_valid  (host_mem_req_valid),
+        .host_mem_req_ready  (host_mem_req_ready),
+        .host_mem_resp       (host_mem_resp),
         .debug_halt_ack       (debug_halt_ack),
         .debug_halt_req       (debug_halt_req),
         .debug_pc_rst         (debug_pc_rst)
@@ -195,13 +197,14 @@ module frog_cpu_de10_lite_top
         .core2dmem_req_Q103H        (core2dmem_req_Q103H),
         .core2dmem_req_valid_Q103H  (core2dmem_req_valid_Q103H),
         .core2dmem_ready_Q103H      (core2dmem_ready_Q103H),
-        .debug_mem_req              (debug_mem_req),
+        .host_mem_req              (host_mem_req),
         .fpga_inputs                (fpga_inputs),
         .application_input_host_req       (uart_application_input_req),
         .application_input_host_req_valid (uart_application_input_req_valid),
         .imem_instruction_Q101H     (imem_instruction_Q101H),
         .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
-        .debug_mem_resp             (debug_mem_resp),
+        .host_mem_req_ready         (host_mem_req_ready),
+        .host_mem_resp             (host_mem_resp),
         .fpga_outputs               (fpga_outputs),
         .mmio_regs                  (mmio_regs),
         .vga_outputs                (vga_outputs),

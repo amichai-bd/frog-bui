@@ -11,7 +11,7 @@
     "A serialized APPLICATION_INPUT packet crosses the real UART receiver, packet parser, dispatcher, FIFO, MMIO, and CPU load path",
     "The CPU retires instructions before, throughout, and after the live input transaction",
     "The retired RX_DATA load returns the injected byte and performs exactly one FIFO pop",
-    "APPLICATION_INPUT publishes no debug, legacy MMIO backend, debug-memory, halt, or reset-PC request"
+    "APPLICATION_INPUT publishes no debug, legacy MMIO backend, host-memory, halt, or reset-PC request"
   ],
   "does_not_prove": [
     "Physical board UART behavior",

@@ -59,7 +59,9 @@ _MODELSIM_PATH_REASON_RE = re.compile(
 )
 
 FRIENDLY_TEST_ACTIONS = {
-    "uart-debug-smoke": ["-uart_debug_smoke"],
+    "uart-host-smoke": ["-uart_host_smoke"],
+    # Compatibility alias for pre-#214 automation.
+    "uart-debug-smoke": ["-uart_host_smoke"],
     "mmio-register-smoke": ["-mmio_smoke"],
     "csr-trap-smoke": ["-csr_smoke"],
     "regfile-structure-smoke": ["-regfile_smoke"],
@@ -841,8 +843,8 @@ TARGETS = [
            "Run PS/2 frame, FIFO, MMIO, and error coverage via ModelSim."),
     Target("vga_smoke", "dv-smoke", "self-hosted", "implemented",
            "Run VGA text/font memory, pixel, and timing smoke via ModelSim."),
-    Target("uart_debug_smoke", "dv-smoke", "self-hosted", "implemented",
-           "Run directed UART/debug packet monitor/checker coverage via ModelSim."),
+    Target("uart_host_smoke", "dv-smoke", "self-hosted", "implemented",
+           "Run directed UART host/control packet monitor/checker coverage via ModelSim."),
     Target("dv_compile", "dv-compile", "self-hosted", "implemented",
            "Validate the structured CPU TB; optionally compile it with ModelSim."),
     Target("software_image", "software-image", "hosted", "implemented",
@@ -883,7 +885,7 @@ CONFIG_REQUIREMENTS = {
         '"label": "mmio-register-smoke"',
         '"label": "illegal-trap-runtime-soc-software"',
         '"label": "ps2-keyboard-smoke"',
-        '"label": "uart-debug-smoke"',
+        '"label": "uart-host-smoke"',
         '"label": "vga-display-smoke"',
         '"label": "cpu-dv-compile"',
         '"label": "mmio-basic-soc-software"',
@@ -983,8 +985,8 @@ RTL_STATIC_REQUIREMENTS = {
         "t_mmio_req",
         "t_mmio_resp",
         "t_reg_writeback",
-        "t_debug_mem_req",
-        "t_debug_mem_resp",
+        "t_host_mem_req",
+        "t_host_mem_resp",
         "t_retire",
         "t_mem_region",
         "t_mem_word_req",
@@ -1189,10 +1191,10 @@ RTL_STATIC_REQUIREMENTS = {
         "rv_vga_subsystem",
         "ps2_keyboard",
         "uart_application_input",
-        "t_debug_mem_req",
-        "t_debug_mem_resp",
-        "DEBUG_MEM_STATUS_DONE",
-        "mem_no_core_debug_collision",
+        "t_host_mem_req",
+        "t_host_mem_resp",
+        "HOST_MEM_STATUS_DONE",
+        "mem_no_shared_host_port_collision",
     ],
     "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv": [
         "module rv_vga_text_ram",
@@ -1242,7 +1244,7 @@ RTL_STATIC_REQUIREMENTS = {
         "UART_CTRL_CMD_HALT",
         "UART_CTRL_STATUS_CRC_ERROR",
         "t_uart_ctrl_cmd",
-        "t_uart_ctrl_debug_req",
+        "t_uart_ctrl_host_req",
         "uart_ctrl_crc16_byte",
     ],
     "src/rtl/uart_ctrl/uart_ctrl_rx.sv": [
@@ -1282,7 +1284,7 @@ RTL_STATIC_REQUIREMENTS = {
     "src/rtl/uart_ctrl/uart_ctrl.sv": [
         "module uart_ctrl",
         "t_uart_ctrl_mmio_req",
-        "t_uart_ctrl_debug_req",
+        "t_uart_ctrl_host_req",
         "UART_CTRL_CMD_PING",
         "uart_mmio_req_stable",
     ],
@@ -1297,12 +1299,12 @@ RTL_STATIC_REQUIREMENTS = {
         "u_uart_ctrl",
         "u_uart_ctrl_cr_mmio",
     ],
-    "src/rtl/rv_cpu/rv_uart_debug_ctrl.sv": [
-        "module rv_uart_debug_ctrl",
-        "t_uart_ctrl_debug_req",
-        "t_debug_mem_req",
+    "src/rtl/rv_cpu/rv_uart_host_ctrl.sv": [
+        "module rv_uart_host_ctrl",
+        "t_uart_ctrl_host_req",
+        "t_host_mem_req",
         "UART_CTRL_CMD_RESET_PC",
-        "debug_ctrl_no_memory_without_halt",
+        "host_ctrl_memory_request_completes_on_accept",
     ],
     "src/rtl/rv_cpu/rv_cpu.sv": [
         "module rv_cpu",
@@ -1969,7 +1971,7 @@ def _run_optional_rtl_simulator_compile() -> dict:
         "rv_mmio.sv",
         "rv_ls.sv",
         "rv_memory_subsystem.sv",
-        "rv_uart_debug_ctrl.sv",
+        "rv_uart_host_ctrl.sv",
     ]
     for source in cpu_sources:
         shutil.copy2(REPO_ROOT / "src" / "rtl" / "rv_cpu" / source, cpu_dir / source)
@@ -2027,8 +2029,8 @@ def _run_optional_rtl_simulator_compile() -> dict:
     rv_pkg::t_core2mem_req core2dmem_req_Q103H;
     logic core2dmem_req_valid_Q103H;
     logic core2dmem_ready_Q103H;
-    rv_pkg::t_debug_mem_req debug_mem_req;
-    rv_pkg::t_debug_mem_resp debug_mem_resp;
+    rv_pkg::t_host_mem_req host_mem_req;
+    rv_pkg::t_host_mem_resp host_mem_resp;
     rv_pkg::t_fpga_inputs fpga_inputs;
     rv_pkg::t_fpga_outputs fpga_outputs;
     rv_pkg::t_mmio_regs mmio_regs;
@@ -2040,7 +2042,7 @@ def _run_optional_rtl_simulator_compile() -> dict:
     assign debug_halt_req = 1'b0;
     assign clk_25MHz = clk;
     assign debug_pc_rst = 1'b0;
-    assign debug_mem_req = '0;
+    assign host_mem_req = '0;
     assign fpga_inputs = '0;
 
     rv_cpu u_rv_cpu (
@@ -2069,11 +2071,11 @@ def _run_optional_rtl_simulator_compile() -> dict:
         .core2dmem_req_Q103H          (core2dmem_req_Q103H),
         .core2dmem_req_valid_Q103H    (core2dmem_req_valid_Q103H),
         .core2dmem_ready_Q103H        (core2dmem_ready_Q103H),
-        .debug_mem_req                (debug_mem_req),
+        .host_mem_req                (host_mem_req),
         .fpga_inputs                  (fpga_inputs),
         .imem_instruction_Q101H       (imem_instruction_Q101H),
         .dmem_rd_data_Q104H           (dmem_rd_data_Q104H),
-        .debug_mem_resp               (debug_mem_resp),
+        .host_mem_resp               (host_mem_resp),
         .fpga_outputs                 (fpga_outputs),
         .mmio_regs                    (mmio_regs),
         .vga_outputs                  (vga_outputs),
@@ -2087,7 +2089,7 @@ endmodule
 
     work_lib = build_dir / "work"
     cpu_sources_without_bridge = [
-        source for source in cpu_sources if source != "rv_uart_debug_ctrl.sv"
+        source for source in cpu_sources if source != "rv_uart_host_ctrl.sv"
     ]
     vlog_sources = (
         [str(pkg_path), str(uart_pkg_path)]
@@ -2095,7 +2097,7 @@ endmodule
         + [str(vga_dir / source) for source in vga_sources]
         + [str(ps2_dir / source) for source in ps2_sources]
         + [str(uart_dir / source) for source in uart_sources]
-        + [str(cpu_dir / "rv_uart_debug_ctrl.sv"), str(smoke_path)]
+        + [str(cpu_dir / "rv_uart_host_ctrl.sv"), str(smoke_path)]
     )
     commands = [
         [vlib, str(work_lib)],
@@ -3036,7 +3038,7 @@ def run_software_image_sim(
         "rv_pkg.sv", "rv_regfile.sv", "rv_ctrl.sv", "rv_if.sv", "rv_dec.sv",
         "rv_exe.sv", "rv_csr.sv", "rv_ma.sv", "rv_wb.sv", "rv_cpu.sv", "rv_imem.sv",
         "rv_dmem_ram.sv", "rv_mmio.sv", "rv_ls.sv", "rv_memory_subsystem.sv",
-        "rv_uart_debug_ctrl.sv",
+        "rv_uart_host_ctrl.sv",
     ]
     vga_sources = [
         "rv_vga_text_ram.sv", "rv_vga_text_mem_wrap.sv", "rv_vga_font_ram.sv",
@@ -3470,19 +3472,19 @@ def run_rv32i_smoke(dry_run: bool = False) -> dict:
             vsim,
             "-c",
             "-quiet",
-            "-work",
-            str(work_lib),
+            "-lib",
+            "work",
             "tb_rv32i_smoke",
+            f"+PROGRAM_HEX={smoke_dir / 'program.hex'}",
             "-do",
             "run -all; quit -f",
         ],
     ]
 
-    # vsim must run with cwd=smoke_dir so $readmemh("program.hex") resolves
     sim_ok = True
     sim_output = ""
     for index, command in enumerate(commands):
-        cwd = smoke_dir if index == 2 else REPO_ROOT
+        cwd = work_root if index == 2 else REPO_ROOT
         timeout = 120 if index == 2 else 60
         result = _run_command(command, cwd, timeout=timeout)
         report["commands"].append(result)
@@ -4213,8 +4215,8 @@ def run_vga_smoke(dry_run: bool = False) -> dict:
             vsim,
             "-c",
             "-quiet",
-            "-work",
-            str(work_lib),
+            "-lib",
+            "work",
             "tb_vga_smoke",
             "-do",
             "run -all; quit -f",
@@ -4225,7 +4227,8 @@ def run_vga_smoke(dry_run: bool = False) -> dict:
     sim_output = ""
     for index, command in enumerate(commands):
         timeout = 180 if index == 2 else 60
-        result = _run_command(command, REPO_ROOT, timeout=timeout)
+        command_cwd = work_root if index == 2 else REPO_ROOT
+        result = _run_command(command, command_cwd, timeout=timeout)
         report["commands"].append(result)
         sim_output += result.get("output", "")
         if not result["ok"]:
@@ -4252,17 +4255,17 @@ def run_vga_smoke(dry_run: bool = False) -> dict:
     return report
 
 
-def run_uart_debug_smoke(dry_run: bool = False) -> dict:
+def run_uart_host_smoke(dry_run: bool = False) -> dict:
     """Run directed UART packet monitor/checker coverage with ModelSim/Questa."""
     dv_root = REPO_ROOT / "src" / "dv" / "uart_ctrl"
     tb_root = dv_root / "tb"
     rtl_root = REPO_ROOT / "src" / "rtl"
     uart_root = rtl_root / "uart_ctrl"
     paths = {
-        "descriptor": dv_root / "uart-debug-smoke.dv.json",
+        "descriptor": dv_root / "uart-host-smoke.dv.json",
         "monitor": tb_root / "uart_ctrl_monitor.sv",
         "checker": tb_root / "uart_ctrl_checker.sv",
-        "tb": tb_root / "tb_uart_debug_smoke.sv",
+        "tb": tb_root / "tb_uart_host_smoke.sv",
         "pkg": uart_root / "uart_ctrl_pkg.sv",
         "rx": uart_root / "uart_ctrl_rx.sv",
         "tx": uart_root / "uart_ctrl_tx.sv",
@@ -4271,28 +4274,28 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
         "packet_tx": uart_root / "uart_ctrl_packet_tx.sv",
         "uart_ctrl": uart_root / "uart_ctrl.sv",
         "rv_pkg": rtl_root / "rv_cpu" / "rv_pkg.sv",
-        "debug_ctrl": rtl_root / "rv_cpu" / "rv_uart_debug_ctrl.sv",
+        "debug_ctrl": rtl_root / "rv_cpu" / "rv_uart_host_ctrl.sv",
     }
     checks = [
         _check_file_markers(_repo_relative(paths["descriptor"]), [
-            '"selector": "uart-debug-smoke"',
-            '"builder_action": "-uart_debug_smoke"',
+            '"selector": "uart-host-smoke"',
+            '"builder_action": "-uart_host_smoke"',
             '"uart_ctrl_monitor"',
             '"uart_ctrl_checker"',
             '"simulation": "not-run"',
         ]),
         _check_file_markers(_repo_relative(paths["tb"]), [
-            "module tb_uart_debug_smoke",
+            "module tb_uart_host_smoke",
             "UART_CTRL_CMD_PING",
             "UART_CTRL_CMD_READ_BURST",
             "UART_CTRL_CMD_WRITE_BURST",
             "UART_CTRL_STATUS_CRC_ERROR",
-            "u_rv_uart_debug_ctrl",
+            "u_rv_uart_host_ctrl",
             "complete_memory",
             "send_serial_burst_read",
             "check_application_input_path",
             "application_input_pass_count",
-            "UART debug TB summary:",
+            "UART host TB summary:",
             "RESULT: PASS",
         ]),
         _check_file_markers(_repo_relative(paths["monitor"]), [
@@ -4304,8 +4307,8 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
     ]
     static_ok = all(check["ok"] for check in checks)
     report: dict = {
-        "target": "uart_debug_smoke",
-        "selector": "uart-debug-smoke",
+        "target": "uart_host_smoke",
+        "selector": "uart-host-smoke",
         "dry_run": dry_run,
         "checks": checks,
         "ok": static_ok,
@@ -4319,8 +4322,8 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
     if dry_run or not static_ok:
         report["result"] = "planned" if dry_run and static_ok else "FAIL"
         report["reason"] = (
-            "dry-run validated UART/debug sources and command contract; simulation did not run"
-            if dry_run else "static UART/debug smoke sources failed marker checks"
+            "dry-run validated UART host/control sources and command contract; simulation did not run"
+            if dry_run else "static UART host/control smoke sources failed marker checks"
         )
         report["ok"] = static_ok and dry_run
         return report
@@ -4333,11 +4336,11 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
         report["result"] = "FAIL"
         report["reason"] = (
             "ModelSim/Questa tools vlib/vlog/vsim not found on PATH; "
-            "run -uart_debug_smoke on a local or self-hosted simulator runner"
+            "run -uart_host_smoke on a local or self-hosted simulator runner"
         )
         return report
 
-    work_root = REPO_ROOT / "workdir" / "uart-debug-smoke"
+    work_root = REPO_ROOT / "workdir" / "uart-host-smoke"
     work_root.mkdir(parents=True, exist_ok=True)
     work_lib = work_root / "work"
     if work_lib.exists():
@@ -4355,7 +4358,7 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
             str(paths["monitor"]), str(paths["checker"]), str(paths["tb"]),
         ],
         [vsim, "-c", "-quiet", "-lib", "work",
-         "tb_uart_debug_smoke", "-do", "run -all; quit -f"],
+         "tb_uart_host_smoke", "-do", "run -all; quit -f"],
     ]
     sim_ok = True
     sim_output = ""
@@ -4368,18 +4371,18 @@ def run_uart_debug_smoke(dry_run: bool = False) -> dict:
             sim_ok = False
             break
     report["workdir"] = _repo_relative(work_root)
-    log_path = work_root / "uart-debug-smoke.log"
+    log_path = work_root / "uart-host-smoke.log"
     log_path.write_text(sim_output, encoding="utf-8")
     report["log"] = _repo_relative(log_path)
     report["simulator"] = "modelsim"
-    passed = (sim_ok and "UART debug TB summary:" in sim_output and
+    passed = (sim_ok and "UART host TB summary:" in sim_output and
               "RESULT: PASS" in sim_output and "RESULT: FAIL" not in sim_output)
     report["ok"] = passed
     report["result"] = "PASS" if passed else "FAIL"
-    report["reason"] = ("directed tb_uart_debug_smoke completed" if passed else
-                        "UART/debug simulation failed or PASS markers were missing")
+    report["reason"] = ("directed tb_uart_host_smoke completed" if passed else
+                        "UART host/control simulation failed or PASS markers were missing")
     report["sim_tail"] = "\n".join(sim_output.strip().splitlines()[-80:])
-    _attach_sim_log(report, "uart_debug_smoke")
+    _attach_sim_log(report, "uart_host_smoke")
     return report
 
 
@@ -4390,7 +4393,7 @@ REGRESSION_ACTIONS = {
     "-regfile_smoke",
     "-ps2_smoke",
     "-vga_smoke",
-    "-uart_debug_smoke",
+    "-uart_host_smoke",
     "-rv32i_smoke",
     "-rv32i_conformance",
     "-software_image_sim",
@@ -4849,14 +4852,14 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
     uart_tb_root = REPO_ROOT / "src" / "dv" / "uart_ctrl" / "tb"
     uart_monitor = uart_tb_root / "uart_ctrl_monitor.sv"
     uart_checker = uart_tb_root / "uart_ctrl_checker.sv"
-    uart_smoke_tb = uart_tb_root / "tb_uart_debug_smoke.sv"
+    uart_smoke_tb = uart_tb_root / "tb_uart_host_smoke.sv"
     ps2_dv_root = REPO_ROOT / "src" / "dv" / "ps2_keyboard"
     ps2_smoke_tb = ps2_dv_root / "tb" / "tb_ps2_keyboard_smoke.sv"
     ps2_descriptor = ps2_dv_root / "ps2-keyboard-smoke.dv.json"
     checks = [
         _check_file_markers(
             _repo_relative(tb_if_path),
-            ["interface rv_cpu_tb_if", "retire_Q104H", "debug_mem_req"],
+            ["interface rv_cpu_tb_if", "retire_Q104H", "host_mem_req"],
         ),
         _check_file_markers(
             _repo_relative(tb_pkg_path),
@@ -4919,7 +4922,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         ),
         _check_file_markers(
             _repo_relative(uart_smoke_tb),
-            ["module tb_uart_debug_smoke", "u_rv_uart_debug_ctrl", "RESULT: PASS"],
+            ["module tb_uart_host_smoke", "u_rv_uart_host_ctrl", "RESULT: PASS"],
         ),
         _check_file_markers(
             _repo_relative(ps2_smoke_tb),
@@ -4938,7 +4941,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
                 '"level2"',
                 '"selector": "rv32i-smoke"',
                 '"builder_action": "-rv32i_smoke"',
-                '"builder_action": "-uart_debug_smoke"',
+                '"builder_action": "-uart_host_smoke"',
                 '"builder_action": "-ps2_smoke"',
                 '"builder_action": "-vga_smoke"',
                 '"label": "mmio-basic-soc-software"',
@@ -5013,7 +5016,7 @@ def run_dv_compile(dry_run: bool = False, run_simulator: bool = False) -> dict:
         ]
         + [str(vga_root / name) for name in vga_sources]
         + [str(uart_rtl / name) for name in uart_sources if name != "uart_ctrl_pkg.sv"]
-        + [str(rtl_cpu / "rv_uart_debug_ctrl.sv"), str(tb_if_path),
+        + [str(rtl_cpu / "rv_uart_host_ctrl.sv"), str(tb_if_path),
            str(tb_pkg_path), str(soc_tb_pkg_path), str(soc_harness_path),
            str(smoke_tb),
            *[str(path) for path in soc_tb_paths.values()],
@@ -5200,8 +5203,8 @@ def _render_vga_smoke_text(report: dict) -> str:
     return _render_sim_smoke_text("FROG VGA directed smoke", report)
 
 
-def _render_uart_debug_smoke_text(report: dict) -> str:
-    return _render_sim_smoke_text("FROG UART/debug directed smoke", report)
+def _render_uart_host_smoke_text(report: dict) -> str:
+    return _render_sim_smoke_text("FROG UART host/control directed smoke", report)
 
 
 def _render_regression_text(report: dict) -> str:
@@ -5867,7 +5870,7 @@ def _usage() -> str:
         "  -regfile_smoke   run directed register-file structural smoke\n"
         "  -ps2_smoke       run PS/2 frame, FIFO, MMIO, and error smoke\n"
         "  -vga_smoke       run VGA text/font memory, pixel, and timing smoke\n"
-        "  -uart_debug_smoke run directed UART/debug packet smoke with ModelSim/Questa\n"
+        "  -uart_host_smoke run directed UART host/control packet smoke with ModelSim/Questa\n"
         "  -regression      run manifest-selected platform tests with -level level0|level1|level2\n"
         "  -software_image  validate/build a software image selector\n"
         "                   (creates software/MIF artifacts only; no SOF or hardware)\n"
@@ -6066,14 +6069,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             _safe_print(_render_vga_smoke_text(report))
         return 0 if report["ok"] else 1
 
-    if action in ("-uart_debug_smoke", "--uart-debug-smoke"):
+    if action in ("-uart_host_smoke", "--uart-host-smoke",
+                  "-uart_debug_smoke", "--uart-debug-smoke"):
         as_json = "-json" in rest or "--json" in rest
         dry_run = "-dry_run" in rest or "--dry-run" in rest
-        report = run_uart_debug_smoke(dry_run=dry_run)
+        report = run_uart_host_smoke(dry_run=dry_run)
         if as_json:
             print(json.dumps(report, indent=2))
         else:
-            _safe_print(_render_uart_debug_smoke_text(report))
+            _safe_print(_render_uart_host_smoke_text(report))
         return 0 if report["ok"] else 1
 
     if action in ("-dv_compile", "--dv-compile"):

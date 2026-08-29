@@ -2,14 +2,14 @@
 
 `frog_cpu_de10_lite_top` is the checked-in board boundary for the MAX 10
 `10M50DAF484C7G`. It derives one 25 MHz SoC clock from the 50 MHz board
-oscillator for CPU/platform, UART/debug, PS/2, and VGA logic, and binds typed
+oscillator for CPU/platform, UART host/control, PS/2, and VGA logic, and binds typed
 platform records to physical DE10-Lite IO.
 
 ## Checked-In Inputs
 
 | Path | Job |
 | --- | --- |
-| `frog_cpu_de10_lite_top.sv` | CPU, memory/platform, UART/debug, clock/reset, and board-pin integration. |
+| `frog_cpu_de10_lite_top.sv` | CPU, memory/platform, UART host/control, clock/reset, and board-pin integration. |
 | `frog_de10_25mhz_pll.sv` | Stable 50-to-25 MHz clock/lock wrapper interface. |
 | `frog_clock_divider.sv` | Portable divide-by-two implementation used until builder materialization can substitute vendor IP. |
 | `rv_button_reset_sync.sv` | Asynchronous assertion and two-flop synchronous reset release. |
@@ -26,19 +26,19 @@ platform records to physical DE10-Lite IO.
 | `KEY[1:0]` | input | Board buttons are active-low; software sees active-high pressed bits. `KEY[0]` also asserts system reset. `KEY[1]` is application input only. |
 | `LEDR[9:0]` | output | `t_fpga_outputs.ledr`. |
 | `HEX0`-`HEX5` | output | Eight active-low segment bits from the six `t_fpga_outputs.hex*` fields. |
-| `UART_RXD/TXD` | input/output | 1000000 8-N-1 unified packet transport at 25 clocks/bit for debug/control and application input. |
+| `UART_RXD/TXD` | input/output | 1000000 8-N-1 unified packet transport at 25 clocks/bit for host/control and application input. |
 | `PS2_CLK/PS2_DAT` | input | Receive-only PS/2 clock/data, synchronized inside `ps2_keyboard`. |
 | `VGA_R/G/B[3:0]`, `VGA_HS/VS` | output | Direct binding of `t_vga_outputs`; sync remains active-low and blanking remains owned by VGA RTL. |
 
 ## Integration Boundaries
 
 The top instantiates `rv_cpu`, `rv_memory_subsystem`, `uart_ctrl`, and
-`rv_uart_debug_ctrl`. UART/debug memory operations halt the CPU before using
-the memory subsystem debug port. The wrapper does not recreate memory decode,
+`rv_uart_host_ctrl`. UART host peek/poke operations use the live memory-system
+host port without changing CPU halt state. The wrapper does not recreate memory decode,
 VGA timing, PS/2 decode, UART packets, or MMIO behavior.
 
-One `uart_ctrl` endpoint owns the physical pair continuously. Debug/control
-commands route to `rv_uart_debug_ctrl`; application-input routes atomically to
+One `uart_ctrl` endpoint owns the physical pair continuously. Host/control
+commands route to `rv_uart_host_ctrl`; application-input routes atomically to
 `uart_application_input` and CPU MMIO. SW9 remains an ordinary CPU-visible
 switch and cannot reset, select, or isolate UART logic.
 

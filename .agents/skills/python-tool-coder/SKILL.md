@@ -42,7 +42,7 @@ Read before editing covered paths:
 6. Keep UART packet encoding/decoding independent of the serial backend so
    hosted tests and `--dry-run` never import or open hardware. Live UART access
    may lazily use the pinned dependency in `tools/uart_ctrl/requirements.txt`.
-7. Use `load-image` for acknowledged UART debug-memory writes. Do not call it
+7. Use `load-image` for acknowledged UART host-memory writes. Do not call it
    MIF reload: Quartus MIF reload is a separate builder-owned FPGA action.
 8. Generated software-image manifest loading recognizes IMEM, DMEM, VGA text,
    and VGA font outputs in that order and validates each declared region.
@@ -75,4 +75,4 @@ together in the same PR or record the conflict as a blocker on the issue.
 Tools that need region metadata import `tools.build.memory_map`; they do not
 parse `cfg/memory_map.yaml` independently. Generated image consumers require
 the current schema/hash/region metadata before side effects. UART load-image is
-still debug writes, not Quartus MIF reload.
+still host writes, not Quartus MIF reload.

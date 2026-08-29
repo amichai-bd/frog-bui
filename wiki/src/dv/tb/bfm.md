@@ -1,7 +1,7 @@
 # CPU Testbench BFM
 
 `rv_cpu_bfm` owns cycle-level access to `rv_cpu_tb_if`. Its tasks initialize
-reset/debug state, load instruction words through the debug-memory request, and
+reset/debug state, load instruction words through the host-memory request, and
 release the CPU. It does not know expected architectural results.
 
 The program path is explicit and program storage is initialized to RV32I NOPs
@@ -17,4 +17,4 @@ tops call its tasks and contain no direct memory-hierarchy writes.
 The same adapter drives PS/2 only at the public serialized pins. A frame task
 emits start, eight data bits, odd parity, and stop with bounded timing; the
 console sequence waits for reset release and software enable before injection.
-Debug reads and halt/observation use the public debug request/response contract.
+Host reads use the public host request/response contract; halt remains an explicit observation control.

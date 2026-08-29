@@ -79,7 +79,7 @@ MAS](../src/rtl/MAS/MAS_rv_csr.md).
   read/write behavior.
 - MMIO must expose the implemented platform inputs, outputs, display control,
   and keyboard state through one shared software-visible memory map.
-- CPU and permitted halted-debug accesses must use the same architectural
+- CPU and permitted host accesses must use the same architectural
   memory-map contract rather than separate incompatible board behavior.
 
 The exact map and access semantics are owned by the [System
@@ -106,7 +106,7 @@ Integration](../src/sw/platform-stack/program-integration.md).
 
 ### UART Debug And Host Control
 
-- The connected system must provide an 8-N-1 UART debug transport through which
+- The connected system must provide an 8-N-1 UART host transport through which
   a host can identify the target, read and write permitted addresses, and
   control processor halt, reset-PC, and resume behavior.
 - The host path must support loading the initialized regions of a generated
@@ -115,7 +115,7 @@ Integration](../src/sw/platform-stack/program-integration.md).
 - Protocol failures must be reported deterministically and must not silently
   perform an unintended memory or control operation.
 
-The packet, bridge, and host behavior are specified by the [UART/debug
+The packet, bridge, and host behavior are specified by the [UART host/control
 MAS](../src/rtl/MAS/MAS_uart.md) and [UART CLI
 PRD](../tools/uart-cli/PRD.md).
 
@@ -135,7 +135,7 @@ Contract](../src/sw/platform-stack/platform-libraries.md).
 
 - The system must produce a 640x480 VGA signal containing a software-writable
   80x30 character display with an 8x16 font.
-- Software and the host debug path must be able to initialize or update the
+- Software and the host access path must be able to initialize or update the
   text and font memories and select the documented global text colors.
 - Display scanout must continue in its pixel-clock domain while remaining
   coherent with the documented memory and clock-domain-crossing assumptions.

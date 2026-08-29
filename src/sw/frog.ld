@@ -4,7 +4,7 @@ OUTPUT_ARCH(riscv)
 ENTRY(_start)
 
 /* BEGIN GENERATED FROG MEMORY MAP */
-/* Generated from cfg/memory_map.yaml (9eed5babbf7a6ea0bb4820e072903f1c95757ff4a9c2dea9d37ce7bb565842eb); do not edit. */
+/* Generated from cfg/memory_map.yaml (deb9647e3588ac6ff505cfb51f8819e450070c7e548a41ab2207bb9c5db73a37); do not edit. */
 MEMORY
 {
     IMEM (rx) : ORIGIN = 0x00000000, LENGTH = 0x00010000 /* cfg: regions.imem */

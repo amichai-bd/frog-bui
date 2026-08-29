@@ -11,7 +11,7 @@ python tools/build/frog_builder.py -regression -level level1
 
 | Label | Purpose |
 | --- | --- |
-| `uart-debug-smoke` | Inherited UART/debug simulation. |
+| `uart-host-smoke` | Inherited UART host/control simulation. |
 | `mmio-register-smoke` | Inherited directed MMIO simulation. |
 | `csr-trap-smoke` | Inherited CSR/trap/counter/`mret` component simulation. |
 | `regfile-structure-smoke` | Inherited focused register-file structural component simulation. |
@@ -27,7 +27,7 @@ python tools/build/frog_builder.py -regression -level level1
 | `vga-pixel-soc-software` | Build and execute the VGA demo with image, retire, memory, pixel, blanking, sync, and CDC-status oracles. |
 | `console-demo-soc-software` | Build and execute the console demo with serialized PS2/UART Set-2 input, malformed-entry recovery, pending-event ownership, event-level source alternation, retire, signature, text/color, and final-state oracles. |
 | `hello-name-soc-software` | Run the minimal stdio program on two SoCs, type `Ada` through serialized PS/2 and packet-UART paths, and compare retire, signature, prompt, echo, and greeting. |
-| `uart-application-input-soc-software` | Serialize one application-input packet through the real dispatcher/FIFO/MMIO path, require CPU retirement before/during/after consumption, and exclude debug-memory, halt, and reset-PC activity. |
+| `uart-application-input-soc-software` | Serialize one application-input packet through the real dispatcher/FIFO/MMIO path, require CPU retirement before/during/after consumption, and exclude host-memory, halt, and reset-PC activity. |
 
 A clean expanded Level 1 run selects seventeen entries and all seventeen execute
 and pass. The stable `cpu-software-image-contract` label now supplies real

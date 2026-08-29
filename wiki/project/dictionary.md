@@ -480,9 +480,9 @@ the owning specification or source remains authoritative for exact behavior.
 | UART | COM port | Windows name for a serial device connection, such as `COM4`. |
 | UART | CRC | Cyclic Redundancy Check; detects changed or malformed packet bits. |
 | UART | CRC-16/CCITT | The 16-bit packet checksum used by the FROG UART protocol. |
-| UART | Debug bridge | Hardware translating UART commands into CPU halt, reset, or memory requests. |
+| UART | Host bridge | Hardware translating UART commands into CPU halt, reset, or memory requests. |
 | UART | Frame error | Serial byte whose start or stop-bit timing is invalid. |
-| UART | Halt | Stop the CPU safely before debug memory or reset operations. |
+| UART | Halt | Stop the CPU safely before host memory or reset operations. |
 | UART | `load-image` | UART command sequence that writes generated memory words to a halted target. |
 | UART | LSB first | Transmit the least-significant data bit before higher bits. |
 | UART | Opcode | Packet field selecting read, write, halt, ping, or another command. |
@@ -577,7 +577,7 @@ the owning specification or source remains authoritative for exact behavior.
 | Tools/CI | `FORCE_COLOR` | Environment setting that forces colored builder text output. |
 | Tools/CI | `frog-build` | Repository wrapper around the Python builder. |
 | Tools/CI | `frog-build-sim` | Planned friendly frontend mapping common requests to builder actions. |
-| Tools/CI | `frog-uart-ctrl` | Host CLI for the fixed FROG UART/debug protocol. |
+| Tools/CI | `frog-uart-ctrl` | Host CLI for the fixed FROG UART host/control protocol. |
 | Tools/CI | GUI | Graphical User Interface; interactive controls and visual status. |
 | Tools/CI | Help | Tool output describing supported commands, arguments, and flags. |
 | Tools/CI | Host check | Report showing whether required and future external tools are available. |

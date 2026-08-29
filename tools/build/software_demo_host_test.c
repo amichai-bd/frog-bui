@@ -20,7 +20,7 @@ typedef struct {
     uint8_t suffix[DISPLAY_GUARD_BYTES];
 } guarded_display_memory_t;
 
-static uint32_t mmio_words[FROG_UART_DEBUG_SIZE / sizeof(uint32_t)];
+static uint32_t mmio_words[FROG_UART_CTRL_SIZE / sizeof(uint32_t)];
 static guarded_display_memory_t text_memory;
 static guarded_display_memory_t font_memory;
 

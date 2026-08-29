@@ -25,7 +25,7 @@ The public interface follows the live ownership ledger in
 | Port Group | Contract |
 | --- | --- |
 | Clock/reset | `clk` and active-high synchronous `rst` for CPU pipeline state. |
-| Debug control | `debug_halt_req`, `debug_pc_rst`, and `debug_halt_ack` coordinate with `rv_uart_debug_ctrl`; debug hold suppresses new retire events. |
+| Debug control | `debug_halt_req`, `debug_pc_rst`, and `debug_halt_ack` coordinate with `rv_uart_host_ctrl`; debug hold suppresses new retire events. |
 | IMEM | `imem_word_addr_Q100H` and `imem_rd_en_Q100H` request fetch words; `imem_instruction_Q101H` returns the fetch result. |
 | DMEM | `core2dmem_req_Q103H`, `core2dmem_req_valid_Q103H`, and `core2dmem_ready_Q103H` request data memory/MMIO access; `dmem_rd_data_Q104H` returns load data. |
 | Retire trace | `retire_Q104H` and `retire_valid_Q104H` expose committed architectural events to DV. |
@@ -73,7 +73,7 @@ Expected CPU-top assertions use shared macros:
 ## Package Dependencies
 
 `rv_cpu.sv` imports `rv_pkg::*` for memory-map constants, typed pipeline
-records, memory/debug request records, CSR records, and `t_retire`.
+records, memory/host request records, CSR records, and `t_retire`.
 
 ## DV Hooks
 

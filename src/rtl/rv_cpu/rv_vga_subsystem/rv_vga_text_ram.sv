@@ -1,6 +1,6 @@
 // VGA text byte memory
 //----------------------------------------------------------
-// CPU/debug access uses 32-bit words on clk; scanout reads one byte on clk_25MHz.
+// CPU/host access uses 32-bit words on clk; scanout reads one byte on clk_25MHz.
 //----------------------------------------------------------
 
 `include "../../common/macros.svh"

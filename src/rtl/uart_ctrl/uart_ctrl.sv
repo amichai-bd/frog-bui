@@ -1,7 +1,7 @@
 `include "../common/macros.svh"
 
 // Top-level UART packet engine connecting serial RX/TX to one MMIO or CPU
-// debug request at a time. It validates decoded commands, holds requests until
+// host-control request at a time. It validates decoded commands, holds requests until
 // their typed response arrives, sequences burst reads, and returns one packet
 // per result through uart_ctrl_packet_tx.
 module uart_ctrl
@@ -9,7 +9,7 @@ module uart_ctrl
     parameter int CLKS_PER_BIT = 217,
     parameter int PACKET_TIMEOUT_CLKS = CLKS_PER_BIT * 20,
     parameter logic [31:0] IMPLEMENTATION_ID = 32'h5543_5452,
-    parameter bit USE_DEBUG_MEMORY = 1'b1
+    parameter bit USE_HOST_MEMORY = 1'b1
 ) (
     input  logic                  clk,
     input  logic                  rst,
@@ -20,9 +20,9 @@ module uart_ctrl
     output logic                  mmio_req_valid,
     input  uart_ctrl_pkg::t_uart_ctrl_mmio_resp  mmio_resp,
 
-    output uart_ctrl_pkg::t_uart_ctrl_debug_req  debug_req,
-    output logic                  debug_req_valid,
-    input  uart_ctrl_pkg::t_uart_ctrl_debug_resp debug_resp,
+    output uart_ctrl_pkg::t_uart_ctrl_host_req  host_req,
+    output logic                  host_req_valid,
+    input  uart_ctrl_pkg::t_uart_ctrl_host_resp host_resp,
 
     output uart_ctrl_pkg::t_uart_ctrl_application_input_req application_input_req,
     output logic                  application_input_req_valid,
@@ -105,10 +105,10 @@ module uart_ctrl
                         next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
                     end else if (opcode_is_memory(cmd.opcode) &&
                                  (cmd.opcode != uart_ctrl_pkg::UART_CTRL_CMD_LOAD_IMAGE)) begin
-                        next_state = USE_DEBUG_MEMORY ? uart_ctrl_pkg::UART_CTRL_WAIT_DEBUG :
+                        next_state = USE_HOST_MEMORY ? uart_ctrl_pkg::UART_CTRL_WAIT_HOST :
                                                        uart_ctrl_pkg::UART_CTRL_WAIT_MMIO;
                     end else if (opcode_is_debug(cmd.opcode)) begin
-                        next_state = uart_ctrl_pkg::UART_CTRL_WAIT_DEBUG;
+                        next_state = uart_ctrl_pkg::UART_CTRL_WAIT_HOST;
                     end else begin
                         next_response_status = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;
                         next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
@@ -122,10 +122,10 @@ module uart_ctrl
                     next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
                 end
             end
-            uart_ctrl_pkg::UART_CTRL_WAIT_DEBUG: begin
-                if (debug_resp.ready) begin
-                    next_response_status = debug_resp.status;
-                    next_response_data = debug_resp.data;
+            uart_ctrl_pkg::UART_CTRL_WAIT_HOST: begin
+                if (host_resp.ready) begin
+                    next_response_status = host_resp.status;
+                    next_response_data = host_resp.data;
                     next_state = uart_ctrl_pkg::UART_CTRL_SEND_RESPONSE;
                 end
             end
@@ -150,7 +150,7 @@ module uart_ctrl
                         next_active_cmd.address = active_cmd.address + 32'd4;
                         next_active_cmd.burst_len = active_cmd.burst_len - 1'b1;
                         next_active_cmd.burst_last = active_cmd.burst_len == 8'd2;
-                        next_state = USE_DEBUG_MEMORY ? uart_ctrl_pkg::UART_CTRL_WAIT_DEBUG :
+                        next_state = USE_HOST_MEMORY ? uart_ctrl_pkg::UART_CTRL_WAIT_HOST :
                                                        uart_ctrl_pkg::UART_CTRL_WAIT_MMIO;
                     end else begin
                         next_state = uart_ctrl_pkg::UART_CTRL_IDLE;
@@ -170,12 +170,12 @@ module uart_ctrl
     assign mmio_req.byte_en = active_cmd.byte_en;
     assign mmio_req_valid = state == uart_ctrl_pkg::UART_CTRL_WAIT_MMIO;
 
-    assign debug_req.opcode = active_cmd.opcode;
-    assign debug_req.address = active_cmd.address;
-    assign debug_req.data = active_cmd.data;
-    assign debug_req.byte_en = active_cmd.byte_en;
-    assign debug_req.burst_len = active_cmd.burst_len;
-    assign debug_req_valid = state == uart_ctrl_pkg::UART_CTRL_WAIT_DEBUG;
+    assign host_req.opcode = active_cmd.opcode;
+    assign host_req.address = active_cmd.address;
+    assign host_req.data = active_cmd.data;
+    assign host_req.byte_en = active_cmd.byte_en;
+    assign host_req.burst_len = active_cmd.burst_len;
+    assign host_req_valid = state == uart_ctrl_pkg::UART_CTRL_WAIT_HOST;
 
     assign application_input_req.data = active_cmd.data;
     assign application_input_req.byte_en = active_cmd.byte_en;
@@ -230,8 +230,8 @@ module uart_ctrl
     `FROG_ASSERT_STABLE_WHEN(uart_mmio_req_stable, clk, rst,
                              mmio_req_valid && !mmio_resp.ready, mmio_req)
     `FROG_ASSERT_NEVER(uart_no_dual_request, clk, rst,
-                       (mmio_req_valid && debug_req_valid) ||
+                       (mmio_req_valid && host_req_valid) ||
                        (mmio_req_valid && application_input_req_valid) ||
-                       (debug_req_valid && application_input_req_valid))
+                       (host_req_valid && application_input_req_valid))
 
 endmodule

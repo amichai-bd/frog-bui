@@ -1,6 +1,6 @@
 # uart_ctrl
 
-Python UART/debug protocol and CLI implementation.
+Python UART host/control protocol and CLI implementation.
 
 Entrypoints:
 
@@ -82,7 +82,7 @@ mode role. The complete pin contract is `wiki/src/fpga/de10_lite/pins.md`.
 Board `SW` and `KEY` indicators are read-only views of physical inputs. The VGA
 foreground/background control writes the hardware color register; a running
 program may replace that application-owned value. Exact VGA Preview requires
-1,624 UART/debug words. A malformed response stops the capture immediately and
+1,624 UART host/control words. A malformed response stops the capture immediately and
 remains visible to the user; the transport performs no automatic retry.
 
 Hardware-free checks:
@@ -93,7 +93,7 @@ python tools/uart_ctrl/uart_ctrl.py --json --dry-run ping
 python tools/uart_ctrl/uart_ctrl.py --json --dry-run read 0x10000000
 ```
 
-Application input uses the same packet protocol as debug/control and does not
+Application input uses the same packet protocol as host/control and does not
 halt the CPU. Send one to four bytes per command:
 
 ```text
@@ -138,7 +138,7 @@ The copy/paste Windows build, program, play, exit, and debug workflow for the
 FROG Math Game is in the
 [beginner FPGA command guide](../../wiki/src/fpga/README.md#math-game-beginner-copypaste-guide).
 
-`load-image` sends initialized words over the UART/debug protocol. It is not
+`load-image` sends initialized words over the UART host/control protocol. It is not
 the builder-owned Quartus MIF-reload flow. Generated MIFs, images, logs, and
 serial captures remain ignored output under `workdir/`.
 

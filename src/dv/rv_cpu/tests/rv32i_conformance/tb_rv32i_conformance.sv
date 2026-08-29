@@ -68,7 +68,7 @@ module tb_rv32i_conformance
         u_harness.halt_for_observation(
             selector, image_sha256, oracle_checks, oracle_errors
         );
-        u_harness.expect_debug_word(
+        u_harness.expect_host_word(
             selector, image_sha256, "completion-signature",
             FROG_DMEM_BASE_ADDR, expected_signature, 32'hffff_ffff,
             oracle_checks, oracle_errors

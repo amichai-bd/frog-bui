@@ -59,7 +59,7 @@ real UART transcript and board heartbeat are the physical acceptance evidence.
 
 The standard builder also produces `mmio-basic`, `vga-pixel-smoke`, and
 `console-demo`. All selectors publish IMEM, DMEM, VGA text, and VGA font MIFs
-from one generated manifest. UART/debug and application input share the one
+from one generated manifest. UART host/control and application input share the one
 packet endpoint; `fpga-demo` needs no UART mode switch.
 Issue #27 implements
 connected keyboard transport; `console-demo` keeps its deterministic

@@ -4,7 +4,7 @@
 // 2. Return the addressed register word in Q104H.
 // 3. Drive the FPGA-visible outputs and read back the FPGA-visible inputs.
 //----------------------------------------------------------
-// The UART/debug window is a register subset of this aperture rather than a
+// The UART host/control window is a register subset of this aperture rather than a
 // separate fanout target. Its low words expose packetized application input;
 // the remaining legacy debug words stay reserved because packet debug bypasses
 // CPU MMIO.
@@ -18,12 +18,14 @@ module rv_mmio
     input  logic               rst,
     input  logic               ready_Q103H,  // response advance enable
     input  rv_pkg::t_mem_word_req      req_Q103H,
+    input  rv_pkg::t_mem_word_req      host_req,
     input  rv_pkg::t_fpga_inputs       fpga_inputs,
     input  rv_pkg::t_vga_status        vga_status,
     input  rv_pkg::t_mmio_ps2_status   ps2_status,
     input  rv_pkg::t_uart_application_input_status application_input_status,
 
     output logic [rv_pkg::RV_XLEN-1:0] rd_word_Q104H,
+    output logic [rv_pkg::RV_XLEN-1:0] host_rd_word,
     output rv_pkg::t_fpga_outputs      fpga_outputs,
     output rv_pkg::t_mmio_regs         mmio_regs,
     output rv_pkg::t_mmio_ps2_pulses   ps2_pulses,
@@ -36,21 +38,27 @@ module rv_mmio
     //----------------------------------------------------------
 
     logic [31:0]        reg_offset_Q103H;
+    logic [31:0]        host_reg_offset;
     logic [rv_pkg::RV_XLEN-1:0] rd_word_Q103H;
+    logic [rv_pkg::RV_XLEN-1:0] host_rd_word_Q103H;
     logic [rv_pkg::RV_XLEN-1:0] merged_word_Q103H;
+    logic [rv_pkg::RV_XLEN-1:0] host_merged_word;
     logic [rv_pkg::RV_XLEN-1:0] vga_status_word;
     logic [rv_pkg::RV_XLEN-1:0] ps2_data_word;
     logic [rv_pkg::RV_XLEN-1:0] ps2_status_word;
     logic [rv_pkg::RV_XLEN-1:0] uart_status_word;
     logic [rv_pkg::RV_XLEN-1:0] uart_rx_data_word;
     logic               ps2_control_write_accepted;
+    logic               host_ps2_control_write_accepted;
     logic               uart_control_write_accepted;
+    logic               host_uart_control_write_accepted;
     rv_pkg::t_mmio_regs next_mmio_regs;
     (* ASYNC_REG = "TRUE" *) rv_pkg::t_vga_status vga_status_meta_Q1H;
     (* ASYNC_REG = "TRUE" *) rv_pkg::t_vga_status vga_status_sync_Q2H;
 
     // The shaped request carries a word index; the offset table is byte based
     assign reg_offset_Q103H = {req_Q103H.word_idx[29:0], 2'b00};
+    assign host_reg_offset = {host_req.word_idx[29:0], 2'b00};
     assign vga_status_word = {
         29'b0,
         vga_status_sync_Q2H.vblank,
@@ -83,6 +91,33 @@ module rv_mmio
         uart_status_word[rv_pkg::MMIO_UART_STATUS_INPUT_OVERFLOW_BIT] =
             application_input_status.overflow_seen;
         uart_status_word = uart_status_word & rv_pkg::MMIO_UART_STATUS_RD_MASK;
+    end
+
+    always_comb begin
+        unique case (host_reg_offset)
+            rv_pkg::MMIO_STATUS_OFFSET:         host_rd_word_Q103H = uart_status_word;
+            rv_pkg::MMIO_CONTROL_OFFSET:        host_rd_word_Q103H = '0;
+            rv_pkg::MMIO_RX_DATA_OFFSET:        host_rd_word_Q103H = uart_rx_data_word;
+            rv_pkg::MMIO_TX_DATA_OFFSET:        host_rd_word_Q103H = '0;
+            rv_pkg::MMIO_DEBUG_ADDR_OFFSET:     host_rd_word_Q103H = '0;
+            rv_pkg::MMIO_DEBUG_DATA_OFFSET:     host_rd_word_Q103H = '0;
+            rv_pkg::MMIO_HEX0_OFFSET:           host_rd_word_Q103H = mmio_regs.hex[0];
+            rv_pkg::MMIO_HEX1_OFFSET:           host_rd_word_Q103H = mmio_regs.hex[1];
+            rv_pkg::MMIO_HEX2_OFFSET:           host_rd_word_Q103H = mmio_regs.hex[2];
+            rv_pkg::MMIO_HEX3_OFFSET:           host_rd_word_Q103H = mmio_regs.hex[3];
+            rv_pkg::MMIO_HEX4_OFFSET:           host_rd_word_Q103H = mmio_regs.hex[4];
+            rv_pkg::MMIO_HEX5_OFFSET:           host_rd_word_Q103H = mmio_regs.hex[5];
+            rv_pkg::MMIO_LEDR_OFFSET:           host_rd_word_Q103H = mmio_regs.ledr;
+            rv_pkg::MMIO_SW_OFFSET:             host_rd_word_Q103H = {22'b0, fpga_inputs.sw};
+            rv_pkg::MMIO_KEY_OFFSET:            host_rd_word_Q103H = {30'b0, fpga_inputs.key};
+            rv_pkg::MMIO_VGA_TEXT_COLOR_OFFSET: host_rd_word_Q103H = mmio_regs.vga_text_color;
+            rv_pkg::MMIO_VGA_STATUS_OFFSET:     host_rd_word_Q103H = vga_status_word;
+            rv_pkg::MMIO_PS2_DATA_OFFSET:       host_rd_word_Q103H = ps2_data_word;
+            rv_pkg::MMIO_PS2_STATUS_OFFSET:     host_rd_word_Q103H = ps2_status_word;
+            rv_pkg::MMIO_PS2_CONTROL_OFFSET:    host_rd_word_Q103H =
+                {31'b0, mmio_regs.ps2_enable} & rv_pkg::MMIO_PS2_CONTROL_RD_MASK;
+            default:                            host_rd_word_Q103H = '0;
+        endcase
     end
     assign uart_rx_data_word = {24'b0, application_input_status.data} &
                                rv_pkg::MMIO_UART_RX_DATA_RD_MASK;
@@ -120,25 +155,47 @@ module rv_mmio
     end
 
     // Pop and clear side effects occur only when the memory stage advances.
-    assign ps2_pop = ready_Q103H && req_Q103H.rd_en &&
-                     (reg_offset_Q103H == rv_pkg::MMIO_PS2_DATA_OFFSET) &&
+    assign ps2_pop = ((ready_Q103H && req_Q103H.rd_en &&
+                      (reg_offset_Q103H == rv_pkg::MMIO_PS2_DATA_OFFSET)) ||
+                     (host_req.rd_en &&
+                      (host_reg_offset == rv_pkg::MMIO_PS2_DATA_OFFSET))) &&
                      ps2_status.rd_valid;
     assign ps2_control_write_accepted = ready_Q103H && req_Q103H.wr_en &&
                                         (reg_offset_Q103H == rv_pkg::MMIO_PS2_CONTROL_OFFSET);
-    assign ps2_pulses.clear_fifo = ps2_control_write_accepted &&
-        merged_word_Q103H[rv_pkg::MMIO_PS2_CONTROL_CLEAR_FIFO_BIT];
-    assign ps2_pulses.clear_errors = ps2_control_write_accepted &&
-        merged_word_Q103H[rv_pkg::MMIO_PS2_CONTROL_CLEAR_ERRORS_BIT];
-    assign application_input_req.pop = ready_Q103H && req_Q103H.rd_en &&
-                             (reg_offset_Q103H == rv_pkg::MMIO_RX_DATA_OFFSET) &&
-                             application_input_status.ready;
+    assign host_ps2_control_write_accepted = host_req.wr_en &&
+        (host_reg_offset == rv_pkg::MMIO_PS2_CONTROL_OFFSET);
+    assign ps2_pulses.clear_fifo =
+        (ps2_control_write_accepted &&
+         merged_word_Q103H[rv_pkg::MMIO_PS2_CONTROL_CLEAR_FIFO_BIT]) ||
+        (host_ps2_control_write_accepted &&
+         host_merged_word[rv_pkg::MMIO_PS2_CONTROL_CLEAR_FIFO_BIT]);
+    assign ps2_pulses.clear_errors =
+        (ps2_control_write_accepted &&
+         merged_word_Q103H[rv_pkg::MMIO_PS2_CONTROL_CLEAR_ERRORS_BIT]) ||
+        (host_ps2_control_write_accepted &&
+         host_merged_word[rv_pkg::MMIO_PS2_CONTROL_CLEAR_ERRORS_BIT]);
+    assign application_input_req.pop =
+        ((ready_Q103H && req_Q103H.rd_en &&
+          (reg_offset_Q103H == rv_pkg::MMIO_RX_DATA_OFFSET)) ||
+         (host_req.rd_en &&
+          (host_reg_offset == rv_pkg::MMIO_RX_DATA_OFFSET))) &&
+        application_input_status.ready;
     assign uart_control_write_accepted = ready_Q103H && req_Q103H.wr_en &&
                                          req_Q103H.lane_wr_en[0] &&
                                          (reg_offset_Q103H == rv_pkg::MMIO_CONTROL_OFFSET);
-    assign application_input_req.clear = uart_control_write_accepted &&
-        merged_word_Q103H[rv_pkg::MMIO_UART_CONTROL_CLEAR_RX_BIT];
-    assign application_input_req.clear_errors = uart_control_write_accepted &&
-        merged_word_Q103H[rv_pkg::MMIO_UART_CONTROL_CLEAR_ERRORS_BIT];
+    assign host_uart_control_write_accepted = host_req.wr_en &&
+        host_req.lane_wr_en[0] &&
+        (host_reg_offset == rv_pkg::MMIO_CONTROL_OFFSET);
+    assign application_input_req.clear =
+        (uart_control_write_accepted &&
+         merged_word_Q103H[rv_pkg::MMIO_UART_CONTROL_CLEAR_RX_BIT]) ||
+        (host_uart_control_write_accepted &&
+         host_merged_word[rv_pkg::MMIO_UART_CONTROL_CLEAR_RX_BIT]);
+    assign application_input_req.clear_errors =
+        (uart_control_write_accepted &&
+         merged_word_Q103H[rv_pkg::MMIO_UART_CONTROL_CLEAR_ERRORS_BIT]) ||
+        (host_uart_control_write_accepted &&
+         host_merged_word[rv_pkg::MMIO_UART_CONTROL_CLEAR_ERRORS_BIT]);
 
     //----------------------------------------------------------
     // Register write
@@ -148,6 +205,9 @@ module rv_mmio
     assign merged_word_Q103H = rv_pkg::mmio_merge_word(rd_word_Q103H,
                                                req_Q103H.wr_word,
                                                req_Q103H.lane_wr_en);
+    assign host_merged_word = rv_pkg::mmio_merge_word(host_rd_word_Q103H,
+                                                host_req.wr_word,
+                                                host_req.lane_wr_en);
 
     // Decode writes, mask reserved bits, and ignore read-only devices.
     always_comb begin
@@ -170,6 +230,26 @@ module rv_mmio
                     end
                 end
                 default:                    next_mmio_regs = mmio_regs;
+            endcase
+        end
+
+        if (host_req.wr_en) begin
+            unique case (host_reg_offset)
+                rv_pkg::MMIO_HEX0_OFFSET:           next_mmio_regs.hex[0] = host_merged_word & rv_pkg::MMIO_HEX_WR_MASK;
+                rv_pkg::MMIO_HEX1_OFFSET:           next_mmio_regs.hex[1] = host_merged_word & rv_pkg::MMIO_HEX_WR_MASK;
+                rv_pkg::MMIO_HEX2_OFFSET:           next_mmio_regs.hex[2] = host_merged_word & rv_pkg::MMIO_HEX_WR_MASK;
+                rv_pkg::MMIO_HEX3_OFFSET:           next_mmio_regs.hex[3] = host_merged_word & rv_pkg::MMIO_HEX_WR_MASK;
+                rv_pkg::MMIO_HEX4_OFFSET:           next_mmio_regs.hex[4] = host_merged_word & rv_pkg::MMIO_HEX_WR_MASK;
+                rv_pkg::MMIO_HEX5_OFFSET:           next_mmio_regs.hex[5] = host_merged_word & rv_pkg::MMIO_HEX_WR_MASK;
+                rv_pkg::MMIO_LEDR_OFFSET:           next_mmio_regs.ledr = host_merged_word & rv_pkg::MMIO_LEDR_WR_MASK;
+                rv_pkg::MMIO_VGA_TEXT_COLOR_OFFSET: next_mmio_regs.vga_text_color = host_merged_word & rv_pkg::MMIO_VGA_TEXT_COLOR_WR_MASK;
+                rv_pkg::MMIO_PS2_CONTROL_OFFSET: begin
+                    if (host_ps2_control_write_accepted) begin
+                        next_mmio_regs.ps2_enable =
+                            host_merged_word[rv_pkg::MMIO_PS2_CONTROL_ENABLE_BIT];
+                    end
+                end
+                default: next_mmio_regs = next_mmio_regs;
             endcase
         end
     end
@@ -195,6 +275,7 @@ module rv_mmio
 
     // Q103H -> Q104H, so an MMIO read answers on the same stage as a DMEM read
     `DFF_RST_EN(rd_word_Q104H, rd_word_Q103H, clk, ready_Q103H, rst, '0)
+    `DFF_RST(host_rd_word, host_rd_word_Q103H, clk, rst)
 
     // FROG_RTL_EXCEPTION: cdc - pixel-domain status is observed through a
     // direct two-stage synchronizer before CPU software reads it.

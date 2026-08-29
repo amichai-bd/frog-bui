@@ -96,11 +96,11 @@ Read before editing covered paths:
 19. For software-visible MMIO, keep offsets and field masks aligned across
     `cfg/memory_map.yaml`, `rv_pkg.sv`, and the owning MAS. Specify reset,
     access, reserved-bit, partial-write, and unmapped-address behavior.
-20. UART/debug modules consume `uart_ctrl_pkg` for SOF/version/opcode/status,
+20. UART host/control modules consume `uart_ctrl_pkg` for SOF/version/opcode/status,
     CRC, packet, MMIO, and debug records. Keep packet fields and command/error
     behavior aligned with `wiki/src/rtl/MAS/MAS_uart.md`; CPU memory/reset
-    translation belongs in `rv_uart_debug_ctrl`, not the serial parser.
-21. VGA RTL keeps CPU/debug access on `clk` and scanout on `clk_25MHz`. Use the
+    translation belongs in `rv_uart_host_ctrl`, not the serial parser.
+21. VGA RTL keeps CPU/host access on `clk` and scanout on `clk_25MHz`. Use the
     dual-clock RAM and synchronizer exceptions documented in `MAS_vga.md`,
     align synchronous text/font reads with raster timing, apply global color
     only at a frame boundary, and synchronize level status into MMIO.

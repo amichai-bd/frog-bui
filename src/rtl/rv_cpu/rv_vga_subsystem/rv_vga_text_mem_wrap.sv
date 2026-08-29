@@ -1,6 +1,6 @@
 // VGA text-memory access wrapper
 //----------------------------------------------------------
-// Adapt the shaped CPU/debug word request to the text RAM and scanout port.
+// Adapt the shaped CPU/host word request to the text RAM and scanout port.
 //----------------------------------------------------------
 
 `include "../../common/macros.svh"

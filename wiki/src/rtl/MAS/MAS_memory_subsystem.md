@@ -1,6 +1,6 @@
 # Memory Subsystem
 
-This page defines the grouped memory subsystem contract for instruction memory, data memory, MMIO, VGA text/font windows, UART/debug memory access, and platform-facing state.
+This page defines the grouped memory subsystem contract for instruction memory, data memory, MMIO, VGA text/font windows, UART/host memory access, and platform-facing state.
 
 Use this page before implementing or reviewing the related RTL module or subsystem. Focus on the contract shape: purpose, interface, expected behavior, state, assertions, package dependencies, DV hooks, and known deferrals.
 
@@ -20,12 +20,12 @@ MAS text.
 
 | Region | Package Constant | Contract |
 | --- | --- | --- |
-| IMEM | `FROG_IMEM_BASE_ADDR`, `FROG_IMEM_SIZE_BYTES` | CPU instruction fetch and debug/image-load path. Fetch read is combinational. |
+| IMEM | `FROG_IMEM_BASE_ADDR`, `FROG_IMEM_SIZE_BYTES` | CPU instruction fetch and host/image-load path. Fetch read is combinational. |
 | DMEM | `FROG_DMEM_BASE_ADDR`, `FROG_DMEM_SIZE_BYTES` | CPU load/store data memory and debug load path. |
 | MMIO | `FROG_MMIO_BASE_ADDR`, `FROG_MMIO_SIZE_BYTES` | Platform control/status aperture owned by `rv_mmio`. |
-| UART application input | `FROG_UART_DEBUG_BASE_ADDR`, `FROG_UART_DEBUG_SIZE_BYTES` | CPU-visible input FIFO registers at offsets `0x00`-`0x0c`; `0x10`-`0x14` remain reserved. Debug/control and application input share the packet endpoint, while debug memory uses its typed bridge rather than CPU MMIO. |
-| VGA text | `FROG_VGA_TEXT_BASE_ADDR`, `FROG_VGA_TEXT_SIZE_BYTES` | Decoded by `rv_ls`; storage and CPU/debug response are owned by `rv_vga_subsystem`. |
-| VGA font | `FROG_VGA_FONT_BASE_ADDR`, `FROG_VGA_FONT_SIZE_BYTES` | Decoded by `rv_ls`; storage and CPU/debug response are owned by `rv_vga_subsystem`. |
+| UART application input | `FROG_UART_CTRL_BASE_ADDR`, `FROG_UART_CTRL_SIZE_BYTES` | CPU-visible input FIFO registers at offsets `0x00`-`0x0c`; `0x10`-`0x14` remain reserved. Host/control and application input share the packet endpoint, while host memory uses its typed bridge rather than CPU MMIO. |
+| VGA text | `FROG_VGA_TEXT_BASE_ADDR`, `FROG_VGA_TEXT_SIZE_BYTES` | Decoded by `rv_ls`; storage and CPU/host response are owned by `rv_vga_subsystem`. |
+| VGA font | `FROG_VGA_FONT_BASE_ADDR`, `FROG_VGA_FONT_SIZE_BYTES` | Decoded by `rv_ls`; storage and CPU/host response are owned by `rv_vga_subsystem`. |
 
 ## Request And Response Contract
 
@@ -98,10 +98,10 @@ flowchart TD
 ```
 
 The diagram separates two responsibilities that are easy to confuse.
-`rv_memory_subsystem` is the top-level integration shell: it selects the CPU or
-permitted debug request and connects the shared load/store path to the memory
-implementations. Its `u_rv_ls` instance performs the actual region decode and
-fans one shaped request out to DMEM, MMIO, IMEM, or the VGA windows. `rv_mmio`
+`rv_memory_subsystem` is the top-level integration shell: it independently
+shapes the CPU fetch/load/store path and the UART host peek/poke path. Its CPU
+and host `rv_ls` instances perform region decode and fan shaped requests out to
+DMEM, MMIO, IMEM, or the VGA windows. `rv_mmio`
 is downstream of that region routing and decodes individual register offsets
 only after the request has been identified as MMIO.
 
@@ -111,7 +111,7 @@ only after the request has been identified as MMIO.
 | --- | --- |
 | `rv_exe` | Adds `rs1` and the decoded immediate to form the effective address. It also carries the forwarded `rs2` value used as store data into Q103H. |
 | `rv_ma` | Builds the Q103H `t_core2mem_req`: `cmd`, byte address, store data, width-relative byte enables, and load signedness. It also stages the request into Q104H for the retire record. |
-| `rv_memory_subsystem` | Selects the core request or a permitted halted-debug request and integrates `rv_ls`, the RAMs, and `rv_mmio`. It returns the selected Q104H response to the CPU. |
+| `rv_memory_subsystem` | Integrates independent CPU and host request paths through `rv_ls`, the RAMs, and `rv_mmio`. It returns separate Q104H responses without globally halting the CPU. |
 | `rv_ls` | Uses `mem_region_from_addr` to select one region, converts the request into a region-local `t_mem_word_req`, positions store byte lanes, selects the Q104H read word, and extracts/sign-extends load data. |
 | `rv_dmem_ram` | Owns DMEM storage. It applies the Q103H lane write enables for stores and registers a read word for Q104H loads. |
 | `rv_mmio` | Decodes offsets within the MMIO aperture, merges partial writes, owns `t_mmio_regs`, and mirrors register state to the FPGA outputs. |
@@ -182,12 +182,12 @@ repeating those examples.
 
 | Module | Interface | Expected Behavior | Flops And State | Assertions | Package Dependencies | DV Hooks | Known Deferrals |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `rv_memory_subsystem` | CPU IMEM request, core DMEM request + ready, debug request, FPGA inputs, packet application-input request/response, `clk`/`rst`, and `clk_25MHz`/`rst_25MHz`; emits instruction, load data, debug response, FPGA/MMIO records, `t_vga_outputs`, and `t_vga_status`. | Top-level fanout for IMEM, DMEM, MMIO, VGA text/font, PS2 input, and `uart_application_input`. Core and debug share one `rv_ls` path; debug wins only while the CPU is halted. Application input is independent and remains live. | Response/debug tracking flops use `DFF_RST_EN`; VGA, PS2, and application-input state are owned by their subsystem modules. Pixel scanout consumes the independently released `rst_25MHz`. | One selected region per request, known response when valid, no core/debug collision, known VGA/PS2/input outputs after reset. | Memory-map constants and core/debug/FPGA/VGA/PS2/UART records. | Memory scoreboard sees load/store response; `-uart_debug_smoke`, `-mmio_smoke`, `-vga_smoke`, and `-ps2_smoke` cover component boundaries. | #33 post-fit reload remains separate. |
-| `rv_imem` | Word address, fetch read enable, Q103H `t_mem_word_req`, instruction and Q104H data-word outputs. | Portable simulation provides the combinational Q100H/Q101H fetch contract; the Quartus board realization captures the same fetch word in M9K on the falling edge before rising-edge decode. Data-side reads remain Q103H/Q104H and accept debug/image-load writes. | Portable storage has no `initial`; tagged RAM-port/response blocks preserve its model. `frog_quartus_imem` owns board M9K state under `FROG_QUARTUS`. | Address in range when enabled; instruction known after reset. | `FROG_IMEM_*`, `t_mem_word_req`. | Software-image and instruction-fetch tests plus real Quartus timing. | Physical MIF binding #33. |
-| `rv_dmem_ram` | Q103H `t_mem_word_req`; Q104H read word. | Owns data-memory storage with byte-lane write enables. | Portable storage has no `initial`; tagged RAM-port/response blocks preserve its model. `frog_quartus_dmem` owns board M9K state under `FROG_QUARTUS`. | Byte enable legal, word index in range. | `FROG_DMEM_*`, `t_mem_word_req`. | Load/store directed tests, debug checks, and real synthesis. | Physical MIF binding #33. |
+| `rv_memory_subsystem` | CPU fetch/load/store requests, typed `host_mem_req/ready/resp`, FPGA inputs, packet application-input request/response, and both clock/reset domains. | CPU and host use separate `rv_ls` shaping paths. DMEM and MMIO accept parallel accesses. IMEM data and VGA CPU-side ports backpressure only a colliding host request; CPU traffic is never dropped or globally halted. | Both `rv_ls` instances own their Q104H context. VGA, PS2, and application-input state remain child-owned. | Known request/response state, exactly one region per requester, no accepted shared-port collision, and known platform outputs. | Memory-map constants plus core/host/FPGA/VGA/PS2/UART records. | `-uart_host_smoke` covers handshake; `-vga_smoke` covers parallel/delayed CPU-host accesses and display behavior. | Atomic snapshots and non-destructive volatile MMIO peeks are not provided. |
+| `rv_imem` | Fetch port plus CPU and host Q103H word requests; instruction, CPU Q104H, and host-word outputs. | Fetch remains independent. CPU data and host access serialize on the second physical port; host/image writes are permitted. | Portable RAM inference and Quartus dual-port M9K preserve existing fetch timing. | Enabled addresses in range; instruction known when fetch is enabled. | `FROG_IMEM_*`, `t_mem_word_req`. | Software-image, instruction-fetch, collision, and Quartus timing tests. | None. |
+| `rv_dmem_ram` | CPU and host `t_mem_word_req`; separate read words. | Two RAM ports permit concurrent accesses to different words. Same-word requests are serialized before reaching RAM. | Portable two-port inference; Quartus `BIDIR_DUAL_PORT` M9K. | Byte enables legal and indexes in range. | `FROG_DMEM_*`, `t_mem_word_req`. | Parallel and same-word directed checks plus synthesis. | None. |
 | `rv_ls` | Core/debug `t_core2mem_req`, region read words; emits per-region `t_mem_word_req` and `t_core2mem_resp`. | Decodes one access into exactly one memory-map region, positions byte lanes, and extracts/sign-extends the Q104H read word. | Region/access/response flops use `DFF_RST_EN`. | Exactly one region or error; no core write to IMEM; known read data when valid. | `t_core2mem_req`, `t_mem_region`, `mem_region_from_addr`, `mmio_*` helpers. | Memory/MMIO/VGA side effects represented in retire trace. | None for VGA decode. |
 | `rv_mmio` | `t_mem_word_req`, FPGA inputs, VGA/PS2/application-input status; emits Q104H read word, FPGA outputs, board registers, and typed PS2/input side effects. | Owns the register table below. Application-input pops and control writes assert only for accepted Q103H accesses and byte lane zero. | Registers use `DFF_RST_VAL`; read response uses `DFF_RST_EN`; VGA status uses its documented synchronizer. | Read-only writes ignored; known state; Q104H stable while held; held PS2/input requests have no side effects. | FPGA/VGA/PS2/input records and generated `MMIO_*` constants. | `-mmio_smoke` covers application-input accepted-access decode; device smokes cover connected behavior. | None for the implemented table. |
-| `rv_uart_debug_ctrl` | Typed UART debug request/response, debug-memory request/response, CPU halt ack, halt request, and PC-reset pulse. | Halt latches until resume; reset-PC and memory/image operations require halt acknowledgement. ISSUE_MEMORY presents one stable request cycle and WAIT_MEMORY waits for the corresponding completion/error. | State, active request, response, halt request, and one-cycle PC-reset pulse use `DFF_RST*`; all reset to idle/zero. | No memory or PC reset without halt acknowledgement; exactly one memory issue per request. | `uart_ctrl_pkg::t_uart_ctrl_debug_*`, `t_debug_mem_req`, `t_debug_mem_resp`. | Direct bridge tests and later UART/SoC integration monitor. | Multi-beat host iteration and SoC top wiring: #23. |
+| `rv_uart_host_ctrl` | Typed UART host request/response, `host_mem_req/ready/resp`, CPU halt ack/request, and PC-reset pulse. | Peek/poke and transfer beats use ready/valid while the CPU runs. Halt/resume remain explicit controls; reset-PC alone requires halt acknowledgement. | State, active request, response, halt request, and one-cycle PC-reset pulse use `DFF_RST*`. | Waiting host request stable; exactly one accepted memory beat; no PC reset without halt. | `uart_ctrl_pkg::t_uart_ctrl_host_*`, `t_host_mem_req`, `t_host_mem_resp`. | `-uart_host_smoke` covers live access, backpressure, halt, and reset-PC. | None. |
 
 ## Board MMIO Register Contract
 
@@ -243,8 +243,8 @@ remain software-visible. Detailed receiver and FIFO state are owned by
 ## VGA Relationship
 
 VGA text/font memories are memory-map regions owned by this subsystem for CPU
-and halted-debug access. `rv_ls` supplies the same aligned Q103H word requests
-used by other memories, while `rv_vga_subsystem` returns the Q104H words.
+and live host access. CPU and host use the same CPU-domain RAM port, so a host
+beat waits during a simultaneous CPU VGA access while scanout remains independent.
 Pixel scanout, timing, font lookup, and visible output behavior are owned by
 `wiki/src/rtl/MAS/MAS_vga.md`.
 
@@ -258,7 +258,7 @@ The level1 SoC software harness is the only sanctioned DV adapter that reaches
 the portable IMEM, DMEM, VGA text, and VGA font arrays directly. It holds reset,
 poisons every destination, direct-loads and boundary-checks DMEM plus the two
 VGA memories from one verified generated manifest, then deasserts reset only
-into debug halt for the IMEM debug-port load. After signature completion it
+into an explicit halt for the coherent IMEM image load. After signature completion it
 halts again and checks the IMEM first/last words plus the untouched poisoned
 boundary. Program-specific tests use public debug/MMIO/VGA/PS2 observations and
 do not duplicate hierarchy paths. This controlled setup is not an architectural

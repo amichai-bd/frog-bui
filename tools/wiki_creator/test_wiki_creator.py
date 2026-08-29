@@ -257,7 +257,7 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn("@media (max-width: 52rem)", series_css)
             self.assertNotIn("FROG_CODE_TEMPLATES", atlas)
             self.assertIn('data-file="tools/build/memory_map.py"', atlas)
-            self.assertIn('data-file="src/rtl/rv_cpu/rv_uart_debug_ctrl.sv"', atlas)
+            self.assertIn('data-file="src/rtl/rv_cpu/rv_uart_host_ctrl.sv"', atlas)
             self.assertIn('data-file="src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv"', atlas)
             current_memory_map = (wc.REPO_ROOT / "tools/build/memory_map.py").read_text(encoding="utf-8")
             self.assertIn(html.escape(current_memory_map, quote=False), atlas)

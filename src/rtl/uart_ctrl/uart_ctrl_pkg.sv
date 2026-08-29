@@ -1,4 +1,4 @@
-// FROG UART/debug protocol package.
+// FROG UART host/control protocol package.
 // Defines the fixed wire layout, typed commands/responses, state encodings,
 // CRC helper, and byte-enable helpers shared by UART RTL and DV.
 
@@ -72,19 +72,19 @@ package uart_ctrl_pkg;
     typedef enum logic [2:0] {
         UART_CTRL_IDLE,
         UART_CTRL_WAIT_MMIO,
-        UART_CTRL_WAIT_DEBUG,
+        UART_CTRL_WAIT_HOST,
         UART_CTRL_WAIT_APPLICATION_INPUT,
         UART_CTRL_SEND_RESPONSE,
         UART_CTRL_WAIT_RESPONSE_TX
     } t_uart_ctrl_state;
 
     typedef enum logic [2:0] {
-        UART_DEBUG_IDLE,
-        UART_DEBUG_WAIT_HALT,
-        UART_DEBUG_ISSUE_MEMORY,
-        UART_DEBUG_WAIT_MEMORY,
-        UART_DEBUG_RESPOND
-    } t_uart_debug_state;
+        UART_HOST_IDLE,
+        UART_HOST_WAIT_HALT,
+        UART_HOST_ISSUE_MEMORY,
+        UART_HOST_WAIT_MEMORY,
+        UART_HOST_RESPOND
+    } t_uart_host_state;
 
     typedef enum logic {
         UART_CTRL_MMIO_READ,
@@ -130,13 +130,13 @@ package uart_ctrl_pkg;
         logic [UART_CTRL_DATA_W-1:0]      data;
         logic [UART_CTRL_BYTE_EN_W-1:0]   byte_en;
         logic [UART_CTRL_BURST_LEN_W-1:0] burst_len;
-    } t_uart_ctrl_debug_req;
+    } t_uart_ctrl_host_req;
 
     typedef struct packed {
         logic              ready;
         t_uart_ctrl_status status;
         logic [UART_CTRL_DATA_W-1:0] data;
-    } t_uart_ctrl_debug_resp;
+    } t_uart_ctrl_host_resp;
 
     typedef struct packed {
         logic [UART_CTRL_DATA_W-1:0]    data;

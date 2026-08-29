@@ -45,7 +45,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_imem.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_dmem_ram.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_mmio.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_memory_subsystem.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_uart_debug_ctrl.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_uart_host_ctrl.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_mem_wrap.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv
@@ -54,7 +54,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_vga_subsys
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv
 
-# UART/debug and PS/2 RTL
+# UART host/control and PS/2 RTL
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/uart_ctrl/uart_ctrl_rx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/uart_ctrl/uart_ctrl_tx.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../../../rtl/uart_ctrl/uart_application_input.sv

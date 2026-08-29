@@ -6,7 +6,7 @@ raster timing, a frame-stable global color pair, and synchronized status.
 
 ## Scope And Ownership
 
-`rv_vga_subsystem` is instantiated by `rv_memory_subsystem`. The CPU/debug
+`rv_vga_subsystem` is instantiated by `rv_memory_subsystem`. The CPU/host
 domain uses `clk`/`rst`; raster generation uses `clk_25MHz`/`rst_25MHz`. The subsystem owns
 storage and scanout, but not the later DE10-Lite PLL/top-level pin binding,
 application display library, or hardware acceptance.
@@ -85,7 +85,7 @@ and a new value may take up to one frame plus synchronization latency to show.
 Portable simulation uses the shared byte-array dual-clock model. The Quartus
 board build selects `frog_quartus_vga_ram`, which maps each 32-bit CPU word to
 four byte-lane M9Ks and selects the addressed byte on the synchronous pixel
-port. CPU/debug accesses must remain aligned and within the selected 4096-byte
+port. CPU/host accesses must remain aligned and within the selected 4096-byte
 region. Concurrent read/write to the same byte across clock domains is
 intentionally device-dependent; software must update content without assuming
 a deterministic same-edge collision result. Stable bytes remain visible to

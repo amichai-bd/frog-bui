@@ -21,26 +21,26 @@ module uart_ctrl_standalone
 
     uart_ctrl_pkg::t_uart_ctrl_mmio_req mmio_req;
     uart_ctrl_pkg::t_uart_ctrl_mmio_resp mmio_resp;
-    uart_ctrl_pkg::t_uart_ctrl_debug_req debug_req;
-    uart_ctrl_pkg::t_uart_ctrl_debug_resp debug_resp;
+    uart_ctrl_pkg::t_uart_ctrl_host_req host_req;
+    uart_ctrl_pkg::t_uart_ctrl_host_resp host_resp;
     uart_ctrl_pkg::t_uart_ctrl_application_input_req application_input_req;
     uart_ctrl_pkg::t_uart_ctrl_application_input_resp application_input_resp;
     logic mmio_req_valid;
-    logic debug_req_valid;
+    logic host_req_valid;
     logic application_input_req_valid;
     logic [15:0] crc_error_count;
     logic [15:0] frame_error_count;
 
-    assign debug_resp.ready = debug_req_valid;
-    assign debug_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;
-    assign debug_resp.data = '0;
+    assign host_resp.ready = host_req_valid;
+    assign host_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;
+    assign host_resp.data = '0;
     assign application_input_resp.ready = application_input_req_valid;
     assign application_input_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;
     assign application_input_resp.data = '0;
 
     uart_ctrl #(
         .CLKS_PER_BIT    (CLKS_PER_BIT),
-        .USE_DEBUG_MEMORY(1'b0)
+        .USE_HOST_MEMORY(1'b0)
     ) u_uart_ctrl (
         .clk                (clk),
         .rst                (rst),
@@ -49,9 +49,9 @@ module uart_ctrl_standalone
         .mmio_req           (mmio_req),
         .mmio_req_valid     (mmio_req_valid),
         .mmio_resp          (mmio_resp),
-        .debug_req          (debug_req),
-        .debug_req_valid    (debug_req_valid),
-        .debug_resp         (debug_resp),
+        .host_req          (host_req),
+        .host_req_valid    (host_req_valid),
+        .host_resp         (host_resp),
         .application_input_req       (application_input_req),
         .application_input_req_valid (application_input_req_valid),
         .application_input_resp      (application_input_resp),

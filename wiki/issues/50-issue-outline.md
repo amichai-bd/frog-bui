@@ -40,7 +40,7 @@ Use this page when planning or executing issue-driven work. Focus on how it pres
 | 19 | Add startup, linker, runtime, and software image artifacts |
 | 20 | Publish simulation and regression statistics into CI artifacts |
 | 21 | Implement MMIO device register contract and software APIs |
-| 22 | Add UART/debug subsystem RTL and DV coverage |
+| 22 | Add UART host/control subsystem RTL and DV coverage |
 | 23 | Implement UART CLI protocol and JSON/dry-run behavior |
 | 24 | Add VGA text/font memory and display subsystem path |
 | 25 | Build software platform libraries for display, input, and console |

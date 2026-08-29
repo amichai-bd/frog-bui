@@ -12,7 +12,7 @@ This map is a quick interface index; behavioral and state ownership lives in
 | `frog_clock_divider` | `clk`, `rst` | `clk_out` | Generated-clock helper, `DIVIDE_BY=2` for DE10-Lite VGA. |
 | `rv_button_reset_sync` | `clk`, `async_reset` | `rst` | Async assertion, two-edge synchronous release in destination domain. |
 
-`rv_memory_subsystem` exposes both `rst` and `rst_25MHz`: CPU/debug/MMIO state
+`rv_memory_subsystem` exposes both `rst` and `rst_25MHz`: CPU/host/MMIO state
 uses `rst`, while pixel-domain VGA scanout uses `rst_25MHz`. Testbenches may
 drive both from one synchronous test reset; the board top supplies independent
 release synchronizers.

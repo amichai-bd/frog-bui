@@ -56,7 +56,7 @@ frog_cpu_de10_lite_top                         physical integration shell
 |   |-- uart_ctrl_packet_rx                   request parser state owner
 |   `-- uart_ctrl_packet_tx                   response serializer state owner
 |       `-- uart_ctrl_tx                      serial TX state owner
-|-- rv_uart_debug_ctrl                        debug/halt protocol owner
+|-- rv_uart_host_ctrl                        debug/halt protocol owner
 |-- rv_cpu                                    CPU integration shell
 |   |-- rv_if                                 fetch state owner
 |   |-- rv_ctrl                               decode and pipeline-control owner
@@ -121,7 +121,7 @@ rv_pkg             uart_ctrl_pkg
   +-- CPU/datapath      +-- UART transport/parser/MMIO
   +-- memory/MMIO       +-- standalone UART wrapper
   +-- VGA/PS2           |
-  +-- FPGA records      +-- rv_uart_debug_ctrl --+-- rv_pkg
+  +-- FPGA records      +-- rv_uart_host_ctrl --+-- rv_pkg
   `-- retire/CSR                              |
                                               `-- frog_cpu_de10_lite_top -- rv_pkg
 ```
@@ -132,7 +132,7 @@ rv_pkg             uart_ctrl_pkg
 | Pipeline/control/retire enums and packed records | `rv_pkg` | CPU modules; no DV-only class or test field is added. |
 | Memory regions, sizes, MMIO offsets/masks, request/response records and helpers | `rv_pkg` | CPU, platform, VGA, PS2, and FPGA integration. `cfg/memory_map.yaml` remains the address seed. |
 | FPGA, VGA, color, PS2 FIFO/status records and helpers | `rv_pkg` | Platform RTL because these are synthesized cross-module contracts. |
-| UART SOF/version/opcode/status/state enums, packet constants, records, CRC and legality helpers | `uart_ctrl_pkg` | UART RTL plus the CPU debug bridge and board top. |
+| UART SOF/version/opcode/status/state enums, packet constants, records, CRC and legality helpers | `uart_ctrl_pkg` | UART RTL plus the UART host bridge and board top. |
 | DV classes, monitor observations, reference-model instruction kinds | DV package sources | Never added to either synthesizable package. |
 
 The hosted checker reports every declared package symbol and dependency edge in
@@ -164,7 +164,7 @@ structural checker requires the paired topology and rejects legacy `_P*` names.
 
 | Owner | Shape and ports | Read/write behavior | Initialization/reset/arbitration | Intended FPGA realization |
 | --- | --- | --- | --- | --- |
-| `rv_imem.imem_rf` | Portable 16K x 32, explicit `[0:FROG_IMEM_SIZE_WORDS-1]`; fetch plus CPU/debug word port | Portable fetch is combinational into Q101H; data response is Q104H with four byte lanes. | No RTL `initial` or array reset; selected image/debug load owns contents and only response state resets. | Under `FROG_QUARTUS`, `frog_quartus_imem` is the explicit initialized MAX 10 M9K realization; a real map report must confirm it. |
+| `rv_imem.imem_rf` | Portable 16K x 32, explicit `[0:FROG_IMEM_SIZE_WORDS-1]`; fetch plus CPU/host word port | Portable fetch is combinational into Q101H; data response is Q104H with four byte lanes. | No RTL `initial` or array reset; selected image/debug load owns contents and only response state resets. | Under `FROG_QUARTUS`, `frog_quartus_imem` is the explicit initialized MAX 10 M9K realization; a real map report must confirm it. |
 | `rv_dmem_ram.dmem_rf` | Portable 16K x 32, explicit `[0:FROG_DMEM_SIZE_WORDS-1]`; clocked word port | Registered Q104H read and four byte writes; collision result is device-defined. | No RTL `initial` or array reset; builder DMEM image/debug/software stores own contents. | Under `FROG_QUARTUS`, `frog_quartus_dmem` is the explicit initialized MAX 10 M9K realization; a real map report must confirm it. |
 | `rv_vga_text_ram.text_mem` | Portable 4096 x 8 explicit byte range; CPU word/byte-enable and pixel byte-read ports | CPU Q104H response holds while not ready; pixel read is synchronous; cross-domain same-byte collision is device-defined. | No RTL `initial` or storage reset; builder MIF/testbench writes own contents and port outputs reset independently. | Under `FROG_QUARTUS`, `frog_quartus_vga_ram` instantiates four initialized MAX 10 byte-lane M9Ks; a real map report must confirm all lanes. |
 | `rv_vga_font_ram.font_mem` | Portable 4096 x 8 explicit byte range; CPU word/byte-enable and pixel byte-read ports | Same contract as text RAM. | No RTL `initial` or storage reset; builder MIF/testbench writes own contents and port outputs reset independently. | Under `FROG_QUARTUS`, `frog_quartus_vga_ram` instantiates four initialized MAX 10 byte-lane M9Ks; a real map report must confirm all lanes. |
@@ -193,11 +193,11 @@ for every current module at or above the threshold.
 | --- | ---: | --- |
 | `frog_cpu_de10_lite_top` | 19 | Keep scalar physical pins/clocks; typed records remain below the board boundary. |
 | `uart_ctrl_cr_mmio` | 15 | Keep typed request/response plus independent board fields and diagnostic counters; they are not one transaction payload. |
-| `uart_ctrl` | 12 | Existing typed MMIO/debug records are the protocol boundaries; pins, ready, and counters remain scalars. |
+| `uart_ctrl` | 12 | Existing typed MMIO/host records are the protocol boundaries; pins, ready, and counters remain scalars. |
 | `uart_ctrl_standalone` | 12 | Keep physical/demo pins scalar. |
 | `rv_cpu` | 14 | Existing memory request and retire records are typed; clock/reset/debug and narrow valid/ready handshakes remain scalar. |
 | `rv_wb` | 13 | `t_wb_ctrl`, `t_csr_trace`, `t_wb2rf_req`, and `t_retire` already own the versioned boundaries; remaining inputs are same-stage datapath values. |
-| `rv_memory_subsystem` | 18 | Existing core/debug/FPGA/VGA records express protocols; two clock/reset domains and narrow handshakes stay scalar. |
+| `rv_memory_subsystem` | 18 | Existing core/host/FPGA/VGA records express protocols; two clock/reset domains and narrow handshakes stay scalar. |
 | `rv_ma` | 19 | `t_ma_ctrl`, `t_csr_trace`, and `t_core2mem_req` own protocols; point-to-point staged datapath values stay explicit to preserve stage visibility. |
 | `rv_ls` | 17 | Core response and every region request are typed; ready/valid and region read words remain narrow timing signals. |
 | `rv_dec` | 12 | Control/writeback records are typed; PC/instruction/register operands remain explicit datapath outputs. |
@@ -219,7 +219,7 @@ sequential block is legal only with a source comment beginning
 
 | Module | Direct block | Accepted reason |
 | --- | --- | --- |
-| `rv_imem` | CPU/debug RAM port; response register | Preserves the portable memory model with byte writes and registered response. |
+| `rv_imem` | CPU/host RAM port; response register | Preserves the portable memory model with byte writes and registered response. |
 | `rv_dmem_ram` | RAM port; response register | Preserves the portable memory model with byte writes and registered response. |
 | `rv_vga_text_ram` | CPU RAM port; pixel RAM port; response register | Three tagged blocks form the dual-clock portable RAM template. |
 | `rv_vga_font_ram` | CPU RAM port; pixel RAM port; response register | Three tagged blocks form the dual-clock portable RAM template; this is the justified PR #113 macro exception. |

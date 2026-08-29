@@ -5,7 +5,7 @@
 | Domain | Source | Frequency | Consumers |
 | --- | --- | ---: | --- |
 | Board reference | `MAX10_CLK1_50` | 50 MHz | Divide-by-two clock wrapper and lock generation only. |
-| SoC | `frog_de10_25mhz_pll.clk_25MHz` | 25 MHz | CPU, memory/MMIO, UART/debug, PS/2 receive, and VGA. |
+| SoC | `frog_de10_25mhz_pll.clk_25MHz` | 25 MHz | CPU, memory/MMIO, UART host/control, PS/2 receive, and VGA. |
 
 `frog_de10_25mhz_pll` is the stable wrapper boundary. Issue #31 provides a
 portable divide-by-two implementation and lock contract so RTL/static

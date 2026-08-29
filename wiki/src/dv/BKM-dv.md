@@ -148,7 +148,7 @@ or serialized-input boundaries.
 | `wiki/src/dv/verification_plan.md` | Project verification plan and closure strategy. |
 | `wiki/src/dv/tb/BKM-tb.md` | Testbench component methodology. |
 | `src/dv/rv_cpu/` | CPU verification environments and tests. |
-| `src/dv/uart_ctrl/` | UART/debug verification. |
+| `src/dv/uart_ctrl/` | UART host/control verification. |
 | `src/dv/ps2_keyboard/` | PS2/input verification. |
 
 Non-UVM UVM-like structure, committed-instruction comparison, and regression

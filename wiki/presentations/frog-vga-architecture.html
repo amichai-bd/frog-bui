@@ -181,7 +181,7 @@
             <div class="region mmio" role="row"><strong role="cell">Text color</strong><code role="cell">0x2000_0044</code><span role="cell">FG index [7:4] · BG index [3:0]</span></div>
             <div class="region mmio" role="row"><strong role="cell">Raster status</strong><code role="cell">0x2000_0048</code><span role="cell">visible · hblank · vblank</span></div>
           </div>
-          <div class="callout">CPU and halted-debug accesses are 32-bit and byte-enabled; scanout reads one byte at a time.</div>
+          <div class="callout">CPU and host accesses are 32-bit and byte-enabled; scanout reads one byte at a time.</div>
         </div>
         <footer class="slide-foot"><span>Memory content + control/status registers</span><span>05</span></footer>
         <aside class="speaker-notes">[Sources] cfg/memory_map.yaml (canonical bases, sizes, offsets, masks, reset value); wiki/cfg/memory-map.md; src/rtl/rv_cpu/rv_pkg.sv generated constants; src/rtl/rv_cpu/rv_mmio.sv.</aside>
@@ -335,8 +335,8 @@
           <p class="claim">Each memory serves software-sized word accesses and scanout-sized byte reads at the same time.</p>
         </header>
         <div class="slide-canvas">
-          <div class="port-diagram" role="img" aria-label="A dual-clock RAM has a 50 MHz CPU/debug word port and a 25 MHz scanout byte port">
-            <article class="domain"><h3>50 MHz CPU / debug port</h3><p class="muted">32-bit read/write<br>four byte enables<br>Q103H request → Q104H response</p></article>
+          <div class="port-diagram" role="img" aria-label="A dual-clock RAM has a 50 MHz CPU/host word port and a 25 MHz scanout byte port">
+            <article class="domain"><h3>50 MHz CPU / host port</h3><p class="muted">32-bit read/write<br>four byte enables<br>Q103H request → Q104H response</p></article>
             <div class="ram-core"><strong>Text RAM<br>or<br>Font RAM</strong></div>
             <article class="domain"><h3>25 MHz scanout port</h3><p class="muted">one synchronous byte read<br>character code or glyph row</p></article>
           </div>

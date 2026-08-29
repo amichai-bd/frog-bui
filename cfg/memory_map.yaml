@@ -56,14 +56,14 @@ regions:
     access: mmio
     image: none
     description: Memory-mapped IO aperture.
-  - name: uart_debug
+  - name: uart_ctrl
     order: 3
     base: 0x20000000
     size: 0x00000100
     parent: mmio
     access: mmio
     image: none
-    description: UART/debug-visible control window.
+    description: UART host/control-visible control window.
   - name: vga_text
     order: 4
     base: 0x20001000
@@ -90,8 +90,8 @@ regions:
     description: VGA font memory window.
 
 registers:
-  uart_debug:
-    base_region: uart_debug
+  uart_ctrl:
+    base_region: uart_ctrl
     access_width: 32
     behavior: unified_packet_transport_with_application_input_fifo
     offsets:

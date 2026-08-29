@@ -104,7 +104,7 @@ module rv_ctrl
     logic load_use_hazard_Q102H;
     logic stall_Q101H;
     logic pipe_hold;
-    logic debug_memory_inflight;
+    logic host_memory_inflight;
     logic advance_Q102H;
     logic retire_valid_Q104H;
 
@@ -383,11 +383,11 @@ module rv_ctrl
 
     // Stop fetch immediately, but let an older memory operation reach Q104H
     // before acknowledging the halt. Once acknowledged, every stage freezes.
-    assign debug_memory_inflight =
+    assign host_memory_inflight =
         (ctrl_valid_Q102H && (dec_ctrl_Q102H.mem_cmd != rv_pkg::MEM_CMD_NONE)) ||
         (ctrl_valid_Q103H && (dec_ctrl_Q103H.mem_cmd != rv_pkg::MEM_CMD_NONE)) ||
         (ctrl_valid_Q104H && (dec_ctrl_Q104H.mem_cmd != rv_pkg::MEM_CMD_NONE));
-    assign debug_halt_ack = debug_halt_req && !debug_memory_inflight;
+    assign debug_halt_ack = debug_halt_req && !host_memory_inflight;
     assign pipe_hold = debug_halt_ack;
 
     assign is_branch_Q102H = dec_ctrl_Q102H.decode_class == rv_pkg::CTRL_CLASS_BRANCH;

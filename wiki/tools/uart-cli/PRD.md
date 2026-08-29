@@ -1,7 +1,7 @@
 # Tool PRD: UART CLI
 
 `frog-uart-ctrl` is the scriptable host control surface for the FROG
-UART/debug protocol. It gives humans and agents deterministic packet commands,
+UART host/control protocol. It gives humans and agents deterministic packet commands,
 JSON output, hardware-free dry-run, and a safe software-image loading sequence.
 
 This PRD owns user intent. Exact flags, packet fields, JSON envelopes, errors,
@@ -11,7 +11,7 @@ choose UART `load-image` instead of full compile, MIF reload, or JTAG program.
 
 ## Purpose
 
-The CLI connects a host to the fixed UART/debug protocol in
+The CLI connects a host to the fixed UART host/control protocol in
 `wiki/src/rtl/MAS/MAS_uart.md`. A user can inspect or update target memory,
 control CPU halt/reset/resume, validate packets without hardware, and load the
 initialized regions produced by the builder software-image flow.
@@ -134,7 +134,7 @@ physical PS/2 input and does not know which source supplied the event.
 - GUI implementation; the GUI remains a later convenience layer over the same
   backend concepts.
 - Quartus MIF reload, synthesis, programming, or full compile. Those remain
-  builder-owned FPGA actions; UART `load-image` is a sequence of debug writes.
+  builder-owned FPGA actions; UART `load-image` is a sequence of host writes.
 - Requiring serial hardware or licensed tools in normal hosted CI.
 
 ## Acceptance

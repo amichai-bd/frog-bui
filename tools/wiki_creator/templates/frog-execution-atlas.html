@@ -1485,7 +1485,7 @@ html>body{padding:0}</style>
     <section class="lane rtl-lane" aria-labelledby="frog-rtl-heading">
       <h2 class="lane-heading" id="frog-rtl-heading">RTL instance hierarchy</h2>
       <div class="rtl-shell">
-        <button type="button" class="file-node shell-label" data-kind="rtl" data-node="board" data-file="src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv" data-lang="sv" data-tooltip="TL;DR — Physical SoC boundary: instantiates the CPU, memory subsystem, UART packet engine, halt-qualified debug bridge, clocks/reset, and DE10-Lite outputs.">
+        <button type="button" class="file-node shell-label" data-kind="rtl" data-node="board" data-file="src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv" data-lang="sv" data-tooltip="TL;DR — Physical SoC boundary: instantiates the CPU, memory subsystem, UART packet engine, host bridge, clocks/reset, and DE10-Lite outputs.">
           <i data-lucide="microchip" aria-hidden="true"></i><span class="node-copy"><span class="node-name">frog_cpu_de10_lite_top.sv</span><span class="node-role">board-level SoC</span></span>
         </button>
 
@@ -1506,12 +1506,12 @@ html>body{padding:0}</style>
           </div>
 
           <div class="rtl-group">
-            <button type="button" class="file-node group-label" data-kind="rtl" data-node="memsub" data-file="src/rtl/rv_cpu/rv_memory_subsystem.sv" data-lang="sv" data-tooltip="TL;DR — Arbitrates core versus halted debug traffic, then fans one shaped request path to IMEM, DMEM, MMIO, and VGA windows.">
+            <button type="button" class="file-node group-label" data-kind="rtl" data-node="memsub" data-file="src/rtl/rv_cpu/rv_memory_subsystem.sv" data-lang="sv" data-tooltip="TL;DR — Arbitrates core versus host traffic, then fans one shaped request path to IMEM, DMEM, MMIO, and VGA windows.">
               <i data-lucide="network" aria-hidden="true"></i><span class="node-copy"><span class="node-name">rv_memory_subsystem.sv</span><span class="node-role">memory + MMIO fabric</span></span>
             </button>
             <div class="mem-grid">
               <button type="button" class="file-node" data-kind="rtl" data-node="ls" data-file="src/rtl/rv_cpu/rv_ls.sv" data-lang="sv" data-tooltip="TL;DR — Decodes the address region, shapes byte lanes, fans the request to exactly one target, and selects the returning read word."><span class="node-copy"><span class="node-name">rv_ls.sv</span><span class="node-role">decode/fanout</span></span></button>
-              <button type="button" class="file-node" data-kind="rtl" data-node="imem" data-file="src/rtl/rv_cpu/rv_imem.sv" data-lang="sv" data-tooltip="TL;DR — Stores executable words. Fetch is combinational for Q100H→Q101H; halted debug loading may write the same array."><span class="node-copy"><span class="node-name">rv_imem.sv</span><span class="node-role">instructions</span></span></button>
+              <button type="button" class="file-node" data-kind="rtl" data-node="imem" data-file="src/rtl/rv_cpu/rv_imem.sv" data-lang="sv" data-tooltip="TL;DR — Stores executable words. Fetch is combinational for Q100H→Q101H; host image loading may write the data port."><span class="node-copy"><span class="node-name">rv_imem.sv</span><span class="node-role">instructions</span></span></button>
               <button type="button" class="file-node" data-kind="rtl" data-node="dmem" data-file="src/rtl/rv_cpu/rv_dmem_ram.sv" data-lang="sv" data-tooltip="TL;DR — Stores initialized data, BSS, signature, and stack with byte-lane writes and a registered Q104H read."><span class="node-copy"><span class="node-name">rv_dmem_ram.sv</span><span class="node-role">data + stack</span></span></button>
               <button type="button" class="file-node" data-kind="rtl" data-node="mmio" data-file="src/rtl/rv_cpu/rv_mmio.sv" data-lang="sv" data-tooltip="TL;DR — Holds board-visible registers. The display flow uses VGA_TEXT_COLOR; VGA text/font payloads bypass this register block into dedicated windows."><span class="node-copy"><span class="node-name">rv_mmio.sv</span><span class="node-role">control registers</span></span></button>
 
@@ -1520,8 +1520,8 @@ html>body{padding:0}</style>
                   <i data-lucide="monitor" aria-hidden="true"></i><span class="node-copy"><span class="node-name">rv_vga_subsystem.sv</span><span class="node-role">80×30 text → 640×480</span></span>
                 </button>
                 <div class="vga-grid">
-                  <button type="button" class="file-node" data-kind="display" data-node="textmem" data-file="src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_mem_wrap.sv" data-lang="sv" data-tooltip="TL;DR — Adapts CPU/debug word requests to the byte-wide scanout port of rv_vga_text_ram."><span class="node-copy"><span class="node-name">text_mem_wrap.sv</span><span class="node-role">character RAM</span></span></button>
-                  <button type="button" class="file-node" data-kind="display" data-node="fontmem" data-file="src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_mem_wrap.sv" data-lang="sv" data-tooltip="TL;DR — Adapts CPU/debug word requests to the glyph-row scanout port of rv_vga_font_ram."><span class="node-copy"><span class="node-name">font_mem_wrap.sv</span><span class="node-role">glyph RAM</span></span></button>
+                  <button type="button" class="file-node" data-kind="display" data-node="textmem" data-file="src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_mem_wrap.sv" data-lang="sv" data-tooltip="TL;DR — Adapts CPU/host word requests to the byte-wide scanout port of rv_vga_text_ram."><span class="node-copy"><span class="node-name">text_mem_wrap.sv</span><span class="node-role">character RAM</span></span></button>
+                  <button type="button" class="file-node" data-kind="display" data-node="fontmem" data-file="src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_mem_wrap.sv" data-lang="sv" data-tooltip="TL;DR — Adapts CPU/host word requests to the glyph-row scanout port of rv_vga_font_ram."><span class="node-copy"><span class="node-name">font_mem_wrap.sv</span><span class="node-role">glyph RAM</span></span></button>
                   <button type="button" class="file-node" data-kind="display" data-node="sync" data-file="src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv" data-lang="sv" data-tooltip="TL;DR — Generates 800×525 timing around a 640×480 visible raster with active-low HS/VS at 25 MHz."><span class="node-copy"><span class="node-name">rv_vga_sync_gen.sv</span><span class="node-role">pixel timing</span></span></button>
                   <button type="button" class="file-node" data-kind="display" data-node="gfx" data-file="src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv" data-lang="sv" data-tooltip="TL;DR — Maps coordinates to text cells, uses each character to index a font row, selects one bit, and emits foreground/background IRGB."><span class="node-copy"><span class="node-name">rv_graphics_engine.sv</span><span class="node-role">glyph → RGB</span></span></button>
                 </div>
@@ -1533,11 +1533,11 @@ html>body{padding:0}</style>
         <div class="uart-debug-group">
           <span class="band-title">Board-level UART / debug hierarchy</span>
           <div class="uart-debug-grid">
-            <button type="button" class="file-node" data-kind="rtl" data-node="uartbridge" data-file="src/rtl/rv_cpu/rv_uart_debug_ctrl.sv" data-lang="sv" data-tooltip="TL;DR — Halt-qualified bridge that translates typed UART requests into CPU halt/reset control and one checked debug-memory transaction at a time.">
-              <i data-lucide="git-merge" aria-hidden="true"></i><span class="node-copy"><span class="node-name">rv_uart_debug_ctrl.sv</span><span class="node-role">UART command → halted CPU/debug memory</span></span>
+            <button type="button" class="file-node" data-kind="rtl" data-node="uartbridge" data-file="src/rtl/rv_cpu/rv_uart_host_ctrl.sv" data-lang="sv" data-tooltip="TL;DR — Translates typed UART requests into live host-memory transactions plus explicit CPU halt/reset controls.">
+              <i data-lucide="git-merge" aria-hidden="true"></i><span class="node-copy"><span class="node-name">rv_uart_host_ctrl.sv</span><span class="node-role">UART command → halted CPU/host memory</span></span>
             </button>
             <div class="uart-group">
-              <button type="button" class="file-node group-label" data-kind="rtl" data-node="uartctrl" data-file="src/rtl/uart_ctrl/uart_ctrl.sv" data-lang="sv" data-tooltip="TL;DR — Board-top UART packet engine: validates commands, chooses debug or MMIO requests, sequences bursts, and returns one checked response packet.">
+              <button type="button" class="file-node group-label" data-kind="rtl" data-node="uartctrl" data-file="src/rtl/uart_ctrl/uart_ctrl.sv" data-lang="sv" data-tooltip="TL;DR — Board-top UART packet engine: validates commands, routes host-memory or application-input requests, sequences bursts, and returns one checked response packet.">
                 <i data-lucide="radio-tower" aria-hidden="true"></i><span class="node-copy"><span class="node-name">uart_ctrl.sv</span><span class="node-role">serial packet + command engine</span></span>
               </button>
               <div class="uart-grid">

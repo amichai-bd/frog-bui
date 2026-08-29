@@ -10,7 +10,7 @@
     "One hash-verified image loads poisoned IMEM, DMEM, VGA text, and VGA font destinations through the reusable harness",
     "Every supported commit is compared with the independent RV32I model until the declared signature write",
     "Serialized Set-2 frames cross the public PS/2 pins, including one malformed entry followed by translator recovery",
-    "Public debug reads observe FROG CONSOLE, final color, empty FIFO, cleared error state, and the completion signature"
+    "Public host reads observe FROG CONSOLE, final color, empty FIFO, cleared error state, and the completion signature"
   ],
   "does_not_prove": [
     "Physical keyboard or VGA output"

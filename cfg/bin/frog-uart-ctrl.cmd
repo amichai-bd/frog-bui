@@ -1,5 +1,5 @@
 @echo off
-rem Repo-local wrapper for the FROG UART/debug CLI (Windows).
+rem Repo-local wrapper for the FROG UART host/control CLI (Windows).
 setlocal
 set "HERE=%~dp0"
 set "REPO=%HERE%..\.."

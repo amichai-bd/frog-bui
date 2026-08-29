@@ -69,11 +69,11 @@ Read before editing covered paths:
     make level1 a strict superset through manifest inclusion. Treat overall
     runtime budgets and runner names as policy metadata; the builder enforces
     per-test timeouts and required markers.
-14. UART/debug verification uses typed `t_uart_ctrl_cmd` observations: the
+14. UART host/control verification uses typed `t_uart_ctrl_cmd` observations: the
     monitor is passive, the checker compares every public packet field and
     status, and negative cases distinguish malformed, CRC, unsupported, and
-    unknown-command diagnostics. Run the builder-owned `-uart_debug_smoke`.
-15. VGA verification must cross the complete public boundary: debug-port
+    unknown-command diagnostics. Run the builder-owned `-uart_host_smoke`.
+15. VGA verification must cross the complete public boundary: host-port
     text/font reads and writes, at least one set and clear glyph pixel, sync
     timing/polarity, blanked RGB, and CPU-domain status after CDC settling.
     Register it under the stable `vga-display-smoke` level0 label.

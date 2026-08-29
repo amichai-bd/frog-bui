@@ -27,7 +27,7 @@ the implementation issue can close:
 | DV Hooks | Retire/trace signals, monitors, debug visibility, or component-test hooks used by DV. |
 | Known Deferrals | Stubbed behavior and the follow-up that must fill it. |
 
-This applies to CPU modules, UART/debug modules, PS2 modules, VGA modules,
+This applies to CPU modules, UART host/control modules, PS2 modules, VGA modules,
 memory wrappers, and FPGA-facing wrappers. Grouped subsystem MAS files may cover
 several small helper modules, but each module still needs its own interface,
 behavior, and flop/state entry.
