@@ -108,7 +108,7 @@ Choose exactly one primary operation: `-test`, `-regress`, `-lint`,
 
 | Test | What It Is For | Exact Builder Mapping |
 | --- | --- | --- |
-| `uart-debug-smoke` | UART packet, burst, error, monitor/checker, and CPU debug-bridge behavior. | `-uart_debug_smoke` |
+| `uart-host-smoke` | UART packet, burst, error, monitor/checker, and host-bridge behavior. | `-uart_host_smoke` |
 | `mmio-register-smoke` | Focused board-register/MMIO reads, writes, masks, and side effects. | `-mmio_smoke` |
 | `ps2-keyboard-smoke` | Serialized PS/2 receive, FIFO/MMIO, pop, error, and overflow behavior. | `-ps2_smoke` |
 | `regfile-structure-smoke` | Focused x0, all-address, dual-read, Q104H bypass, reset, and unknown-address register-file behavior. | `-regfile_smoke` |
@@ -215,7 +215,7 @@ root.
 
 | Friendly Form | Resolved Builder Arguments |
 | --- | --- |
-| `frog-build -ip frog_cpu -test uart-debug-smoke` | `-uart_debug_smoke` |
+| `frog-build -ip frog_cpu -test uart-host-smoke` | `-uart_host_smoke` |
 | `frog-build -ip frog_cpu -test mmio-register-smoke` | `-mmio_smoke` |
 | `frog-build -ip frog_cpu -test ps2-keyboard-smoke` | `-ps2_smoke` |
 | `frog-build -ip frog_cpu -test regfile-structure-smoke` | `-regfile_smoke` |

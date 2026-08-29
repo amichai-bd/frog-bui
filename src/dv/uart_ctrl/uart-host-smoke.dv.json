@@ -1,10 +1,10 @@
 {
   "schema": "frog.dv_smoke.v0",
-  "selector": "uart-debug-smoke",
-  "builder_action": "-uart_debug_smoke",
+  "selector": "uart-host-smoke",
+  "builder_action": "-uart_host_smoke",
   "regression_level": "level0",
   "runner": "self-hosted",
-  "testbench": "src/dv/uart_ctrl/tb/tb_uart_debug_smoke.sv",
+  "testbench": "src/dv/uart_ctrl/tb/tb_uart_host_smoke.sv",
   "coverage": [
     "ping",
     "read",
@@ -20,7 +20,7 @@
     "halt-resume",
     "reset-pc",
     "load-image-beat",
-    "debug-memory-read-write",
+    "host-memory-read-write",
     "application-input-one-to-four-byte-order-and-pop",
     "application-input-cpu-pop-while-running",
     "application-input-atomic-busy-reject-and-new-overflow-dominates-clear",

@@ -147,8 +147,8 @@ DV_SECTIONS = (
                 "Documentation and JSON describe the boundary; the top assembles the executable test.",
                 (
                     DvExample("src/dv/uart_ctrl/README.md", "component DV guide", "MD"),
-                    DvExample("src/dv/uart_ctrl/uart-debug-smoke.dv.json", "component smoke descriptor", "JSON"),
-                    DvExample("src/dv/uart_ctrl/tb/tb_uart_debug_smoke.sv", "UART/debug testbench top", "SV"),
+                    DvExample("src/dv/uart_ctrl/uart-host-smoke.dv.json", "component smoke descriptor", "JSON"),
+                    DvExample("src/dv/uart_ctrl/tb/tb_uart_host_smoke.sv", "UART host/control testbench top", "SV"),
                 ),
             ),
             DvRoleGroup(

@@ -64,7 +64,7 @@ module tb_soc_software_console_demo
         u_harness.halt_for_observation(
             SELECTOR, image_sha256, oracle_checks, oracle_errors
         );
-        u_harness.expect_debug_word(
+        u_harness.expect_host_word(
             SELECTOR, image_sha256, "completion-signature",
             EXPECTED_SIGNATURE_ADDRESS, EXPECTED_SIGNATURE_VALUE,
             32'hffff_ffff, oracle_checks, oracle_errors
@@ -78,13 +78,13 @@ module tb_soc_software_console_demo
             u_harness.mmio_regs.vga_text_color, 32'h0000_00e0,
             oracle_checks, oracle_errors
         );
-        u_harness.expect_debug_word(
+        u_harness.expect_host_word(
             SELECTOR, image_sha256, "ps2-final-status",
             FROG_MMIO_BASE_ADDR + MMIO_PS2_STATUS_OFFSET,
             32'h0000_0002, MMIO_PS2_STATUS_RD_MASK,
             oracle_checks, oracle_errors
         );
-        u_harness.expect_debug_word(
+        u_harness.expect_host_word(
             SELECTOR, image_sha256, "ps2-final-control",
             FROG_MMIO_BASE_ADDR + MMIO_PS2_CONTROL_OFFSET,
             32'h0000_0000, MMIO_PS2_CONTROL_RD_MASK,

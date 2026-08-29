@@ -61,7 +61,7 @@ module tb_soc_software_vga_pixel_smoke
         u_harness.halt_for_observation(
             SELECTOR, image_sha256, memory_checks, memory_errors
         );
-        u_harness.expect_debug_word(
+        u_harness.expect_host_word(
             SELECTOR, image_sha256, "completion-signature",
             EXPECTED_SIGNATURE_ADDRESS, EXPECTED_SIGNATURE_VALUE,
             32'hffff_ffff, memory_checks, memory_errors
@@ -70,7 +70,7 @@ module tb_soc_software_vga_pixel_smoke
             SELECTOR, image_sha256, 0, 0, "FROG VGA PIXEL SMOKE",
             memory_checks, memory_errors
         );
-        u_harness.expect_debug_byte(
+        u_harness.expect_host_byte(
             SELECTOR, image_sha256, "vga-custom-glyph-cell",
             FROG_VGA_TEXT_BASE_ADDR + 2 * FROG_VGA_TEXT_COLS,
             8'h01, memory_checks, memory_errors

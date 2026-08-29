@@ -6,5 +6,5 @@ application-input FIFO, control register, and standalone RTL.
 `wiki/src/rtl/MAS/MAS_uart.md` owns behavior and deferrals. There is no raw
 terminal endpoint or switch-selected UART mode.
 
-CPU halt/reset/debug-memory translation lives in
-`src/rtl/rv_cpu/rv_uart_debug_ctrl.sv`.
+CPU halt/reset/host-memory translation lives in
+`src/rtl/rv_cpu/rv_uart_host_ctrl.sv`.

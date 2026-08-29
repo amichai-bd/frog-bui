@@ -12,12 +12,13 @@ module tb_vga_smoke;
     t_core2mem_req        core2dmem_req_Q103H = '0;
     logic                 core2dmem_req_valid_Q103H = 1'b0;
     logic                 core2dmem_ready_Q103H = 1'b1;
-    t_debug_mem_req       debug_mem_req = '0;
+    t_host_mem_req       host_mem_req = '0;
     t_fpga_inputs         fpga_inputs = '0;
 
     logic [RV_INSN_W-1:0] imem_instruction_Q101H;
     logic [RV_XLEN-1:0]   dmem_rd_data_Q104H;
-    t_debug_mem_resp      debug_mem_resp;
+    logic                 host_mem_req_ready;
+    t_host_mem_resp      host_mem_resp;
     t_fpga_outputs        fpga_outputs;
     t_mmio_regs           mmio_regs;
     t_vga_outputs         vga_outputs;
@@ -40,13 +41,14 @@ module tb_vga_smoke;
         .core2dmem_req_Q103H        (core2dmem_req_Q103H),
         .core2dmem_req_valid_Q103H  (core2dmem_req_valid_Q103H),
         .core2dmem_ready_Q103H      (core2dmem_ready_Q103H),
-        .debug_mem_req              (debug_mem_req),
+        .host_mem_req              (host_mem_req),
         .fpga_inputs                (fpga_inputs),
         .application_input_host_req       ('0),
         .application_input_host_req_valid (1'b0),
         .imem_instruction_Q101H     (imem_instruction_Q101H),
         .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
-        .debug_mem_resp             (debug_mem_resp),
+        .host_mem_req_ready         (host_mem_req_ready),
+        .host_mem_resp             (host_mem_resp),
         .fpga_outputs               (fpga_outputs),
         .mmio_regs                  (mmio_regs),
         .vga_outputs                (vga_outputs),
@@ -54,41 +56,133 @@ module tb_vga_smoke;
         .application_input_host_resp ()
     );
 
-    task automatic debug_idle;
+    task automatic host_idle;
         @(negedge clk);
-        debug_mem_req = '0;
+        host_mem_req = '0;
     endtask
 
-    task automatic debug_write(input logic [31:0] address,
+    task automatic host_write(input logic [31:0] address,
                                input logic [31:0] value,
                                input logic [3:0] byte_en);
         @(negedge clk);
-        debug_mem_req = '{cmd: MEM_CMD_WRITE, address: address,
+        host_mem_req = '{cmd: MEM_CMD_WRITE, address: address,
                           wr_data: value, byte_en: byte_en};
+        while (!host_mem_req_ready) @(negedge clk);
         @(posedge clk);
         #1;
-        if (debug_mem_resp.status !== DEBUG_MEM_STATUS_DONE)
+        if (host_mem_resp.status !== HOST_MEM_STATUS_DONE)
             $fatal(1, "VGA write failed address=%08x status=%02x",
-                   address, debug_mem_resp.status);
+                   address, host_mem_resp.status);
         memory_checks++;
-        debug_idle();
+        host_idle();
     endtask
 
-    task automatic debug_read(input logic [31:0] address,
+    task automatic host_read(input logic [31:0] address,
                               input logic [31:0] expected);
         @(negedge clk);
-        debug_mem_req = '{cmd: MEM_CMD_READ, address: address,
+        host_mem_req = '{cmd: MEM_CMD_READ, address: address,
                           wr_data: '0, byte_en: MEM_BYTE_EN_WORD};
+        while (!host_mem_req_ready) @(negedge clk);
         @(posedge clk);
         #1;
-        if (debug_mem_resp.status !== DEBUG_MEM_STATUS_DONE)
+        if (host_mem_resp.status !== HOST_MEM_STATUS_DONE)
             $fatal(1, "VGA read failed address=%08x status=%02x",
-                   address, debug_mem_resp.status);
-        if (debug_mem_resp.rd_data !== expected)
+                   address, host_mem_resp.status);
+        if (host_mem_resp.rd_data !== expected)
             $fatal(1, "VGA read mismatch address=%08x expected=%08x actual=%08x",
-                   address, expected, debug_mem_resp.rd_data);
+                   address, expected, host_mem_resp.rd_data);
         memory_checks++;
-        debug_idle();
+        host_idle();
+    endtask
+
+    task automatic check_live_cpu_host_access;
+        // Independent DMEM words complete in the same cycle on separate ports.
+        @(negedge clk);
+        core2dmem_req_Q103H = '{cmd: MEM_CMD_WRITE,
+            address: FROG_DMEM_BASE_ADDR + 32'h10,
+            wr_data: 32'hc001_cafe, byte_en: MEM_BYTE_EN_WORD, is_signed: 1'b0};
+        core2dmem_req_valid_Q103H = 1'b1;
+        host_mem_req = '{cmd: MEM_CMD_WRITE,
+            address: FROG_DMEM_BASE_ADDR + 32'h14,
+            wr_data: 32'hb057_f00d, byte_en: MEM_BYTE_EN_WORD};
+        #1;
+        if (!host_mem_req_ready) $fatal(1, "parallel DMEM words were backpressured");
+        @(posedge clk);
+        #1;
+        if (host_mem_resp.status !== HOST_MEM_STATUS_DONE)
+            $fatal(1, "parallel DMEM host write did not complete");
+        @(negedge clk);
+        core2dmem_req_Q103H = '0;
+        core2dmem_req_valid_Q103H = 1'b0;
+        host_mem_req = '0;
+        host_read(FROG_DMEM_BASE_ADDR + 32'h10, 32'hc001_cafe);
+        host_read(FROG_DMEM_BASE_ADDR + 32'h14, 32'hb057_f00d);
+
+        // A same-word host poke waits; the CPU store commits first and is not dropped.
+        @(negedge clk);
+        core2dmem_req_Q103H = '{cmd: MEM_CMD_WRITE,
+            address: FROG_DMEM_BASE_ADDR + 32'h18,
+            wr_data: 32'h1111_2222, byte_en: MEM_BYTE_EN_WORD, is_signed: 1'b0};
+        core2dmem_req_valid_Q103H = 1'b1;
+        host_mem_req = '{cmd: MEM_CMD_WRITE,
+            address: FROG_DMEM_BASE_ADDR + 32'h18,
+            wr_data: 32'h3333_4444, byte_en: MEM_BYTE_EN_WORD};
+        #1;
+        if (host_mem_req_ready) $fatal(1, "same-word DMEM collision was accepted");
+        @(posedge clk);
+        @(negedge clk);
+        core2dmem_req_Q103H = '0;
+        core2dmem_req_valid_Q103H = 1'b0;
+        #1;
+        if (!host_mem_req_ready) $fatal(1, "same-word DMEM host request stayed blocked");
+        @(posedge clk);
+        #1;
+        if (host_mem_resp.status !== HOST_MEM_STATUS_DONE)
+            $fatal(1, "deferred DMEM host poke did not complete");
+        host_idle();
+        host_read(FROG_DMEM_BASE_ADDR + 32'h18, 32'h3333_4444);
+
+        // Distinct MMIO registers update together through CPU and host paths.
+        @(negedge clk);
+        core2dmem_req_Q103H = '{cmd: MEM_CMD_WRITE,
+            address: FROG_MMIO_BASE_ADDR + MMIO_LEDR_OFFSET,
+            wr_data: 32'h0000_0155, byte_en: MEM_BYTE_EN_WORD, is_signed: 1'b0};
+        core2dmem_req_valid_Q103H = 1'b1;
+        host_mem_req = '{cmd: MEM_CMD_WRITE,
+            address: FROG_MMIO_BASE_ADDR + MMIO_HEX0_OFFSET,
+            wr_data: 32'h0000_003f, byte_en: MEM_BYTE_EN_WORD};
+        #1;
+        if (!host_mem_req_ready) $fatal(1, "parallel MMIO registers were backpressured");
+        @(posedge clk);
+        @(negedge clk);
+        core2dmem_req_Q103H = '0;
+        core2dmem_req_valid_Q103H = 1'b0;
+        host_mem_req = '0;
+        host_read(FROG_MMIO_BASE_ADDR + MMIO_LEDR_OFFSET, 32'h0000_0155);
+        host_read(FROG_MMIO_BASE_ADDR + MMIO_HEX0_OFFSET, 32'h0000_003f);
+
+        // VGA keeps scanout independent and serializes its single CPU/host port.
+        @(negedge clk);
+        core2dmem_req_Q103H = '{cmd: MEM_CMD_WRITE,
+            address: FROG_VGA_TEXT_BASE_ADDR,
+            wr_data: 32'h4141_4141, byte_en: MEM_BYTE_EN_WORD, is_signed: 1'b0};
+        core2dmem_req_valid_Q103H = 1'b1;
+        host_mem_req = '{cmd: MEM_CMD_WRITE,
+            address: FROG_VGA_TEXT_BASE_ADDR + 4,
+            wr_data: 32'h4242_4242, byte_en: MEM_BYTE_EN_WORD};
+        #1;
+        if (host_mem_req_ready) $fatal(1, "shared VGA CPU/host port did not backpressure");
+        @(posedge clk);
+        @(negedge clk);
+        core2dmem_req_Q103H = '0;
+        core2dmem_req_valid_Q103H = 1'b0;
+        @(posedge clk);
+        #1;
+        if (host_mem_resp.status !== HOST_MEM_STATUS_DONE)
+            $fatal(1, "deferred VGA host poke did not complete");
+        host_idle();
+        host_read(FROG_VGA_TEXT_BASE_ADDR, 32'h4141_4141);
+        host_read(FROG_VGA_TEXT_BASE_ADDR + 4, 32'h4242_4242);
     endtask
 
     task automatic initialize_vga_memories;
@@ -97,12 +191,12 @@ module tb_vga_smoke;
         for (int unsigned byte_addr = 0;
              byte_addr < FROG_VGA_TEXT_SIZE_BYTES;
              byte_addr += 4) begin
-            debug_write(FROG_VGA_TEXT_BASE_ADDR + byte_addr, '0, MEM_BYTE_EN_WORD);
+            host_write(FROG_VGA_TEXT_BASE_ADDR + byte_addr, '0, MEM_BYTE_EN_WORD);
         end
         for (int unsigned byte_addr = 0;
              byte_addr < FROG_VGA_FONT_SIZE_BYTES;
              byte_addr += 4) begin
-            debug_write(FROG_VGA_FONT_BASE_ADDR + byte_addr, '0, MEM_BYTE_EN_WORD);
+            host_write(FROG_VGA_FONT_BASE_ADDR + byte_addr, '0, MEM_BYTE_EN_WORD);
         end
     endtask
 
@@ -126,9 +220,9 @@ module tb_vga_smoke;
 
         // Exercise a non-reset global palette and wait until it is applied at
         // the next frame boundary.
-        debug_write(FROG_MMIO_BASE_ADDR + MMIO_VGA_TEXT_COLOR_OFFSET,
+        host_write(FROG_MMIO_BASE_ADDR + MMIO_VGA_TEXT_COLOR_OFFSET,
                     32'h0000_002e, MEM_BYTE_EN_WORD);
-        debug_read(FROG_MMIO_BASE_ADDR + MMIO_VGA_TEXT_COLOR_OFFSET, 32'h0000_002e);
+        host_read(FROG_MMIO_BASE_ADDR + MMIO_VGA_TEXT_COLOR_OFFSET, 32'h0000_002e);
         wait_pixel(0, 0);
 
         // Two synchronous memory reads delay pixel (0,0) by two pixel clocks.
@@ -149,7 +243,7 @@ module tb_vga_smoke;
         pixel_checks++;
 
         repeat (8) @(posedge clk);
-        debug_read(FROG_MMIO_BASE_ADDR + MMIO_VGA_STATUS_OFFSET, 32'h0000_0001);
+        host_read(FROG_MMIO_BASE_ADDR + MMIO_VGA_STATUS_OFFSET, 32'h0000_0001);
         timing_checks++;
     endtask
 
@@ -170,7 +264,7 @@ module tb_vga_smoke;
     task automatic check_timing;
         wait_pixel(FROG_VGA_H_VISIBLE, 0);
         repeat (12) @(posedge clk);
-        debug_read(FROG_MMIO_BASE_ADDR + MMIO_VGA_STATUS_OFFSET, 32'h0000_0002);
+        host_read(FROG_MMIO_BASE_ADDR + MMIO_VGA_STATUS_OFFSET, 32'h0000_0002);
         timing_checks++;
 
         wait_pixel(FROG_VGA_H_VISIBLE + FROG_VGA_H_FRONT_PORCH, 0);
@@ -187,7 +281,7 @@ module tb_vga_smoke;
         // Allow the two-pixel graphics pipeline plus the two-flop CPU-domain
         // status synchronizer to settle after the vertical boundary.
         repeat (16) @(posedge clk);
-        debug_read(FROG_MMIO_BASE_ADDR + MMIO_VGA_STATUS_OFFSET, 32'h0000_0004);
+        host_read(FROG_MMIO_BASE_ADDR + MMIO_VGA_STATUS_OFFSET, 32'h0000_0004);
         timing_checks++;
 
         wait_pixel(0, FROG_VGA_V_VISIBLE + FROG_VGA_V_FRONT_PORCH);
@@ -207,30 +301,31 @@ module tb_vga_smoke;
         @(negedge clk);
         rst = 1'b0;
 
+        check_live_cpu_host_access();
         initialize_vga_memories();
 
-        debug_write(FROG_VGA_TEXT_BASE_ADDR, 32'h4142_4344, MEM_BYTE_EN_WORD);
-        debug_read(FROG_VGA_TEXT_BASE_ADDR, 32'h4142_4344);
-        debug_write(FROG_VGA_TEXT_BASE_ADDR + 1, 32'h0000_005a, MEM_BYTE_EN_BYTE);
-        debug_read(FROG_VGA_TEXT_BASE_ADDR, 32'h4142_5a44);
-        debug_write(FROG_VGA_TEXT_BASE_ADDR + FROG_VGA_TEXT_SIZE_BYTES - 4,
+        host_write(FROG_VGA_TEXT_BASE_ADDR, 32'h4142_4344, MEM_BYTE_EN_WORD);
+        host_read(FROG_VGA_TEXT_BASE_ADDR, 32'h4142_4344);
+        host_write(FROG_VGA_TEXT_BASE_ADDR + 1, 32'h0000_005a, MEM_BYTE_EN_BYTE);
+        host_read(FROG_VGA_TEXT_BASE_ADDR, 32'h4142_5a44);
+        host_write(FROG_VGA_TEXT_BASE_ADDR + FROG_VGA_TEXT_SIZE_BYTES - 4,
                     32'hdead_beef, MEM_BYTE_EN_WORD);
-        debug_read(FROG_VGA_TEXT_BASE_ADDR + FROG_VGA_TEXT_SIZE_BYTES - 4,
+        host_read(FROG_VGA_TEXT_BASE_ADDR + FROG_VGA_TEXT_SIZE_BYTES - 4,
                    32'hdead_beef);
-        debug_write(FROG_VGA_FONT_BASE_ADDR + 4, 32'h1020_3040, MEM_BYTE_EN_WORD);
-        debug_read(FROG_VGA_FONT_BASE_ADDR + 4, 32'h1020_3040);
-        debug_write(FROG_VGA_FONT_BASE_ADDR + 6, 32'h0000_005a, MEM_BYTE_EN_BYTE);
-        debug_read(FROG_VGA_FONT_BASE_ADDR + 4, 32'h105a_3040);
-        debug_write(FROG_VGA_FONT_BASE_ADDR + FROG_VGA_FONT_SIZE_BYTES - 4,
+        host_write(FROG_VGA_FONT_BASE_ADDR + 4, 32'h1020_3040, MEM_BYTE_EN_WORD);
+        host_read(FROG_VGA_FONT_BASE_ADDR + 4, 32'h1020_3040);
+        host_write(FROG_VGA_FONT_BASE_ADDR + 6, 32'h0000_005a, MEM_BYTE_EN_BYTE);
+        host_read(FROG_VGA_FONT_BASE_ADDR + 4, 32'h105a_3040);
+        host_write(FROG_VGA_FONT_BASE_ADDR + FROG_VGA_FONT_SIZE_BYTES - 4,
                     32'h0123_4567, MEM_BYTE_EN_WORD);
-        debug_read(FROG_VGA_FONT_BASE_ADDR + FROG_VGA_FONT_SIZE_BYTES - 4,
+        host_read(FROG_VGA_FONT_BASE_ADDR + FROG_VGA_FONT_SIZE_BYTES - 4,
                    32'h0123_4567);
 
         // Cell zero contains 'A'; bit 0 sets only the leftmost pixel.
-        debug_write(FROG_VGA_TEXT_BASE_ADDR, 32'h0000_0041, MEM_BYTE_EN_WORD);
-        debug_write(FROG_VGA_FONT_BASE_ADDR + (8'h41 * FROG_VGA_GLYPH_HEIGHT),
+        host_write(FROG_VGA_TEXT_BASE_ADDR, 32'h0000_0041, MEM_BYTE_EN_WORD);
+        host_write(FROG_VGA_FONT_BASE_ADDR + (8'h41 * FROG_VGA_GLYPH_HEIGHT),
                     32'h0000_0001, MEM_BYTE_EN_WORD);
-        debug_read(FROG_VGA_FONT_BASE_ADDR + (8'h41 * FROG_VGA_GLYPH_HEIGHT),
+        host_read(FROG_VGA_FONT_BASE_ADDR + (8'h41 * FROG_VGA_GLYPH_HEIGHT),
                    32'h0000_0001);
 
         check_pixel_pipeline();

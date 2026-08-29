@@ -9,7 +9,7 @@ builder enforces each individual timeout.
 python tools/build/frog_builder.py -regression -level level0
 ```
 
-The manifest selects `uart-debug-smoke`, `mmio-register-smoke`,
+The manifest selects `uart-host-smoke`, `mmio-register-smoke`,
 `csr-trap-smoke`, `regfile-structure-smoke`, `ps2-keyboard-smoke`,
 `vga-display-smoke`, `cpu-rv32i-smoke`, and `cpu-rv32i-conformance-level0`.
 The conformance entry expands into six focused reset/start, R-type, I-type,

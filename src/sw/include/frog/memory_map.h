@@ -1,5 +1,5 @@
 /* Generated from cfg/memory_map.yaml; do not edit.
- * Canonical model SHA-256: 9eed5babbf7a6ea0bb4820e072903f1c95757ff4a9c2dea9d37ce7bb565842eb
+ * Canonical model SHA-256: deb9647e3588ac6ff505cfb51f8819e450070c7e548a41ab2207bb9c5db73a37
  * Regenerate with: python tools/build/frog_builder.py -memory_map_generate -json
  */
 
@@ -15,8 +15,8 @@
 #define FROG_MMIO_BASE 0x20000000u /* cfg: regions.mmio.base */
 #define FROG_MMIO_SIZE 0x00010000u /* cfg: regions.mmio.size */
 
-#define FROG_UART_DEBUG_BASE 0x20000000u /* cfg: regions.uart_debug.base */
-#define FROG_UART_DEBUG_SIZE 0x00000100u /* cfg: regions.uart_debug.size */
+#define FROG_UART_CTRL_BASE 0x20000000u /* cfg: regions.uart_ctrl.base */
+#define FROG_UART_CTRL_SIZE 0x00000100u /* cfg: regions.uart_ctrl.size */
 
 #define FROG_VGA_TEXT_BASE 0x20001000u /* cfg: regions.vga_text.base */
 #define FROG_VGA_TEXT_SIZE 0x00001000u /* cfg: regions.vga_text.size */
@@ -25,12 +25,12 @@
 #define FROG_VGA_FONT_SIZE 0x00001000u /* cfg: regions.vga_font.size */
 
 /* Device-register offsets are relative to FROG_MMIO_BASE. */
-#define FROG_MMIO_STATUS_OFFSET 0x00000000u /* cfg: registers.uart_debug.offsets.status */
-#define FROG_MMIO_CONTROL_OFFSET 0x00000004u /* cfg: registers.uart_debug.offsets.control */
-#define FROG_MMIO_RX_DATA_OFFSET 0x00000008u /* cfg: registers.uart_debug.offsets.rx_data */
-#define FROG_MMIO_TX_DATA_OFFSET 0x0000000cu /* cfg: registers.uart_debug.offsets.tx_data */
-#define FROG_MMIO_DEBUG_ADDR_OFFSET 0x00000010u /* cfg: registers.uart_debug.offsets.debug_addr */
-#define FROG_MMIO_DEBUG_DATA_OFFSET 0x00000014u /* cfg: registers.uart_debug.offsets.debug_data */
+#define FROG_MMIO_STATUS_OFFSET 0x00000000u /* cfg: registers.uart_ctrl.offsets.status */
+#define FROG_MMIO_CONTROL_OFFSET 0x00000004u /* cfg: registers.uart_ctrl.offsets.control */
+#define FROG_MMIO_RX_DATA_OFFSET 0x00000008u /* cfg: registers.uart_ctrl.offsets.rx_data */
+#define FROG_MMIO_TX_DATA_OFFSET 0x0000000cu /* cfg: registers.uart_ctrl.offsets.tx_data */
+#define FROG_MMIO_DEBUG_ADDR_OFFSET 0x00000010u /* cfg: registers.uart_ctrl.offsets.debug_addr */
+#define FROG_MMIO_DEBUG_DATA_OFFSET 0x00000014u /* cfg: registers.uart_ctrl.offsets.debug_data */
 #define FROG_MMIO_HEX0_OFFSET 0x00000020u /* cfg: registers.board.offsets.hex0 */
 #define FROG_MMIO_HEX1_OFFSET 0x00000024u /* cfg: registers.board.offsets.hex1 */
 #define FROG_MMIO_HEX2_OFFSET 0x00000028u /* cfg: registers.board.offsets.hex2 */

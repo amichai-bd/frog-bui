@@ -17,7 +17,7 @@ not own CPU/platform behavior, VGA raster timing, Quartus execution, post-fit MI
 `frog_cpu_de10_lite_top` exposes the ports listed in
 `wiki/src/fpga/de10_lite/board.md` and maps them to `t_fpga_inputs`,
 `t_fpga_outputs`, and `t_vga_outputs`. It integrates `rv_cpu`,
-`rv_memory_subsystem`, `uart_ctrl`, and `rv_uart_debug_ctrl` on one
+`rv_memory_subsystem`, `uart_ctrl`, and `rv_uart_host_ctrl` on one
 lock-qualified 25 MHz SoC clock/reset derived from the 50 MHz reference.
 
 `frog_de10_25mhz_pll(ref_clk_50MHz, rst, clk_25MHz, locked)` is the stable
@@ -31,7 +31,7 @@ rst)` provides asynchronous assertion and synchronous release.
   lock and two SoC-clock edges.
 - Switches pass unchanged; key pressed state is inverted to active-high.
 - MMIO LED/HEX fields and VGA fields pass directly to their pins.
-- One packet controller permanently owns UART RX/TX. Debug requests retain the
+- One packet controller permanently owns UART RX/TX. Host requests retain the
   existing halt/memory protocol; application-input packets feed the CPU FIFO
   without halt. `SW9` remains only an ordinary CPU-visible switch.
 - PS/2 pins feed only the existing receive path.

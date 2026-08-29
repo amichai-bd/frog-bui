@@ -27,7 +27,7 @@ The three deterministic demos write `0xbad00000 | error_count` when a local
 readback check fails. `fpga-demo` is intentionally non-returning; its signature
 means the question/wait state initialized, not that an answer arrived or that
 physical hardware was validated. Its application interaction consumes the CPU
-MMIO input FIFO and never uses a debug memory write or answer-ready flag.
+MMIO input FIFO and never uses a host memory write or answer-ready flag.
 
 For both hello-name selectors, hardware stores raw Set-2 bytes in its PS/2 or
 UART application-input FIFO until software polls and pops them through MMIO.
@@ -124,7 +124,7 @@ ModelSim/Questa natively; only that real run is execution evidence.
 CPU/memory/MMIO RTL. The `uart-application-input` selector additionally sends a
 serialized packet through the real dispatcher/FIFO, observes the CPU's retired
 UART MMIO read, proves retirement before/during/after input, and excludes
-debug-memory, halt, and reset-PC requests. The `c-smoke` test checks the committed stream and final
+host-memory, halt, and reset-PC requests. The `c-smoke` test checks the committed stream and final
 public VGA state after its target-side console-I/O self-check. The VGA test
 adds timed digital scanout oracles; the console test combines serialized PS2
 frames and packet-UART Set-2 bytes, checks source retention across `E0`, and

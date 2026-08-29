@@ -24,8 +24,8 @@ issue #6 bootstrap slice implements hosted-safe targets only:
   ModelSim/Questa; use `-dry_run` for hosted-safe command-contract validation.
 - `-ps2_smoke` - compile and run serialized PS2 receive, FIFO/MMIO, pop, error,
   and overflow coverage; use `-dry_run` for hosted-safe validation.
-- `-uart_debug_smoke` - compile and run UART/debug packet monitor/checker and
-  CPU debug-bridge coverage; use `-dry_run` for hosted-safe validation.
+- `-uart_host_smoke` - compile and run UART host/control packet monitor/checker and
+  UART host-bridge coverage; use `-dry_run` for hosted-safe validation.
 - `-software_image -selector <name>` - build `c-smoke`, `mmio-basic`,
   `vga-pixel-smoke`, `console-demo`, or `fpga-demo`; add `-dry_run` to
   validate every manifest input and the artifact plan without a RISC-V toolchain.

@@ -24,7 +24,7 @@ registers accept writes.
 rejected-packet overflow. An accepted ready RX-data read pops one byte; an empty
 read returns zero. `TX_DATA` is reserved. Control bits are write-one pulses that
 clear input or sticky errors. The reserved debug address/data words read zero;
-packet debug uses the host-visible debug bridge.
+packet debug uses the host-visible host bridge.
 
 `frog/ps2.h` exposes the implemented PS2 FIFO contract. `PS2_DATA[7:0]` is the
 oldest scan code, bit 8 is its parity flag, and bit 9 is its frame/stop flag; an
@@ -52,7 +52,7 @@ RTL behavior is checked by
 Connected PS2 register behavior is checked by
 `python tools/build/frog_builder.py -ps2_smoke`.
 Connected UART register and serial behavior is checked by
-`python tools/build/frog_builder.py -uart_debug_smoke`.
+`python tools/build/frog_builder.py -uart_host_smoke`.
 
 
 ## Canonical Register Metadata

@@ -9,7 +9,7 @@
   "proves": [
     "One hash-verified image loads poisoned IMEM, DMEM, VGA text, and VGA font destinations through the reusable harness",
     "Every supported commit is compared with the independent RV32I model until the declared signature write",
-    "Public debug reads observe the banner, custom glyph cell and rows, and global color",
+    "Public host reads observe the banner, custom glyph cell and rows, and global color",
     "Public VGA output/status observations prove foreground, background, blanking, HSYNC, VSYNC, and CPU-domain CDC status"
   ],
   "does_not_prove": [

@@ -259,7 +259,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="frog-uart-gui",
         description=(
             "Launch the local FROG FPGA Control Center. The GUI reuses the "
-            "repository UART/debug and builder-owned FPGA backends."
+            "repository UART host/control and builder-owned FPGA backends."
         ),
         allow_abbrev=False,
     )

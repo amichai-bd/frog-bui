@@ -329,7 +329,7 @@ also preserve or update the retire contract in the affected HAS/MAS/DV specs.
 | CPU top | Keep `rv_cpu.sv` as the integration boundary. |
 | Datapath | Keep fetch/decode/execute/memory/writeback behavior reviewable through grouped datapath contracts. |
 | Control | Keep decode, stall, flush, hazard, trap, and redirect policy centralized enough to reason about. |
-| Memory subsystem | Treat IMEM, DMEM, MMIO, UART/debug, and VGA-visible memory as one memory-map contract. |
+| Memory subsystem | Treat IMEM, DMEM, MMIO, UART host/control, and VGA-visible memory as one memory-map contract. |
 | VGA | VGA scanout/display behavior has its own MAS, while VGA text/font memory is also referenced by the memory subsystem MAS. |
 | UART/PS2 | Use grouped subsystem MAS files rather than one spec per helper module. |
 
@@ -365,7 +365,7 @@ it also attempts the local package and module compile.
 | `wiki/src/rtl/MAS/` | Module architecture specs grouped by subsystem. |
 | `src/rtl/common/` | Shared packages and `macros.svh`. |
 | `src/rtl/rv_cpu/` | CPU RTL implementation. |
-| `src/rtl/uart_ctrl/` | UART/debug RTL implementation. |
+| `src/rtl/uart_ctrl/` | UART host/control RTL implementation. |
 | `src/rtl/ps2_keyboard/` | PS2/input RTL implementation. |
 
 Package ownership, sequential macros, and pipeline stage suffixes (`_Q100H`

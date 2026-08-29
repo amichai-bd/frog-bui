@@ -1,6 +1,6 @@
 // VGA font byte memory
 //----------------------------------------------------------
-// CPU/debug access uses 32-bit words on clk; scanout reads one glyph row byte.
+// CPU/host access uses 32-bit words on clk; scanout reads one glyph row byte.
 //----------------------------------------------------------
 
 `include "../../common/macros.svh"

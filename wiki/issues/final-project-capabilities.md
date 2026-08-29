@@ -16,7 +16,7 @@ and `cfg/`.
 | Area | Final Capability |
 | --- | --- |
 | Specs and wiki | Living product specs under `wiki/` with BKMs, MAS/HAS contracts, tool PRDs, and generated Pages/wiki navigation. |
-| RTL | RV32I CPU, memory subsystem, UART/debug, VGA, and PS2/input integrated for DE10-Lite. |
+| RTL | RV32I CPU, memory subsystem, UART host/control, VGA, and PS2/input integrated for DE10-Lite. |
 | DV | Lightweight UVM-style environments, RV32I reference model, regressions, and actionable reporting. |
 | Software | Startup, linker, runtime, device APIs, display/input/console libraries, and demo programs. |
 | Builder | Python `frog-build` CLI for simulation, regression, FPGA selectors, and statistics. |

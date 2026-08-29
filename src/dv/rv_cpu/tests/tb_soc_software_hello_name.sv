@@ -199,12 +199,12 @@ module tb_soc_software_hello_name
             active_selector, image_sha256, oracle_checks, oracle_errors
         );
 
-        u_ps2_harness.expect_debug_word(
+        u_ps2_harness.expect_host_word(
             active_selector, image_sha256, "ps2-completion-signature",
             EXPECTED_SIGNATURE_ADDRESS, EXPECTED_SIGNATURE_VALUE,
             32'hffff_ffff, oracle_checks, oracle_errors
         );
-        u_uart_harness.expect_debug_word(
+        u_uart_harness.expect_host_word(
             active_selector, image_sha256, "uart-completion-signature",
             EXPECTED_SIGNATURE_ADDRESS, EXPECTED_SIGNATURE_VALUE,
             32'hffff_ffff, oracle_checks, oracle_errors

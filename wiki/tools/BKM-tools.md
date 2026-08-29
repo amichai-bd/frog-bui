@@ -86,7 +86,7 @@ Builder compile/sim text output should also:
 | Tool | BKM Direction |
 | --- | --- |
 | `frog-build` | Human-friendly frontend and direct builder wrapper that maps supported simulation, regression, lint, FPGA, and stats forms to builder-owned actions and fails clearly for unsupported forms. |
-| `uart-cli` | Scriptable UART/debug control surface with clear commands, JSON support, dry-run where useful, and safe hardware behavior. |
+| `uart-cli` | Scriptable UART host/control control surface with clear commands, JSON support, dry-run where useful, and safe hardware behavior. |
 | `uart-gui` | Human-facing GUI layered on the same clear backend concepts as the CLI, not a separate hidden flow. |
 
 FPGA synthesis, full compile, MIF reload, programming, statistics, software

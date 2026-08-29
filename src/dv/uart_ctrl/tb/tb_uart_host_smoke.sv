@@ -1,7 +1,7 @@
-// Directed UART/debug smoke test. It independently packetizes raw bytes,
+// Directed UART host/control smoke test. It independently packetizes raw bytes,
 // checks parser recovery and bridge handshakes, and exercises a complete
-// serial burst-read path through uart_ctrl with delayed debug responses.
-module tb_uart_debug_smoke;
+// serial burst-read path through uart_ctrl with delayed host responses.
+module tb_uart_host_smoke;
     import uart_ctrl_pkg::*;
     import rv_pkg::*;
 
@@ -19,12 +19,13 @@ module tb_uart_debug_smoke;
     logic [31:0] observed_count;
     logic [31:0] pass_count;
     logic [31:0] fail_count;
-    t_uart_ctrl_debug_req bridge_req;
+    t_uart_ctrl_host_req bridge_req;
     logic bridge_req_valid;
-    t_uart_ctrl_debug_resp bridge_resp;
-    t_debug_mem_req debug_mem_req;
-    logic debug_mem_req_valid;
-    t_debug_mem_resp debug_mem_resp;
+    t_uart_ctrl_host_resp bridge_resp;
+    t_host_mem_req host_mem_req;
+    logic host_mem_req_valid;
+    logic host_mem_req_ready;
+    t_host_mem_resp host_mem_resp;
     logic debug_halt_ack;
     logic debug_halt_req;
     logic debug_pc_rst;
@@ -34,9 +35,9 @@ module tb_uart_debug_smoke;
     t_uart_ctrl_mmio_req integration_mmio_req;
     logic integration_mmio_req_valid;
     t_uart_ctrl_mmio_resp integration_mmio_resp;
-    t_uart_ctrl_debug_req integration_debug_req;
-    logic integration_debug_req_valid;
-    t_uart_ctrl_debug_resp integration_debug_resp;
+    t_uart_ctrl_host_req integration_host_req;
+    logic integration_host_req_valid;
+    t_uart_ctrl_host_resp integration_host_resp;
     t_uart_ctrl_application_input_req integration_application_input_req;
     logic integration_application_input_req_valid;
     t_uart_ctrl_application_input_resp integration_application_input_resp;
@@ -93,24 +94,25 @@ module tb_uart_debug_smoke;
         .fail_count          (fail_count)
     );
 
-    rv_uart_debug_ctrl u_rv_uart_debug_ctrl (
+    rv_uart_host_ctrl u_rv_uart_host_ctrl (
         .clk                  (clk),
         .rst                  (rst),
         .uart_req             (bridge_req),
         .uart_req_valid       (bridge_req_valid),
         .uart_resp            (bridge_resp),
-        .debug_mem_req        (debug_mem_req),
-        .debug_mem_req_valid  (debug_mem_req_valid),
-        .debug_mem_resp       (debug_mem_resp),
+        .host_mem_req        (host_mem_req),
+        .host_mem_req_valid  (host_mem_req_valid),
+        .host_mem_req_ready  (host_mem_req_ready),
+        .host_mem_resp       (host_mem_resp),
         .debug_halt_ack       (debug_halt_ack),
         .debug_halt_req       (debug_halt_req),
         .debug_pc_rst         (debug_pc_rst)
     );
 
     assign integration_mmio_resp = '0;
-    assign integration_debug_resp.ready = integration_debug_req_valid;
-    assign integration_debug_resp.status = UART_CTRL_STATUS_OK;
-    assign integration_debug_resp.data = integration_debug_req.address;
+    assign integration_host_resp.ready = integration_host_req_valid;
+    assign integration_host_resp.status = UART_CTRL_STATUS_OK;
+    assign integration_host_resp.data = integration_host_req.address;
 
     uart_ctrl #(.CLKS_PER_BIT(4)) u_uart_ctrl (
         .clk                (clk),
@@ -120,9 +122,9 @@ module tb_uart_debug_smoke;
         .mmio_req           (integration_mmio_req),
         .mmio_req_valid     (integration_mmio_req_valid),
         .mmio_resp          (integration_mmio_resp),
-        .debug_req          (integration_debug_req),
-        .debug_req_valid    (integration_debug_req_valid),
-        .debug_resp         (integration_debug_resp),
+        .host_req          (integration_host_req),
+        .host_req_valid    (integration_host_req_valid),
+        .host_resp         (integration_host_resp),
         .application_input_req       (integration_application_input_req),
         .application_input_req_valid (integration_application_input_req_valid),
         .application_input_resp      (integration_application_input_resp),
@@ -144,12 +146,12 @@ module tb_uart_debug_smoke;
         if (rst) begin
             integration_req_count <= 0;
             integration_fail_count <= 0;
-        end else if (integration_debug_req_valid) begin
-            if (integration_debug_req.address !=
+        end else if (integration_host_req_valid) begin
+            if (integration_host_req.address !=
                 (32'h1000_0100 + (integration_req_count * 4))) begin
                 integration_fail_count <= integration_fail_count + 1;
                 $error("UART burst address mismatch beat=%0d address=%08h",
-                       integration_req_count, integration_debug_req.address);
+                       integration_req_count, integration_host_req.address);
             end
             integration_req_count <= integration_req_count + 1;
         end
@@ -411,25 +413,25 @@ module tb_uart_debug_smoke;
         input logic [31:0] expected_data,
         input logic [31:0] read_data
     );
-        wait (debug_mem_req_valid);
-        if ((debug_mem_req.cmd != expected_cmd) ||
-            (debug_mem_req.address != expected_address) ||
-            (debug_mem_req.wr_data != expected_data)) begin
-            $error("UART debug bridge request mismatch cmd=%0d/%0d addr=%08h/%08h data=%08h/%08h",
-                   debug_mem_req.cmd, expected_cmd, debug_mem_req.address,
-                   expected_address, debug_mem_req.wr_data, expected_data);
+        wait (host_mem_req_valid);
+        if ((host_mem_req.cmd != expected_cmd) ||
+            (host_mem_req.address != expected_address) ||
+            (host_mem_req.wr_data != expected_data)) begin
+            $error("UART host bridge request mismatch cmd=%0d/%0d addr=%08h/%08h data=%08h/%08h",
+                   host_mem_req.cmd, expected_cmd, host_mem_req.address,
+                   expected_address, host_mem_req.wr_data, expected_data);
         end else bridge_pass_count++;
         @(negedge clk);
-        if (debug_mem_req_valid)
-            $error("UART debug bridge duplicated a memory request");
-        debug_mem_resp.status = DEBUG_MEM_STATUS_DONE;
-        debug_mem_resp.rd_data = read_data;
+        if (host_mem_req_valid)
+            $error("UART host bridge duplicated a memory request");
+        host_mem_resp.status = HOST_MEM_STATUS_DONE;
+        host_mem_resp.rd_data = read_data;
         @(negedge clk);
-        debug_mem_resp = '0;
+        host_mem_resp = '0;
         wait (bridge_resp.ready);
         if ((bridge_resp.status != UART_CTRL_STATUS_OK) ||
             (bridge_resp.data != read_data))
-            $error("UART debug bridge response mismatch status=%02h data=%08h",
+            $error("UART host bridge response mismatch status=%02h data=%08h",
                    bridge_resp.status, bridge_resp.data);
     endtask
 
@@ -449,7 +451,8 @@ module tb_uart_debug_smoke;
         rx_frame_error = 1'b0;
         bridge_req = '0;
         bridge_req_valid = 1'b0;
-        debug_mem_resp = '0;
+        host_mem_resp = '0;
+        host_mem_req_ready = 1'b1;
         debug_halt_ack = 1'b0;
         bridge_pass_count = 0;
         serial_rx = 1'b1;
@@ -500,13 +503,25 @@ module tb_uart_debug_smoke;
                       4'hf, 8'd1, UART_CTRL_STATUS_OK, 1'b0);
         $display("UART debug TB progress: parser cases complete");
 
-        // Memory and PC control are rejected until halt is confirmed.
+        // Backpressure holds one stable host request until the memory accepts it.
+        host_mem_req_ready = 1'b0;
+        issue_bridge_req(UART_CTRL_CMD_READ, 32'h1000_0008, 32'h0, 4'hf, 8'd1);
+        wait (host_mem_req_valid);
+        repeat (3) begin
+            @(posedge clk);
+            if (!host_mem_req_valid || host_mem_req.address != 32'h1000_0008)
+                $error("UART host request changed while backpressured");
+        end
+        @(negedge clk);
+        host_mem_req_ready = 1'b1;
+        complete_memory(MEM_CMD_READ, 32'h1000_0008, 32'h0, 32'h1234_abcd);
+
+        // Host memory access remains live while the CPU is not halted.
         issue_bridge_req(UART_CTRL_CMD_READ, 32'h1000_0000, 32'h0, 4'hf, 8'd1);
-        wait (bridge_resp.ready);
-        if (bridge_resp.status != UART_CTRL_STATUS_HALT_REQUIRED)
-            $error("UART debug bridge allowed memory before halt");
+        complete_memory(MEM_CMD_READ, 32'h1000_0000, 32'h0, 32'hface_cafe);
+        if (debug_halt_req) $error("UART host bridge forced halt for live memory access");
         else bridge_pass_count++;
-        $display("UART debug TB progress: halt-required complete");
+        $display("UART host TB progress: live memory complete");
 
         issue_bridge_req(UART_CTRL_CMD_HALT, 32'h0, 32'h0, 4'hf, 8'd1);
         wait (debug_halt_req);
@@ -548,13 +563,13 @@ module tb_uart_debug_smoke;
         check_application_input_path();
 
         repeat (2) @(posedge clk);
-        $display("UART debug TB summary: observed=%0d pass=%0d fail=%0d bridge_pass=%0d burst_beats=%0d burst_fail=%0d application_input_pass=%0d crc_errors=%0d frame_errors=%0d",
+        $display("UART host TB summary: observed=%0d pass=%0d fail=%0d bridge_pass=%0d burst_beats=%0d burst_fail=%0d application_input_pass=%0d crc_errors=%0d frame_errors=%0d",
                  observed_count, pass_count, fail_count,
                  bridge_pass_count, integration_req_count,
                  integration_fail_count, application_input_pass_count,
                  crc_error_count, frame_error_count);
         if ((observed_count == 12) && (pass_count == 12) &&
-            (fail_count == 0) && (bridge_pass_count == 8) &&
+            (fail_count == 0) && (bridge_pass_count == 10) &&
             (integration_req_count == 3) && (integration_fail_count == 0) &&
             (application_input_pass_count == 5) &&
             (crc_error_count == 1) &&

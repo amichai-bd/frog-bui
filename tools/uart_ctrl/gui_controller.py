@@ -375,7 +375,7 @@ class GuiController:
                     if isinstance(exc, uart_ctrl.TransportError) or (
                         isinstance(exc, ProtocolError) and not isinstance(exc, TargetStatusError)
                     ):
-                        self._drop_debug_connection(error)
+                        self._drop_host_connection(error)
                 self._log("error", category, f"{title} failed: {exc}", details=error)
             else:
                 with self._lock:
@@ -500,7 +500,7 @@ class GuiController:
 
     def memory_read(self, address: int, byte_enable: int = 0xF) -> dict:
         def action(operation: OperationRecord) -> dict:
-            self._require_halted("Memory/MMIO read")
+            self._require_host_connection()
             responses = self._run_uart("read", [str(address), "--byte-enable", str(byte_enable)])
             value = responses[0]["data"]
             operation.progress = {"phase": "read acknowledged", "address": address, "value": value}
@@ -510,7 +510,7 @@ class GuiController:
 
     def memory_write(self, address: int, data: int, byte_enable: int = 0xF) -> dict:
         def action(operation: OperationRecord) -> dict:
-            self._require_halted("Memory/MMIO write")
+            self._require_host_connection()
             responses = self._run_uart(
                 "write", [str(address), str(data), "--byte-enable", str(byte_enable)]
             )
@@ -532,9 +532,8 @@ class GuiController:
         )
 
     def _refresh_board_action(self, operation: OperationRecord) -> dict:
-        return self._while_cpu_paused(
-            operation, "Board refresh", lambda: self._read_board_snapshot(operation)
-        )
+        self._require_host_connection()
+        return self._read_board_snapshot(operation)
 
     def _read_board_snapshot(self, operation: OperationRecord) -> dict:
         board_cfg = self._memory_model.registers["board"]
@@ -582,7 +581,8 @@ class GuiController:
                         self._board["updated_at"] = _now_iso()
                 return {"register": name, "address": address, "value": value}
 
-            result = self._while_cpu_paused(operation, "Board write", write)
+            self._require_host_connection()
+            result = write()
             operation.progress = {"phase": "board write acknowledged", "register": name, "value": value}
             return result
 
@@ -590,21 +590,9 @@ class GuiController:
 
     def refresh_vga(self) -> dict:
         def action(operation: OperationRecord) -> dict:
-            self._require_debug_connection()
+            self._require_host_connection()
             with self._lock:
                 prior_cpu_state = self._cpu_state
-            auto_halted = prior_cpu_state != "halted"
-            if auto_halted:
-                operation.progress = {
-                    "phase": "halting CPU for an explicit VGA snapshot",
-                    "percent": 1,
-                }
-                self._run_uart("halt")
-                with self._lock:
-                    self._cpu_state = "halted"
-                    self._cpu_state_basis = (
-                        "VGA Snapshot explicitly halted the CPU before reading display memory."
-                    )
             try:
                 operation.progress = {"phase": "capturing board color and I/O", "percent": 2}
                 self._read_board_snapshot(operation)
@@ -665,46 +653,13 @@ class GuiController:
                     "font_sha256": hashlib.sha256(font_rows).hexdigest(),
                     "updated_at": _now_iso(),
                     "available": True,
-                    "capture_cpu_state": "halted",
-                    "exact_raster": True,
+                    "capture_cpu_state": prior_cpu_state,
+                    "exact_raster": False,
                 }
                 with self._lock:
                     self._vga = snapshot
-            except Exception as capture_error:
-                if auto_halted:
-                    operation.progress = {
-                        "phase": "restoring CPU after failed VGA capture",
-                        "failure_context": {
-                            "capture_error": str(capture_error),
-                            "restore_attempted": True,
-                        },
-                    }
-                    try:
-                        self._run_uart("resume")
-                    except Exception as restore_error:
-                        with self._lock:
-                            self._cpu_state = "unknown"
-                            self._cpu_state_basis = (
-                                "VGA capture and the one-shot CPU restore both failed; "
-                                "reconnect and establish target state explicitly."
-                            )
-                        operation.progress["failure_context"]["restore_error"] = str(restore_error)
-                        raise restore_error from capture_error
-                    with self._lock:
-                        self._cpu_state = "running"
-                        self._cpu_state_basis = (
-                            "VGA Snapshot restored the previously acknowledged running state "
-                            "after capture failed."
-                        )
+            except Exception:
                 raise
-            if auto_halted:
-                operation.progress = {"phase": "resuming prior CPU run state", "percent": 99}
-                self._run_uart("resume")
-                with self._lock:
-                    self._cpu_state = "running"
-                    self._cpu_state_basis = (
-                        "VGA Snapshot restored the previously acknowledged running state."
-                    )
             return {
                 "characters": byte_count,
                 "font_bytes": len(font_rows),
@@ -712,7 +667,7 @@ class GuiController:
                 "columns": vga["columns"],
                 "prior_cpu_state": prior_cpu_state,
                 "final_cpu_state": self._cpu_state,
-                "exact_memory_snapshot": True,
+                "exact_memory_snapshot": False,
             }
 
         return self.start_operation("Refresh VGA text", "vga", action)
@@ -725,7 +680,7 @@ class GuiController:
             raise GuiError(
                 f"Live interval must be between {MIN_LIVE_INTERVAL_SECONDS:g} and {MAX_LIVE_INTERVAL_SECONDS:g} seconds."
             )
-        self._require_halted("Live Update")
+        self._require_host_connection()
         with self._lock:
             self._live_interval = interval
             if self._live_enabled:
@@ -740,7 +695,6 @@ class GuiController:
                     eligible = (
                         self._live_enabled
                         and self._transport is not None
-                        and self._cpu_state == "halted"
                         and (self._operation is None or self._operation.status != "running")
                     )
                 if not eligible:
@@ -925,7 +879,7 @@ class GuiController:
         manifest = REPO_ROOT / "workdir" / "build" / "software_images" / selector / f"{selector}.image.json"
 
         def action(operation: OperationRecord) -> dict:
-            self._require_debug_connection()
+            self._require_host_connection()
             args = self._uart_args(
                 "load-image", ["--image-manifest", str(manifest)]
             )
@@ -1013,7 +967,7 @@ class GuiController:
             return {"sent": 0, "acknowledged_events": 0}
 
         def action(operation: OperationRecord) -> dict:
-            self._require_debug_connection()
+            self._require_host_connection()
             planner = uart_ctrl.Planner()
             event_count = 0
             for character in value:
@@ -1069,59 +1023,6 @@ class GuiController:
             self._cpu_state_basis = "Control Center stopped; serial resources were released."
 
     # ----- helpers ------------------------------------------------------
-
-    def _while_cpu_paused(
-        self,
-        operation: OperationRecord,
-        label: str,
-        action: Callable[[], dict],
-        *,
-        resume_if_already_halted: bool = False,
-    ) -> dict:
-        """Run one explicit debug action and never strand an auto-halted CPU."""
-
-        self._require_debug_connection()
-        with self._lock:
-            prior_state = self._cpu_state
-        auto_halted = prior_state != "halted"
-        if auto_halted:
-            operation.progress = {"phase": f"pausing CPU for {label.lower()}"}
-            self._run_uart("halt")
-            with self._lock:
-                self._cpu_state = "halted"
-                self._cpu_state_basis = f"{label} temporarily paused the CPU."
-        try:
-            result = action()
-        except Exception as action_error:
-            if auto_halted or resume_if_already_halted:
-                operation.progress = {
-                    "phase": f"restoring CPU after failed {label.lower()}",
-                    "failure_context": {
-                        "action_error": str(action_error),
-                        "restore_attempted": True,
-                    },
-                }
-                try:
-                    self._run_uart("resume")
-                except Exception as restore_error:
-                    with self._lock:
-                        self._cpu_state = "unknown"
-                        self._cpu_state_basis = (
-                            f"{label} and its one-shot CPU restore both failed; reconnect explicitly."
-                        )
-                    operation.progress["failure_context"]["restore_error"] = str(restore_error)
-                    raise restore_error from action_error
-                with self._lock:
-                    self._cpu_state = "running"
-                    self._cpu_state_basis = f"{label} restored CPU execution after the action failed."
-            raise
-        if auto_halted or resume_if_already_halted:
-            operation.progress = {"phase": f"restoring CPU after {label.lower()}"}
-            self._run_uart("resume")
-            with self._lock:
-                self._cpu_state = "running"
-                self._cpu_state_basis = f"{label} completed and restored CPU execution."
-        return result
 
     def _prepare_for_programming(self) -> None:
         self.stop_live_update()
@@ -1276,7 +1177,7 @@ class GuiController:
         return factory(port, baud, timeout)
 
     def _run_uart(self, command: str, extra: Optional[list[str]] = None) -> list[dict]:
-        self._require_debug_connection()
+        self._require_host_connection()
         args = self._uart_args(command, extra)
         exchanges, _ = uart_ctrl.build_plan(args)
         return self._run_exchanges(exchanges)
@@ -1290,23 +1191,15 @@ class GuiController:
         with self._lock:
             transport = self._transport
         if transport is None:
-            raise StateError("Connect the UART debug transport before running this action.")
+            raise StateError("Connect the UART host transport before running this action.")
         return uart_ctrl.execute_plan_on_transport(exchanges, transport, progress=progress)
 
-    def _require_debug_connection(self) -> None:
+    def _require_host_connection(self) -> None:
         with self._lock:
             if self._transport is None or self._connection_state != "connected":
-                raise StateError("Connect and ping the UART debug transport first.")
+                raise StateError("Connect and ping the UART host transport first.")
 
-    def _require_halted(self, action: str) -> None:
-        self._require_debug_connection()
-        with self._lock:
-            if self._cpu_state != "halted":
-                raise StateError(
-                    f"{action} requires a CPU Halt acknowledgement; polling never halts the CPU implicitly."
-                )
-
-    def _drop_debug_connection(self, error: dict) -> None:
+    def _drop_host_connection(self, error: dict) -> None:
         self._close_object(self._transport)
         self._transport = None
         self._transport_backend = None
@@ -1474,7 +1367,7 @@ class GuiController:
 
     def _memory_map_view(self) -> dict:
         board = self._memory_model.registers["board"]
-        uart = self._memory_model.registers["uart_debug"]
+        uart = self._memory_model.registers["uart_ctrl"]
         known = []
         for block_name, block in (("UART / terminal", uart), ("Board", board)):
             base = self._memory_model.region(block["base_region"]).base

@@ -19,7 +19,7 @@
     "src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv"
   ],
   "proves": [
-    "CPU/debug word and partial-byte writes read back from the canonical VGA text and font windows",
+    "CPU/host word and partial-byte writes read back from the canonical VGA text and font windows",
     "An asymmetric bit-0-leftmost 8x16 glyph row produces the expected foreground and background pixels with a programmed frame-latched palette",
     "Horizontal and vertical sync edges match the 800x525 timing contract",
     "VGA_STATUS exposes synchronized visible/blanking state through MMIO"

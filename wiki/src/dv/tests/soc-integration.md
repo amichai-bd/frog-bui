@@ -12,7 +12,7 @@ that a named image executes and causes its declared public architectural effects
 
 `src/dv/rv_cpu/tb/soc_software_harness.sv` is the sole sanctioned adapter for
 SoC image setup. It owns clocks, reset, the CPU/memory-subsystem composition,
-debug-memory requests, serialized PS/2 pins, the real UART packet
+host-memory requests, serialized PS/2 pins, the real UART packet
 receiver/dispatcher/application-input backend, VGA outputs/status, and the
 controlled hierarchy references needed to poison and initialize storage. A
 hierarchy rename therefore changes this adapter, not the program-specific test
@@ -40,7 +40,7 @@ canonical memory map, and generated artifact SHA-256. Both paths then:
 5. hold reset, poison all four destination memories, direct-load DMEM and both
    VGA memories, and verify their loaded and untouched-poison boundaries;
 6. deassert reset only into debug halt, write the exact IMEM image through the
-   debug port, load the independent model from the same four image files, and
+   host port, load the independent model from the same four image files, and
    then enable CPU execution; and
 7. after signature completion and debug halt, verify IMEM first/last words and
    the poisoned untouched boundary.
@@ -81,7 +81,7 @@ self-check must reach the passing signature and final public VGA oracles.
 | `vga-pixel-smoke` | `0x56474150` at DMEM offset zero | Text cells, selected custom-glyph rows, placed glyph, color `0xf1`, foreground/background/blank pixels, active-low HSYNC/VSYNC widths, and CPU-domain visible/hblank/vblank status after low-to-high phase anchoring and CDC settling. |
 | `console-demo` | `0x434f4e53` at DMEM offset zero | Serialized PS/2 and packet-UART Set-2 input, break-prefix plus parity-error recovery, PS/2 ownership across `E0` while UART is queued, alternating complete events, Caps translation, `FROG CONSOLE` cells, color `0xe0`, cleared error state, disabled receiver, and full retire comparison. |
 | `hello-name` / `hello-name-explicit` | `0x48454c4f` at DMEM offset zero | Two independent SoCs run the selected image. Serialized physical PS/2 and packet-UART Set-2 streams both type `Ada`; each must retire cleanly and render exact prompt, echo, and `Hello Ada!` VGA cells. |
-| `uart-application-input` | `0x5541494e` at DMEM offset zero | A serialized UART packet reaches the application-input backend and is consumed by one retired UART RX-data MMIO read; retirement advances before, during, and after the packet while debug, debug-memory, halt, and reset-PC activity remain zero. |
+| `uart-application-input` | `0x5541494e` at DMEM offset zero | A serialized UART packet reaches the application-input backend and is consumed by one retired UART RX-data MMIO read; retirement advances before, during, and after the packet while debug, host-memory, halt, and reset-PC activity remain zero. |
 
 `vga-display-smoke` and `ps2-keyboard-smoke` remain the fast level0 component
 owners. The full VGA/console image tests are level1 integration evidence and do

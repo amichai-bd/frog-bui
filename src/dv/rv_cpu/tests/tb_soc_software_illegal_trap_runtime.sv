@@ -55,7 +55,7 @@ module tb_soc_software_illegal_trap_runtime
         u_harness.halt_for_observation(
             SELECTOR, image_sha256, oracle_checks, oracle_errors
         );
-        u_harness.expect_debug_word(
+        u_harness.expect_host_word(
             SELECTOR, image_sha256, "completion-signature",
             EXPECTED_SIGNATURE_ADDRESS, EXPECTED_SIGNATURE_VALUE,
             32'hffff_ffff, oracle_checks, oracle_errors

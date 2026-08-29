@@ -104,7 +104,7 @@
             <div class="soc-core">
               <strong>frog_cpu_de10_lite_top</strong>
               <div class="mini-block"><b>rv_cpu</b><br>pipeline · CSR · retire</div>
-              <div class="mini-block"><b>UART/debug</b><br>packet control · halt bridge</div>
+              <div class="mini-block"><b>UART host/control</b><br>packet control · halt bridge</div>
               <div class="mini-block"><b>rv_memory_subsystem</b><br>IMEM · DMEM · decode</div>
               <div class="mini-block"><b>Peripherals</b><br>MMIO · PS/2 · VGA</div>
             </div>
@@ -239,10 +239,10 @@
             <div class="node"><strong>Selected target</strong><span>IMEM · DMEM · MMIO · text · font</span></div>
             <div class="node"><strong>Q104H</strong><span>Register and format the response</span></div>
           </div>
-          <div class="callout">Core and halted-debug traffic reuse this path. Debug wins only after halt acknowledgement prevents a collision.</div>
+          <div class="callout">CPU and host traffic use independent paths; a host beat waits only for a same-port collision, without halting the CPU.</div>
         </div>
         <footer class="slide-foot"><span>Uniform protocol · different semantics</span><span>09</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_ma.sv; src/rtl/rv_cpu/rv_ls.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv; wiki/src/rtl/MAS/MAS_memory_subsystem.md; src/rtl/rv_cpu/rv_uart_debug_ctrl.sv.</aside>
+        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_ma.sv; src/rtl/rv_cpu/rv_ls.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv; wiki/src/rtl/MAS/MAS_memory_subsystem.md; src/rtl/rv_cpu/rv_uart_host_ctrl.sv.</aside>
       </section>
 
       <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-10-title" hidden>
@@ -262,7 +262,7 @@
           <div class="callout">Partial writes preserve unselected lanes. Read-only writes and unmapped offsets have no side effects.</div>
         </div>
         <footer class="slide-foot"><span>Software-visible registers · board-visible effects</span><span>10</span></footer>
-        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml, registers.board and registers.uart_debug; src/rtl/rv_cpu/rv_mmio.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; wiki/src/rtl/MAS/MAS_memory_subsystem.md; wiki/src/rtl/MAS/MAS_ps2.md.</aside>
+        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml, registers.board and registers.uart_ctrl; src/rtl/rv_cpu/rv_mmio.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; wiki/src/rtl/MAS/MAS_memory_subsystem.md; wiki/src/rtl/MAS/MAS_ps2.md.</aside>
       </section>
 
       <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-11-title" hidden>
@@ -286,7 +286,7 @@
           <div class="callout">Sustained packet transport reliability is still being hardened; sparse interactive traffic is the proven operating envelope.</div>
         </div>
         <footer class="slide-foot"><span>One wire · typed commands · two hardware consumers</span><span>11</span></footer>
-        <aside class="speaker-notes">[Sources] Merged main: src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv, src/rtl/uart_ctrl/uart_ctrl.sv, src/rtl/uart_ctrl/uart_terminal.sv, src/rtl/rv_cpu/rv_uart_debug_ctrl.sv, wiki/src/rtl/MAS/MAS_uart.md. Active implementation: branch codex/issue-184-unified-uart at commit 459a619, including src/rtl/uart_ctrl/uart_application_input.sv and the same top/MAS paths. Reliability: GitHub Issue #164. Laptop-to-Set-2 scope: GitHub Issue #180 (planned; no implementation PR or dedicated branch verified).</aside>
+        <aside class="speaker-notes">[Sources] Merged main: src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv, src/rtl/uart_ctrl/uart_ctrl.sv, src/rtl/uart_ctrl/uart_terminal.sv, src/rtl/rv_cpu/rv_uart_host_ctrl.sv, wiki/src/rtl/MAS/MAS_uart.md. Active implementation: branch codex/issue-184-unified-uart at commit 459a619, including src/rtl/uart_ctrl/uart_application_input.sv and the same top/MAS paths. Reliability: GitHub Issue #164. Laptop-to-Set-2 scope: GitHub Issue #180 (planned; no implementation PR or dedicated branch verified).</aside>
       </section>
 
       <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-12-title" hidden>
@@ -348,7 +348,7 @@
           <div class="callout">A dry run, compile, simulation, and hardware observation remain distinct evidence states.</div>
         </div>
         <footer class="slide-foot"><span>Use the lowest layer that can prove the claim</span><span>14</span></footer>
-        <aside class="speaker-notes">[Sources] wiki/src/dv/verification_plan.md; cfg/ci/dv_regressions.json; wiki/src/dv/regression/level0.md; wiki/src/dv/regression/level1.md; wiki/src/dv/regression/level2.md; src/dv/rv_cpu/tests/rv32i_conformance/suite.json; src/dv/uart_ctrl/uart-debug-smoke.dv.json; src/dv/ps2_keyboard/ps2-keyboard-smoke.dv.json; src/dv/rv_cpu/smoke/vga-display-smoke.dv.json; GitHub Issue #39 owns later Level 2 gating.</aside>
+        <aside class="speaker-notes">[Sources] wiki/src/dv/verification_plan.md; cfg/ci/dv_regressions.json; wiki/src/dv/regression/level0.md; wiki/src/dv/regression/level1.md; wiki/src/dv/regression/level2.md; src/dv/rv_cpu/tests/rv32i_conformance/suite.json; src/dv/uart_ctrl/uart-host-smoke.dv.json; src/dv/ps2_keyboard/ps2-keyboard-smoke.dv.json; src/dv/rv_cpu/smoke/vga-display-smoke.dv.json; GitHub Issue #39 owns later Level 2 gating.</aside>
       </section>
 
       <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-15-title" hidden>

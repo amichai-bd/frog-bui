@@ -19,17 +19,18 @@ module soc_software_harness
     logic clk;
     logic clk_25MHz;
     logic debug_halt_ack;
-    t_debug_mem_resp debug_mem_resp;
+    t_host_mem_resp host_mem_resp;
     logic cpu_debug_halt_req;
     logic cpu_debug_pc_rst;
-    t_debug_mem_req selected_debug_mem_req;
-    t_debug_mem_req uart_debug_mem_req;
-    logic uart_debug_mem_req_valid;
-    logic uart_debug_halt_req;
-    logic uart_debug_pc_rst;
-    uart_ctrl_pkg::t_uart_ctrl_debug_req uart_debug_req;
-    logic uart_debug_req_valid;
-    uart_ctrl_pkg::t_uart_ctrl_debug_resp uart_debug_resp;
+    t_host_mem_req selected_host_mem_req;
+    t_host_mem_req uart_host_mem_req;
+    logic uart_host_mem_req_valid;
+    logic host_mem_req_ready;
+    logic uart_host_halt_req;
+    logic uart_host_pc_rst;
+    uart_ctrl_pkg::t_uart_ctrl_host_req uart_host_req;
+    logic uart_host_req_valid;
+    uart_ctrl_pkg::t_uart_ctrl_host_resp uart_host_resp;
     uart_ctrl_pkg::t_uart_ctrl_application_input_req uart_application_input_req;
     logic uart_application_input_req_valid;
     uart_ctrl_pkg::t_uart_ctrl_application_input_resp uart_application_input_resp;
@@ -75,11 +76,11 @@ module soc_software_harness
     logic [7:0] uart_rx_data_retired;
     logic [3:0] uart_rx_data_retired_byte_en;
     int unsigned uart_application_request_count;
-    int unsigned uart_debug_request_count;
+    int unsigned uart_host_request_count;
     int unsigned uart_mmio_request_count;
-    int unsigned uart_debug_memory_request_count;
-    int unsigned uart_debug_halt_cycle_count;
-    int unsigned uart_debug_pc_reset_count;
+    int unsigned uart_host_memory_request_count;
+    int unsigned uart_host_halt_cycle_count;
+    int unsigned uart_host_pc_reset_count;
     int unsigned cpu_halt_during_uart_transaction_count;
 
     rv_cpu_tb_if tb_if(clk);
@@ -111,13 +112,14 @@ module soc_software_harness
         .core2dmem_req_Q103H        (core2dmem_req_Q103H),
         .core2dmem_req_valid_Q103H  (core2dmem_req_valid_Q103H),
         .core2dmem_ready_Q103H      (core2dmem_ready_Q103H),
-        .debug_mem_req              (selected_debug_mem_req),
+        .host_mem_req              (selected_host_mem_req),
         .fpga_inputs                (fpga_inputs),
         .application_input_host_req       (uart_application_input_req),
         .application_input_host_req_valid (uart_application_input_req_valid),
         .imem_instruction_Q101H     (imem_instruction_Q101H),
         .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
-        .debug_mem_resp             (debug_mem_resp),
+        .host_mem_req_ready         (host_mem_req_ready),
+        .host_mem_resp             (host_mem_resp),
         .fpga_outputs               (fpga_outputs),
         .mmio_regs                  (mmio_regs),
         .vga_outputs                (vga_outputs),
@@ -125,17 +127,17 @@ module soc_software_harness
         .application_input_host_resp (uart_application_input_resp)
     );
 
-    assign cpu_debug_halt_req = !tb_if.run_phase || uart_debug_halt_req;
-    assign cpu_debug_pc_rst = tb_if.debug_pc_rst || uart_debug_pc_rst;
-    assign selected_debug_mem_req = uart_debug_mem_req_valid ?
-                                    uart_debug_mem_req : tb_if.debug_mem_req;
+    assign cpu_debug_halt_req = !tb_if.run_phase || uart_host_halt_req;
+    assign cpu_debug_pc_rst = tb_if.debug_pc_rst || uart_host_pc_rst;
+    assign selected_host_mem_req = uart_host_mem_req_valid ?
+                                    uart_host_mem_req : tb_if.host_mem_req;
     assign uart_mmio_resp.ready = uart_mmio_req_valid;
     assign uart_mmio_resp.status = uart_ctrl_pkg::UART_CTRL_STATUS_UNKNOWN_OPCODE;
     assign uart_mmio_resp.rd_data = '0;
 
     uart_ctrl #(
         .CLKS_PER_BIT     (UART_CLKS_PER_BIT),
-        .USE_DEBUG_MEMORY (1'b1)
+        .USE_HOST_MEMORY (1'b1)
     ) u_uart_ctrl (
         .clk                         (clk),
         .rst                         (tb_if.rst),
@@ -144,9 +146,9 @@ module soc_software_harness
         .mmio_req                    (uart_mmio_req),
         .mmio_req_valid              (uart_mmio_req_valid),
         .mmio_resp                   (uart_mmio_resp),
-        .debug_req                   (uart_debug_req),
-        .debug_req_valid             (uart_debug_req_valid),
-        .debug_resp                  (uart_debug_resp),
+        .host_req                   (uart_host_req),
+        .host_req_valid             (uart_host_req_valid),
+        .host_resp                  (uart_host_resp),
         .application_input_req       (uart_application_input_req),
         .application_input_req_valid (uart_application_input_req_valid),
         .application_input_resp      (uart_application_input_resp),
@@ -154,22 +156,23 @@ module soc_software_harness
         .frame_error_count           (uart_frame_error_count)
     );
 
-    rv_uart_debug_ctrl u_rv_uart_debug_ctrl (
+    rv_uart_host_ctrl u_rv_uart_host_ctrl (
         .clk                  (clk),
         .rst                  (tb_if.rst),
-        .uart_req             (uart_debug_req),
-        .uart_req_valid       (uart_debug_req_valid),
-        .uart_resp            (uart_debug_resp),
-        .debug_mem_req        (uart_debug_mem_req),
-        .debug_mem_req_valid  (uart_debug_mem_req_valid),
-        .debug_mem_resp       (debug_mem_resp),
+        .uart_req             (uart_host_req),
+        .uart_req_valid       (uart_host_req_valid),
+        .uart_resp            (uart_host_resp),
+        .host_mem_req        (uart_host_mem_req),
+        .host_mem_req_valid  (uart_host_mem_req_valid),
+        .host_mem_req_ready  (host_mem_req_ready),
+        .host_mem_resp       (host_mem_resp),
         .debug_halt_ack       (debug_halt_ack),
-        .debug_halt_req       (uart_debug_halt_req),
-        .debug_pc_rst         (uart_debug_pc_rst)
+        .debug_halt_req       (uart_host_halt_req),
+        .debug_pc_rst         (uart_host_pc_rst)
     );
 
     assign tb_if.load_use_hazard_Q102H = 1'b0;
-    assign tb_if.debug_mem_resp = debug_mem_resp;
+    assign tb_if.host_mem_resp = host_mem_resp;
     assign tb_if.debug_halt_ack = debug_halt_ack;
 
     initial clk = 1'b0;
@@ -181,7 +184,7 @@ module soc_software_harness
         tb_if.rst = 1'b1;
         tb_if.run_phase = 1'b0;
         tb_if.debug_pc_rst = 1'b0;
-        tb_if.debug_mem_req = '0;
+        tb_if.host_mem_req = '0;
         fpga_inputs = '0;
         fpga_inputs.ps2_clk = 1'b1;
         fpga_inputs.ps2_data = 1'b1;
@@ -198,11 +201,11 @@ module soc_software_harness
             uart_rx_data_retired <= '0;
             uart_rx_data_retired_byte_en <= '0;
             uart_application_request_count <= 0;
-            uart_debug_request_count <= 0;
+            uart_host_request_count <= 0;
             uart_mmio_request_count <= 0;
-            uart_debug_memory_request_count <= 0;
-            uart_debug_halt_cycle_count <= 0;
-            uart_debug_pc_reset_count <= 0;
+            uart_host_memory_request_count <= 0;
+            uart_host_halt_cycle_count <= 0;
+            uart_host_pc_reset_count <= 0;
             cpu_halt_during_uart_transaction_count <= 0;
         end else begin
             if (tb_if.retire_valid_Q104H) begin
@@ -228,17 +231,17 @@ module soc_software_harness
             if (uart_application_input_req_valid)
                 uart_application_request_count <=
                     uart_application_request_count + 1;
-            if (uart_debug_req_valid)
-                uart_debug_request_count <= uart_debug_request_count + 1;
+            if (uart_host_req_valid)
+                uart_host_request_count <= uart_host_request_count + 1;
             if (uart_mmio_req_valid)
                 uart_mmio_request_count <= uart_mmio_request_count + 1;
-            if (uart_debug_mem_req_valid)
-                uart_debug_memory_request_count <=
-                    uart_debug_memory_request_count + 1;
-            if (uart_debug_halt_req)
-                uart_debug_halt_cycle_count <= uart_debug_halt_cycle_count + 1;
-            if (uart_debug_pc_rst)
-                uart_debug_pc_reset_count <= uart_debug_pc_reset_count + 1;
+            if (uart_host_mem_req_valid)
+                uart_host_memory_request_count <=
+                    uart_host_memory_request_count + 1;
+            if (uart_host_halt_req)
+                uart_host_halt_cycle_count <= uart_host_halt_cycle_count + 1;
+            if (uart_host_pc_rst)
+                uart_host_pc_reset_count <= uart_host_pc_reset_count + 1;
             if (uart_transaction_active && cpu_debug_halt_req)
                 cpu_halt_during_uart_transaction_count <=
                     cpu_halt_during_uart_transaction_count + 1;
@@ -521,7 +524,7 @@ module soc_software_harness
         end
     endtask
 
-    task automatic debug_read_word(
+    task automatic host_read_word(
         input logic [31:0] address,
         output logic [31:0] value,
         output bit ok
@@ -529,7 +532,7 @@ module soc_software_harness
         ok = 1'b0;
         value = '0;
         @(negedge clk);
-        tb_if.debug_mem_req = '{
+        tb_if.host_mem_req = '{
             cmd: MEM_CMD_READ,
             address: address,
             wr_data: '0,
@@ -538,20 +541,20 @@ module soc_software_harness
         for (int cycle = 0; cycle < DEBUG_WAIT_CYCLES; cycle++) begin
             @(posedge clk);
             #1;
-            if (debug_mem_resp.status == DEBUG_MEM_STATUS_DONE) begin
-                value = debug_mem_resp.rd_data;
+            if (host_mem_resp.status == HOST_MEM_STATUS_DONE) begin
+                value = host_mem_resp.rd_data;
                 ok = 1'b1;
                 break;
             end
-            if (debug_mem_resp.status == DEBUG_MEM_STATUS_ERROR)
+            if (host_mem_resp.status == HOST_MEM_STATUS_ERROR)
                 break;
         end
         @(negedge clk);
-        tb_if.debug_mem_req = '0;
+        tb_if.host_mem_req = '0;
         @(posedge clk);
     endtask
 
-    task automatic expect_debug_word(
+    task automatic expect_host_word(
         input string selector,
         input string image_sha256,
         input string oracle,
@@ -564,12 +567,12 @@ module soc_software_harness
         logic [31:0] actual;
         bit ok;
 
-        debug_read_word(address, actual, ok);
+        host_read_word(address, actual, ok);
         checks++;
         if (!ok) begin
             fail_oracle(
                 selector, image_sha256, oracle,
-                $sformatf("debug read failed address=0x%08x", address), errors
+                $sformatf("host read failed address=0x%08x", address), errors
             );
         end else if ((actual & mask) !== (expected & mask)) begin
             fail_oracle(
@@ -581,7 +584,7 @@ module soc_software_harness
         end
     endtask
 
-    task automatic expect_debug_byte(
+    task automatic expect_host_byte(
         input string selector,
         input string image_sha256,
         input string oracle,
@@ -594,13 +597,13 @@ module soc_software_harness
         logic [7:0] actual_byte;
         bit ok;
 
-        debug_read_word(address & 32'hffff_fffc, actual, ok);
+        host_read_word(address & 32'hffff_fffc, actual, ok);
         actual_byte = actual >> (8 * address[1:0]);
         checks++;
         if (!ok) begin
             fail_oracle(
                 selector, image_sha256, oracle,
-                $sformatf("debug read failed address=0x%08x", address), errors
+                $sformatf("host read failed address=0x%08x", address), errors
             );
         end else if (actual_byte !== expected) begin
             fail_oracle(
@@ -622,7 +625,7 @@ module soc_software_harness
         inout int unsigned errors
     );
         for (int index = 0; index < expected.len(); index++) begin
-            expect_debug_byte(
+            expect_host_byte(
                 selector,
                 image_sha256,
                 $sformatf("vga-text-row%0d-column%0d", row, column + index),
@@ -644,7 +647,7 @@ module soc_software_harness
         inout int unsigned checks,
         inout int unsigned errors
     );
-        expect_debug_byte(
+        expect_host_byte(
             selector,
             image_sha256,
             $sformatf("vga-font-code%0d-row%0d", codepoint, row),
@@ -1023,7 +1026,7 @@ module soc_software_harness
             return;
         end
         repeat (8) @(posedge clk);
-        expect_debug_word(
+        expect_host_word(
             selector, image_sha256, "vga-status-visible",
             FROG_MMIO_BASE_ADDR + MMIO_VGA_STATUS_OFFSET,
             32'h0000_0001, 32'h0000_0007, checks, errors
@@ -1038,7 +1041,7 @@ module soc_software_harness
             return;
         end
         repeat (8) @(posedge clk);
-        expect_debug_word(
+        expect_host_word(
             selector, image_sha256, "vga-status-hblank",
             FROG_MMIO_BASE_ADDR + MMIO_VGA_STATUS_OFFSET,
             32'h0000_0002, 32'h0000_0003, checks, errors
@@ -1053,7 +1056,7 @@ module soc_software_harness
             return;
         end
         repeat (8) @(posedge clk);
-        expect_debug_word(
+        expect_host_word(
             selector, image_sha256, "vga-status-vblank",
             FROG_MMIO_BASE_ADDR + MMIO_VGA_STATUS_OFFSET,
             32'h0000_0004, 32'h0000_0005, checks, errors
@@ -1061,6 +1064,6 @@ module soc_software_harness
     endtask
 
     `FROG_ASSERT_NEVER(soc_software_debug_source_collision, clk, tb_if.rst,
-                       uart_debug_mem_req_valid &&
-                       (tb_if.debug_mem_req.cmd != MEM_CMD_NONE))
+                       uart_host_mem_req_valid &&
+                       (tb_if.host_mem_req.cmd != MEM_CMD_NONE))
 endmodule

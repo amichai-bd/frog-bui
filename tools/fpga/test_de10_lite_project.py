@@ -108,7 +108,7 @@ class De10LiteProjectContractTests(unittest.TestCase):
             self.assertRegex(top, rf"\b{re.escape(port)}\b")
         for instance in (
             "u_rv_cpu", "u_rv_memory_subsystem", "u_uart_ctrl",
-            "u_rv_uart_debug_ctrl", "u_frog_de10_25mhz_pll",
+            "u_rv_uart_host_ctrl", "u_frog_de10_25mhz_pll",
             "u_rv_button_reset_sync_ref",
             "u_rv_button_reset_sync_soc",
         ):
@@ -136,7 +136,7 @@ class De10LiteProjectContractTests(unittest.TestCase):
 
         self.assertIn("parameter int UART_CLKS_PER_BIT = 25", top)
         for instance in (
-            "u_uart_ctrl", "u_rv_uart_debug_ctrl", "u_rv_cpu",
+            "u_uart_ctrl", "u_rv_uart_host_ctrl", "u_rv_cpu",
             "u_rv_memory_subsystem",
         ):
             instance_body = top.split(instance, 1)[1].split(");", 1)[0]

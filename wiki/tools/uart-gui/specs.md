@@ -167,7 +167,7 @@ Keyboard Input requires an established packet connection. Submitted text is
 mapped with the same Set-2 table as `interactive-keyboard`; each complete make
 or break event is sent as one acknowledged `APPLICATION_INPUT` packet while the
 CPU keeps running. The first failure stops the operation. There is no retry,
-raw serial mode, SW9 transition, target-output stream, or debug-memory write.
+raw serial mode, SW9 transition, target-output stream, or host-memory write.
 CPU application output remains visible through VGA/LED state.
 
 ## HTTP API

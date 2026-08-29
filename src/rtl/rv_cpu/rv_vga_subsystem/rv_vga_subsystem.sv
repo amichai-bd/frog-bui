@@ -1,6 +1,6 @@
 // VGA text/font memory and scanout subsystem
 //----------------------------------------------------------
-// Integrate CPU/debug memory windows with the 25 MHz pixel-domain display path.
+// Integrate CPU/host memory windows with the 25 MHz pixel-domain display path.
 //----------------------------------------------------------
 
 `include "../../common/macros.svh"

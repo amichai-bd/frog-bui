@@ -55,7 +55,7 @@ module tb_soc_software_c_smoke
         u_harness.halt_for_observation(
             SELECTOR, image_sha256, oracle_checks, oracle_errors
         );
-        u_harness.expect_debug_word(
+        u_harness.expect_host_word(
             SELECTOR, image_sha256, "completion-signature",
             EXPECTED_SIGNATURE_ADDRESS, EXPECTED_SIGNATURE_VALUE,
             32'hffff_ffff, oracle_checks, oracle_errors
@@ -64,7 +64,7 @@ module tb_soc_software_c_smoke
             SELECTOR, image_sha256, 6, 1, "=0",
             oracle_checks, oracle_errors
         );
-        u_harness.expect_debug_byte(
+        u_harness.expect_host_byte(
             SELECTOR, image_sha256, "vga-final-cell-clipped-safe",
             FROG_VGA_TEXT_BASE_ADDR + FROG_VGA_TEXT_ROWS *
                 FROG_VGA_TEXT_COLS - 1,

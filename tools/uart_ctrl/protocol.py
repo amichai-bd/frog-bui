@@ -1,4 +1,4 @@
-"""FROG UART/debug fixed-packet protocol helpers.
+"""FROG UART host/control fixed-packet protocol helpers.
 
 This module intentionally has no serial or third-party dependency.  Hosted
 tests and dry-run callers can therefore validate the complete wire contract
@@ -131,7 +131,7 @@ def _status_remediation(status: Status) -> str:
         Status.ILLEGAL_BYTE_ENABLE: "Use one byte lane, an aligned halfword, or 0xf.",
         Status.CRC_ERROR: "Check the generated packet CRC and UART link integrity.",
         Status.BUSY: "Wait for the active target command to finish, then retry explicitly.",
-        Status.HALT_REQUIRED: "Run halt before memory, reset-PC, or image operations.",
+        Status.HALT_REQUIRED: "Run halt before reset-PC; memory peek/poke remains live.",
         Status.MEMORY_ERROR: "Check the addressed memory region and target memory response.",
         Status.OK: "No remediation is required.",
     }[status]

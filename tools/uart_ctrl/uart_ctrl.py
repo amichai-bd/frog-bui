@@ -1,4 +1,4 @@
-"""Command-line control surface for the FROG UART/debug protocol."""
+"""Command-line control surface for the FROG UART host/control protocol."""
 
 from __future__ import annotations
 
@@ -266,7 +266,7 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
         prog="frog-uart-ctrl",
         description=(
             "Inspect or change an already-running FROG system over the "
-            "UART/debug transport. load-image replaces CPU-visible memory at "
+            "UART host/control transport. load-image replaces CPU-visible memory at "
             "runtime; it does not run Quartus, create a SOF, or use JTAG."
         ),
         allow_abbrev=False,
@@ -382,7 +382,7 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
         ),
         description=(
             "Halt the already-running CPU, write initialized image words over "
-            "UART/debug, reset the PC, and resume. This changes CPU-visible "
+            "UART host/control, reset the PC, and resume. This changes CPU-visible "
             "memory immediately. It does not change FPGA configuration logic, "
             "create a SOF, run Quartus, or program through JTAG."
         ),

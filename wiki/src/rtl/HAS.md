@@ -27,7 +27,7 @@ the RTL-facing integration boundary.
 `frog_cpu_de10_lite_top` is the physical-board integration boundary. It binds
 the DE10-Lite pins to the existing typed CPU/platform interfaces rather than
 reimplementing platform behavior in the board wrapper. It connects the CPU,
-memory subsystem, UART/debug bridge, PS/2 input, VGA output, switches, keys,
+memory subsystem, UART host/control bridge, PS/2 input, VGA output, switches, keys,
 LEDs, and seven-segment displays.
 
 The DE10-Lite realization uses the 25 MHz output of the stable
@@ -50,10 +50,10 @@ platform vocabulary:
 | Category | Owned definitions |
 | --- | --- |
 | Widths and reset | XLEN, instruction/address/register widths, reset PC, and reset values. |
-| Memory map | Generated IMEM, DMEM, MMIO, UART/debug, VGA text, VGA font, MMIO field, and geometry constants from `cfg/memory_map.yaml`. |
+| Memory map | Generated IMEM, DMEM, MMIO, UART host/control, VGA text, VGA font, MMIO field, and geometry constants from `cfg/memory_map.yaml`. |
 | Decode and control | ALU, immediate, branch, memory, writeback, PC-select, decode-class, and CSR enums. |
 | Pipeline interfaces | Fetch, instruction, decode/control, execute, memory-access, writeback, and pipeline-flow records. |
-| Platform interfaces | Memory/MMIO, debug-memory, FPGA I/O, VGA, PS/2, CSR, and committed-retire records. |
+| Platform interfaces | Memory/MMIO, host-memory, FPGA I/O, VGA, PS/2, CSR, and committed-retire records. |
 | Shared helpers | Region decode, word indexing, MMIO access formation, byte merge, and load-data extraction. |
 
 RTL modules import and reuse these definitions instead of creating private
@@ -153,10 +153,10 @@ trap; reset, debug-held, killed, and flushed instructions publish nothing.
 ## Memory And MMIO
 
 `rv_memory_subsystem` integrates instruction memory, data memory, MMIO, VGA
-text/font storage, PS/2 state, and halted-debug memory access. `rv_ma` constructs
+text/font storage, PS/2 state, and live host memory access. `rv_ma` constructs
 the Q103H request, and `rv_ls` decodes its effective byte address into exactly
 one region, positions write data and byte enables, and formats the registered
-Q104H response. IMEM fetch remains combinational; data-side and debug responses
+Q104H response. IMEM fetch remains combinational; data-side and host responses
 follow the documented registered request/response contract.
 
 `rv_mmio` owns the board-visible register table. Switches and keys are readable;
@@ -167,21 +167,23 @@ unmapped offsets return zero without side effects. Exact offsets, masks, reset
 values, and routing are specified in
 `wiki/src/rtl/MAS/MAS_memory_subsystem.md`.
 
-Core and debug traffic share the load/store path. Debug memory access is
-permitted only after the CPU acknowledges halt, preventing instruction fetch or
-architectural execution from racing an image update.
+CPU and host traffic have independent shaping and response paths. DMEM and MMIO
+can accept both in one cycle; a host request waits when it collides with the
+single CPU-side IMEM-data or VGA port. CPU fetch/load/store is never discarded
+or globally halted. Coherent image replacement remains an explicit host
+halt/write/reset-PC/resume workflow.
 
 ## UART And Debug
 
 The UART subsystem provides one 8-N-1 physical transport, fixed packet framing,
-CRC-16/CCITT checking, deterministic command responses, MMIO/debug access, and
+CRC-16/CCITT checking, deterministic command responses, MMIO/host access, and
 packetized application input. `uart_ctrl_pkg` owns the protocol enums, records,
 constants, legality helpers, and CRC function. No switch or hardware mode
 selects between command classes.
 
-`rv_uart_debug_ctrl` enforces halt-before-memory and halt-before-PC-reset. It
-issues one stable debug-memory request, waits for completion or error, and
-retains halt until resume. Load-image is a host-driven sequence of individually
+`rv_uart_host_ctrl` issues stable ready/valid host-memory requests while the CPU
+runs and waits for completion or error. Halt/resume are explicit controls, and
+reset-PC remains halt-qualified. Load-image is a host-driven sequence of individually
 acknowledged writes, not an autonomous RTL file loader. Application-input
 bypasses this halt path and atomically feeds the CPU-visible
 input FIFO while the CPU runs. Host keyboard mapping places complete PS/2
@@ -199,7 +201,7 @@ visible raster. It owns 4096-byte text and font memories, 8x16 glyph lookup,
 25 MHz raster timing, one frame-stable foreground/background color pair, and
 synchronized status. The total raster is 800x525 clocks with active-low sync.
 
-CPU/debug access uses the 50 MHz `clk` domain; scanout uses `clk_25MHz`.
+CPU/host access uses the 50 MHz `clk` domain; scanout uses `clk_25MHz`.
 Text/font storage uses a portable dual-clock model and board-only MAX 10 M9K
 realization. Color crosses into the pixel domain through two sampling flops and
 takes effect only at a frame boundary;
@@ -276,7 +278,7 @@ python tools/build/frog_builder.py -rtl_compile
 It checks the package, macro, and CPU source contracts and can attempt simulator
 compilation when invoked with `-simulator` in an environment that provides the
 required tools. Subsystem behavior is additionally owned by the corresponding
-CPU, UART/debug, VGA, PS/2, MMIO, regression, and FPGA validation specifications.
+CPU, UART host/control, VGA, PS/2, MMIO, regression, and FPGA validation specifications.
 Passing ModelSim ASE compilation is not assertion-execution evidence.
 
 ## Issue #133 Structural Preservation Boundary

@@ -12,7 +12,7 @@ module tb_rv32i_smoke
     logic clk;
     logic clk_25MHz;
     logic debug_halt_ack;
-    t_debug_mem_resp debug_mem_resp;
+    t_host_mem_resp host_mem_resp;
     logic [RV_INSN_W-1:0] imem_instruction_Q101H;
     logic [RV_ADDR_W-1:0] imem_word_addr_Q100H;
     logic                 imem_rd_en_Q100H;
@@ -55,13 +55,13 @@ module tb_rv32i_smoke
         .core2dmem_req_Q103H        (core2dmem_req_Q103H),
         .core2dmem_req_valid_Q103H  (core2dmem_req_valid_Q103H),
         .core2dmem_ready_Q103H      (core2dmem_ready_Q103H),
-        .debug_mem_req              (tb_if.debug_mem_req),
+        .host_mem_req              (tb_if.host_mem_req),
         .fpga_inputs                (fpga_inputs),
         .application_input_host_req       ('0),
         .application_input_host_req_valid (1'b0),
         .imem_instruction_Q101H     (imem_instruction_Q101H),
         .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
-        .debug_mem_resp             (debug_mem_resp),
+        .host_mem_resp             (host_mem_resp),
         .fpga_outputs               (fpga_outputs),
         .mmio_regs                  (mmio_regs),
         .vga_outputs                (vga_outputs),
@@ -113,7 +113,9 @@ module tb_rv32i_smoke
 
     initial begin
         rv_cpu_tb_config tb_config = new();
-        rv_cpu_env env = new(tb_if, tb_config);
+        rv_cpu_env env;
+        void'($value$plusargs("PROGRAM_HEX=%s", tb_config.program_path));
+        env = new(tb_if, tb_config);
         env.run();
     end
 endmodule

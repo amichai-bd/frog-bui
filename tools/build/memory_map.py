@@ -332,7 +332,7 @@ class MemoryMapModel:
                     raise MemoryMapError("linker-section", "linker section is unsafe", yaml_key=f"{key}.linker.section")
             self.regions[name] = Region(name, base, size, access, order, parent, image, linker)
 
-        required = ("imem", "dmem", "mmio", "uart_debug", "vga_text", "vga_font")
+        required = ("imem", "dmem", "mmio", "uart_ctrl", "vga_text", "vga_font")
         for name in required:
             if name not in self.regions:
                 raise MemoryMapError("required-region", f"missing region {name}", yaml_key="regions")
@@ -385,7 +385,7 @@ class MemoryMapModel:
             linker_sections.add(current.linker["section"])
 
     def _validate_registers(self) -> None:
-        _exact_keys(self.registers, ("uart_debug", "board", "vga"), "registers")
+        _exact_keys(self.registers, ("uart_ctrl", "board", "vga"), "registers")
         occupied: dict[int, str] = {}
         register_names: set[str] = set()
         for block_name, raw in self.registers.items():
@@ -393,7 +393,7 @@ class MemoryMapModel:
                 continue
             block_key = f"registers.{block_name}"
             block = _mapping(raw, block_key)
-            if block_name == "uart_debug":
+            if block_name == "uart_ctrl":
                 _exact_keys(
                     block,
                     (
@@ -455,12 +455,12 @@ class MemoryMapModel:
                 expected_names = {
                     "read_masks": (
                         UART_READ_MASK_NAMES
-                        if block_name == "uart_debug"
+                        if block_name == "uart_ctrl"
                         else BOARD_READ_MASK_NAMES
                     ),
                     "write_masks": (
                         UART_WRITE_MASK_NAMES
-                        if block_name == "uart_debug"
+                        if block_name == "uart_ctrl"
                         else BOARD_WRITE_MASK_NAMES
                     ),
                     "reset_values": BOARD_RESET_NAMES,
@@ -475,14 +475,14 @@ class MemoryMapModel:
                         raise MemoryMapError("register-mask-zero", "register mask must not be zero", yaml_key=key)
 
         uart = _mapping(
-            _required(self.registers, "uart_debug", "registers"),
-            "registers.uart_debug",
+            _required(self.registers, "uart_ctrl", "registers"),
+            "registers.uart_ctrl",
         )
         uart_access = _mapping(
-            _required(uart, "access", "registers.uart_debug"),
-            "registers.uart_debug.access",
+            _required(uart, "access", "registers.uart_ctrl"),
+            "registers.uart_ctrl.access",
         )
-        _exact_keys(uart_access, UART_ACCESS_NAMES, "registers.uart_debug.access")
+        _exact_keys(uart_access, UART_ACCESS_NAMES, "registers.uart_ctrl.access")
         expected_uart_access = {
             "status": "ro",
             "control": "wo_w1p",
@@ -494,36 +494,36 @@ class MemoryMapModel:
         if uart_access != expected_uart_access:
             raise MemoryMapError(
                 "register-access",
-                "UART application-input/debug access classes do not match the implemented contract",
-                yaml_key="registers.uart_debug.access",
+                "UART application-input/host-memory access classes do not match the implemented contract",
+                yaml_key="registers.uart_ctrl.access",
             )
         uart_read_masks = _mapping(
-            _required(uart, "read_masks", "registers.uart_debug"),
-            "registers.uart_debug.read_masks",
+            _required(uart, "read_masks", "registers.uart_ctrl"),
+            "registers.uart_ctrl.read_masks",
         )
         uart_write_masks = _mapping(
-            _required(uart, "write_masks", "registers.uart_debug"),
-            "registers.uart_debug.write_masks",
+            _required(uart, "write_masks", "registers.uart_ctrl"),
+            "registers.uart_ctrl.write_masks",
         )
         application_input = _mapping(
-            _required(uart, "application_input", "registers.uart_debug"),
-            "registers.uart_debug.application_input",
+            _required(uart, "application_input", "registers.uart_ctrl"),
+            "registers.uart_ctrl.application_input",
         )
         _exact_keys(
             application_input,
             ("fifo_depth", "data_fields", "status_fields", "control_fields"),
-            "registers.uart_debug.application_input",
+            "registers.uart_ctrl.application_input",
         )
         uart_fifo_depth = _integer(
-            _required(application_input, "fifo_depth", "registers.uart_debug.application_input"),
-            "registers.uart_debug.application_input.fifo_depth",
+            _required(application_input, "fifo_depth", "registers.uart_ctrl.application_input"),
+            "registers.uart_ctrl.application_input.fifo_depth",
             1,
         )
         if uart_fifo_depth & (uart_fifo_depth - 1):
             raise MemoryMapError(
                 "fifo-depth",
                 "UART application-input FIFO depth must be a power of two",
-                yaml_key="registers.uart_debug.application_input.fifo_depth",
+                yaml_key="registers.uart_ctrl.application_input.fifo_depth",
             )
         uart_groups = (
             ("data_fields", UART_DATA_FIELD_NAMES, "rx_data", uart_read_masks),
@@ -532,17 +532,17 @@ class MemoryMapModel:
         )
         for group_name, expected_names, mask_name, masks in uart_groups:
             fields = _mapping(
-                _required(application_input, group_name, "registers.uart_debug.application_input"),
-                f"registers.uart_debug.application_input.{group_name}",
+                _required(application_input, group_name, "registers.uart_ctrl.application_input"),
+                f"registers.uart_ctrl.application_input.{group_name}",
             )
             _exact_keys(
                 fields,
                 expected_names,
-                f"registers.uart_debug.application_input.{group_name}",
+                f"registers.uart_ctrl.application_input.{group_name}",
             )
             aggregate = 0
             for name, value in fields.items():
-                key = f"registers.uart_debug.application_input.{group_name}.{name}"
+                key = f"registers.uart_ctrl.application_input.{group_name}.{name}"
                 if isinstance(value, dict):
                     raise MemoryMapError(
                         "schema-type", f"{key} must be a bit or range", yaml_key=key
@@ -556,21 +556,21 @@ class MemoryMapModel:
                     "field-mask-mismatch",
                     f"{group_name} union does not equal {mask_name} mask",
                     yaml_key=(
-                        "registers.uart_debug.write_masks."
+                        "registers.uart_ctrl.write_masks."
                         if masks is uart_write_masks
-                        else "registers.uart_debug.read_masks."
+                        else "registers.uart_ctrl.read_masks."
                     ) + mask_name,
                 )
         uart_count_width = _field(
             application_input["status_fields"]["count"],
-            "registers.uart_debug.application_input.status_fields.count",
+            "registers.uart_ctrl.application_input.status_fields.count",
             self.data_width,
         )[1]
         if uart_fifo_depth > (1 << uart_count_width) - 1:
             raise MemoryMapError(
                 "fifo-depth",
                 "UART application-input count field cannot represent the configured depth",
-                yaml_key="registers.uart_debug.application_input.fifo_depth",
+                yaml_key="registers.uart_ctrl.application_input.fifo_depth",
             )
 
         board = _mapping(_required(self.registers, "board", "registers"), "registers.board")
@@ -803,10 +803,10 @@ def _ps2_field(model: MemoryMapModel, group: str, name: str) -> tuple[int, int, 
 
 
 def _uart_field(model: MemoryMapModel, group: str, name: str) -> tuple[int, int, int]:
-    value = model.registers["uart_debug"]["application_input"][group][name]
+    value = model.registers["uart_ctrl"]["application_input"][group][name]
     return _field(
         value,
-        f"registers.uart_debug.application_input.{group}.{name}",
+        f"registers.uart_ctrl.application_input.{group}.{name}",
         model.data_width,
     )
 
@@ -814,7 +814,7 @@ def _uart_field(model: MemoryMapModel, group: str, name: str) -> tuple[int, int,
 def render_sv_block(model: MemoryMapModel) -> str:
     r = model.region
     board = model.registers["board"]
-    uart = model.registers["uart_debug"]
+    uart = model.registers["uart_ctrl"]
     vga = model.registers["vga"]
     timing = vga["timing"]
     offsets = {**uart["offsets"], **board["offsets"]}
@@ -831,8 +831,8 @@ def render_sv_block(model: MemoryMapModel) -> str:
         f"    parameter logic [RV_ADDR_W-1:0] FROG_DMEM_BASE_ADDR = {_sv_hex(r('dmem').base)}; // cfg: regions.dmem.base",
         f"    parameter logic [RV_ADDR_W-1:0] FROG_MMIO_BASE_ADDR = {_sv_hex(r('mmio').base)}; // cfg: regions.mmio.base",
         f"    parameter int FROG_MMIO_SIZE_BYTES = {_sv_hex(r('mmio').size)}; // cfg: regions.mmio.size",
-        f"    parameter logic [RV_ADDR_W-1:0] FROG_UART_DEBUG_BASE_ADDR = {_sv_hex(r('uart_debug').base)}; // cfg: regions.uart_debug.base",
-        f"    parameter int FROG_UART_DEBUG_SIZE_BYTES = {_sv_hex(r('uart_debug').size)}; // cfg: regions.uart_debug.size",
+        f"    parameter logic [RV_ADDR_W-1:0] FROG_UART_CTRL_BASE_ADDR = {_sv_hex(r('uart_ctrl').base)}; // cfg: regions.uart_ctrl.base",
+        f"    parameter int FROG_UART_CTRL_SIZE_BYTES = {_sv_hex(r('uart_ctrl').size)}; // cfg: regions.uart_ctrl.size",
         f"    parameter logic [RV_ADDR_W-1:0] FROG_VGA_TEXT_BASE_ADDR = {_sv_hex(r('vga_text').base)}; // cfg: regions.vga_text.base",
         f"    parameter int FROG_VGA_TEXT_SIZE_BYTES = {_sv_hex(r('vga_text').size)}; // cfg: regions.vga_text.size",
         f"    parameter logic [RV_ADDR_W-1:0] FROG_VGA_FONT_BASE_ADDR = {_sv_hex(r('vga_font').base)}; // cfg: regions.vga_font.base",
@@ -871,7 +871,7 @@ def render_sv_block(model: MemoryMapModel) -> str:
         ("ps2_data", "PS2_DATA"), ("ps2_status", "PS2_STATUS"), ("ps2_control", "PS2_CONTROL"),
     ]
     for name, symbol in symbols:
-        block = "uart_debug" if name in uart["offsets"] else "board"
+        block = "uart_ctrl" if name in uart["offsets"] else "board"
         rows.append(f"    parameter logic [31:0] MMIO_{symbol}_OFFSET = {_sv_hex(offsets[name])}; // cfg: registers.{block}.offsets.{name}")
     rd, wr = board["read_masks"], board["write_masks"]
     uart_rd, uart_wr = uart["read_masks"], uart["write_masks"]
@@ -879,17 +879,17 @@ def render_sv_block(model: MemoryMapModel) -> str:
     bits = vga["status_bits"]
     rows.extend([
         "    // Writable/readable masks force reserved register bits to zero.",
-        f"    parameter int          UART_APPLICATION_INPUT_FIFO_DEPTH = {uart_application_input['fifo_depth']}; // cfg: registers.uart_debug.application_input.fifo_depth",
+        f"    parameter int          UART_APPLICATION_INPUT_FIFO_DEPTH = {uart_application_input['fifo_depth']}; // cfg: registers.uart_ctrl.application_input.fifo_depth",
         "    parameter int          UART_APPLICATION_INPUT_COUNT_W = $clog2(UART_APPLICATION_INPUT_FIFO_DEPTH + 1);",
-        f"    parameter logic [31:0] MMIO_UART_STATUS_RD_MASK = {_sv_hex(uart_rd['status'])}; // cfg: registers.uart_debug.read_masks.status",
-        f"    parameter int          MMIO_UART_STATUS_INPUT_READY_BIT = {_uart_field(model, 'status_fields', 'ready')[0]}; // cfg: registers.uart_debug.application_input.status_fields.ready",
-        f"    parameter int          MMIO_UART_STATUS_INPUT_FULL_BIT = {_uart_field(model, 'status_fields', 'full')[0]}; // cfg: registers.uart_debug.application_input.status_fields.full",
-        f"    parameter int          MMIO_UART_STATUS_INPUT_COUNT_LSB = {_uart_field(model, 'status_fields', 'count')[0]}; // cfg: registers.uart_debug.application_input.status_fields.count",
-        f"    parameter int          MMIO_UART_STATUS_INPUT_OVERFLOW_BIT = {_uart_field(model, 'status_fields', 'overflow_seen')[0]}; // cfg: registers.uart_debug.application_input.status_fields.overflow_seen",
-        f"    parameter logic [31:0] MMIO_UART_RX_DATA_RD_MASK = {_sv_hex(uart_rd['rx_data'])}; // cfg: registers.uart_debug.read_masks.rx_data",
-        f"    parameter logic [31:0] MMIO_UART_CONTROL_WR_MASK = {_sv_hex(uart_wr['control'])}; // cfg: registers.uart_debug.write_masks.control",
-        f"    parameter int          MMIO_UART_CONTROL_CLEAR_RX_BIT = {_uart_field(model, 'control_fields', 'clear_rx')[0]}; // cfg: registers.uart_debug.application_input.control_fields.clear_rx",
-        f"    parameter int          MMIO_UART_CONTROL_CLEAR_ERRORS_BIT = {_uart_field(model, 'control_fields', 'clear_errors')[0]}; // cfg: registers.uart_debug.application_input.control_fields.clear_errors",
+        f"    parameter logic [31:0] MMIO_UART_STATUS_RD_MASK = {_sv_hex(uart_rd['status'])}; // cfg: registers.uart_ctrl.read_masks.status",
+        f"    parameter int          MMIO_UART_STATUS_INPUT_READY_BIT = {_uart_field(model, 'status_fields', 'ready')[0]}; // cfg: registers.uart_ctrl.application_input.status_fields.ready",
+        f"    parameter int          MMIO_UART_STATUS_INPUT_FULL_BIT = {_uart_field(model, 'status_fields', 'full')[0]}; // cfg: registers.uart_ctrl.application_input.status_fields.full",
+        f"    parameter int          MMIO_UART_STATUS_INPUT_COUNT_LSB = {_uart_field(model, 'status_fields', 'count')[0]}; // cfg: registers.uart_ctrl.application_input.status_fields.count",
+        f"    parameter int          MMIO_UART_STATUS_INPUT_OVERFLOW_BIT = {_uart_field(model, 'status_fields', 'overflow_seen')[0]}; // cfg: registers.uart_ctrl.application_input.status_fields.overflow_seen",
+        f"    parameter logic [31:0] MMIO_UART_RX_DATA_RD_MASK = {_sv_hex(uart_rd['rx_data'])}; // cfg: registers.uart_ctrl.read_masks.rx_data",
+        f"    parameter logic [31:0] MMIO_UART_CONTROL_WR_MASK = {_sv_hex(uart_wr['control'])}; // cfg: registers.uart_ctrl.write_masks.control",
+        f"    parameter int          MMIO_UART_CONTROL_CLEAR_RX_BIT = {_uart_field(model, 'control_fields', 'clear_rx')[0]}; // cfg: registers.uart_ctrl.application_input.control_fields.clear_rx",
+        f"    parameter int          MMIO_UART_CONTROL_CLEAR_ERRORS_BIT = {_uart_field(model, 'control_fields', 'clear_errors')[0]}; // cfg: registers.uart_ctrl.application_input.control_fields.clear_errors",
         f"    parameter logic [31:0] MMIO_HEX_WR_MASK = {_sv_hex(wr['hex0_hex5'])}; // cfg: registers.board.write_masks.hex0_hex5",
         f"    parameter logic [31:0] MMIO_LEDR_WR_MASK = {_sv_hex(wr['ledr'])}; // cfg: registers.board.write_masks.ledr",
         f"    parameter logic [31:0] MMIO_VGA_TEXT_COLOR_WR_MASK = {_sv_hex(wr['vga_text_color'])}; // cfg: registers.board.write_masks.vga_text_color",
@@ -924,7 +924,7 @@ def render_sv_block(model: MemoryMapModel) -> str:
 def render_c_header(model: MemoryMapModel) -> str:
     r = model.region
     board = model.registers["board"]
-    uart = model.registers["uart_debug"]
+    uart = model.registers["uart_ctrl"]
     vga = model.registers["vga"]
     rd, wr = board["read_masks"], board["write_masks"]
     uart_rd, uart_wr = uart["read_masks"], uart["write_masks"]
@@ -935,7 +935,7 @@ def render_c_header(model: MemoryMapModel) -> str:
         f" * Regenerate with: {GENERATE_COMMAND}",
         " */", "", "#ifndef FROG_MEMORY_MAP_H", "#define FROG_MEMORY_MAP_H", "",
     ]
-    for name in ("imem", "dmem", "mmio", "uart_debug", "vga_text", "vga_font"):
+    for name in ("imem", "dmem", "mmio", "uart_ctrl", "vga_text", "vga_font"):
         symbol = name.upper()
         rows.append(f"#define FROG_{symbol}_BASE {_c_hex(r(name).base)} /* cfg: regions.{name}.base */")
         rows.append(f"#define FROG_{symbol}_SIZE {_c_hex(r(name).size)} /* cfg: regions.{name}.size */")
@@ -950,7 +950,7 @@ def render_c_header(model: MemoryMapModel) -> str:
         ("ps2_data", "PS2_DATA"), ("ps2_status", "PS2_STATUS"), ("ps2_control", "PS2_CONTROL"),
     ]
     for name, symbol in symbols:
-        block = "uart_debug" if name in uart["offsets"] else "board"
+        block = "uart_ctrl" if name in uart["offsets"] else "board"
         rows.append(f"#define FROG_MMIO_{symbol}_OFFSET {_c_hex(offsets[name])} /* cfg: registers.{block}.offsets.{name} */")
     mask = lambda group, name: _ps2_field(model, group, name)[2]
     bits = vga["status_bits"]

@@ -21,7 +21,7 @@ class FriendlyBuilderCliTests(unittest.TestCase):
 
     def test_named_test_mappings(self):
         expected = {
-            "uart-debug-smoke": ["-uart_debug_smoke"],
+            "uart-host-smoke": ["-uart_host_smoke"],
             "mmio-register-smoke": ["-mmio_smoke"],
             "ps2-keyboard-smoke": ["-ps2_smoke"],
             "vga-display-smoke": ["-vga_smoke"],
@@ -822,30 +822,30 @@ class BuilderUxTests(unittest.TestCase):
             "ok": True,
             "result": "PASS",
             "simulator": "modelsim",
-            "reason": "directed tb_uart_debug_smoke completed",
+            "reason": "directed tb_uart_host_smoke completed",
             "checks": [
-                {"path": "src/dv/uart_ctrl/tb/tb_uart_debug_smoke.sv", "ok": True, "missing": []},
+                {"path": "src/dv/uart_ctrl/tb/tb_uart_host_smoke.sv", "ok": True, "missing": []},
             ],
             "commands": [
-                {"command": ["vsim", "-c", "tb_uart_debug_smoke"], "ok": True},
+                {"command": ["vsim", "-c", "tb_uart_host_smoke"], "ok": True},
             ],
             "tb_summary_lines": [
                 "UART debug TB summary: observed=11 pass=11 fail=0",
             ],
-            "log_latest": "workdir/builder-logs/uart_debug_smoke_latest.log",
-            "log_stamped": "workdir/builder-logs/uart_debug_smoke_20260819-120002.log",
+            "log_latest": "workdir/builder-logs/uart_host_smoke_latest.log",
+            "log_stamped": "workdir/builder-logs/uart_host_smoke_20260819-120002.log",
         }
         with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
-            text = frog_builder._render_uart_debug_smoke_text(report)
+            text = frog_builder._render_uart_host_smoke_text(report)
         self.assertIn("UART debug TB summary:", text)
         self.assertIn("RESULT: PASS", text)
-        self.assertIn("Log: workdir/builder-logs/uart_debug_smoke_latest.log", text)
+        self.assertIn("Log: workdir/builder-logs/uart_host_smoke_latest.log", text)
 
     def test_tb_summary_extraction_keeps_uart_application_input_evidence(self):
         extracted = frog_builder._extract_tb_summary_lines(
             "SoC software TB summary: selector=uart-application-input errors=0\n"
             "UART application-input evidence: retires_during=946 "
-            "debug_requests=0 halt_cycles=0\n"
+            "host_requests=0 halt_cycles=0\n"
             "RESULT: PASS\n"
         )
         self.assertEqual(
@@ -853,7 +853,7 @@ class BuilderUxTests(unittest.TestCase):
             [
                 "SoC software TB summary: selector=uart-application-input errors=0",
                 "UART application-input evidence: retires_during=946 "
-                "debug_requests=0 halt_cycles=0",
+                "host_requests=0 halt_cycles=0",
             ],
         )
 
@@ -880,12 +880,12 @@ class BuilderUxTests(unittest.TestCase):
             "result": "FAIL",
             "tests": [
                 {
-                    "label": "uart-debug-smoke",
-                    "selector": "uart-debug-smoke",
+                    "label": "uart-host-smoke",
+                    "selector": "uart-host-smoke",
                     "runner": "self-hosted",
                     "result": "PASS",
                     "ok": True,
-                    "log": "workdir/regression/level0/uart-debug-smoke.log",
+                    "log": "workdir/regression/level0/uart-host-smoke.log",
                 },
                 {
                     "label": "mmio-register-smoke",
@@ -905,7 +905,7 @@ class BuilderUxTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"NO_COLOR": "1"}, clear=False):
             text = frog_builder._render_regression_text(report)
         self.assertIn("tests: 1/2 FAIL", text)
-        self.assertIn("uart-debug-smoke", text)
+        self.assertIn("uart-host-smoke", text)
         self.assertIn("mmio-register-smoke", text)
         self.assertIn("missing markers: MMIO TB summary:", text)
         self.assertIn("log: workdir/regression/level0/mmio-register-smoke.log", text)
@@ -923,37 +923,37 @@ class RegressionRunnerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must define failure_triage"):
             frog_builder._regression_tests_for_level(manifest, "level0")
 
-    def test_uart_debug_smoke_dry_run_is_planned_not_executed(self):
-        report = frog_builder.run_uart_debug_smoke(dry_run=True)
+    def test_uart_host_smoke_dry_run_is_planned_not_executed(self):
+        report = frog_builder.run_uart_host_smoke(dry_run=True)
 
         self.assertTrue(report["ok"])
         self.assertEqual(report["result"], "planned")
         self.assertEqual(report["simulator"], "not-run")
         self.assertIn("simulation did not run", report["reason"])
 
-    def test_uart_debug_smoke_is_registered_for_regression(self):
+    def test_uart_host_smoke_is_registered_for_regression(self):
         manifest = frog_builder._load_regression_manifest()
         tests = frog_builder._regression_tests_for_level(manifest, "level0")
-        uart = [test for test in tests if test["label"] == "uart-debug-smoke"]
+        uart = [test for test in tests if test["label"] == "uart-host-smoke"]
 
         self.assertEqual(len(uart), 1)
-        self.assertEqual(uart[0]["builder_action"], "-uart_debug_smoke")
+        self.assertEqual(uart[0]["builder_action"], "-uart_host_smoke")
 
     @mock.patch.object(frog_builder.shutil, "which", side_effect=lambda name: name)
     @mock.patch.object(frog_builder, "_run_command")
-    def test_uart_debug_smoke_compiles_complete_source_list(self, run_command, _which):
+    def test_uart_host_smoke_compiles_complete_source_list(self, run_command, _which):
         run_command.return_value = {
             "ok": True, "returncode": 0, "timeout": False,
-            "output": "UART debug TB summary:\nRESULT: PASS\n",
+            "output": "UART host TB summary:\nRESULT: PASS\n",
         }
-        report = frog_builder.run_uart_debug_smoke()
+        report = frog_builder.run_uart_host_smoke()
         self.assertTrue(report["ok"])
         compile_command = run_command.call_args_list[1].args[0]
         simulate_command = run_command.call_args_list[2].args[0]
 
         for source in ("uart_ctrl_rx.sv", "uart_ctrl_tx.sv",
                        "uart_ctrl_packet_rx.sv", "uart_ctrl_packet_tx.sv",
-                       "uart_ctrl.sv", "rv_uart_debug_ctrl.sv"):
+                       "uart_ctrl.sv", "rv_uart_host_ctrl.sv"):
             self.assertTrue(any(str(item).endswith(source)
                                 for item in compile_command), source)
         self.assertIn("-lib", simulate_command)
@@ -963,17 +963,17 @@ class RegressionRunnerTests(unittest.TestCase):
         )
         self.assertEqual(
             run_command.call_args_list[2].args[1],
-            frog_builder.REPO_ROOT / "workdir" / "uart-debug-smoke",
+            frog_builder.REPO_ROOT / "workdir" / "uart-host-smoke",
         )
 
     @mock.patch.object(frog_builder.shutil, "which", side_effect=lambda name: name)
     @mock.patch.object(frog_builder, "_run_command")
-    def test_uart_debug_smoke_fails_without_pass_marker(self, run_command, _which):
+    def test_uart_host_smoke_fails_without_pass_marker(self, run_command, _which):
         run_command.return_value = {
             "ok": True, "returncode": 0, "timeout": False,
             "output": "simulator exited without testbench summary\n",
         }
-        report = frog_builder.run_uart_debug_smoke()
+        report = frog_builder.run_uart_host_smoke()
 
         self.assertFalse(report["ok"])
         self.assertEqual(report["result"], "FAIL")

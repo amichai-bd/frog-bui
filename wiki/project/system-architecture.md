@@ -13,7 +13,7 @@ FROG is a compact RV32I platform with:
 
 - CPU RTL under `src/rtl/rv_cpu/`.
 - Memory and MMIO contracts shared through RTL packages and configuration.
-- UART/debug, PS2/input, VGA/display, and board-visible FPGA I/O.
+- UART host/control, PS2/input, VGA/display, and board-visible FPGA I/O.
 - Freestanding software images built into memory artifacts.
 - DV environments that compare committed CPU behavior against a reference model.
 - Builder-owned flows for simulation, software images, FPGA work, statistics,
@@ -42,13 +42,13 @@ an explanatory snapshot; the YAML and its generated consumers remain enforceable
 | IMEM | `0x0000_0000` | `0x0001_0000` | Instruction fetch and debug/image load. Fetch read is combinational. |
 | DMEM | `0x1000_0000` | `0x0001_0000` | CPU load/store data memory and debug load. |
 | MMIO aperture | `0x2000_0000` | `0x0001_0000` | Platform control/status registers (`rv_mmio`). |
-| UART application-input window | `0x2000_0000` | `0x0000_0100` | CPU-visible input FIFO registers at offsets `0x00`-`0x0c`; debug/control and application input share one packet transport. |
-| VGA text | `0x2000_1000` | `0x0000_1000` | 80x30 byte-per-cell character storage; CPU/debug writable and VGA readable. |
-| VGA font | `0x2000_2000` | `0x0000_1000` | 256 glyphs x 16 rows x one byte; CPU/debug writable and VGA readable. |
+| UART application-input window | `0x2000_0000` | `0x0000_0100` | CPU-visible input FIFO registers at offsets `0x00`-`0x0c`; host/control and application input share one packet transport. |
+| VGA text | `0x2000_1000` | `0x0000_1000` | 80x30 byte-per-cell character storage; CPU/host writable and VGA readable. |
+| VGA font | `0x2000_2000` | `0x0000_1000` | 256 glyphs x 16 rows x one byte; CPU/host writable and VGA readable. |
 
 Routing rules:
 
-- CPU load/store and halted debug/image-load traffic share one shaping path
+- CPU load/store and halted host/image-load traffic share one shaping path
   through `rv_ls` inside `rv_memory_subsystem`.
 - VGA text/font windows sit inside the MMIO aperture numerically and must be
   matched before the remaining aperture becomes MMIO register space.
@@ -86,7 +86,7 @@ FIFO, PS/2 receiver, and VGA
 records proven in simulation. It does not define an FPGA-only architecture.
 
 The board derives one 25 MHz SoC clock from its 50 MHz reference. CPU/platform,
-UART/debug, PS/2, and VGA all use that clock, avoiding board-level functional
+UART host/control, PS/2, and VGA all use that clock, avoiding board-level functional
 clock crossings. Reset asserts from active-low `KEY[0]` and releases
 synchronously after the generated clock locks.
 Quartus execution and every generated database/report/bitstream remain

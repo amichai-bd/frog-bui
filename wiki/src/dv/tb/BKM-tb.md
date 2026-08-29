@@ -116,7 +116,7 @@ instructions are not committed and are not forwarded for comparison.
 | --- | --- | --- |
 | `rv_cpu_env` | Composes the agent, tracker, model hook, scoreboard, and end-of-test policy. | `env.md` |
 | `rv_cpu_agent` | Groups the CPU BFM, active driver, and passive monitor. | `agent.md` |
-| `rv_cpu_bfm` | Owns reset, debug-memory program loading, and CPU start tasks. | `bfm.md` |
+| `rv_cpu_bfm` | Owns reset, host-memory program loading, and CPU start tasks. | `bfm.md` |
 | `rv_cpu_driver` | Converts the smoke request into BFM calls. | `driver.md` |
 | `rv_cpu_monitor` | Samples typed retire records and lower-level hazard observation without driving. | `monitor.md` |
 | `rv_cpu_retirement_tracker` | Publishes only events for which `retire_valid_Q104H` is committed. | `retirement-tracker.md` |
@@ -135,7 +135,7 @@ model. Trap fields are compared now and remain zero until the RTL implements
 architectural trap retirement.
 
 For executable SoC software, a reusable harness/adapter may centralize clocks,
-reset, controlled memory poisoning/loading, public debug requests, serialized
+reset, controlled memory poisoning/loading, public host requests, serialized
 input, and peripheral observation. Necessary storage hierarchy is confined to
 that adapter and documented as setup/inspection only. Selector tops specify
 signature, timeout, stimulus sequence, and semantic public oracles; they do not

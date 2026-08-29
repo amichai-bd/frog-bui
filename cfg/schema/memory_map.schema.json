@@ -51,9 +51,9 @@
     "registers": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["uart_debug", "board", "vga"],
+      "required": ["uart_ctrl", "board", "vga"],
       "properties": {
-        "uart_debug": {"$ref": "#/$defs/uartBlock"},
+        "uart_ctrl": {"$ref": "#/$defs/uartBlock"},
         "board": {"$ref": "#/$defs/boardBlock"},
         "vga": {"$ref": "#/$defs/vgaBlock"}
       }

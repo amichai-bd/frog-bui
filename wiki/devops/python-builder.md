@@ -58,7 +58,7 @@ python tools/build/frog_builder.py <action> [flags]
 | `-mmio_smoke` | self-hosted local | Compile and execute `tb_mmio_smoke` with `vlib`/`vlog`/`vsim`; `-dry_run` validates the checked-in command contract without claiming simulation passed. |
 | `-csr_smoke` | self-hosted local | Compile and execute the focused CSR legality, trap/`mret`, reset, counter inhibit/rollover/stall/debug-hold, and LFSR test. |
 | `-ps2_smoke` | self-hosted local | Compile and execute asynchronous serialized PS2 receive, FIFO/MMIO counts/pop/clear priorities, error, disable, partial-write, and overflow coverage with a 120-second simulation timeout; `-dry_run` validates the contract without claiming simulation passed. Help is side-effect free and unknown flags are usage errors. |
-| `-uart_debug_smoke` | self-hosted local | Compile and execute UART packet monitor/checker and CPU debug-bridge coverage; `-dry_run` validates the contract without claiming simulation passed. |
+| `-uart_host_smoke` | self-hosted local | Compile and execute UART packet monitor/checker and host-bridge coverage; `-dry_run` validates the contract without claiming simulation passed. |
 | `-software_image` | hosted dry-run / local toolchain | Validate or build deterministic ELF, debug sidecars, BIN/HEX, IMEM/DMEM/VGA-text/VGA-font MIF, and manifest artifacts for a software selector. `-software_toolchain wsl` explicitly selects the default WSL distribution on Windows. |
 | `-vga_smoke` | self-hosted simulator | Run the directed VGA text/font memory, glyph-pixel, raster-timing, and status simulation. |
 | `-regfile_smoke` | self-hosted simulator | Run focused x0, every-address, dual-read, Q104H bypass, reset, and unknown-address register-file simulation. |
@@ -115,7 +115,7 @@ and builder-owned Quartus/reload targets plus planned later families:
 | `mmio_smoke` | DV smoke | implemented directed component simulation | self-hosted |
 | `ps2_smoke` | DV smoke | implemented serial/FIFO/MMIO component simulation | self-hosted |
 | `csr_smoke` | DV smoke | implemented CSR/trap/counter/`mret` simulation | self-hosted |
-| `uart_debug_smoke` | DV smoke | implemented packet/bridge simulation | self-hosted |
+| `uart_host_smoke` | DV smoke | implemented packet/bridge simulation | self-hosted |
 | `vga_smoke` | DV smoke | implemented text/font/pixel/timing/status simulation | self-hosted |
 | `software_image` | software image | implemented deterministic RV32I artifact build; dry-run needs no toolchain | hosted |
 | `software_image_sim` | software-image simulation test | implemented executable `c-smoke`, `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo` SoC tests | self-hosted |
@@ -179,7 +179,7 @@ The decode-control type marker is the single name `t_dec_ctrl`.
 
 Human-facing text output for `-rtl_compile`, `-dv_compile -simulator`,
 simulator smoke actions (`-rv32i_smoke`, `-mmio_smoke`, `-ps2_smoke`,
-`-uart_debug_smoke`), `-rv32i_conformance`,
+`-uart_host_smoke`), `-rv32i_conformance`,
 and `-regression` colors `PASS` green, `FAIL` red, and `PLANNED` yellow when
 stdout is a TTY and `NO_COLOR` is unset. Use `FORCE_COLOR=1` to force ANSI
 colors in redirected contexts. Terminal output summarizes static checks and
@@ -382,7 +382,7 @@ policy. Generated filelists may be written under `workdir/build/`; checked-in
 manifests and specs stay under `cfg/`, `src/`, `tools/`, and `wiki/`.
 
 `cfg/memory_map.yaml` is the checked-in seed for IMEM, DMEM, MMIO,
-UART/debug-visible regions, VGA text memory, VGA font memory, and register
+UART host/control-visible regions, VGA text memory, VGA font memory, and register
 offsets. RTL, SW, DV, and FPGA specs must consume this map instead of
 duplicating address constants.
 
@@ -415,8 +415,8 @@ trees, and wiki specs. Generated output stays out of source control:
 | `python tools/build/frog_builder.py -mmio_smoke` | Compiles and runs `tb_mmio_smoke` with ModelSim/Questa and requires its summary and `RESULT: PASS` markers. |
 | `python tools/build/frog_builder.py -ps2_smoke -dry_run` | Validates PS2 RTL, descriptor, testbench, and command wiring without running a simulator. |
 | `python tools/build/frog_builder.py -ps2_smoke` | Compiles and runs `tb_ps2_keyboard_smoke` with ModelSim/Questa and requires its summary and `RESULT: PASS` markers. |
-| `python tools/build/frog_builder.py -uart_debug_smoke -dry_run` | Validates UART/debug RTL, descriptor, monitor, checker, and command wiring without running a simulator. |
-| `python tools/build/frog_builder.py -uart_debug_smoke` | Compiles and runs `tb_uart_debug_smoke` with ModelSim/Questa and requires its summary and `RESULT: PASS` markers. |
+| `python tools/build/frog_builder.py -uart_host_smoke -dry_run` | Validates UART host/control RTL, descriptor, monitor, checker, and command wiring without running a simulator. |
+| `python tools/build/frog_builder.py -uart_host_smoke` | Compiles and runs `tb_uart_host_smoke` with ModelSim/Questa and requires its summary and `RESULT: PASS` markers. |
 | `python tools/build/frog_builder.py -regression -level level0 -dry_run` | Validates and expands the fast platform manifest without running tests or writing logs. |
 | `python tools/build/frog_builder.py -rv32i_conformance -level all -dry_run -json` | Validates all eleven descriptors, exact level membership, memory-map binding, and generated-image plans without tools or writes. |
 | `python tools/build/frog_builder.py -rv32i_conformance -level level2 -software_toolchain wsl` | Cross-compiles and runs the focused fence/alignment programs with native ModelSim/Questa and requires both program signatures plus exact trap counts. |

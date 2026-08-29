@@ -1,12 +1,12 @@
 # Tool Specification: UART CLI
 
-`frog-uart-ctrl` implements the version-1, fixed 16-byte UART/debug protocol in
+`frog-uart-ctrl` implements the version-1, fixed 16-byte UART host/control protocol in
 `wiki/src/rtl/MAS/MAS_uart.md`. The Python codec is hardware-independent;
 `--dry-run` validates and prints exact packets, while live commands lazily use
 the selected D2XX or pyserial backend and require an explicit port.
 
 `application-input` uses the same packet codec and enqueues bytes for running
-CPU software without generating a halt or debug-memory request.
+CPU software without generating a halt or host-memory request.
 `interactive-input` is a Windows PowerShell convenience loop over that same
 finite packet operation; it is not another target protocol or UART endpoint.
 `input-key` and `interactive-keyboard` add a Set-2 mapping layer while retaining
@@ -332,4 +332,4 @@ Explicit MIF loading parses the configured canonical YAML through
 `tools.build.memory_map`. Generated-manifest loading requires the current
 schema/hash and exact canonical region metadata before any live transport
 opens. The CLI does not own address defaults or a YAML parser. This remains UART
-debug writes, not Issue #33 Quartus MIF reload.
+host writes, not Issue #33 Quartus MIF reload.

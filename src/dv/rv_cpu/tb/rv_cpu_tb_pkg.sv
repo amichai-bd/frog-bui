@@ -1088,7 +1088,7 @@ package rv_cpu_tb_pkg;
         task initialize();
             vif.run_phase     = 1'b0;
             vif.debug_pc_rst  = 1'b0;
-            vif.debug_mem_req = '0;
+            vif.host_mem_req = '0;
             vif.rst           = 1'b1;
         endtask
 
@@ -1110,13 +1110,13 @@ package rv_cpu_tb_pkg;
             @(posedge vif.clk);
 
             for (int i = 0; i < load_words; i++) begin
-                vif.debug_mem_req.cmd     = MEM_CMD_WRITE;
-                vif.debug_mem_req.address = FROG_IMEM_BASE_ADDR + (i * 4);
-                vif.debug_mem_req.wr_data = program_words[i];
-                vif.debug_mem_req.byte_en = MEM_BYTE_EN_WORD;
+                vif.host_mem_req.cmd     = MEM_CMD_WRITE;
+                vif.host_mem_req.address = FROG_IMEM_BASE_ADDR + (i * 4);
+                vif.host_mem_req.wr_data = program_words[i];
+                vif.host_mem_req.byte_en = MEM_BYTE_EN_WORD;
                 @(posedge vif.clk);
             end
-            vif.debug_mem_req = '0;
+            vif.host_mem_req = '0;
             @(posedge vif.clk);
         endtask
 

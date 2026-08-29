@@ -13,7 +13,7 @@ and FPGA specifications.
 FROG verification combines focused component tests with architectural CPU
 comparison and executable software integration. The plan covers:
 
-- component behavior for memory, MMIO, UART/debug, PS/2, and VGA;
+- component behavior for memory, MMIO, UART host/control, PS/2, and VGA;
 - RV32I-based CPU execution, hazards, control flow, loads/stores, bounded CSR
   operations, illegal-instruction traps, and `mret`;
 - committed-instruction comparison against an independent reference model;
@@ -133,26 +133,27 @@ expected/actual data, request fields, ready state, and cycle.
 
 ### UART And Debug Transport
 
-The `-uart_debug_smoke` builder action feeds raw packet bytes through the parser. A
+The `-uart_host_smoke` builder action feeds raw packet bytes through the parser. A
 passive monitor uses a DV-owned CRC implementation and a checker compares every
 public transaction field. Cases include ping, read/write, burst read/write, bad
 CRC and recovery, reserved opcode, invalid length, truncated-packet timeout and
-recovery, and reset during a partial packet. Debug-control cases cover
-halt-required rejection, confirmed halt, single-cycle memory read/write and
-IMEM load requests, burst request, reset-PC qualification, and resume.
+recovery, and reset during a partial packet. Host-control cases cover live
+unhalted memory access, multi-cycle ready backpressure, confirmed explicit halt,
+memory read/write and IMEM load requests, reset-PC qualification, and resume.
 
 The same executable smoke sends packetized application-input through the common
 serial parser/dispatcher. It checks one-to-four-byte ordering, CPU pop while
 running, full-FIFO atomic busy rejection, error clear, and that malformed,
-ping, and debug traffic cannot enqueue input. `-mmio_smoke` checks status
+ping, and host-memory traffic cannot enqueue input. `-mmio_smoke` checks status
 packing, reserved TX behavior, and that input pop/control pulses occur only on
 accepted lane-zero MMIO accesses.
 
-Full debug-memory readback and byte-enable scoreboarding and failed-beat burst
-termination remain gaps. The level1 `uart-application-input-soc-software` test
+`-vga_smoke` adds simultaneous CPU/host DMEM and MMIO accesses, same-word
+deferral, VGA single-port arbitration, and host readback. Failed-beat burst
+termination remains a gap. The level1 `uart-application-input-soc-software` test
 serializes a real packet through the dispatcher and FIFO, observes the CPU's
 retired UART RX-data MMIO read, proves retirement before/during/after input, and
-requires zero debug-memory, halt, and reset-PC activity. Physical UART/link and
+requires zero host-memory, halt, and reset-PC activity. Physical UART/link and
 DE10-Lite acceptance remain separate hardware evidence.
 
 ### PS/2 Input And FIFO
@@ -307,7 +308,7 @@ Known gaps include:
 - formal/external compliance, exhaustive encoding/value sweeps, and unsupported ISA extensions;
 - broader randomized, constrained-random, functional-coverage, and code-coverage
   closure;
-- the UART/debug end-to-end cases listed in its component section;
+- the UART host/control end-to-end cases listed in its component section;
 - VGA frame-image comparison and physical-monitor acceptance;
 - physical UART-link reliability/board acceptance and wider interactive console cases;
 - full assertion execution when only ModelSim ASE is available; and
@@ -320,7 +321,7 @@ coverage, and state the strongest evidence actually obtained.
 
 ## Issue #133 Structural And Storage Coverage
 
-Hosted `-rtl_compile` runs a token-aware structural check with positive and negative fixtures; it reports diagnostics rather than claiming simulation. Self-hosted `-regfile_smoke` directly covers all register-file structure and unknown-address behavior, while existing RV32I smoke covers producer distances. `-vga_smoke` first initializes every text/font location through its testbench-owned debug port, then checks text/font full and partial byte writes plus a full known-output scan, so it no longer depends on RTL `initial` storage state. PS2, UART, and VGA status/color CDC behavior remains covered by their directed component tests. On 2026-08-14, the #32 builder actions ran on the required licensed split host (Windows Quartus 25.1std, WSL RISC-V GCC): synthesis verified IMEM/DMEM and all eight VGA M9K lanes, and full compile passed with positive setup/hold/recovery/removal/pulse-width slack. The matching detached `origin/main` build proved no #133 timing, resource, or memory-inference regression.
+Hosted `-rtl_compile` runs a token-aware structural check with positive and negative fixtures; it reports diagnostics rather than claiming simulation. Self-hosted `-regfile_smoke` directly covers all register-file structure and unknown-address behavior, while existing RV32I smoke covers producer distances. `-vga_smoke` first initializes every text/font location through its testbench-owned host port, then checks text/font full and partial byte writes plus a full known-output scan, so it no longer depends on RTL `initial` storage state. PS2, UART, and VGA status/color CDC behavior remains covered by their directed component tests. On 2026-08-14, the #32 builder actions ran on the required licensed split host (Windows Quartus 25.1std, WSL RISC-V GCC): synthesis verified IMEM/DMEM and all eight VGA M9K lanes, and full compile passed with positive setup/hold/recovery/removal/pulse-width slack. The matching detached `origin/main` build proved no #133 timing, resource, or memory-inference regression.
 
 
 ## Canonical Memory-Map Verification

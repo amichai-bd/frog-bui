@@ -181,7 +181,7 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(wait_operation(self.controller)["status"], "passed")
         self.assertEqual(self.controller.state()["board"]["vga_text_color"], 0xA0)
 
-    def test_board_refresh_auto_pauses_and_restores_unknown_cpu(self) -> None:
+    def test_board_refresh_reads_live_without_changing_unknown_cpu_state(self) -> None:
         self.controller.connect("COM_TEST", 115200, 0.1)
         wait_operation(self.controller)
         packet_count = len(self.transports[-1].packets)
@@ -190,24 +190,22 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(operation["status"], "passed")
         packets = self.transports[-1].packets[packet_count:]
         self.assertEqual([protocol.Opcode(packet[2]) for packet in packets], [
-            protocol.Opcode.HALT,
             protocol.Opcode.BURST_READ,
-            protocol.Opcode.RESUME,
         ])
-        self.assertEqual(self.controller.state()["cpu"]["state"], "running")
+        self.assertEqual(self.controller.state()["cpu"]["state"], "unknown")
 
-    def test_memory_actions_fail_before_transport_when_cpu_is_not_halted(self) -> None:
+    def test_memory_actions_run_live_when_cpu_is_not_halted(self) -> None:
         self.controller.connect("COM_TEST", 115200, 0.1)
         wait_operation(self.controller)
         transport = self.transports[-1]
         packet_count = len(transport.packets)
         self.controller.memory_read(0x20000038)
         operation = wait_operation(self.controller)
-        self.assertEqual(operation["status"], "failed")
-        self.assertEqual(operation["error"]["kind"], "invalid-state")
-        self.assertEqual(len(transport.packets), packet_count)
+        self.assertEqual(operation["status"], "passed")
+        self.assertEqual(len(transport.packets), packet_count + 1)
+        self.assertEqual(protocol.Opcode(transport.packets[-1][2]), protocol.Opcode.READ)
 
-    def test_vga_snapshot_halts_reads_exact_bytes_and_restores_running_state(self) -> None:
+    def test_vga_snapshot_reads_live_without_changing_running_state(self) -> None:
         transport = self.connect_and_halt()
         self.controller.cpu_command("resume")
         self.assertEqual(wait_operation(self.controller)["status"], "passed")
@@ -224,8 +222,8 @@ class ControllerTests(unittest.TestCase):
         operation = wait_operation(self.controller)
         self.assertEqual(operation["status"], "passed")
         packets = transport.packets[before:]
-        self.assertEqual(protocol.Opcode(packets[0][2]), protocol.Opcode.HALT)
-        self.assertEqual(protocol.Opcode(packets[-1][2]), protocol.Opcode.RESUME)
+        self.assertEqual(protocol.Opcode(packets[0][2]), protocol.Opcode.BURST_READ)
+        self.assertEqual(protocol.Opcode(packets[-1][2]), protocol.Opcode.BURST_READ)
         self.assertEqual(
             sum(
                 protocol.Opcode(packet[2]) == protocol.Opcode.BURST_READ
@@ -239,16 +237,16 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(len(state["vga"]["codes"]), 2400)
         self.assertEqual(len(state["vga"]["font_rows"]), 4096)
         self.assertEqual(state["vga"]["font_rows"][:4], [1, 0, 0, 0])
-        self.assertTrue(state["vga"]["exact_raster"])
+        self.assertFalse(state["vga"]["exact_raster"])
 
-    def test_vga_snapshot_from_unknown_state_restores_cpu_running(self) -> None:
+    def test_vga_snapshot_from_unknown_state_preserves_unknown_state(self) -> None:
         self.controller.connect("COM_TEST", 115200, 0.1)
         wait_operation(self.controller)
         transport = self.transports[-1]
         self.controller.refresh_vga()
         self.assertEqual(wait_operation(self.controller)["status"], "passed")
-        self.assertEqual(self.controller.state()["cpu"]["state"], "running")
-        self.assertEqual(protocol.Opcode(transport.packets[-1][2]), protocol.Opcode.RESUME)
+        self.assertEqual(self.controller.state()["cpu"]["state"], "unknown")
+        self.assertEqual(protocol.Opcode(transport.packets[-1][2]), protocol.Opcode.BURST_READ)
 
     def test_play_game_reloads_registered_image_from_compatible_base(self) -> None:
         self.controller._programs = lambda: [
@@ -302,7 +300,7 @@ class ControllerTests(unittest.TestCase):
             for packet in uart_transport.packets
         ])
 
-    def test_failed_vga_snapshot_restores_known_running_state_without_retry(self) -> None:
+    def test_failed_live_vga_read_preserves_known_running_state_without_retry(self) -> None:
         transport = self.connect_and_halt()
         self.controller.cpu_command("resume")
         self.assertEqual(wait_operation(self.controller)["status"], "passed")
@@ -315,11 +313,7 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(operation["status"], "failed")
         self.assertEqual(operation["error"]["kind"], "target-status-error")
         opcodes = [protocol.Opcode(packet[2]) for packet in transport.packets[before:]]
-        self.assertEqual(opcodes, [
-            protocol.Opcode.HALT,
-            protocol.Opcode.BURST_READ,
-            protocol.Opcode.RESUME,
-        ])
+        self.assertEqual(opcodes, [protocol.Opcode.BURST_READ])
         self.assertEqual(self.controller.state()["cpu"]["state"], "running")
         self.assertEqual(self.controller.state()["connection"]["state"], "connected")
 

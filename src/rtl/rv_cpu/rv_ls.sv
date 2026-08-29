@@ -18,7 +18,7 @@ module rv_ls
     input  logic               ready_Q103H,  // response advance enable
     input  rv_pkg::t_core2mem_req      mem_req_Q103H,
     input  logic               mem_req_valid_Q103H,
-    input  logic               mem_req_is_debug_Q103H,
+    input  logic               mem_req_is_host_Q103H,
 
     input  logic [rv_pkg::RV_XLEN-1:0] imem_rd_word_Q104H,
     input  logic [rv_pkg::RV_XLEN-1:0] dmem_rd_word_Q104H,
@@ -77,10 +77,10 @@ module rv_ls
         endcase
     end
 
-    // IMEM holds instructions and read-only data, so only the debug/image-load
+    // IMEM holds instructions and read-only data, so only the host/image-load
     // path may write it
     assign region_writable_Q103H =
-        (region_Q103H != rv_pkg::MEM_REGION_IMEM) || mem_req_is_debug_Q103H;
+        (region_Q103H != rv_pkg::MEM_REGION_IMEM) || mem_req_is_host_Q103H;
 
     assign rd_en_Q103H = mem_req_valid_Q103H &&
                          (mem_req_Q103H.cmd == rv_pkg::MEM_CMD_READ) &&
@@ -177,8 +177,8 @@ module rv_ls
                  (resp_valid_Q104H && !resp_error_Q104H) |->
                      !$isunknown(mem_resp_Q104H.rd_data))
 
-    // IMEM is read-only to the core; only the debug/image-load path may write it.
+    // IMEM is read-only to the core; only the host/image-load path may write it.
     `FROG_ASSERT_NEVER(ls_no_core_write_to_imem, clk, rst,
-                       imem_req_Q103H.wr_en && !mem_req_is_debug_Q103H)
+                       imem_req_Q103H.wr_en && !mem_req_is_host_Q103H)
 
 endmodule

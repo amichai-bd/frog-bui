@@ -34,10 +34,10 @@ Use this page to understand the project-wide contract before diving into a disci
 | --- | --- |
 | `src/rtl/common/` | Shared RTL packages, macros, and utilities. |
 | `src/rtl/rv_cpu/` | CPU RTL. |
-| `src/rtl/uart_ctrl/` | UART/debug RTL. |
+| `src/rtl/uart_ctrl/` | UART host/control RTL. |
 | `src/rtl/ps2_keyboard/` | PS2/input RTL. |
 | `src/dv/rv_cpu/` | CPU verification environments and tests. |
-| `src/dv/uart_ctrl/` | UART/debug verification. |
+| `src/dv/uart_ctrl/` | UART host/control verification. |
 | `src/dv/ps2_keyboard/` | PS2/input verification. |
 | `src/sw/include/frog/` | Public software headers. |
 | `src/sw/runtime/` | Runtime and startup support code. |

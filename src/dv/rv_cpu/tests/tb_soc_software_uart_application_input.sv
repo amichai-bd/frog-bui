@@ -153,26 +153,26 @@ module tb_soc_software_uart_application_input
                         input_errors
                     );
                 input_checks++;
-                if (u_harness.uart_debug_request_count != 0 ||
+                if (u_harness.uart_host_request_count != 0 ||
                     u_harness.uart_mmio_request_count != 0 ||
-                    u_harness.uart_debug_memory_request_count != 0)
+                    u_harness.uart_host_memory_request_count != 0)
                     u_harness.fail_oracle(
                         SELECTOR, image_sha256, "application-backend-isolation",
-                        $sformatf("debug=%0d mmio=%0d debug_memory=%0d",
-                                  u_harness.uart_debug_request_count,
+                        $sformatf("debug=%0d mmio=%0d host_memory=%0d",
+                                  u_harness.uart_host_request_count,
                                   u_harness.uart_mmio_request_count,
-                                  u_harness.uart_debug_memory_request_count),
+                                  u_harness.uart_host_memory_request_count),
                         input_errors
                     );
                 input_checks++;
-                if (u_harness.uart_debug_halt_cycle_count != 0 ||
-                    u_harness.uart_debug_pc_reset_count != 0 ||
+                if (u_harness.uart_host_halt_cycle_count != 0 ||
+                    u_harness.uart_host_pc_reset_count != 0 ||
                     u_harness.cpu_halt_during_uart_transaction_count != 0)
                     u_harness.fail_oracle(
                         SELECTOR, image_sha256, "application-control-isolation",
                         $sformatf("halt=%0d reset_pc=%0d cpu_halt_during=%0d",
-                                  u_harness.uart_debug_halt_cycle_count,
-                                  u_harness.uart_debug_pc_reset_count,
+                                  u_harness.uart_host_halt_cycle_count,
+                                  u_harness.uart_host_pc_reset_count,
                                   u_harness.cpu_halt_during_uart_transaction_count),
                         input_errors
                     );
@@ -209,7 +209,7 @@ module tb_soc_software_uart_application_input
         u_harness.halt_for_observation(
             SELECTOR, image_sha256, oracle_checks, oracle_errors
         );
-        u_harness.expect_debug_word(
+        u_harness.expect_host_word(
             SELECTOR, image_sha256, "completion-signature",
             EXPECTED_SIGNATURE_ADDRESS, EXPECTED_SIGNATURE_VALUE,
             32'hffff_ffff, oracle_checks, oracle_errors
@@ -221,16 +221,16 @@ module tb_soc_software_uart_application_input
                  input_checks, oracle_checks,
                  env.scoreboard.error_count + image_errors + input_errors +
                  oracle_errors);
-        $display("UART application-input evidence: retires_total=%0d retires_during=%0d status_reads=%0d rx_data_reads=%0d app_requests=%0d debug_requests=%0d debug_memory_requests=%0d halt_cycles=%0d reset_pc_cycles=%0d",
+        $display("UART application-input evidence: retires_total=%0d retires_during=%0d status_reads=%0d rx_data_reads=%0d app_requests=%0d host_requests=%0d host_memory_requests=%0d halt_cycles=%0d reset_pc_cycles=%0d",
                  u_harness.retire_count,
                  u_harness.retire_count_during_uart_transaction,
                  u_harness.uart_status_retire_count,
                  u_harness.uart_rx_data_retire_count,
                  u_harness.uart_application_request_count,
-                 u_harness.uart_debug_request_count,
-                 u_harness.uart_debug_memory_request_count,
-                 u_harness.uart_debug_halt_cycle_count,
-                 u_harness.uart_debug_pc_reset_count);
+                 u_harness.uart_host_request_count,
+                 u_harness.uart_host_memory_request_count,
+                 u_harness.uart_host_halt_cycle_count,
+                 u_harness.uart_host_pc_reset_count);
         if (env.passed && image_errors == 0 && input_errors == 0 &&
             oracle_errors == 0) begin
             $display("RESULT: PASS");

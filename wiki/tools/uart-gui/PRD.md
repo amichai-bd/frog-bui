@@ -21,7 +21,7 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
 - A learner can press one Play button for a source-built FROG game, then use
   the real CPU/VGA with physical PS/2 or packetized GUI keyboard controls.
 - GUI text maps to acknowledged Set-2 events on the existing packet UART; it
-  neither halts the CPU nor becomes a debug memory write.
+  neither halts the CPU nor becomes a host memory write.
 - Game output remains VGA/LED-backed and no SW9 UART mode switch is required.
 - A failure explains what happened, where it happened, what to try next, and
   that no automatic retry hid the failure.
@@ -72,7 +72,7 @@ validated 1 Mbaud board rate.
 
 - A second UART protocol, transport implementation, or memory-map parser.
 - Arbitrary SOF/MIF programming, direct `quartus_pgm`, or hidden vendor calls.
-- Implicitly halting the CPU for direct Debug reads or background polling.
+- Implicitly halting the CPU for direct host reads or background polling.
   Explicit Board and VGA actions may perform a visible bounded
   halt/action/resume handoff and must restore execution even after failure.
 - Source-level debugging, GDB, disassembly, waveforms, or a full IDE.

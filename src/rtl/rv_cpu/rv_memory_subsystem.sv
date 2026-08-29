@@ -1,12 +1,12 @@
 // Memory subsystem
 //----------------------------------------------------------
 // 1. Serve instruction fetch from IMEM.
-// 2. Merge the core and debug/image-load access streams into one request.
-// 3. Fan that request out to IMEM, DMEM, MMIO, and the VGA memory windows.
+// 2. Keep core and host/image-load access streams independently shaped.
+// 3. Fan both streams out to IMEM, DMEM, MMIO, and the VGA memory windows.
 //----------------------------------------------------------
-// One shaping and decode path serves both requesters, so the debug/image-load
-// port reuses the whole load/store path instead of a private one. The debug
-// protocol halts the CPU first, which is what keeps the two streams apart.
+// Host access uses independent storage/MMIO ports. IMEM data access shares the
+// fetch RAM's second physical port, so a host beat waits only when the CPU is
+// simultaneously loading from IMEM; the CPU pipeline itself is never halted.
 //----------------------------------------------------------
 
 `include "../common/macros.svh"
@@ -23,14 +23,15 @@ module rv_memory_subsystem
     input  rv_pkg::t_core2mem_req        core2dmem_req_Q103H,
     input  logic                 core2dmem_req_valid_Q103H,
     input  logic                 core2dmem_ready_Q103H,
-    input  rv_pkg::t_debug_mem_req       debug_mem_req,
+    input  rv_pkg::t_host_mem_req       host_mem_req,
     input  rv_pkg::t_fpga_inputs         fpga_inputs,
     input  uart_ctrl_pkg::t_uart_ctrl_application_input_req application_input_host_req,
     input  logic application_input_host_req_valid,
 
     output logic [rv_pkg::RV_INSN_W-1:0] imem_instruction_Q101H,
     output logic [rv_pkg::RV_XLEN-1:0]   dmem_rd_data_Q104H,
-    output rv_pkg::t_debug_mem_resp      debug_mem_resp,
+    output logic                         host_mem_req_ready,
+    output rv_pkg::t_host_mem_resp      host_mem_resp,
     output rv_pkg::t_fpga_outputs        fpga_outputs,
     output rv_pkg::t_mmio_regs           mmio_regs,
     output rv_pkg::t_vga_outputs         vga_outputs,
@@ -42,25 +43,38 @@ module rv_memory_subsystem
     // Internal signals
     //----------------------------------------------------------
 
-    rv_pkg::t_core2mem_req  mem_req_Q103H;
-    logic           mem_req_valid_Q103H;
-    logic           ready_Q103H;
-    logic           debug_req_valid;
-    logic           debug_req_valid_Q104H;
-    logic           core_resp_valid_Q104H;
+    rv_pkg::t_core2mem_req  host_core_req;
+    logic           host_req_valid;
+    logic           host_req_accepted;
+    logic           host_port_conflict;
+    rv_pkg::t_mem_region host_region;
+    rv_pkg::t_mem_region core_region_Q103H;
     rv_pkg::t_core2mem_resp mem_resp_Q104H;
+    rv_pkg::t_core2mem_resp host_mem_resp_Q104H;
 
     rv_pkg::t_mem_word_req  imem_req_Q103H;
     rv_pkg::t_mem_word_req  dmem_req_Q103H;
     rv_pkg::t_mem_word_req  mmio_req_Q103H;
     rv_pkg::t_mem_word_req  vga_text_req_Q103H;
     rv_pkg::t_mem_word_req  vga_font_req_Q103H;
+    rv_pkg::t_mem_word_req  host_imem_req;
+    rv_pkg::t_mem_word_req  host_dmem_req;
+    rv_pkg::t_mem_word_req  host_mmio_req;
+    rv_pkg::t_mem_word_req  host_vga_text_req;
+    rv_pkg::t_mem_word_req  host_vga_font_req;
+    rv_pkg::t_mem_word_req  selected_vga_text_req_Q103H;
+    rv_pkg::t_mem_word_req  selected_vga_font_req_Q103H;
 
     logic [rv_pkg::RV_XLEN-1:0] imem_rd_word_Q104H;
     logic [rv_pkg::RV_XLEN-1:0] dmem_rd_word_Q104H;
     logic [rv_pkg::RV_XLEN-1:0] mmio_rd_word_Q104H;
     logic [rv_pkg::RV_XLEN-1:0] vga_text_rd_word_Q104H;
     logic [rv_pkg::RV_XLEN-1:0] vga_font_rd_word_Q104H;
+    logic [rv_pkg::RV_XLEN-1:0] host_imem_rd_word;
+    logic [rv_pkg::RV_XLEN-1:0] host_dmem_rd_word;
+    logic [rv_pkg::RV_XLEN-1:0] host_mmio_rd_word;
+    logic [rv_pkg::RV_XLEN-1:0] host_vga_text_rd_word;
+    logic [rv_pkg::RV_XLEN-1:0] host_vga_font_rd_word;
     rv_pkg::t_mmio_ps2_status   ps2_status;
     rv_pkg::t_mmio_ps2_pulses   ps2_pulses;
     rv_pkg::t_uart_application_input_status application_input_status;
@@ -71,31 +85,38 @@ module rv_memory_subsystem
     logic [3:0]         ps2_debug_rx_bit_count;
 
     //----------------------------------------------------------
-    // Requester arbitration
+    // Host request acceptance
     //----------------------------------------------------------
 
-    assign debug_req_valid = debug_mem_req.cmd != rv_pkg::MEM_CMD_NONE;
+    assign host_req_valid = host_mem_req.cmd != rv_pkg::MEM_CMD_NONE;
+    assign host_region = host_req_valid ? rv_pkg::mem_region_from_addr(host_mem_req.address)
+                                          : rv_pkg::MEM_REGION_NONE;
+    assign core_region_Q103H = core2dmem_req_valid_Q103H ?
+                               rv_pkg::mem_region_from_addr(core2dmem_req_Q103H.address) :
+                               rv_pkg::MEM_REGION_NONE;
+    assign host_port_conflict = core2dmem_req_valid_Q103H &&
+        (host_region == core_region_Q103H) &&
+        (((host_region == rv_pkg::MEM_REGION_IMEM) ||
+          (host_region == rv_pkg::MEM_REGION_VGA_TEXT) ||
+          (host_region == rv_pkg::MEM_REGION_VGA_FONT)) ||
+         (host_mem_req.address[rv_pkg::RV_ADDR_W-1:2] ==
+          core2dmem_req_Q103H.address[rv_pkg::RV_ADDR_W-1:2]));
+    assign host_mem_req_ready = !host_req_valid || !host_port_conflict;
+    assign host_req_accepted = host_req_valid && host_mem_req_ready;
 
-    // Mux for the active requester: debug wins, which is safe because the debug
-    // protocol halts the CPU before it issues an access
-    assign mem_req_Q103H.cmd       = debug_req_valid ? debug_mem_req.cmd
-                                                     : core2dmem_req_Q103H.cmd;
-    assign mem_req_Q103H.address   = debug_req_valid ? debug_mem_req.address
-                                                     : core2dmem_req_Q103H.address;
-    assign mem_req_Q103H.wr_data   = debug_req_valid ? debug_mem_req.wr_data
-                                                     : core2dmem_req_Q103H.wr_data;
-    assign mem_req_Q103H.byte_en   = debug_req_valid ? debug_mem_req.byte_en
-                                                     : core2dmem_req_Q103H.byte_en;
+    // Host reads are raw words; sign extension remains a CPU load property.
+    assign host_core_req.cmd       = host_mem_req.cmd;
+    assign host_core_req.address   = host_mem_req.address;
+    assign host_core_req.wr_data   = host_mem_req.wr_data;
+    assign host_core_req.byte_en   = host_mem_req.byte_en;
+    assign host_core_req.is_signed = 1'b0;
 
-    // Debug reads are raw words; sign extension is a CPU load property
-    assign mem_req_Q103H.is_signed = debug_req_valid ? 1'b0
-                                                     : core2dmem_req_Q103H.is_signed;
-
-    assign mem_req_valid_Q103H = debug_req_valid || core2dmem_req_valid_Q103H;
-
-    // The response advances with the core memory stage, so a held load keeps its
-    // data. A debug access owns the path outright, because the CPU is halted.
-    assign ready_Q103H = core2dmem_ready_Q103H || debug_req_valid;
+    // IMEM data and VGA CPU-side ports serialize only when both requesters
+    // select the same physical port; all other host traffic remains parallel.
+    assign selected_vga_text_req_Q103H = host_vga_text_req.rd_en || host_vga_text_req.wr_en ?
+                                         host_vga_text_req : vga_text_req_Q103H;
+    assign selected_vga_font_req_Q103H = host_vga_font_req.rd_en || host_vga_font_req.wr_en ?
+                                         host_vga_font_req : vga_font_req_Q103H;
 
     //----------------------------------------------------------
     // Load/store path
@@ -104,10 +125,10 @@ module rv_memory_subsystem
     rv_ls u_rv_ls (
         .clk                     (clk),
         .rst                     (rst),
-        .ready_Q103H             (ready_Q103H),
-        .mem_req_Q103H           (mem_req_Q103H),
-        .mem_req_valid_Q103H     (mem_req_valid_Q103H),
-        .mem_req_is_debug_Q103H  (debug_req_valid),
+        .ready_Q103H             (core2dmem_ready_Q103H),
+        .mem_req_Q103H           (core2dmem_req_Q103H),
+        .mem_req_valid_Q103H     (core2dmem_req_valid_Q103H),
+        .mem_req_is_host_Q103H   (1'b0),
         .imem_rd_word_Q104H      (imem_rd_word_Q104H),
         .dmem_rd_word_Q104H      (dmem_rd_word_Q104H),
         .mmio_rd_word_Q104H      (mmio_rd_word_Q104H),
@@ -121,6 +142,26 @@ module rv_memory_subsystem
         .mem_resp_Q104H          (mem_resp_Q104H)
     );
 
+    rv_ls u_rv_ls_host (
+        .clk                     (clk),
+        .rst                     (rst),
+        .ready_Q103H             (1'b1),
+        .mem_req_Q103H           (host_core_req),
+        .mem_req_valid_Q103H     (host_req_accepted),
+        .mem_req_is_host_Q103H   (1'b1),
+        .imem_rd_word_Q104H      (host_imem_rd_word),
+        .dmem_rd_word_Q104H      (host_dmem_rd_word),
+        .mmio_rd_word_Q104H      (host_mmio_rd_word),
+        .vga_text_rd_word_Q104H  (host_vga_text_rd_word),
+        .vga_font_rd_word_Q104H  (host_vga_font_rd_word),
+        .imem_req_Q103H          (host_imem_req),
+        .dmem_req_Q103H          (host_dmem_req),
+        .mmio_req_Q103H          (host_mmio_req),
+        .vga_text_req_Q103H      (host_vga_text_req),
+        .vga_font_req_Q103H      (host_vga_font_req),
+        .mem_resp_Q104H          (host_mem_resp_Q104H)
+    );
+
     //----------------------------------------------------------
     // Memories and registers
     //----------------------------------------------------------
@@ -128,32 +169,38 @@ module rv_memory_subsystem
     rv_imem u_rv_imem (
         .clk                     (clk),
         .rst                     (rst),
-        .ready_Q103H             (ready_Q103H),
+        .ready_Q103H             (core2dmem_ready_Q103H),
         .imem_word_addr_Q100H    (imem_word_addr_Q100H),
         .imem_rd_en_Q100H        (imem_rd_en_Q100H),
         .req_Q103H               (imem_req_Q103H),
+        .host_req                (host_imem_req),
         .imem_instruction_Q101H  (imem_instruction_Q101H),
-        .rd_word_Q104H           (imem_rd_word_Q104H)
+        .rd_word_Q104H           (imem_rd_word_Q104H),
+        .host_rd_word            (host_imem_rd_word)
     );
 
     rv_dmem_ram u_rv_dmem_ram (
         .clk            (clk),
         .rst            (rst),
-        .ready_Q103H    (ready_Q103H),
+        .ready_Q103H    (core2dmem_ready_Q103H),
         .req_Q103H      (dmem_req_Q103H),
-        .rd_word_Q104H  (dmem_rd_word_Q104H)
+        .host_req       (host_dmem_req),
+        .rd_word_Q104H  (dmem_rd_word_Q104H),
+        .host_rd_word   (host_dmem_rd_word)
     );
 
     rv_mmio u_rv_mmio (
         .clk            (clk),
         .rst            (rst),
-        .ready_Q103H    (ready_Q103H),
+        .ready_Q103H    (core2dmem_ready_Q103H),
         .req_Q103H      (mmio_req_Q103H),
+        .host_req       (host_mmio_req),
         .fpga_inputs    (fpga_inputs),
         .vga_status     (vga_status),
         .ps2_status     (ps2_status),
         .application_input_status (application_input_status),
         .rd_word_Q104H  (mmio_rd_word_Q104H),
+        .host_rd_word   (host_mmio_rd_word),
         .fpga_outputs   (fpga_outputs),
         .mmio_regs      (mmio_regs),
         .ps2_pulses     (ps2_pulses),
@@ -190,9 +237,9 @@ module rv_memory_subsystem
         .clk_25MHz          (clk_25MHz),
         .rst                (rst),
         .rst_25MHz          (rst_25MHz),
-        .ready_Q103H        (ready_Q103H),
-        .text_req_Q103H     (vga_text_req_Q103H),
-        .font_req_Q103H     (vga_font_req_Q103H),
+        .ready_Q103H        (core2dmem_ready_Q103H),
+        .text_req_Q103H     (selected_vga_text_req_Q103H),
+        .font_req_Q103H     (selected_vga_font_req_Q103H),
         .text_color         (mmio_regs.vga_text_color[7:0]),
         .text_rd_word_Q104H (vga_text_rd_word_Q104H),
         .font_rd_word_Q104H (vga_font_rd_word_Q104H),
@@ -205,43 +252,31 @@ module rv_memory_subsystem
     //----------------------------------------------------------
 
     assign dmem_rd_data_Q104H = mem_resp_Q104H.rd_data;
+    assign host_vga_text_rd_word = vga_text_rd_word_Q104H;
+    assign host_vga_font_rd_word = vga_font_rd_word_Q104H;
 
-    assign debug_mem_resp.rd_data = mem_resp_Q104H.rd_data;
-    assign debug_mem_resp.status  = !debug_req_valid_Q104H ? rv_pkg::DEBUG_MEM_STATUS_IDLE :
-                                    mem_resp_Q104H.error   ? rv_pkg::DEBUG_MEM_STATUS_ERROR :
-                                                             rv_pkg::DEBUG_MEM_STATUS_DONE;
-
-    //----------------------------------------------------------
-    // Pipeline registers
-    //----------------------------------------------------------
-
-    // The debug response lands on the same stage as a core load response
-    `DFF_RST_EN(debug_req_valid_Q104H, debug_req_valid, clk, ready_Q103H, rst, 1'b0)
-
-    // Tracks whether the in-flight response belongs to the core, so the debug
-    // ordering rule below is checkable
-    `DFF_RST_EN(core_resp_valid_Q104H, core2dmem_req_valid_Q103H && !debug_req_valid,
-                clk, ready_Q103H, rst, 1'b0)
+    assign host_mem_resp.rd_data = host_mem_resp_Q104H.rd_data;
+    assign host_mem_resp.status  = !host_mem_resp_Q104H.valid ? rv_pkg::HOST_MEM_STATUS_IDLE :
+                                    host_mem_resp_Q104H.error  ? rv_pkg::HOST_MEM_STATUS_ERROR :
+                                                                 rv_pkg::HOST_MEM_STATUS_DONE;
 
     //----------------------------------------------------------
     // Assertions
     //----------------------------------------------------------
 
-    `FROG_ASSERT_KNOWN(mem_req_valid_known, clk, rst, mem_req_valid_Q103H)
-    `FROG_ASSERT_KNOWN(mem_debug_status_known, clk, rst, debug_mem_resp.status)
+    `FROG_ASSERT_KNOWN(mem_core_req_valid_known, clk, rst, core2dmem_req_valid_Q103H)
+    `FROG_ASSERT_KNOWN(mem_host_req_valid_known, clk, rst, host_req_valid)
+    `FROG_ASSERT_KNOWN(mem_host_status_known, clk, rst, host_mem_resp.status)
     `FROG_ASSERT_KNOWN(mem_ps2_status_known, clk, rst, ps2_status)
     `FROG_ASSERT_KNOWN(mem_uart_application_input_status_known, clk, rst,
                        application_input_status)
 
-    // The halt protocol must keep the two requesters from colliding, because a
-    // debug access wins and the core access would be dropped silently.
-    `FROG_ASSERT_NEVER(mem_no_core_debug_collision, clk, rst,
-                       debug_req_valid && core2dmem_req_valid_Q103H)
+    `FROG_ASSERT(mem_host_accepts_when_ready, clk, rst,
+                 (host_req_valid && host_mem_req_ready) |-> host_req_accepted)
 
-    // The debug controller (#22/#23) must let the memory stage drain after halt
-    // before accessing memory, or it overwrites a held core response.
-    `FROG_ASSERT_NEVER(mem_no_debug_over_core_response, clk, rst,
-                       debug_req_valid && core_resp_valid_Q104H)
+    `FROG_ASSERT_NEVER(mem_no_shared_host_port_collision, clk, rst,
+                       host_req_accepted &&
+                       host_port_conflict)
 
     `FROG_ASSERT(mem_resp_known_when_valid, clk, rst,
                  (mem_resp_Q104H.valid && !mem_resp_Q104H.error) |->

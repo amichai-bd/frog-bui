@@ -58,7 +58,7 @@ class MemoryMapContractTests(unittest.TestCase):
             "imem": (0, 0x00000000, 0x00010000, "rx", None, "program", {"name": "IMEM", "attributes": "rx", "section": ".text"}),
             "dmem": (1, 0x10000000, 0x00010000, "rw", None, "data", {"name": "DMEM", "attributes": "rw", "section": ".data"}),
             "mmio": (2, 0x20000000, 0x00010000, "mmio", None, "none", None),
-            "uart_debug": (3, 0x20000000, 0x00000100, "mmio", "mmio", "none", None),
+            "uart_ctrl": (3, 0x20000000, 0x00000100, "mmio", "mmio", "none", None),
             "vga_text": (4, 0x20001000, 0x00001000, "rw", "mmio", "display_text", {"name": "VGA_TEXT", "attributes": "rw", "section": ".vga_text"}),
             "vga_font": (5, 0x20002000, 0x00001000, "rw", "mmio", "display_font", {"name": "VGA_FONT", "attributes": "rw", "section": ".vga_font"}),
         }
@@ -73,9 +73,9 @@ class MemoryMapContractTests(unittest.TestCase):
             expected_regions,
         )
         self.assertEqual(
-            model.registers["uart_debug"],
+            model.registers["uart_ctrl"],
             {
-                "base_region": "uart_debug",
+                "base_region": "uart_ctrl",
                 "access_width": 32,
                 "behavior": "unified_packet_transport_with_application_input_fifo",
                 "offsets": {

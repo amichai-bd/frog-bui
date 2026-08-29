@@ -1,18 +1,18 @@
 # UART and Debug
 
-This page defines the UART transport, packet protocol, CPU debug bridge, and
+This page defines the UART transport, packet protocol, UART host bridge, and
 CPU-visible application-input contract used by FROG.
 
 ## Purpose
 
-The UART/debug subsystem owns 8-N-1 serial transport, fixed packet framing,
+The UART host/control subsystem owns 8-N-1 serial transport, fixed packet framing,
 CRC-16/CCITT checking, command dispatch, deterministic responses, and the
-bridge into CPU halt/reset/debug-memory control. USB-Blaster remains the FPGA
+bridge into CPU halt/reset/host-memory control. USB-Blaster remains the FPGA
 programming path; UART is the live control path after an image is running.
 
 The DE10-Lite wrapper permanently gives the single physical UART pair to one
 packet endpoint. `SW9` is an ordinary CPU-visible switch and has no UART
-function. Debug/control and live application input are distinguished by packet
+function. Host/control and live application input are distinguished by packet
 opcode, never by a hardware mode or UART mux.
 
 The serial format is 8-N-1, LSB first. The board uses 25 clocks per bit, which
@@ -51,7 +51,7 @@ memory-error.
 Ping returns `IMPLEMENTATION_ID`. Unknown wire opcodes decode to the explicit
 `UART_CTRL_CMD_RESERVED` value and return unknown-opcode. A CRC/version/malformed request still
 produces one diagnostic response carrying the received sequence. Unknown
-commands never issue MMIO or debug requests. Read/write addresses must be
+commands never issue MMIO or host-memory requests. Read/write addresses must be
 word-aligned; legal byte enables are one byte lane, either aligned halfword,
 or all lanes. Burst-read performs `burst_len` ascending word reads and emits
 one response per word; each response carries the remaining word count. A
@@ -145,7 +145,7 @@ does not tag or remap the bytes.
 - Flops: controller state, active command, response status, and response data
   use `DFF_RST*`; reset issues no request or response.
 - Assertions: MMIO request stability while pending and mutual exclusion of
-  MMIO/debug/application-input requests.
+  MMIO/host/application-input requests.
 
 ### `uart_ctrl_cr_mmio`
 
@@ -167,35 +167,35 @@ does not tag or remap the bytes.
 `uart_ctrl_pkg` owns every UART enum, packet constant, record, legality helper,
 and CRC function. Opcode-class and byte-enable legality helpers preserve their
 exact enumerated sets using equality logic accepted by the builder-owned
-Quartus synthesis flow. `rv_uart_debug_ctrl` additionally consumes `rv_pkg` debug
-memory records. Run `python tools/build/frog_builder.py -uart_debug_smoke` for
+Quartus synthesis flow. `rv_uart_host_ctrl` additionally consumes `rv_pkg` host
+memory records. Run `python tools/build/frog_builder.py -uart_host_smoke` for
 the executable packet monitor/checker test or add `-dry_run` for hosted-safe
 contract validation.
 
-### `rv_uart_debug_ctrl`
+### `rv_uart_host_ctrl`
 
-- Interface: packed `t_uart_ctrl_debug_req/resp`, `t_debug_mem_req/resp`, and
+- Interface: packed `t_uart_ctrl_host_req/resp`, `t_host_mem_req/resp`, and
   CPU halt request/ack plus the fixed-vector PC-reset pulse.
-- Behavior/state: IDLE latches one request; WAIT_HALT waits for confirmed CPU
-  quiescence; ISSUE_MEMORY emits exactly one request cycle; WAIT_MEMORY waits
-  for DONE/ERROR; RESPOND emits one ready cycle. Halt stays requested until
-  resume. Reset-PC and memory operations return halt-required without `halt_ack`.
+- Behavior/state: IDLE latches one request; WAIT_HALT serves an explicit halt;
+  ISSUE_MEMORY holds a host request until `host_mem_req_ready`; WAIT_MEMORY
+  waits for DONE/ERROR; RESPOND emits one ready cycle. Halt stays requested
+  until resume. Only reset-PC returns halt-required without `halt_ack`.
 - Flops/reset: state, active request, response, halt request, and reset-PC pulse
-  reset to idle/zero. Assertions forbid memory/reset-PC without halt, require a
-  one-cycle memory issue, and require stable request fields during issue.
+  reset to idle/zero. Assertions forbid reset-PC without halt, require one
+  accepted memory beat, and require stable fields while the host is backpressured.
 
 ## Software image loading
 
 `load-image` is not a file parser or autonomous hardware transfer engine. It is
-a host-side series of halt-qualified, individually acknowledged 32-bit debug
+a host-side series of individually acknowledged 32-bit host
 writes. Addresses in the IMEM window write `rv_imem`; addresses in the DMEM
 window write `rv_dmem_ram`; other decoded regions follow normal memory/MMIO
 rules. A host places `.text` at linked IMEM addresses and initialized data at
 linked DMEM addresses. BSS initialization remains software/host policy.
 
-The instruction-fetch port reads the same `rv_imem` storage, so a connected
-system can execute newly written instructions after resume. The bridge refuses
-loads until confirmed halt, preventing fetch of a partially loaded image.
+The instruction-fetch port reads the same `rv_imem` storage. Raw host writes are
+available live; the standard image loader explicitly halts before replacement
+so software cannot fetch a partially updated program.
 Reset-PC ignores packet address and pulses the CPU back to fixed `RV_RESET_PC`;
 resume merely removes halt. The DE10-Lite top keeps this bridge, CPU, memory,
 and application-input FIFO connected through the same packet dispatcher at all
@@ -215,4 +215,4 @@ or pacing workaround.
 
 ## Issue #133 CDC Structure
 
-`uart_ctrl_rx` samples its asynchronous pin through `uart_rx_meta_Q1H`/`uart_rx_sync_Q2H`, both marked `ASYNC_REG = "TRUE"` and kept free of intervening combinational logic. This tagged CDC exception is separate from macro-owned receive state; its reset and bit-rate behavior are unchanged. The structural checker and `-uart_debug_smoke` provide source and executable closure respectively.
+`uart_ctrl_rx` samples its asynchronous pin through `uart_rx_meta_Q1H`/`uart_rx_sync_Q2H`, both marked `ASYNC_REG = "TRUE"` and kept free of intervening combinational logic. This tagged CDC exception is separate from macro-owned receive state; its reset and bit-rate behavior are unchanged. The structural checker and `-uart_host_smoke` provide source and executable closure respectively.
