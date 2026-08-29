@@ -13,8 +13,20 @@
 #define FROG_SNAKE_WIDTH 44u
 #define FROG_SNAKE_HEIGHT 21u
 #define FROG_SNAKE_MAX_LENGTH 96u
-#ifndef FROG_SNAKE_TICK_DELAY
-#define FROG_SNAKE_TICK_DELAY 0x00018000u
+#ifndef FROG_SNAKE_INITIAL_TICK_DELAY
+#define FROG_SNAKE_INITIAL_TICK_DELAY 0x00300000u
+#endif
+#ifndef FROG_SNAKE_TICK_SPEEDUP
+#define FROG_SNAKE_TICK_SPEEDUP 0x00018000u
+#endif
+#ifndef FROG_SNAKE_MIN_TICK_DELAY
+#define FROG_SNAKE_MIN_TICK_DELAY 0x00060000u
+#endif
+#if FROG_SNAKE_INITIAL_TICK_DELAY <= FROG_SNAKE_MIN_TICK_DELAY
+#error "Snake initial tick delay must be greater than its minimum"
+#endif
+#if FROG_SNAKE_TICK_SPEEDUP == 0u
+#error "Snake tick speedup must be nonzero"
 #endif
 
 typedef struct {
@@ -49,20 +61,31 @@ static void frog_snake_write_at(uint8_t x, uint8_t y, uint8_t value)
     );
 }
 
-static void frog_snake_write_score(size_t length)
+static void frog_snake_write_two_digits(
+    size_t row,
+    size_t column,
+    size_t number
+)
 {
     char value[4];
     size_t tens = 0u;
 
-    while (length >= 10u && tens < 9u) {
-        length -= 10u;
+    while (number >= 10u && tens < 9u) {
+        number -= 10u;
         ++tens;
     }
     value[0] = (char)('0' + tens);
-    value[1] = (char)('0' + length);
+    value[1] = (char)('0' + number);
     value[2] = '\0';
+    (void)frog_vga_text_write_string(row, column, value);
+}
+
+static void frog_snake_write_status(size_t score, size_t speed_level)
+{
     (void)frog_vga_text_write_string(1u, 36u, "SCORE ");
-    (void)frog_vga_text_write_string(1u, 42u, value);
+    frog_snake_write_two_digits(1u, 42u, score);
+    (void)frog_vga_text_write_string(1u, 48u, "SPEED ");
+    frog_snake_write_two_digits(1u, 54u, speed_level);
 }
 
 static void frog_snake_draw_frame(void)
@@ -146,13 +169,21 @@ static frog_snake_point_t frog_snake_next_apple(
     return (frog_snake_point_t){2u, 2u};
 }
 
-static void frog_snake_delay(void)
+static void frog_snake_delay(uint32_t tick_delay)
 {
     volatile uint32_t delay;
 
-    for (delay = 0u; delay < FROG_SNAKE_TICK_DELAY; ++delay) {
+    for (delay = 0u; delay < tick_delay; ++delay) {
         __asm__ volatile ("" ::: "memory");
     }
+}
+
+static uint32_t frog_snake_faster_delay(uint32_t tick_delay)
+{
+    if (tick_delay <= FROG_SNAKE_MIN_TICK_DELAY + FROG_SNAKE_TICK_SPEEDUP) {
+        return FROG_SNAKE_MIN_TICK_DELAY;
+    }
+    return tick_delay - FROG_SNAKE_TICK_SPEEDUP;
 }
 
 static bool frog_snake_wait_for_restart(void)
@@ -179,6 +210,8 @@ static bool frog_snake_run(void)
     frog_snake_direction_t direction = FROG_SNAKE_RIGHT_DIRECTION;
     size_t length = 4u;
     size_t apple_index = 0u;
+    size_t speed_level = 1u;
+    uint32_t tick_delay = FROG_SNAKE_INITIAL_TICK_DELAY;
     bool paused = false;
 
     snake[0] = (frog_snake_point_t){12u, 10u};
@@ -194,7 +227,7 @@ static bool frog_snake_run(void)
     }
     apple = frog_snake_next_apple(snake, length, &apple_index);
     frog_snake_write_at(apple.x, apple.y, (uint8_t)'@');
-    frog_snake_write_score(length - 4u);
+    frog_snake_write_status(length - 4u, speed_level);
     frog_ledr_write(1u);
 
     for (;;) {
@@ -225,7 +258,7 @@ static bool frog_snake_run(void)
             }
         }
         if (paused) {
-            frog_snake_delay();
+            frog_snake_delay(tick_delay);
             continue;
         }
 
@@ -252,6 +285,8 @@ static bool frog_snake_run(void)
 
         if (grow) {
             ++length;
+            ++speed_level;
+            tick_delay = frog_snake_faster_delay(tick_delay);
         }
         for (index = length - 1u; index != 0u; --index) {
             snake[index] = snake[index - 1u];
@@ -264,11 +299,11 @@ static bool frog_snake_run(void)
         } else {
             apple = frog_snake_next_apple(snake, length, &apple_index);
             frog_snake_write_at(apple.x, apple.y, (uint8_t)'@');
-            frog_snake_write_score(length - 4u);
+            frog_snake_write_status(length - 4u, speed_level);
             frog_ledr_write((uint32_t)length & 0x3ffu);
         }
         ++frog_snake_ticks;
-        frog_snake_delay();
+        frog_snake_delay(tick_delay);
     }
 }
 
