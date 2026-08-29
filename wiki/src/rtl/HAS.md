@@ -30,8 +30,9 @@ reimplementing platform behavior in the board wrapper. It connects the CPU,
 memory subsystem, UART/debug bridge, PS/2 input, VGA output, switches, keys,
 LEDs, and seven-segment displays.
 
-The CPU/platform domain uses the 50 MHz board reference clock. VGA scanout uses
-the 25 MHz output of the stable `frog_de10_25mhz_pll` wrapper interface.
+The DE10-Lite realization uses the 25 MHz output of the stable
+`frog_de10_25mhz_pll` wrapper for CPU/platform and VGA scanout. The 50 MHz board
+oscillator is the wrapper reference only.
 Active-low `KEY[0]` asserts reset asynchronously; reset release is synchronized
 independently through two flops in each clock domain. The wrapper modules and
 their deliberate clock/reset `always_ff` exceptions are specified in

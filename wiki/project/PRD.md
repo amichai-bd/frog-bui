@@ -147,7 +147,7 @@ Contract](../src/sw/platform-stack/display.md).
 ### DE10-Lite Board Operation
 
 - The final system must operate on the DE10-Lite FPGA board using its 50 MHz
-  reference clock for the processor/platform and a 25 MHz VGA pixel clock.
+  reference to derive one 25 MHz clock for processor/platform and VGA logic.
 - Software must be able to read the ten switches and two keys and drive the ten
   red LEDs and six eight-bit seven-segment outputs through MMIO.
 - `KEY[0]` must provide the documented system-reset behavior; `KEY[1]` remains

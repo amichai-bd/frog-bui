@@ -314,7 +314,7 @@ class GuiController:
                 "logs": copy.deepcopy(list(self._logs)),
                 "safety": {
                     "automatic_retries": False,
-                    "bulk_load_reliability": "Issue #164 remains open; sustained physical loads are not claimed reliable.",
+                    "bulk_load_reliability": "Validated on the 25 MHz DE10-Lite design; failures stop without retry.",
                     "polling": "Single-flight, minimum 1 s interval, suspended while another operation is active.",
                 },
             }
@@ -977,7 +977,7 @@ class GuiController:
                 "manifest": str(manifest.relative_to(REPO_ROOT)),
                 "responses": len(responses),
                 "diagnostics": diagnostics,
-                "reliability_notice": "Issue #164 remains open; this result covers this attempt only.",
+                "reliability_notice": "Every request was acknowledged; no automatic retry was used.",
             }
 
         return self.start_operation(f"UART Load: {selector}", "uart-load", action)

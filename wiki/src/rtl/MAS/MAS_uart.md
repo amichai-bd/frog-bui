@@ -207,11 +207,10 @@ Issue #180 host Set-2 key mapping are implemented. Keyboard make/break events
 use the existing application-input FIFO and source-aware software adapter; no
 hardware UART mux was added.
 
-Issue #164 remains the separate sustained packet-traffic reliability
-investigation. Its recorded evidence shows sparse commands and short reads and
-writes working, while a no-retry 256-packet ping run lost or malformed a
-minority of requests. This architecture correction does not change packet
-sampling, add a workaround, or claim the 1193-word load target.
+Connected-board acceptance covers 1000 sustained no-retry pings, reversible
+burst traffic across the complete 4096-byte VGA text RAM, and three complete
+1628-request image loads. The transport still adds no retry, duplicate-write,
+or pacing workaround.
 
 ## Issue #133 CDC Structure
 

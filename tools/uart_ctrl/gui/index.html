@@ -96,7 +96,6 @@
                 <button id="refreshVga" class="button button-primary">Capture VGA Snapshot</button>
               </div>
               <div class="snapshot-line"><span id="vgaSnapshotBadge" class="badge badge-neutral"><i></i> No snapshot</span><span id="vgaSnapshotTime">Connect to capture the display.</span></div>
-              <div class="notice warning"><strong>Issue #164 limitation</strong><span>This exact preview requires 1,624 UART/debug words and may stop on the first malformed response. Use the physical VGA monitor for game acceptance; no capture retry is performed.</span></div>
               <div class="monitor-frame">
                 <div class="monitor-bezel">
                   <canvas id="vgaScreen" width="640" height="480" aria-label="Exact 80 by 30 CP437 VGA text raster"></canvas>
@@ -219,11 +218,10 @@
             </article>
 
             <article class="card uart-load-card">
-              <div class="card-heading"><div><span class="card-kicker">FAST RUNTIME UPDATE</span><h3>Load over UART</h3></div><span class="badge badge-warning"><i></i> #164 limitation</span></div>
+              <div class="card-heading"><div><span class="card-kicker">FAST RUNTIME UPDATE</span><h3>Load over UART</h3></div><span class="badge badge-neutral"><i></i> No retries</span></div>
               <p>Uses the existing <code>load-image</code> plan: Halt → acknowledged region writes → Reset PC → Resume. It never retries a failed write automatically.</p>
               <div id="loadProgress" class="region-progress"></div>
               <button id="loadImage" class="button button-accent button-wide">UART Load Selected Program</button>
-              <div class="notice warning"><strong>Current limitation</strong><span>Sustained physical bulk-load reliability is not claimed until Issue #164 is resolved. Every failure remains visible and stops the load.</span></div>
             </article>
           </div>
         </section>

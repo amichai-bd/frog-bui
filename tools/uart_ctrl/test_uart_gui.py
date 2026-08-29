@@ -430,13 +430,14 @@ class ControllerTests(unittest.TestCase):
         errors = [entry for entry in self.controller.state()["logs"] if entry["level"] == "error"]
         self.assertTrue(any("Live Update stopped" in entry["message"] for entry in errors))
 
-    def test_state_exposes_canonical_map_and_issue_164_notice(self) -> None:
+    def test_state_exposes_canonical_map_and_bulk_load_contract(self) -> None:
         state = self.controller.state()
         addresses = {item["name"]: item["address"] for item in state["memory_map"]["known_addresses"]}
         self.assertEqual(addresses["ledr"], 0x20000038)
         self.assertEqual(state["memory_map"]["vga"]["columns"], 80)
         self.assertFalse(state["safety"]["automatic_retries"])
-        self.assertIn("#164", state["safety"]["bulk_load_reliability"])
+        self.assertIn("25 MHz", state["safety"]["bulk_load_reliability"])
+        self.assertIn("without retry", state["safety"]["bulk_load_reliability"])
         self.assertEqual(
             {game["selector"] for game in state["games"]},
             {"fpga-demo", "snake-game", "dino-game", "tic-tac-toe"},
@@ -530,11 +531,11 @@ class HttpAndAssetTests(unittest.TestCase):
         self.assertNotIn("https://", html)
         self.assertNotIn("<script>", html)
         self.assertIn("Copy Diagnostics", html)
-        self.assertIn("Issue #164", html)
+        self.assertNotIn("Issue #164", html)
         self.assertIn("FROG Games", html)
         self.assertIn("REGISTERED SOFTWARE", html)
         self.assertIn("SW · READ ONLY", html)
-        self.assertIn("Issue #164 limitation", html)
+        self.assertIn("No retries", html)
         self.assertIn('id="gameOpenTerminal"', html)
         self.assertIn('id="setVgaColor"', html)
         self.assertIn("Only submitted text is sent", html)
