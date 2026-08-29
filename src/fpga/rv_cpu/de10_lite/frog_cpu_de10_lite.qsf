@@ -13,6 +13,7 @@ set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED"
 set_global_assignment -name ENABLE_OCT_DONE OFF
 set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 256
 set_global_assignment -name OPTIMIZATION_MODE "AGGRESSIVE PERFORMANCE"
+set_global_assignment -name SEED 2
 set_global_assignment -name VERILOG_MACRO FROG_DISABLE_ASSERTIONS
 set_global_assignment -name VERILOG_MACRO FROG_QUARTUS
 
@@ -180,7 +181,7 @@ set_location_assignment PIN_AB5 -to UART_RXD
 set_location_assignment PIN_AB6 -to UART_TXD
 set_location_assignment PIN_V10 -to PS2_CLK
 set_location_assignment PIN_W10 -to PS2_DAT
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_RXD
+set_instance_assignment -name IO_STANDARD "3.3 V SCHMITT TRIGGER" -to UART_RXD
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to UART_TXD
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to PS2_CLK
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to PS2_DAT

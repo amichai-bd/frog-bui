@@ -1,10 +1,10 @@
-# Timing constraints for the FROG DE10-Lite 50 MHz system and 25 MHz VGA clocks.
+# Timing constraints for the FROG DE10-Lite 50 MHz reference and 25 MHz SoC clock.
 # Reset, UART, and PS/2 enter asynchronously and are handled by owning RTL.
 
 # Primary board clock
 create_clock -name max10_clk1_50 -period 20.000 [get_ports {MAX10_CLK1_50}]
 
-# Portable divide-by-two VGA clock
+# Portable divide-by-two SoC and VGA clock
 create_generated_clock -name vga_clk_25 -source [get_ports {MAX10_CLK1_50}] \
     -divide_by 2 \
     [get_registers {*u_frog_de10_25mhz_pll|u_frog_clock_divider|clk_out}]

@@ -4,8 +4,8 @@
 
 | Domain | Source | Frequency | Consumers |
 | --- | --- | ---: | --- |
-| CPU/platform | `MAX10_CLK1_50` | 50 MHz | CPU, memory/MMIO CPU ports, UART/debug, PS/2 receive. |
-| VGA pixel | `frog_de10_25mhz_pll.clk_25MHz` | 25 MHz | VGA raster, graphics, and pixel-side text/font RAM ports. |
+| Board reference | `MAX10_CLK1_50` | 50 MHz | Divide-by-two clock wrapper and lock generation only. |
+| SoC | `frog_de10_25mhz_pll.clk_25MHz` | 25 MHz | CPU, memory/MMIO, UART/debug, PS/2 receive, and VGA. |
 
 `frog_de10_25mhz_pll` is the stable wrapper boundary. Issue #31 provides a
 portable divide-by-two implementation and lock contract so RTL/static
@@ -22,9 +22,10 @@ Final timing closure remains outside Issue #31.
 Pressing it asynchronously asserts reset. `rv_button_reset_sync` releases reset
 only after two rising edges in its destination domain:
 
-- CPU reset releases on `MAX10_CLK1_50`;
-- pixel reset releases on `clk_25MHz` only after the clock wrapper reports
-  `locked`.
+- the reference-domain reset releases on `MAX10_CLK1_50` and controls the
+  clock wrapper;
+- the shared SoC reset releases on `clk_25MHz` only after the clock wrapper
+  reports `locked`.
 
 The synchronizer's direct `always_ff @(posedge clk or posedge async_reset)` is
 a documented macro exception because asynchronous reset assertion is the module
@@ -39,10 +40,10 @@ for MMIO software along with `KEY[0]`.
 - PS/2 pins are asynchronous and use the existing two-flop input synchronizers.
 - UART RX is asynchronous and sampled by `uart_ctrl_rx` at the configured bit
   rate.
-- VGA text/font storage is the documented dual-clock RAM boundary.
-- VGA color and status crossings retain the synchronizers/frame-boundary policy
-  in `MAS_vga.md`.
-- Reset deassertion is synchronized independently in both clock domains.
+- VGA text/font storage retains its dual-port interface, with both ports driven
+  by the shared 25 MHz SoC clock on this board.
+- Reset deassertion is synchronized independently for the 50 MHz clock wrapper
+  and shared 25 MHz SoC domain.
 
 ## Issue #133 Checked CDC Naming
 

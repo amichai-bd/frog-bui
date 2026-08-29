@@ -40,6 +40,8 @@ initialized regions produced by the builder software-image flow.
 - Prevent implicit duplicate writes by performing no automatic retries.
 - Validate files and the full load-image plan before opening serial hardware.
 - Keep normal hosted tests independent of `pyserial` and board access.
+- Provide a low-latency Windows FTDI path for responsive VGA, memory, MMIO,
+  and software-image debugging while retaining the portable serial backend.
 
 ## Primary Workflows
 
@@ -58,8 +60,19 @@ does not import the serial backend or open a port.
 frog-uart-ctrl --port COM4 --timeout 1.0 --json ping
 ```
 
-Live use requires the pinned `pyserial` dependency. Success reports both the
-request and decoded response; any protocol or target failure returns nonzero.
+Live use requires either the pinned `pyserial` dependency or the installed
+Windows FTDI D2XX driver. Success reports both the request and decoded response;
+any protocol or target failure returns nonzero.
+
+For bulk debugging on a Windows FTDI cable, select the low-latency backend:
+
+```text
+frog-uart-ctrl --transport d2xx --port COM3 --json ping
+```
+
+It uses the installed FTDI D2XX driver with a 1 ms latency timer for the open
+session; ordinary `--transport serial` remains available on every supported
+host.
 
 ### Load a builder-generated software image
 
@@ -133,6 +146,8 @@ the UART application-input MMIO path.
 
 - Help lists every command and stable global flag.
 - Protocol, response, image, CLI, and fake-transport unit tests pass.
+- A connected Windows FTDI board run proves 1 Mbaud, 1 ms D2XX latency, bulk
+  VGA/DMEM reads, and complete software-image loading without retries.
 - JSON and human output are deterministic and expose actionable failures.
 - Dry-run proves the exact packet stream without importing/opening serial.
 - Interactive tests prove Enter/Backspace mapping, sequence progression,

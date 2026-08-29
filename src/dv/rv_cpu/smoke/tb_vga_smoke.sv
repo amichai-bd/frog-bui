@@ -44,6 +44,8 @@ module tb_vga_smoke;
         .fpga_inputs                (fpga_inputs),
         .application_input_host_req       ('0),
         .application_input_host_req_valid (1'b0),
+        .ps2_input_host_req               ('0),
+        .ps2_input_host_req_valid         (1'b0),
         .imem_instruction_Q101H     (imem_instruction_Q101H),
         .dmem_rd_data_Q104H         (dmem_rd_data_Q104H),
         .debug_mem_resp             (debug_mem_resp),
@@ -51,7 +53,8 @@ module tb_vga_smoke;
         .mmio_regs                  (mmio_regs),
         .vga_outputs                (vga_outputs),
         .vga_status                 (vga_status),
-        .application_input_host_resp ()
+        .application_input_host_resp (),
+        .ps2_input_host_resp          ()
     );
 
     task automatic debug_idle;

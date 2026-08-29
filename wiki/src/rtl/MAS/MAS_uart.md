@@ -16,7 +16,7 @@ function. Debug/control and live application input are distinguished by packet
 opcode, never by a hardware mode or UART mux.
 
 The serial format is 8-N-1, LSB first. `CLKS_PER_BIT` defaults to 217; this is
-approximately 115200 baud for a 25 MHz clock (or 230400 baud at 50 MHz). The
+exactly 1 Mbaud for a 25 MHz clock. The
 integrator must choose the parameter for the actual clock/baud pair. RX uses a
 two-flop synchronizer, validates start at mid-bit, then samples data/stop at
 one-bit intervals. Reset abandons an RX/TX byte; TX returns idle high.
@@ -82,12 +82,13 @@ requires CPU halt.
 
 - Interface: asynchronous `uart_rx` to `rx_valid`, `rx_data`, and
   `rx_frame_error`; `CLKS_PER_BIT` sets timing.
-- Behavior/state: idle detects a low start bit, samples it at mid-bit, samples
-  eight LSB-first data bits, and checks the stop bit. State, clock count, bit
-  count, data, and one-cycle valid/error outputs reset to idle/zero and use
-  `DFF_RST*`.
-- Assertions/DV: count range and known valid. Component coverage owns valid and
-  bad-stop frames.
+- Behavior/state: idle detects a low start bit, then majority-votes three
+  samples spread around the center of the start, eight LSB-first data, and stop
+  bits. One disturbed sample cannot change the decoded bit. State, clock count,
+  bit count, sample count, data, and one-cycle valid/error outputs reset to
+  idle/zero and use `DFF_RST*`.
+- Assertions/DV: clock/sample count ranges and known valid. Component coverage
+  owns valid and bad-stop frames.
 
 ### `uart_ctrl_tx`
 
@@ -119,6 +120,8 @@ requires CPU halt.
   decodes fields, and assigns one deterministic status. A partial packet with
   no next byte for `PACKET_TIMEOUT_CLKS` or a framed-byte error becomes one
   malformed command; CRC or format errors never reach a side-effecting backend.
+  The integrated default is 384 UART bit periods (384 us at 1 Mbaud), allowing
+  ordinary USB-UART delivery gaps while still recovering abandoned packets.
   Parser state, index, bytes, CRC, timeout, counters, command, and valid use
   `DFF_RST*`; reset clears counters and partial packets.
 - Assertions/DV: index/timeout range and known valid. `uart_ctrl_monitor`

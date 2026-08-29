@@ -1,12 +1,12 @@
 // FROG RV32I SoC top for the Terasic DE10-Lite board.
-// Binds board IO to the CPU/platform and supplies independent synchronized
-// reset release for the 50 MHz system and 25 MHz VGA domains.
+// Binds board IO to the CPU/platform and runs the complete SoC from the
+// lock-qualified 25 MHz clock derived from the 50 MHz board reference.
 
 `include "../../../rtl/common/macros.svh"
 
 module frog_cpu_de10_lite_top
 #(
-    parameter int UART_CLKS_PER_BIT = 434
+    parameter int UART_CLKS_PER_BIT = 25
 ) (
     input  logic       MAX10_CLK1_50,
     input  logic [9:0] SW,
@@ -136,8 +136,8 @@ module frog_cpu_de10_lite_top
         .CLKS_PER_BIT     (UART_CLKS_PER_BIT),
         .USE_DEBUG_MEMORY (1'b1)
     ) u_uart_ctrl (
-        .clk                (MAX10_CLK1_50),
-        .rst                (rst),
+        .clk                (clk_25MHz),
+        .rst                (rst_25MHz),
         .uart_rx            (UART_RXD),
         .uart_tx            (packet_uart_tx),
         .mmio_req           (uart_mmio_req),
@@ -157,8 +157,8 @@ module frog_cpu_de10_lite_top
     );
 
     rv_uart_debug_ctrl u_rv_uart_debug_ctrl (
-        .clk                  (MAX10_CLK1_50),
-        .rst                  (rst),
+        .clk                  (clk_25MHz),
+        .rst                  (rst_25MHz),
         .uart_req             (uart_debug_req),
         .uart_req_valid       (uart_debug_req_valid),
         .uart_resp            (uart_debug_resp),
@@ -175,8 +175,8 @@ module frog_cpu_de10_lite_top
     //----------------------------------------------------------
 
     rv_cpu u_rv_cpu (
-        .clk                        (MAX10_CLK1_50),
-        .rst                        (rst),
+        .clk                        (clk_25MHz),
+        .rst                        (rst_25MHz),
         .debug_halt_req             (debug_halt_req),
         .debug_pc_rst               (debug_pc_rst),
         .debug_halt_ack             (debug_halt_ack),
@@ -192,9 +192,9 @@ module frog_cpu_de10_lite_top
     );
 
     rv_memory_subsystem u_rv_memory_subsystem (
-        .clk                        (MAX10_CLK1_50),
+        .clk                        (clk_25MHz),
         .clk_25MHz                  (clk_25MHz),
-        .rst                        (rst),
+        .rst                        (rst_25MHz),
         .rst_25MHz                  (rst_25MHz),
         .imem_word_addr_Q100H       (imem_word_addr_Q100H),
         .imem_rd_en_Q100H           (imem_rd_en_Q100H),
@@ -218,6 +218,6 @@ module frog_cpu_de10_lite_top
         .ps2_input_host_resp          (uart_ps2_input_resp)
     );
 
-    `FROG_ASSERT_KNOWN(fpga_uart_tx_known, MAX10_CLK1_50, rst, UART_TXD)
+    `FROG_ASSERT_KNOWN(fpga_uart_tx_known, clk_25MHz, rst_25MHz, UART_TXD)
 
 endmodule

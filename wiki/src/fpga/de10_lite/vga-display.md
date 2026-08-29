@@ -6,17 +6,17 @@ record to board pins, and prove the result through builder-owned FPGA flows.
 
 ## RTL Boundary
 
-`rv_memory_subsystem` requires `clk_25MHz` in addition to the CPU `clk` and
-publishes `t_vga_outputs`:
+`rv_memory_subsystem` retains separate `clk` and `clk_25MHz` ports and publishes
+`t_vga_outputs`; the DE10-Lite board drives both ports from the shared 25 MHz
+SoC clock:
 
 | Signal | Contract |
 | --- | --- |
 | `hs`, `vs` | Active-low 640x480 timing inside an 800x525 raster. |
 | `r`, `g`, `b` | Four bits per channel; zero during blanking. |
 
-The reset is synchronous within each domain. The later board top must deliver
-reset to both the CPU and pixel domains and must not gate the pixel clock in
-ordinary operation.
+The reset is synchronous within the shared SoC domain. The board top must not
+gate the clock in ordinary operation.
 
 ## Clock And Pin Handoff
 

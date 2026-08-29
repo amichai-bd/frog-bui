@@ -1,9 +1,9 @@
 # DE10-Lite Board Contract
 
 `frog_cpu_de10_lite_top` is the checked-in board boundary for the MAX 10
-`10M50DAF484C7G`. It runs the CPU/platform and UART/debug logic from the 50 MHz
-board oscillator, supplies a 25 MHz VGA domain, and binds typed platform records
-to physical DE10-Lite IO.
+`10M50DAF484C7G`. It derives one 25 MHz SoC clock from the 50 MHz board
+oscillator for CPU/platform, UART/debug, PS/2, and VGA logic, and binds typed
+platform records to physical DE10-Lite IO.
 
 ## Checked-In Inputs
 
@@ -21,12 +21,12 @@ to physical DE10-Lite IO.
 
 | Port | Direction | Behavior |
 | --- | --- | --- |
-| `MAX10_CLK1_50` | input | 50 MHz reference and CPU/UART clock. |
+| `MAX10_CLK1_50` | input | 50 MHz reference for the divide-by-two 25 MHz SoC clock. |
 | `SW[9:0]` | input | Read unchanged through `t_fpga_inputs.sw`. |
 | `KEY[1:0]` | input | Board buttons are active-low; software sees active-high pressed bits. `KEY[0]` also asserts system reset. `KEY[1]` is application input only. |
 | `LEDR[9:0]` | output | `t_fpga_outputs.ledr`. |
 | `HEX0`-`HEX5` | output | Eight active-low segment bits from the six `t_fpga_outputs.hex*` fields. |
-| `UART_RXD/TXD` | input/output | 115200 8-N-1 unified packet transport at 434 clocks/bit for debug/control and application input. |
+| `UART_RXD/TXD` | input/output | 1000000 8-N-1 unified packet transport at 25 clocks/bit for debug/control and application input. |
 | `PS2_CLK/PS2_DAT` | input | Receive-only PS/2 clock/data, synchronized inside `ps2_keyboard`. |
 | `VGA_R/G/B[3:0]`, `VGA_HS/VS` | output | Direct binding of `t_vga_outputs`; sync remains active-low and blanking remains owned by VGA RTL. |
 

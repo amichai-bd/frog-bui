@@ -42,7 +42,7 @@ except ImportError:  # pragma: no cover - exercised by CLI subprocess checks.
 
 
 SCHEMA = "frog.uart_cli.v1"
-DEFAULT_BAUD = 115200
+DEFAULT_BAUD = 1000000
 DEFAULT_TIMEOUT_SECONDS = 1.0
 DEFAULT_MEMORY_MAP = REPO_ROOT / "cfg" / "memory_map.yaml"
 
@@ -168,6 +168,12 @@ def build_parser(json_errors: bool = False) -> FrogArgumentParser:
     parser.add_argument(
         "--baud", type=positive_integer, default=DEFAULT_BAUD,
         help=f"serial baud rate (default: {DEFAULT_BAUD})",
+    )
+    parser.add_argument(
+        "--transport",
+        choices=("serial", "d2xx"),
+        default="serial",
+        help="live transport backend (default: serial)",
     )
     parser.add_argument(
         "--timeout",
@@ -745,6 +751,20 @@ class SerialTransport:
 TransportFactory = Callable[[str, int, float], object]
 
 
+def d2xx_transport_factory(port: str, baud: int, timeout: float) -> object:
+    try:
+        from tools.uart_ctrl.d2xx_transport import D2XXTransport
+    except ImportError as exc:
+        raise TransportError(f"cannot load the D2XX transport: {exc}") from exc
+    return D2XXTransport(
+        port,
+        baud,
+        timeout,
+        error_type=TransportError,
+        timeout_type=TransportTimeoutError,
+    )
+
+
 def _validate_response_echo(
     exchange: PlannedExchange,
     response: Response,
@@ -945,12 +965,15 @@ def _emit_failure(args: argparse.Namespace, exc: Exception) -> None:
 
 def main(
     argv: Optional[list[str]] = None,
-    transport_factory: TransportFactory = SerialTransport,
+    transport_factory: Optional[TransportFactory] = None,
     interactive_key_reader: Optional[InteractiveKeyReader] = None,
 ) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
     parser = build_parser(json_errors="--json" in arguments or "-json" in arguments)
     args = parser.parse_args(arguments)
+    selected_transport_factory = transport_factory or (
+        d2xx_transport_factory if args.transport == "d2xx" else SerialTransport
+    )
     if not args.dry_run and not args.port:
         parser.error("--port is required for live commands; use --dry-run for hardware-free validation")
     if args.command == "interactive-input" and args.dry_run:
@@ -965,14 +988,16 @@ def main(
         exchanges, diagnostics = build_plan(args)
         if args.command == "interactive-input":
             acknowledged_count = execute_interactive_input(
-                args, transport_factory, interactive_key_reader
+                args, selected_transport_factory, interactive_key_reader
             )
             diagnostics.append(
                 f"acknowledged {acknowledged_count} application-input byte(s); no retries"
             )
             responses = []
         else:
-            responses = [] if args.dry_run else execute_plan(exchanges, args, transport_factory)
+            responses = [] if args.dry_run else execute_plan(
+                exchanges, args, selected_transport_factory
+            )
     except ValueError as exc:
         parser.error(str(exc))
     except (UARTCLIError, ProtocolError) as exc:
@@ -985,6 +1010,7 @@ def main(
         "mode": "dry-run" if args.dry_run else "live",
         "port": None if args.dry_run else args.port,
         "baud": args.baud,
+        "transport": args.transport,
         "timeout_seconds": args.timeout,
         "requests": [exchange.to_dict() for exchange in exchanges],
         "responses": responses,

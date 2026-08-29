@@ -69,6 +69,11 @@ class De10LiteProjectContractTests(unittest.TestCase):
                 for target in ("UART_RXD", "UART_TXD")
             },
         )
+        self.assertIn(
+            'set_instance_assignment -name IO_STANDARD '
+            '"3.3 V SCHMITT TRIGGER" -to UART_RXD',
+            qsf,
+        )
         self.assertEqual(
             len(targets), len(set(targets)), "top-level pin targets must be unique"
         )

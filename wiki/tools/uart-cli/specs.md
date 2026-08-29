@@ -3,7 +3,7 @@
 `frog-uart-ctrl` implements the version-1, fixed 16-byte UART/debug protocol in
 `wiki/src/rtl/MAS/MAS_uart.md`. The Python codec is hardware-independent;
 `--dry-run` validates and prints exact packets, while live commands lazily use
-`pyserial` and require an explicit port.
+the selected serial or Windows D2XX backend and require an explicit port.
 
 `application-input` uses the same packet codec and enqueues bytes for running
 CPU software without generating a halt or debug-memory request.
@@ -24,6 +24,7 @@ logic.
 | --- | --- |
 | `tools/uart_ctrl/protocol.py` | Opcode/status enums, CRC, request encoding, response validation. No serial dependency. |
 | `tools/uart_ctrl/uart_ctrl.py` | Argument parsing, image/MIF planning, live transport, output, and exit policy. |
+| `tools/uart_ctrl/d2xx_transport.py` | Lazy Windows FTDI D2XX binding, COM mapping, 1 ms latency, and fixed-packet exchange. |
 | `tools/uart_ctrl/test_uart_ctrl.py` | Hosted-safe protocol, image, CLI, JSON, and fake-transport tests. |
 | `tools/uart_ctrl/requirements.txt` | Pins the live-only `pyserial` dependency. |
 | `cfg/bin/frog-uart-ctrl` | POSIX wrapper. |
@@ -41,7 +42,8 @@ cfg/bin/frog-uart-ctrl <global flags> <command> <command flags>
 | Flag | Default | Behavior |
 | --- | --- | --- |
 | `--port <name>` | none | Required for live commands; examples are `COM4` and `/dev/ttyUSB0`. |
-| `--baud <positive decimal>` | `115200` | Passed to the serial backend. |
+| `--baud <positive decimal>` | `1000000` | Passed to the selected transport backend. |
+| `--transport <serial\|d2xx>` | `serial` | Uses portable pyserial or the low-latency Windows FTDI D2XX driver. |
 | `--timeout <positive seconds>` | `1.0` | Finite maximum wait for each complete response packet; zero, negative, infinity, and NaN are usage errors. |
 | `--json` / `-json` | text | Emits one `frog.uart_cli.v1` JSON envelope for finite commands; incompatible with the unbounded interactive stream. |
 | `--dry-run` / `-dry-run` / `-dry_run` | live | Validates inputs/files and emits exact request packets without importing or opening serial; use finite `application-input` rather than `interactive-input`. |
@@ -184,9 +186,9 @@ This flow is not Quartus MIF reload. FPGA reload creates a new SOF from a
 same-selector fitted design, while safe programming sends an authenticated SOF
 to the board over JTAG. Neither operation is performed by `load-image`.
 
-## Serial Dependency
+## Transport Dependencies
 
-Live access lazily imports `pyserial==3.5` from
+The default serial transport lazily imports `pyserial==3.5` from
 `tools/uart_ctrl/requirements.txt`:
 
 ```text
@@ -197,6 +199,13 @@ Missing dependency, unavailable port, partial write, read failure, and timeout
 are distinct operational errors. The timeout is one total deadline per response
 packet, including partial reads. Help, parsing, codec tests, MIF planning, JSON,
 and dry-run do not import `pyserial` and require no hardware.
+
+On Windows, `--transport d2xx` loads the installed FTDI `ftd2xx.dll`, maps a
+COM-port name or D2XX serial number to the adapter, selects 8-N-1 with no flow
+control, and keeps the FTDI latency timer at 1 ms for the open session. It uses
+only the FTDI UART adapter and excludes a USB-Blaster when auto-selecting the
+sole non-Blaster device. D2XX remains retry-free and uses the same packet codec,
+timeouts, response validation, and command plans as the serial backend.
 
 ## JSON Contract
 
@@ -209,7 +218,8 @@ Every successful finite JSON invocation uses this stable envelope:
   "command": "read",
   "mode": "dry-run",
   "port": null,
-  "baud": 115200,
+  "baud": 1000000,
+  "transport": "serial",
   "timeout_seconds": 1.0,
   "requests": [
     {
@@ -254,11 +264,12 @@ Argument failures return exit `2` with `kind: usage-error`. Error kinds include
 `image-error`, `serial-error`, `timeout`, `protocol-error`, `crc-error`,
 `sequence-error`, and `target-status-error`.
 
-Live serial transport clears stale receive bytes when opening a session and
-transmits each 16-byte request as one contiguous write. It does not retry or
-duplicate a packet. The configured timeout remains unchanged for the first
-response read; only a partial read may shorten the remaining deadline. This
-avoids reconfiguring an open Windows COM handle for every normal packet.
+Live transport clears stale receive bytes when opening a serial session and
+transmits each 16-byte request as one contiguous serial write. It does not retry
+a packet or duplicate a write. The configured serial timeout remains unchanged
+for the first response read; only a partial read may shorten the remaining
+deadline. This avoids reconfiguring an open Windows COM handle for every normal
+packet.
 
 ## Text Output And Exit Codes
 

@@ -2,7 +2,8 @@
 
 `frog_cpu_de10_lite.qsf` is the pin-assignment source of truth for the Terasic
 DE10-Lite/MAX 10 `10M50DAF484C7G`. All used IO is 3.3 V LVTTL except the
-active-low keys, which use Schmitt-trigger inputs.
+active-low keys and asynchronous UART receive input, which use Schmitt-trigger
+inputs.
 
 ## Onboard IO
 
@@ -31,7 +32,7 @@ exposed on the Arduino Uno R3 digital header. PS/2 remains on the separate
 | --- | --- | --- | --- |
 | `PS2_CLK` | GPIO[0] | `V10` | 3.3 V input with weak pull-up; external PS/2 level/power wiring must be safe. |
 | `PS2_DAT` | GPIO[1] | `W10` | 3.3 V input with weak pull-up; receive-only. |
-| `UART_RXD` | Arduino D0/RX | `AB5` | 3.3 V input with weak pull-up; connect to adapter TX. |
+| `UART_RXD` | Arduino D0/RX | `AB5` | 3.3 V Schmitt-trigger input with weak pull-up; connect to adapter TX. |
 | `UART_TXD` | Arduino D1/TX | `AB6` | 3.3 V output; connect to adapter RX. |
 
 External adapters must share board ground and must not drive 5 V into FPGA IO.
