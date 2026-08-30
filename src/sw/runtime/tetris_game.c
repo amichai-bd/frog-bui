@@ -21,6 +21,8 @@
 #define FROG_TETRIS_MIN_DROP_MS 150u
 #define FROG_TETRIS_LINES_PER_LEVEL 2u
 #define FROG_TETRIS_MAX_LEVEL 6u
+#define FROG_TETRIS_ACTIVE_GLYPH 0xb2u
+#define FROG_TETRIS_LOCKED_GLYPH 0xdbu
 #ifndef FROG_TETRIS_LOOP_DELAY
 #define FROG_TETRIS_LOOP_DELAY 0x00010000u
 #endif
@@ -263,10 +265,10 @@ static void frog_tetris_draw(
             uint8_t value = (uint8_t)'.';
 
             if (frog_tetris_board[row][column] != 0u) {
-                value = frog_tetris_board[row][column];
+                value = FROG_TETRIS_LOCKED_GLYPH;
             }
             if (piece != NULL && frog_tetris_active_cell(piece, row, column)) {
-                value = (uint8_t)'@';
+                value = FROG_TETRIS_ACTIVE_GLYPH;
             }
             (void)frog_vga_text_write(
                 FROG_TETRIS_TOP + (size_t)row,
@@ -297,8 +299,7 @@ static void frog_tetris_lock(const frog_tetris_piece_t *piece)
                 int x = (int)piece->x + column;
                 int y = (int)piece->y + row;
 
-                frog_tetris_board[y][x] =
-                    (uint8_t)frog_tetris_names[piece->type];
+                frog_tetris_board[y][x] = 1u;
             }
         }
     }

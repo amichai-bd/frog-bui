@@ -1459,6 +1459,8 @@ class RegressionRunnerTests(unittest.TestCase):
                     "frog_tetris_clear_lines",
                     "frog_tetris_update_level",
                     "LEVEL 01",
+                    "FROG_TETRIS_ACTIVE_GLYPH",
+                    "FROG_TETRIS_LOCKED_GLYPH",
                     "DETERMINISTIC PRACTICE BAG",
                     "for (;;)",
                 ),
