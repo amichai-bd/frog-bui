@@ -205,6 +205,7 @@ and observes the passing signature plus final VGA state. Demo contracts addition
 | `snake-game` | Source/artifact wiring, public console/display dependencies, and initialized signature symbol `0x534e414b`; no simulation selector. |
 | `dino-game` | Source/artifact wiring, public console/display dependencies, and initialized signature symbol `0x44494e4f`; no simulation selector. |
 | `tic-tac-toe` | Source/artifact wiring, public console/display dependencies, and initialized signature symbol `0x54494354`; no simulation selector. |
+| `tetris-game` | Source/artifact wiring, public console/display dependencies, and initialized signature symbol `0x54455452`; no simulation selector. |
 
 ### Executable SoC Tests
 

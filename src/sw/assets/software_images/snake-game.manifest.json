@@ -29,6 +29,24 @@
     "symbol": "frog_demo_signature",
     "value": "0x534e414b"
   },
+  "gui": {
+    "category": "game",
+    "order": 20,
+    "title": "FROG Snake",
+    "description": "Guide the snake around the VGA arena, eat apples, and grow without crashing.",
+    "controls": "W/A/S/D move; P pauses, R restarts, and Q quits.",
+    "accent": "green",
+    "accepted_keys": ["w", "a", "s", "d", "p", "r", "q"],
+    "buttons": [
+      {"key": "w", "label": "Up"},
+      {"key": "a", "label": "Left"},
+      {"key": "s", "label": "Down"},
+      {"key": "d", "label": "Right"},
+      {"key": "p", "label": "Pause"},
+      {"key": "r", "label": "Restart"},
+      {"key": "q", "label": "Quit"}
+    ]
+  },
   "artifact_suffixes": {
     "elf": "elf", "map": "map", "size": "size", "symbols": "symbols",
     "disassembly": "disassembly", "bin": "bin", "hex": "hex",

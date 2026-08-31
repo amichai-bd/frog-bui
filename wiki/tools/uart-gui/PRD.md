@@ -48,12 +48,12 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
 
 | View | User outcome |
 | --- | --- |
-| Board | Best-effort exact 640x480 UART snapshot plus compact six-digit seven-segment, writable LEDR/HEX/VGA color, read-only physical SW/KEY, and scan status state. |
-| Games | Friendly Math Challenge, Snake, FROG Runner, and Tic-Tac-Toe cards backed by normal registered software images and the fast MIF-update path. |
+| Board | Best-effort 640x480 UART snapshot plus compact six-digit seven-segment, writable LEDR/HEX/VGA color, read-only physical SW/KEY, and scan status state. |
+| Games | Friendly Math Challenge, Snake, FROG Runner, Tic-Tac-Toe, and Tetris cards derived from registered software manifests, with one-click deployment and focused laptop controls. |
 | Programs | Registered selector, generated-image readiness, Build Software, and acknowledged UART Load progress. |
 | Debug | Explicit CPU controls plus canonical-address memory/MMIO read and warned write forms. |
 | FPGA | Clear Full Compile, MIF Reload, and safe Program FPGA cards with distinct effects. |
-| Keyboard Input | Submitted text mapped to acknowledged Set-2 events on the connected packet UART. |
+| Application Input | Submitted text mapped to acknowledged Set-2 events on the connected packet UART. |
 | Logs | Structured events, recent operations, remediation, and Copy Diagnostics. |
 
 ## Fast UART Load
@@ -86,7 +86,7 @@ validated 1 Mbaud board rate.
 - The local UI launches with `frog-uart-gui`, lists ports, and remains usable
   without hardware.
 - Hosted tests use fake transports for connection, state, error, operation,
-  terminal, builder-routing, HTTP, and static-asset behavior.
+  application input, builder-routing, HTTP, and static-asset behavior.
 - Existing UART CLI tests remain green.
 - Physical acceptance records the exact board, port, selected/actual transport,
   selector/artifact, actions, timings, and any failure without retrying it away.

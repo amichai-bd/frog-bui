@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Optional
 
-from tools.build import frog_builder, memory_map
+from tools.build import frog_builder, memory_map, quartus_flow
 from tools.uart_ctrl import uart_ctrl
 from tools.uart_ctrl.protocol import OPCODE_NAMES, Opcode, ProtocolError, TargetStatusError
 
@@ -38,12 +38,7 @@ MAX_RECENT_OPERATIONS = 20
 MAX_INPUT_HISTORY_CHARS = 65536
 VGA_FONT_BYTES = 256 * 16
 DEFAULT_FITTED_BASE_SELECTOR = "frog-welcome"
-GAME_SELECTORS = {
-    "fpga-demo",
-    "snake-game",
-    "dino-game",
-    "tic-tac-toe",
-}
+GUI_STATE_SCHEMA = "frog.uart_gui.state.v2"
 
 
 def _configure_quartus_path() -> tuple[Optional[Path], str]:
@@ -192,6 +187,7 @@ class GuiController:
         transport_factory: Optional[Callable[[str, int, float], object]] = None,
         port_lister: Callable[[], list[dict]] = _default_port_lister,
         builder_actions: Optional[dict[str, Callable[..., dict]]] = None,
+        fitted_base_validator: Callable[[Path, str], dict] = quartus_flow.validate_fitted_base,
     ) -> None:
         self._lock = threading.RLock()
         self._transport_factory = transport_factory
@@ -202,8 +198,11 @@ class GuiController:
             "mif-reload": frog_builder.run_mif_reload,
             "program-fpga": frog_builder.run_safe_program,
         }
+        self._fitted_base_validator = fitted_base_validator
         self._active_game_selector: Optional[str] = None
         self._memory_model = memory_map.load_repo_model(REPO_ROOT)
+        self._game_catalog = self._load_game_catalog()
+        self._fitted_base_cache: dict[str, tuple[float, tuple[int, int], bool]] = {}
         quartus_bin, quartus_source = _configure_quartus_path()
         self._recommended_toolchain = (
             "wsl" if platform.system() == "Windows" and shutil.which("wsl.exe") else "native"
@@ -276,7 +275,7 @@ class GuiController:
         with self._lock:
             operation = self._operation.to_dict() if self._operation else None
             return {
-                "schema": "frog.uart_gui.state.v1",
+                "schema": GUI_STATE_SCHEMA,
                 "connection": {
                     "state": self._connection_state,
                     "port": self._selected_port,
@@ -305,9 +304,9 @@ class GuiController:
                 },
                 "programs": self._programs(),
                 "memory_map": self._memory_map_view(),
-                "terminal": {
+                "application_input": {
                     "active": self._transport is not None and self._connection_state == "connected",
-                    "mode": "packet-keyboard-input",
+                    "mode": "source-agnostic-keyboard-events",
                     "text": self._terminal_text,
                     "sent_bytes": self._terminal_sent,
                     "received_bytes": 0,
@@ -382,7 +381,8 @@ class GuiController:
                     operation.status = "passed"
                     operation.result = copy.deepcopy(result)
                     operation.finished_at = _now_iso()
-                    self._recent.appendleft(operation.to_dict())
+                    if not quiet:
+                        self._recent.appendleft(operation.to_dict())
                 if not quiet:
                     self._log("success", category, f"Completed: {title}", details=result)
 
@@ -416,6 +416,7 @@ class GuiController:
                 self._baud = int(baud)
                 self._timeout = float(timeout)
                 self._transport_choice = transport
+                self._active_game_selector = None
             connection = self._create_transport(
                 transport, port, int(baud), float(timeout)
             )
@@ -461,6 +462,7 @@ class GuiController:
                 self._implementation_id = None
                 self._cpu_state = "unknown"
                 self._cpu_state_basis = "Disconnected."
+                self._active_game_selector = None
             operation.progress = {"phase": "serial port closed"}
             return {"disconnected": True}
 
@@ -654,12 +656,18 @@ class GuiController:
                     "updated_at": _now_iso(),
                     "available": True,
                     "capture_cpu_state": prior_cpu_state,
-                    "exact_raster": False,
+                    "exact_raster": prior_cpu_state == "halted",
                 }
                 with self._lock:
                     self._vga = snapshot
             except Exception:
                 raise
+            operation.progress = {
+                "phase": "snapshot captured",
+                "completed_words": total_words,
+                "total_words": total_words,
+                "percent": 100,
+            }
             return {
                 "characters": byte_count,
                 "font_bytes": len(font_rows),
@@ -667,7 +675,7 @@ class GuiController:
                 "columns": vga["columns"],
                 "prior_cpu_state": prior_cpu_state,
                 "final_cpu_state": self._cpu_state,
-                "exact_memory_snapshot": False,
+                "exact_memory_snapshot": prior_cpu_state == "halted",
             }
 
         return self.start_operation("Refresh VGA text", "vga", action)
@@ -754,7 +762,7 @@ class GuiController:
         transport: str = "auto",
         toolchain: str = "auto",
     ) -> dict:
-        if game not in GAME_SELECTORS:
+        if game not in self._game_catalog:
             raise GuiError(f"Unknown registered game selector: {game}")
         if toolchain == "auto":
             toolchain = self._recommended_toolchain
@@ -762,62 +770,159 @@ class GuiController:
             raise GuiError("Software toolchain must be auto, native, or wsl.")
 
         def action(operation: OperationRecord) -> dict:
-            programs = {item["selector"]: item for item in self._programs()}
-            target = programs[game]
-            base_selector = (
-                game if target["full_compile_ready"] else DEFAULT_FITTED_BASE_SELECTOR
-            )
-            base = programs.get(base_selector)
-            if base is None or not base["full_compile_ready"]:
-                raise BuilderFlowError(
-                    f"No current authenticated fitted base is available for {game}.",
-                    "Run one Full FPGA Compile for frog-welcome, then press Play again. "
-                    "Later software/game changes use MIF Reload without another full compile.",
-                )
-            operation.progress = {
-                "phase": "building software and reloading fitted memories",
-                "detail": (
-                    f"Building {game}, updating the authenticated {base_selector} fit, "
-                    "and assembling a selector-bound SOF."
-                ),
-                "selector": game,
-                "base_selector": base_selector,
-            }
-            self._execute_builder(
-                "mif-reload", game, toolchain, base_selector=base_selector
-            )
-            operation.progress = {
-                "phase": "programming refreshed software SOF",
-                "detail": "Programming the authenticated MIF-reload artifact through USB-Blaster.",
-                "selector": game,
-                "base_selector": base_selector,
-            }
-            self._prepare_for_programming()
-            self._execute_builder(
-                "program-fpga", game, toolchain,
-                base_selector=base_selector, artifact_flow="reload",
-            )
             with self._lock:
-                self._cpu_state = "unknown"
-                self._cpu_state_basis = (
-                    "FPGA programming completed; reconnecting before an explicit Resume."
+                connected = (
+                    self._transport is not None
+                    and self._connection_state == "connected"
                 )
-                self._board = self._empty_board_state()
-                self._vga["available"] = False
+            operation.progress = {
+                "phase": f"Preparing {self._game_catalog[game]['title']}",
+                "selector": game,
+                "percent": 2,
+                "target_state_uncertain": False,
+            }
+
+            if connected:
+                operation.progress = {
+                    "phase": "Building software",
+                    "detail": f"Building and authenticating {game}.",
+                    "selector": game,
+                    "percent": 10,
+                    "target_state_uncertain": False,
+                }
+                self._execute_builder("build-software", game, toolchain)
+                with self._lock:
+                    self._active_game_selector = None
+                operation.progress = {
+                    "phase": "Updating FPGA memory",
+                    "detail": "Loading the authenticated image over the connected packet UART.",
+                    "selector": game,
+                    "percent": 25,
+                    "target_state_uncertain": False,
+                }
+                load_result = self._load_image_now(
+                    game, operation, progress_start=25.0, progress_end=90.0
+                )
+                operation.progress = {
+                    "phase": "Verifying connection",
+                    "detail": "The load sequence acknowledged Resume; verifying the target with Ping.",
+                    "selector": game,
+                    "percent": 95,
+                    "target_state_uncertain": True,
+                }
+                self._run_uart("ping")
+                with self._lock:
+                    self._cpu_state = "running"
+                    self._cpu_state_basis = (
+                        f"{game} started after Load Image acknowledged Resume and Ping verification passed."
+                    )
+                deployment = "authenticated-uart-load"
+                base_selector = None
+            else:
+                programs = {item["selector"]: item for item in self._programs()}
+                fitted_bases = [
+                    selector for selector, item in programs.items()
+                    if item.get("full_compile_ready")
+                    and self._fitted_base_ready(selector, force=True)
+                ]
+                base_selector = (
+                    game if game in fitted_bases else
+                    DEFAULT_FITTED_BASE_SELECTOR
+                    if DEFAULT_FITTED_BASE_SELECTOR in fitted_bases else
+                    fitted_bases[0] if fitted_bases else None
+                )
+                if base_selector is None:
+                    operation.progress = {
+                        "phase": "One-time hardware preparation",
+                        "detail": (
+                            f"No compatible authenticated fit exists yet. Fully compiling {game}; "
+                            "later game switches can use the fast software path."
+                        ),
+                        "selector": game,
+                        "percent": 8,
+                        "target_state_uncertain": False,
+                    }
+                    self._execute_builder("full-compile", game, toolchain)
+                    base_selector = game
+                    artifact_flow = "full"
+                    deployment = "one-time-full-compile-and-safe-program"
+                else:
+                    operation.progress = {
+                        "phase": "Building software",
+                        "detail": f"Building {game} and updating the authenticated {base_selector} fit.",
+                        "selector": game,
+                        "base_selector": base_selector,
+                        "percent": 15,
+                        "target_state_uncertain": False,
+                    }
+                    self._execute_builder(
+                        "mif-reload", game, toolchain,
+                        base_selector=base_selector,
+                    )
+                    artifact_flow = "reload"
+                    deployment = "mif-reload-and-safe-program"
+
+                operation.progress = {
+                    "phase": "Programming FPGA",
+                    "detail": "Programming the authenticated builder-owned SOF through USB-Blaster.",
+                    "selector": game,
+                    "base_selector": base_selector,
+                    "percent": 70,
+                    "target_state_uncertain": True,
+                }
+                with self._lock:
+                    self._active_game_selector = None
+                self._prepare_for_programming()
+                self._execute_builder(
+                    "program-fpga", game, toolchain,
+                    base_selector=base_selector,
+                    artifact_flow=artifact_flow,
+                )
+                with self._lock:
+                    self._cpu_state = "unknown"
+                    self._cpu_state_basis = (
+                        "FPGA programming completed; reconnect and CPU start are not yet verified."
+                    )
+                    self._board = self._empty_board_state()
+                    self._vga["available"] = False
+                operation.progress = {
+                    "phase": "Reconnecting",
+                    "detail": "Opening the selected host transport and requiring an acknowledged Ping.",
+                    "selector": game,
+                    "percent": 82,
+                    "target_state_uncertain": True,
+                }
+                self._connect_now(port, baud, timeout, transport)
+                operation.progress = {
+                    "phase": "Starting CPU",
+                    "detail": "Requiring the target to acknowledge Resume.",
+                    "selector": game,
+                    "percent": 94,
+                    "target_state_uncertain": True,
+                }
+                self._run_uart("resume")
+                with self._lock:
+                    self._cpu_state = "running"
+                    self._cpu_state_basis = (
+                        f"{game} started after the target acknowledged Resume."
+                    )
+                load_result = None
+
+            with self._lock:
                 self._active_game_selector = game
-            self._connect_now(port, baud, timeout, transport)
-            self._run_uart("resume")
-            with self._lock:
-                self._cpu_state = "running"
-                self._cpu_state_basis = (
-                    f"{game} started after the target acknowledged Resume."
-                )
+            operation.progress = {
+                "phase": "Ready to play",
+                "detail": "Deployment, Ping, and CPU running state are all acknowledged.",
+                "selector": game,
+                "percent": 100,
+            }
             return {
                 "selector": game,
                 "base_selector": base_selector,
-                "deployment": "mif-reload-and-safe-program",
+                "deployment": deployment,
                 "ready_to_play": True,
                 "cpu_state": "running",
+                "load": load_result,
                 "application_input": "packetized Set-2 over the connected UART; no SW9 mode switch",
             }
 
@@ -855,6 +960,7 @@ class GuiController:
                 "phase": "builder running",
                 "selector": selector,
                 "detail": "The repository-owned builder validates inputs and artifacts.",
+                "target_state_uncertain": action_name == "program-fpga",
             }
             if action_name == "program-fpga":
                 self._prepare_for_programming()
@@ -876,114 +982,133 @@ class GuiController:
     def load_image(self, selector: str) -> dict:
         if selector not in frog_builder.SOFTWARE_IMAGE_SELECTORS:
             raise GuiError(f"Unknown registered software selector: {selector}")
-        manifest = REPO_ROOT / "workdir" / "build" / "software_images" / selector / f"{selector}.image.json"
 
         def action(operation: OperationRecord) -> dict:
-            self._require_host_connection()
-            args = self._uart_args(
-                "load-image", ["--image-manifest", str(manifest)]
-            )
-            exchanges, diagnostics = uart_ctrl.build_plan(args)
-            region_totals: dict[str, int] = {}
-            for exchange in exchanges:
-                if exchange.request.opcode == Opcode.LOAD_IMAGE:
-                    name = self._region_name(exchange.request.address)
-                    region_totals[name] = region_totals.get(name, 0) + 1
-            region_done = {name: 0 for name in region_totals}
-            completed = 0
-            total = len(exchanges)
-
-            def progress(event: dict) -> None:
-                nonlocal completed
-                request = event["request"]
-                opcode_name = request["opcode"]["name"]
-                address = int(request["address"])
-                region = self._region_name(address) if opcode_name == "load-image" else None
-                if event["state"] == "started":
-                    context = {
-                        "phase": opcode_name,
-                        "exchange": event["exchange_index"],
-                        "total_exchanges": total,
-                    }
-                    if region is not None:
-                        context.update({
-                            "region": region,
-                            "word": region_done[region] + 1,
-                            "region_total": region_totals[region],
-                            "address": address,
-                        })
-                    operation.progress = {**operation.progress, "failure_context": context}
-                elif event["state"] == "completed":
-                    completed += 1
-                    if region is not None:
-                        region_done[region] += 1
-                    operation.progress = {
-                        "phase": opcode_name,
-                        "completed_exchanges": completed,
-                        "total_exchanges": total,
-                        "percent": round(completed * 100 / total, 1),
-                        "regions": {
-                            name: {"completed": region_done[name], "total": region_totals[name]}
-                            for name in region_totals
-                        },
-                        "failure_context": operation.progress.get("failure_context"),
-                        "no_automatic_retry": True,
-                    }
-
-            try:
-                responses = self._run_exchanges(exchanges, progress=progress)
-            except Exception:
-                with self._lock:
-                    self._cpu_state = "unknown"
-                    self._cpu_state_basis = (
-                        "UART Load failed after its Halt phase; memory may be partial and CPU state "
-                        "must be recovered explicitly. No write was retried."
-                    )
-                raise
             with self._lock:
-                self._cpu_state = "running"
-                self._cpu_state_basis = "Load Image halt/reset/resume sequence completed with every acknowledgement validated."
-            operation.progress = {
-                **operation.progress,
-                "phase": "complete",
-                "percent": 100,
-                "failure_context": None,
-            }
-            return {
-                "selector": selector,
-                "manifest": str(manifest.relative_to(REPO_ROOT)),
-                "responses": len(responses),
-                "diagnostics": diagnostics,
-                "reliability_notice": "Every request was acknowledged; no automatic retry was used.",
-            }
+                self._active_game_selector = None
+            result = self._load_image_now(selector, operation)
+            return result
 
         return self.start_operation(f"UART Load: {selector}", "uart-load", action)
 
+    def _load_image_now(
+        self,
+        selector: str,
+        operation: OperationRecord,
+        *,
+        progress_start: float = 0.0,
+        progress_end: float = 100.0,
+    ) -> dict:
+        """Execute the one authoritative acknowledged UART image-load plan."""
+
+        manifest = (
+            REPO_ROOT / "workdir" / "build" / "software_images" /
+            selector / f"{selector}.image.json"
+        )
+        self._require_host_connection()
+        args = self._uart_args(
+            "load-image", ["--image-manifest", str(manifest)]
+        )
+        exchanges, diagnostics = uart_ctrl.build_plan(args)
+        region_totals: dict[str, int] = {}
+        for exchange in exchanges:
+            if exchange.request.opcode == Opcode.LOAD_IMAGE:
+                name = self._region_name(exchange.request.address)
+                region_totals[name] = region_totals.get(name, 0) + 1
+        region_done = {name: 0 for name in region_totals}
+        completed = 0
+        total = len(exchanges)
+
+        def progress(event: dict) -> None:
+            nonlocal completed
+            request = event["request"]
+            opcode_name = request["opcode"]["name"]
+            address = int(request["address"])
+            region = self._region_name(address) if opcode_name == "load-image" else None
+            if event["state"] == "started":
+                context = {
+                    "phase": opcode_name,
+                    "exchange": event["exchange_index"],
+                    "total_exchanges": total,
+                    "target_state_uncertain": True,
+                }
+                if region is not None:
+                    context.update({
+                        "region": region,
+                        "word": region_done[region] + 1,
+                        "region_total": region_totals[region],
+                        "address": address,
+                    })
+                operation.progress = {**operation.progress, "failure_context": context}
+            elif event["state"] == "completed":
+                completed += 1
+                if region is not None:
+                    region_done[region] += 1
+                operation.progress = {
+                    "phase": opcode_name,
+                    "completed_exchanges": completed,
+                    "total_exchanges": total,
+                    "percent": round(
+                        progress_start
+                        + completed * (progress_end - progress_start) / total,
+                        1,
+                    ),
+                    "regions": {
+                        name: {"completed": region_done[name], "total": region_totals[name]}
+                        for name in region_totals
+                    },
+                    "failure_context": operation.progress.get("failure_context"),
+                    "no_automatic_retry": True,
+                }
+
+        try:
+            responses = self._run_exchanges(exchanges, progress=progress)
+        except Exception:
+            with self._lock:
+                self._cpu_state = "unknown"
+                self._cpu_state_basis = (
+                    "UART Load failed after its Halt phase; memory may be partial and CPU state "
+                    "must be recovered explicitly. No write was retried."
+                )
+            raise
+        with self._lock:
+            self._cpu_state = "running"
+            self._cpu_state_basis = (
+                "Load Image halt/reset/resume sequence completed with every acknowledgement validated."
+            )
+        operation.progress = {
+            **operation.progress,
+            "phase": "load complete",
+            "percent": progress_end,
+            "failure_context": None,
+        }
+        return {
+            "selector": selector,
+            "manifest": str(manifest.relative_to(REPO_ROOT)),
+            "responses": len(responses),
+            "diagnostics": diagnostics,
+            "reliability_notice": "Every request was acknowledged; no automatic retry was used.",
+        }
+
     # ----- packetized application input -------------------------------
 
-    def terminal_send(self, text: str) -> dict:
+    def application_input_send(self, text: str) -> dict:
         value = str(text)
         if not value:
             return {"sent": 0, "acknowledged_events": 0}
 
         def action(operation: OperationRecord) -> dict:
             self._require_host_connection()
-            planner = uart_ctrl.Planner()
-            event_count = 0
-            for character in value:
-                for event in uart_ctrl.set2_character_events(character):
-                    data = sum(byte << (index * 8) for index, byte in enumerate(event))
-                    planner.add(
-                        Opcode.APPLICATION_INPUT,
-                        data=data,
-                        byte_enable=(1 << len(event)) - 1,
-                    )
-                    event_count += 1
+            events = [
+                event
+                for character in value
+                for event in uart_ctrl.set2_character_events(character)
+            ]
             operation.progress = {
                 "phase": "sending acknowledged Set-2 events",
-                "events": event_count,
+                "events": len(events),
             }
-            responses = self._run_exchanges(planner.exchanges)
+            responses = self._send_application_events(events)
             with self._lock:
                 self._terminal_text += value.replace("\r", "\n")
                 self._terminal_text = self._terminal_text[-MAX_INPUT_HISTORY_CHARS:]
@@ -994,9 +1119,71 @@ class GuiController:
                 "automatic_retry": False,
             }
 
-        return self.start_operation("Send application keyboard input", "terminal", action)
+        return self.start_operation(
+            "Send application keyboard input", "application-input", action
+        )
 
-    def clear_terminal(self) -> dict:
+    def game_input_key(self, key: str) -> dict:
+        requested = str(key)
+        canonical = "space" if requested == " " else requested.lower()
+        with self._lock:
+            game = self._active_game_selector
+            ready = bool(
+                game
+                and self._transport is not None
+                and self._connection_state == "connected"
+                and self._cpu_state == "running"
+            )
+        if not ready or game is None:
+            raise StateError("Start a game successfully before sending game controls.")
+        if canonical not in self._game_catalog[game]["accepted_keys"]:
+            raise GuiError(f"{requested!r} is not a supported control for {game}.")
+
+        def action(operation: OperationRecord) -> dict:
+            self._require_host_connection()
+            events = (
+                uart_ctrl.set2_character_events(requested)
+                if len(requested) == 1 and requested != " "
+                else uart_ctrl.set2_key_action(canonical, "tap")
+            )
+            operation.progress = {
+                "phase": "sending game control",
+                "selector": game,
+                "key": canonical,
+                "events": len(events),
+            }
+            responses = self._send_application_events(events)
+            with self._lock:
+                self._terminal_text += (
+                    requested if len(requested) == 1 else f"<{canonical}>"
+                )
+                self._terminal_text = self._terminal_text[-MAX_INPUT_HISTORY_CHARS:]
+                self._terminal_sent += 1
+            return {
+                "selector": game,
+                "key": canonical,
+                "acknowledged_events": len(responses),
+                "automatic_retry": False,
+            }
+
+        return self.start_operation(
+            f"Game input: {canonical}", "game-input", action, quiet=True
+        )
+
+    def _send_application_events(
+        self, events: list[tuple[int, ...]]
+    ) -> list[dict]:
+        planner = uart_ctrl.Planner()
+        for event in events:
+            data = sum(byte << (index * 8) for index, byte in enumerate(event))
+            planner.add(
+                Opcode.APPLICATION_INPUT,
+                data=data,
+                byte_enable=(1 << len(event)) - 1,
+            )
+        return self._run_exchanges(planner.exchanges)
+
+    def clear_application_input(self) -> dict:
         with self._lock:
             self._terminal_text = ""
         return {"cleared": True}
@@ -1021,6 +1208,7 @@ class GuiController:
             self._implementation_id = None
             self._cpu_state = "unknown"
             self._cpu_state_basis = "Control Center stopped; serial resources were released."
+            self._active_game_selector = None
 
     # ----- helpers ------------------------------------------------------
 
@@ -1033,6 +1221,7 @@ class GuiController:
             self._implementation_id = None
             self._cpu_state = "unknown"
             self._cpu_state_basis = "UART closed before FPGA programming."
+            self._active_game_selector = None
 
     def _execute_builder(
         self,
@@ -1128,19 +1317,31 @@ class GuiController:
 
     def _game_workflow_state(self) -> dict:
         programs = {item["selector"]: item for item in self._programs()}
-        base_ready = bool(
-            programs.get(DEFAULT_FITTED_BASE_SELECTOR, {}).get("full_compile_ready")
+        fitted_bases = [
+            selector for selector, program in programs.items()
+            if program.get("full_compile_ready")
+        ]
+        connected = self._transport is not None and self._connection_state == "connected"
+        ready = bool(
+            self._active_game_selector
+            and connected
+            and self._cpu_state == "running"
         )
         return {
             "default_base_selector": DEFAULT_FITTED_BASE_SELECTOR,
-            "base_ready": base_ready,
+            "base_ready": bool(fitted_bases),
+            "fitted_base_selectors": fitted_bases,
             "active_game": self._active_game_selector,
+            "ready": ready,
             "next_play": (
-                "build selected software → MIF reload → safe program → run"
-                if base_ready else
-                "one compatible frog-welcome full compile is required first"
+                "build selected software → acknowledged UART load → verify"
+                if connected else
+                "MIF reload → safe program → reconnect → run"
+                if fitted_bases else
+                "one-time full compile → safe program → reconnect → run"
             ),
-            "uses_mif_reload": True,
+            "uses_mif_reload": not connected and bool(fitted_bases),
+            "uses_uart_load": connected,
             "resident_arcade": False,
             "application_input": "packetized Set-2 over the connected debug transport; no SW9 mode switch",
         }
@@ -1208,6 +1409,7 @@ class GuiController:
         self._implementation_id = None
         self._cpu_state = "unknown"
         self._cpu_state_basis = "Transport/protocol failure made the session uncertain; reconnect explicitly."
+        self._active_game_selector = None
         self._live_enabled = False
         self._live_stop.set()
 
@@ -1253,9 +1455,7 @@ class GuiController:
             except (OSError, ValueError):
                 description = "Registered FROG software image."
             image_ready = self._artifact_is_current(generated, selector)
-            full_ready = self._successful_report(
-                full_report, selector, require_current_software=False
-            )
+            full_ready = self._fitted_base_ready(selector)
             reload_ready = self._successful_report(reload_report, selector)
             result.append({
                 "selector": selector,
@@ -1264,12 +1464,44 @@ class GuiController:
                 "image_ready": image_ready,
                 "default_fpga_image": selector == "frog-welcome",
                 "description": description,
-                "game": selector in GAME_SELECTORS,
+                "game": selector in self._game_catalog,
                 "full_compile_ready": full_ready,
                 "mif_reload_ready": reload_ready,
                 "program_ready": full_ready or reload_ready,
             })
         return result
+
+    def _fitted_base_ready(self, selector: str, *, force: bool = False) -> bool:
+        report = (
+            REPO_ROOT / "workdir" / "fpga" / "rv_cpu" / "de10_lite" /
+            selector / "quartus_full_compile" / "reports" / "quartus_full_compile.json"
+        )
+        if not self._successful_report(
+            report, selector, require_current_software=False
+        ):
+            return False
+        try:
+            stat = report.stat()
+            signature = (stat.st_mtime_ns, stat.st_size)
+        except OSError:
+            return False
+        cached = self._fitted_base_cache.get(selector)
+        now = time.monotonic()
+        if (
+            not force
+            and cached is not None
+            and cached[1] == signature
+            and now - cached[0] < 30.0
+        ):
+            return cached[2]
+        try:
+            ready = bool(
+                self._fitted_base_validator(REPO_ROOT, selector).get("ok")
+            )
+        except (OSError, ValueError, quartus_flow.QuartusFlowError):
+            ready = False
+        self._fitted_base_cache[selector] = (now, signature, ready)
+        return ready
 
     @staticmethod
     def _artifact_is_current(path: Path, selector: str) -> bool:
@@ -1312,37 +1544,52 @@ class GuiController:
         )
 
     @staticmethod
-    def _games() -> list[dict]:
-        return [
-            {
-                "selector": "fpga-demo",
-                "title": "Math Challenge",
-                "description": "Answer an endless set of arithmetic questions and trigger the LED party.",
-                "controls": "Use a PS/2 keyboard or the GUI Keyboard Input view: numbers, Enter, and Q.",
-                "accent": "cyan",
-            },
-            {
-                "selector": "snake-game",
-                "title": "FROG Snake",
-                "description": "Guide the snake around the VGA arena, eat apples, and grow without crashing.",
-                "controls": "Arrow keys or WASD; P pauses, R restarts, Q quits.",
-                "accent": "green",
-            },
-            {
-                "selector": "dino-game",
-                "title": "FROG Runner",
-                "description": "Jump over obstacles in a source-built dinosaur-style VGA runner.",
-                "controls": "Space, W, or the Up controller; P pauses, R restarts, Q quits.",
-                "accent": "cyan",
-            },
-            {
-                "selector": "tic-tac-toe",
-                "title": "Tic-Tac-Toe",
-                "description": "Play X against the FROG CPU on a large VGA board.",
-                "controls": "Keys 1-9 choose a square; R restarts, Q quits.",
-                "accent": "amber",
-            },
-        ]
+    def _load_game_catalog() -> dict[str, dict]:
+        catalog: dict[str, dict] = {}
+        for selector, registration in frog_builder.SOFTWARE_IMAGE_SELECTORS.items():
+            path = REPO_ROOT / registration["manifest"]
+            try:
+                manifest = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                raise GuiError(f"Cannot read registered software manifest {path}: {exc}") from exc
+            metadata = manifest.get("gui")
+            if not isinstance(metadata, dict) or metadata.get("category") != "game":
+                continue
+            if manifest.get("selector") != selector:
+                raise GuiError(f"Game manifest selector mismatch for {selector}.")
+            required = ("title", "description", "controls", "accent", "accepted_keys", "buttons")
+            if any(key not in metadata for key in required):
+                raise GuiError(f"Game manifest {selector} is missing required GUI metadata.")
+            accepted = [str(key).lower() for key in metadata["accepted_keys"]]
+            if not accepted or any(key not in uart_ctrl.SET2_KEY_MAKE for key in accepted):
+                raise GuiError(f"Game manifest {selector} has an unsupported accepted key.")
+            buttons = copy.deepcopy(metadata["buttons"])
+            if any(
+                not isinstance(button, dict)
+                or str(button.get("key", "")).lower() not in accepted
+                or not str(button.get("label", "")).strip()
+                for button in buttons
+            ):
+                raise GuiError(f"Game manifest {selector} has invalid GUI buttons.")
+            catalog[selector] = {
+                "selector": selector,
+                "title": str(metadata["title"]),
+                "description": str(metadata["description"]),
+                "controls": str(metadata["controls"]),
+                "accent": str(metadata["accent"]),
+                "accepted_keys": accepted,
+                "buttons": buttons,
+                "order": int(metadata.get("order", 100)),
+            }
+        if not catalog:
+            raise GuiError("No registered software manifests expose GUI games.")
+        return catalog
+
+    def _games(self) -> list[dict]:
+        return copy.deepcopy(sorted(
+            self._game_catalog.values(),
+            key=lambda game: (game["order"], game["selector"]),
+        ))
 
     @staticmethod
     def _builder_report_summary(report: dict) -> dict:
@@ -1369,7 +1616,7 @@ class GuiController:
         board = self._memory_model.registers["board"]
         uart = self._memory_model.registers["uart_ctrl"]
         known = []
-        for block_name, block in (("UART / terminal", uart), ("Board", board)):
+        for block_name, block in (("UART control", uart), ("Board", board)):
             base = self._memory_model.region(block["base_region"]).base
             for name, offset in block["offsets"].items():
                 if name in {"debug_addr", "debug_data"}:

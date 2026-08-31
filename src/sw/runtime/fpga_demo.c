@@ -2,8 +2,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <frog/console_input.h>
+#include <frog/keyboard_input.h>
 #include <frog/mmio.h>
-#include <frog/uart.h>
+#include <frog/ps2.h>
 #include <frog/vga_text.h>
 
 #define FROG_FPGA_DEMO_READY 0x46504741u
@@ -37,7 +39,7 @@
 #define FROG_FPGA_DEMO_MENU "START GAME? Y/N"
 #define FROG_FPGA_DEMO_INPUT_LABEL "INPUT: "
 #define FROG_FPGA_DEMO_INSTRUCTION "TYPE Q DURING GAME TO EXIT"
-#define FROG_FPGA_DEMO_UART_READY "PACKET UART READY    "
+#define FROG_FPGA_DEMO_INPUT_READY "PS2 / UART INPUT READY"
 #define FROG_FPGA_DEMO_WRONG "WRONG, TRY AGAIN."
 #define FROG_FPGA_DEMO_CORRECT "CORRECT! LED PARTY!"
 #define FROG_FPGA_DEMO_EXITED "GAME EXITED - PRESS Y"
@@ -58,9 +60,10 @@ static const frog_fpga_demo_question_t frog_fpga_demo_questions[] = {
 
 volatile uint32_t frog_demo_signature
     __attribute__((section(".frog_signature")));
-volatile uint32_t frog_demo_uart_rx_count;
-volatile uint32_t frog_demo_uart_last_rx;
+volatile uint32_t frog_demo_input_count;
+volatile uint32_t frog_demo_last_input;
 volatile uint32_t frog_demo_run_counter;
+static frog_keyboard_input_t frog_fpga_demo_input;
 
 static void frog_fpga_demo_clear_field(
     uint32_t row,
@@ -130,12 +133,12 @@ static void frog_fpga_demo_show_question(const char *text)
     frog_fpga_demo_show_feedback("");
 }
 
-static void frog_fpga_demo_show_uart_status(void)
+static void frog_fpga_demo_show_input_status(void)
 {
     (void)frog_vga_text_write_string(
         FROG_FPGA_DEMO_MODE_ROW,
         FROG_FPGA_DEMO_MODE_COLUMN,
-        FROG_FPGA_DEMO_UART_READY
+        FROG_FPGA_DEMO_INPUT_READY
     );
 }
 
@@ -159,9 +162,9 @@ static void frog_fpga_demo_initialize(void)
         FROG_FPGA_DEMO_INSTRUCTION
     );
     frog_fpga_demo_show_question(FROG_FPGA_DEMO_INITIAL);
-    frog_fpga_demo_show_uart_status();
-    frog_demo_uart_rx_count = 0u;
-    frog_demo_uart_last_rx = 0u;
+    frog_fpga_demo_show_input_status();
+    frog_demo_input_count = 0u;
+    frog_demo_last_input = 0u;
     frog_demo_run_counter = 0u;
     frog_demo_signature = FROG_FPGA_DEMO_READY;
     frog_ledr_write(FROG_FPGA_DEMO_WAITING);
@@ -185,13 +188,25 @@ static void frog_fpga_demo_wait_for_character(
     uint8_t *value
 )
 {
-    while (!frog_uart_rx_ready()) {
+    frog_keyboard_event_t event;
+    char character;
+
+    for (;;) {
+        frog_keyboard_poll_result_t result =
+            frog_keyboard_input_poll(&frog_fpga_demo_input, &event);
+
+        if (result == FROG_KEYBOARD_POLL_EVENT &&
+            frog_console_input_feed_event(&event, &character)) {
+            *value = (uint8_t)character;
+            frog_demo_last_input = *value;
+            ++frog_demo_input_count;
+            return;
+        }
+        if (result == FROG_KEYBOARD_POLL_ERROR) {
+            frog_keyboard_input_clear(&frog_fpga_demo_input);
+        }
         frog_fpga_demo_waiting_tick(heartbeat);
     }
-
-    *value = frog_uart_getc();
-    frog_demo_uart_last_rx = *value;
-    ++frog_demo_uart_rx_count;
 }
 
 static void frog_fpga_demo_read_line(
@@ -330,9 +345,10 @@ int main(void)
 {
     uint32_t heartbeat = 0u;
 
+    frog_ps2_set_enabled(true);
+    frog_keyboard_input_init(&frog_fpga_demo_input);
+    frog_keyboard_input_clear(&frog_fpga_demo_input);
     frog_fpga_demo_initialize();
-    frog_uart_clear_rx();
-    frog_uart_clear_errors();
 
     for (;;) {
         frog_fpga_demo_run_game(&heartbeat);

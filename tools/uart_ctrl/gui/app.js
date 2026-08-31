@@ -10,7 +10,17 @@ const app = {
   vgaFontRows: null,
   lastTerminalTextLength: 0,
   pollTimer: null,
+  gamesSignature: null,
+  controlsSignature: null,
+  keyboardActive: false,
+  inputGeneration: 0,
+  pendingGameKeys: 0,
+  gameInputQueue: Promise.resolve(),
+  lastServerError: null,
+  lastGameFailure: null,
+  serverUsable: false,
 };
+const GUI_STATE_SCHEMA = "frog.uart_gui.state.v2";
 
 const SEGMENTS = ["a", "b", "c", "d", "e", "f", "g", "dp"];
 
@@ -81,9 +91,19 @@ function setSelectOptions(select, items, currentValue) {
 }
 
 function switchTab(name) {
+  if (name !== "games") deactivateGameKeyboard();
   document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.tab === name));
   document.querySelectorAll(".tab-panel").forEach((panel) => panel.classList.toggle("active", panel.dataset.panel === name));
   window.scrollTo({top: 0, behavior: "smooth"});
+}
+
+function setServerUsable(usable) {
+  app.serverUsable = usable;
+  document.body.classList.toggle("server-unusable", !usable);
+  if (!usable) {
+    app.state = null;
+    deactivateGameKeyboard();
+  }
 }
 
 function renderConnection(state) {
@@ -143,19 +163,24 @@ function renderOperation(state) {
   if (operation && operation.status !== "running" && operation.id !== app.lastCompletedOperation) {
     app.lastCompletedOperation = operation.id;
     if (operation.status === "passed") {
-      showToast("Operation complete", operation.title);
+      if (operation.category !== "game-input") showToast("Operation complete", operation.title);
       if (operation.category === "memory" && operation.result) renderReadResult(operation.result.data);
       if (operation.category === "board-write") window.setTimeout(() => startAction("/api/board/refresh", {}, false), 120);
     } else {
       const error = operation.error || {};
       let message = `${error.kind || "error"}: ${error.message || "Operation failed."}`;
       const context = error.context;
+      if (context && context.phase) message += ` · Phase: ${context.phase}`;
       if (context && context.region) message += ` · ${String(context.region).toUpperCase()} word ${context.word}/${context.region_total}`;
       if (error.automatic_retry === false) message += " · No automatic retry was performed.";
+      if (error.remediation) message += ` · ${error.remediation}`;
       showToast(operation.title, message, "error", 10000);
-      switchTab("logs");
+      if (operation.category === "game") app.lastGameFailure = {title: operation.title, ...error};
+      else if (operation.category !== "game-input") switchTab("logs");
     }
-    post("/api/operation/clear").catch(() => {});
+    if (operation.category !== "game-input") {
+      post("/api/operation/clear").catch(() => {});
+    }
   }
 }
 
@@ -279,7 +304,11 @@ function renderBoard(state) {
   drawVgaSnapshot(state);
   $("vgaPlaceholder").classList.toggle("hidden", Boolean(state.vga.available));
   if (state.vga.available && state.vga.updated_at) {
-    badge($("vgaSnapshotBadge"), "success", "Exact memory snapshot");
+    badge(
+      $("vgaSnapshotBadge"),
+      "success",
+      state.vga.exact_raster ? "Coherent memory snapshot" : "Best-effort live snapshot",
+    );
     $("vgaSnapshotTime").textContent = `Captured ${new Date(state.vga.updated_at).toLocaleTimeString()} while CPU was ${state.vga.capture_cpu_state || "halted"}.`;
   } else {
     badge($("vgaSnapshotBadge"), "neutral", "No snapshot");
@@ -317,30 +346,200 @@ function renderGames(state) {
   if (!state.games.some((game) => game.selector === app.selectedGame)) {
     app.selectedGame = state.game_workflow.active_game || state.games[0]?.selector;
   }
-  $("gameCards").innerHTML = "";
-  state.games.forEach((game) => {
-    const card = document.createElement("article");
-    card.className = `card game-card${game.selector === app.selectedGame ? " selected" : ""}`;
-    card.tabIndex = 0;
-    const kicker = document.createElement("span"); kicker.className = "card-kicker"; kicker.textContent = state.game_workflow.active_game === game.selector ? "NOW PLAYING" : "SOFTWARE IMAGE";
-    const title = document.createElement("h3"); title.textContent = game.title;
-    const description = document.createElement("p"); description.textContent = game.description;
-    const controls = document.createElement("small"); controls.textContent = game.controls;
-    const play = document.createElement("button"); play.className = "button button-primary game-play"; play.dataset.game = game.selector; play.textContent = state.game_workflow.active_game === game.selector ? `Reload ${game.title}` : `Play ${game.title}`;
-    play.onclick = (event) => { event.stopPropagation(); app.selectedGame = game.selector; startAction("/api/games/play", {game: game.selector, port: $("portSelect").value, baud: Number($("baudSelect").value), timeout: Number($("timeoutInput").value), transport: $("transportSelect").value, toolchain: $("toolchainSelect").value}); };
-    card.append(kicker, title, description, controls, play);
-    card.onclick = () => { app.selectedGame = game.selector; renderGames(app.state); renderButtons(app.state); };
-    $("gameCards").append(card);
+  const signature = JSON.stringify(state.games);
+  if (signature !== app.gamesSignature) {
+    app.gamesSignature = signature;
+    $("gameCards").innerHTML = "";
+    state.games.forEach((game) => {
+      const card = document.createElement("article");
+      card.className = "card game-card";
+      card.dataset.game = game.selector;
+      card.tabIndex = 0;
+      card.setAttribute("aria-label", `Select ${game.title} to inspect its controls`);
+      const kicker = document.createElement("span"); kicker.className = "card-kicker";
+      const title = document.createElement("h3"); title.textContent = game.title;
+      const description = document.createElement("p"); description.textContent = game.description;
+      const controls = document.createElement("small"); controls.textContent = game.controls;
+      const play = document.createElement("button"); play.className = "button button-primary game-play"; play.dataset.game = game.selector;
+      play.onclick = (event) => {
+        event.stopPropagation();
+        app.selectedGame = game.selector;
+        deactivateGameKeyboard();
+        app.lastGameFailure = null;
+        startAction("/api/games/play", {
+          game: game.selector,
+          port: $("portSelect").value,
+          baud: Number($("baudSelect").value),
+          timeout: Number($("timeoutInput").value),
+          transport: $("transportSelect").value,
+          toolchain: $("toolchainSelect").value,
+        });
+      };
+      card.append(kicker, title, description, controls, play);
+      card.onclick = () => {
+        app.selectedGame = game.selector;
+        deactivateGameKeyboard();
+        renderGames(app.state);
+        renderButtons(app.state);
+      };
+      card.onkeydown = (event) => {
+        if (event.target !== card || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
+        card.click();
+      };
+      $("gameCards").append(card);
+    });
+  }
+  document.querySelectorAll(".game-card").forEach((card) => {
+    const game = state.games.find((item) => item.selector === card.dataset.game);
+    const active = state.game_workflow.active_game === game.selector;
+    card.classList.toggle("selected", game.selector === app.selectedGame);
+    card.querySelector(".card-kicker").textContent = active && state.game_workflow.ready ? "READY TO PLAY" : active ? "INSTALLED · NOT READY" : "SOFTWARE IMAGE";
+    card.querySelector(".game-play").textContent = active ? `Reload ${game.title}` : `Play ${game.title}`;
   });
   const game = state.games.find((item) => item.selector === app.selectedGame);
   $("gameStatus").innerHTML = "";
-  const strong = document.createElement("strong"); strong.textContent = state.game_workflow.active_game ? `${state.game_workflow.active_game} is programmed` : (state.game_workflow.base_ready ? "Compatible fitted base is ready" : "Fitted base required");
+  const selectedReady = state.game_workflow.ready && state.game_workflow.active_game === game?.selector;
+  const strong = document.createElement("strong");
+  strong.textContent = selectedReady
+    ? `${game.title} is ready to play`
+    : state.game_workflow.active_game
+      ? `${state.game_workflow.active_game} is installed, but controls are not ready`
+      : state.connection.state === "connected"
+        ? "Connected: fast UART game switching is available"
+        : state.game_workflow.base_ready
+          ? "Compatible fitted hardware base is ready"
+          : "First Play will prepare the FPGA once";
   const description = document.createElement("span"); description.textContent = game?.description || "";
   const controls = document.createElement("span"); controls.textContent = game?.controls || "";
   $("gameStatus").append(strong, description, controls);
   $("gameNextPlay").textContent = state.game_workflow.next_play;
   $("gameControlHint").textContent = game?.controls || "Select a game.";
-  badge($("gameTerminalBadge"), state.game_workflow.active_game ? "success" : "neutral", state.game_workflow.active_game ? `${state.game_workflow.active_game} running` : "Choose a game");
+  badge($("gameTerminalBadge"), selectedReady ? "success" : "neutral", selectedReady ? `${game.title} ready` : "Controls locked");
+  renderGameControls(
+    game,
+    selectedReady,
+    state.busy && state.operation?.category !== "game-input",
+  );
+
+  const failure = $("gameFailure");
+  if (app.lastGameFailure) {
+    const error = app.lastGameFailure;
+    const phase = error.context?.phase ? `Failed phase: ${error.context.phase}. ` : "";
+    const uncertain = error.context?.target_state_uncertain
+      ? "The CPU/board state may be unknown. "
+      : "";
+    failure.innerHTML = "";
+    const heading = document.createElement("strong");
+    heading.textContent = error.title || "Game launch failed";
+    const detail = document.createElement("span");
+    detail.textContent = `${phase}${error.message || "Operation failed."} ${uncertain}${error.remediation || "Review Logs before trying again."} No automatic retry was performed.`;
+    failure.append(heading, detail);
+    failure.classList.remove("hidden");
+  } else {
+    failure.classList.add("hidden");
+  }
+}
+
+function renderGameControls(game, ready, busy) {
+  const signature = JSON.stringify(game?.buttons || []);
+  if (signature !== app.controlsSignature) {
+    app.controlsSignature = signature;
+    $("gameControlButtons").innerHTML = "";
+    (game?.buttons || []).forEach((control) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "button button-ghost game-control";
+      button.textContent = control.label;
+      button.dataset.key = control.key;
+      button.onclick = () => queueGameKey(control.key);
+      $("gameControlButtons").append(button);
+    });
+  }
+  const enabled = Boolean(ready && !busy);
+  $("gameKeyCapture").classList.toggle("disabled", !enabled);
+  $("gameKeyCapture").setAttribute("aria-disabled", String(!enabled));
+  $("gameCaptureHint").textContent = enabled
+    ? (app.keyboardActive ? "Laptop keyboard active. Press a supported control." : "Ready. Click this controller to activate laptop keys.")
+    : "Controls remain disabled until the selected game is verified ready.";
+  document.querySelectorAll(".game-control").forEach((button) => button.disabled = !enabled);
+  if (!enabled) deactivateGameKeyboard();
+}
+
+function deactivateGameKeyboard() {
+  app.keyboardActive = false;
+  app.inputGeneration += 1;
+  $("gameKeyCapture")?.classList.remove("active");
+  if ($("gameCaptureHint")) {
+    const workflow = app.state?.game_workflow;
+    const ready = app.serverUsable
+      && workflow?.ready
+      && workflow.active_game === app.selectedGame;
+    $("gameCaptureHint").textContent = ready
+      ? "Ready. Click this controller to activate laptop keys."
+      : "Controls remain disabled until the selected game is verified ready.";
+  }
+}
+
+function normalizeGameKey(value) {
+  if (value === " " || value === "Spacebar") return {canonical: "space", wire: "space"};
+  const special = {Enter: "enter", Backspace: "backspace"};
+  if (special[value]) return {canonical: special[value], wire: special[value]};
+  if (value.length === 1 && /^[a-z0-9]$/i.test(value)) {
+    return {canonical: value.toLowerCase(), wire: value};
+  }
+  return null;
+}
+
+async function waitForOperation(operationId, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const state = await request("/api/state");
+    const operation = state.operation?.id === operationId
+      ? state.operation
+      : state.recent_operations.find((item) => item.id === operationId);
+    if (operation && operation.status !== "running") {
+      render(state);
+      if (operation.category === "game-input") {
+        await post("/api/operation/clear").catch(() => {});
+      }
+      if (operation.status === "failed") {
+        const error = new Error(operation.error?.message || "Game input failed.");
+        error.details = operation.error || {};
+        error.alreadyRendered = true;
+        throw error;
+      }
+      return operation;
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 35));
+  }
+  throw new Error("Timed out waiting for the acknowledged game input operation.");
+}
+
+function queueGameKey(key) {
+  const normalized = normalizeGameKey(key);
+  const workflow = app.state?.game_workflow;
+  const game = app.state?.games.find((item) => item.selector === app.selectedGame);
+  const ready = workflow?.ready && workflow.active_game === game?.selector;
+  if (!app.serverUsable || !normalized || !ready || !game.accepted_keys.includes(normalized.canonical)) return;
+  if (app.pendingGameKeys >= 12) {
+    showToast("Input queue full", "Wait for the acknowledged controls already in progress. Nothing was retried.", "error");
+    return;
+  }
+  const generation = app.inputGeneration;
+  app.pendingGameKeys += 1;
+  app.gameInputQueue = app.gameInputQueue.then(async () => {
+    if (generation !== app.inputGeneration) return;
+    const started = await post("/api/input/key", {key: normalized.wire});
+    await waitForOperation(started.id);
+  }).catch((error) => {
+    if (generation === app.inputGeneration) {
+      deactivateGameKeyboard();
+      if (!error.alreadyRendered) errorToast(error, "Game input stopped");
+    }
+  }).finally(() => {
+    app.pendingGameKeys = Math.max(0, app.pendingGameKeys - 1);
+  });
 }
 
 function renderFpgaStatus(state) {
@@ -383,7 +582,7 @@ function renderKnownAddresses(state) {
 }
 
 function renderTerminal(state) {
-  const terminal = state.terminal;
+  const terminal = state.application_input;
   badge($("terminalModeBadge"), terminal.active ? "success" : "neutral", terminal.active ? "Packet input ready" : "Connect first");
   $("terminalCounters").textContent = `${terminal.sent_bytes} character(s) sent · CPU output is VGA-backed`;
   const output = terminal.text || (terminal.active ? "No keyboard input sent in this session." : "Connect and ping before sending keyboard input.");
@@ -464,7 +663,9 @@ function renderButtons(state) {
   $("programFpga").disabled = busy || !state.host.quartus_available || !fpgaProgram?.program_ready;
   $("terminalInput").disabled = !connected || busy;
   $("terminalForm").querySelector("button").disabled = !connected || busy;
-  document.querySelectorAll(".game-play").forEach((button) => button.disabled = busy || !state.host.quartus_available || !$("portSelect").value);
+  document.querySelectorAll(".game-play").forEach((button) => {
+    button.disabled = busy || (!connected && (!state.host.quartus_available || !$("portSelect").value));
+  });
   $("setHex").disabled = busy || !connected;
   $("setVgaColor").disabled = busy || !connected;
   document.querySelectorAll(".lamp button, .seven-seg .segment").forEach((element) => {
@@ -498,15 +699,44 @@ function render(state) {
 
 async function refreshState() {
   try {
-    render(await request("/api/state"));
+    const state = await request("/api/state");
+    if (state.schema !== GUI_STATE_SCHEMA) {
+      const error = new Error(`GUI/frontend contract mismatch: expected ${GUI_STATE_SCHEMA}, received ${state.schema || "no schema"}.`);
+      error.details = {
+        kind: "gui-contract-mismatch",
+        message: error.message,
+        remediation: "Stop every old GUI server, relaunch this worktree's cfg/bin/frog-uart-gui.cmd, then refresh the browser.",
+      };
+      throw error;
+    }
+    if (!app.vgaFontRows) {
+      app.vgaFontRows = (await request("/api/vga/font")).rows;
+    }
+    app.lastServerError = null;
+    setServerUsable(true);
+    render(state);
   } catch (error) {
-    badge($("connectionBadge"), "error", "GUI server unavailable");
-    window.clearInterval(app.pollTimer);
-    errorToast(error, "Lost local GUI connection");
+    setServerUsable(false);
+    badge($("connectionBadge"), "error", error.details?.kind === "gui-contract-mismatch" ? "GUI version mismatch" : "GUI server unavailable");
+    const signature = `${error.details?.kind || "error"}:${error.message}`;
+    if (signature !== app.lastServerError) {
+      app.lastServerError = signature;
+      errorToast(error, "Local GUI connection problem");
+    }
   }
 }
 
 async function startAction(path, payload = {}, notifyFailure = true) {
+  if (!app.serverUsable) {
+    if (notifyFailure) {
+      showToast(
+        "GUI server unavailable",
+        "Controls are locked until a valid FROG GUI server responds.",
+        "error",
+      );
+    }
+    return false;
+  }
   try {
     await post(path, payload);
     await refreshState();
@@ -580,6 +810,26 @@ function bindEvents() {
   $("fpgaProgramSelect").onchange = () => { renderFpgaStatus(app.state); renderButtons(app.state); };
   $("fpgaBaseSelect").onchange = () => { renderFpgaStatus(app.state); renderButtons(app.state); };
   $("gameOpenTerminal").onclick = () => switchTab("terminal");
+  $("gameKeyCapture").onfocus = () => {
+    const workflow = app.state?.game_workflow;
+    if (app.serverUsable && workflow?.ready && workflow.active_game === app.selectedGame && !app.state.busy) {
+      app.keyboardActive = true;
+      $("gameKeyCapture").classList.add("active");
+      $("gameCaptureHint").textContent = "Laptop keyboard active. Press a supported control.";
+    }
+  };
+  $("gameKeyCapture").onblur = () => {
+    app.keyboardActive = false;
+    $("gameKeyCapture").classList.remove("active");
+  };
+  $("gameKeyCapture").onkeydown = (event) => {
+    if (!app.keyboardActive || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    const normalized = normalizeGameKey(event.key);
+    const game = app.state?.games.find((item) => item.selector === app.selectedGame);
+    if (!normalized || !game?.accepted_keys.includes(normalized.canonical)) return;
+    event.preventDefault();
+    queueGameKey(normalized.wire);
+  };
   $("setHex").onclick = () => {
     const patterns = [0x40,0x79,0x24,0x30,0x19,0x12,0x02,0x78,0x00,0x10,0x08,0x03,0x46,0x21,0x06,0x0e];
     const selected = $("hexValue").value;
@@ -590,12 +840,18 @@ function bindEvents() {
     const value = (Number($("vgaForeground").value) << 4) | Number($("vgaBackground").value);
     startAction("/api/board/write", {register: "vga_text_color", value});
   };
-  $("clearTerminal").onclick = () => startAction("/api/terminal/clear");
+  $("clearTerminal").onclick = () => startAction("/api/input/clear");
   $("terminalForm").onsubmit = async (event) => {
     event.preventDefault();
     const text = $("terminalInput").value;
-    if (!text) return;
-    if (await startAction("/api/terminal/send", {text: `${text}\r`})) $("terminalInput").value = "";
+    if (!text || !app.serverUsable) return;
+    try {
+      const started = await post("/api/input/text", {text: `${text}\r`});
+      await waitForOperation(started.id, 30000);
+      $("terminalInput").value = "";
+    } catch (error) {
+      if (!error.alreadyRendered) errorToast(error, "Application input failed");
+    }
   };
   $("clearLogs").onclick = () => startAction("/api/logs/clear");
   $("copyDiagnostics").onclick = async () => {
@@ -615,8 +871,8 @@ function bindEvents() {
 async function startup() {
   initializeBoardWidgets();
   bindEvents();
-  app.vgaFontRows = (await request("/api/vga/font")).rows;
-  await refreshState();
+  setServerUsable(false);
+  refreshState();
   app.pollTimer = window.setInterval(refreshState, 600);
 }
 

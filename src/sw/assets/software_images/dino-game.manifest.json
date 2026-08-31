@@ -29,6 +29,21 @@
     "symbol": "frog_demo_signature",
     "value": "0x44494e4f"
   },
+  "gui": {
+    "category": "game",
+    "order": 30,
+    "title": "FROG Runner",
+    "description": "Jump over obstacles in a source-built dinosaur-style VGA runner.",
+    "controls": "Space or W jumps; P pauses, R restarts, and Q quits.",
+    "accent": "cyan",
+    "accepted_keys": ["space", "w", "p", "r", "q"],
+    "buttons": [
+      {"key": "space", "label": "Jump"},
+      {"key": "p", "label": "Pause"},
+      {"key": "r", "label": "Restart"},
+      {"key": "q", "label": "Quit"}
+    ]
+  },
   "artifact_suffixes": {
     "elf": "elf", "map": "map", "size": "size", "symbols": "symbols",
     "disassembly": "disassembly", "bin": "bin", "hex": "hex",

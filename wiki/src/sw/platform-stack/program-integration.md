@@ -49,11 +49,11 @@ executable SoC tests observe their declared signature and selector effects.
 For `c-smoke`, those effects include the console-I/O self-check signature and
 final public VGA cells after cursor/clipping exercises.
 
-UART host/control generated-manifest loading remains a separate packet operation whose
-sustained-traffic reliability is tracked by Issue #164. The `frog-welcome` image uses
+UART host/control generated-manifest loading remains a separate no-retry packet
+operation accepted by Issue #164's 25 MHz physical evidence. The `frog-welcome` image uses
 only the existing switch/key/LEDR/HEX/VGA MMIO APIs and leaves UART host/control
-available but unnecessary. `fpga-demo` uses packetized application input and
-polls its MMIO FIFO without halting. Its start/exit menu, multi-digit
+available but unnecessary. `fpga-demo` uses the shared source-aware keyboard
+adapter over physical PS/2 and packetized application input without halting. Its start/exit menu, multi-digit
 question loop, input counters, VGA input/result, heartbeat, and
 LEDR success chase are target-owned evidence. `console-demo` consumes only
 `frog_keyboard_event_t` in its application loop. The target initializes the

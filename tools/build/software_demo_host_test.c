@@ -222,8 +222,8 @@ static bool test_fpga_demo_application_input_logic(void)
     CHECK(frog_fpga_demo_signature == FROG_FPGA_DEMO_READY);
     CHECK(MMIO_WORD(FROG_MMIO_LEDR_OFFSET) == FROG_FPGA_DEMO_WAITING);
     CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0x0fu);
-    CHECK(frog_demo_uart_rx_count == 0u);
-    CHECK(frog_demo_uart_last_rx == 0u);
+    CHECK(frog_demo_input_count == 0u);
+    CHECK(frog_demo_last_input == 0u);
 
     memset(expected_text, (uint8_t)' ', sizeof(expected_text));
     memcpy(
@@ -255,8 +255,8 @@ static bool test_fpga_demo_application_input_logic(void)
     memcpy(
         &expected_text[FROG_FPGA_DEMO_MODE_ROW * FROG_VGA_TEXT_COLS +
                        FROG_FPGA_DEMO_MODE_COLUMN],
-        FROG_FPGA_DEMO_UART_READY,
-        sizeof(FROG_FPGA_DEMO_UART_READY) - 1u
+        FROG_FPGA_DEMO_INPUT_READY,
+        sizeof(FROG_FPGA_DEMO_INPUT_READY) - 1u
     );
     CHECK(memcmp(text_bytes, expected_text, sizeof(expected_text)) == 0);
 

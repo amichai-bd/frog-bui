@@ -14,7 +14,7 @@ all four CPU/display memory images from one manifest for each image selector.
 | `console-demo` | Simulation-first demo | Host validation feeds deterministic Set-2 bytes through source callbacks. The RISC-V build arbitrates PS2 and packet-UART Set-2 input into source-free events, recovers malformed input, renders `FROG CONSOLE` with color `0xe0`, clears errors, and disables PS2 receive. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
 | `hello-name` | Minimal FROG stdio reference | Includes only `frog/stdio.h`, prints `What is your name? `, scans one bounded word, and prints `Hello <name>!`. The same application accepts physical PS/2 or packet-UART Set-2 input without a source branch. `frog_demo_signature` is `0x48454c4f` (`HELO`) on success. |
 | `hello-name-explicit` | Self-contained teaching reference | Reimplements the exact polling stack locally, with no includes: PS/2/UART FIFO adapters, source arbitration, Set-2 decoding, VGA output, line editing, and the small `%s` formatter/scanner. It retains the normal CRT0 and linker script and has the same behavior/signature as `hello-name`. |
-| `fpga-demo` | Board-visible UART/VGA demo image | Shows a FROG Math Game welcome screen and `PACKET UART READY`. Packetized application input offers a yes/no start menu, reads complete multi-digit answer lines, accepts `q` to return to the menu, and cycles through six fixed questions of increasing difficulty. Wrong answers retry the same question; correct answers advance and run an LEDR0-to-LEDR9 chase. It writes `0x46504741` (`FPGA`) to `frog_demo_signature`, records input count/last byte, mirrors input/results on VGA, and maintains the waiting heartbeat. |
+| `fpga-demo` | Board-visible UART/VGA demo image | Shows a FROG Math Game welcome screen and `PS2 / UART INPUT READY`. The shared keyboard-event API accepts physical PS/2 or packet-UART Set-2 input for a yes/no start menu, complete multi-digit answer lines, Backspace, Enter, and `q`. It cycles through six fixed questions; wrong answers retry, while correct answers advance and run an LEDR0-to-LEDR9 chase. It writes `0x46504741` (`FPGA`) to `frog_demo_signature`, records input count/last character, mirrors input/results on VGA, and maintains the waiting heartbeat. |
 | `snake-game` | Board-visible VGA game | Runs a 44x21 bounded Snake arena with deterministic apples, LED score, pause/restart/quit, and collision/game-over state. WASD/P/R/Q arrives as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x534e414b` (`SNAK`) after initialization. |
 | `dino-game` | Board-visible VGA game | Runs a dinosaur-style endless FROG Runner with a jump arc, deterministic obstacle spacing, score/LED progress, pause/restart/quit, and persistent crash state. Space or W plus P/R/Q arrives as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x44494e4f` (`DINO`) after initialization. |
 | `tic-tac-toe` | Board-visible VGA game | Prompts for two player names and 1-9 rounds, alternates X/O turns on one keyboard, tracks wins/draws, and announces the match winner. Names and rounds use FROG `scanf`; move keys 1-9 arrive immediately as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x54494354` (`TICT`) after initialization. |
@@ -47,13 +47,10 @@ including M/N as n, I as 1, and R as r. The DE10-Lite keys are board-debounced,
 so software uses a `KEY1` rising edge and requires release before another
 advance.
 
-### UART Answer Workflow
+### Interactive Answer Workflow
 
-Load and resume `fpga-demo`, then start the interactive packet frontend:
-
-```text
-python tools/uart_ctrl/uart_ctrl.py --port <port> interactive-input
-```
+In the FPGA Control Center, select Math Challenge and press Play. After the
+verified Ready state, focus Laptop Game Controls or use Application Input.
 
 Type `yes` and press Enter to start. On the first question type `5` and observe
 `WRONG, TRY AGAIN.`, then send `4` and observe `CORRECT! LED PARTY!` plus the
@@ -63,12 +60,10 @@ the game exited until `yes`. While waiting,
 LEDR0 stays on and LEDR8 toggles as the CPU-running heartbeat. The done value
 is replaced by the correct-answer LED chase before the waiting heartbeat
 resumes. Application-input is a normal packet command and does not halt the CPU.
-Each key is sent as one acknowledged packet; Enter maps to `0x0d`, Backspace
-maps to `0x08`, and Ctrl+C exits the host frontend. The finite
-`application-input 0x79 0x65 0x73 0x0d` form remains available for scripts,
-but a batched line plus carriage return can be rendered and cleared between VGA
-scans. Per-key interactive input leaves the typed text visible while software
-waits for Enter.
+Each make and break event is independently acknowledged without retry. Enter
+and Backspace use their canonical Set-2 taps. The finite `input-key` command
+remains available for scripts, while the GUI keeps typed input visible as the
+CPU program waits for Enter.
 
 ## Build And Artifact Contract
 
@@ -89,11 +84,11 @@ full compile, verifies the manifest/map/artifact hashes, replaces IMEM, DMEM,
 VGA text, and VGA font together, and assembles a fresh SOF. It does not alter a
 program's behavior or claim physical-board execution.
 
-UART packet debug/load and live input remain available through the same endpoint;
-`fpga-demo` keeps the raw-byte `frog/uart.h` API. `console-demo` uses
-`frog/keyboard_input.h` so its application loop consumes identical
-`frog_keyboard_event_t` values from physical PS/2 or Set-2 packets. The three
-additional games use the same source-aware keyboard API. The executable SoC
+UART packet debug/load and live input remain available through the same endpoint.
+`fpga-demo` and `console-demo` use `frog/keyboard_input.h` so their
+application loops consume identical `frog_keyboard_event_t` values from
+physical PS/2 or Set-2 packets. Snake, Runner, Tic-Tac-Toe, and Tetris use the
+same source-aware keyboard API. The executable SoC
 harness now covers `mmio-basic`,
 `illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo`. `fpga-demo`
 retains its independent question/answer behavior, while `frog-welcome` is the
