@@ -330,20 +330,20 @@
 
       <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-12-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Storage across clocks</p>
+          <p class="eyebrow">Two simultaneous access ports</p>
           <h2 id="slide-12-title">Dual-Clock Text and Font RAM</h2>
           <p class="claim">Each memory serves software-sized word accesses and scanout-sized byte reads at the same time.</p>
         </header>
         <div class="slide-canvas">
-          <div class="port-diagram" role="img" aria-label="A dual-clock RAM has a 50 MHz CPU/host word port and a 25 MHz scanout byte port">
-            <article class="domain"><h3>50 MHz CPU / host port</h3><p class="muted">32-bit read/write<br>four byte enables<br>Q103H request → Q104H response</p></article>
+          <div class="port-diagram" role="img" aria-label="A dual-port RAM has a 25 MHz CPU and host word port and a 25 MHz scanout byte port in the current DE10-Lite integration">
+            <article class="domain"><h3>25 MHz CPU / host port</h3><p class="muted">32-bit read/write<br>four byte enables<br>Q103H request → Q104H response</p></article>
             <div class="ram-core"><strong>Text RAM<br>or<br>Font RAM</strong></div>
             <article class="domain"><h3>25 MHz scanout port</h3><p class="muted">one synchronous byte read<br>character code or glyph row</p></article>
           </div>
           <div class="split three">
-            <div class="panel"><h3>Portable RTL</h3><p>Dual-clock byte arrays preserve the behavioral contract in simulation.</p></div>
+            <div class="panel"><h3>Portable RTL</h3><p>Separate port clocks preserve the reusable behavioral contract in simulation.</p></div>
             <div class="panel"><h3>MAX 10 build</h3><p>Four byte-lane M9K wrappers per memory: eight inferred VGA lanes total.</p></div>
-            <div class="panel"><h3>Collision rule</h3><p>Same-byte cross-domain read/write results are device-dependent.</p></div>
+            <div class="panel"><h3>Current board</h3><p>Both ports use the same lock-qualified 25 MHz operating clock.</p></div>
           </div>
         </div>
         <footer class="slide-foot"><span>One content store · two access shapes</span><span>12</span></footer>
@@ -352,23 +352,23 @@
 
       <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-13-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Safe domain boundaries</p>
-          <h2 id="slide-13-title">Reset, CDC, and CPU-Visible Status</h2>
-          <p class="claim">The display crosses memories, a stable color value, and level status—never an unowned pulse.</p>
+          <p class="eyebrow">Current DE10-Lite clocking</p>
+          <h2 id="slide-13-title">One Operating Clock, Explicit Alignment</h2>
+          <p class="claim">The current board binds CPU/platform and scanout to one 25 MHz clock while preserving registered color and status timing.</p>
         </header>
         <div class="slide-canvas">
-          <div class="clock-domains" role="img" aria-label="The CPU domain writes memories and color and reads synchronized status; the pixel domain scans memory and produces visible, horizontal blank, and vertical blank levels">
-            <article class="domain"><h3>CPU domain · 50 MHz</h3><p class="muted">Write text/font/color<br>read visible/hblank/vblank</p></article>
-            <div class="cdc-bridge">RAM ports ⇄<br>color →→<br>status ←←</div>
-            <article class="domain"><h3>Pixel domain · 25 MHz</h3><p class="muted">Raster counters<br>graphics pipeline<br>RGB + HS/VS</p></article>
+          <div class="clock-domains" role="img" aria-label="The CPU and scanout sides both use the shared 25 MHz operating clock in the current DE10-Lite integration">
+            <article class="domain"><h3>CPU / host side · 25 MHz</h3><p class="muted">Write text/font/color<br>read visible/hblank/vblank</p></article>
+            <div class="cdc-bridge">shared clock<br>registered handoff</div>
+            <article class="domain"><h3>Scanout side · 25 MHz</h3><p class="muted">Raster counters<br>graphics pipeline<br>RGB + HS/VS</p></article>
           </div>
           <div class="split three">
-            <div class="panel"><h3>Reset</h3><p>KEY0 asserts both domains; release is synchronized independently.</p></div>
+            <div class="panel"><h3>Reset</h3><p>KEY0 asserts the SoC reset; release follows the lock-qualified clock contract.</p></div>
             <div class="panel"><h3>Color</h3><p>Two samples, then frame-boundary commit.</p></div>
             <div class="panel"><h3>Status</h3><p>Visible, hblank, and vblank cross back through two CPU-domain flops.</p></div>
           </div>
         </div>
-        <footer class="slide-foot"><span>CDC is part of the architecture, not an afterthought</span><span>13</span></footer>
+        <footer class="slide-foot"><span>Current wiring is single-clock · module ports stay explicit</span><span>13</span></footer>
         <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; src/fpga/rv_cpu/de10_lite/rv_button_reset_sync.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv; src/rtl/rv_cpu/rv_mmio.sv, vga_status_meta_Q1H/vga_status_sync_Q2H; wiki/src/rtl/HAS.md, “Clock, Reset, And CDC Contract”; wiki/src/fpga/de10_lite/clocks-and-reset.md.</aside>
       </section>
 

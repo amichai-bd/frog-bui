@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en" data-discipline="overview">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FROG Project Overview: the complete FPGA, CPU software, host tooling, deployment, verification, and demonstration architecture.">
+  <title>FROG Project Overview</title>
+  <link rel="stylesheet" href="assets/frog-presentation-series.css">
+  <style>
+    .system-mark { position: relative; width: min(30rem, 65vw); aspect-ratio: 1; display: grid; place-items: center; }
+    .system-mark::before, .system-mark::after { content: ""; position: absolute; inset: 8%; border: 1px solid var(--line); transform: rotate(45deg); }
+    .system-mark::after { inset: 24%; border-color: var(--accent); }
+    .system-core { position: relative; z-index: 1; width: 42%; aspect-ratio: 1; display: grid; place-items: center; border: 2px solid var(--accent); background: var(--accent-soft); color: var(--ink); font-size: clamp(1.1rem, 2.5vw, 2rem); font-weight: 900; text-align: center; line-height: 1.05; }
+    .promise-line { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 1rem; }
+    .promise-arrow { color: var(--accent); font-size: clamp(1.5rem, 3vw, 2.6rem); }
+    .system-map { display: grid; grid-template-columns: minmax(11rem, .8fr) minmax(20rem, 1.4fr) minmax(11rem, .8fr); gap: 1rem; align-items: stretch; }
+    .system-lane { display: grid; gap: .7rem; align-content: center; }
+    .soc-plane { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; padding: 1rem; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent-soft) 75%, transparent); }
+    .soc-plane > strong { grid-column: 1 / -1; color: var(--accent); }
+    .mini { min-height: 5rem; display: grid; align-content: center; gap: .25rem; padding: .75rem; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: clamp(.72rem, .98vw, .9rem); line-height: 1.3; }
+    .mini b { color: var(--ink); }
+    .memory-images { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }
+    .memory-image { min-height: 16rem; display: grid; grid-template-rows: auto 1fr auto; padding: 1rem; border-top: 5px solid var(--accent); background: linear-gradient(180deg, var(--surface), transparent); }
+    .memory-image code { color: var(--accent); font-size: clamp(.72rem, .95vw, .86rem); }
+    .memory-image strong { align-self: center; color: var(--ink); font-size: clamp(1.3rem, 2.4vw, 2.2rem); }
+    .memory-image span { color: var(--muted); font-size: clamp(.75rem, 1vw, .9rem); line-height: 1.35; }
+    .io-map { display: grid; grid-template-columns: 1fr minmax(16rem, 1.15fr) 1fr; gap: 1rem; align-items: center; }
+    .io-sources, .io-sinks { display: grid; gap: .7rem; }
+    .io-center { padding: 1rem; border: 2px solid var(--accent); background: var(--accent-soft); }
+    .tool-rail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; align-items: stretch; }
+    .tool { min-height: 14rem; display: grid; align-content: start; gap: .65rem; padding: 1rem; border-bottom: 4px solid var(--accent); background: linear-gradient(0deg, var(--surface), transparent); }
+    .tool b { color: var(--ink); font-size: clamp(1.05rem, 1.6vw, 1.4rem); }
+    .tool span { color: var(--muted); font-size: clamp(.76rem, 1vw, .92rem); line-height: 1.35; }
+    .program-field { display: grid; grid-template-columns: 1.2fr .8fr; gap: 1.2rem; }
+    .program-cluster { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; }
+    .program-chip { min-height: 7rem; display: grid; align-content: center; padding: .75rem; border: 1px solid var(--line); background: var(--surface); }
+    .program-chip strong { color: var(--ink); font-size: clamp(.82rem, 1.08vw, 1rem); }
+    .program-chip span { color: var(--muted); font-size: clamp(.68rem, .88vw, .82rem); }
+    .program-side { display: grid; gap: .7rem; align-content: center; }
+    .route-split { display: grid; grid-template-columns: minmax(11rem, .7fr) minmax(17rem, 1.3fr); gap: 1.2rem; align-items: center; }
+    .route-lines { display: grid; gap: .8rem; }
+    .route { display: grid; grid-template-columns: auto 1fr; gap: .75rem; align-items: start; padding: .85rem 1rem; border: 1px solid var(--line); background: var(--surface); }
+    .route b { color: var(--accent); }
+    .route span { color: var(--muted); font-size: clamp(.74rem, 1vw, .92rem); }
+    .deploy-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .deploy { min-height: 17rem; display: grid; grid-template-rows: auto auto 1fr auto; gap: .7rem; padding: 1.1rem; border: 1px solid var(--line); background: linear-gradient(180deg, var(--surface), transparent); }
+    .deploy em { color: var(--accent); font: 800 .78rem/1 ui-monospace, Consolas, monospace; font-style: normal; }
+    .deploy strong { color: var(--ink); font-size: clamp(1.1rem, 1.8vw, 1.55rem); }
+    .deploy p { color: var(--muted); font-size: clamp(.76rem, 1vw, .92rem); line-height: 1.4; }
+    .deploy small { color: var(--gold); }
+    .evidence-path { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .65rem; align-items: end; }
+    .evidence { min-height: 8rem; display: grid; align-content: end; padding: .9rem; border-bottom: 5px solid var(--accent); background: linear-gradient(180deg, transparent, var(--surface)); color: var(--muted); font-size: clamp(.72rem, .96vw, .88rem); line-height: 1.35; }
+    .evidence:nth-child(2) { min-height: 10rem; } .evidence:nth-child(3) { min-height: 12rem; } .evidence:nth-child(4) { min-height: 14rem; } .evidence:nth-child(5) { min-height: 16rem; }
+    .evidence strong { color: var(--ink); }
+    .status-map { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .status-group { padding: 1.05rem; border: 1px solid var(--line); background: var(--surface); }
+    .status-group h3 { color: var(--accent); }
+    .status-group ul { margin: .7rem 0 0; padding-left: 1.1rem; color: var(--muted); font-size: clamp(.76rem, 1vw, .92rem); line-height: 1.45; }
+    .risk-list { display: grid; gap: .7rem; }
+    .risk { display: grid; grid-template-columns: minmax(9rem, .35fr) minmax(0, 1.65fr); gap: 1rem; align-items: center; padding: .8rem 1rem; border-bottom: 1px solid var(--line); }
+    .risk strong { color: var(--ink); }
+    .risk span { color: var(--muted); font-size: clamp(.76rem, 1vw, .92rem); }
+    .demo-track { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .6rem; align-items: stretch; }
+    .demo-step { min-height: 10rem; display: grid; grid-template-rows: auto 1fr; padding: .85rem; border-top: 4px solid var(--accent); background: var(--surface); }
+    .demo-step b { color: var(--accent); font: 800 .78rem/1 ui-monospace, Consolas, monospace; }
+    .demo-step span { align-self: center; color: var(--muted); font-size: clamp(.72rem, .94vw, .88rem); line-height: 1.35; }
+    @media (max-width: 70rem) {
+      .system-map, .io-map, .program-field, .route-split { grid-template-columns: 1fr; }
+      .tool-rail, .memory-images { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .program-cluster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .demo-track { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 52rem) {
+      .promise-line, .deploy-choices, .status-map { grid-template-columns: 1fr; }
+      .promise-arrow { transform: rotate(90deg); text-align: center; }
+      .evidence-path { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+      .evidence { min-height: 8rem !important; }
+    }
+    @media (max-width: 34rem) {
+      .tool-rail, .memory-images, .program-cluster, .demo-track, .evidence-path, .soc-plane { grid-template-columns: 1fr; }
+      .soc-plane > strong { grid-column: 1; }
+      .risk { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck-shell" aria-label="FROG Project Overview presentation">
+    <div class="slides" aria-live="polite">
+      <section class="slide is-active" data-slide tabindex="-1" aria-labelledby="slide-1-title">
+        <header class="slide-head"><p class="eyebrow">FROG lecture series · Whole-system orientation</p></header>
+        <div class="slide-canvas hero-layout">
+          <div>
+            <h1 id="slide-1-title">FROG Project <span class="accent">Overview</span></h1>
+            <p class="lead">One inspectable path from bare-metal C to custom RV32I execution, physical input, and visible FPGA behavior.</p>
+          </div>
+          <div class="hero-mark" aria-hidden="true"><div class="system-mark"><div class="system-core">C → FPGA<br>→ evidence</div></div></div>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>01 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] README.md; wiki/project/BKM-project.md; wiki/src/rtl/HAS.md; wiki/src/sw/BKM-sw.md; tools/build/frog_builder.py; src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-2-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Purpose</p>
+          <h2 id="slide-2-title">What Is FROG?</h2>
+          <p class="claim">A teaching computer whose hardware, software, tools, and evidence remain visible as one system.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="promise-line" role="img" aria-label="FROG connects an idea, reviewable contracts, and physical evidence">
+            <article class="panel"><h3>Idea</h3><p>Write a C program or change an RTL capability.</p></article>
+            <div class="promise-arrow" aria-hidden="true">→</div>
+            <article class="panel"><h3>Inspectable machine</h3><p>Custom RV32I SoC, bare-metal runtime, canonical memory map, and reproducible flows.</p></article>
+            <div class="promise-arrow" aria-hidden="true">→</div>
+            <article class="panel"><h3>Evidence</h3><p>Simulation, CI, UART state, VGA pixels, LEDs, HEX displays, and board behavior.</p></article>
+          </div>
+          <p class="equation">learn the boundary by following the data</p>
+        </div>
+        <footer class="slide-foot"><span>Not a black-box CPU board</span><span>02 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/project/BKM-project.md; wiki/project/root-layout.md; wiki/src/rtl/HAS.md; wiki/src/dv/verification_plan.md; wiki/src/sw/programs.md; wiki/devops/python-builder.md.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-3-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Complete system</p>
+          <h2 id="slide-3-title">One Path from Source to Behavior</h2>
+          <p class="claim">The host builds and controls; the FPGA executes; the user closes the loop through real peripherals.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="system-map" role="img" aria-label="C and RTL sources flow through the builder and host tools into a DE10-Lite SoC, which interacts with the user through VGA, keyboard, LEDs, and switches">
+            <div class="system-lane">
+              <div class="mini"><b>Repository</b>C · assembly · RTL · manifests · canonical config</div>
+              <div class="mini"><b>Host tools</b>Builder · UART CLI · Control Center · Wiki</div>
+            </div>
+            <div class="soc-plane">
+              <strong>DE10-Lite · FROG SoC</strong>
+              <div class="mini"><b>RV32I CPU</b>five pipeline roles · CSR/traps · retire</div>
+              <div class="mini"><b>Memory subsystem</b>IMEM · DMEM · MMIO · display RAM</div>
+              <div class="mini"><b>Input</b>PS/2 FIFO · UART application FIFO</div>
+              <div class="mini"><b>Output</b>VGA text · LEDR · HEX0–HEX5</div>
+            </div>
+            <div class="system-lane">
+              <div class="mini"><b>User input</b>Physical PS/2 · laptop keys · SW · KEY</div>
+              <div class="mini"><b>Visible result</b>640×480 VGA · LEDs · HEX · host observations</div>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-foot"><span>Host orchestration outside · execution inside</span><span>03 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; src/rtl/rv_cpu/rv_cpu.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv; tools/build/frog_builder.py; tools/uart_ctrl/uart_ctrl.py; tools/uart_ctrl/gui_controller.py; tools/wiki_creator/wiki_creator.py.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-4-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Hardware plane</p>
+          <h2 id="slide-4-title">DE10-Lite + a Custom RV32I SoC</h2>
+          <p class="claim">At 25 MHz, the CPU, memories, UART, PS/2, VGA scanout, and board I/O operate as one FPGA system.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="stack" role="img" aria-label="FROG hardware layers from DE10-Lite pins through peripherals and memory to the RV32I CPU">
+            <div class="stack-layer"><strong>Board</strong><span>MAX 10 FPGA · 50 MHz reference → lock-qualified 25 MHz operating clock · USB-Blaster · VGA · GPIO</span></div>
+            <div class="stack-layer"><strong>Peripherals</strong><span>UART packet controller · PS/2 receiver/FIFO · LEDR · HEX · switches · keys · VGA</span></div>
+            <div class="stack-layer"><strong>Fabric</strong><span>Canonical address decode · MMIO · IMEM/DMEM · text/font memories · live host access</span></div>
+            <div class="stack-layer"><strong>CPU</strong><span>RV32I-based Fetch / Decode / Execute / Memory / Writeback · bounded machine CSRs/traps</span></div>
+          </div>
+          <div class="callout"><span class="status implemented">Implemented</span> The 50 MHz oscillator is the PLL reference; current board operating logic is clocked from the shared 25 MHz output.</div>
+        </div>
+        <footer class="slide-foot"><span>Typed blocks own behavior · the wrapper binds pins</span><span>04 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; src/fpga/rv_cpu/de10_lite/frog_de10_25mhz_pll.sv; wiki/src/rtl/HAS.md, “DE10-Lite Integration Boundary”; wiki/src/rtl/MAS/module-interface-ledger.md; wiki/src/fpga/de10_lite/clocks-and-reset.md. Current top-level wiring connects CPU/platform, UART, PS/2, memory, and VGA ports to clk_25MHz.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-5-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Software plane</p>
+          <h2 id="slide-5-title">Bare-Metal C Supplies Its Own Runtime</h2>
+          <p class="claim">There is no OS beneath <span class="mono">main()</span>; startup, libraries, I/O, and hardware access are part of FROG.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="flow" role="img" aria-label="Reset enters crt0, initializes the runtime, calls main, then applications use libraries and MMIO to affect hardware">
+            <article class="node"><strong>Reset</strong><span>PC starts at <span class="mono">_start</span></span></article>
+            <article class="node"><strong><span class="mono">crt0</span></strong><span>stack · global pointer · BSS · trap vector</span></article>
+            <article class="node accent-node"><strong><span class="mono">main()</span></strong><span>selected freestanding application</span></article>
+            <article class="node"><strong>FROG runtime</strong><span>stdio · keyboard · strings · VGA · UART</span></article>
+            <article class="node"><strong>MMIO / memory</strong><span>loads and stores become hardware behavior</span></article>
+          </div>
+          <div class="callout">The linker places code, data, text, and font sections into the hardware-visible address contract before execution begins.</div>
+        </div>
+        <footer class="slide-foot"><span>Freestanding does not mean featureless</span><span>05 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/crt0.S; src/sw/frog.ld; src/sw/runtime/runtime.c; src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/runtime/keyboard_input.c; src/sw/runtime/vga_text.c; wiki/src/sw/platform-stack/startup.md; wiki/src/sw/platform-stack/linker.md.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-6-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Build/runtime boundary</p>
+          <h2 id="slide-6-title">One Program Becomes Four Memory Images</h2>
+          <p class="claim">A selector binds one coherent initial state for CPU execution and text display.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="memory-images" role="img" aria-label="The FROG software-image build creates IMEM, DMEM, VGA text, and VGA font images">
+            <article class="memory-image"><code>0x0000_0000 · 64 KiB</code><strong>IMEM</strong><span>instructions + read-only constants</span></article>
+            <article class="memory-image"><code>0x1000_0000 · 64 KiB</code><strong>DMEM</strong><span>initialized data · BSS · stack · signatures</span></article>
+            <article class="memory-image"><code>0x2000_1000 · 4 KiB</code><strong>VGA text</strong><span>80×30 visible character bytes inside the window</span></article>
+            <article class="memory-image"><code>0x2000_2000 · 4 KiB</code><strong>VGA font</strong><span>256 glyphs × 16 bitmap rows</span></article>
+          </div>
+          <p class="equation">manifest → ELF/link → four BIN/MIF regions → image manifest</p>
+        </div>
+        <footer class="slide-foot"><span>MMIO is an address aperture—not a fifth image</span><span>06 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; src/sw/frog.ld; tools/build/software_image.py; src/sw/assets/software_images/fpga-demo.manifest.json; wiki/src/sw/platform-stack/software-image-artifacts.md. VGA text reserves 4 KiB but the visible grid consumes 80×30 bytes; font storage is 256×16 bytes.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-7-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Input/output plane</p>
+          <h2 id="slide-7-title">Peripherals Close the User Loop</h2>
+          <p class="claim">Different transports converge into software-visible state; outputs remain real FPGA peripherals.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="io-map" role="img" aria-label="Physical PS2, laptop UART, switches, and keys feed the CPU through FIFOs or MMIO; CPU writes VGA, LEDs, and HEX while UART also supports host control">
+            <div class="io-sources">
+              <article class="node"><strong>Physical PS/2</strong><span>Set-2 serial frames → 8-entry FIFO</span></article>
+              <article class="node"><strong>Laptop</strong><span>Set-2 make/break → packet UART <span class="mono">APPLICATION_INPUT</span> → 16-byte FIFO</span></article>
+              <article class="node"><strong>Board input</strong><span>SW[9:0] · KEY[1:0] through MMIO</span></article>
+            </div>
+            <div class="io-center"><div class="stack">
+              <div class="stack-layer"><strong>Software</strong><span>poll · decode · source-free keyboard events · application logic</span></div>
+              <div class="stack-layer"><strong>CPU</strong><span>ordinary loads/stores across memory and MMIO</span></div>
+              <div class="stack-layer"><strong>RTL</strong><span>FIFOs · registers · display pipeline · packet control</span></div>
+            </div></div>
+            <div class="io-sinks">
+              <article class="node accent-node"><strong>VGA</strong><span>text/font memory → 640×480 RGB + sync</span></article>
+              <article class="node"><strong>Board output</strong><span>10 LEDs · six seven-segment displays</span></article>
+              <article class="node"><strong>Host observation</strong><span>packet UART memory/MMIO reads while CPU runs</span></article>
+            </div>
+          </div>
+        </div>
+        <footer class="slide-foot"><span>Transport ≠ application semantics</span><span>07 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/rtl/rv_cpu/rv_mmio.sv; src/sw/runtime/keyboard_input.c; src/sw/runtime/keyboard.c; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; merged PRs #197, #198, and #215.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-8-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Host plane</p>
+          <h2 id="slide-8-title">Tools Orchestrate Shared Contracts</h2>
+          <p class="claim">Each surface has a distinct job; none invents a second protocol, memory map, or FPGA flow.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="tool-rail" role="list" aria-label="Roles of the builder, UART CLI, Control Center, and generated Wiki">
+            <article class="tool" role="listitem"><b>Builder</b><span>Validates configuration, builds four software images, runs simulation plans, owns Quartus and programming flows.</span><span class="status implemented">Implemented</span></article>
+            <article class="tool" role="listitem"><b>UART CLI</b><span>Packet control, live peek/poke, image loading, application input, and scriptable board interaction.</span><span class="status implemented">Implemented</span></article>
+            <article class="tool" role="listitem"><b>Control Center</b><span>Local UI over the same UART, selector, builder, and safe-programming backends.</span><span class="status wip">WIP · #226</span></article>
+            <article class="tool" role="listitem"><b>Wiki</b><span>Versioned specs and presentations compiled into a validated GitHub Pages artifact.</span><span class="status implemented">Implemented</span></article>
+          </div>
+          <div class="callout">The current GUI already exposes Board, Games, Programs, Debug, FPGA, Keyboard Input, and Logs. Issue #226 is completing every registered game and the authoritative one-click Play sequence.</div>
+        </div>
+        <footer class="slide-foot"><span>One backend contract · several useful views</span><span>08 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] tools/build/frog_builder.py; tools/uart_ctrl/uart_ctrl.py; tools/uart_ctrl/gui_controller.py; tools/uart_ctrl/gui/index.html; tools/wiki_creator/wiki_creator.py; wiki/tools/uart-gui/PRD.md; wiki/tools/wiki-creator/PRD.md; GitHub Issue #226. GUI baseline is merged; the all-games and complete Play orchestration acceptance remains work in progress with no open implementation PR at the time of this deck.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-9-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Observable software</p>
+          <h2 id="slide-9-title">Programs Prove Different Capabilities</h2>
+          <p class="claim">Current <span class="mono">main</span> contains registered, buildable images from focused smoke tests to complete VGA games.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="program-field">
+            <div class="program-cluster" role="list" aria-label="Registered board-visible games">
+              <article class="program-chip" role="listitem"><strong>Math Game</strong><span><span class="mono">fpga-demo</span><br>typed answers · LED chase</span></article>
+              <article class="program-chip" role="listitem"><strong>Snake</strong><span>arena · apples · score</span></article>
+              <article class="program-chip" role="listitem"><strong>FROG Runner</strong><span>jump · obstacles · crash</span></article>
+              <article class="program-chip" role="listitem"><strong>Tic-Tac-Toe</strong><span>names · rounds · match score</span></article>
+              <article class="program-chip" role="listitem"><strong>Tetris</strong><span>10×18 · seven pieces · line clear</span></article>
+            </div>
+            <div class="program-side">
+              <article class="panel"><h3>Teaching demos</h3><p><span class="mono">frog-welcome</span> · <span class="mono">hello-name</span> · console · MMIO · VGA pixel</p></article>
+              <article class="panel"><h3>Evidence programs</h3><p><span class="mono">c-smoke</span> · RV32I conformance · illegal-trap runtime</p></article>
+              <span class="status implemented">Sources + manifests on main</span>
+            </div>
+          </div>
+          <div class="callout">“Registered” means source, selector manifest, and build contract exist. Physical-board and end-to-end verification evidence is tracked separately per program.</div>
+        </div>
+        <footer class="slide-foot"><span>Applications are architecture probes</span><span>09 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/src/sw/programs.md; src/sw/assets/software_images/fpga-demo.manifest.json; snake-game.manifest.json; dino-game.manifest.json; tic-tac-toe.manifest.json; tetris-game.manifest.json; frog-welcome.manifest.json; hello-name.manifest.json; src/sw/runtime/tetris_game.c. Tetris source and manifest are merged on current main; Issue #181 remains open for final acceptance closure and PR #227 is in review.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-10-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Unified UART policy</p>
+          <h2 id="slide-10-title">Normal Play Is Not Debug Control</h2>
+          <p class="claim">One packet endpoint carries several operations; the operation—not a switch—decides whether CPU control is required.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="route-split" role="img" aria-label="UART packets split into running application input, live access, and explicit halt-qualified replacement control">
+            <article class="node accent-node"><strong>8-N-1 UART</strong><span>fixed packets · CRC-16 · command/response</span></article>
+            <div class="route-lines">
+              <article class="route"><b>Run</b><span><span class="mono">APPLICATION_INPUT</span> → FIFO → CPU poll; the program keeps executing.</span></article>
+              <article class="route"><b>Observe</b><span>Live host reads/writes use the independent host path; no automatic global halt.</span></article>
+              <article class="route"><b>Replace</b><span><span class="mono">HALT → writes → RESET_PC → RESUME</span> for coherent image replacement.</span></article>
+            </div>
+          </div>
+          <p class="equation">no SW9-selected debug/terminal modes</p>
+        </div>
+        <footer class="slide-foot"><span>Transport is shared · policy stays explicit</span><span>10 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/rtl/rv_cpu/rv_uart_host_ctrl.sv; tools/uart_ctrl/protocol.py; tools/uart_ctrl/uart_ctrl.py; wiki/src/rtl/MAS/MAS_uart.md; merged PR #197 (unified packet architecture); merged PR #215 (live host access). The earlier SW9-selected endpoint design was superseded and is not current architecture.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-11-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Build and deploy</p>
+          <h2 id="slide-11-title">Three Ways to Put a Change on Hardware</h2>
+          <p class="claim">Choose the cheapest flow that still matches what changed.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="deploy-choices" role="list" aria-label="Full compile, MIF reload, and UART load-image deployment choices">
+            <article class="deploy" role="listitem"><em>HARDWARE CHANGED</em><strong>Full compile</strong><p>Build software, materialize Quartus, map, fit, timing-check, assemble a validated SOF.</p><small>Then program through safe USB-Blaster flow.</small></article>
+            <article class="deploy" role="listitem"><em>SOFTWARE CHANGED · COMPATIBLE FIT</em><strong>MIF reload</strong><p>Verify the fitted base and all four memory bindings, update MIFs, assemble a refreshed SOF.</p><small>No refit; still programs through JTAG.</small></article>
+            <article class="deploy" role="listitem"><em>FAST RUNNING-BOARD SWITCH</em><strong>UART <span class="mono">load-image</span></strong><p>Authenticate the image manifest, halt, write four regions, reset PC, and resume.</p><small>No Quartus and no JTAG programming.</small></article>
+          </div>
+        </div>
+        <footer class="slide-foot"><span>Builder owns FPGA artifacts · UART owns live replacement</span><span>11 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] tools/build/quartus_flow.py; tools/build/fpga_program.py; tools/build/software_image.py; tools/uart_ctrl/uart_ctrl.py; wiki/src/fpga/quartus/full-compile.md; wiki/src/fpga/quartus/mif-reload.md; wiki/src/fpga/de10_lite/programming.md; wiki/tools/uart-cli/specs.md.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-12-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Evidence ladder</p>
+          <h2 id="slide-12-title">Verification Follows the Same Boundaries</h2>
+          <p class="claim">Portable CI proves contracts; licensed simulation and physical flows prove execution at deeper layers.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="evidence-path" role="img" aria-label="Evidence grows from hosted configuration and unit checks to component simulation, SoC retirement checks, Quartus, and physical board observation">
+            <article class="evidence"><strong>Hosted contracts</strong>Config/schema · unit tests · software cross-build · Wiki generation</article>
+            <article class="evidence"><strong>Block DV</strong>UART · PS/2 · MMIO · VGA component behavior</article>
+            <article class="evidence"><strong>SoC DV</strong>RV32I retire/reference checks · software-image tests · visible state</article>
+            <article class="evidence"><strong>FPGA evidence</strong>Map · fit · timing · MIF/SOF provenance</article>
+            <article class="evidence"><strong>Board evidence</strong>Program · UART · VGA · keys · LEDs · HEX</article>
+          </div>
+          <div class="callout"><strong class="gold">Honest labels:</strong> a hosted dry-run is <span class="mono">PLANNED</span>, not simulator, Quartus, or board execution.</div>
+        </div>
+        <footer class="slide-foot"><span>Evidence strengthens as it approaches physics</span><span>12 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/src/dv/verification_plan.md; cfg/ci/dv_regressions.json; wiki/devops/gh-ci-and-runner.md; .github/workflows/ci.yml; tools/build/frog_builder.py; GitHub Issue #39. Hosted CI validates regression expansion as planned contracts; simulator, Quartus, and physical-board claims require their actual local/self-hosted runners.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-13-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Current repository state</p>
+          <h2 id="slide-13-title">What Exists Today?</h2>
+          <p class="claim">The core HW/SW computer is implemented; current work is concentrating on integration polish and final evidence.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="status-map">
+            <article class="status-group"><span class="status implemented">Implemented</span><h3>Executable platform</h3><ul><li>RV32I SoC + board wrapper</li><li>Four-image bare-metal runtime</li><li>VGA text, PS/2, unified UART, MMIO</li><li>Builder, CLI, GUI baseline, generated Wiki</li><li>Registered games and demos</li></ul></article>
+            <article class="status-group"><span class="status wip">Work in progress</span><h3>Integration</h3><ul><li>All-game Control Center catalog</li><li>One-click Play orchestration</li><li>Math input migration to shared keyboard layer</li><li>Tracked by Issue #226</li></ul></article>
+            <article class="status-group"><span class="status planned">In review / manual</span><h3>Evidence closure</h3><ul><li>Tetris deterministic acceptance: PR #227</li><li>Physical PS/2 Tetris play not separately recorded</li><li>Live Level 2 remains manual until a simulator runner exists</li></ul></article>
+          </div>
+        </div>
+        <footer class="slide-foot"><span>Status describes capability—not commit history</span><span>13 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] current origin/main at c344b1d; wiki/src/sw/programs.md; tools/uart_ctrl/gui_controller.py; GitHub Issue #226; GitHub Issue #181 and open PR #227; GitHub Issue #39; gh pr/issue state audited 2026-09-01. PR #225 is an open presentation-only change and does not alter product capability.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-14-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Remaining risk</p>
+          <h2 id="slide-14-title">The Open Questions Are Mostly at the Seams</h2>
+          <p class="claim">No architectural rewrite is implied; remaining uncertainty is integration, runner availability, and physical acceptance.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="risk-list" role="list" aria-label="Current open project risks">
+            <article class="risk" role="listitem"><strong>GUI orchestration</strong><span>Issue #226 must prove every cataloged game, first-run versus fast paths, acknowledged Set-2 controls, and honest failure handling.</span></article>
+            <article class="risk" role="listitem"><strong>Tetris closure</strong><span>Gameplay is on <span class="mono">main</span>; PR #227 adds deterministic hosted/SoC evidence and run guidance, pending review.</span></article>
+            <article class="risk" role="listitem"><strong>Licensed runners</strong><span>Real regressions, Quartus, and board checks cannot be relabeled as hosted CI; Level 2 remains manual without a registered simulator runner.</span></article>
+            <article class="risk" role="listitem"><strong>Physical evidence</strong><span>USB-Blaster, UART, monitor, and keyboard availability still bound what can be demonstrated on demand.</span></article>
+          </div>
+          <div class="callout">Issue #164 is closed: it established the shared 25 MHz / 115200-baud physical UART reliability point. It is not an open stdio or protocol redesign risk.</div>
+        </div>
+        <footer class="slide-foot"><span>Keep operational limits visible</span><span>14 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] GitHub Issue #226; GitHub Issue #181 and open PR #227; GitHub Issue #39; wiki/devops/gh-ci-and-runner.md; wiki/src/fpga/de10_lite/programming.md; GitHub Issue #164 and merged PR #209. Issue #164 is closed and should not be presented as requiring retries, pacing, or an architectural UART workaround.</aside>
+      </section>
+
+      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-15-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Mentor demo</p>
+          <h2 id="slide-15-title">Demo the Whole Stack in Six Moves</h2>
+          <p class="claim">A good FROG demo makes every handoff visible—from source selection to physical behavior and reviewable evidence.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="demo-track" role="img" aria-label="Choose, build, deploy, interact, observe, and inspect evidence">
+            <article class="demo-step"><b>01 · CHOOSE</b><span>Pick Math, Tetris, or another registered selector.</span></article>
+            <article class="demo-step"><b>02 · BUILD</b><span>Create coherent IMEM, DMEM, text, and font images.</span></article>
+            <article class="demo-step"><b>03 · DEPLOY</b><span>Use full compile, MIF reload, or UART load-image.</span></article>
+            <article class="demo-step"><b>04 · INTERACT</b><span>Type through PS/2 or packetized laptop input.</span></article>
+            <article class="demo-step"><b>05 · OBSERVE</b><span>Watch VGA/LED/HEX and inspect live state.</span></article>
+            <article class="demo-step"><b>06 · PROVE</b><span>Open the test, CI, artifact, and Wiki evidence.</span></article>
+          </div>
+          <p class="equation">C source → four images → RV32I + MMIO → physical I/O</p>
+          <div class="callout"><strong class="gold">FROG in one sentence:</strong> a complete, reviewable HW/SW computer where build, execution, interaction, and evidence share explicit contracts.</div>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>15 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] tools/build/frog_builder.py; tools/uart_ctrl/uart_ctrl.py; tools/uart_ctrl/gui_controller.py; src/sw/assets/software_images/*.manifest.json; wiki/src/fpga/quartus/full-compile.md; wiki/src/fpga/quartus/mif-reload.md; wiki/tools/uart-cli/specs.md; wiki/devops/gh-ci-and-runner.md.</aside>
+      </section>
+    </div>
+
+    <nav class="deck-controls" aria-label="Presentation controls" aria-describedby="keyboard-help">
+      <button class="control-button" id="previous" type="button" aria-label="Show previous slide">← Previous</button>
+      <div class="progress-wrap">
+        <div class="progress" role="progressbar" aria-label="Slide progress" aria-valuemin="1" aria-valuemax="15" aria-valuenow="1"><span id="progress-bar"></span></div>
+        <span class="counter" id="counter" aria-live="off">1 / 15</span>
+      </div>
+      <button class="control-button" id="next" type="button" aria-label="Show next slide">Next →</button>
+      <button class="control-button" id="fullscreen" type="button" aria-label="Enter full screen" aria-pressed="false">Full screen</button>
+    </nav>
+    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Page Up and Page Down, Space, Home, or End to navigate. Press F for full screen.</p>
+  </main>
+  <script src="assets/frog-presentation-series.js"></script>
+</body>
+</html>

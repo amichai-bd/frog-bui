@@ -60,6 +60,13 @@ EXECUTION_ATLAS_PAGE_OUTPUT = "execution-atlas.html"
 PRESENTATIONS_DIRECTIVE = "[[frog-presentations-gallery]]"
 PRESENTATION_SERIES = (
     (
+        "FROG Project Overview",
+        "Whole-System Orientation",
+        "The 30,000-foot path from C and RTL through the RV32I SoC, four memories, peripherals, host tools, deployment, and evidence.",
+        "frog-project-overview.html",
+        "overview",
+    ),
+    (
         "Autonomous AI-to-FPGA Loop",
         "AI + Full Stack",
         "How one delegated agent can implement RTL, DV, and embedded software, deploy to the FPGA, interact through UART, observe VGA, and close the evidence loop.",

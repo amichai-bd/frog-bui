@@ -49,6 +49,12 @@ html[data-discipline="autonomy"] {
   --accent-2: #70e1a6;
 }
 
+html[data-discipline="overview"] {
+  --accent: #f6c85f;
+  --accent-soft: #463b1d;
+  --accent-2: #63c7ff;
+}
+
 * { box-sizing: border-box; }
 
 html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); }

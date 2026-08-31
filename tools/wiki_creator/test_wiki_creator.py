@@ -183,6 +183,7 @@ class WikiCreatorTests(unittest.TestCase):
             atlas_page = (output / "execution-atlas.html").read_text(encoding="utf-8")
             presentations = (output / "wiki-presentations-readme.html").read_text(encoding="utf-8")
             deck_names = (
+                "frog-project-overview.html",
                 "frog-autonomous-ai-loop.html",
                 "frog-chip-design.html",
                 "frog-devops-engineering-infrastructure.html",
@@ -228,9 +229,10 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn('src="frog-execution-atlas.html"', atlas_page)
             self.assertIn('href="wiki-presentations-readme.html">Presentations</a>', landing)
             self.assertNotIn('id="sidebar"', presentations)
-            self.assertEqual(presentations.count('class="presentation-card presentation-card--'), 6)
+            self.assertEqual(presentations.count('class="presentation-card presentation-card--'), 7)
             self.assertNotIn("<iframe", presentations)
             for name, title in (
+                ("frog-project-overview.html", "FROG Project Overview"),
                 ("frog-autonomous-ai-loop.html", "Autonomous AI-to-FPGA Loop"),
                 ("frog-chip-design.html", "Chip Design"),
                 ("frog-devops-engineering-infrastructure.html", "DevOps &amp; Engineering Infrastructure"),
