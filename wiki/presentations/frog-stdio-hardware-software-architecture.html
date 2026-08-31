@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en" data-discipline="stdio">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="F.R.O.G stdio hardware and software architecture technical presentation">
+  <title>F.R.O.G — stdio Hardware &amp; Software Architecture</title>
+  <link rel="stylesheet" href="assets/frog-presentation-series.css">
+  <style>
+    .stdio-lanes { display: grid; gap: 1.15rem; }
+    .stdio-lane { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .72rem; align-items: stretch; }
+    .stdio-lane .node { min-height: 5.8rem; padding: .72rem; }
+    .stdio-lane .node:not(:last-child)::after { content: "→"; position: absolute; right: -.72rem; top: 50%; z-index: 2; color: var(--accent); transform: translateY(-50%); }
+    .lane-label { align-self: center; color: var(--accent); font-size: .76rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; writing-mode: vertical-rl; transform: rotate(180deg); }
+    .boundary-grid { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: .72rem; align-items: stretch; }
+    .boundary-grid .boundary { display: grid; place-items: center; padding: .7rem; border: 1px solid var(--line); color: var(--muted); text-align: center; font-size: clamp(.72rem, 1vw, .9rem); line-height: 1.3; }
+    .boundary.software { border-top: 4px solid var(--accent); }
+    .boundary.protocol { border-top: 4px solid var(--gold); }
+    .boundary.hardware { border-top: 4px solid var(--accent-2); }
+    .code-card { margin: 0; padding: 1.1rem 1.25rem; border: 1px solid var(--line); background: #050b10; color: var(--ink); font: 700 clamp(.8rem, 1.15vw, 1rem)/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+    .round-trip { display: grid; grid-template-columns: minmax(15rem, .7fr) minmax(0, 1.3fr); gap: 1.25rem; align-items: stretch; }
+    .compact-flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .62rem; }
+    .compact-flow .node { min-height: 5.4rem; padding: .68rem; }
+    .contract-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }
+    .contract { padding: 1rem; border-top: 4px solid var(--accent); background: color-mix(in srgb, var(--surface) 84%, transparent); }
+    .contract strong { display: block; color: var(--ink); font-size: clamp(.92rem, 1.3vw, 1.12rem); }
+    .contract span { display: block; margin-top: .4rem; color: var(--muted); font-size: clamp(.74rem, 1vw, .9rem); line-height: 1.35; }
+    @media (max-width: 70rem) {
+      .stdio-lane, .compact-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .stdio-lane .node::after { display: none; }
+      .boundary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .lane-label { writing-mode: horizontal-tb; transform: none; }
+    }
+    @media (max-width: 52rem) {
+      .round-trip { grid-template-columns: 1fr; }
+      .contract-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 34rem) {
+      .stdio-lane, .compact-flow, .boundary-grid, .contract-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="deck-shell" aria-label="F.R.O.G stdio hardware and software architecture presentation">
+    <div class="slides" aria-live="polite">
+      <section class="slide is-active" data-slide aria-labelledby="slide-1-title" tabindex="-1">
+        <header class="slide-head">
+          <p class="eyebrow">F.R.O.G lecture series · HW/SW interfaces</p>
+          <h1 id="slide-1-title">FROG <span class="accent">stdio</span></h1>
+          <p class="lead">What must exist—from C callbacks to FPGA pixels and keyboard packets—for <span class="mono">printf</span> and <span class="mono">scanf</span> to work.</p>
+        </header>
+        <div class="slide-canvas hero-layout">
+          <div>
+            <p class="claim">A freestanding CPU has no automatic terminal. FROG builds an explicit path out to the monitor and an explicit path back from input hardware.</p>
+            <div class="callout"><span class="status implemented">Implemented</span> Current merged architecture on <span class="mono">main</span>.</div>
+          </div>
+          <div class="hero-mark" aria-label="C stdio connected to FPGA hardware">
+            <div class="hero-ring"><div class="hero-core">C<br>↕<br>FPGA</div></div>
+          </div>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>01 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/uart_ctrl/uart_ctrl.sv; GitHub Issues #179, #180, #184, and #207; merged PRs #193, #197, #198, and #211.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-2-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Bare metal changes the question</p>
+          <h2 id="slide-2-title">“stdio” Has to Be Built</h2>
+          <p class="claim">There is no OS, hosted libc, stdin device, or stdout stream hiding below the C call.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="stack" aria-label="Layers required to construct FROG standard input and output">
+            <div class="stack-layer"><strong>C application</strong><span><span class="mono">frog_printf</span> · <span class="mono">frog_scanf</span></span></div>
+            <div class="stack-layer"><strong>Software policy</strong><span>formatting · parsing · line editing · echo · cursor</span></div>
+            <div class="stack-layer"><strong>Boundary contracts</strong><span>callbacks · polling · MMIO · memory layout</span></div>
+            <div class="stack-layer"><strong>Hardware mechanisms</strong><span>CPU bus · FIFOs · PS/2 · packet UART · VGA scanout</span></div>
+          </div>
+          <p class="equation">stdio = software meaning + hardware transport</p>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>02 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/crt0.S; src/sw/frog.ld; src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; wiki/src/sw/BKM-sw.md; wiki/src/sw/platform-stack/console-io.md. FROG is compiled with a freestanding RV32I toolchain and supplies its own runtime and I/O services.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-3-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">One system · two directions</p>
+          <h2 id="slide-3-title">The Complete HW/SW Architecture</h2>
+          <p class="claim">Output carries formatted characters toward VGA; input carries Set-2 bytes toward parsed C values.</p>
+        </header>
+        <div class="slide-canvas stdio-lanes">
+          <div class="stdio-lane" aria-label="Complete printf output direction">
+            <article class="node accent-node"><strong>C call</strong><span><span class="mono">frog_printf</span></span></article>
+            <article class="node"><strong>Formatter</strong><span>arguments → chars</span></article>
+            <article class="node"><strong>Callback</strong><span><span class="mono">putc</span> + context</span></article>
+            <article class="node"><strong>VGA software</strong><span>cursor + text byte</span></article>
+            <article class="node"><strong>Memory + RTL</strong><span>text RAM + glyph</span></article>
+            <article class="node"><strong>Monitor</strong><span>RGB + sync</span></article>
+          </div>
+          <div class="stdio-lane" aria-label="Complete scanf input direction">
+            <article class="node"><strong>Input</strong><span>PS/2 or laptop</span></article>
+            <article class="node"><strong>Transport</strong><span>Set-2 + FIFO</span></article>
+            <article class="node"><strong>MMIO poll</strong><span>CPU reads bytes</span></article>
+            <article class="node"><strong>Keyboard event</strong><span>key + ASCII</span></article>
+            <article class="node"><strong>Parser</strong><span><span class="mono">frog_scanf</span></span></article>
+            <article class="node accent-node"><strong>C variable</strong><span>typed value</span></article>
+          </div>
+          <div class="boundary-grid" aria-label="Architecture boundary legend">
+            <strong class="lane-label">Boundaries</strong>
+            <div class="boundary software">C API + callbacks<br><strong>software contracts</strong></div>
+            <div class="boundary protocol">Set-2 + packet UART<br><strong>protocols</strong></div>
+            <div class="boundary hardware">FIFO + MMIO<br><strong>CPU/hardware boundary</strong></div>
+            <div class="boundary hardware">VGA memories + timing<br><strong>display hardware</strong></div>
+          </div>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>03 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio.c; src/sw/runtime/console_io.c; src/sw/runtime/vga_text.c; src/sw/runtime/keyboard_input.c; src/sw/runtime/keyboard.c; src/sw/runtime/ps2.c; src/sw/runtime/uart.c; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-4-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Output · software formatting</p>
+          <h2 id="slide-4-title">A Call Enters the Formatter</h2>
+          <p class="claim"><span class="mono">frog_printf</span> is the default facade; the reusable formatter core turns values into characters without knowing their destination.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="flow" aria-label="frog_printf formatting call path">
+            <article class="node"><strong>Application</strong><span>format + arguments</span></article>
+            <article class="node accent-node"><strong><span class="mono">frog_printf</span></strong><span>default stdio facade</span></article>
+            <article class="node"><strong><span class="mono">frog_vprintf</span></strong><span>lazy initialization</span></article>
+            <article class="node"><strong><span class="mono">frog_output_vprintf</span></strong><span>callback formatter core</span></article>
+            <article class="node"><strong>Characters</strong><span>%c · %s · %d · %u · %x · %X · %%</span></article>
+          </div>
+          <div class="split">
+            <article class="panel"><h3>Software performs</h3><p>Integer conversion, sign handling, hexadecimal shifts, string traversal, and literal output.</p></article>
+            <article class="panel"><h3>Hardware does not</h3><p>The VGA controller never interprets a format string or a C integer.</p></article>
+          </div>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>04 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; wiki/src/sw/platform-stack/console-io.md; GitHub Issue #179; PR #193; GitHub Issue #207; PR #211. The default facade owns static configured state, while frog_output_vprintf remains destination-independent.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-5-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Output · the software boundary</p>
+          <h2 id="slide-5-title">The Callback Chooses the Destination</h2>
+          <p class="claim">Formatting emits one character at a time through an explicit function and context pair.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="split" aria-label="Formatter core and default VGA adapter">
+            <article class="panel">
+              <h3>Reusable core</h3>
+              <p class="equation"><span class="mono">frog_output_t</span><br>{ <span class="mono">putc</span>, <span class="mono">context</span> }</p>
+              <p>The formatter depends only on this contract. Tests or applications can provide another sink.</p>
+            </article>
+            <article class="panel">
+              <h3>Default FROG facade</h3>
+              <div class="flow vertical">
+                <article class="node accent-node"><strong><span class="mono">frog_console_output_putc</span></strong><span>callback adapter</span></article>
+                <article class="node"><strong><span class="mono">frog_console_putc</span></strong><span>cursor + control characters</span></article>
+                <article class="node"><strong>VGA text helper</strong><span>write one visible cell</span></article>
+              </div>
+            </article>
+          </div>
+          <div class="callout"><strong class="gold">Key distinction:</strong> <span class="mono">printf</span> is formatting software. VGA is the configured output destination—not part of the formatter.</div>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>05 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; src/sw/runtime/stdio.c; src/sw/include/frog/vga_text.h; GitHub Issue #179; PR #193; GitHub Issue #207; PR #211. frog_console_output_init binds the output object to the VGA-backed console callback.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-6-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Output · CPU to display memory</p>
+          <h2 id="slide-6-title">Characters Become Memory Writes</h2>
+          <p class="claim">The CPU makes text visible by storing character bytes into the software-visible VGA text region.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="flow" aria-label="Console character to VGA text RAM path">
+            <article class="node"><strong><span class="mono">frog_console_putc</span></strong><span>CR · LF · tab · backspace · cursor</span></article>
+            <article class="node accent-node"><strong><span class="mono">frog_vga_text_write</span></strong><span>row × 80 + column</span></article>
+            <article class="node"><strong>CPU STORE</strong><span>volatile byte @ <span class="mono">0x2000_1000</span></span></article>
+            <article class="node"><strong>Memory subsystem</strong><span>address decode + write lane</span></article>
+            <article class="node"><strong>VGA text RAM</strong><span>4 KiB · 2,400 visible cells</span></article>
+          </div>
+          <div class="callout">MMIO-style addressing is the boundary: software issues a normal store; RTL routes it to display memory.</div>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>06 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; src/sw/include/frog/memory_map.h; src/sw/runtime/console_io.c; src/sw/runtime/vga_text.c; src/rtl/rv_cpu/rv_ls.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem.sv; src/rtl/rv_cpu/rv_vga_text_ram.sv; wiki/src/sw/platform-stack/display.md. VGA text base is 0x20001000; the 80×30 visible grid occupies 2,400 bytes inside the 4 KiB region.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-7-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Output · display hardware</p>
+          <h2 id="slide-7-title">Display RTL Turns Bytes into Pixels</h2>
+          <p class="claim">Two synchronous memory lookups combine each character with its 8×16 glyph while the timing generator scans 640×480 pixels.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="pipeline" aria-label="VGA text rendering hardware pipeline">
+            <article class="stage"><span class="stage-id">01</span><strong>Pixel coordinate</strong><p><span class="mono">x,y</span> from 25 MHz VGA timing.</p></article>
+            <article class="stage"><span class="stage-id">02</span><strong>Text lookup</strong><p><span class="mono">(y≫4)×80 + (x≫3)</span> selects a character.</p></article>
+            <article class="stage"><span class="stage-id">03</span><strong>Font lookup</strong><p><span class="mono">character×16 + y[3:0]</span> selects one glyph row.</p></article>
+            <article class="stage"><span class="stage-id">04</span><strong>Pixel select</strong><p><span class="mono">x[2:0]</span> chooses foreground or background.</p></article>
+            <article class="stage"><span class="stage-id">05</span><strong>Monitor signals</strong><p>RGB plus active-low HSYNC and VSYNC.</p></article>
+          </div>
+          <p class="equation">80 × 30 cells · 8 × 16 glyphs = 640 × 480 pixels</p>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>07 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem.sv; src/rtl/rv_cpu/rv_vga_text_ram.sv; src/rtl/rv_cpu/rv_vga_font_ram.sv; src/rtl/rv_cpu/rv_graphics_engine.sv; src/rtl/rv_cpu/rv_vga_sync_gen.sv; wiki/src/fpga/de10_lite/vga-display.md; wiki/src/rtl/MAS/MAS_vga.md. Timing is 640×480 visible within 800×525 total at a 25 MHz pixel clock; glyph bit 0 is leftmost.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-8-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Input · two physical origins</p>
+          <h2 id="slide-8-title">Input Starts as Set-2 Bytes</h2>
+          <p class="claim">A physical keyboard and a laptop tool use different transports—but both deliver the same keyboard protocol to CPU software.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="split" aria-label="Two keyboard input origins">
+            <article class="panel">
+              <h3>Physical PS/2</h3>
+              <div class="flow vertical">
+                <article class="node"><strong>Keyboard pins</strong><span>PS2_CLK + PS2_DAT</span></article>
+                <article class="node"><strong>PS/2 receiver + FIFO</strong><span>wire frames → scan bytes</span></article>
+                <article class="node accent-node"><strong>CPU MMIO</strong><span>poll status · read data</span></article>
+              </div>
+            </article>
+            <article class="panel">
+              <h3>Laptop keyboard</h3>
+              <div class="flow vertical">
+                <article class="node"><strong>Python host tool</strong><span>named key + action</span></article>
+                <article class="node"><strong>Packet UART + FIFO</strong><span><span class="mono">APPLICATION_INPUT</span></span></article>
+                <article class="node accent-node"><strong>CPU MMIO</strong><span>poll status · read data</span></article>
+              </div>
+            </article>
+          </div>
+          <p class="equation">either transport → PS/2 Set-2 byte stream</p>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>08 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/uart_ctrl/uart_application_input.sv; tools/uart_ctrl/frog_uart.py; tools/uart_ctrl/protocol.py; src/sw/runtime/ps2.c; src/sw/runtime/uart.c; GitHub Issue #180; PR #198; GitHub Issue #184; PR #197.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-9-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Input · physical PS/2 path</p>
+          <h2 id="slide-9-title">Pins Become Pollable Bytes</h2>
+          <p class="claim">RTL validates serial keyboard frames, buffers accepted bytes, and exposes FIFO state through the CPU register window.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="flow" aria-label="Physical PS/2 keyboard input path">
+            <article class="node"><strong>PS/2 keyboard</strong><span>clock + serial data</span></article>
+            <article class="node"><strong><span class="mono">ps2_keyboard_rx</span></strong><span>start · 8 data · odd parity · stop</span></article>
+            <article class="node"><strong>8-entry FIFO</strong><span>bytes + error status</span></article>
+            <article class="node"><strong><span class="mono">rv_mmio</span></strong><span>DATA · STATUS · CONTROL</span></article>
+            <article class="node accent-node"><strong><span class="mono">frog_ps2_scancode_poll</span></strong><span>nonblocking read; accepted DATA pops</span></article>
+          </div>
+          <div class="callout"><strong class="gold">Layer boundary:</strong> PS/2 defines the wire frame and Set-2 scan codes. FIFO buffering and MMIO make those bytes manageable for software.</div>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>09 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/rv_cpu/rv_mmio.sv; src/sw/include/frog/ps2.h; src/sw/runtime/ps2.c; cfg/memory_map.yaml; wiki/src/rtl/MAS/MAS_ps2_keyboard.md. The PS/2 FIFO depth is 8; an accepted read of PS2_DATA consumes one FIFO entry.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-10-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Input · laptop UART path</p>
+          <h2 id="slide-10-title">A Host Key Becomes <span class="mono">APPLICATION_INPUT</span></h2>
+          <p class="claim">The Python tool encodes Set-2 make/break bytes inside the unified packet protocol; RTL commits each accepted request atomically to a CPU FIFO.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="flow" aria-label="Laptop keyboard to CPU application input path">
+            <article class="node"><strong>Laptop key</strong><span>press · release · tap</span></article>
+            <article class="node"><strong>Python mapping</strong><span>named key → 1–4 Set-2 bytes</span></article>
+            <article class="node"><strong>Packet UART</strong><span>opcode <span class="mono">0x20</span> + CRC frame</span></article>
+            <article class="node"><strong>16-byte app FIFO</strong><span>whole request accepted or rejected</span></article>
+            <article class="node"><strong><span class="mono">rv_mmio</span></strong><span>STATUS · CONTROL · RX_DATA</span></article>
+            <article class="node accent-node"><strong><span class="mono">frog_uart_scancode_poll</span></strong><span>nonblocking CPU source</span></article>
+          </div>
+          <div class="callout">The packet engine stays active. There is no SW9-selected “terminal mode” and normal application input does not halt the CPU.</div>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>10 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] tools/uart_ctrl/frog_uart.py; tools/uart_ctrl/protocol.py; src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv; src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/rtl/rv_cpu/rv_mmio.sv; src/sw/runtime/uart.c; wiki/src/rtl/MAS/MAS_uart.md; GitHub Issue #184; PR #197; GitHub Issue #180; PR #198. APPLICATION_INPUT is opcode 0x20 and feeds a 16-byte FIFO.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-11-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Input · transport convergence</p>
+          <h2 id="slide-11-title">Two Sources Become One Keyboard Event</h2>
+          <p class="claim">The common input layer arbitrates complete Set-2 events so applications never need to know which transport supplied a key.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="split" aria-label="PS/2 and UART source convergence">
+            <article class="panel"><h3>PS/2 source</h3><p><span class="mono">frog_ps2_scancode_poll</span><br>transport-specific recovery</p></article>
+            <article class="panel"><h3>UART source</h3><p><span class="mono">frog_uart_scancode_poll</span><br>transport-specific recovery</p></article>
+          </div>
+          <div class="flow" aria-label="Common keyboard input processing">
+            <article class="node"><strong><span class="mono">frog_keyboard_input_poll</span></strong><span>round-robin arbitration</span></article>
+            <article class="node"><strong>Set-2 decoder ownership</strong><span>E0/F0 sequence stays with one source</span></article>
+            <article class="node accent-node"><strong><span class="mono">frog_keyboard_event_t</span></strong><span>pressed · key · ASCII</span></article>
+            <article class="node"><strong>Console adapter</strong><span>pressed printable character</span></article>
+          </div>
+          <p class="equation">transport identity disappears above the keyboard layer</p>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>11 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/include/frog/keyboard_input.h; src/sw/runtime/keyboard_input.c; src/sw/include/frog/keyboard.h; src/sw/runtime/keyboard.c; src/sw/runtime/ps2.c; src/sw/runtime/uart.c; src/sw/runtime/console_input.c; GitHub Issue #180; PR #198. Arbitration is round-robin when idle; a source retains decoder ownership through E0/F0 prefixes until the event completes.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-12-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Input · characters to C data</p>
+          <h2 id="slide-12-title">A Character Stream Becomes a Typed Value</h2>
+          <p class="claim">Polling remains nonblocking below stdio; the default <span class="mono">getc</span> waits for a complete event, echoes it, and supplies the bounded line parser.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="flow" aria-label="Keyboard event to frog_scanf conversion path">
+            <article class="node"><strong>Source poll</strong><span>no byte → return immediately</span></article>
+            <article class="node"><strong><span class="mono">frog_stdio_getc</span></strong><span>wait for event + echo to VGA</span></article>
+            <article class="node"><strong><span class="mono">frog_readline</span></strong><span>edit into 128-byte buffer</span></article>
+            <article class="node accent-node"><strong><span class="mono">frog_input_vscanf</span></strong><span>%c · %d · %u · %x · bounded %s</span></article>
+            <article class="node"><strong>Caller variable</strong><span>conversion count + stored value</span></article>
+          </div>
+          <div class="split">
+            <article class="panel"><h3>Input contract</h3><p><span class="mono">frog_input_t</span> = <span class="mono">getc</span> + context + caller-owned line buffer.</p></article>
+            <article class="panel"><h3>Safety contract</h3><p><span class="mono">%s</span> requires an explicit width; line overflow and parse failure are reported.</p></article>
+          </div>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>12 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio.c; src/sw/include/frog/stdio.h; src/sw/runtime/console_io.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_input.c; GitHub Issue #179; PR #193; GitHub Issue #207; PR #211. The default facade uses a static 128-byte line buffer; the lower transport poll functions remain nonblocking while frog_stdio_getc loops until input or error.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-13-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Example · one complete round trip</p>
+          <h2 id="slide-13-title">Math Game: Question Out, Answer Back</h2>
+          <p class="claim">One interaction crosses the software/hardware boundary twice.</p>
+        </header>
+        <div class="slide-canvas round-trip">
+          <pre class="code-card" aria-label="Illustrative Math Game use of FROG stdio">int32_t answer;
+
+frog_printf(
+  "WHAT IS 2 + 2? ");
+
+if (frog_scanf("%d", &amp;answer) == 1) {
+  frog_printf("%s", answer == 4
+    ? "CORRECT" : "TRY AGAIN");
+}</pre>
+          <div class="stdio-lanes">
+            <div class="compact-flow" aria-label="Math Game question output path">
+              <article class="node accent-node"><strong>Question</strong><span>format string</span></article>
+              <article class="node"><strong>Characters</strong><span>output callback</span></article>
+              <article class="node"><strong>Text RAM</strong><span>CPU stores</span></article>
+              <article class="node"><strong>VGA pipeline</strong><span>glyph pixels</span></article>
+              <article class="node"><strong>Monitor</strong><span>WHAT IS 2 + 2?</span></article>
+            </div>
+            <div class="compact-flow" aria-label="Math Game answer input path">
+              <article class="node"><strong>User types 4</strong><span>PS/2 or laptop</span></article>
+              <article class="node"><strong>Set-2 + FIFO</strong><span>transport bytes</span></article>
+              <article class="node"><strong>Event + char</strong><span><span class="mono">'4'</span> then Enter</span></article>
+              <article class="node"><strong><span class="mono">%d</span> parser</strong><span>decimal conversion</span></article>
+              <article class="node accent-node"><strong><span class="mono">answer == 4</span></strong><span>result prints through VGA</span></article>
+            </div>
+          </div>
+        </div>
+        <div class="callout"><strong class="gold">Architecture example:</strong> the current <span class="mono">fpga-demo</span> uses lower-level UART/VGA helpers; this code shows the merged stdio facade applied to the same Math Game interaction.</div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>13 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/runtime/fpga_demo.c; src/sw/runtime/stdio.c; src/sw/runtime/console_io.c; src/sw/runtime/vga_text.c; src/sw/runtime/keyboard_input.c. The snippet is intentionally an architecture example, not a verbatim excerpt: current fpga_demo.c writes VGA text directly and reads raw UART characters, while the merged stdio facade in PR #211 provides the demonstrated higher-level path. src/sw/runtime/stdio_smoke.c and current Tic-Tac-Toe software exercise the facade directly.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-14-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Control plane · keep the boundaries straight</p>
+          <h2 id="slide-14-title">Runtime Input Is Not Debug Control</h2>
+          <p class="claim">The unified UART carries typed packet operations, but each operation has its own CPU-control policy.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="split" aria-label="Normal application input versus sensitive debug operations">
+            <article class="panel">
+              <span class="status implemented">Normal runtime</span>
+              <h3><span class="mono">APPLICATION_INPUT</span></h3>
+              <p>Packet → application FIFO → MMIO poll.</p>
+              <p><strong class="accent">CPU continues running.</strong></p>
+            </article>
+            <article class="panel">
+              <span class="status implemented">Software replacement</span>
+              <h3>Explicit control sequence</h3>
+              <p><span class="mono">HALT → image writes → RESET_PC → RESUME</span></p>
+              <p>Live peek/poke operations may run without halt; reset-PC remains protected.</p>
+            </article>
+          </div>
+          <div class="flow" aria-label="UART architecture distinction">
+            <article class="node"><strong>One UART endpoint</strong><span>fixed packet framing</span></article>
+            <article class="node"><strong>Packet dispatcher</strong><span>opcode chooses operation</span></article>
+            <article class="node accent-node"><strong>Policy belongs to operation</strong><span>not a hardware mode switch</span></article>
+          </div>
+          <div class="callout">Issue #164 closed a physical UART reliability gap; it did not redefine stdio, MMIO, FIFO, or callback architecture.</div>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>14 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; tools/uart_ctrl/frog_uart.py; tools/uart_ctrl/protocol.py; tools/uart_ctrl/image_loader.py; tools/uart_ctrl/debug_session.py; GitHub Issue #184 and merged PR #197 establish the unified packet endpoint; GitHub Issue #164 and merged PR #209 establish the 25 MHz/115200 physical-link reliability closure; PR #215 adds live host peek/poke policy. load-image uses HALT, writes, RESET_PC, and RESUME. No SW9-selected debug/terminal endpoint is part of the current architecture.</aside>
+      </section>
+
+      <section class="slide" data-slide aria-labelledby="slide-15-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">The architecture in one view</p>
+          <h2 id="slide-15-title">Every Layer Has One Job</h2>
+          <p class="claim"><span class="mono">printf</span> and <span class="mono">scanf</span> work because software meaning is separated from transport, buffering, CPU access, and display timing.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="contract-grid" aria-label="Responsibilities of each stdio architecture layer">
+            <article class="contract"><strong>C APIs</strong><span>format values and parse tokens</span></article>
+            <article class="contract"><strong>Callbacks</strong><span>connect library logic to concrete character sources and sinks</span></article>
+            <article class="contract"><strong>Keyboard layer</strong><span>turn Set-2 streams into source-free typed events</span></article>
+            <article class="contract"><strong>Protocols</strong><span>PS/2 and packet UART move bytes across physical boundaries</span></article>
+            <article class="contract"><strong>FIFOs</strong><span>absorb timing differences and preserve bytes</span></article>
+            <article class="contract"><strong>MMIO + memory</strong><span>let CPU instructions access peripheral state and display cells</span></article>
+            <article class="contract"><strong>VGA RTL</strong><span>scan text/font memories into RGB and synchronization</span></article>
+            <article class="contract"><strong>Verification</strong><span>prove identical source behavior, parsing, echo, and visible text</span></article>
+          </div>
+          <div class="stdio-lanes">
+            <p class="equation">C value → formatter → VGA memory → pixels</p>
+            <p class="equation">key → Set-2 transport → event → parser → C value</p>
+          </div>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>15 / 15</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio_smoke.c; src/sw/runtime/stdio.c; src/sw/runtime/console_io.c; src/sw/runtime/keyboard_input.c; src/sw/runtime/vga_text.c; src/dv/rv_cpu/tb/rv_cpu_stdio_test.sv; tools/build/software_demo_host_test.c; GitHub Issues #179, #180, #184, and #207; merged PRs #193, #197, #198, and #211. The stdio smoke program injects identical Set-2 bytes through PS/2 and UART sources, runs frog_printf/frog_scanf, and verifies VGA memory output.</aside>
+      </section>
+    </div>
+
+    <nav class="deck-controls" aria-label="Presentation controls" aria-describedby="keyboard-help">
+      <button class="control-button" id="previous" type="button" aria-label="Show previous slide">← Previous</button>
+      <div class="progress-wrap">
+        <div class="progress" role="progressbar" aria-label="Slide progress" aria-valuemin="1" aria-valuemax="15" aria-valuenow="1">
+          <span id="progress-bar"></span>
+        </div>
+        <span class="counter" id="counter" aria-live="off">1 / 15</span>
+      </div>
+      <button class="control-button" id="next" type="button" aria-label="Show next slide">Next →</button>
+      <button class="control-button" id="fullscreen" type="button" aria-label="Enter full screen" aria-pressed="false">Full screen</button>
+    </nav>
+    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Page Up and Page Down, Space, Home, or End to navigate. Press F for full screen.</p>
+  </main>
+  <script src="assets/frog-presentation-series.js"></script>
+</body>
+</html>
