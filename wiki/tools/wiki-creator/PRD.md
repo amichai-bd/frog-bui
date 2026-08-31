@@ -16,7 +16,7 @@ roots.
 
 - Read `wiki/README.md` as the focused F.R.O.G landing page without embedding the execution atlas.
 - Open the execution atlas from its dedicated top-level tab and expand it within the webpage when more canvas space is useful.
-- Browse five maintainable technical presentations from a dedicated top-level hub and open each deck as a full standalone lecture.
+- Browse six maintainable technical presentations from a dedicated top-level hub and open each deck as a full standalone lecture.
 - Navigate the stable Overview, Project, Source, Tools, Agents, and GitHub areas
   without seeing repository filenames or paths as presentation labels.
 - Follow deep, hierarchical documentation trees without manually maintained page
@@ -39,7 +39,7 @@ section; discovery never creates a top-navbar entry.
 
 ## Navigation Experience
 
-The explicit top navbar order is F.R.O.G Overview, Execution Atlas, Presentations, Project, Source, Tools, Agents, and the external GitHub repository link. Overview, Execution Atlas, and Presentations have no sidebar. The atlas tab owns a dedicated wrapper page with normal embedded and webpage-expanded views. The Presentations tab owns a Markdown hub whose five cards open the checked-in Autonomous AI-to-FPGA Loop, Chip Design, DevOps & Engineering Infrastructure, CPU Software Stack, and VGA Architecture decks.
+The explicit top navbar order is F.R.O.G Overview, Execution Atlas, Presentations, Project, Source, Tools, Agents, and the external GitHub repository link. Overview, Execution Atlas, and Presentations have no sidebar. The atlas tab owns a dedicated wrapper page with normal embedded and webpage-expanded views. The Presentations tab owns a Markdown hub whose six cards open the checked-in Autonomous AI-to-FPGA Loop, Chip Design, DevOps & Engineering Infrastructure, CPU Software Stack, FROG stdio — Hardware & Software Architecture, and VGA Architecture decks.
 Project, Configuration (within the Project section), Source, and Tools use hierarchical section trees. Agents renders
 `AGENTS.md` and presents exactly DevOps and Git Issues as its sidebar groups.
 
@@ -73,7 +73,7 @@ without requiring presentation-only file or directory renames.
 
 ## Rendering And Assets
 
-Checked-in `.html` files beneath approved Wiki roots are trusted, diffable standalone pages. They are discovered automatically, retain their scripts and styles, appear in the relevant navigation tree, and publish at their repository-relative path. Their local page links are rewritten deterministically; referenced local assets must be diffable text such as CSS, JavaScript, JSON, XML, or SVG. The five `wiki/presentations/` lectures share one responsive CSS/JavaScript presentation system with click, keyboard, hash, progress, and fullscreen navigation. The generated hub links them without committing generated site output or raster snapshots; the original proof of concept remains available as legacy evidence.
+Checked-in `.html` files beneath approved Wiki roots are trusted, diffable standalone pages. They are discovered automatically, retain their scripts and styles, appear in the relevant navigation tree, and publish at their repository-relative path. Their local page links are rewritten deterministically; referenced local assets must be diffable text such as CSS, JavaScript, JSON, XML, or SVG. The six `wiki/presentations/` lectures share one responsive CSS/JavaScript presentation system with click, keyboard, hash, progress, and fullscreen navigation. The generated hub links them without committing generated site output or raster snapshots; the original proof of concept remains available as legacy evidence.
 
 The Markdown renderer supports headings, emphasis, inline and fenced code, language
 classes, lists, links, images, tables, blockquotes, horizontal rules, and common

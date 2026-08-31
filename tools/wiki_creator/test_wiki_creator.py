@@ -187,6 +187,7 @@ class WikiCreatorTests(unittest.TestCase):
                 "frog-chip-design.html",
                 "frog-devops-engineering-infrastructure.html",
                 "frog-cpu-software-stack.html",
+                "frog-stdio-hardware-software-architecture.html",
                 "frog-vga-architecture.html",
             )
             presentation_decks = {
@@ -227,13 +228,14 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn('src="frog-execution-atlas.html"', atlas_page)
             self.assertIn('href="wiki-presentations-readme.html">Presentations</a>', landing)
             self.assertNotIn('id="sidebar"', presentations)
-            self.assertEqual(presentations.count('class="presentation-card presentation-card--'), 5)
+            self.assertEqual(presentations.count('class="presentation-card presentation-card--'), 6)
             self.assertNotIn("<iframe", presentations)
             for name, title in (
                 ("frog-autonomous-ai-loop.html", "Autonomous AI-to-FPGA Loop"),
                 ("frog-chip-design.html", "Chip Design"),
                 ("frog-devops-engineering-infrastructure.html", "DevOps &amp; Engineering Infrastructure"),
                 ("frog-cpu-software-stack.html", "CPU Software Stack"),
+                ("frog-stdio-hardware-software-architecture.html", "FROG stdio — Hardware &amp; Software Architecture"),
                 ("frog-vga-architecture.html", "VGA Architecture"),
             ):
                 self.assertIn(f'href="wiki/presentations/{name}"', presentations)

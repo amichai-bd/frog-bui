@@ -19,6 +19,7 @@
     .boundary.hardware { border-top: 4px solid var(--accent-2); }
     .code-card { margin: 0; padding: 1.1rem 1.25rem; border: 1px solid var(--line); background: #050b10; color: var(--ink); font: 700 clamp(.8rem, 1.15vw, 1rem)/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
     .round-trip { display: grid; grid-template-columns: minmax(15rem, .7fr) minmax(0, 1.3fr); gap: 1.25rem; align-items: stretch; }
+    .round-trip > .callout { grid-column: 1 / -1; }
     .compact-flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .62rem; }
     .compact-flow .node { min-height: 5.4rem; padding: .68rem; }
     .contract-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }
@@ -59,7 +60,7 @@
           </div>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>01 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/uart_ctrl/uart_ctrl.sv; GitHub Issues #179, #180, #184, and #207; merged PRs #193, #197, #198, and #211.</aside>
+        <aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/uart_ctrl/uart_ctrl.sv; GitHub Issues #179, #180, #184, and #207; merged PRs #193, #197, #198, and #211.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-2-title" tabindex="-1" hidden>
@@ -113,7 +114,7 @@
           </div>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>03 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio.c; src/sw/runtime/console_io.c; src/sw/runtime/vga_text.c; src/sw/runtime/keyboard_input.c; src/sw/runtime/keyboard.c; src/sw/runtime/ps2.c; src/sw/runtime/uart.c; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv.</aside>
+        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio.c; src/sw/runtime/console_io.c; src/sw/runtime/vga_text.c; src/sw/runtime/keyboard_input.c; src/sw/runtime/keyboard.c; src/sw/runtime/uart.c; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-4-title" tabindex="-1" hidden>
@@ -184,7 +185,7 @@
           <div class="callout">MMIO-style addressing is the boundary: software issues a normal store; RTL routes it to display memory.</div>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>06 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; src/sw/include/frog/memory_map.h; src/sw/runtime/console_io.c; src/sw/runtime/vga_text.c; src/rtl/rv_cpu/rv_ls.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem.sv; src/rtl/rv_cpu/rv_vga_text_ram.sv; wiki/src/sw/platform-stack/display.md. VGA text base is 0x20001000; the 80×30 visible grid occupies 2,400 bytes inside the 4 KiB region.</aside>
+        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; src/sw/include/frog/memory_map.h; src/sw/runtime/console_io.c; src/sw/runtime/vga_text.c; src/rtl/rv_cpu/rv_ls.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv; wiki/src/sw/platform-stack/display.md. VGA text base is 0x20001000; the 80×30 visible grid occupies 2,400 bytes inside the 4 KiB region.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-7-title" tabindex="-1" hidden>
@@ -204,7 +205,7 @@
           <p class="equation">80 × 30 cells · 8 × 16 glyphs = 640 × 480 pixels</p>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>07 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem.sv; src/rtl/rv_cpu/rv_vga_text_ram.sv; src/rtl/rv_cpu/rv_vga_font_ram.sv; src/rtl/rv_cpu/rv_graphics_engine.sv; src/rtl/rv_cpu/rv_vga_sync_gen.sv; wiki/src/fpga/de10_lite/vga-display.md; wiki/src/rtl/MAS/MAS_vga.md. Timing is 640×480 visible within 800×525 total at a 25 MHz pixel clock; glyph bit 0 is leftmost.</aside>
+        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv; wiki/src/fpga/de10_lite/vga-display.md; wiki/src/rtl/MAS/MAS_vga.md. Timing is 640×480 visible within 800×525 total at a 25 MHz pixel clock; glyph bit 0 is leftmost.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-8-title" tabindex="-1" hidden>
@@ -235,7 +236,7 @@
           <p class="equation">either transport → PS/2 Set-2 byte stream</p>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>08 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/uart_ctrl/uart_application_input.sv; tools/uart_ctrl/frog_uart.py; tools/uart_ctrl/protocol.py; src/sw/runtime/ps2.c; src/sw/runtime/uart.c; GitHub Issue #180; PR #198; GitHub Issue #184; PR #197.</aside>
+        <aside class="speaker-notes">[Sources] src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/uart_ctrl/uart_application_input.sv; tools/uart_ctrl/uart_ctrl.py; tools/uart_ctrl/protocol.py; src/sw/runtime/keyboard_input.c; src/sw/runtime/uart.c; GitHub Issue #180; PR #198; GitHub Issue #184; PR #197.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-9-title" tabindex="-1" hidden>
@@ -255,7 +256,7 @@
           <div class="callout"><strong class="gold">Layer boundary:</strong> PS/2 defines the wire frame and Set-2 scan codes. FIFO buffering and MMIO make those bytes manageable for software.</div>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>09 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/rv_cpu/rv_mmio.sv; src/sw/include/frog/ps2.h; src/sw/runtime/ps2.c; cfg/memory_map.yaml; wiki/src/rtl/MAS/MAS_ps2_keyboard.md. The PS/2 FIFO depth is 8; an accepted read of PS2_DATA consumes one FIFO entry.</aside>
+        <aside class="speaker-notes">[Sources] src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/rv_cpu/rv_mmio.sv; src/sw/include/frog/ps2.h; src/sw/runtime/keyboard_input.c; cfg/memory_map.yaml; wiki/src/rtl/MAS/MAS_ps2.md. The PS/2 FIFO depth is 8; an accepted read of PS2_DATA consumes one FIFO entry.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-10-title" tabindex="-1" hidden>
@@ -276,7 +277,7 @@
           <div class="callout">The packet engine stays active. There is no SW9-selected “terminal mode” and normal application input does not halt the CPU.</div>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>10 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] tools/uart_ctrl/frog_uart.py; tools/uart_ctrl/protocol.py; src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv; src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/rtl/rv_cpu/rv_mmio.sv; src/sw/runtime/uart.c; wiki/src/rtl/MAS/MAS_uart.md; GitHub Issue #184; PR #197; GitHub Issue #180; PR #198. APPLICATION_INPUT is opcode 0x20 and feeds a 16-byte FIFO.</aside>
+        <aside class="speaker-notes">[Sources] tools/uart_ctrl/uart_ctrl.py; tools/uart_ctrl/protocol.py; src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv; src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/rtl/rv_cpu/rv_mmio.sv; src/sw/runtime/uart.c; wiki/src/rtl/MAS/MAS_uart.md; GitHub Issue #184; PR #197; GitHub Issue #180; PR #198. APPLICATION_INPUT is opcode 0x20 and feeds a 16-byte FIFO.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-11-title" tabindex="-1" hidden>
@@ -299,7 +300,7 @@
           <p class="equation">transport identity disappears above the keyboard layer</p>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>11 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/include/frog/keyboard_input.h; src/sw/runtime/keyboard_input.c; src/sw/include/frog/keyboard.h; src/sw/runtime/keyboard.c; src/sw/runtime/ps2.c; src/sw/runtime/uart.c; src/sw/runtime/console_input.c; GitHub Issue #180; PR #198. Arbitration is round-robin when idle; a source retains decoder ownership through E0/F0 prefixes until the event completes.</aside>
+        <aside class="speaker-notes">[Sources] src/sw/include/frog/keyboard_input.h; src/sw/runtime/keyboard_input.c; src/sw/include/frog/keyboard.h; src/sw/runtime/keyboard.c; src/sw/runtime/uart.c; src/sw/runtime/console_input.c; GitHub Issue #180; PR #198. Arbitration is round-robin when idle; a source retains decoder ownership through E0/F0 prefixes until the event completes.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-12-title" tabindex="-1" hidden>
@@ -357,8 +358,8 @@ if (frog_scanf("%d", &amp;answer) == 1) {
               <article class="node accent-node"><strong><span class="mono">answer == 4</span></strong><span>result prints through VGA</span></article>
             </div>
           </div>
-        </div>
         <div class="callout"><strong class="gold">Architecture example:</strong> the current <span class="mono">fpga-demo</span> uses lower-level UART/VGA helpers; this code shows the merged stdio facade applied to the same Math Game interaction.</div>
+        </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>13 / 15</span></footer>
         <aside class="speaker-notes">[Sources] src/sw/runtime/fpga_demo.c; src/sw/runtime/stdio.c; src/sw/runtime/console_io.c; src/sw/runtime/vga_text.c; src/sw/runtime/keyboard_input.c. The snippet is intentionally an architecture example, not a verbatim excerpt: current fpga_demo.c writes VGA text directly and reads raw UART characters, while the merged stdio facade in PR #211 provides the demonstrated higher-level path. src/sw/runtime/stdio_smoke.c and current Tic-Tac-Toe software exercise the facade directly.</aside>
       </section>
@@ -392,7 +393,7 @@ if (frog_scanf("%d", &amp;answer) == 1) {
           <div class="callout">Issue #164 closed a physical UART reliability gap; it did not redefine stdio, MMIO, FIFO, or callback architecture.</div>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>14 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; tools/uart_ctrl/frog_uart.py; tools/uart_ctrl/protocol.py; tools/uart_ctrl/image_loader.py; tools/uart_ctrl/debug_session.py; GitHub Issue #184 and merged PR #197 establish the unified packet endpoint; GitHub Issue #164 and merged PR #209 establish the 25 MHz/115200 physical-link reliability closure; PR #215 adds live host peek/poke policy. load-image uses HALT, writes, RESET_PC, and RESUME. No SW9-selected debug/terminal endpoint is part of the current architecture.</aside>
+        <aside class="speaker-notes">[Sources] src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; tools/uart_ctrl/uart_ctrl.py; tools/uart_ctrl/protocol.py; tools/uart_ctrl/gui_controller.py; GitHub Issue #184 and merged PR #197 establish the unified packet endpoint; GitHub Issue #164 and merged PR #209 establish the 25 MHz/115200 physical-link reliability closure; PR #215 adds live host peek/poke policy. load-image uses HALT, writes, RESET_PC, and RESUME. No SW9-selected debug/terminal endpoint is part of the current architecture.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-15-title" tabindex="-1" hidden>
@@ -418,7 +419,7 @@ if (frog_scanf("%d", &amp;answer) == 1) {
           </div>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>15 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio_smoke.c; src/sw/runtime/stdio.c; src/sw/runtime/console_io.c; src/sw/runtime/keyboard_input.c; src/sw/runtime/vga_text.c; src/dv/rv_cpu/tb/rv_cpu_stdio_test.sv; tools/build/software_demo_host_test.c; GitHub Issues #179, #180, #184, and #207; merged PRs #193, #197, #198, and #211. The stdio smoke program injects identical Set-2 bytes through PS/2 and UART sources, runs frog_printf/frog_scanf, and verifies VGA memory output.</aside>
+        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio_smoke.c; src/sw/runtime/stdio.c; src/sw/runtime/console_io.c; src/sw/runtime/keyboard_input.c; src/sw/runtime/vga_text.c; src/sw/assets/software_images/c-smoke.manifest.json; tools/build/platform_library_host_test.c; tools/build/software_demo_host_test.c; GitHub Issues #179, #180, #184, and #207; merged PRs #193, #197, #198, and #211. The stdio smoke program injects identical Set-2 bytes through PS/2 and UART sources, runs frog_printf/frog_scanf, and verifies VGA memory output.</aside>
       </section>
     </div>
 
