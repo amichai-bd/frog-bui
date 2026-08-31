@@ -615,6 +615,54 @@ module soc_software_harness
         end
     endtask
 
+    task automatic wait_for_text_byte(
+        input string selector,
+        input string image_sha256,
+        input int unsigned row,
+        input int unsigned column,
+        input logic [7:0] expected,
+        input int unsigned timeout_cycles,
+        inout int unsigned checks,
+        inout int unsigned errors
+    );
+        logic [31:0] address;
+        logic [31:0] actual;
+        logic [7:0] actual_byte;
+        int unsigned elapsed_cycles;
+        bit matched;
+        bit ok;
+
+        address = FROG_VGA_TEXT_BASE_ADDR + row * FROG_VGA_TEXT_COLS + column;
+        elapsed_cycles = 0;
+        matched = 1'b0;
+        while (elapsed_cycles < timeout_cycles && !matched) begin
+            host_read_word(address & 32'hffff_fffc, actual, ok);
+            if (ok) begin
+                actual_byte = actual >> (8 * address[1:0]);
+                matched = actual_byte === expected;
+            end
+            if (!matched) begin
+                repeat (128) @(posedge clk);
+                elapsed_cycles += 128;
+            end
+        end
+        checks++;
+        if (!matched) begin
+            fail_oracle(
+                selector,
+                image_sha256,
+                $sformatf("vga-text-wait-row%0d-column%0d", row, column),
+                $sformatf(
+                    "expected=0x%02x observed=0x%02x timeout_cycles=%0d",
+                    expected,
+                    actual_byte,
+                    timeout_cycles
+                ),
+                errors
+            );
+        end
+    endtask
+
     task automatic expect_text_string(
         input string selector,
         input string image_sha256,

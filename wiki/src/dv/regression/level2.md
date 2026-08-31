@@ -2,7 +2,7 @@
 
 Level 2 is the cumulative RV32I policy-confidence suite. It includes Level 1
 and adds the focused FENCE/FENCE.I and instruction/load/store alignment
-programs. Its 4080-second planning budget equals the sum of all seventeen
+programs. Its 4680-second planning budget equals the sum of all nineteen
 expanded per-test timeouts; individual timeouts remain the enforced limits.
 
 ```text
@@ -16,7 +16,7 @@ python tools/build/frog_builder.py -regression -level level2
 
 The conformance action expands this level into the two policy programs and
 checks a descriptor-owned signature plus exact trap count. A clean expanded
-Level 2 run selects seventeen aggregate entries and all seventeen execute and pass.
+Level 2 run selects nineteen aggregate entries and all nineteen execute and pass.
 
 Real execution needs ModelSim/Questa and a RISC-V compiler on a registered
 self-hosted runner. Hosted CI validates the suite schema, builder registry,

@@ -1786,6 +1786,9 @@ SOFTWARE_IMAGE_SIM_SELECTORS = {
         "uart-application-input",
         "tb_soc_software_uart_application_input",
     ),
+    "tetris-game": _soc_software_image_sim_selector(
+        "tetris-game", "tb_soc_software_tetris_game"
+    ),
     "illegal-trap-runtime": {
         "execution": "soc-simulation",
         "descriptor": "src/dv/rv_cpu/smoke/illegal-trap-runtime.dv.json",
@@ -2236,6 +2239,7 @@ def run_software_image(
     selector: str,
     dry_run: bool = False,
     toolchain_backend: str = "native",
+    compile_defines: Optional[List[str]] = None,
 ) -> dict:
     selected = SOFTWARE_IMAGE_SELECTORS.get(selector)
     if selected is None:
@@ -2311,6 +2315,7 @@ def run_software_image(
             REPO_ROOT / selected["manifest"],
             output_dir,
             toolchain_backend=toolchain_backend,
+            compile_defines=tuple(compile_defines or ()),
         )
         if not ok:
             software_image.clear_declared_outputs(output_dir, selector)
@@ -2528,7 +2533,10 @@ def _sha256_path(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _verified_prebuilt_software_image(selector: str) -> dict:
+def _verified_prebuilt_software_image(
+    selector: str,
+    required_compile_defines: Optional[List[str]] = None,
+) -> dict:
     """Validate a generated image without silently accepting stale binaries."""
     planned = dict(run_software_image(selector, dry_run=True))
     if not planned["ok"]:
@@ -2604,6 +2612,13 @@ def _verified_prebuilt_software_image(selector: str) -> dict:
             errors.append("generated memory-map schema is stale")
         if generated.get("memory_map_sha256") != current_memory_map.canonical_sha256:
             errors.append("generated memory-map hash does not match current YAML")
+
+    compile_flags = generated.get("toolchain", {}).get("compile_flags", [])
+    for define in required_compile_defines or ():
+        if f"-D{define}" not in compile_flags:
+            errors.append(
+                "generated compile flags are missing required define: " + define
+            )
 
     def validate_record(record: dict, kind: str) -> None:
         path_text = record.get("path")
@@ -2802,6 +2817,13 @@ def _soc_oracle_contract(selector: str, selected: dict) -> tuple[dict, dict]:
         errors.append("timeout_cycles must be a positive integer")
     if not isinstance(contract.get("oracles"), list) or not contract.get("oracles"):
         errors.append("oracles must be a non-empty list")
+    compile_defines = contract.get("compile_defines", [])
+    if not isinstance(compile_defines, list) or any(
+        not isinstance(item, str) or
+        re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:=[A-Za-z0-9_]+)?", item) is None
+        for item in compile_defines
+    ):
+        errors.append("compile_defines must contain only NAME or NAME=VALUE")
     completion = contract.get("completion") or {}
     signature = contract.get("pass_signature") or {}
     expected_signature = manifest.get("expected_signature") or {}
@@ -2919,11 +2941,13 @@ def run_software_image_sim(
         )
         return report
 
+    simulation_defines = oracle_contract.get("compile_defines", [])
     image_report = (
-        _verified_prebuilt_software_image(selector)
+        _verified_prebuilt_software_image(selector, simulation_defines)
         if prebuilt
         else run_software_image(
-            selector, dry_run=False, toolchain_backend=toolchain_backend
+            selector, dry_run=False, toolchain_backend=toolchain_backend,
+            compile_defines=simulation_defines,
         )
     )
     split_host_fallback = False
@@ -2932,7 +2956,9 @@ def run_software_image_sim(
         and not image_report["ok"]
         and image_report.get("compiler") == "not-found"
     ):
-        verified = _verified_prebuilt_software_image(selector)
+        verified = _verified_prebuilt_software_image(
+            selector, simulation_defines
+        )
         if verified["ok"]:
             image_report = verified
             split_host_fallback = True
@@ -2944,7 +2970,9 @@ def run_software_image_sim(
     image_verification = (
         image_report
         if image_report.get("compiler") == "prebuilt"
-        else _verified_prebuilt_software_image(selector)
+        else _verified_prebuilt_software_image(
+            selector, simulation_defines
+        )
     )
     report["image_verification"] = {
         "ok": image_verification["ok"],
