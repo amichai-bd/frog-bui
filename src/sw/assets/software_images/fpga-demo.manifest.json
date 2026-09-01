@@ -33,7 +33,7 @@
     "category": "game",
     "order": 10,
     "title": "Math Challenge",
-    "description": "Answer arithmetic questions on VGA and celebrate correct answers on the board LEDs.",
+    "description": "Solve pond-side arithmetic, build a visible answer streak, and celebrate on the board LEDs.",
     "controls": "Y + Enter starts. Type an answer, use Backspace to edit, and press Enter. Q + Enter returns to the menu.",
     "accent": "cyan",
     "accepted_keys": ["y", "n", "q", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "backspace", "enter"],

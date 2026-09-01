@@ -1379,13 +1379,15 @@ class RegressionRunnerTests(unittest.TestCase):
                     "FROG_FPGA_DEMO_WELCOME",
                     "WHAT IS 2 + 2?",
                     "WHAT IS 7 * 8?",
-                    "frog_vga_text_color_write(0x00u, 0x0fu)",
+                    "frog_vga_text_color_write(0x0au, 0x00u)",
                     "frog_keyboard_input_poll",
                     "frog_console_input_feed_event",
                     "frog_fpga_demo_read_line",
                     "WRONG, TRY AGAIN.",
                     "CORRECT! LED PARTY!",
                     "frog_fpga_demo_led_party",
+                    "FROG MATH POND",
+                    "SOLVED 00  STREAK 00",
                     "FROG_FPGA_DEMO_EXITED",
                     "for (;;)",
                 ),
@@ -1412,6 +1414,8 @@ class RegressionRunnerTests(unittest.TestCase):
                     "frog_keyboard_input_poll",
                     "frog_console_input_feed_event",
                     "frog_keyboard_input_clear",
+                    "FROG_SNAKE_VERTICAL_DELAY_MULTIPLIER",
+                    "frog_vga_font_write_glyph",
                     "frog_snake_next_apple",
                     "GAME OVER - R TO RESTART",
                     "for (;;)",
@@ -1424,8 +1428,9 @@ class RegressionRunnerTests(unittest.TestCase):
                 "markers": (
                     "FROG RUNNER",
                     "frog_keyboard_input_poll",
-                    "frog_console_input_feed_event",
+                    "event.key == FROG_KEY_SPACE",
                     "frog_keyboard_input_clear",
+                    "frog_vga_font_write_glyph",
                     "frog_dino_jump_rows",
                     "CRASH!  R TO RESTART",
                     "for (;;)",
@@ -1441,6 +1446,9 @@ class RegressionRunnerTests(unittest.TestCase):
                     "frog_console_input_feed_event",
                     "frog_keyboard_input_clear",
                     "frog_tic_winner",
+                    "frog_tic_draw_cell",
+                    "X   X",
+                    " OOO ",
                     "frog_scanf(\"%15s\"",
                     "MATCH WINNER: ",
                     "for (;;)",
@@ -1461,6 +1469,8 @@ class RegressionRunnerTests(unittest.TestCase):
                     "LEVEL 01",
                     "FROG_TETRIS_ACTIVE_GLYPH",
                     "FROG_TETRIS_LOCKED_GLYPH",
+                    "FROG_TETRIS_GHOST_GLYPH",
+                    "GHOST  LANDING GUIDE",
                     "DETERMINISTIC PRACTICE BAG",
                     "for (;;)",
                 ),
@@ -1564,6 +1574,29 @@ class RegressionRunnerTests(unittest.TestCase):
                 )
 
         self.assertEqual(len(signatures), len(demos))
+
+    def test_gameplay_polish_contracts(self):
+        runtime_root = frog_builder.REPO_ROOT / "src" / "sw" / "runtime"
+        image_root = (
+            frog_builder.REPO_ROOT / "src" / "sw" / "assets"
+            / "software_images"
+        )
+        runner = (runtime_root / "dino_game.c").read_text(encoding="utf-8")
+        snake = (runtime_root / "snake_game.c").read_text(encoding="utf-8")
+
+        self.assertIn("event.key == FROG_KEY_SPACE", runner)
+        self.assertIn("FROG_DINO_CROUCH_GLYPH", runner)
+        self.assertIn("FROG_DINO_JUMP_GLYPH", runner)
+        self.assertIn("frog_dino_best_score", runner)
+        self.assertIn("#define FROG_SNAKE_TICK_DELAY 0x00030000u", snake)
+        self.assertIn("FROG_SNAKE_VERTICAL_DELAY_MULTIPLIER 2u", snake)
+        self.assertIn("limit *= FROG_SNAKE_VERTICAL_DELAY_MULTIPLIER", snake)
+        self.assertIn("FROG_SNAKE_APPLE_B_GLYPH", snake)
+        for selector in ("dino-game", "snake-game"):
+            manifest = json.loads((
+                image_root / f"{selector}.manifest.json"
+            ).read_text(encoding="utf-8"))
+            self.assertIn("src/sw/runtime/vga_font.c", manifest["sources"])
 
     def test_issue208_hello_name_selector_and_source_contracts(self):
         expected = {

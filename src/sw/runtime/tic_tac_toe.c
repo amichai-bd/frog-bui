@@ -83,6 +83,32 @@ static void frog_tic_draw_status(uint32_t round_count, uint32_t player)
     (void)frog_vga_text_write(5u, 27u, (uint8_t)')');
 }
 
+static void frog_tic_draw_cell(size_t index, char value)
+{
+    static const uint8_t rows[9] = {
+        7u, 7u, 7u, 11u, 11u, 11u, 15u, 15u, 15u,
+    };
+    static const uint8_t columns[9] = {
+        24u, 30u, 36u, 24u, 30u, 36u, 24u, 30u, 36u,
+    };
+    size_t row = rows[index];
+    size_t column = columns[index];
+
+    if (value == 'X') {
+        (void)frog_vga_text_write_string(row, column, "X   X");
+        (void)frog_vga_text_write_string(row + 1u, column, "  X  ");
+        (void)frog_vga_text_write_string(row + 2u, column, "X   X");
+    } else if (value == 'O') {
+        (void)frog_vga_text_write_string(row, column, " OOO ");
+        (void)frog_vga_text_write_string(row + 1u, column, "O   O");
+        (void)frog_vga_text_write_string(row + 2u, column, " OOO ");
+    } else {
+        (void)frog_vga_text_write(
+            row + 1u, column + 2u, (uint8_t)('1' + index)
+        );
+    }
+}
+
 static void frog_tic_draw_board(
     const char board[9],
     uint32_t round_count,
@@ -90,28 +116,33 @@ static void frog_tic_draw_board(
 )
 {
     size_t index;
-    static const uint8_t rows[9] = {
-        9u, 9u, 9u, 11u, 11u, 11u, 13u, 13u, 13u,
-    };
-    static const uint8_t columns[9] = {
-        34u, 38u, 42u, 34u, 38u, 42u, 34u, 38u, 42u,
-    };
+    size_t row;
 
     frog_vga_text_clear();
-    frog_vga_text_color_write(0x0fu, 0x01u);
-    (void)frog_vga_text_write_string(0u, 29u, "FROG TIC-TAC-TOE");
+    frog_vga_text_color_write(0x0eu, 0x00u);
+    (void)frog_vga_text_write_string(
+        0u, 25u, "~ FROG TIC-TAC-TOE: LILY LEAGUE ~"
+    );
     frog_tic_draw_status(round_count, player);
-    (void)frog_vga_text_write_string(9u, 36u, "|   |");
-    (void)frog_vga_text_write_string(10u, 32u, "---+---+---");
-    (void)frog_vga_text_write_string(11u, 36u, "|   |");
-    (void)frog_vga_text_write_string(12u, 32u, "---+---+---");
-    (void)frog_vga_text_write_string(13u, 36u, "|   |");
-    (void)frog_vga_text_write_string(16u, 25u, "TYPE AN OPEN CELL NUMBER 1-9");
+    for (row = 7u; row <= 17u; ++row) {
+        if (row == 10u || row == 14u) {
+            (void)frog_vga_text_write_string(
+                row, 24u, "-----+-----+-----"
+            );
+        } else {
+            (void)frog_vga_text_write(row, 29u, (uint8_t)'|');
+            (void)frog_vga_text_write(row, 35u, (uint8_t)'|');
+        }
+    }
+    (void)frog_vga_text_write_string(
+        20u, 23u, "CHOOSE AN OPEN LILY PAD 1-9"
+    );
+    (void)frog_vga_text_write_string(
+        27u, 20u, "TWO PLAYERS - ONE KEYBOARD - BEST FROG WINS"
+    );
 
     for (index = 0u; index < 9u; ++index) {
-        uint8_t value = board[index] == ' ' ?
-            (uint8_t)('1' + index) : (uint8_t)board[index];
-        (void)frog_vga_text_write(rows[index], columns[index], value);
+        frog_tic_draw_cell(index, board[index]);
     }
 }
 
@@ -165,9 +196,9 @@ static size_t frog_tic_wait_for_move(const char board[9])
             if (board[cell] == ' ') {
                 return cell;
             }
-            frog_tic_clear_line(18u);
+            frog_tic_clear_line(20u);
             (void)frog_vga_text_write_string(
-                18u, 29u, "CELL IS NOT AVAILABLE"
+                20u, 29u, "CELL IS NOT AVAILABLE"
             );
         }
     }
@@ -187,20 +218,20 @@ static void frog_tic_wait_for_enter(void)
 
 static void frog_tic_show_round_result(char winner)
 {
-    frog_tic_clear_line(18u);
+    frog_tic_clear_line(20u);
     if (winner == 'X' || winner == 'O') {
         uint32_t player = winner == 'X' ? 0u : 1u;
-        (void)frog_vga_text_write_string(18u, 24u, "ROUND WINNER: ");
+        (void)frog_vga_text_write_string(20u, 24u, "ROUND WINNER: ");
         (void)frog_vga_text_write_string(
-            18u, 38u, frog_tic_player_name(player)
+            20u, 38u, frog_tic_player_name(player)
         );
-        (void)frog_vga_text_write(18u, 55u, (uint8_t)'(');
-        (void)frog_vga_text_write(18u, 56u, (uint8_t)winner);
-        (void)frog_vga_text_write(18u, 57u, (uint8_t)')');
+        (void)frog_vga_text_write(20u, 55u, (uint8_t)'(');
+        (void)frog_vga_text_write(20u, 56u, (uint8_t)winner);
+        (void)frog_vga_text_write(20u, 57u, (uint8_t)')');
     } else {
-        (void)frog_vga_text_write_string(18u, 34u, "ROUND DRAW");
+        (void)frog_vga_text_write_string(20u, 34u, "ROUND DRAW");
     }
-    (void)frog_vga_text_write_string(20u, 25u, "PRESS ENTER FOR NEXT ROUND");
+    (void)frog_vga_text_write_string(22u, 25u, "PRESS ENTER FOR NEXT ROUND");
 }
 
 static void frog_tic_show_match_result(uint32_t round_count)

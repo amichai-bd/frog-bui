@@ -221,11 +221,36 @@ static bool test_fpga_demo_application_input_logic(void)
 
     CHECK(frog_fpga_demo_signature == FROG_FPGA_DEMO_READY);
     CHECK(MMIO_WORD(FROG_MMIO_LEDR_OFFSET) == FROG_FPGA_DEMO_WAITING);
-    CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0x0fu);
+    CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0xa0u);
     CHECK(frog_demo_input_count == 0u);
     CHECK(frog_demo_last_input == 0u);
+    CHECK(frog_demo_solved == 0u);
+    CHECK(frog_demo_streak == 0u);
 
     memset(expected_text, (uint8_t)' ', sizeof(expected_text));
+    for (size_t column = 20u; column <= 59u; ++column) {
+        expected_text[4u * FROG_VGA_TEXT_COLS + column] = (uint8_t)'-';
+        expected_text[20u * FROG_VGA_TEXT_COLS + column] = (uint8_t)'-';
+    }
+    memcpy(
+        &expected_text[4u * FROG_VGA_TEXT_COLS + 31u],
+        " FROG MATH POND ",
+        sizeof(" FROG MATH POND ") - 1u
+    );
+    expected_text[4u * FROG_VGA_TEXT_COLS + 20u] = (uint8_t)'+';
+    expected_text[4u * FROG_VGA_TEXT_COLS + 59u] = (uint8_t)'+';
+    expected_text[20u * FROG_VGA_TEXT_COLS + 20u] = (uint8_t)'+';
+    expected_text[20u * FROG_VGA_TEXT_COLS + 59u] = (uint8_t)'+';
+    for (size_t row = 5u; row < 20u; ++row) {
+        expected_text[row * FROG_VGA_TEXT_COLS + 20u] = (uint8_t)'|';
+        expected_text[row * FROG_VGA_TEXT_COLS + 59u] = (uint8_t)'|';
+    }
+    memcpy(
+        &expected_text[FROG_FPGA_DEMO_STATS_ROW * FROG_VGA_TEXT_COLS +
+                       FROG_FPGA_DEMO_STATS_COLUMN],
+        "SOLVED 00  STREAK 00",
+        sizeof("SOLVED 00  STREAK 00") - 1u
+    );
     memcpy(
         &expected_text[FROG_FPGA_DEMO_WELCOME_ROW * FROG_VGA_TEXT_COLS +
                        FROG_FPGA_DEMO_WELCOME_COLUMN],

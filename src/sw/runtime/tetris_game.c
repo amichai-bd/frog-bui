@@ -21,6 +21,7 @@
 #define FROG_TETRIS_MIN_DROP_MS 150u
 #define FROG_TETRIS_LINES_PER_LEVEL 2u
 #define FROG_TETRIS_MAX_LEVEL 6u
+#define FROG_TETRIS_GHOST_GLYPH 0xb0u
 #define FROG_TETRIS_ACTIVE_GLYPH 0xb2u
 #define FROG_TETRIS_LOCKED_GLYPH 0xdbu
 #ifndef FROG_TETRIS_LOOP_DELAY
@@ -225,6 +226,7 @@ static void frog_tetris_draw_frame(void)
     (void)frog_vga_text_write_string(14u, 28u, "P      PAUSE");
     (void)frog_vga_text_write_string(15u, 28u, "R      RESTART");
     (void)frog_vga_text_write_string(16u, 28u, "Q      QUIT");
+    (void)frog_vga_text_write_string(18u, 28u, "GHOST  LANDING GUIDE");
     (void)frog_vga_text_write_string(
         25u, 8u, "AI OBSERVES ALL 80x30 VGA CELLS THROUGH LIVE UART"
     );
@@ -259,6 +261,15 @@ static void frog_tetris_draw(
 {
     int row;
     int column;
+    frog_tetris_piece_t ghost;
+    bool show_ghost = false;
+
+    if (piece != NULL) {
+        ghost = *piece;
+        while (frog_tetris_move(&ghost, 0, 1)) {
+        }
+        show_ghost = ghost.y != piece->y;
+    }
 
     for (row = 0; row < FROG_TETRIS_HEIGHT; ++row) {
         for (column = 0; column < FROG_TETRIS_WIDTH; ++column) {
@@ -266,6 +277,9 @@ static void frog_tetris_draw(
 
             if (frog_tetris_board[row][column] != 0u) {
                 value = FROG_TETRIS_LOCKED_GLYPH;
+            }
+            if (show_ghost && frog_tetris_active_cell(&ghost, row, column)) {
+                value = FROG_TETRIS_GHOST_GLYPH;
             }
             if (piece != NULL && frog_tetris_active_cell(piece, row, column)) {
                 value = FROG_TETRIS_ACTIVE_GLYPH;

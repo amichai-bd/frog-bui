@@ -2,15 +2,18 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <frog/console_input.h>
 #include <frog/keyboard_input.h>
 #include <frog/mmio.h>
 #include <frog/ps2.h>
+#include <frog/vga_font.h>
 #include <frog/vga_text.h>
 
 #define FROG_DINO_READY 0x44494e4fu
 #define FROG_DINO_PLAYER_COLUMN 12u
 #define FROG_DINO_GROUND_ROW 23u
+#define FROG_DINO_CROUCH_GLYPH 1u
+#define FROG_DINO_JUMP_GLYPH 2u
+#define FROG_DINO_REED_GLYPH 3u
 #ifndef FROG_DINO_TICK_DELAY
 #define FROG_DINO_TICK_DELAY 0x00018000u
 #endif
@@ -19,21 +22,35 @@ static const uint8_t frog_dino_jump_rows[] = {
     21u, 19u, 17u, 16u, 16u, 17u, 19u, 21u, 22u,
 };
 
+static const uint8_t frog_dino_crouch_glyph[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0x00u, 0x42u, 0xa5u, 0x3cu, 0x7eu, 0xdbu, 0xffu,
+    0x7eu, 0x3cu, 0x7eu, 0xdbu, 0x81u, 0xc3u, 0x00u, 0x00u,
+};
+
+static const uint8_t frog_dino_jump_glyph[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0x42u, 0xa5u, 0x3cu, 0x7eu, 0xdbu, 0xffu, 0x7eu,
+    0x3cu, 0x66u, 0x5au, 0x42u, 0x24u, 0x24u, 0x00u, 0x00u,
+};
+
+static const uint8_t frog_dino_reed_glyph[FROG_VGA_GLYPH_HEIGHT] = {
+    0x18u, 0x18u, 0x58u, 0xd8u, 0x1bu, 0x1au, 0x18u, 0x18u,
+    0x18u, 0x18u, 0x18u, 0x18u, 0x18u, 0x3cu, 0x7eu, 0x00u,
+};
+
+typedef enum {
+    FROG_DINO_ACTION_NONE,
+    FROG_DINO_ACTION_JUMP,
+    FROG_DINO_ACTION_PAUSE,
+    FROG_DINO_ACTION_RESTART,
+    FROG_DINO_ACTION_QUIT,
+} frog_dino_action_t;
+
 volatile uint32_t frog_demo_signature
     __attribute__((section(".frog_signature")));
 volatile uint32_t frog_dino_score;
+volatile uint32_t frog_dino_best_score;
 
 static frog_keyboard_input_t frog_dino_input;
-
-static bool frog_dino_read_character(char *character)
-{
-    frog_keyboard_event_t event;
-    frog_keyboard_poll_result_t result =
-        frog_keyboard_input_poll(&frog_dino_input, &event);
-
-    return result == FROG_KEYBOARD_POLL_EVENT &&
-           frog_console_input_feed_event(&event, character);
-}
 
 static char frog_dino_lower(char value)
 {
@@ -41,6 +58,48 @@ static char frog_dino_lower(char value)
         return (char)(value - 'A' + 'a');
     }
     return value;
+}
+
+static frog_dino_action_t frog_dino_poll_action(void)
+{
+    frog_keyboard_event_t event;
+    char value;
+
+    if (frog_keyboard_input_poll(&frog_dino_input, &event) !=
+            FROG_KEYBOARD_POLL_EVENT ||
+        !event.pressed) {
+        return FROG_DINO_ACTION_NONE;
+    }
+    if (event.key == FROG_KEY_SPACE) {
+        return FROG_DINO_ACTION_JUMP;
+    }
+    value = frog_dino_lower((char)event.ascii);
+    if (value == 'w') {
+        return FROG_DINO_ACTION_JUMP;
+    }
+    if (value == 'p') {
+        return FROG_DINO_ACTION_PAUSE;
+    }
+    if (value == 'r') {
+        return FROG_DINO_ACTION_RESTART;
+    }
+    if (value == 'q') {
+        return FROG_DINO_ACTION_QUIT;
+    }
+    return FROG_DINO_ACTION_NONE;
+}
+
+static void frog_dino_install_art(void)
+{
+    (void)frog_vga_font_write_glyph(
+        FROG_DINO_CROUCH_GLYPH, frog_dino_crouch_glyph
+    );
+    (void)frog_vga_font_write_glyph(
+        FROG_DINO_JUMP_GLYPH, frog_dino_jump_glyph
+    );
+    (void)frog_vga_font_write_glyph(
+        FROG_DINO_REED_GLYPH, frog_dino_reed_glyph
+    );
 }
 
 static void frog_dino_delay(void)
@@ -73,8 +132,26 @@ static void frog_dino_draw_score(uint32_t score)
         place = place == 1000u ? 100u : place == 100u ? 10u : 1u;
     }
     digits[4] = '\0';
-    (void)frog_vga_text_write_string(2u, 57u, "SCORE ");
-    (void)frog_vga_text_write_string(2u, 63u, digits);
+    (void)frog_vga_text_write_string(2u, 50u, "SCORE ");
+    (void)frog_vga_text_write_string(2u, 56u, digits);
+
+    score = frog_dino_best_score;
+    if (score > 9999u) {
+        score = 9999u;
+    }
+    place = 1000u;
+    for (index = 0u; index < 4u; ++index) {
+        uint8_t digit = 0u;
+
+        while (score >= place) {
+            score -= place;
+            ++digit;
+        }
+        digits[index] = (char)('0' + digit);
+        place = place == 1000u ? 100u : place == 100u ? 10u : 1u;
+    }
+    (void)frog_vga_text_write_string(2u, 63u, "BEST ");
+    (void)frog_vga_text_write_string(2u, 68u, digits);
 }
 
 static void frog_dino_draw_scene(void)
@@ -82,15 +159,16 @@ static void frog_dino_draw_scene(void)
     size_t column;
 
     frog_vga_text_clear();
-    frog_vga_text_color_write(0x0eu, 0x01u);
-    (void)frog_vga_text_write_string(2u, 27u, "FROG RUNNER");
-    (void)frog_vga_text_write_string(6u, 9u, "o        o");
-    (void)frog_vga_text_write_string(10u, 52u, "o       o");
+    frog_vga_text_color_write(0x0au, 0x00u);
+    (void)frog_vga_text_write_string(2u, 18u, "~ FROG RUNNER: LILY LEAP ~");
+    (void)frog_vga_text_write_string(6u, 9u, ".  .     .");
+    (void)frog_vga_text_write_string(10u, 52u, ".     .  .");
+    (void)frog_vga_text_write_string(20u, 5u, "__      __       __");
     (void)frog_vga_text_write_string(
         27u, 19u, "SPACE / W: JUMP   P: PAUSE   R: RESTART   Q: QUIT"
     );
     for (column = 4u; column < 76u; ++column) {
-        (void)frog_vga_text_write(FROG_DINO_GROUND_ROW, column, (uint8_t)'-');
+        (void)frog_vga_text_write(FROG_DINO_GROUND_ROW, column, 0xc4u);
     }
 }
 
@@ -103,16 +181,12 @@ static void frog_dino_draw_obstacle(uint8_t column, uint8_t value)
 static bool frog_dino_wait_for_restart(void)
 {
     for (;;) {
-        char value;
+        frog_dino_action_t action = frog_dino_poll_action();
 
-        if (!frog_dino_read_character(&value)) {
-            continue;
-        }
-        value = frog_dino_lower(value);
-        if (value == 'r') {
+        if (action == FROG_DINO_ACTION_RESTART) {
             return true;
         }
-        if (value == 'q') {
+        if (action == FROG_DINO_ACTION_QUIT) {
             return false;
         }
     }
@@ -129,25 +203,26 @@ static bool frog_dino_run(void)
     frog_dino_score = 0u;
     frog_dino_draw_scene();
     frog_dino_draw_score(0u);
-    (void)frog_vga_text_write(player_row, FROG_DINO_PLAYER_COLUMN, (uint8_t)'F');
-    frog_dino_draw_obstacle(obstacle_column, (uint8_t)'#');
+    (void)frog_vga_text_write(
+        player_row, FROG_DINO_PLAYER_COLUMN, FROG_DINO_CROUCH_GLYPH
+    );
+    frog_dino_draw_obstacle(obstacle_column, FROG_DINO_REED_GLYPH);
     frog_ledr_write(1u);
 
     for (;;) {
-        char value;
+        frog_dino_action_t action;
         uint8_t old_player_row = player_row;
         uint8_t old_obstacle_column = obstacle_column;
 
-        while (frog_dino_read_character(&value)) {
-            value = frog_dino_lower(value);
-            if ((value == ' ' || value == 'w') &&
+        while ((action = frog_dino_poll_action()) != FROG_DINO_ACTION_NONE) {
+            if (action == FROG_DINO_ACTION_JUMP &&
                 jump_index == sizeof(frog_dino_jump_rows)) {
                 jump_index = 0u;
-            } else if (value == 'p') {
+            } else if (action == FROG_DINO_ACTION_PAUSE) {
                 paused = !paused;
-            } else if (value == 'r') {
+            } else if (action == FROG_DINO_ACTION_RESTART) {
                 return true;
-            } else if (value == 'q') {
+            } else if (action == FROG_DINO_ACTION_QUIT) {
                 return false;
             }
         }
@@ -168,6 +243,9 @@ static bool frog_dino_run(void)
             obstacle_column = (uint8_t)(68u + (gap_cycle & 7u));
             ++gap_cycle;
             ++frog_dino_score;
+            if (frog_dino_score > frog_dino_best_score) {
+                frog_dino_best_score = frog_dino_score;
+            }
             frog_dino_draw_score(frog_dino_score);
             frog_ledr_write((frog_dino_score & 0x3ffu) | 1u);
         }
@@ -177,9 +255,12 @@ static bool frog_dino_run(void)
         );
         frog_dino_draw_obstacle(old_obstacle_column, (uint8_t)' ');
         (void)frog_vga_text_write(
-            player_row, FROG_DINO_PLAYER_COLUMN, (uint8_t)'F'
+            player_row,
+            FROG_DINO_PLAYER_COLUMN,
+            player_row == 22u ? FROG_DINO_CROUCH_GLYPH :
+                                FROG_DINO_JUMP_GLYPH
         );
-        frog_dino_draw_obstacle(obstacle_column, (uint8_t)'#');
+        frog_dino_draw_obstacle(obstacle_column, FROG_DINO_REED_GLYPH);
 
         if (obstacle_column == FROG_DINO_PLAYER_COLUMN && player_row >= 21u) {
             (void)frog_vga_text_write_string(
@@ -197,6 +278,8 @@ int main(void)
     frog_ps2_set_enabled(true);
     frog_keyboard_input_init(&frog_dino_input);
     frog_keyboard_input_clear(&frog_dino_input);
+    frog_dino_install_art();
+    frog_dino_best_score = 0u;
     frog_demo_signature = FROG_DINO_READY;
     while (frog_dino_run()) {
     }

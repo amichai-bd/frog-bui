@@ -35,7 +35,7 @@
     "category": "game",
     "order": 40,
     "title": "Tic-Tac-Toe",
-    "description": "Play a two-player match with player names, multiple rounds, and VGA scoring.",
+    "description": "Play a two-player lily-league match with large VGA marks, names, rounds, and scoring.",
     "controls": "Enter two names and rounds 1-9, each followed by Enter. During play, keys 1-9 choose a square; Enter advances after a round. Reset PC starts a new match after the final score.",
     "accent": "amber",
     "accepted_keys": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "space", "backspace", "enter"],

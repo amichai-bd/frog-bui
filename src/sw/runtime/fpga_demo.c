@@ -32,6 +32,8 @@
 #define FROG_FPGA_DEMO_INSTRUCTION_COLUMN 25u
 #define FROG_FPGA_DEMO_MODE_ROW 16u
 #define FROG_FPGA_DEMO_MODE_COLUMN 30u
+#define FROG_FPGA_DEMO_STATS_ROW 18u
+#define FROG_FPGA_DEMO_STATS_COLUMN 29u
 #define FROG_FPGA_DEMO_INPUT_CAPACITY 10u
 
 #define FROG_FPGA_DEMO_WELCOME "WELCOME TO FROG MATH GAME!"
@@ -63,7 +65,51 @@ volatile uint32_t frog_demo_signature
 volatile uint32_t frog_demo_input_count;
 volatile uint32_t frog_demo_last_input;
 volatile uint32_t frog_demo_run_counter;
+volatile uint32_t frog_demo_solved;
+volatile uint32_t frog_demo_streak;
 static frog_keyboard_input_t frog_fpga_demo_input;
+
+static void frog_fpga_demo_write_two_digits(
+    uint32_t row,
+    uint32_t column,
+    uint32_t value
+)
+{
+    uint8_t tens = 0u;
+
+    if (value > 99u) {
+        value = 99u;
+    }
+    while (value >= 10u) {
+        value -= 10u;
+        ++tens;
+    }
+    (void)frog_vga_text_write(
+        row, column, (uint8_t)('0' + tens)
+    );
+    (void)frog_vga_text_write(
+        row, column + 1u, (uint8_t)('0' + value)
+    );
+}
+
+static void frog_fpga_demo_draw_stats(void)
+{
+    (void)frog_vga_text_write_string(
+        FROG_FPGA_DEMO_STATS_ROW,
+        FROG_FPGA_DEMO_STATS_COLUMN,
+        "SOLVED 00  STREAK 00"
+    );
+    frog_fpga_demo_write_two_digits(
+        FROG_FPGA_DEMO_STATS_ROW,
+        FROG_FPGA_DEMO_STATS_COLUMN + 7u,
+        frog_demo_solved
+    );
+    frog_fpga_demo_write_two_digits(
+        FROG_FPGA_DEMO_STATS_ROW,
+        FROG_FPGA_DEMO_STATS_COLUMN + 18u,
+        frog_demo_streak
+    );
+}
 
 static void frog_fpga_demo_clear_field(
     uint32_t row,
@@ -144,8 +190,24 @@ static void frog_fpga_demo_show_input_status(void)
 
 static void frog_fpga_demo_initialize(void)
 {
+    uint32_t row;
+    uint32_t column;
+
     frog_vga_text_clear();
-    frog_vga_text_color_write(0x00u, 0x0fu);
+    frog_vga_text_color_write(0x0au, 0x00u);
+    for (column = 20u; column <= 59u; ++column) {
+        (void)frog_vga_text_write(4u, column, (uint8_t)'-');
+        (void)frog_vga_text_write(20u, column, (uint8_t)'-');
+    }
+    (void)frog_vga_text_write_string(4u, 31u, " FROG MATH POND ");
+    (void)frog_vga_text_write(4u, 20u, (uint8_t)'+');
+    (void)frog_vga_text_write(4u, 59u, (uint8_t)'+');
+    (void)frog_vga_text_write(20u, 20u, (uint8_t)'+');
+    (void)frog_vga_text_write(20u, 59u, (uint8_t)'+');
+    for (row = 5u; row < 20u; ++row) {
+        (void)frog_vga_text_write(row, 20u, (uint8_t)'|');
+        (void)frog_vga_text_write(row, 59u, (uint8_t)'|');
+    }
     (void)frog_vga_text_write_string(
         FROG_FPGA_DEMO_WELCOME_ROW,
         FROG_FPGA_DEMO_WELCOME_COLUMN,
@@ -166,6 +228,9 @@ static void frog_fpga_demo_initialize(void)
     frog_demo_input_count = 0u;
     frog_demo_last_input = 0u;
     frog_demo_run_counter = 0u;
+    frog_demo_solved = 0u;
+    frog_demo_streak = 0u;
+    frog_fpga_demo_draw_stats();
     frog_demo_signature = FROG_FPGA_DEMO_READY;
     frog_ledr_write(FROG_FPGA_DEMO_WAITING);
 }
@@ -324,10 +389,15 @@ static void frog_fpga_demo_run_game(uint32_t *heartbeat)
                 return;
             }
             if (!frog_fpga_demo_text_equal(input, question->answer)) {
+                frog_demo_streak = 0u;
+                frog_fpga_demo_draw_stats();
                 frog_fpga_demo_show_feedback(FROG_FPGA_DEMO_WRONG);
                 continue;
             }
 
+            ++frog_demo_solved;
+            ++frog_demo_streak;
+            frog_fpga_demo_draw_stats();
             frog_fpga_demo_show_feedback(FROG_FPGA_DEMO_CORRECT);
             frog_fpga_demo_led_party();
             break;

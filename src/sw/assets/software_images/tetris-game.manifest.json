@@ -33,7 +33,7 @@
     "category": "game",
     "order": 50,
     "title": "FROG Tetris",
-    "description": "Stack falling pieces in deterministic text-mode Tetris on the VGA display.",
+    "description": "Stack falling pieces with a landing ghost in deterministic text-mode Tetris on VGA.",
     "controls": "A/D move, W rotates, S soft-drops, Space hard-drops; P pauses, R restarts, and Q quits.",
     "accent": "green",
     "accepted_keys": ["a", "d", "w", "s", "space", "p", "r", "q"],
