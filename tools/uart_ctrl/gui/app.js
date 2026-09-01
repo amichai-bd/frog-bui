@@ -13,6 +13,7 @@ const app = {
   gamesSignature: null,
   controlsSignature: null,
   keyboardActive: false,
+  heldGameKeys: new Set(),
   inputGeneration: 0,
   pendingGameKeys: 0,
   gameInputQueue: Promise.resolve(),
@@ -466,7 +467,9 @@ function renderGameControls(game, ready, busy) {
   if (!enabled) deactivateGameKeyboard();
 }
 
-function deactivateGameKeyboard() {
+function deactivateGameKeyboard(releaseKeys = true) {
+  if (releaseKeys) releaseHeldGameKeys();
+  else app.heldGameKeys.clear();
   app.keyboardActive = false;
   app.inputGeneration += 1;
   $("gameKeyCapture")?.classList.remove("active");
@@ -516,7 +519,7 @@ async function waitForOperation(operationId, timeoutMs = 5000) {
   throw new Error("Timed out waiting for the acknowledged game input operation.");
 }
 
-function queueGameKey(key) {
+function queueGameKey(key, action = "tap") {
   const normalized = normalizeGameKey(key);
   const workflow = app.state?.game_workflow;
   const game = app.state?.games.find((item) => item.selector === app.selectedGame);
@@ -529,16 +532,23 @@ function queueGameKey(key) {
   const generation = app.inputGeneration;
   app.pendingGameKeys += 1;
   app.gameInputQueue = app.gameInputQueue.then(async () => {
-    if (generation !== app.inputGeneration) return;
-    const started = await post("/api/input/key", {key: normalized.wire});
+    if (generation !== app.inputGeneration && action !== "release") return;
+    const started = await post("/api/input/key", {key: normalized.wire, action});
     await waitForOperation(started.id);
   }).catch((error) => {
     if (generation === app.inputGeneration) {
-      deactivateGameKeyboard();
+      deactivateGameKeyboard(false);
       if (!error.alreadyRendered) errorToast(error, "Game input stopped");
     }
   }).finally(() => {
     app.pendingGameKeys = Math.max(0, app.pendingGameKeys - 1);
+  });
+}
+
+function releaseHeldGameKeys() {
+  Array.from(app.heldGameKeys).forEach((key) => {
+    app.heldGameKeys.delete(key);
+    queueGameKey(key, "release");
   });
 }
 
@@ -819,8 +829,7 @@ function bindEvents() {
     }
   };
   $("gameKeyCapture").onblur = () => {
-    app.keyboardActive = false;
-    $("gameKeyCapture").classList.remove("active");
+    deactivateGameKeyboard();
   };
   $("gameKeyCapture").onkeydown = (event) => {
     if (!app.keyboardActive || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
@@ -828,7 +837,19 @@ function bindEvents() {
     const game = app.state?.games.find((item) => item.selector === app.selectedGame);
     if (!normalized || !game?.accepted_keys.includes(normalized.canonical)) return;
     event.preventDefault();
-    queueGameKey(normalized.wire);
+    if (game.selector === "tetris-game" && normalized.canonical === "s") {
+      app.heldGameKeys.add(normalized.canonical);
+      queueGameKey(normalized.wire, "press");
+    } else {
+      queueGameKey(normalized.wire);
+    }
+  };
+  $("gameKeyCapture").onkeyup = (event) => {
+    const normalized = normalizeGameKey(event.key);
+    if (!normalized || !app.heldGameKeys.has(normalized.canonical)) return;
+    event.preventDefault();
+    app.heldGameKeys.delete(normalized.canonical);
+    queueGameKey(normalized.wire, "release");
   };
   $("setHex").onclick = () => {
     const patterns = [0x40,0x79,0x24,0x30,0x19,0x12,0x02,0x78,0x00,0x10,0x08,0x03,0x46,0x21,0x06,0x0e];

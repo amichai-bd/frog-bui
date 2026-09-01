@@ -1123,9 +1123,10 @@ class GuiController:
             "Send application keyboard input", "application-input", action
         )
 
-    def game_input_key(self, key: str) -> dict:
+    def game_input_key(self, key: str, action: str = "tap") -> dict:
         requested = str(key)
         canonical = "space" if requested == " " else requested.lower()
+        requested_action = str(action).lower()
         with self._lock:
             game = self._active_game_selector
             ready = bool(
@@ -1138,36 +1139,41 @@ class GuiController:
             raise StateError("Start a game successfully before sending game controls.")
         if canonical not in self._game_catalog[game]["accepted_keys"]:
             raise GuiError(f"{requested!r} is not a supported control for {game}.")
+        if requested_action not in {"press", "release", "tap"}:
+            raise GuiError(f"{requested_action!r} is not a supported key action.")
 
         def action(operation: OperationRecord) -> dict:
             self._require_host_connection()
             events = (
                 uart_ctrl.set2_character_events(requested)
-                if len(requested) == 1 and requested != " "
-                else uart_ctrl.set2_key_action(canonical, "tap")
+                if requested_action == "tap" and len(requested) == 1 and requested != " "
+                else uart_ctrl.set2_key_action(canonical, requested_action)
             )
             operation.progress = {
                 "phase": "sending game control",
                 "selector": game,
                 "key": canonical,
+                "action": requested_action,
                 "events": len(events),
             }
             responses = self._send_application_events(events)
-            with self._lock:
-                self._terminal_text += (
-                    requested if len(requested) == 1 else f"<{canonical}>"
-                )
-                self._terminal_text = self._terminal_text[-MAX_INPUT_HISTORY_CHARS:]
-                self._terminal_sent += 1
+            if requested_action != "release":
+                with self._lock:
+                    self._terminal_text += (
+                        requested if len(requested) == 1 else f"<{canonical}>"
+                    )
+                    self._terminal_text = self._terminal_text[-MAX_INPUT_HISTORY_CHARS:]
+                    self._terminal_sent += 1
             return {
                 "selector": game,
                 "key": canonical,
+                "action": requested_action,
                 "acknowledged_events": len(responses),
                 "automatic_retry": False,
             }
 
         return self.start_operation(
-            f"Game input: {canonical}", "game-input", action, quiet=True
+            f"Game input: {canonical} {requested_action}", "game-input", action, quiet=True
         )
 
     def _send_application_events(

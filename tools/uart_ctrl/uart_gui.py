@@ -245,7 +245,9 @@ class ControlCenterHandler(BaseHTTPRequestHandler):
         if path == "/api/input/text":
             return c.application_input_send(str(payload.get("text", ""))), True
         if path == "/api/input/key":
-            return c.game_input_key(str(payload.get("key", ""))), True
+            return c.game_input_key(
+                str(payload.get("key", "")), str(payload.get("action", "tap"))
+            ), True
         if path == "/api/input/clear":
             return c.clear_application_input(), False
         if path == "/api/logs/clear":

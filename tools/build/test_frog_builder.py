@@ -1470,7 +1470,7 @@ class RegressionRunnerTests(unittest.TestCase):
                     "FROG_TETRIS_ACTIVE_GLYPH",
                     "FROG_TETRIS_LOCKED_GLYPH",
                     "FROG_TETRIS_GHOST_GLYPH",
-                    "GHOST  LANDING GUIDE",
+                    "GHOST = LANDING GUIDE",
                     "DETERMINISTIC PRACTICE BAG",
                     "for (;;)",
                 ),
@@ -1583,6 +1583,7 @@ class RegressionRunnerTests(unittest.TestCase):
         )
         runner = (runtime_root / "dino_game.c").read_text(encoding="utf-8")
         snake = (runtime_root / "snake_game.c").read_text(encoding="utf-8")
+        tetris = (runtime_root / "tetris_game.c").read_text(encoding="utf-8")
 
         self.assertIn("event.key == FROG_KEY_SPACE", runner)
         self.assertIn("FROG_DINO_CROUCH_GLYPH", runner)
@@ -1592,6 +1593,12 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("FROG_SNAKE_VERTICAL_DELAY_MULTIPLIER 2u", snake)
         self.assertIn("limit *= FROG_SNAKE_VERTICAL_DELAY_MULTIPLIER", snake)
         self.assertIn("FROG_SNAKE_APPLE_B_GLYPH", snake)
+        self.assertIn("event.key == FROG_KEY_SPACE", tetris)
+        self.assertIn("FROG_TETRIS_ACTION_SOFT_DROP_RELEASE", tetris)
+        self.assertIn("#define FROG_TETRIS_CELL_WIDTH 2u", tetris)
+        self.assertIn("FROG_TETRIS_SOFT_DROP_DIVISOR 4u", tetris)
+        self.assertIn("frog_tetris_add_drop_points(2u)", tetris)
+        self.assertIn("level_multiplier < frog_tetris_level", tetris)
         for selector in ("dino-game", "snake-game"):
             manifest = json.loads((
                 image_root / f"{selector}.manifest.json"

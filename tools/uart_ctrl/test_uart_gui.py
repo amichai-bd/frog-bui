@@ -582,6 +582,27 @@ class ControllerTests(unittest.TestCase):
                 selector,
             )
 
+    def test_tetris_soft_drop_preserves_press_and_release(self) -> None:
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.controller._active_game_selector = "tetris-game"
+        self.controller._cpu_state = "running"
+        transport = self.transports[-1]
+        before = len(transport.packets)
+        for action in ("press", "release"):
+            self.controller.game_input_key("s", action)
+            operation = wait_operation(self.controller)
+            self.assertEqual(operation["status"], "passed")
+            self.assertEqual(operation["result"]["action"], action)
+        self.assertEqual(self.controller.state()["application_input"]["text"], "s")
+        self.assertEqual(self.controller.state()["application_input"]["sent_bytes"], 1)
+        self.assertEqual(
+            [int.from_bytes(packet[8:12], "little") for packet in transport.packets[before:]],
+            [0x1B, 0x1BF0],
+        )
+        with self.assertRaisesRegex(GuiError, "not a supported key action"):
+            self.controller.game_input_key("s", "repeat")
+
     def test_math_special_controls_use_exact_set2_taps(self) -> None:
         self.controller.connect("COM_TEST", 115200, 0.1)
         self.assertEqual(wait_operation(self.controller)["status"], "passed")
@@ -852,6 +873,10 @@ class HttpAndAssetTests(unittest.TestCase):
         self.assertIn('operation.category !== "game-input"', script)
         self.assertIn("app.gamesSignature", script)
         self.assertIn('$("gameKeyCapture").onkeydown', script)
+        self.assertIn('$("gameKeyCapture").onkeyup', script)
+        self.assertIn('queueGameKey(normalized.wire, "press")', script)
+        self.assertIn('queueGameKey(normalized.wire, "release")', script)
+        self.assertIn("deactivateGameKeyboard(false)", script)
         self.assertNotIn("document.onkeydown", script)
         self.assertNotIn("/api/arcade/command", script)
         self.assertNotIn("/api/terminal", script)
