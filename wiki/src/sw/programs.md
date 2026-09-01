@@ -24,6 +24,13 @@ all four CPU/display memory images from one manifest for each image selector.
 | `rv32i-conformance-*` | Focused DV assembly programs | Eleven descriptor-owned programs cover the claimed base integer instruction matrix, hazards, wrong-path suppression, reserved encodings, FENCE/FENCE.I policy, and precise alignment traps. Run them through `-rv32i_conformance -level level0|level1|level2|all`; generated selector manifests stay below ignored `workdir/build/rv32i_conformance/`. |
 | `illegal-trap-runtime` | Executable CSR/trap self-check | Executes CSRRW/CSRRS/CSRRC and all three immediate forms, zero-source/`rd=x0` cases, then three illegal encodings. Logs cause/PC/instruction, advances `mepc`, resumes through `mret`, writes signature `0x54524150`, and exposes LEDR `3` on success. |
 
+Issue #181 originally requested a 10x20 board. The later, merged Issue #220
+deliberately delivered 10x18 so the title, status row, bordered playfield,
+side-panel controls, and footer guidance retain separation within the 80x30 VGA
+text layout. The 10x18 geometry is the superseding product decision; verification
+pins it rather than changing a working board back to 10x20 for stale issue
+bookkeeping.
+
 The three deterministic demos write `0xbad00000 | error_count` when a local
 readback check fails. `fpga-demo` is intentionally non-returning; its signature
 means the question/wait state initialized, not that an answer arrived or that
@@ -46,6 +53,40 @@ the same readable approximations where the hardware cannot form them exactly,
 including M/N as n, I as 1, and R as r. The DE10-Lite keys are board-debounced,
 so software uses a `KEY1` rising edge and requires release before another
 advance.
+
+### Tetris Simulation And Board Play
+
+Validate the image/test wiring, then execute the deterministic ModelSim/Questa
+scenario. On a split Windows/WSL host, the second command builds with the WSL
+RISC-V toolchain and runs the native simulator:
+
+```text
+python tools/build/frog_builder.py -software_image_sim -selector tetris-game -dry_run
+python tools/build/frog_builder.py -software_image_sim -selector tetris-game -software_toolchain wsl
+```
+
+The executed test uses the production game source with only
+`FROG_TETRIS_LOOP_DELAY=1` as a descriptor-owned simulation pacing define. It
+sends packet-UART Set-2 make events, places the five deterministic opening O
+pieces, and requires a visible two-line clear with score `000460`, level `02`,
+and drop `350MS`. Normal software-image and FPGA builds retain the production
+delay.
+
+To play on a DE10-Lite already running the compatible host-access SOF, build and
+load the normal image, then start the acknowledged Set-2 keyboard frontend:
+
+```text
+python tools/build/frog_builder.py -software_image -selector tetris-game -software_toolchain wsl
+python tools/uart_ctrl/uart_ctrl.py --port <port> --transport d2xx --baud 1000000 load-image --image-manifest workdir/build/software_images/tetris-game/tetris-game.image.json
+python tools/uart_ctrl/uart_ctrl.py --port <port> --transport d2xx --baud 1000000 interactive-keyboard
+```
+
+Use A/D to move, W to rotate, S to soft drop, Space to hard drop, P to pause,
+R to restart, and Q to stop. Ctrl+C exits only the host keyboard client; the
+CPU game continues. A physical PS/2 keyboard uses the same controls immediately
+after the image is loaded. No application switch or PS/2-versus-UART branch is
+needed: both transports feed `frog_keyboard_input_poll`, which returns the same
+`frog_keyboard_event_t` stream to Tetris.
 
 ### Interactive Answer Workflow
 
@@ -90,7 +131,8 @@ application loops consume identical `frog_keyboard_event_t` values from
 physical PS/2 or Set-2 packets. Snake, Runner, Tic-Tac-Toe, and Tetris use the
 same source-aware keyboard API. The executable SoC
 harness now covers `mmio-basic`,
-`illegal-trap-runtime`, `vga-pixel-smoke`, and `console-demo`. `fpga-demo`
+`illegal-trap-runtime`, `vga-pixel-smoke`, `console-demo`, and `tetris-game`.
+`fpga-demo`
 retains its independent question/answer behavior, while `frog-welcome` is the
 default base-SOF selector and runs locally after reset.
 
@@ -116,7 +158,7 @@ ModelSim/Questa natively; only that real run is execution evidence.
 
 `-software_image_sim` builds and executes `c-smoke`, `mmio-basic`,
 `illegal-trap-runtime`, `vga-pixel-smoke`, `console-demo`, and
-`uart-application-input` through
+`uart-application-input`, and `tetris-game` through
 CPU/memory/MMIO RTL. The `uart-application-input` selector additionally sends a
 serialized packet through the real dispatcher/FIFO, observes the CPU's retired
 UART MMIO read, proves retirement before/during/after input, and excludes

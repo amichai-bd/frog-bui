@@ -79,6 +79,14 @@ static guarded_display_memory_t font_memory;
 #undef main
 #undef frog_demo_signature
 
+#define frog_demo_signature frog_tetris_signature
+#define main frog_tetris_main
+#define FROG_TETRIS_LOOP_DELAY 1u
+#include "../../src/sw/runtime/tetris_game.c"
+#undef FROG_TETRIS_LOOP_DELAY
+#undef main
+#undef frog_demo_signature
+
 #define CHECK(condition)                                                      \
     do {                                                                      \
         if (!(condition)) {                                                   \
@@ -480,13 +488,128 @@ static bool test_frog_welcome_board_demo(void)
     return true;
 }
 
+static unsigned tetris_mask_cell_count(uint16_t mask)
+{
+    unsigned count = 0u;
+
+    for (unsigned bit = 0u; bit < 16u; ++bit) {
+        if ((mask & ((uint16_t)1u << bit)) != 0u) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+static bool test_tetris_deterministic_game_rules(void)
+{
+    bool seen[FROG_TETRIS_PIECE_COUNT] = {false};
+    frog_tetris_piece_t piece;
+    size_t index;
+    uint32_t dropped;
+    int row;
+    int column;
+
+    CHECK(FROG_TETRIS_WIDTH == 10);
+    CHECK(FROG_TETRIS_HEIGHT == 18);
+    CHECK(FROG_TETRIS_PIECE_COUNT == 7);
+    for (index = 0u; index < FROG_TETRIS_PIECE_COUNT; ++index) {
+        for (unsigned rotation = 0u; rotation < 4u; ++rotation) {
+            CHECK(tetris_mask_cell_count(
+                frog_tetris_masks[index][rotation]
+            ) == 4u);
+        }
+    }
+
+    for (index = 0u; index < sizeof(frog_tetris_sequence); ++index) {
+        CHECK(frog_tetris_sequence[index] < FROG_TETRIS_PIECE_COUNT);
+        seen[frog_tetris_sequence[index]] = true;
+    }
+    for (index = 0u; index < FROG_TETRIS_PIECE_COUNT; ++index) {
+        CHECK(seen[index]);
+    }
+    for (index = 0u; index < 5u; ++index) {
+        CHECK(frog_tetris_sequence_at(index) == FROG_TETRIS_O);
+    }
+    CHECK(frog_tetris_sequence_at(sizeof(frog_tetris_sequence)) ==
+          frog_tetris_sequence_at(0u));
+
+    frog_tetris_reset_board();
+    piece = frog_tetris_spawn(FROG_TETRIS_T);
+    CHECK(frog_tetris_fits(&piece));
+    CHECK(frog_tetris_move(&piece, -1, 0));
+    CHECK(frog_tetris_move(&piece, 1, 0));
+    CHECK(frog_tetris_rotate(&piece));
+    CHECK(piece.rotation == 1u);
+
+    frog_tetris_reset_board();
+    piece = frog_tetris_spawn(FROG_TETRIS_O);
+    CHECK(frog_tetris_move(&piece, 0, 1));
+    CHECK(piece.y == 1);
+    dropped = 0u;
+    while (frog_tetris_move(&piece, 0, 1)) {
+        ++dropped;
+    }
+    CHECK(dropped == 15u);
+    CHECK(!frog_tetris_move(&piece, 0, 1));
+    frog_tetris_lock(&piece);
+    CHECK(frog_tetris_pieces == 1u);
+    CHECK(frog_tetris_board[16][4] == 1u);
+    CHECK(frog_tetris_board[17][5] == 1u);
+
+    frog_tetris_reset_board();
+    for (row = FROG_TETRIS_HEIGHT - 2;
+         row < FROG_TETRIS_HEIGHT;
+         ++row) {
+        for (column = 0; column < FROG_TETRIS_WIDTH; ++column) {
+            frog_tetris_board[row][column] =
+                (column == 4 || column == 5) ? 0u : 1u;
+        }
+    }
+    piece = frog_tetris_spawn(FROG_TETRIS_O);
+    dropped = 0u;
+    while (frog_tetris_move(&piece, 0, 1)) {
+        ++dropped;
+    }
+    CHECK(dropped == 16u);
+    frog_tetris_lock(&piece);
+    CHECK(frog_tetris_clear_lines() == 2u);
+    CHECK(frog_tetris_lines == 2u);
+    CHECK(frog_tetris_score == 300u);
+    CHECK(frog_tetris_drop_points == 0u);
+    CHECK(frog_tetris_line_points == 300u);
+    CHECK(frog_tetris_level == 2u);
+    CHECK(frog_tetris_drop_ms == 350u);
+    for (row = 0; row < FROG_TETRIS_HEIGHT; ++row) {
+        for (column = 0; column < FROG_TETRIS_WIDTH; ++column) {
+            CHECK(frog_tetris_board[row][column] == 0u);
+        }
+    }
+
+    frog_tetris_lines = 12u;
+    frog_tetris_update_level();
+    CHECK(frog_tetris_level == FROG_TETRIS_MAX_LEVEL);
+    CHECK(frog_tetris_drop_ms == FROG_TETRIS_MIN_DROP_MS);
+
+    frog_tetris_reset_board();
+    piece = frog_tetris_spawn(FROG_TETRIS_O);
+    frog_tetris_board[1][4] = 1u;
+    CHECK(!frog_tetris_fits(&piece));
+    frog_tetris_draw_frame();
+    frog_tetris_draw(NULL, FROG_TETRIS_I, "GAME OVER");
+    CHECK(memcmp(
+        &text_bytes[7u * FROG_VGA_TEXT_COLS + 45u], "GAME OVER", 9u
+    ) == 0);
+    return true;
+}
+
 int main(void)
 {
     if (!test_mmio_basic() ||
         !test_vga_pixel_smoke() ||
         !test_console_demo() ||
         !test_fpga_demo_application_input_logic() ||
-        !test_frog_welcome_board_demo()) {
+        !test_frog_welcome_board_demo() ||
+        !test_tetris_deterministic_game_rules()) {
         return 1;
     }
     return 0;

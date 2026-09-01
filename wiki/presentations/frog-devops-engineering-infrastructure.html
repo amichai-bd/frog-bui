@@ -257,20 +257,20 @@
         <header class="slide-head">
           <p class="eyebrow">Human and automated control surfaces</p>
           <h2 id="slide-13-title">Debug and Deployment Surfaces</h2>
-          <p class="claim">Each interface reuses an owned backend and states its current reliability boundary.</p>
+          <p class="claim">The CLI and Control Center share one typed packet backend for live access, deployment, and application input.</p>
         </header>
         <div class="slide-canvas">
           <div class="capability-strip" aria-label="Debug and deployment capability status">
-            <article class="capability"><span class="status implemented">Implemented</span><b>Packet UART CLI</b><span>Ping, memory, CPU control, image load; no retries.</span></article>
-            <article class="capability"><span class="status implemented">Implemented</span><b>CPU terminal</b><span>Raw application bytes, separate from debug packets.</span></article>
-            <article class="capability"><span class="status wip">Work in progress</span><b>Control Center</b><span>Board, Programs, Debug, FPGA, Terminal, Logs.</span></article>
-            <article class="capability"><span class="status planned">Planned</span><b>Laptop keys</b><span>Key actions translated into CPU input without halt.</span></article>
-            <article class="capability"><span class="status wip">Work in progress</span><b>Bulk reliability</b><span>Sustained UART corruption remains unresolved.</span></article>
+            <article class="capability"><span class="status implemented">Implemented</span><b>Packet UART CLI</b><span>Ping, live memory, CPU control, image load.</span></article>
+            <article class="capability"><span class="status implemented">Implemented</span><b>Application input</b><span>Typed <span class="mono">0x20</span> packets feed a CPU-polled FIFO.</span></article>
+            <article class="capability"><span class="status implemented">Implemented</span><b>Control Center</b><span>Board, Programs, Debug, FPGA, Terminal, Logs.</span></article>
+            <article class="capability"><span class="status implemented">Implemented</span><b>Laptop keys</b><span>Press/release/tap becomes Set-2 input without halt.</span></article>
+            <article class="capability"><span class="status implemented">Implemented</span><b>Reliable transport</b><span>25 MHz SoC timing passed the connected-board gate.</span></article>
           </div>
-          <div class="callout">While bulk UART reliability is open, the GUI uses authenticated MIF reload + JTAG for game deployment and never retries corruption away.</div>
+          <div class="callout">Normal input keeps the CPU running; software replacement uses an explicit HALT → load → RESET_PC → RESUME sequence.</div>
         </div>
         <footer class="slide-foot"><span>One backend contract · multiple user experiences</span><span>13 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] tools/uart_ctrl/uart_ctrl.py; wiki/tools/uart-cli/specs.md; GitHub Issue #184 and PR #190; GitHub Issue #164 and branch codex/issue-164-uart-transport-reliability; GitHub Issue #167, PR #194, and branch codex/issue-167-fpga-control-gui; GitHub Issue #180.</aside>
+        <aside class="speaker-notes">[Sources] tools/uart_ctrl/uart_ctrl.py; tools/uart_ctrl/gui_controller.py; tools/uart_ctrl/protocol.py; wiki/tools/uart-cli/specs.md; wiki/tools/uart-gui/specs.md; GitHub Issue #184 and merged PR #197; Issue #180 and merged PR #198; Issue #167 and merged PR #194; Issue #164 and merged PR #209; merged PR #215.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-14-title" tabindex="-1" hidden>

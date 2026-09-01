@@ -1,0 +1,24 @@
+{
+  "schema": "frog.dv_smoke.v0",
+  "selector": "tetris-game",
+  "software_image": "src/sw/assets/software_images/tetris-game.manifest.json",
+  "regression_level": "level1",
+  "test_class": "soc-software-integration",
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_tetris_game.sv",
+  "proves": [
+    "One hash-verified image loads poisoned IMEM, DMEM, VGA text, and VGA font destinations through the reusable harness",
+    "Every supported commit is compared with the independent RV32I model through the initialized Tetris signature",
+    "Serialized packet-UART Set-2 make events move and hard-drop the five deterministic opening O pieces",
+    "Public VGA reads observe a far-left locked piece, a two-line clear, score 000460, level 02, drop 350MS, and the next active piece"
+  ],
+  "does_not_prove": [
+    "Physical UART, PS/2 keyboard, VGA monitor, or DE10-Lite execution"
+  ],
+  "builder_action": "-software_image_sim -selector tetris-game",
+  "required_markers": [
+    "SoC software TB summary: selector=tetris-game",
+    "Tetris input evidence:",
+    "RESULT: PASS"
+  ]
+}

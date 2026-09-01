@@ -1474,7 +1474,7 @@ class RegressionRunnerTests(unittest.TestCase):
                     "DETERMINISTIC PRACTICE BAG",
                     "for (;;)",
                 ),
-                "simulation_first": False,
+                "simulation_first": True,
             },
         }
         signatures = set()
@@ -1717,6 +1717,18 @@ class RegressionRunnerTests(unittest.TestCase):
                 "required_log_markers": [
                     "SoC software TB summary: selector=hello-name",
                     "Hello-name input evidence:",
+                    "RESULT: PASS",
+                ],
+            },
+            "tetris-game-soc-software": {
+                "selector": "tetris-game",
+                "builder_action": "-software_image_sim",
+                "args": ["-selector", "tetris-game"],
+                "runner": "self-hosted",
+                "timeout_seconds": 300,
+                "required_log_markers": [
+                    "SoC software TB summary: selector=tetris-game",
+                    "Tetris input evidence:",
                     "RESULT: PASS",
                 ],
             },

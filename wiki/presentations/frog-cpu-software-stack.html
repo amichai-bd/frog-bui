@@ -217,34 +217,34 @@
         <header class="slide-head">
           <p class="eyebrow">Formatting is independent of the destination</p>
           <h2 id="slide-10-title"><span class="mono">frog_printf</span>: Formatting Through a Callback</h2>
-          <p class="claim">FROG implements a small formatter API; it is not libc <span class="mono">printf</span> and owns no global stdout.</p>
+          <p class="claim">FROG implements a small formatter core plus a default VGA-backed facade; it is not hosted libc and has no OS-provided stdout.</p>
         </header>
         <div class="slide-canvas">
           <div class="flow" aria-label="frog_printf callback output flow">
             <article class="node"><strong>Application</strong><span>format + arguments</span></article>
-            <article class="node accent-node"><strong><span class="mono">frog_printf</span></strong><span>%c · %s · %d · %u · %x · %X · %%</span></article>
-            <article class="node"><strong>Output contract</strong><span>caller context + <span class="mono">putc</span> callback</span></article>
-            <article class="node"><strong>Destination</strong><span>shipped VGA cursor or application-owned sink</span></article>
+            <article class="node accent-node"><strong><span class="mono">frog_printf</span></strong><span>default stdio facade</span></article>
+            <article class="node"><strong>Formatter core</strong><span>%c · %s · %d · %u · %x · %X · %%</span></article>
+            <article class="node"><strong>Output contract</strong><span><span class="mono">putc</span> + context → VGA console</span></article>
           </div>
           <div class="split">
-            <article class="panel"><h3>Designed in</h3><p>Deterministic integer and string formatting through an explicit output object.</p></article>
+            <article class="panel"><h3>Two useful layers</h3><p><span class="mono">frog_output_vprintf</span> accepts an explicit output object; <span class="mono">frog_printf</span> uses configured static stdio state.</p></article>
             <article class="panel"><h3>Deliberately out</h3><p>Floating point, files, allocation, width/precision, and length modifiers.</p></article>
           </div>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>10 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; src/sw/runtime/console_io_smoke.c; wiki/src/sw/platform-stack/console-io.md; GitHub Issue #179; PR #193. PR #193 merged the callback API and RV32I simulation evidence; no global libc stdout or generic shipped UART adapter is claimed.</aside>
+        <aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; src/sw/runtime/stdio_smoke.c; wiki/src/sw/platform-stack/console-io.md; GitHub Issue #179 and PR #193 define the callback core; GitHub Issue #207 and PR #211 add the default VGA-backed frog_printf facade. The facade owns static configured state; the core remains callback-driven.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-11-title" tabindex="-1" hidden>
         <header class="slide-head">
           <p class="eyebrow">Parsing stays explicit and bounded</p>
           <h2 id="slide-11-title"><span class="mono">frog_scanf</span>: Bounded Input Without libc</h2>
-          <p class="claim">A caller-owned input callback feeds checked conversions without a hosted stdin stream.</p>
+          <p class="claim">A callback-driven parser remains reusable; the default facade supplies a unified keyboard source and a bounded line buffer.</p>
         </header>
         <div class="slide-canvas">
           <div class="flow" aria-label="frog_scanf callback input flow">
-            <article class="node"><strong>Input source</strong><span>caller context + <span class="mono">getc</span></span></article>
-            <article class="node"><strong>Character stream</strong><span>whitespace and tokens</span></article>
+            <article class="node"><strong>Input sources</strong><span>physical PS/2 + laptop UART</span></article>
+            <article class="node"><strong>Common event layer</strong><span>Set-2 → character + echo</span></article>
             <article class="node accent-node"><strong><span class="mono">frog_scanf</span></strong><span>%c · %d · %u · %x · bounded %s</span></article>
             <article class="node"><strong>Checked parser</strong><span>signed · unsigned · hexadecimal</span></article>
             <article class="node"><strong>Caller storage</strong><span>conversion count reports progress</span></article>
@@ -252,40 +252,39 @@
           <div class="callout"><strong class="gold">Safety rule:</strong> <span class="mono">%s</span> requires an explicit field width; unbounded string input is rejected.</div>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>11 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; src/sw/runtime/console_io_smoke.c; wiki/src/sw/platform-stack/console-io.md; GitHub Issue #179; PR #193. Supported conversions and the width-required %s rule come from the merged implementation and spec.</aside>
+        <aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; src/sw/runtime/keyboard_input.c; src/sw/runtime/stdio_smoke.c; wiki/src/sw/platform-stack/console-io.md; GitHub Issue #179 and PR #193 define the bounded callback parser; GitHub Issue #180 and PR #198 provide unified keyboard events; GitHub Issue #207 and PR #211 add the default frog_scanf facade and 128-byte line buffer.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-12-title" tabindex="-1" hidden>
         <header class="slide-head">
-          <p class="eyebrow">One physical link · two merged endpoint modes</p>
-          <h2 id="slide-12-title">Two UART Roles Today</h2>
-          <p class="claim">SW9 selects whether the cable serves packetized debug control or a raw CPU application terminal.</p>
+          <p class="eyebrow">One physical link · typed packet operations</p>
+          <h2 id="slide-12-title">One Packet UART, Multiple Operations</h2>
+          <p class="claim">A single always-active packet endpoint dispatches debug, memory, software-loading, and application-input requests by opcode.</p>
         </header>
         <div class="slide-canvas">
-          <div class="split" aria-label="Current UART endpoint modes">
+          <div class="split" aria-label="Current unified UART operation classes">
             <article class="panel">
               <span class="status implemented">Implemented</span>
-              <h3>SW9 = 0 · debug/control</h3>
-              <p>Fixed 16-byte CRC packets let the host halt, inspect, write, and load images through the debug controller.</p>
-              <p><span class="status wip">Reliability WIP</span> Sustained no-retry board traffic remains under investigation.</p>
+              <h3>Debug + software operations</h3>
+              <p>Fixed packets support control, memory access, and image loading. Sensitive replacement uses explicit HALT → operation → RESUME.</p>
             </article>
             <article class="panel">
               <span class="status implemented">Implemented</span>
-              <h3>SW9 = 1 · application terminal</h3>
-              <p>A 16-byte receive FIFO plus CPU TX supports <span class="mono">getc</span>, <span class="mono">putc</span>, <span class="mono">puts</span>, and line input.</p>
+              <h3><span class="mono">APPLICATION_INPUT</span></h3>
+              <p>Opcode <span class="mono">0x20</span> commits Set-2 bytes to a 16-entry FIFO that CPU software polls through MMIO.</p>
             </article>
           </div>
-          <div class="callout"><span class="status wip">Work in Progress</span> A concrete unmerged design instead keeps the packet engine active and adds input-only opcode <span class="mono">0x20</span>. It changes the terminal contract and remains under review.</div>
+          <div class="callout"><strong class="gold">No hardware-mode switch:</strong> normal application input keeps the CPU running. Operation policy—not SW9—determines whether control is required.</div>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>12 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] Merged: src/rtl/uart_ctrl/uart_terminal.sv; src/rtl/uart_ctrl/uart_ctrl.sv; src/sw/include/frog/uart.h; src/sw/runtime/uart.c; src/sw/runtime/fpga_demo.c; wiki/src/rtl/MAS/MAS_uart.md; GitHub Issue #184; PR #190. Reliability WIP: GitHub Issue #164, whose acceptance gate remained unmet at audit time. Unified-input WIP: branch codex/issue-184-unified-uart commit 459a619, especially src/rtl/uart_ctrl/uart_application_input.sv, cfg/memory_map.yaml, src/sw/runtime/uart.c, and tools/uart_ctrl/protocol.py; no PR existed at audit time.</aside>
+        <aside class="speaker-notes">[Sources] src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/sw/include/frog/uart.h; src/sw/runtime/uart.c; tools/uart_ctrl/protocol.py; tools/uart_ctrl/uart_ctrl.py; wiki/src/rtl/MAS/MAS_uart.md; GitHub Issue #184; merged PR #197. The corrected merged architecture supersedes the earlier SW9-selected endpoint design in PR #190. Issue #164 closed via PR #209 as a physical-link reliability fix; it does not change stdio architecture.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-13-title" tabindex="-1" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Planned host-key capability</p>
+          <p class="eyebrow">One event model · two implemented transports</p>
           <h2 id="slide-13-title">One Keyboard Model, Two Transports</h2>
-          <p class="claim">The intended architecture makes a laptop keyboard and the physical PS/2 port produce the same typed events.</p>
+          <p class="claim">A laptop keyboard and the physical PS/2 port now produce the same source-free typed events.</p>
         </header>
         <div class="slide-canvas">
           <div class="split" aria-label="Physical and host-injected keyboard transports">
@@ -295,16 +294,16 @@
               <p>Receiver → MMIO FIFO → Set 2 translator</p>
             </article>
             <article class="panel">
-              <span class="status planned">Planned</span>
+              <span class="status implemented">Implemented</span>
               <h3>Host key injection</h3>
               <p>Named key/action → Set 2 make/break packet → CPU FIFO → same translator</p>
             </article>
           </div>
-          <p class="equation">either byte transport → frog_keyboard_feed_set2 → frog_keyboard_event_t</p>
-          <div class="callout"><span class="status wip">Work in Progress</span> The packet-to-FIFO foundation exists. Key mapping, press/release/tap, shared transport adaptation, and end-to-end proof remain unfinished.</div>
+          <p class="equation">either Set-2 source → frog_keyboard_input_poll → frog_keyboard_event_t</p>
+          <div class="callout">Round-robin arbitration preserves one source across E0/F0 prefixes; recovery is transport-specific, while events stay transport-independent.</div>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>13 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/runtime/keyboard.c; src/sw/include/frog/keyboard.h; src/sw/runtime/console_input.c; GitHub Issue #180 (full specification; open, no implementation PR/branch of its own); GitHub Issue #164 (UART reliability dependency). WIP foundation: branch codex/issue-184-unified-uart commit 459a619, src/rtl/uart_ctrl/uart_application_input.sv and tools/uart_ctrl/protocol.py. Issue #180 requires named keys/actions and Set 2 make/break generation that 459a619 does not yet implement.</aside>
+        <aside class="speaker-notes">[Sources] src/sw/runtime/keyboard_input.c; src/sw/include/frog/keyboard_input.h; src/sw/runtime/keyboard.c; src/sw/include/frog/keyboard.h; src/sw/runtime/uart.c; tools/uart_ctrl/uart_ctrl.py; src/sw/runtime/stdio_smoke.c; GitHub Issue #180; merged PR #198. Named key actions, Set-2 make/break generation, shared source arbitration, and end-to-end PS/2/UART equivalence are merged.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-14-title" tabindex="-1" hidden>
@@ -327,10 +326,10 @@
             <article class="capability"><b>VGA text</b><span>initial character cells</span></article>
             <article class="capability"><b>VGA font</b><span>initial glyph rows</span></article>
           </div>
-          <div class="callout"><span class="status planned">Planned</span> A text-mode Tetris program will reuse the same image, VGA-text, and typed-keyboard contracts; it adds no new display mode.</div>
+          <div class="callout"><span class="status implemented">Implemented</span> Text-mode Tetris reuses the same image, VGA-text, and typed-keyboard contracts; it adds no new display mode.</div>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>14 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] tools/build/software_image.py; src/sw/frog.ld; src/sw/assets/software_images/c-smoke.manifest.json; src/sw/assets/software_images/mmio-basic.manifest.json; src/sw/assets/software_images/illegal-trap-runtime.manifest.json; src/sw/assets/software_images/vga-pixel-smoke.manifest.json; src/sw/assets/software_images/console-demo.manifest.json; src/sw/assets/software_images/fpga-demo.manifest.json; src/sw/assets/software_images/frog-welcome.manifest.json; wiki/src/sw/platform-stack/software-image-artifacts.md; GitHub Issues #26, #28, and #132; PRs #119, #126, and #163. Planned application: GitHub Issue #181 specifies text-mode Tetris on existing VGA text and common keyboard-event APIs; no implementation branch or PR was verified.</aside>
+        <aside class="speaker-notes">[Sources] tools/build/software_image.py; src/sw/frog.ld; src/sw/assets/software_images/c-smoke.manifest.json; src/sw/assets/software_images/mmio-basic.manifest.json; src/sw/assets/software_images/illegal-trap-runtime.manifest.json; src/sw/assets/software_images/vga-pixel-smoke.manifest.json; src/sw/assets/software_images/console-demo.manifest.json; src/sw/assets/software_images/fpga-demo.manifest.json; src/sw/assets/software_images/frog-welcome.manifest.json; src/sw/assets/software_images/tetris-game.manifest.json; src/sw/runtime/tetris_game.c; wiki/src/sw/platform-stack/software-image-artifacts.md. Tetris implementation is present on current main; Issue #181 remains open as a tracker despite the merged source and manifest.</aside>
       </section>
 
       <section class="slide" data-slide aria-labelledby="slide-15-title" tabindex="-1" hidden>

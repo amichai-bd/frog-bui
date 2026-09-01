@@ -7,5 +7,32 @@
   "dmem_mif": "workdir/build/software_images/tetris-game/tetris-game.dmem.mif",
   "vga_text_mif": "workdir/build/software_images/tetris-game/tetris-game.vga_text.mif",
   "vga_font_mif": "workdir/build/software_images/tetris-game/tetris-game.vga_font.mif",
-  "initialized_signature": {"symbol": "frog_demo_signature", "value": "0x54455452"}
+  "execution": "soc-simulation",
+  "testbench": "src/dv/rv_cpu/tests/tb_soc_software_tetris_game.sv",
+  "top": "tb_soc_software_tetris_game",
+  "timeout_cycles": 12000,
+  "compile_defines": [
+    "FROG_TETRIS_LOOP_DELAY=1"
+  ],
+  "retire_model": "independent-rv32i-commit",
+  "initialized_signature": {
+    "symbol": "frog_demo_signature",
+    "value": "0x54455452"
+  },
+  "pass_signature": {
+    "symbol": "frog_demo_signature",
+    "value": "0x54455452"
+  },
+  "completion": {
+    "region": "dmem",
+    "offset": "0x0",
+    "value": "0x54455452"
+  },
+  "oracles": [
+    "image-poison-load-sentinels",
+    "retire-reference-model-through-initialization",
+    "serialized-uart-set2-input",
+    "movement-hard-drop-and-lock-vga",
+    "two-line-clear-score-level-vga"
+  ]
 }

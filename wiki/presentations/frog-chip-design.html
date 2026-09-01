@@ -269,7 +269,7 @@
         <header class="slide-head">
           <p class="eyebrow">Serial control plane</p>
           <h2 id="slide-11-title">UART Control and Live Input</h2>
-          <p class="claim">The intended endpoint keeps debug and application input in one framed, CRC-checked protocol.</p>
+          <p class="claim">The merged endpoint keeps debug, memory, software-loading, and application input in one framed, CRC-checked protocol.</p>
         </header>
         <div class="slide-canvas">
           <div class="uart-branch" role="img" aria-label="UART bytes enter a packet parser, then route either to halt-qualified debug control or a CPU-polled application input FIFO">
@@ -280,35 +280,35 @@
               <div class="node gold-node"><strong>Application route</strong><span>Atomic 1–4 byte enqueue → 16-byte CPU-polled FIFO</span></div>
             </div>
           </div>
-          <div class="status-line"><span class="status implemented">Implemented</span><span>SW9 currently selects packet debug or a raw terminal endpoint.</span></div>
-          <div class="status-line"><span class="status wip">Work in Progress</span><span>One permanent packet endpoint removes the mux and adds application-input packets.</span></div>
-          <div class="status-line"><span class="status planned">Planned</span><span>Laptop keys become PS/2 Set-2 make/break payloads above this FIFO.</span></div>
-          <div class="callout">Sustained packet transport reliability is still being hardened; sparse interactive traffic is the proven operating envelope.</div>
+          <div class="status-line"><span class="status implemented">Implemented</span><span>One permanent packet endpoint dispatches every typed operation by opcode.</span></div>
+          <div class="status-line"><span class="status implemented">Implemented</span><span><span class="mono">APPLICATION_INPUT</span> atomically enqueues 1–4 Set-2 bytes without halting the CPU.</span></div>
+          <div class="status-line"><span class="status implemented">Implemented</span><span>Named laptop key press/release/tap actions converge with physical PS/2 events.</span></div>
+          <div class="callout">The 25 MHz SoC clock closed sustained 115200-baud packet reliability; HALT is reserved for operations that explicitly require control.</div>
         </div>
         <footer class="slide-foot"><span>One wire · typed commands · two hardware consumers</span><span>11</span></footer>
-        <aside class="speaker-notes">[Sources] Merged main: src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv, src/rtl/uart_ctrl/uart_ctrl.sv, src/rtl/uart_ctrl/uart_terminal.sv, src/rtl/rv_cpu/rv_uart_host_ctrl.sv, wiki/src/rtl/MAS/MAS_uart.md. Active implementation: branch codex/issue-184-unified-uart at commit 459a619, including src/rtl/uart_ctrl/uart_application_input.sv and the same top/MAS paths. Reliability: GitHub Issue #164. Laptop-to-Set-2 scope: GitHub Issue #180 (planned; no implementation PR or dedicated branch verified).</aside>
+        <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/rtl/rv_cpu/rv_uart_host_ctrl.sv; tools/uart_ctrl/uart_ctrl.py; wiki/src/rtl/MAS/MAS_uart.md. GitHub Issue #184 and merged PR #197 establish the permanent packet endpoint and APPLICATION_INPUT FIFO; Issue #180 and merged PR #198 add Set-2 key actions and shared events; Issue #164 and merged PR #209 close physical-link reliability at 25 MHz/115200 baud.</aside>
       </section>
 
       <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-12-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Timing boundaries</p>
-          <h2 id="slide-12-title">Clocks, Reset, and CDC</h2>
-          <p class="claim">Two clock domains share state only through explicit synchronizers or dual-clock memories.</p>
+          <p class="eyebrow">One shared operating clock</p>
+          <h2 id="slide-12-title">Clock, Reset, and Async Inputs</h2>
+          <p class="claim">The board reference creates one 25 MHz SoC domain for CPU, UART, PS/2, memories, MMIO, and VGA.</p>
         </header>
         <div class="slide-canvas">
-          <div class="clock-domains" role="img" aria-label="50 MHz CPU domain and 25 MHz VGA domain connected through explicit clock-domain crossings">
-            <article class="domain"><h3>50 MHz platform</h3><p class="muted">CPU · UART · PS/2 FIFO · MMIO · CPU-side memories</p></article>
-            <div class="cdc-bridge">dual-clock RAM<br>2-flop levels<br>frame commit</div>
-            <article class="domain"><h3>25 MHz pixels</h3><p class="muted">Raster counters · text/font scanout · RGB · HS/VS</p></article>
+          <div class="clock-domains" role="img" aria-label="50 MHz board reference creates one lock-qualified 25 MHz SoC clock">
+            <article class="domain"><h3>50 MHz reference</h3><p class="muted">Clock-wrapper input only · reset synchronizer</p></article>
+            <div class="cdc-bridge">divide by two<br>lock qualifies reset</div>
+            <article class="domain"><h3>25 MHz shared SoC</h3><p class="muted">CPU · UART · PS/2 · memories · MMIO · VGA</p></article>
           </div>
           <div class="split three">
-            <div class="panel"><h3>Reset</h3><p>KEY0 asserts asynchronously; each domain releases through its own two-flop synchronizer.</p></div>
+            <div class="panel"><h3>Reset</h3><p>KEY0 asserts asynchronously; SoC reset releases synchronously after clock lock.</p></div>
             <div class="panel"><h3>Inputs</h3><p>PS/2 and UART pins are sampled through marked synchronizer stages.</p></div>
-            <div class="panel"><h3>Display</h3><p>Color commits at frame start; VGA status returns as synchronized level signals.</p></div>
+            <div class="panel"><h3>Display</h3><p>Text/font access and pixel scanout now share the 25 MHz domain; color still commits at frame start.</p></div>
           </div>
         </div>
-        <footer class="slide-foot"><span>Every crossing has an owned mechanism</span><span>12</span></footer>
-        <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; src/fpga/rv_cpu/de10_lite/rv_button_reset_sync.sv; src/fpga/rv_cpu/de10_lite/frog_de10_25mhz_pll.sv (stable wrapper currently materialized by a portable divider); src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv; src/rtl/rv_cpu/rv_mmio.sv; src/rtl/uart_ctrl/uart_ctrl_rx.sv; wiki/src/rtl/HAS.md, “Clock, Reset, And CDC Contract”; wiki/src/fpga/de10_lite/clocks-and-reset.md.</aside>
+        <footer class="slide-foot"><span>One SoC clock · synchronized asynchronous boundaries</span><span>12</span></footer>
+        <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; src/fpga/rv_cpu/de10_lite/rv_button_reset_sync.sv; src/fpga/rv_cpu/de10_lite/frog_de10_25mhz_pll.sv; src/rtl/uart_ctrl/uart_ctrl_rx.sv; src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; wiki/src/fpga/de10_lite/clocks-and-reset.md; GitHub Issue #164; merged PR #209. The 50 MHz reference feeds the clock wrapper; all operating SoC logic uses the lock-qualified 25 MHz clock.</aside>
       </section>
 
       <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-13-title" hidden>

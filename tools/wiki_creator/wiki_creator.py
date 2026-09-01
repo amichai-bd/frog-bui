@@ -88,6 +88,13 @@ PRESENTATION_SERIES = (
         "software",
     ),
     (
+        "FROG stdio — Hardware & Software Architecture",
+        "C I/O + FPGA Interfaces",
+        "The complete printf/scanf path across callbacks, VGA memory, Set-2 input, packet UART, FIFOs, MMIO, and FPGA peripherals.",
+        "frog-stdio-hardware-software-architecture.html",
+        "stdio",
+    ),
+    (
         "VGA Architecture",
         "Display Pipeline",
         "Text and font memories, glyph lookup, raster timing, dual-clock scanout, and timed-pixel verification.",

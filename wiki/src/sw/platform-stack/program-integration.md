@@ -19,7 +19,7 @@ descriptors. Generated CPU and display memories always come from one build.
 | `snake-game` | Source-built VGA arena with custom animated glyphs, pixel-balanced relaxed motion, deterministic game state, LED score, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring and the 2:1 row/column timing contract without claiming interaction. |
 | `dino-game` | Source-built VGA runner with custom frog/reed glyphs, direct event-level Space handling, deterministic jump/obstacle state, current/best score, LEDs, and source-agnostic PS/2/packet-UART controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring and Space/sprite contracts without claiming interaction. |
 | `tic-tac-toe` | Source-built two-player VGA match with scanned names/round count, large multi-row X/O art, alternating turns, scores, result LEDs, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
-| `tetris-game` | Source-built deterministic 10x18 VGA Tetris game with square 16x16-pixel logical blocks, all tetrominoes, landing ghost, per-row gap counts, standard drop/line scoring, level-based gravity, held-key soft drop, decoded-Space hard drop and source-agnostic PS/2/packet-UART keyboard controls. | Build/load/program-capable board game; hosted checks prove descriptor/artifact wiring and decoded input contracts while connected-board acceptance measures complete VGA reads and demonstrates autonomous live play. |
+| `tetris-game` | Source-built deterministic 10x18 VGA Tetris game with square 16x16-pixel logical blocks, all tetrominoes, landing ghost, per-row gap counts, standard drop/line scoring, level-based gravity, held-key soft drop, decoded-Space hard drop and source-agnostic PS/2/packet-UART keyboard controls. | Executable level1 SoC test drives serialized packet-UART Set-2 movement/hard drops and checks a two-line clear plus live VGA score/level state; connected-board acceptance measures complete VGA reads and demonstrates autonomous live play. |
 | `frog-welcome` | Standalone VGA/LEDR/HEX board demo with switch-selected modes, edge-detected `KEY1`, a six-entry SHARON/HILA/AMICHA plus diagnostic-word sequence, and four memory outputs. | Default build/reload/program selector for the base SOF; hosted tests exercise its state transitions and rendered MMIO/text state without claiming FPGA execution. |
 
 `python tools/build/frog_builder.py -software_image -selector <selector>` builds
@@ -27,10 +27,10 @@ the declared artifact set. `-dry_run` validates every manifest source, linker
 script, memory map, DV software-test descriptor, and output plan without a
 toolchain. `-software_image_sim -selector <selector> -dry_run` is registered for
 `c-smoke`, `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`,
-`console-demo`, `hello-name`, and `hello-name-explicit`. Dry-run validates
+`console-demo`, `hello-name`, `hello-name-explicit`, and `tetris-game`. Dry-run validates
 DV/SW wiring and reports planned. Non-dry `c-smoke`, `mmio-basic`,
 `illegal-trap-runtime`, `vga-pixel-smoke`, `console-demo`, `hello-name`, and
-`hello-name-explicit` build and execute
+`hello-name-explicit`, and `tetris-game` build and execute
 through the reusable SoC harness.
 
 For any registered selector, the FPGA flow consumes all four memory outputs from
@@ -64,6 +64,11 @@ event. Snake, Runner, Tic-Tac-Toe, and Tetris use the same adapter, so PS/2 and
 acknowledged packet-UART events reach one application input path without SW9
 mode switching. Their output remains VGA/LED-backed. This is simulator evidence,
 not physical UART or board execution.
+The Tetris test accelerates only its polling delay through a descriptor-owned
+compile define, then uses the real UART dispatcher/FIFO, keyboard adapter, game
+logic, CPU, and VGA text memory. It compares retirement through the initialized
+signature and keeps the CPU running while live host reads prove movement, lock,
+the deterministic two-line clear, score, level, and next active piece.
 
 The hello-name application sees characters only. Hardware receives and queues
 raw Set-2 bytes; the default stdio adapter polls MMIO, owns multi-byte scan-code
