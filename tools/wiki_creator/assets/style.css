@@ -89,6 +89,7 @@ body.atlas-view-open { overflow: hidden; }
 .presentation-card--autonomy { --deck-accent: #ff719a; }
 .presentation-card--devops { --deck-accent: #ffb454; }
 .presentation-card--software { --deck-accent: #72e39f; }
+.presentation-card--stdio { --deck-accent: #53dfc3; }
 .presentation-card--vga { --deck-accent: #b695ff; }
 .presentation-card h2 { margin: var(--space-2) 0 var(--space-3); font-size: clamp(1.4rem, 2.7vw, 2rem); }
 .presentation-card > p:not(.presentation-label) { max-width: 58ch; color: var(--muted); }

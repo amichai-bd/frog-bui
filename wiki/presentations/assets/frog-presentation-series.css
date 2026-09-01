@@ -31,6 +31,12 @@ html[data-discipline="software"] {
   --accent-2: #70e1a6;
 }
 
+html[data-discipline="stdio"] {
+  --accent: #53dfc3;
+  --accent-soft: #153f3d;
+  --accent-2: #ae9cff;
+}
+
 html[data-discipline="vga"] {
   --accent: #ff8cc6;
   --accent-soft: #48243b;
