@@ -109,6 +109,13 @@ module tb_soc_software_tetris_game
                         input_checks, input_errors);
         place_opening_o(SET2_D, 4, "5", image_sha256,
                         input_checks, input_errors);
+        // The piece counter is rendered before the two score breakdowns. Wait
+        // for the final line-points field so the following frame assertions do
+        // not sample a partially rendered VGA frame.
+        u_harness.wait_for_text_byte(
+            SELECTOR, image_sha256, 9, 51, "3",
+            TETRIS_STAGE_TIMEOUT_CYCLES, oracle_checks, oracle_errors
+        );
 
         if (u_harness.retire_count <= retires_before_input) begin
             u_harness.fail_oracle(
@@ -162,9 +169,20 @@ module tb_soc_software_tetris_game
             oracle_checks, oracle_errors
         );
         u_harness.expect_text_string(
-            SELECTOR, image_sha256, 21, 9, "....................",
+            SELECTOR, image_sha256, 21, 9, "......",
             oracle_checks, oracle_errors
         );
+        u_harness.expect_text_string(
+            SELECTOR, image_sha256, 21, 23, "......",
+            oracle_checks, oracle_errors
+        );
+        for (int column = 15; column <= 22; ++column)
+            u_harness.expect_host_byte(
+                SELECTOR, image_sha256,
+                $sformatf("next-ghost-i-row21-column%0d", column),
+                FROG_VGA_TEXT_BASE_ADDR + 21 * FROG_VGA_TEXT_COLS + column,
+                8'hb0, oracle_checks, oracle_errors
+            );
         for (int column = 15; column <= 22; ++column)
             u_harness.expect_host_byte(
                 SELECTOR, image_sha256,
