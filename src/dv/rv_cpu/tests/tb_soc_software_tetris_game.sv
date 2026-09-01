@@ -1,0 +1,185 @@
+// Deterministic SoC integration test for UART-controlled Tetris and VGA state.
+
+`timescale 1ns / 1ps
+
+module tb_soc_software_tetris_game
+    import rv_pkg::*;
+    import rv_cpu_tb_pkg::*;
+    import soc_software_tb_pkg::*;
+();
+    localparam string SELECTOR = "tetris-game";
+    localparam logic [31:0] EXPECTED_SIGNATURE_ADDRESS = FROG_DMEM_BASE_ADDR;
+    localparam logic [31:0] EXPECTED_SIGNATURE_VALUE = 32'h5445_5452;
+    localparam int unsigned TETRIS_STAGE_TIMEOUT_CYCLES = 100000;
+    localparam logic [7:0] SET2_A = 8'h1c;
+    localparam logic [7:0] SET2_D = 8'h23;
+    localparam logic [7:0] SET2_SPACE = 8'h29;
+
+    soc_software_harness u_harness();
+
+    task automatic send_key(
+        input logic [7:0] scan_code,
+        input string image_sha256,
+        inout int unsigned checks,
+        inout int unsigned errors
+    );
+        u_harness.drive_uart_application_input_byte(
+            SELECTOR, image_sha256, scan_code, checks, errors
+        );
+    endtask
+
+    task automatic place_opening_o(
+        input logic [7:0] move_scan_code,
+        input int unsigned move_count,
+        input logic [7:0] expected_piece_digit,
+        input string image_sha256,
+        inout int unsigned checks,
+        inout int unsigned errors
+    );
+        for (int unsigned move = 0; move < move_count; ++move)
+            send_key(move_scan_code, image_sha256, checks, errors);
+        send_key(SET2_SPACE, image_sha256, checks, errors);
+        u_harness.wait_for_text_byte(
+            SELECTOR, image_sha256, 6, 38, expected_piece_digit,
+            TETRIS_STAGE_TIMEOUT_CYCLES, checks, errors
+        );
+    endtask
+
+    initial begin
+        rv_cpu_tb_config tb_config = new();
+        soc_software_env env;
+        string image_sha256;
+        int unsigned timeout_cycles;
+        int unsigned image_checks = 0;
+        int unsigned image_errors = 0;
+        int unsigned input_checks = 0;
+        int unsigned input_errors = 0;
+        int unsigned oracle_checks = 0;
+        int unsigned oracle_errors = 0;
+        int unsigned retires_before_input;
+
+        image_sha256 = "unreported";
+        timeout_cycles = SOC_SOFTWARE_TIMEOUT_CYCLES;
+        void'($value$plusargs("IMAGE_SHA256=%s", image_sha256));
+        void'($value$plusargs("TIMEOUT_CYCLES=%d", timeout_cycles));
+
+        u_harness.prepare_image(
+            SELECTOR, image_sha256, image_checks, image_errors
+        );
+        if (image_errors != 0) begin
+            $display("SoC software TB summary: selector=%s image_sha256=%s retires=0 reference_checks=0 image_load_checks=%0d input_checks=0 oracle_checks=0 errors=%0d",
+                     SELECTOR, image_sha256, image_checks, image_errors);
+            $display("RESULT: FAIL");
+            $fatal(1);
+        end
+
+        tb_config.program_path = "imem.hex";
+        env = new(
+            u_harness.tb_if,
+            tb_config,
+            EXPECTED_SIGNATURE_ADDRESS,
+            EXPECTED_SIGNATURE_VALUE,
+            SELECTOR,
+            image_sha256,
+            timeout_cycles
+        );
+        env.run();
+        u_harness.verify_imem_image(
+            SELECTOR, image_sha256, image_checks, image_errors
+        );
+        retires_before_input = u_harness.retire_count;
+
+        u_harness.wait_for_text_byte(
+            SELECTOR, image_sha256, 7, 41, "G",
+            TETRIS_STAGE_TIMEOUT_CYCLES, oracle_checks, oracle_errors
+        );
+
+        place_opening_o(SET2_A, 4, "1", image_sha256,
+                        input_checks, input_errors);
+        u_harness.expect_host_byte(
+            SELECTOR, image_sha256, "far-left-locked-block-row20-column9",
+            FROG_VGA_TEXT_BASE_ADDR + 20 * FROG_VGA_TEXT_COLS + 9,
+            8'hdb, oracle_checks, oracle_errors
+        );
+        place_opening_o(SET2_A, 2, "2", image_sha256,
+                        input_checks, input_errors);
+        place_opening_o(SET2_A, 0, "3", image_sha256,
+                        input_checks, input_errors);
+        place_opening_o(SET2_D, 2, "4", image_sha256,
+                        input_checks, input_errors);
+        place_opening_o(SET2_D, 4, "5", image_sha256,
+                        input_checks, input_errors);
+
+        if (u_harness.retire_count <= retires_before_input) begin
+            u_harness.fail_oracle(
+                SELECTOR, image_sha256, "cpu-progress-during-input",
+                "CPU retirement did not advance after UART input",
+                oracle_errors
+            );
+        end else begin
+            oracle_checks++;
+        end
+
+        u_harness.expect_host_word(
+            SELECTOR, image_sha256, "initialized-signature",
+            EXPECTED_SIGNATURE_ADDRESS, EXPECTED_SIGNATURE_VALUE,
+            32'hffff_ffff, oracle_checks, oracle_errors
+        );
+        u_harness.expect_text_string(
+            SELECTOR, image_sha256, 1, 31, "FROG TETRIS",
+            oracle_checks, oracle_errors
+        );
+        u_harness.expect_text_string(
+            SELECTOR, image_sha256, 2, 14, "000460",
+            oracle_checks, oracle_errors
+        );
+        u_harness.expect_text_string(
+            SELECTOR, image_sha256, 2, 28, "002",
+            oracle_checks, oracle_errors
+        );
+        u_harness.expect_text_string(
+            SELECTOR, image_sha256, 2, 39, "02",
+            oracle_checks, oracle_errors
+        );
+        u_harness.expect_text_string(
+            SELECTOR, image_sha256, 2, 48, "350",
+            oracle_checks, oracle_errors
+        );
+        u_harness.expect_text_string(
+            SELECTOR, image_sha256, 6, 36, "005",
+            oracle_checks, oracle_errors
+        );
+        u_harness.expect_text_string(
+            SELECTOR, image_sha256, 20, 9, "..........",
+            oracle_checks, oracle_errors
+        );
+        u_harness.expect_text_string(
+            SELECTOR, image_sha256, 21, 9, "..........",
+            oracle_checks, oracle_errors
+        );
+        for (int column = 12; column <= 15; ++column)
+            u_harness.expect_host_byte(
+                SELECTOR, image_sha256,
+                $sformatf("next-active-i-row5-column%0d", column),
+                FROG_VGA_TEXT_BASE_ADDR + 5 * FROG_VGA_TEXT_COLS + column,
+                8'hb2, oracle_checks, oracle_errors
+            );
+
+        $display("Tetris input evidence: pieces=5 lines=2 level=2 score=460 uart_requests=%0d retires_after_input=%0d",
+                 u_harness.uart_application_request_count,
+                 u_harness.retire_count - retires_before_input);
+        $display("SoC software TB summary: selector=%s image_sha256=%s retires=%0d reference_checks=%0d image_load_checks=%0d input_checks=%0d oracle_checks=%0d errors=%0d",
+                 SELECTOR, image_sha256, env.scoreboard.checked_count,
+                 env.reference_model.observed_commits, image_checks,
+                 input_checks, oracle_checks,
+                 env.scoreboard.error_count + image_errors + input_errors +
+                 oracle_errors);
+        if (env.passed && image_errors == 0 && input_errors == 0 &&
+            oracle_errors == 0) begin
+            $display("RESULT: PASS");
+            $finish;
+        end
+        $display("RESULT: FAIL");
+        $fatal(1);
+    end
+endmodule

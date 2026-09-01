@@ -2,7 +2,7 @@
 
 Level 1 is the broader platform review-confidence suite. It includes Level 0 and
 adds structured-DV compile, software-image contracts, and executable SoC
-software. Its 4080-second planning budget equals the sum of all seventeen
+software. Its 4380-second planning budget equals the sum of all eighteen
 expanded per-test timeouts; individual timeouts remain the enforced limits.
 
 ```text
@@ -27,9 +27,10 @@ python tools/build/frog_builder.py -regression -level level1
 | `vga-pixel-soc-software` | Build and execute the VGA demo with image, retire, memory, pixel, blanking, sync, and CDC-status oracles. |
 | `console-demo-soc-software` | Build and execute the console demo with serialized PS2/UART Set-2 input, malformed-entry recovery, pending-event ownership, event-level source alternation, retire, signature, text/color, and final-state oracles. |
 | `hello-name-soc-software` | Run the minimal stdio program on two SoCs, type `Ada` through serialized PS/2 and packet-UART paths, and compare retire, signature, prompt, echo, and greeting. |
+| `tetris-game-soc-software` | Run the deterministic five-O opening through serialized packet-UART Set-2 input and check movement, hard drop, lock, two-line clear, score, level, and live VGA state. |
 | `uart-application-input-soc-software` | Serialize one application-input packet through the real dispatcher/FIFO/MMIO path, require CPU retirement before/during/after consumption, and exclude host-memory, halt, and reset-PC activity. |
 
-A clean expanded Level 1 run selects seventeen entries and all seventeen execute
+A clean expanded Level 1 run selects eighteen entries and all eighteen execute
 and pass. The stable `cpu-software-image-contract` label now supplies real
 CPU/SoC execution evidence.
 

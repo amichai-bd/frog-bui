@@ -357,6 +357,7 @@ def build(
     manifest_path: Path,
     output_dir: Path,
     toolchain_backend: str = "native",
+    compile_defines: tuple[str, ...] = (),
 ) -> dict:
     """Build one checked-in selector manifest into the declared artifact set."""
     if toolchain_backend not in TOOLCHAIN_BACKENDS:
@@ -422,6 +423,20 @@ def build(
         }
     compiler = toolchain["prefix"] + "gcc"
 
+    invalid_defines = [
+        item for item in compile_defines
+        if not isinstance(item, str) or
+        re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:=[A-Za-z0-9_]+)?", item) is None
+    ]
+    if invalid_defines:
+        clear_declared_outputs(output_dir, selector)
+        return {
+            "ok": False, "compiler": compiler,
+            "toolchain_backend": toolchain_backend,
+            "reason": "invalid compile define: " + ", ".join(map(str, invalid_defines)),
+            "commands": [], "written": [],
+        }
+
     # Discovery failures are not rebuild attempts: preserve a previously
     # generated image so a second host can hash-verify and simulate it. Once a
     # usable compiler is present, clear every declared output before rebuilding.
@@ -435,6 +450,7 @@ def build(
         "-ffreestanding", "-fno-builtin", "-Os", "-g",
         f"-ffile-prefix-map={repo_root}=.", f"-fdebug-prefix-map={repo_root}=.",
         f"-I{repo_root / 'src' / 'sw' / 'include'}",
+        *(f"-D{item}" for item in compile_defines),
     ]
     commands = []
     objects = []

@@ -200,6 +200,7 @@ and observes the passing signature plus final VGA state. Demo contracts addition
 | `console-demo` | Host tests exercise strict decode, tri-state sources, ownership/recovery, and source-free event projection; level1 combines serialized PS2 and packet-UART Set-2 input before checking `FROG CONSOLE` and signature `0x434f4e53`. |
 | `hello-name` | Minimal public stdio consumer; level1 runs identical `Ada` interaction through serialized PS/2 and packet-UART input and checks exact prompt/echo/greeting VGA cells plus signature `0x48454c4f`. |
 | `hello-name-explicit` | Same executable behavior with every polling/translation/line/format layer local and no includes; directly runnable through the shared hello-name SoC test. |
+| `tetris-game` | Hosted C checks execute deterministic tetromino, move/rotate/drop, lock, clear, score/level, and game-over rules; level1 sends serialized packet-UART Set-2 events through the running SoC and checks the five-O two-line clear in live VGA text state. |
 | `uart-application-input` | A focused target image polls UART status, consumes `0xa5` through `frog_uart_getc`, retires before/during/after the serialized packet, and writes signature `0x5541494e`. |
 | `fpga-demo` | Source/artifact wiring and initialized signature symbol `0x46504741`; no simulation selector. |
 | `snake-game` | Source/artifact wiring, public console/display dependencies, and initialized signature symbol `0x534e414b`; no simulation selector. |
@@ -231,6 +232,12 @@ consumption without any debug-control side effect.
 drives physical PS/2 serial frames into one and packet-UART Set-2 bytes into the
 other, and requires identical `Ada` prompt, echo, greeting, signature, and
 retire results. The explicit selector reuses this test on demand.
+`tetris-game-soc-software` uses a descriptor-owned polling-delay define only to
+reduce simulation wall time. It drives 17 packet-UART Set-2 make events through
+the real dispatcher/FIFO and common keyboard event API, places the five opening
+O pieces, and observes the far-left lock plus score `000460`, lines `002`, level
+`02`, drop `350MS`, cleared bottom rows, and next active I piece through live
+VGA host reads while the CPU keeps retiring.
 The common harness
 centralizes controlled
 memory hierarchy used only for poison/load/sentinel setup. A verified

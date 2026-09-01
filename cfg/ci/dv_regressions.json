@@ -123,7 +123,7 @@
     },
     "level1": {
       "purpose": "Broader platform review confidence including level0 and implemented integration contracts.",
-      "runtime_budget_seconds": 4080,
+      "runtime_budget_seconds": 4380,
       "_timeout_comment": "runtime_budget_seconds is the planning limit for this complete level; each test's timeout_seconds is enforced by the builder.",
       "ci_policy": "nightly, pre-merge on request, or manual on a self-hosted simulator runner",
       "includes": [
@@ -250,6 +250,21 @@
           "failure_triage": "Inspect the generated image, serialized PS/2 and UART Set-2 streams, FIFO/MMIO polling, retire comparison, signature, and exact prompt/name/greeting VGA cells."
         },
         {
+          "label": "tetris-game-soc-software",
+          "_comment": "Builds Tetris and places the five deterministic opening O pieces through serialized packet-UART Set-2 input before checking movement, lock, two-line clear, score, level, and VGA state.",
+          "selector": "tetris-game",
+          "builder_action": "-software_image_sim",
+          "args": ["-selector", "tetris-game"],
+          "runner": "self-hosted",
+          "timeout_seconds": 300,
+          "required_log_markers": [
+            "SoC software TB summary: selector=tetris-game",
+            "Tetris input evidence:",
+            "RESULT: PASS"
+          ],
+          "failure_triage": "Inspect the generated image, UART dispatcher/input FIFO, Set-2 decoding, deterministic O-piece placement, CPU progress, locked/cleared VGA cells, score, lines, level, and drop-speed diagnostics."
+        },
+        {
           "label": "uart-application-input-soc-software",
           "_comment": "Builds the focused UART input image and executes a serialized APPLICATION_INPUT packet through the dispatcher, FIFO, MMIO, and actively retiring CPU.",
           "selector": "uart-application-input",
@@ -285,7 +300,7 @@
     },
     "level2": {
       "purpose": "Configured deep policy confidence; global scheduling and gating remain owned by Issue #39.",
-      "runtime_budget_seconds": 4380,
+      "runtime_budget_seconds": 4680,
       "ci_policy": "manual or scheduled on a self-hosted simulator runner until Issue #39 assigns gating",
       "includes": ["level1"],
       "tests": [
