@@ -39,6 +39,7 @@ static const uint8_t frog_dino_reed_glyph[FROG_VGA_GLYPH_HEIGHT] = {
 
 typedef enum {
     FROG_DINO_ACTION_NONE,
+    FROG_DINO_ACTION_START,
     FROG_DINO_ACTION_JUMP,
     FROG_DINO_ACTION_PAUSE,
     FROG_DINO_ACTION_RESTART,
@@ -72,6 +73,9 @@ static frog_dino_action_t frog_dino_poll_action(void)
     }
     if (event.key == FROG_KEY_SPACE) {
         return FROG_DINO_ACTION_JUMP;
+    }
+    if (event.key == FROG_KEY_ENTER) {
+        return FROG_DINO_ACTION_START;
     }
     value = frog_dino_lower((char)event.ascii);
     if (value == 'w') {
@@ -192,6 +196,33 @@ static bool frog_dino_wait_for_restart(void)
     }
 }
 
+static void frog_dino_draw_landing(void)
+{
+    frog_dino_draw_scene();
+    frog_dino_draw_score(0u);
+    (void)frog_vga_text_write(
+        22u, FROG_DINO_PLAYER_COLUMN, FROG_DINO_CROUCH_GLYPH
+    );
+    frog_dino_draw_obstacle(66u, FROG_DINO_REED_GLYPH);
+    (void)frog_vga_text_write_string(12u, 29u, "LILY LEAP READY");
+    (void)frog_vga_text_write_string(14u, 27u, "PRESS ENTER TO START");
+    (void)frog_vga_text_write_string(16u, 25u, "THE COURSE WAITS FOR YOU");
+}
+
+static bool frog_dino_wait_for_start(void)
+{
+    for (;;) {
+        frog_dino_action_t action = frog_dino_poll_action();
+
+        if (action == FROG_DINO_ACTION_START) {
+            return true;
+        }
+        if (action == FROG_DINO_ACTION_QUIT) {
+            return false;
+        }
+    }
+}
+
 static bool frog_dino_run(void)
 {
     uint8_t player_row = 22u;
@@ -281,13 +312,14 @@ int main(void)
     frog_dino_install_art();
     frog_dino_best_score = 0u;
     frog_demo_signature = FROG_DINO_READY;
-    while (frog_dino_run()) {
-    }
-    frog_vga_text_clear();
-    (void)frog_vga_text_write_string(14u, 26u, "FROG RUNNER STOPPED - R TO PLAY");
     for (;;) {
-        if (frog_dino_wait_for_restart()) {
-            while (frog_dino_run()) {
+        frog_dino_draw_landing();
+        if (!frog_dino_wait_for_start() || !frog_dino_run()) {
+            frog_vga_text_clear();
+            (void)frog_vga_text_write_string(
+                14u, 26u, "FROG RUNNER STOPPED - R TO PLAY"
+            );
+            while (!frog_dino_wait_for_restart()) {
             }
         }
     }

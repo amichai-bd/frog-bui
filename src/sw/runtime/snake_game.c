@@ -15,11 +15,13 @@
 #define FROG_SNAKE_WIDTH 44u
 #define FROG_SNAKE_HEIGHT 21u
 #define FROG_SNAKE_MAX_LENGTH 96u
-#define FROG_SNAKE_HEAD_HORIZONTAL_GLYPH 1u
-#define FROG_SNAKE_HEAD_VERTICAL_GLYPH 2u
-#define FROG_SNAKE_BODY_GLYPH 3u
-#define FROG_SNAKE_APPLE_A_GLYPH 4u
-#define FROG_SNAKE_APPLE_B_GLYPH 5u
+#define FROG_SNAKE_HEAD_RIGHT_GLYPH 1u
+#define FROG_SNAKE_HEAD_LEFT_GLYPH 2u
+#define FROG_SNAKE_HEAD_UP_GLYPH 3u
+#define FROG_SNAKE_HEAD_DOWN_GLYPH 4u
+#define FROG_SNAKE_BODY_GLYPH 5u
+#define FROG_SNAKE_APPLE_A_GLYPH 6u
+#define FROG_SNAKE_APPLE_B_GLYPH 7u
 #define FROG_SNAKE_VERTICAL_DELAY_MULTIPLIER 2u
 #ifndef FROG_SNAKE_TICK_DELAY
 #define FROG_SNAKE_TICK_DELAY 0x00030000u
@@ -37,14 +39,25 @@ typedef enum {
     FROG_SNAKE_RIGHT_DIRECTION
 } frog_snake_direction_t;
 
-static const uint8_t frog_snake_head_horizontal_glyph[FROG_VGA_GLYPH_HEIGHT] = {
-    0x00u, 0x00u, 0x3cu, 0x7eu, 0xdbu, 0xffu, 0xffu, 0xdbu,
-    0x7eu, 0x3cu, 0x18u, 0x3cu, 0x18u, 0x00u, 0x00u, 0x00u,
+/* Font bit zero is the leftmost pixel. Each head points and tongues forward. */
+static const uint8_t frog_snake_head_right_glyph[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0x00u, 0x1eu, 0x3fu, 0x3bu, 0x3fu, 0x7fu, 0xffu,
+    0xbfu, 0x7fu, 0x3fu, 0x1eu, 0x00u, 0x00u, 0x00u, 0x00u,
 };
 
-static const uint8_t frog_snake_head_vertical_glyph[FROG_VGA_GLYPH_HEIGHT] = {
-    0x00u, 0x00u, 0x24u, 0x5au, 0x7eu, 0x7eu, 0x3cu, 0x3cu,
-    0x7eu, 0x5au, 0x24u, 0x18u, 0x18u, 0x00u, 0x00u, 0x00u,
+static const uint8_t frog_snake_head_left_glyph[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0x00u, 0x78u, 0xfcu, 0xdcu, 0xfcu, 0xfeu, 0xffu,
+    0xfdu, 0xfeu, 0xfcu, 0x78u, 0x00u, 0x00u, 0x00u, 0x00u,
+};
+
+static const uint8_t frog_snake_head_up_glyph[FROG_VGA_GLYPH_HEIGHT] = {
+    0x14u, 0x08u, 0x1cu, 0x3eu, 0x7fu, 0x77u, 0x7fu, 0x7fu,
+    0x3eu, 0x3eu, 0x1cu, 0x1cu, 0x08u, 0x00u, 0x00u, 0x00u,
+};
+
+static const uint8_t frog_snake_head_down_glyph[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0x00u, 0x00u, 0x08u, 0x1cu, 0x1cu, 0x3eu, 0x3eu,
+    0x7fu, 0x7fu, 0x77u, 0x7fu, 0x3eu, 0x1cu, 0x08u, 0x14u,
 };
 
 static const uint8_t frog_snake_body_glyph[FROG_VGA_GLYPH_HEIGHT] = {
@@ -76,12 +89,16 @@ static frog_keyboard_input_t frog_snake_input;
 static void frog_snake_install_art(void)
 {
     (void)frog_vga_font_write_glyph(
-        FROG_SNAKE_HEAD_HORIZONTAL_GLYPH,
-        frog_snake_head_horizontal_glyph
+        FROG_SNAKE_HEAD_RIGHT_GLYPH, frog_snake_head_right_glyph
     );
     (void)frog_vga_font_write_glyph(
-        FROG_SNAKE_HEAD_VERTICAL_GLYPH,
-        frog_snake_head_vertical_glyph
+        FROG_SNAKE_HEAD_LEFT_GLYPH, frog_snake_head_left_glyph
+    );
+    (void)frog_vga_font_write_glyph(
+        FROG_SNAKE_HEAD_UP_GLYPH, frog_snake_head_up_glyph
+    );
+    (void)frog_vga_font_write_glyph(
+        FROG_SNAKE_HEAD_DOWN_GLYPH, frog_snake_head_down_glyph
     );
     (void)frog_vga_font_write_glyph(
         FROG_SNAKE_BODY_GLYPH, frog_snake_body_glyph
@@ -96,9 +113,16 @@ static void frog_snake_install_art(void)
 
 static uint8_t frog_snake_head_glyph(frog_snake_direction_t direction)
 {
-    return direction == FROG_SNAKE_UP || direction == FROG_SNAKE_DOWN ?
-           FROG_SNAKE_HEAD_VERTICAL_GLYPH :
-           FROG_SNAKE_HEAD_HORIZONTAL_GLYPH;
+    if (direction == FROG_SNAKE_UP) {
+        return FROG_SNAKE_HEAD_UP_GLYPH;
+    }
+    if (direction == FROG_SNAKE_DOWN) {
+        return FROG_SNAKE_HEAD_DOWN_GLYPH;
+    }
+    if (direction == FROG_SNAKE_LEFT_DIRECTION) {
+        return FROG_SNAKE_HEAD_LEFT_GLYPH;
+    }
+    return FROG_SNAKE_HEAD_RIGHT_GLYPH;
 }
 
 static void frog_snake_write_at(uint8_t x, uint8_t y, uint8_t value)
@@ -241,6 +265,33 @@ static bool frog_snake_wait_for_restart(void)
     }
 }
 
+static void frog_snake_draw_landing(void)
+{
+    frog_snake_draw_frame();
+    (void)frog_vga_text_write_string(11u, 29u, "POND PATROL READY");
+    (void)frog_vga_text_write_string(13u, 27u, "PRESS ENTER TO START");
+    (void)frog_vga_text_write_string(15u, 24u, "THE SNAKE WILL WAIT FOR YOU");
+}
+
+static bool frog_snake_wait_for_start(void)
+{
+    for (;;) {
+        frog_keyboard_event_t event;
+
+        if (frog_keyboard_input_poll(&frog_snake_input, &event) !=
+                FROG_KEYBOARD_POLL_EVENT ||
+            !event.pressed) {
+            continue;
+        }
+        if (event.key == FROG_KEY_ENTER) {
+            return true;
+        }
+        if (frog_snake_lower((char)event.ascii) == 'q') {
+            return false;
+        }
+    }
+}
+
 static bool frog_snake_run(void)
 {
     frog_snake_point_t snake[FROG_SNAKE_MAX_LENGTH];
@@ -360,13 +411,14 @@ int main(void)
     frog_snake_install_art();
     frog_snake_ticks = 0u;
     frog_demo_signature = FROG_SNAKE_READY;
-    while (frog_snake_run()) {
-    }
-    frog_vga_text_clear();
-    (void)frog_vga_text_write_string(14u, 27u, "FROG SNAKE STOPPED - R TO PLAY");
     for (;;) {
-        if (frog_snake_wait_for_restart()) {
-            while (frog_snake_run()) {
+        frog_snake_draw_landing();
+        if (!frog_snake_wait_for_start() || !frog_snake_run()) {
+            frog_vga_text_clear();
+            (void)frog_vga_text_write_string(
+                14u, 27u, "FROG SNAKE STOPPED - R TO PLAY"
+            );
+            while (!frog_snake_wait_for_restart()) {
             }
         }
     }

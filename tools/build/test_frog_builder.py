@@ -1467,11 +1467,11 @@ class RegressionRunnerTests(unittest.TestCase):
                     "frog_tetris_clear_lines",
                     "frog_tetris_update_level",
                     "LEVEL 01",
-                    "FROG_TETRIS_ACTIVE_GLYPH",
-                    "FROG_TETRIS_LOCKED_GLYPH",
-                    "FROG_TETRIS_GHOST_GLYPH",
-                    "GHOST = LANDING GUIDE",
-                    "DETERMINISTIC PRACTICE BAG",
+                    "FROG_TETRIS_ACTIVE_LEFT_GLYPH",
+                    "FROG_TETRIS_LOCKED_LEFT_GLYPH",
+                    "FROG_TETRIS_GHOST_LEFT_GLYPH",
+                    "GHOST OUTLINE = LANDING GUIDE",
+                    "PRESS ENTER TO START",
                     "for (;;)",
                 ),
                 "simulation_first": True,
@@ -1593,13 +1593,25 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("FROG_SNAKE_VERTICAL_DELAY_MULTIPLIER 2u", snake)
         self.assertIn("limit *= FROG_SNAKE_VERTICAL_DELAY_MULTIPLIER", snake)
         self.assertIn("FROG_SNAKE_APPLE_B_GLYPH", snake)
+        self.assertIn("FROG_SNAKE_HEAD_RIGHT_GLYPH", snake)
+        self.assertIn("FROG_SNAKE_HEAD_LEFT_GLYPH", snake)
+        self.assertIn("FROG_SNAKE_HEAD_UP_GLYPH", snake)
+        self.assertIn("FROG_SNAKE_HEAD_DOWN_GLYPH", snake)
+        self.assertIn("PRESS ENTER TO START", snake)
+        self.assertIn("PRESS ENTER TO START", runner)
         self.assertIn("event.key == FROG_KEY_SPACE", tetris)
         self.assertIn("FROG_TETRIS_ACTION_SOFT_DROP_RELEASE", tetris)
+        self.assertIn("FROG_TETRIS_ACTION_HARD_DROP_RELEASE", tetris)
         self.assertIn("#define FROG_TETRIS_CELL_WIDTH 2u", tetris)
         self.assertIn("FROG_TETRIS_SOFT_DROP_DIVISOR 4u", tetris)
-        self.assertIn("frog_tetris_add_drop_points(2u)", tetris)
-        self.assertIn("level_multiplier < frog_tetris_level", tetris)
-        for selector in ("dino-game", "snake-game"):
+        self.assertIn("frog_tetris_score += occupied_cells", tetris)
+        self.assertIn("if (piece->scored)", tetris)
+        self.assertEqual(tetris.count("frog_tetris_score +="), 1)
+        self.assertNotIn("frog_tetris_add_drop_points", tetris)
+        self.assertIn("FROG_TETRIS_CLEAR_LEFT_GLYPH", tetris)
+        self.assertIn("frog_tetris_draw_next", tetris)
+        self.assertIn("PRESS ENTER", tetris)
+        for selector in ("dino-game", "snake-game", "tetris-game"):
             manifest = json.loads((
                 image_root / f"{selector}.manifest.json"
             ).read_text(encoding="utf-8"))

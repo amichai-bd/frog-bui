@@ -540,21 +540,28 @@ static bool test_tetris_deterministic_game_rules(void)
     CHECK(frog_tetris_move(&piece, 1, 0));
     CHECK(frog_tetris_rotate(&piece));
     CHECK(piece.rotation == 1u);
+    CHECK(frog_tetris_score == 0u);
 
     frog_tetris_reset_board();
     piece = frog_tetris_spawn(FROG_TETRIS_O);
-    CHECK(frog_tetris_move(&piece, 0, 1));
-    CHECK(piece.y == 1);
-    dropped = 0u;
-    while (frog_tetris_move(&piece, 0, 1)) {
-        ++dropped;
+    for (index = 0u; index < 10u; ++index) {
+        CHECK(frog_tetris_soft_drop(&piece));
     }
-    CHECK(dropped == 15u);
+    CHECK(piece.y == 10);
+    CHECK(frog_tetris_score == 0u);
+    frog_tetris_hard_drop(&piece);
+    dropped = (uint32_t)piece.y;
+    CHECK(dropped == 16u);
     CHECK(!frog_tetris_move(&piece, 0, 1));
+    CHECK(frog_tetris_score == 0u);
     frog_tetris_lock(&piece);
     CHECK(frog_tetris_pieces == 1u);
+    CHECK(frog_tetris_score == 4u);
     CHECK(frog_tetris_board[16][4] == 1u);
     CHECK(frog_tetris_board[17][5] == 1u);
+    frog_tetris_lock(&piece);
+    CHECK(frog_tetris_pieces == 1u);
+    CHECK(frog_tetris_score == 4u);
 
     frog_tetris_reset_board();
     for (row = FROG_TETRIS_HEIGHT - 2;
@@ -572,11 +579,10 @@ static bool test_tetris_deterministic_game_rules(void)
     }
     CHECK(dropped == 16u);
     frog_tetris_lock(&piece);
+    CHECK(frog_tetris_score == 4u);
     CHECK(frog_tetris_clear_lines() == 2u);
     CHECK(frog_tetris_lines == 2u);
-    CHECK(frog_tetris_score == 300u);
-    CHECK(frog_tetris_drop_points == 0u);
-    CHECK(frog_tetris_line_points == 300u);
+    CHECK(frog_tetris_score == 4u);
     CHECK(frog_tetris_level == 2u);
     CHECK(frog_tetris_drop_ms == 350u);
     for (row = 0; row < FROG_TETRIS_HEIGHT; ++row) {
@@ -595,10 +601,18 @@ static bool test_tetris_deterministic_game_rules(void)
     frog_tetris_board[1][4] = 1u;
     CHECK(!frog_tetris_fits(&piece));
     frog_tetris_draw_frame();
-    frog_tetris_draw(NULL, FROG_TETRIS_I, "GAME OVER");
+    frog_tetris_draw(
+        NULL, FROG_TETRIS_I, FROG_TETRIS_STATE_GAME_OVER
+    );
     CHECK(memcmp(
-        &text_bytes[7u * FROG_VGA_TEXT_COLS + 45u], "GAME OVER", 9u
+        &text_bytes[11u * FROG_VGA_TEXT_COLS + 38u], "GAME OVER", 9u
     ) == 0);
+    for (column = 38; column <= 44; column += 2) {
+        CHECK(text_bytes[6u * FROG_VGA_TEXT_COLS + (size_t)column] ==
+              FROG_TETRIS_ACTIVE_LEFT_GLYPH);
+        CHECK(text_bytes[6u * FROG_VGA_TEXT_COLS + (size_t)column + 1u] ==
+              FROG_TETRIS_ACTIVE_RIGHT_GLYPH);
+    }
     return true;
 }
 

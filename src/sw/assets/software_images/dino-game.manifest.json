@@ -34,10 +34,11 @@
     "order": 30,
     "title": "FROG Runner",
     "description": "Leap a real custom-pixel frog over reeds, chase a best score, and light the board as you run.",
-    "controls": "Space or W jumps; P pauses, R restarts, and Q quits.",
+    "controls": "Press Start/Enter from the landing page. Space or W jumps; P pauses, R returns to the landing page, and Q quits.",
     "accent": "cyan",
-    "accepted_keys": ["space", "w", "p", "r", "q"],
+    "accepted_keys": ["enter", "space", "w", "p", "r", "q"],
     "buttons": [
+      {"key": "enter", "label": "Start"},
       {"key": "space", "label": "Jump"},
       {"key": "p", "label": "Pause"},
       {"key": "r", "label": "Restart"},

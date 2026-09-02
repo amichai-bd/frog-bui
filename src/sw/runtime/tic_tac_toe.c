@@ -261,7 +261,27 @@ static void frog_tic_show_match_result(uint32_t round_count)
         (void)frog_vga_text_write_string(15u, 32u, "MATCH DRAW");
         frog_ledr_write(0x0aau);
     }
-    (void)frog_vga_text_write_string(19u, 22u, "GAME OVER - RESET TO PLAY AGAIN");
+    (void)frog_vga_text_write_string(
+        19u, 22u, "GAME OVER - PRESS ENTER FOR MENU"
+    );
+}
+
+static void frog_tic_show_landing(void)
+{
+    frog_vga_text_clear();
+    frog_vga_text_color_write(0x0eu, 0x00u);
+    (void)frog_vga_text_write_string(
+        5u, 24u, "~ FROG TIC-TAC-TOE ~"
+    );
+    (void)frog_vga_text_write_string(
+        10u, 27u, "LILY LEAGUE READY"
+    );
+    (void)frog_vga_text_write_string(
+        13u, 27u, "PRESS ENTER TO START"
+    );
+    (void)frog_vga_text_write_string(
+        17u, 20u, "TWO PLAYERS - NAMES - 1 TO 9 ROUNDS"
+    );
 }
 
 static uint32_t frog_tic_setup(void)
@@ -294,18 +314,14 @@ static uint32_t frog_tic_setup(void)
     return rounds;
 }
 
-int main(void)
+static void frog_tic_play_match(void)
 {
     uint32_t round_count = frog_tic_setup();
 
-    frog_ps2_set_enabled(true);
-    frog_keyboard_input_init(&frog_tic_input);
-    frog_keyboard_input_clear(&frog_tic_input);
     frog_tic_round = 0u;
     frog_tic_x_score = 0u;
     frog_tic_o_score = 0u;
     frog_tic_draws = 0u;
-    frog_demo_signature = FROG_TIC_TAC_TOE_READY;
 
     for (frog_tic_round = 1u;
          frog_tic_round <= round_count;
@@ -340,6 +356,19 @@ int main(void)
     }
 
     frog_tic_show_match_result(round_count);
+}
+
+int main(void)
+{
+    frog_ps2_set_enabled(true);
+    frog_keyboard_input_init(&frog_tic_input);
+    frog_keyboard_input_clear(&frog_tic_input);
+    frog_demo_signature = FROG_TIC_TAC_TOE_READY;
+
     for (;;) {
+        frog_tic_show_landing();
+        frog_tic_wait_for_enter();
+        frog_tic_play_match();
+        frog_tic_wait_for_enter();
     }
 }

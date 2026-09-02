@@ -174,7 +174,10 @@ packet-UART Set-2 input. The focused Games controller captures only the active
 manifest whitelist, ignores repeat and browser modifier shortcuts, and sends a
 complete acknowledged tap through a bounded serialized queue. On-screen
 buttons reuse that endpoint. Ordinary form fields and tabs are never globally
-hijacked. Game output remains VGA/LED-backed, and no SW9 UART mode exists.
+hijacked. Manifest spellings such as `space`, `enter`, and `backspace` normalize
+to the same Set-2 keys as browser keyboard events, so focused laptop keys and
+on-screen controls cannot diverge. Game output remains VGA/LED-backed, and no
+SW9 UART mode exists.
 
 ## Packetized Application Input
 

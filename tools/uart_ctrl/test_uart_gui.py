@@ -554,7 +554,26 @@ class ControllerTests(unittest.TestCase):
             )
         )
         with self.assertRaisesRegex(GuiError, "not a supported control"):
+            self.controller.game_input_key("0")
+
+    def test_every_landing_page_start_button_emits_enter_tap(self) -> None:
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        transport = self.transports[-1]
+        for selector in ("snake-game", "dino-game", "tic-tac-toe", "tetris-game"):
+            self.controller._active_game_selector = selector
+            self.controller._cpu_state = "running"
+            before = len(transport.packets)
             self.controller.game_input_key("enter")
+            self.assertEqual(wait_operation(self.controller)["status"], "passed")
+            self.assertEqual(
+                [
+                    int.from_bytes(packet[8:12], "little")
+                    for packet in transport.packets[before:]
+                ],
+                [0x5A, 0x5AF0],
+                selector,
+            )
 
     def test_every_game_emits_its_representative_set2_tap(self) -> None:
         self.controller.connect("COM_TEST", 115200, 0.1)
@@ -625,14 +644,14 @@ class ControllerTests(unittest.TestCase):
         })
         expected_keys = {
             "fpga-demo": ["y", "n", "q", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "backspace", "enter"],
-            "snake-game": ["w", "a", "s", "d", "p", "r", "q"],
-            "dino-game": ["space", "w", "p", "r", "q"],
+            "snake-game": ["enter", "w", "a", "s", "d", "p", "r", "q"],
+            "dino-game": ["enter", "space", "w", "p", "r", "q"],
             "tic-tac-toe": [
                 *list("abcdefghijklmnopqrstuvwxyz"),
                 "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
                 "space", "backspace", "enter",
             ],
-            "tetris-game": ["a", "d", "w", "s", "space", "p", "r", "q"],
+            "tetris-game": ["enter", "a", "d", "w", "s", "space", "p", "r", "q"],
         }
         self.assertEqual(
             {selector: game["accepted_keys"] for selector, game in games.items()},
@@ -876,6 +895,9 @@ class HttpAndAssetTests(unittest.TestCase):
         self.assertIn('$("gameKeyCapture").onkeyup', script)
         self.assertIn('queueGameKey(normalized.wire, "press")', script)
         self.assertIn('queueGameKey(normalized.wire, "release")', script)
+        self.assertIn('value === "space"', script)
+        self.assertIn('enter: "enter"', script)
+        self.assertIn('backspace: "backspace"', script)
         self.assertIn("deactivateGameKeyboard(false)", script)
         self.assertNotIn("document.onkeydown", script)
         self.assertNotIn("/api/arcade/command", script)

@@ -35,10 +35,11 @@
     "order": 20,
     "title": "FROG Snake",
     "description": "Guide a custom-pixel snake through the pond, chase animated apples, and grow without crashing.",
-    "controls": "W/A/S/D move; P pauses, R restarts, and Q quits.",
+    "controls": "Press Start/Enter from the landing page. W/A/S/D move; P pauses, R returns to the landing page, and Q quits.",
     "accent": "green",
-    "accepted_keys": ["w", "a", "s", "d", "p", "r", "q"],
+    "accepted_keys": ["enter", "w", "a", "s", "d", "p", "r", "q"],
     "buttons": [
+      {"key": "enter", "label": "Start"},
       {"key": "w", "label": "Up"},
       {"key": "a", "label": "Left"},
       {"key": "s", "label": "Down"},

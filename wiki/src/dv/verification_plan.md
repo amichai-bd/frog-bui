@@ -234,11 +234,14 @@ drives physical PS/2 serial frames into one and packet-UART Set-2 bytes into the
 other, and requires identical `Ada` prompt, echo, greeting, signature, and
 retire results. The explicit selector reuses this test on demand.
 `tetris-game-soc-software` uses a descriptor-owned polling-delay define only to
-reduce simulation wall time. It drives 17 packet-UART Set-2 make events through
-the real dispatcher/FIFO and common keyboard event API, places the five opening
-O pieces, and observes the far-left lock plus score `000460`, lines `002`, level
-`02`, drop `350MS`, cleared bottom rows, and next active I piece through live
-VGA host reads while the CPU keeps retiring.
+reduce simulation wall time. It observes the inert landing page, drives complete
+packet-UART Set-2 taps through the real dispatcher/FIFO and common keyboard
+event API, proves horizontal movement and hard drop add no points, and places
+the five opening O pieces. Hosted executable rules separately prove rotation
+and soft drop leave score at zero. The SoC test observes the far-left lock plus lock-only score
+`000020`, lines `002`, level `02`, speed `350MS`, distinct active/locked/ghost
+glyphs, cleared bottom rows, and the exact next-piece preview through live VGA
+host reads while the CPU keeps retiring.
 The common harness
 centralizes controlled
 memory hierarchy used only for poison/load/sentinel setup. A verified

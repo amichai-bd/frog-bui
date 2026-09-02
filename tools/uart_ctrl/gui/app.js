@@ -485,8 +485,15 @@ function deactivateGameKeyboard(releaseKeys = true) {
 }
 
 function normalizeGameKey(value) {
-  if (value === " " || value === "Spacebar") return {canonical: "space", wire: "space"};
-  const special = {Enter: "enter", Backspace: "backspace"};
+  if (value === " " || value === "Spacebar" || value === "Space" || value === "space") {
+    return {canonical: "space", wire: "space"};
+  }
+  const special = {
+    Enter: "enter",
+    enter: "enter",
+    Backspace: "backspace",
+    backspace: "backspace",
+  };
   if (special[value]) return {canonical: special[value], wire: special[value]};
   if (value.length === 1 && /^[a-z0-9]$/i.test(value)) {
     return {canonical: value.toLowerCase(), wire: value};
