@@ -3,439 +3,391 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="F.R.O.G stdio hardware and software architecture technical presentation">
+  <meta name="description" content="A progressive, interactive explanation of how FROG implements printf and scanf across software and FPGA hardware">
   <title>F.R.O.G — stdio Hardware &amp; Software Architecture</title>
   <link rel="stylesheet" href="assets/frog-presentation-series.css">
-  <style>
-    .stdio-lanes { display: grid; gap: 1.15rem; }
-    .stdio-lane { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .72rem; align-items: stretch; }
-    .stdio-lane .node { min-height: 5.8rem; padding: .72rem; }
-    .stdio-lane .node:not(:last-child)::after { content: "→"; position: absolute; right: -.72rem; top: 50%; z-index: 2; color: var(--accent); transform: translateY(-50%); }
-    .lane-label { align-self: center; color: var(--accent); font-size: .76rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; writing-mode: vertical-rl; transform: rotate(180deg); }
-    .boundary-grid { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); gap: .72rem; align-items: stretch; }
-    .boundary-grid .boundary { display: grid; place-items: center; padding: .7rem; border: 1px solid var(--line); color: var(--muted); text-align: center; font-size: clamp(.72rem, 1vw, .9rem); line-height: 1.3; }
-    .boundary.software { border-top: 4px solid var(--accent); }
-    .boundary.protocol { border-top: 4px solid var(--gold); }
-    .boundary.hardware { border-top: 4px solid var(--accent-2); }
-    .code-card { margin: 0; padding: 1.1rem 1.25rem; border: 1px solid var(--line); background: #050b10; color: var(--ink); font: 700 clamp(.8rem, 1.15vw, 1rem)/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
-    .round-trip { display: grid; grid-template-columns: minmax(15rem, .7fr) minmax(0, 1.3fr); gap: 1.25rem; align-items: stretch; }
-    .round-trip > .callout { grid-column: 1 / -1; }
-    .compact-flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .62rem; }
-    .compact-flow .node { min-height: 5.4rem; padding: .68rem; }
-    .contract-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }
-    .contract { padding: 1rem; border-top: 4px solid var(--accent); background: color-mix(in srgb, var(--surface) 84%, transparent); }
-    .contract strong { display: block; color: var(--ink); font-size: clamp(.92rem, 1.3vw, 1.12rem); }
-    .contract span { display: block; margin-top: .4rem; color: var(--muted); font-size: clamp(.74rem, 1vw, .9rem); line-height: 1.35; }
-    @media (max-width: 70rem) {
-      .stdio-lane, .compact-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .stdio-lane .node::after { display: none; }
-      .boundary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .lane-label { writing-mode: horizontal-tb; transform: none; }
-    }
-    @media (max-width: 52rem) {
-      .round-trip { grid-template-columns: 1fr; }
-      .contract-grid { grid-template-columns: 1fr 1fr; }
-    }
-    @media (max-width: 34rem) {
-      .stdio-lane, .compact-flow, .boundary-grid, .contract-grid { grid-template-columns: 1fr; }
-    }
-  </style>
+  <link rel="stylesheet" href="assets/frog-stdio-learning.css">
 </head>
 <body>
   <main class="deck-shell" aria-label="F.R.O.G stdio hardware and software architecture presentation">
     <div class="slides" aria-live="polite">
-      <section class="slide is-active" data-slide aria-labelledby="slide-1-title" tabindex="-1">
+      <section class="slide is-active" data-slide data-guide="guide-1" aria-labelledby="slide-1-title" tabindex="-1">
         <header class="slide-head">
-          <p class="eyebrow">F.R.O.G lecture series · HW/SW interfaces</p>
-          <h1 id="slide-1-title">FROG <span class="accent">stdio</span></h1>
-          <p class="lead">What must exist—from C callbacks to FPGA pixels and keyboard packets—for <span class="mono">printf</span> and <span class="mono">scanf</span> to work.</p>
+          <p class="eyebrow">F.R.O.G lecture series · stdio without magic</p>
+          <h1 id="slide-1-title">What does <span class="accent">stdio</span> really require?</h1>
+          <p class="lead">One familiar line hides a complete software-to-hardware system.</p>
         </header>
-        <div class="slide-canvas hero-layout">
+        <div class="slide-canvas opening-question">
           <div>
-            <p class="claim">A freestanding CPU has no automatic terminal. FROG builds an explicit path out to the monitor and an explicit path back from input hardware.</p>
-            <div class="callout"><span class="status implemented">Implemented</span> Current merged architecture on <span class="mono">main</span>.</div>
+            <pre class="stdio-code"><span class="dim">#include &lt;stdio.h&gt;</span>
+
+printf(<span class="value">"Hello World"</span>);</pre>
+            <p class="frog-reality">On FROG the explicit API is <span class="mono">&lt;frog/stdio.h&gt;</span>, <span class="mono">frog_printf</span>, and <span class="mono">frog_scanf</span>. The question is what must exist underneath them.</p>
+            <button class="learn-more" type="button" data-deep-dive="deep-frog-stdio">Why FROG has its own stdio</button>
           </div>
-          <div class="hero-mark" aria-label="C stdio connected to FPGA hardware">
-            <div class="hero-ring"><div class="hero-core">C<br>↕<br>FPGA</div></div>
-          </div>
+          <div class="question-orbit" aria-label="Question: what happens below a printf call"><strong>?</strong></div>
         </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>01 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/uart_ctrl/uart_ctrl.sv; GitHub Issues #179, #180, #184, and #207; merged PRs #193, #197, #198, and #211.</aside>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>01 / 11</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; wiki/src/sw/BKM-sw.md; wiki/src/sw/platform-stack/console-io.md. FROG is a freestanding RV32I target and intentionally supplies frog_printf/frog_scanf rather than claiming hosted libc stdio.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-2-title" tabindex="-1" hidden>
+      <section class="slide" data-slide data-guide="guide-2" aria-labelledby="slide-2-title" tabindex="-1" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Bare metal changes the question</p>
-          <h2 id="slide-2-title">“stdio” Has to Be Built</h2>
-          <p class="claim">There is no OS, hosted libc, stdin device, or stdout stream hiding below the C call.</p>
+          <p class="eyebrow">The map for the whole story</p>
+          <h2 id="slide-2-title">stdio makes two promises</h2>
+          <p class="claim">Output must carry information from a C program to a person. Input must carry a person’s action back to the program.</p>
+        </header>
+        <div class="slide-canvas promise-map" aria-label="Simple output and input directions">
+          <div class="promise-lane output"><strong class="promise-label">Output</strong><div class="promise-step">C program</div><div class="promise-step">software</div><div class="promise-step">CPU + memory</div><div class="promise-step">VGA hardware</div><div class="promise-step">screen</div></div>
+          <div class="promise-lane input"><strong class="promise-label">Input</strong><div class="promise-step">keyboard</div><div class="promise-step">input hardware</div><div class="promise-step">CPU access</div><div class="promise-step">software</div><div class="promise-step">C variable</div></div>
+        </div>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>02 / 11</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio.c; src/sw/runtime/console_io.c; src/sw/runtime/keyboard_input.c; src/sw/runtime/vga_text.c; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv. This is an intentionally simplified orientation map; later slides introduce each named boundary only when the story needs it.</aside>
+      </section>
+
+      <section class="slide" data-slide data-guide="guide-3" aria-labelledby="slide-3-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Output journey · one character</p>
+          <h2 id="slide-3-title"><span class="mono">frog_printf("A")</span> first produces an <span class="accent">A</span></h2>
+          <p class="claim">Software must decide what character to write and where the next character belongs.</p>
         </header>
         <div class="slide-canvas">
-          <div class="stack" aria-label="Layers required to construct FROG standard input and output">
-            <div class="stack-layer"><strong>C application</strong><span><span class="mono">frog_printf</span> · <span class="mono">frog_scanf</span></span></div>
-            <div class="stack-layer"><strong>Software policy</strong><span>formatting · parsing · line editing · echo · cursor</span></div>
-            <div class="stack-layer"><strong>Boundary contracts</strong><span>callbacks · polling · MMIO · memory layout</span></div>
-            <div class="stack-layer"><strong>Hardware mechanisms</strong><span>CPU bus · FIFOs · PS/2 · packet UART · VGA scanout</span></div>
+          <div class="story-flow" aria-label="Software path from frog_printf to cursor position">
+            <article class="story-step"><strong>C call</strong><span class="mono">frog_printf("A")</span></article>
+            <article class="story-step emphasis"><strong>Formatting software</strong><span>walks the format text</span><span class="character-token">A</span><button class="learn-more" type="button" data-deep-dive="deep-printf-chain">Open the real call chain</button></article>
+            <article class="story-step"><strong>Console output</strong><span>receives one character</span><button class="learn-more" type="button" data-deep-dive="deep-output-callback">Why use a callback?</button></article>
+            <article class="story-step"><strong>Cursor state</strong><span>row 0 · column 0</span><button class="learn-more" type="button" data-deep-dive="deep-cursor">What the cursor owns</button></article>
           </div>
-          <p class="equation">stdio = software meaning + hardware transport</p>
+          <div class="cursor-state" aria-label="Text cells with the software cursor at the first cell"><span class="cursor-cell">A</span><span>·</span><span>·</span><span>·</span><span>·</span><span>·</span></div>
         </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>02 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/crt0.S; src/sw/frog.ld; src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; wiki/src/sw/BKM-sw.md; wiki/src/sw/platform-stack/console-io.md. FROG is compiled with a freestanding RV32I toolchain and supplies its own runtime and I/O services.</aside>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>03 / 11</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio.c frog_printf/frog_vprintf; src/sw/runtime/console_io.c frog_output_vprintf/frog_emit_character/frog_console_output_putc/frog_console_putc; src/sw/include/frog/console_io.h frog_console_t. The default stdio facade owns a static frog_console_t with row, column, and clipped state.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-3-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">One system · two directions</p>
-          <h2 id="slide-3-title">The Complete HW/SW Architecture</h2>
-          <p class="claim">Output carries formatted characters toward VGA; input carries Set-2 bytes toward parsed C values.</p>
-        </header>
-        <div class="slide-canvas stdio-lanes">
-          <div class="stdio-lane" aria-label="Complete printf output direction">
-            <article class="node accent-node"><strong>C call</strong><span><span class="mono">frog_printf</span></span></article>
-            <article class="node"><strong>Formatter</strong><span>arguments → chars</span></article>
-            <article class="node"><strong>Callback</strong><span><span class="mono">putc</span> + context</span></article>
-            <article class="node"><strong>VGA software</strong><span>cursor + text byte</span></article>
-            <article class="node"><strong>Memory + RTL</strong><span>text RAM + glyph</span></article>
-            <article class="node"><strong>Monitor</strong><span>RGB + sync</span></article>
+      <section class="slide" data-slide data-guide="guide-4" aria-labelledby="slide-4-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="eyebrow">Output journey · the bridge</p><h2 id="slide-4-title">The CPU stores characters—not pixels</h2><p class="claim">Text Memory lets software choose the contents while display hardware handles the continuous drawing.</p></header>
+        <div class="slide-canvas memory-bridge">
+          <div class="memory-role"><strong>Software writes</strong><span>character <span class="mono">'A'</span><br>at row 0, column 0</span></div>
+          <div class="text-memory" aria-label="A small view of VGA text memory">
+            <div class="text-memory-label"><span>VGA Text Memory</span><span>one byte per cell</span></div>
+            <div class="text-row"><span class="text-cell active">A</span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span></div>
+            <div class="text-row"><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span></div>
           </div>
-          <div class="stdio-lane" aria-label="Complete scanf input direction">
-            <article class="node"><strong>Input</strong><span>PS/2 or laptop</span></article>
-            <article class="node"><strong>Transport</strong><span>Set-2 + FIFO</span></article>
-            <article class="node"><strong>MMIO poll</strong><span>CPU reads bytes</span></article>
-            <article class="node"><strong>Keyboard event</strong><span>key + ASCII</span></article>
-            <article class="node"><strong>Parser</strong><span><span class="mono">frog_scanf</span></span></article>
-            <article class="node accent-node"><strong>C variable</strong><span>typed value</span></article>
-          </div>
-          <div class="boundary-grid" aria-label="Architecture boundary legend">
-            <strong class="lane-label">Boundaries</strong>
-            <div class="boundary software">C API + callbacks<br><strong>software contracts</strong></div>
-            <div class="boundary protocol">Set-2 + packet UART<br><strong>protocols</strong></div>
-            <div class="boundary hardware">FIFO + MMIO<br><strong>CPU/hardware boundary</strong></div>
-            <div class="boundary hardware">VGA memories + timing<br><strong>display hardware</strong></div>
-          </div>
+          <div class="memory-role"><strong>Hardware reads</strong><span>the same cells<br>again and again</span></div>
+          <button class="learn-more" type="button" data-deep-dive="deep-text-memory">Inspect the real mapped memory</button>
         </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>03 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio.c; src/sw/runtime/console_io.c; src/sw/runtime/vga_text.c; src/sw/runtime/keyboard_input.c; src/sw/runtime/keyboard.c; src/sw/runtime/uart.c; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv.</aside>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>04 / 11</span></footer>
+        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml regions.vga_text; src/sw/runtime/vga_text.c frog_vga_text_write; src/sw/runtime/console_io.c frog_console_printable; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_mem_wrap.sv. The visible 80×30 grid stores 2,400 eight-bit character codes inside the 4 KiB VGA text region at 0x20001000; color is separate global state.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-4-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Output · software formatting</p>
-          <h2 id="slide-4-title">A Call Enters the Formatter</h2>
-          <p class="claim"><span class="mono">frog_printf</span> is the default facade; the reusable formatter core turns values into characters without knowing their destination.</p>
-        </header>
+      <section class="slide" data-slide data-guide="guide-5" aria-labelledby="slide-5-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="eyebrow">Output journey · character to light</p><h2 id="slide-5-title">A stored <span class="mono">A</span> becomes pixels</h2><p class="claim">For the current pixel, VGA hardware finds the text cell, finds the matching font row, and selects one glyph bit.</p></header>
         <div class="slide-canvas">
-          <div class="flow" aria-label="frog_printf formatting call path">
-            <article class="node"><strong>Application</strong><span>format + arguments</span></article>
-            <article class="node accent-node"><strong><span class="mono">frog_printf</span></strong><span>default stdio facade</span></article>
-            <article class="node"><strong><span class="mono">frog_vprintf</span></strong><span>lazy initialization</span></article>
-            <article class="node"><strong><span class="mono">frog_output_vprintf</span></strong><span>callback formatter core</span></article>
-            <article class="node"><strong>Characters</strong><span>%c · %s · %d · %u · %x · %X · %%</span></article>
+          <div class="pixel-journey" aria-label="Character code to VGA pixel journey">
+            <article class="lookup-box"><strong>Current pixel</strong><span>timing provides <span class="mono">(x,y)</span></span></article>
+            <article class="lookup-box"><strong>Text Memory</strong><span>this cell contains</span><span class="character-token">A</span></article>
+            <article class="lookup-box"><strong>Font Memory</strong><pre class="glyph-a" aria-label="FROG 8 by 16 glyph for A">........
+........
+...██...
+..█..█..
+.█....█.
+.█....█.
+.█....█.
+.█....█.
+.██████.
+.█....█.
+.█....█.
+.█....█.
+.█....█.
+.█....█.
+........
+........</pre></article>
+            <div><div class="monitor-mini" aria-label="Monitor showing the letter A">A</div></div>
           </div>
-          <div class="split">
-            <article class="panel"><h3>Software performs</h3><p>Integer conversion, sign handling, hexadecimal shifts, string traversal, and literal output.</p></article>
-            <article class="panel"><h3>Hardware does not</h3><p>The VGA controller never interprets a format string or a C integer.</p></article>
-          </div>
+          <p class="geometry-line">80 × 30 character cells · 8 × 16 pixels per glyph · 640 × 480 visible pixels</p>
+          <button class="learn-more" type="button" data-deep-dive="deep-vga-renderer">Open the VGA lookup and timing details</button>
         </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>04 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; wiki/src/sw/platform-stack/console-io.md; GitHub Issue #179; PR #193; GitHub Issue #207; PR #211. The default facade owns static configured state, while frog_output_vprintf remains destination-independent.</aside>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>05 / 11</span></footer>
+        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml display geometry; src/sw/assets/frog_font_cp437.c glyph 0x41; src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; wiki/src/rtl/MAS/MAS_vga.md. The drawn glyph rows match the checked-in CP437 0x41 asset. The renderer uses two synchronous lookup cycles and glyph bit 0 is leftmost.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-5-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Output · the software boundary</p>
-          <h2 id="slide-5-title">The Callback Chooses the Destination</h2>
-          <p class="claim">Formatting emits one character at a time through an explicit function and context pair.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="split" aria-label="Formatter core and default VGA adapter">
-            <article class="panel">
-              <h3>Reusable core</h3>
-              <p class="equation"><span class="mono">frog_output_t</span><br>{ <span class="mono">putc</span>, <span class="mono">context</span> }</p>
-              <p>The formatter depends only on this contract. Tests or applications can provide another sink.</p>
-            </article>
-            <article class="panel">
-              <h3>Default FROG facade</h3>
-              <div class="flow vertical">
-                <article class="node accent-node"><strong><span class="mono">frog_console_output_putc</span></strong><span>callback adapter</span></article>
-                <article class="node"><strong><span class="mono">frog_console_putc</span></strong><span>cursor + control characters</span></article>
-                <article class="node"><strong>VGA text helper</strong><span>write one visible cell</span></article>
-              </div>
-            </article>
+      <section class="slide" data-slide data-guide="guide-6" aria-labelledby="slide-6-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="eyebrow">Input journey · the physical action</p><h2 id="slide-6-title">Pressing <span class="mono">A</span> does not send ASCII</h2><p class="claim">A physical PS/2 keyboard sends a timed serial frame: one bit after another on its data wire.</p></header>
+        <div class="slide-canvas serial-scene">
+          <div class="key-press"><div class="keycap" aria-label="A keyboard key">A</div><strong>key pressed</strong></div>
+          <div class="wire-card">
+            <p>PS/2 make code for the A key: <strong class="gold mono">0x1C</strong></p>
+            <div class="bit-stream" aria-label="PS/2 frame bits for scan code 0x1C"><span>0</span><span>0</span><span>0</span><span>1</span><span>1</span><span>1</span><span>0</span><span>0</span><span>0</span><span>0</span><span>1</span></div>
+            <div class="bit-labels"><span>start</span><span>8 data bits · least-significant first</span><span>parity</span><span>stop</span></div>
+            <div class="not-ascii"><strong>scan code 0x1C</strong><span>is not</span><strong>ASCII 'A' = 0x41</strong></div>
+            <button class="learn-more" type="button" data-deep-dive="deep-ps2-frame">Inspect clocking, parity, and frame checks</button>
           </div>
-          <div class="callout"><strong class="gold">Key distinction:</strong> <span class="mono">printf</span> is formatting software. VGA is the configured output destination—not part of the formatter.</div>
         </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>05 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; src/sw/runtime/stdio.c; src/sw/include/frog/vga_text.h; GitHub Issue #179; PR #193; GitHub Issue #207; PR #211. frog_console_output_init binds the output object to the VGA-backed console callback.</aside>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>06 / 11</span></footer>
+        <aside class="speaker-notes">[Sources] src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/sw/runtime/keyboard.c; tools/uart_ctrl/uart_ctrl.py SET2_KEY_MAKE. FROG synchronizes PS2_CLK/PS2_DAT and samples on each synchronized falling clock edge. The 0x1C frame shown is start 0, data bits 0,0,1,1,1,0,0,0, odd parity 0, and stop 1.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-6-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Output · CPU to display memory</p>
-          <h2 id="slide-6-title">Characters Become Memory Writes</h2>
-          <p class="claim">The CPU makes text visible by storing character bytes into the software-visible VGA text region.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="flow" aria-label="Console character to VGA text RAM path">
-            <article class="node"><strong><span class="mono">frog_console_putc</span></strong><span>CR · LF · tab · backspace · cursor</span></article>
-            <article class="node accent-node"><strong><span class="mono">frog_vga_text_write</span></strong><span>row × 80 + column</span></article>
-            <article class="node"><strong>CPU STORE</strong><span>volatile byte @ <span class="mono">0x2000_1000</span></span></article>
-            <article class="node"><strong>Memory subsystem</strong><span>address decode + write lane</span></article>
-            <article class="node"><strong>VGA text RAM</strong><span>4 KiB · 2,400 visible cells</span></article>
-          </div>
-          <div class="callout">MMIO-style addressing is the boundary: software issues a normal store; RTL routes it to display memory.</div>
+      <section class="slide" data-slide data-guide="guide-7" aria-labelledby="slide-7-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="eyebrow">Input journey · serial to parallel</p><h2 id="slide-7-title">Eight moments become one byte</h2><p class="claim">The receiver collects each arriving data bit into an indexed register until the rest of the system can use <span class="mono">0x1C</span> in parallel.</p></header>
+        <div class="slide-canvas shift-register-demo" aria-label="FROG shift_data register filling with the A scan code">
+          <div class="register-row"><strong>after bit 0</strong><span class="register-bit filled">0</span><span class="register-bit">·</span><span class="register-bit">·</span><span class="register-bit">·</span><span class="register-bit">·</span><span class="register-bit">·</span><span class="register-bit">·</span><span class="register-bit">·</span><span class="register-result">waiting</span></div>
+          <div class="register-row"><strong>after bit 3</strong><span class="register-bit filled">0</span><span class="register-bit filled">0</span><span class="register-bit filled">1</span><span class="register-bit filled">1</span><span class="register-bit">·</span><span class="register-bit">·</span><span class="register-bit">·</span><span class="register-bit">·</span><span class="register-result">waiting</span></div>
+          <div class="register-row"><strong>after bit 7</strong><span class="register-bit filled">0</span><span class="register-bit filled">0</span><span class="register-bit filled">1</span><span class="register-bit filled">1</span><span class="register-bit filled">1</span><span class="register-bit filled">0</span><span class="register-bit filled">0</span><span class="register-bit filled">0</span><span class="register-result">0x1C</span></div>
+          <p class="geometry-line">boxes are <span class="mono">shift_data[0]</span> through <span class="mono">shift_data[7]</span>, in arrival order</p>
+          <button class="learn-more" type="button" data-deep-dive="deep-serial-parallel">Open the actual receiver state</button>
         </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>06 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; src/sw/include/frog/memory_map.h; src/sw/runtime/console_io.c; src/sw/runtime/vga_text.c; src/rtl/rv_cpu/rv_ls.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv; wiki/src/sw/platform-stack/display.md. VGA text base is 0x20001000; the 80×30 visible grid occupies 2,400 bytes inside the 4 KiB region.</aside>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>07 / 11</span></footer>
+        <aside class="speaker-notes">[Sources] src/rtl/ps2_keyboard/ps2_keyboard_rx.sv. The module uses bit_count and writes next_shift_data[bit_count - 1] for counts 1 through 8. It does not blindly shift all eleven frame bits through one register; start, parity, and stop are handled separately. scan_code_valid pulses after the stop bit is checked.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-7-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Output · display hardware</p>
-          <h2 id="slide-7-title">Display RTL Turns Bytes into Pixels</h2>
-          <p class="claim">Two synchronous memory lookups combine each character with its 8×16 glyph while the timing generator scans 640×480 pixels.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="pipeline" aria-label="VGA text rendering hardware pipeline">
-            <article class="stage"><span class="stage-id">01</span><strong>Pixel coordinate</strong><p><span class="mono">x,y</span> from 25 MHz VGA timing.</p></article>
-            <article class="stage"><span class="stage-id">02</span><strong>Text lookup</strong><p><span class="mono">(y≫4)×80 + (x≫3)</span> selects a character.</p></article>
-            <article class="stage"><span class="stage-id">03</span><strong>Font lookup</strong><p><span class="mono">character×16 + y[3:0]</span> selects one glyph row.</p></article>
-            <article class="stage"><span class="stage-id">04</span><strong>Pixel select</strong><p><span class="mono">x[2:0]</span> chooses foreground or background.</p></article>
-            <article class="stage"><span class="stage-id">05</span><strong>Monitor signals</strong><p>RGB plus active-low HSYNC and VSYNC.</p></article>
+      <section class="slide" data-slide data-guide="guide-8" aria-labelledby="slide-8-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="eyebrow">Input journey · bytes gain meaning</p><h2 id="slide-8-title">A scan code is still not a character</h2><p class="claim">Hardware preserves bytes; CPU software remembers key state and decides whether the result is <span class="mono">a</span> or <span class="mono">A</span>.</p></header>
+        <div class="slide-canvas interpretation">
+          <div>
+            <div class="event-sequence" aria-label="Shift and A make and break sequence"><div class="event-line"><code>0x12</code><strong>Shift down</strong><span>Shift state becomes on</span></div><div class="event-line"><code>0x1C</code><strong>A down</strong><span>produces ASCII <strong class="accent">A</strong></span></div><div class="event-line"><code>F0 1C</code><strong>A up</strong><span>release event · no character</span></div><div class="event-line"><code>F0 12</code><strong>Shift up</strong><span>Shift state becomes off</span></div></div>
+            <button class="learn-more" type="button" data-deep-dive="deep-set2-decoder">Inspect Set-2 state and mappings</button>
           </div>
-          <p class="equation">80 × 30 cells · 8 × 16 glyphs = 640 × 480 pixels</p>
+          <div class="meaning-flow" aria-label="Hardware buffering, CPU access, and software interpretation"><div class="meaning-step"><strong>FIFO</strong> keeps complete scan bytes in order until the CPU is ready.</div><div class="meaning-step"><strong>MMIO polling</strong> lets CPU load instructions check status and pop one byte.</div><div class="meaning-step active"><strong>Keyboard software</strong> tracks <span class="mono">F0</span>, <span class="mono">E0</span>, Shift, and Caps Lock.</div><div class="meaning-step"><strong><span class="mono">frog_keyboard_event_t</span></strong> records key, scan code, ASCII, pressed, and extended.</div><button class="learn-more" type="button" data-deep-dive="deep-fifo-mmio">Why FIFO and MMIO are separate jobs</button></div>
         </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>07 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv; wiki/src/fpga/de10_lite/vga-display.md; wiki/src/rtl/MAS/MAS_vga.md. Timing is 640×480 visible within 800×525 total at a 25 MHz pixel clock; glyph bit 0 is leftmost.</aside>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>08 / 11</span></footer>
+        <aside class="speaker-notes">[Sources] src/rtl/ps2_keyboard/ps2_keyboard.sv; cfg/memory_map.yaml registers.board.ps2; src/sw/include/frog/ps2.h; src/sw/include/frog/keyboard.h; src/sw/runtime/keyboard.c; src/sw/runtime/keyboard_input.c. The physical PS/2 FIFO has eight entries. The decoder implements strict Set-2 prefix grammar, left/right Shift, Caps Lock, make/break events, and supported ASCII/special-key lookup.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-8-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Input · two physical origins</p>
-          <h2 id="slide-8-title">Input Starts as Set-2 Bytes</h2>
-          <p class="claim">A physical keyboard and a laptop tool use different transports—but both deliver the same keyboard protocol to CPU software.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="split" aria-label="Two keyboard input origins">
-            <article class="panel">
-              <h3>Physical PS/2</h3>
-              <div class="flow vertical">
-                <article class="node"><strong>Keyboard pins</strong><span>PS2_CLK + PS2_DAT</span></article>
-                <article class="node"><strong>PS/2 receiver + FIFO</strong><span>wire frames → scan bytes</span></article>
-                <article class="node accent-node"><strong>CPU MMIO</strong><span>poll status · read data</span></article>
-              </div>
-            </article>
-            <article class="panel">
-              <h3>Laptop keyboard</h3>
-              <div class="flow vertical">
-                <article class="node"><strong>Python host tool</strong><span>named key + action</span></article>
-                <article class="node"><strong>Packet UART + FIFO</strong><span><span class="mono">APPLICATION_INPUT</span></span></article>
-                <article class="node accent-node"><strong>CPU MMIO</strong><span>poll status · read data</span></article>
-              </div>
-            </article>
-          </div>
-          <p class="equation">either transport → PS/2 Set-2 byte stream</p>
+      <section class="slide" data-slide data-guide="guide-9" aria-labelledby="slide-9-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="eyebrow">Input journey · two origins, one meaning</p><h2 id="slide-9-title">A laptop key joins the same keyboard model</h2><p class="claim">The transports differ, but both sources deliver Set-2 event bytes to the same software interpreter.</p></header>
+        <div class="slide-canvas source-fork" aria-label="Physical PS/2 and laptop UART paths converging">
+          <div class="source-path"><div class="mini-step">PS/2<br>clock + data</div><div class="mini-step">frame receiver</div><div class="mini-step">8-entry<br>PS/2 FIFO</div><div class="mini-step"><span class="mono">frog_ps2_<br>scancode_poll</span></div></div><div class="fork-arrow" aria-hidden="true">→</div>
+          <div class="common-event"><strong><span class="mono">frog_keyboard_input_poll</span></strong><span>source ownership + one Set-2 decoder</span><span class="character-token">A</span><small><span class="mono">frog_keyboard_event_t</span></small></div>
+          <div class="source-path"><div class="mini-step">laptop key</div><div class="mini-step">Python maps<br>make / break</div><div class="mini-step">UART packet<br><span class="mono">APPLICATION_INPUT</span></div><div class="mini-step">16-byte FIFO +<br><span class="mono">frog_uart_scancode_poll</span></div></div><div class="fork-arrow" aria-hidden="true">→</div>
+          <button class="learn-more" type="button" data-deep-dive="deep-uart-input">Why the laptop emulates Set-2</button>
         </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>08 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/uart_ctrl/uart_application_input.sv; tools/uart_ctrl/uart_ctrl.py; tools/uart_ctrl/protocol.py; src/sw/runtime/keyboard_input.c; src/sw/runtime/uart.c; GitHub Issue #180; PR #198; GitHub Issue #184; PR #197.</aside>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>09 / 11</span></footer>
+        <aside class="speaker-notes">[Sources] tools/uart_ctrl/uart_ctrl.py SET2_KEY_MAKE/set2_event_bytes/set2_character_events; tools/uart_ctrl/protocol.py Opcode.APPLICATION_INPUT=0x20; tools/uart_ctrl/gui_controller.py application_input_send/game_input_key; src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/sw/runtime/keyboard_input.c. Issue #180/PR #198 and Issue #184/PR #197 are merged. APPLICATION_INPUT queues one to four bytes atomically while the CPU keeps running; no SW9-selected mode exists.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-9-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Input · physical PS/2 path</p>
-          <h2 id="slide-9-title">Pins Become Pollable Bytes</h2>
-          <p class="claim">RTL validates serial keyboard frames, buffers accepted bytes, and exposes FIFO state through the CPU register window.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="flow" aria-label="Physical PS/2 keyboard input path">
-            <article class="node"><strong>PS/2 keyboard</strong><span>clock + serial data</span></article>
-            <article class="node"><strong><span class="mono">ps2_keyboard_rx</span></strong><span>start · 8 data · odd parity · stop</span></article>
-            <article class="node"><strong>8-entry FIFO</strong><span>bytes + error status</span></article>
-            <article class="node"><strong><span class="mono">rv_mmio</span></strong><span>DATA · STATUS · CONTROL</span></article>
-            <article class="node accent-node"><strong><span class="mono">frog_ps2_scancode_poll</span></strong><span>nonblocking read; accepted DATA pops</span></article>
+      <section class="slide" data-slide data-guide="guide-10" aria-labelledby="slide-10-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="eyebrow">The round trip · input meets output</p><h2 id="slide-10-title"><span class="mono">frog_scanf</span> turns typed text into a C value</h2><p class="claim">The key is first a protocol event, then a character, then part of a line, and only finally the integer <span class="mono">4</span>.</p></header>
+        <div class="slide-canvas roundtrip">
+          <pre class="stdio-code"><span class="dim">int32_t</span> answer;
+
+frog_printf(<span class="value">"2 + 2 = "</span>);
+frog_scanf(<span class="value">"%d"</span>, &amp;answer);
+
+<span class="focus">/ answer == 4</span></pre>
+          <div class="roundtrip-path" aria-label="Question output and answer input paths">
+            <div class="roundtrip-line"><strong>Question</strong><div><span class="roundtrip-node">format text</span><span class="roundtrip-arrow">→</span><span class="roundtrip-node">Text Memory</span><span class="roundtrip-arrow">→</span><span class="roundtrip-node">VGA pixels</span></div></div>
+            <div class="roundtrip-line"><strong>Answer</strong><div><span class="roundtrip-node">key 4</span><span class="roundtrip-arrow">→</span><span class="roundtrip-node">Set-2 0x25</span><span class="roundtrip-arrow">→</span><span class="roundtrip-node">ASCII '4'</span><span class="roundtrip-arrow">→</span><span class="roundtrip-node">line "4"</span><span class="roundtrip-arrow">→</span><span class="roundtrip-node">integer 4</span></div></div>
+            <div class="echo-bridge"><strong class="gold">Echo:</strong> while <span class="mono">frog_readline</span> collects input, the accepted character also travels through the output path so the user can see what was typed.</div>
+            <div><button class="learn-more" type="button" data-deep-dive="deep-scanf">Open line reading and parsing</button> <button class="learn-more" type="button" data-deep-dive="deep-echo">Open polling and echo</button></div>
           </div>
-          <div class="callout"><strong class="gold">Layer boundary:</strong> PS/2 defines the wire frame and Set-2 scan codes. FIFO buffering and MMIO make those bytes manageable for software.</div>
         </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>09 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/rv_cpu/rv_mmio.sv; src/sw/include/frog/ps2.h; src/sw/runtime/keyboard_input.c; cfg/memory_map.yaml; wiki/src/rtl/MAS/MAS_ps2.md. The PS/2 FIFO depth is 8; an accepted read of PS2_DATA consumes one FIFO entry.</aside>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>10 / 11</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio.c frog_stdio_getc/frog_scanf; src/sw/runtime/console_io.c frog_readline/frog_input_vscanf/frog_scan_line/frog_parse_i32; src/sw/runtime/keyboard.c scan code 0x25 mapping; src/sw/runtime/stdio_smoke.c; src/sw/runtime/hello_name_minimal.c; src/sw/runtime/tic_tac_toe.c. The code fragment is a compact architecture example using the real merged API; stdio_smoke, hello-name, and Tic-Tac-Toe exercise the same facade on current main.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-10-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Input · laptop UART path</p>
-          <h2 id="slide-10-title">A Host Key Becomes <span class="mono">APPLICATION_INPUT</span></h2>
-          <p class="claim">The Python tool encodes Set-2 make/break bytes inside the unified packet protocol; RTL commits each accepted request atomically to a CPU FIFO.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="flow" aria-label="Laptop keyboard to CPU application input path">
-            <article class="node"><strong>Laptop key</strong><span>press · release · tap</span></article>
-            <article class="node"><strong>Python mapping</strong><span>named key → 1–4 Set-2 bytes</span></article>
-            <article class="node"><strong>Packet UART</strong><span>opcode <span class="mono">0x20</span> + CRC frame</span></article>
-            <article class="node"><strong>16-byte app FIFO</strong><span>whole request accepted or rejected</span></article>
-            <article class="node"><strong><span class="mono">rv_mmio</span></strong><span>STATUS · CONTROL · RX_DATA</span></article>
-            <article class="node accent-node"><strong><span class="mono">frog_uart_scancode_poll</span></strong><span>nonblocking CPU source</span></article>
-          </div>
-          <div class="callout">The packet engine stays active. There is no SW9-selected “terminal mode” and normal application input does not halt the CPU.</div>
+      <section class="slide" data-slide data-guide="guide-11" aria-labelledby="slide-11-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="eyebrow">The abstraction is now visible</p><h2 id="slide-11-title">This is FROG stdio</h2><p class="claim">There is no operating system in the middle. Every arrow is an explicit FROG software or hardware responsibility.</p></header>
+        <div class="slide-canvas final-ladder" aria-label="Complete simplified FROG stdio architecture">
+          <div class="final-lane"><strong>Output</strong><div class="final-step">C values</div><div class="final-step">characters + cursor</div><div class="final-step">Text Memory</div><div class="final-step">Font + VGA RTL</div><div class="final-step">screen</div></div>
+          <div class="final-lane"><strong>Input</strong><div class="final-step">keyboard / laptop</div><div class="final-step">Set-2 + FIFO</div><div class="final-step">MMIO polling</div><div class="final-step">event + line</div><div class="final-step">typed C value</div></div>
+          <p class="equation">stdio is not one device—it is a chain of small contracts</p>
+          <button class="learn-more" type="button" data-deep-dive="deep-verification">How FROG verifies the chain</button>
         </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>10 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] tools/uart_ctrl/uart_ctrl.py; tools/uart_ctrl/protocol.py; src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv; src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/rtl/rv_cpu/rv_mmio.sv; src/sw/runtime/uart.c; wiki/src/rtl/MAS/MAS_uart.md; GitHub Issue #184; PR #197; GitHub Issue #180; PR #198. APPLICATION_INPUT is opcode 0x20 and feeds a 16-byte FIFO.</aside>
-      </section>
-
-      <section class="slide" data-slide aria-labelledby="slide-11-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Input · transport convergence</p>
-          <h2 id="slide-11-title">Two Sources Become One Keyboard Event</h2>
-          <p class="claim">The common input layer arbitrates complete Set-2 events so applications never need to know which transport supplied a key.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="split" aria-label="PS/2 and UART source convergence">
-            <article class="panel"><h3>PS/2 source</h3><p><span class="mono">frog_ps2_scancode_poll</span><br>transport-specific recovery</p></article>
-            <article class="panel"><h3>UART source</h3><p><span class="mono">frog_uart_scancode_poll</span><br>transport-specific recovery</p></article>
-          </div>
-          <div class="flow" aria-label="Common keyboard input processing">
-            <article class="node"><strong><span class="mono">frog_keyboard_input_poll</span></strong><span>round-robin arbitration</span></article>
-            <article class="node"><strong>Set-2 decoder ownership</strong><span>E0/F0 sequence stays with one source</span></article>
-            <article class="node accent-node"><strong><span class="mono">frog_keyboard_event_t</span></strong><span>pressed · key · ASCII</span></article>
-            <article class="node"><strong>Console adapter</strong><span>pressed printable character</span></article>
-          </div>
-          <p class="equation">transport identity disappears above the keyboard layer</p>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>11 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/include/frog/keyboard_input.h; src/sw/runtime/keyboard_input.c; src/sw/include/frog/keyboard.h; src/sw/runtime/keyboard.c; src/sw/runtime/uart.c; src/sw/runtime/console_input.c; GitHub Issue #180; PR #198. Arbitration is round-robin when idle; a source retains decoder ownership through E0/F0 prefixes until the event completes.</aside>
-      </section>
-
-      <section class="slide" data-slide aria-labelledby="slide-12-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Input · characters to C data</p>
-          <h2 id="slide-12-title">A Character Stream Becomes a Typed Value</h2>
-          <p class="claim">Polling remains nonblocking below stdio; the default <span class="mono">getc</span> waits for a complete event, echoes it, and supplies the bounded line parser.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="flow" aria-label="Keyboard event to frog_scanf conversion path">
-            <article class="node"><strong>Source poll</strong><span>no byte → return immediately</span></article>
-            <article class="node"><strong><span class="mono">frog_stdio_getc</span></strong><span>wait for event + echo to VGA</span></article>
-            <article class="node"><strong><span class="mono">frog_readline</span></strong><span>edit into 128-byte buffer</span></article>
-            <article class="node accent-node"><strong><span class="mono">frog_input_vscanf</span></strong><span>%c · %d · %u · %x · bounded %s</span></article>
-            <article class="node"><strong>Caller variable</strong><span>conversion count + stored value</span></article>
-          </div>
-          <div class="split">
-            <article class="panel"><h3>Input contract</h3><p><span class="mono">frog_input_t</span> = <span class="mono">getc</span> + context + caller-owned line buffer.</p></article>
-            <article class="panel"><h3>Safety contract</h3><p><span class="mono">%s</span> requires an explicit width; line overflow and parse failure are reported.</p></article>
-          </div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>12 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio.c; src/sw/include/frog/stdio.h; src/sw/runtime/console_io.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_input.c; GitHub Issue #179; PR #193; GitHub Issue #207; PR #211. The default facade uses a static 128-byte line buffer; the lower transport poll functions remain nonblocking while frog_stdio_getc loops until input or error.</aside>
-      </section>
-
-      <section class="slide" data-slide aria-labelledby="slide-13-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Example · one complete round trip</p>
-          <h2 id="slide-13-title">Math Game: Question Out, Answer Back</h2>
-          <p class="claim">One interaction crosses the software/hardware boundary twice.</p>
-        </header>
-        <div class="slide-canvas round-trip">
-          <pre class="code-card" aria-label="Illustrative Math Game use of FROG stdio">int32_t answer;
-
-frog_printf(
-  "WHAT IS 2 + 2? ");
-
-if (frog_scanf("%d", &amp;answer) == 1) {
-  frog_printf("%s", answer == 4
-    ? "CORRECT" : "TRY AGAIN");
-}</pre>
-          <div class="stdio-lanes">
-            <div class="compact-flow" aria-label="Math Game question output path">
-              <article class="node accent-node"><strong>Question</strong><span>format string</span></article>
-              <article class="node"><strong>Characters</strong><span>output callback</span></article>
-              <article class="node"><strong>Text RAM</strong><span>CPU stores</span></article>
-              <article class="node"><strong>VGA pipeline</strong><span>glyph pixels</span></article>
-              <article class="node"><strong>Monitor</strong><span>WHAT IS 2 + 2?</span></article>
-            </div>
-            <div class="compact-flow" aria-label="Math Game answer input path">
-              <article class="node"><strong>User types 4</strong><span>PS/2 or laptop</span></article>
-              <article class="node"><strong>Set-2 + FIFO</strong><span>transport bytes</span></article>
-              <article class="node"><strong>Event + char</strong><span><span class="mono">'4'</span> then Enter</span></article>
-              <article class="node"><strong><span class="mono">%d</span> parser</strong><span>decimal conversion</span></article>
-              <article class="node accent-node"><strong><span class="mono">answer == 4</span></strong><span>result prints through VGA</span></article>
-            </div>
-          </div>
-        <div class="callout"><strong class="gold">Architecture example:</strong> the current <span class="mono">fpga-demo</span> uses lower-level UART/VGA helpers; this code shows the merged stdio facade applied to the same Math Game interaction.</div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>13 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/runtime/fpga_demo.c; src/sw/runtime/stdio.c; src/sw/runtime/console_io.c; src/sw/runtime/vga_text.c; src/sw/runtime/keyboard_input.c. The snippet is intentionally an architecture example, not a verbatim excerpt: current fpga_demo.c writes VGA text directly and reads raw UART characters, while the merged stdio facade in PR #211 provides the demonstrated higher-level path. src/sw/runtime/stdio_smoke.c and current Tic-Tac-Toe software exercise the facade directly.</aside>
-      </section>
-
-      <section class="slide" data-slide aria-labelledby="slide-14-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Control plane · keep the boundaries straight</p>
-          <h2 id="slide-14-title">Runtime Input Is Not Debug Control</h2>
-          <p class="claim">The unified UART carries typed packet operations, but each operation has its own CPU-control policy.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="split" aria-label="Normal application input versus sensitive debug operations">
-            <article class="panel">
-              <span class="status implemented">Normal runtime</span>
-              <h3><span class="mono">APPLICATION_INPUT</span></h3>
-              <p>Packet → application FIFO → MMIO poll.</p>
-              <p><strong class="accent">CPU continues running.</strong></p>
-            </article>
-            <article class="panel">
-              <span class="status implemented">Software replacement</span>
-              <h3>Explicit control sequence</h3>
-              <p><span class="mono">HALT → image writes → RESET_PC → RESUME</span></p>
-              <p>Live peek/poke operations may run without halt; reset-PC remains protected.</p>
-            </article>
-          </div>
-          <div class="flow" aria-label="UART architecture distinction">
-            <article class="node"><strong>One UART endpoint</strong><span>fixed packet framing</span></article>
-            <article class="node"><strong>Packet dispatcher</strong><span>opcode chooses operation</span></article>
-            <article class="node accent-node"><strong>Policy belongs to operation</strong><span>not a hardware mode switch</span></article>
-          </div>
-          <div class="callout">Issue #164 closed a physical UART reliability gap; it did not redefine stdio, MMIO, FIFO, or callback architecture.</div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>14 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; tools/uart_ctrl/uart_ctrl.py; tools/uart_ctrl/protocol.py; tools/uart_ctrl/gui_controller.py; GitHub Issue #184 and merged PR #197 establish the unified packet endpoint; GitHub Issue #164 and merged PR #209 establish the 25 MHz/115200 physical-link reliability closure; PR #215 adds live host peek/poke policy. load-image uses HALT, writes, RESET_PC, and RESUME. No SW9-selected debug/terminal endpoint is part of the current architecture.</aside>
-      </section>
-
-      <section class="slide" data-slide aria-labelledby="slide-15-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">The architecture in one view</p>
-          <h2 id="slide-15-title">Every Layer Has One Job</h2>
-          <p class="claim"><span class="mono">printf</span> and <span class="mono">scanf</span> work because software meaning is separated from transport, buffering, CPU access, and display timing.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="contract-grid" aria-label="Responsibilities of each stdio architecture layer">
-            <article class="contract"><strong>C APIs</strong><span>format values and parse tokens</span></article>
-            <article class="contract"><strong>Callbacks</strong><span>connect library logic to concrete character sources and sinks</span></article>
-            <article class="contract"><strong>Keyboard layer</strong><span>turn Set-2 streams into source-free typed events</span></article>
-            <article class="contract"><strong>Protocols</strong><span>PS/2 and packet UART move bytes across physical boundaries</span></article>
-            <article class="contract"><strong>FIFOs</strong><span>absorb timing differences and preserve bytes</span></article>
-            <article class="contract"><strong>MMIO + memory</strong><span>let CPU instructions access peripheral state and display cells</span></article>
-            <article class="contract"><strong>VGA RTL</strong><span>scan text/font memories into RGB and synchronization</span></article>
-            <article class="contract"><strong>Verification</strong><span>prove identical source behavior, parsing, echo, and visible text</span></article>
-          </div>
-          <div class="stdio-lanes">
-            <p class="equation">C value → formatter → VGA memory → pixels</p>
-            <p class="equation">key → Set-2 transport → event → parser → C value</p>
-          </div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>15 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio_smoke.c; src/sw/runtime/stdio.c; src/sw/runtime/console_io.c; src/sw/runtime/keyboard_input.c; src/sw/runtime/vga_text.c; src/sw/assets/software_images/c-smoke.manifest.json; tools/build/platform_library_host_test.c; tools/build/software_demo_host_test.c; GitHub Issues #179, #180, #184, and #207; merged PRs #193, #197, #198, and #211. The stdio smoke program injects identical Set-2 bytes through PS/2 and UART sources, runs frog_printf/frog_scanf, and verifies VGA memory output.</aside>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>11 / 11</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/runtime/stdio.c; src/sw/runtime/console_io.c; src/sw/runtime/keyboard_input.c; src/sw/runtime/vga_text.c; src/sw/runtime/stdio_smoke.c; tools/build/platform_library_host_test.c; src/dv/ps2_keyboard; src/dv/uart_ctrl; src/dv/rv_cpu; GitHub Issues #179, #180, #184, and #207; merged PRs #193, #197, #198, and #211. Issue #164/PR #209 fixed the physical UART transport but did not change this stdio layering.</aside>
       </section>
     </div>
 
     <nav class="deck-controls" aria-label="Presentation controls" aria-describedby="keyboard-help">
       <button class="control-button" id="previous" type="button" aria-label="Show previous slide">← Previous</button>
-      <div class="progress-wrap">
-        <div class="progress" role="progressbar" aria-label="Slide progress" aria-valuemin="1" aria-valuemax="15" aria-valuenow="1">
-          <span id="progress-bar"></span>
-        </div>
-        <span class="counter" id="counter" aria-live="off">1 / 15</span>
-      </div>
+      <div class="progress-wrap"><div class="progress" role="progressbar" aria-label="Slide progress" aria-valuemin="1" aria-valuemax="11" aria-valuenow="1"><span id="progress-bar"></span></div><span class="counter" id="counter" aria-live="off">1 / 11</span></div>
       <button class="control-button" id="next" type="button" aria-label="Show next slide">Next →</button>
+      <button class="control-button" id="presenter-guide" type="button" aria-haspopup="dialog">Presenter guide</button>
       <button class="control-button" id="fullscreen" type="button" aria-label="Enter full screen" aria-pressed="false">Full screen</button>
     </nav>
-    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Page Up and Page Down, Space, Home, or End to navigate. Press F for full screen.</p>
+    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Page Up and Page Down, Space, Home, or End to navigate. Press G for the current presenter guide. Press F for full screen.</p>
   </main>
+
+  <dialog class="learning-dialog" id="learning-dialog" aria-labelledby="learning-dialog-title">
+    <header class="dialog-head"><h2 id="learning-dialog-title">Presenter learning</h2><button class="dialog-close" id="learning-dialog-close" type="button" aria-label="Close learning panel">Close</button></header>
+    <div class="dialog-body" id="learning-dialog-body"></div>
+  </dialog>
+
+  <template class="presenter-guide" id="guide-1" data-title="Presenter guide · Why stdio is a system">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Teaching objective</h3><p>After this slide, the audience should understand that a header and function call name an abstraction; they do not create an output device.</p></section>
+      <section class="guide-section wide"><h3>What to say</h3><p>Start with the line most C students know. Ask where the letters physically go. Then reveal that FROG is bare metal: it uses <code>&lt;frog/stdio.h&gt;</code> and owns every layer below <code>frog_printf</code> and <code>frog_scanf</code>. The next slide reduces the problem to two directions.</p></section>
+      <section class="guide-section"><h3>Terms to understand</h3><dl><dt>Header</dt><dd>Declarations that let the compiler type-check calls; not the function implementation or hardware.</dd><dt>Freestanding / bare metal</dt><dd>A C environment without an operating system or hosted standard library supplying terminal services.</dd><dt>stdio</dt><dd>Here, the FROG software contract for formatted output and parsed input.</dd></dl></section>
+      <section class="guide-section"><h3>Likely questions</h3><ul><li><strong>Is this standard libc?</strong> No. FROG implements a deliberate subset behind frog-prefixed APIs.</li><li><strong>Why not call normal printf?</strong> The target has no hosted libc or OS stdout device.</li></ul></section>
+      <section class="guide-section"><h3>What FROG actually does</h3><p><code>frog_stdio_init</code> creates a VGA-backed output and a polling input fed by physical PS/2 and UART application input.</p></section>
+      <section class="guide-section"><h3>Deliberately omitted</h3><p>Startup, linker placement, exact callback types, and device registers. Open “Why FROG has its own stdio” for the API boundary.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-2" data-title="Presenter guide · The two promises">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Teaching objective</h3><p>After this slide, the audience should be able to orient every later component as either part of the output direction or the input direction.</p></section>
+      <section class="guide-section wide"><h3>What to say</h3><p>Do not name the detailed blocks yet. Point left-to-right through output, then left-to-right through input. Emphasize that each direction crosses software and hardware. We will now follow one A through output before examining input.</p></section>
+      <section class="guide-section"><h3>Terms to understand</h3><dl><dt>CPU</dt><dd>The RV32I processor executing the C program and software helpers.</dd><dt>Memory</dt><dd>Stored program/data and special display regions that CPU instructions can read or write.</dd><dt>VGA</dt><dd>The hardware timing and color signals that drive the monitor.</dd></dl></section>
+      <section class="guide-section"><h3>Likely questions</h3><ul><li><strong>Does output have to be VGA?</strong> FROG’s default stdio output is VGA, while the formatter itself is reusable through a callback.</li><li><strong>Does the keyboard call scanf?</strong> No. Hardware produces bytes; CPU software later interprets and parses them.</li></ul></section>
+      <section class="guide-section"><h3>What FROG actually does</h3><p>The CPU memory subsystem exposes VGA text/font regions plus PS/2 and UART input state. Runtime software connects those mechanisms to the C API.</p></section>
+      <section class="guide-section"><h3>Deliberately omitted</h3><p>Every protocol and implementation name. This slide is the mental map, not the architecture inventory.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-3" data-title="Presenter guide · One output character">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Teaching objective</h3><p>After this slide, the audience should understand that printf creates a character stream in software and that software cursor state chooses the next text cell.</p></section>
+      <section class="guide-section wide"><h3>What to say</h3><p>For the literal format “A”, the formatter walks one character and emits A. A small adapter hands A to the VGA console. The console’s row and column tell it where A belongs. We have answered “what” and “where”; the next slide asks where that character can wait for hardware.</p></section>
+      <section class="guide-section"><h3>Terms to understand</h3><dl><dt>Formatter</dt><dd>Software that turns format text and values into characters.</dd><dt>Callback</dt><dd>A function supplied to reusable code so each emitted character can be sent somewhere concrete.</dd><dt>Cursor</dt><dd>Software row/column state for the next text cell; not a hardware mouse pointer.</dd></dl></section>
+      <section class="guide-section"><h3>Likely questions</h3><ul><li><strong>Where is the cursor stored?</strong> In <code>frog_console_t</code>; the default facade keeps it inside static <code>frog_stdio_state</code>.</li><li><strong>Does FROG scroll?</strong> No. It advances across 80×30 and marks the console clipped at the final cell.</li><li><strong>What about newline?</strong> <code>frog_console_putc</code> updates row/column without storing a visible newline byte.</li></ul></section>
+      <section class="guide-section"><h3>What FROG actually does</h3><p><code>frog_printf → frog_vprintf → frog_output_vprintf → output.putc → frog_console_putc</code>.</p></section>
+      <section class="guide-section"><h3>Deliberately omitted</h3><p>Supported conversions, integer algorithms, tab/backspace rules, and error returns. Use the two component deep dives.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-4" data-title="Presenter guide · Text Memory">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Teaching objective</h3><p>After this slide, the audience should understand why Text Memory is the bridge between occasional CPU writes and continuous display scanning.</p></section>
+      <section class="guide-section wide"><h3>What to say</h3><p>The CPU does not race the monitor pixel by pixel. It stores one eight-bit character code in the selected cell. The VGA hardware repeatedly reads the grid while refreshing the screen. This cleanly separates content from rendering. The next slide explains how the stored byte becomes light.</p></section>
+      <section class="guide-section"><h3>Terms to understand</h3><dl><dt>Text Memory / Text RAM</dt><dd>A mapped byte array whose visible portion is 80 columns by 30 rows.</dd><dt>Character code</dt><dd>An eight-bit value such as 0x41 that selects a glyph.</dd><dt>Memory-mapped</dt><dd>The CPU reaches this hardware-backed region with ordinary load/store addresses.</dd></dl></section>
+      <section class="guide-section"><h3>Likely questions</h3><ul><li><strong>Is color stored in every cell?</strong> No. Cells store only character codes; one global foreground/background color byte is separate MMIO state.</li><li><strong>Who reads Text RAM?</strong> Both the CPU/host-side port and the VGA pixel-side port through the text-memory wrapper.</li></ul></section>
+      <section class="guide-section"><h3>What FROG actually does</h3><p><code>frog_vga_text_write</code> performs a volatile byte store at base + row×80 + column. The memory subsystem routes the address to the VGA text window.</p></section>
+      <section class="guide-section"><h3>Deliberately omitted</h3><p>The 0x20001000 base, 4 KiB window, byte lanes, dual-clock wrapper, and host access. Open the mapped-memory deep dive.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-5" data-title="Presenter guide · Character to pixels">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Teaching objective</h3><p>After this slide, the audience should be able to explain why Text Memory and Font Memory are different and how one screen coordinate selects one glyph bit.</p></section>
+      <section class="guide-section wide"><h3>What to say</h3><p>VGA timing names the current pixel. Dividing x and y by the glyph dimensions finds the text cell. That cell returns A. A and the row inside the cell select one byte from Font Memory. The column inside the cell selects one bit, which chooses foreground or background color. The CPU never executes this loop; RTL does it continuously.</p></section>
+      <section class="guide-section"><h3>Terms to understand</h3><dl><dt>Glyph</dt><dd>The pixel pattern for one character.</dd><dt>Font Memory / Font RAM</dt><dd>Sixteen row bytes for each of 256 character codes.</dd><dt>RGB</dt><dd>Red, green, and blue intensity outputs.</dd><dt>HSYNC / VSYNC</dt><dd>Timing pulses that tell the monitor where lines and frames are.</dd></dl></section>
+      <section class="guide-section"><h3>Likely questions</h3><ul><li><strong>Why two cycles?</strong> Text RAM and Font RAM are synchronous reads, so FROG pipelines coordinates and sync for alignment.</li><li><strong>Is the A drawing real?</strong> Yes; it matches glyph 0x41 in <code>frog_font_cp437.c</code>.</li><li><strong>Who loads Font Memory?</strong> The software image flow extracts the <code>.vga_font</code> section built from the checked-in CP437 table.</li></ul></section>
+      <section class="guide-section"><h3>What FROG actually does</h3><p><code>rv_graphics_engine</code> computes text and font byte addresses, selects <code>font_row[glyph_col]</code>, and produces RGB aligned with delayed sync.</p></section>
+      <section class="guide-section"><h3>Deliberately omitted</h3><p>Exact address equations, 800×525 total timing, porch intervals, polarity, clock-domain details, and global color sampling. Open the VGA deep dive.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-6" data-title="Presenter guide · What leaves a PS/2 keyboard">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Teaching objective</h3><p>After this slide, the audience should understand that a physical key creates timed protocol bits and a scan code—not an ASCII character.</p></section>
+      <section class="guide-section wide"><h3>What to say</h3><p>Press A and watch the physical boundary. The keyboard drives clock and data. FROG samples eleven frame positions. Eight data positions encode Set-2 make code 0x1C. ASCII A is 0x41, so meaning has not yet been produced. The next slide shows how time-separated bits become one usable byte.</p></section>
+      <section class="guide-section"><h3>Terms to understand</h3><dl><dt>PS/2</dt><dd>A two-wire keyboard protocol with a clock supplied by the device and serial data.</dd><dt>Serial</dt><dd>Bits arrive one after another over time.</dd><dt>Scan code</dt><dd>A protocol value identifying a key event, not the final text character.</dd><dt>Make</dt><dd>The Set-2 event sent when a key is pressed.</dd></dl></section>
+      <section class="guide-section"><h3>Likely questions</h3><ul><li><strong>Why is parity zero here?</strong> 0x1C contains three one bits, already odd, so the odd-parity bit is zero.</li><li><strong>Does FROG use the keyboard clock directly?</strong> No. Both pins are synchronized into the system clock domain before falling-edge detection.</li></ul></section>
+      <section class="guide-section"><h3>What FROG actually does</h3><p><code>ps2_keyboard_rx</code> checks start=0, collects eight LSB-first data bits, captures odd parity, checks stop=1, and publishes error flags.</p></section>
+      <section class="guide-section"><h3>Deliberately omitted</h3><p>Synchronizer latency, bit-count states, sticky error behavior, and break/extended prefixes. Open the PS/2 frame deep dive.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-7" data-title="Presenter guide · Serial to parallel">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Teaching objective</h3><p>After this slide, the audience should understand the general digital-design idea of collecting serial bits into a parallel register and the exact way FROG does it.</p></section>
+      <section class="guide-section wide"><h3>What to say</h3><p>Each falling edge gives FROG one data bit. <code>bit_count</code> says which entry of <code>shift_data</code> to fill. After eight data edges, all bits of 0x1C exist at the same time. Start, parity, and stop are checked separately. That complete scan byte can now enter buffering.</p></section>
+      <section class="guide-section"><h3>Terms to understand</h3><dl><dt>Serial-to-parallel</dt><dd>Accumulating time-separated bits so downstream logic sees a whole multi-bit value at once.</dd><dt>Register</dt><dd>Flip-flop storage updated on clock edges.</dd><dt>shift_data</dt><dd>FROG’s eight-bit receive register. Despite the name, RTL writes the indexed arriving bit rather than shifting the whole frame.</dd></dl></section>
+      <section class="guide-section"><h3>Likely questions</h3><ul><li><strong>When is the byte valid?</strong> After the stop-bit position; <code>scan_code_valid</code> pulses and <code>bit_count</code> returns to zero.</li><li><strong>What happens on a bad start?</strong> FROG raises <code>frame_error</code> and does not start collecting data.</li></ul></section>
+      <section class="guide-section"><h3>What FROG actually does</h3><p>For <code>bit_count</code> 1–8, the receiver assigns <code>next_shift_data[bit_count - 1] = ps2_data_sync_Q2H</code>.</p></section>
+      <section class="guide-section"><h3>Deliberately omitted</h3><p>Macro-based flops, CDC annotations, assertions, and exact next-state logic. Open the receiver-state deep dive.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-8" data-title="Presenter guide · From scan codes to characters">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Teaching objective</h3><p>After this slide, the audience should understand why buffering, CPU access, and software keyboard state are three different responsibilities.</p></section>
+      <section class="guide-section wide"><h3>What to say</h3><p>The receiver can finish a byte while the CPU is busy, so the FIFO waits for it. MMIO gives software status and a pop-on-read data register. The decoder then sees a stream: Shift pressed, A pressed, A released, Shift released. Only the A make event produces ASCII A. This is where protocol activity becomes human text.</p></section>
+      <section class="guide-section"><h3>Terms to understand</h3><dl><dt>FIFO</dt><dd>First-in, first-out buffering that preserves event order across timing differences.</dd><dt>MMIO</dt><dd>Memory-mapped I/O: CPU loads/stores access peripheral registers.</dd><dt>Polling</dt><dd>Software repeatedly checks status rather than waiting for an interrupt.</dd><dt>Break</dt><dd>A release event introduced by Set-2 prefix F0.</dd><dt>ASCII</dt><dd>The character code consumed by text-oriented software.</dd></dl></section>
+      <section class="guide-section"><h3>Likely questions</h3><ul><li><strong>Where is Shift state?</strong> In <code>frog_keyboard_state_t</code> software, separately for left and right Shift.</li><li><strong>What is E0?</strong> The Set-2 extended-key prefix used by arrows and right-side modifiers.</li><li><strong>Does a release produce text?</strong> No. The event records <code>pressed=false</code> and ASCII stays zero.</li></ul></section>
+      <section class="guide-section"><h3>What FROG actually does</h3><p><code>frog_ps2_scancode_poll</code> reads FIFO status/data. <code>frog_keyboard_decode_set2</code> owns prefixes, modifier state, key identity, and ASCII translation.</p></section>
+      <section class="guide-section"><h3>Deliberately omitted</h3><p>Register masks, FIFO recovery, overflow/sticky errors, full key tables, source arbitration, and non-English layouts. The Set-2 deep dive includes a Hebrew design challenge without claiming it exists.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-9" data-title="Presenter guide · Physical and laptop input">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Teaching objective</h3><p>After this slide, the audience should understand why laptop input emulates Set-2 events and where the two transports converge.</p></section>
+      <section class="guide-section wide"><h3>What to say</h3><p>The physical keyboard creates Set-2 on pins. A laptop cannot drive those board pins, so the Python tool creates the equivalent make/break bytes and carries them in a typed UART packet. Each path has its own hardware FIFO and polling function. Both feed <code>frog_keyboard_input_poll</code>, so parsing, Shift state, games, and stdio do not care which keyboard was used.</p></section>
+      <section class="guide-section"><h3>Terms to understand</h3><dl><dt>Transport</dt><dd>The mechanism that moves bytes; here physical PS/2 or packetized UART.</dd><dt>APPLICATION_INPUT</dt><dd>Unified UART opcode 0x20 that atomically enqueues one to four CPU-visible input bytes.</dd><dt>Source ownership</dt><dd>Software keeps a multi-byte Set-2 event on one source until the decoder emits or rejects it.</dd></dl></section>
+      <section class="guide-section"><h3>Likely questions</h3><ul><li><strong>Does normal input halt the CPU?</strong> No. The CPU continues running; a blocking scanf spends its own cycles polling.</li><li><strong>Is there a debug/terminal switch?</strong> No. Issue #184’s unified packet endpoint is authoritative; there is no SW9 mode.</li><li><strong>Why not send ASCII?</strong> Set-2 preserves the same key-event semantics and downstream decoder for both sources.</li></ul></section>
+      <section class="guide-section"><h3>What FROG actually does</h3><p>The host mapper creates complete make/break tuples. <code>uart_application_input</code> buffers 16 bytes. <code>frog_uart_scancode_poll</code> feeds the common decoder.</p></section>
+      <section class="guide-section"><h3>Deliberately omitted</h3><p>Packet framing/CRC/acknowledgment, byte enables, busy responses, GUI HTTP plumbing, and debug memory commands. Open the laptop-input deep dive.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-10" data-title="Presenter guide · scanf and echo">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Teaching objective</h3><p>After this slide, the audience should be able to follow a physical press of 4 all the way to integer 4 in a C variable and explain where echo reconnects input to output.</p></section>
+      <section class="guide-section wide"><h3>What to say</h3><p>First the question uses the output path we already learned. Pressing 4 creates Set-2 code 0x25. The keyboard layer produces character '4'. The input callback echoes it through the same VGA console, then <code>frog_readline</code> stores it until Enter. Finally <code>frog_scanf</code> parses the string “4” into integer 4 and writes the destination variable.</p></section>
+      <section class="guide-section"><h3>Terms to understand</h3><dl><dt>Echo</dt><dd>Displaying accepted input characters so the user sees what is being typed.</dd><dt>Line buffer</dt><dd>A bounded array that holds characters until Enter.</dd><dt>Parser</dt><dd>Software that recognizes text according to a format and converts it to typed values.</dd><dt>Busy wait</dt><dd>A loop that keeps the CPU executing status checks until input arrives.</dd></dl></section>
+      <section class="guide-section"><h3>Likely questions</h3><ul><li><strong>When does parsing happen?</strong> After CR/LF ends the line.</li><li><strong>What formats exist?</strong> Input supports %c, %d, %u, %x, and width-bounded %s.</li><li><strong>Does backspace erase the screen and buffer?</strong> Yes: echo clears the previous cell and <code>frog_readline</code> removes one buffered character.</li><li><strong>Is the snippet a current app?</strong> It is a compact use of the real API; current stdio smoke, hello-name, and Tic-Tac-Toe exercise that implementation.</li></ul></section>
+      <section class="guide-section"><h3>What FROG actually does</h3><p><code>frog_scanf → frog_vscanf → frog_input_vscanf → frog_readline → frog_scan_line → frog_parse_i32</code>. Input arrives through <code>frog_stdio_getc</code>.</p></section>
+      <section class="guide-section"><h3>Deliberately omitted</h3><p>Overflow rules, truncation, conversion return values, %s destination wrapper, and error codes. Use the two deep dives.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-11" data-title="Presenter guide · The complete contract chain">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Teaching objective</h3><p>After this slide, the audience should be able to reconstruct both directions in plain language and identify the owner of every major boundary.</p></section>
+      <section class="guide-section wide"><h3>What to say</h3><p>Return to printf and scanf. Output turns values into characters, characters into stored cells, and cells into pixels. Input turns physical or laptop key events into buffered Set-2 bytes, software events, a line, and typed values. The abstraction is useful precisely because each lower layer has one small job—and FROG lets us inspect all of them.</p></section>
+      <section class="guide-section"><h3>Terms to understand</h3><dl><dt>Contract</dt><dd>An agreed interface between layers: callback, address map, FIFO register, packet, or memory layout.</dd><dt>Abstraction</dt><dd>A simpler API that hides details without making them nonexistent.</dd><dt>Verification</dt><dd>Evidence that each layer and their integration behave as specified.</dd></dl></section>
+      <section class="guide-section"><h3>Likely questions</h3><ul><li><strong>Which work was WIP?</strong> None of the shown stdio paths; #179, #180, #184, #207, and #164 are merged on current main.</li><li><strong>What did #164 change?</strong> Physical UART transfer reliability, not the stdio architecture.</li><li><strong>Where would another display fit?</strong> Behind a different output callback; the current default remains VGA.</li></ul></section>
+      <section class="guide-section"><h3>What FROG actually does</h3><p>Unit/host tests cover formatting, parsing, keyboard decoding, dual sources, and VGA bytes; component DV covers PS/2, UART, CPU/MMIO, and VGA behavior; FPGA demos provide board evidence.</p></section>
+      <section class="guide-section"><h3>Deliberately omitted</h3><p>The separate CPU, Chip Design, VGA, DevOps, and Autonomous AI decks go deeper into their own disciplines. Open verification here for the STDIO-specific evidence chain.</p></section>
+    </div>
+  </template>
+
+  <template id="deep-frog-stdio" data-title="Deep Dive · FROG’s stdio boundary"><div class="deep-dive-content"><h3>The familiar abstraction, implemented locally</h3><p><code>&lt;stdio.h&gt;</code> in a hosted C environment declares services normally connected to an operating system and libc. FROG is freestanding. Its public header is <code>&lt;frog/stdio.h&gt;</code>, and the facade exports <code>frog_stdio_init</code>, <code>frog_printf</code>, <code>frog_vprintf</code>, <code>frog_scanf</code>, and <code>frog_vscanf</code>.</p><p>The facade owns default VGA console state, an output callback, a keyboard-backed input callback, a unified two-source keyboard decoder, and a 128-byte line buffer. Alternate source callbacks exist so host tests can inject deterministic PS/2 and UART streams.</p><h3>Source trail</h3><ul class="source-list"><li><code>src/sw/include/frog/stdio.h</code></li><li><code>src/sw/runtime/stdio.c</code></li><li><code>src/sw/include/frog/console_io.h</code></li><li><code>wiki/src/sw/platform-stack/console-io.md</code></li></ul></div></template>
+
+  <template id="deep-printf-chain" data-title="Deep Dive · The real frog_printf call chain"><div class="deep-dive-content"><pre>frog_printf(format, ...)
+  └─ frog_vprintf(format, va_list)
+      ├─ lazy frog_stdio_init()
+      └─ frog_output_vprintf(&amp;state.output, ...)
+          └─ frog_emit_character(...)
+              └─ output.putc(output.context, character)
+                  └─ frog_console_putc(&amp;state.console, character)
+                      └─ frog_vga_text_write(row, column, codepoint)</pre><p>The supported output subset is <code>%c</code>, <code>%s</code>, <code>%d</code>, <code>%u</code>, <code>%x</code>, <code>%X</code>, and <code>%%</code>. Unsupported syntax is rejected before output. Decimal conversion uses repeated subtraction by powers of ten; hexadecimal uses four-bit shifts.</p><ul class="source-list"><li><code>src/sw/runtime/stdio.c</code></li><li><code>src/sw/runtime/console_io.c</code></li><li><code>src/sw/runtime/console_io_smoke.c</code></li></ul></div></template>
+
+  <template id="deep-output-callback" data-title="Deep Dive · Why the formatter uses a callback"><div class="deep-dive-content"><h3>The need</h3><p>Formatting knows how to produce characters, but it should not contain VGA address logic. <code>frog_output_t</code> supplies two things: a <code>putc</code> function pointer and an opaque context pointer.</p><pre>typedef struct {
+    frog_output_putc_t putc;
+    void *context;
+} frog_output_t;</pre><p>The default adapter binds that contract to <code>frog_console_putc</code>. Host tests can bind it to a memory buffer. This makes <code>printf</code> software—not “the UART” or “the VGA controller.”</p><ul class="source-list"><li><code>src/sw/include/frog/console_io.h</code></li><li><code>src/sw/runtime/console_io.c</code></li><li><code>tools/build/platform_library_host_test.c</code></li></ul></div></template>
+
+  <template id="deep-cursor" data-title="Deep Dive · Cursor and control characters"><div class="deep-dive-content"><p><code>frog_console_t</code> stores <code>row</code>, <code>column</code>, and <code>clipped</code>. Printable characters write one cell and advance. Carriage return moves to column zero. Newline advances a row and resets the column. Backspace moves backward and writes a space. Tab writes spaces to a four-column stop.</p><p>The generic console API says cursor state is caller-owned. The default stdio facade is that caller: its static <code>frog_stdio_state</code> contains one console. There is no hardware text cursor and no automatic scrolling; reaching the final visible cell sets <code>clipped</code>.</p><ul class="source-list"><li><code>src/sw/include/frog/console_io.h</code></li><li><code>src/sw/runtime/console_io.c</code></li><li><code>src/sw/runtime/stdio.c</code></li></ul></div></template>
+
+  <template id="deep-text-memory" data-title="Deep Dive · VGA Text Memory"><div class="deep-dive-content"><h3>What is stored?</h3><p>One eight-bit character code per cell. The visible 80×30 grid uses 2,400 bytes inside a canonical 4 KiB region. It does not store a cursor or per-cell color.</p><pre>address = 0x20001000 + row * 80 + column
+frog_vga_text_bytes()[row * 80 + column] = codepoint;</pre><p><code>rv_memory_subsystem</code> decodes CPU and host requests into the VGA text window. The text-memory wrapper exposes a CPU/host word port and a pixel-domain byte port. The global foreground/background color byte is a separate MMIO register.</p><ul class="source-list"><li><code>cfg/memory_map.yaml</code></li><li><code>src/sw/runtime/vga_text.c</code></li><li><code>src/rtl/rv_cpu/rv_memory_subsystem.sv</code></li><li><code>src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_mem_wrap.sv</code></li></ul></div></template>
+
+  <template id="deep-vga-renderer" data-title="Deep Dive · The VGA lookup pipeline"><div class="deep-dive-content"><pre>text_byte_addr = (pixel_y &gt;&gt; 4) * 80 + (pixel_x &gt;&gt; 3)
+font_byte_addr = { text_char_code, pixel_y[3:0] }
+font_pixel     = font_row[pixel_x[2:0]]</pre><p><code>rv_vga_sync_gen</code> advances 10-bit x/y counters at 25 MHz. The visible region is 640×480 inside 800×525 total timing. HSYNC and VSYNC are active low. <code>rv_graphics_engine</code> delays the glyph column and sync/status by two pixel cycles to align the synchronous Text RAM and Font RAM reads.</p><p>The selected glyph bit chooses the global foreground or background palette color; pixels outside the visible region are black. Font Memory is 4 KiB: 256 glyphs × 16 one-byte rows. Glyph bit 0 is leftmost.</p><ul class="source-list"><li><code>src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv</code></li><li><code>src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv</code></li><li><code>src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv</code></li><li><code>src/sw/assets/frog_font_cp437.c</code></li></ul></div></template>
+
+  <template id="deep-ps2-frame" data-title="Deep Dive · The physical PS/2 frame"><div class="deep-dive-content"><p>FROG passes both asynchronous pins through two-flop synchronizers. A third stored clock sample detects a synchronized falling edge. The receiver then expects:</p><ol><li>start bit = 0</li><li>eight data bits, least-significant first</li><li>an odd-parity bit</li><li>stop bit = 1</li></ol><p>For A make code <code>0x1C</code>, the data arrival order is <code>0 0 1 1 1 0 0 0</code>. These data bits contain three ones, so parity is zero to keep the total odd. FROG publishes separate parity and frame diagnostics with the scan byte.</p><ul class="source-list"><li><code>src/rtl/ps2_keyboard/ps2_keyboard_rx.sv</code></li><li><code>wiki/src/rtl/MAS/MAS_ps2_keyboard.md</code></li></ul></div></template>
+
+  <template id="deep-serial-parallel" data-title="Deep Dive · The receiver’s actual state"><div class="deep-dive-content"><p><code>bit_count</code> ranges from 0 through 10. State 0 checks start. States 1–8 write <code>next_shift_data[bit_count - 1]</code>. State 9 captures <code>parity_bit</code>. State 10 publishes <code>scan_code = shift_data</code>, calculates diagnostics, pulses <code>scan_code_valid</code>, and returns the count to zero.</p><p>This is serial-to-parallel collection, but not a generic eleven-bit shift register. FROG stores the eight payload bits by their final index and treats protocol framing separately. Assertions check count range, known outputs, and return-to-idle on a valid byte.</p><ul class="source-list"><li><code>src/rtl/ps2_keyboard/ps2_keyboard_rx.sv</code></li><li><code>src/dv/ps2_keyboard/</code></li></ul></div></template>
+
+  <template id="deep-fifo-mmio" data-title="Deep Dive · FIFO, MMIO, and polling"><div class="deep-dive-content"><h3>Three separate jobs</h3><ul><li><strong>FIFO:</strong> the eight-entry PS/2 hardware queue stores scan code plus parity/frame flags in arrival order.</li><li><strong>MMIO:</strong> status exposes valid/empty/full/count and sticky errors; reading PS2 data pops one entry.</li><li><strong>Polling:</strong> <code>frog_ps2_scancode_poll</code> checks status, reports errors, and performs the pop only when valid.</li></ul><p>There is no interrupt path in this stdio architecture. The CPU executes repeated MMIO loads. FIFO buffering prevents a short CPU delay from immediately losing a completed keyboard frame.</p><ul class="source-list"><li><code>cfg/memory_map.yaml</code></li><li><code>src/rtl/ps2_keyboard/ps2_keyboard.sv</code></li><li><code>src/rtl/rv_cpu/rv_mmio.sv</code></li><li><code>src/sw/include/frog/ps2.h</code></li><li><code>src/sw/runtime/keyboard_input.c</code></li></ul></div></template>
+
+  <template id="deep-set2-decoder" data-title="Deep Dive · Set-2 becomes a FROG event"><div class="deep-dive-content"><p><code>frog_keyboard_state_t</code> tracks pending <code>F0</code> break and <code>E0</code> extended prefixes plus left Shift, right Shift, and Caps Lock. <code>frog_keyboard_decode_set2</code> accepts only byte, F0 byte, E0 byte, or E0 F0 byte grammar.</p><p>A complete event contains key identity, original scan code, translated ASCII when supported, pressed/released state, and the extended flag. Letters use Shift XOR Caps Lock; punctuation uses Shift. Only supported make events have nonzero ASCII.</p><h3>Learning challenge: what would Hebrew require?</h3><p><strong>Not implemented.</strong> A design would need a layout/language state, scan-code-to-character mapping beyond the current ASCII byte model, matching font glyphs, and a decision about right-to-left cursor behavior. PS/2 framing, FIFO, and MMIO could remain unchanged.</p><ul class="source-list"><li><code>src/sw/include/frog/keyboard.h</code></li><li><code>src/sw/runtime/keyboard.c</code></li><li><code>src/sw/runtime/console_input.c</code></li></ul></div></template>
+
+  <template id="deep-uart-input" data-title="Deep Dive · Laptop keyboard over unified UART"><div class="deep-dive-content"><pre>Laptop key
+  → uart_ctrl.py Set-2 make/break mapping
+  → unified UART request, opcode APPLICATION_INPUT (0x20)
+  → uart_ctrl dispatcher
+  → uart_application_input 16-byte FIFO
+  → UART status/data MMIO
+  → frog_uart_scancode_poll
+  → common frog_keyboard_input_poll decoder</pre><p>Each complete Set-2 event is one acknowledged packet containing one to four low-order bytes. The FIFO accepts the packet atomically or returns busy. Normal application input does not request CPU halt.</p><p>Sensitive image replacement is a different operation policy: the host can issue <code>HALT → writes → RESET_PC → RESUME</code>. There is one packet UART endpoint and no SW9-selected debug/terminal hardware mode. Issue #164/PR #209 fixed sustained physical-link reliability; it did not redefine this architecture.</p><ul class="source-list"><li><code>tools/uart_ctrl/uart_ctrl.py</code></li><li><code>tools/uart_ctrl/protocol.py</code></li><li><code>src/rtl/uart_ctrl/uart_ctrl.sv</code></li><li><code>src/rtl/uart_ctrl/uart_application_input.sv</code></li><li><code>src/sw/runtime/keyboard_input.c</code></li></ul></div></template>
+
+  <template id="deep-scanf" data-title="Deep Dive · Line collection and typed parsing"><div class="deep-dive-content"><pre>frog_scanf(format, ...)
+  └─ frog_vscanf(format, va_list)
+      └─ frog_input_vscanf(&amp;state.input, ...)
+          ├─ frog_readline()         / bounded CR/LF-terminated text
+          └─ frog_scan_line()
+              └─ frog_parse_i32()    / "4" → integer 4</pre><p><code>frog_readline</code> handles backspace/DEL, rejects NUL, terminates the buffer, and reports truncation. The input subset is <code>%c</code>, <code>%d</code>, <code>%u</code>, <code>%x</code>, and width-bounded <code>%s</code>. Numeric parsers detect invalid text, trailing characters, sign errors, and overflow.</p><p>For safety, <code>%s</code> receives a <code>frog_scan_string_t *</code> containing pointer and capacity; its explicit width must be smaller than that capacity.</p><ul class="source-list"><li><code>src/sw/runtime/stdio.c</code></li><li><code>src/sw/runtime/console_io.c</code></li><li><code>src/sw/include/frog/console_io.h</code></li></ul></div></template>
+
+  <template id="deep-echo" data-title="Deep Dive · Polling, blocking, and echo"><div class="deep-dive-content"><p><code>frog_stdio_getc</code> loops on <code>frog_keyboard_input_poll</code>. Empty sources cause another iteration. That means a blocking <code>frog_scanf</code> keeps the CPU running a busy-wait loop; no external debug HALT occurs.</p><p>When the common keyboard layer emits a pressed event with nonzero ASCII, <code>frog_console_input_feed_event</code> returns the character. Before returning it to <code>frog_readline</code>, the stdio callback calls <code>frog_console_putc</code>. Carriage return is echoed as newline. Printable characters appear at the current cursor; backspace clears the previous cell.</p><p>Echo is therefore not a property of PS/2, UART, FIFO, MMIO, or the scanf parser. It is a small policy in the default stdio input callback that deliberately reuses the output console.</p><ul class="source-list"><li><code>src/sw/runtime/stdio.c</code></li><li><code>src/sw/runtime/console_input.c</code></li><li><code>src/sw/runtime/console_io.c</code></li></ul></div></template>
+
+  <template id="deep-verification" data-title="Deep Dive · Evidence across the chain"><div class="deep-dive-content"><ul><li><code>console_io_smoke.c</code> checks cursor/control characters, formatting, line editing, parsing, overflow, and errors.</li><li><code>stdio_smoke.c</code> injects deterministic PS/2 and UART Set-2 sources, calls the merged facade, and checks VGA text bytes.</li><li><code>platform_library_host_test.c</code> exercises reusable software callbacks on the host.</li><li>PS/2 component DV checks framing, FIFO behavior, errors, control, and MMIO-visible state.</li><li>UART component DV checks packet framing/dispatch and application-input FIFO behavior.</li><li>CPU/software integration and VGA pixel smoke tests check mapped writes and visible glyph output.</li></ul><p>Current architecture status: Issues #179, #180, #184, #207, and #164 are closed with merged implementations. This deck contains no WIP architecture label because every shown path is present on current main.</p></div></template>
+
+  <script src="assets/frog-stdio-learning.js"></script>
   <script src="assets/frog-presentation-series.js"></script>
 </body>
 </html>

@@ -194,8 +194,18 @@ class WikiCreatorTests(unittest.TestCase):
                 name: (output / "wiki" / "presentations" / name).read_text(encoding="utf-8")
                 for name in deck_names
             }
+            slide_counts = {
+                "frog-autonomous-ai-loop.html": 15,
+                "frog-chip-design.html": 15,
+                "frog-devops-engineering-infrastructure.html": 15,
+                "frog-cpu-software-stack.html": 15,
+                "frog-stdio-hardware-software-architecture.html": 11,
+                "frog-vga-architecture.html": 15,
+            }
             series_css = (output / "wiki" / "presentations" / "assets" / "frog-presentation-series.css").read_text(encoding="utf-8")
             series_js = (output / "wiki" / "presentations" / "assets" / "frog-presentation-series.js").read_text(encoding="utf-8")
+            stdio_css = (output / "wiki" / "presentations" / "assets" / "frog-stdio-learning.css").read_text(encoding="utf-8")
+            stdio_js = (output / "wiki" / "presentations" / "assets" / "frog-stdio-learning.js").read_text(encoding="utf-8")
             architecture = (output / "wiki-project-system-architecture.html").read_text(encoding="utf-8")
             rtl_has = (output / "wiki-src-rtl-has.html").read_text(encoding="utf-8")
             devops_bkm = (output / "wiki-devops-bkm-gh.html").read_text(encoding="utf-8")
@@ -229,6 +239,8 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn('href="wiki-presentations-readme.html">Presentations</a>', landing)
             self.assertNotIn('id="sidebar"', presentations)
             self.assertEqual(presentations.count('class="presentation-card presentation-card--'), 6)
+            self.assertEqual(presentations.count('<span>15 slides</span>'), 5)
+            self.assertEqual(presentations.count('<span>11 slides</span>'), 1)
             self.assertNotIn("<iframe", presentations)
             for name, title in (
                 ("frog-autonomous-ai-loop.html", "Autonomous AI-to-FPGA Loop"),
@@ -242,8 +254,9 @@ class WikiCreatorTests(unittest.TestCase):
                 self.assertIn(title, presentations)
             self.assertIn('href="wiki/presentations/frog-platform-poc.html"', presentations)
             for name, deck in presentation_decks.items():
-                self.assertEqual(deck.count('<section class="slide'), 15, name)
-                self.assertEqual(deck.count('<aside class="speaker-notes">[Sources]'), 15, name)
+                expected_count = slide_counts[name]
+                self.assertEqual(deck.count('<section class="slide'), expected_count, name)
+                self.assertEqual(deck.count('<aside class="speaker-notes">[Sources]'), expected_count, name)
                 self.assertIn('href="assets/frog-presentation-series.css"', deck)
                 self.assertIn('src="assets/frog-presentation-series.js"', deck)
                 self.assertIn('id="previous"', deck)
@@ -253,6 +266,19 @@ class WikiCreatorTests(unittest.TestCase):
                 self.assertIn('id="fullscreen"', deck)
                 self.assertIn('href="../../wiki-presentations-readme.html"', deck)
                 self.assertNotIn("<img", deck)
+            stdio_deck = presentation_decks["frog-stdio-hardware-software-architecture.html"]
+            self.assertEqual(stdio_deck.count('class="presenter-guide"'), 11)
+            self.assertGreaterEqual(stdio_deck.count('data-deep-dive="'), 12)
+            self.assertIn('id="learning-dialog"', stdio_deck)
+            self.assertIn('id="presenter-guide"', stdio_deck)
+            self.assertIn('href="assets/frog-stdio-learning.css"', stdio_deck)
+            self.assertIn('src="assets/frog-stdio-learning.js"', stdio_deck)
+            self.assertIn('data-title="Deep Dive · The real frog_printf call chain"', stdio_deck)
+            self.assertIn('data-title="Deep Dive · Line collection and typed parsing"', stdio_deck)
+            self.assertIn('Learning challenge: what would Hebrew require?', stdio_deck)
+            self.assertIn('showModal', stdio_js)
+            self.assertIn('dataset.deepDive', stdio_js)
+            self.assertIn('.learning-dialog', stdio_css)
             self.assertIn("ArrowRight", series_js)
             self.assertIn("PageDown", series_js)
             self.assertIn('event.key === "Home"', series_js)
