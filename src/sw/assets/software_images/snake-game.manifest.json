@@ -1,7 +1,7 @@
 {
   "schema": "frog.software_image.v1",
   "selector": "snake-game",
-  "description": "Source-built FROG Snake game for VGA with packet-UART and PS/2 keyboard WASD controls.",
+  "description": "Source-built FROG Snake with pixel-balanced motion, custom animated VGA art, and packet-UART/PS2 controls.",
   "entry": "_start",
   "architecture": "rv32i",
   "abi": "ilp32",
@@ -9,6 +9,7 @@
     "src/sw/crt0.S",
     "src/sw/runtime/runtime.c",
     "src/sw/runtime/vga_text.c",
+    "src/sw/runtime/vga_font.c",
     "src/sw/runtime/uart.c",
     "src/sw/runtime/keyboard.c",
     "src/sw/runtime/keyboard_input.c",
@@ -28,6 +29,25 @@
   "expected_signature": {
     "symbol": "frog_demo_signature",
     "value": "0x534e414b"
+  },
+  "gui": {
+    "category": "game",
+    "order": 20,
+    "title": "FROG Snake",
+    "description": "Guide a custom-pixel snake through the pond, chase animated apples, and grow without crashing.",
+    "controls": "Press Start/Enter from the landing page. W/A/S/D move; P pauses, R returns to the landing page, and Q quits.",
+    "accent": "green",
+    "accepted_keys": ["enter", "w", "a", "s", "d", "p", "r", "q"],
+    "buttons": [
+      {"key": "enter", "label": "Start"},
+      {"key": "w", "label": "Up"},
+      {"key": "a", "label": "Left"},
+      {"key": "s", "label": "Down"},
+      {"key": "d", "label": "Right"},
+      {"key": "p", "label": "Pause"},
+      {"key": "r", "label": "Restart"},
+      {"key": "q", "label": "Quit"}
+    ]
   },
   "artifact_suffixes": {
     "elf": "elf", "map": "map", "size": "size", "symbols": "symbols",

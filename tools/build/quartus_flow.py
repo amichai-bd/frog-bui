@@ -1230,6 +1230,14 @@ def _base_compile_compatibility(repo_root: Path, plan: dict) -> Tuple[dict, dict
     return evidence, materialized
 
 
+def validate_fitted_base(repo_root: Path, base_selector: str) -> dict:
+    """Read-only authentication of a fitted base against the current board contract."""
+
+    plan = build_reload_plan(repo_root, base_selector, base_selector)
+    evidence, _ = _base_compile_compatibility(repo_root, plan)
+    return evidence
+
+
 def _reject_links_in_tree(root: Path) -> None:
     if _link_or_reparse(root):
         raise QuartusFlowError(

@@ -730,10 +730,11 @@ module soc_software_harness
         repeat (UART_CLKS_PER_BIT) @(negedge clk);
     endtask
 
-    task automatic drive_uart_application_input_byte(
+    task automatic drive_uart_application_input_event(
         input string selector,
         input string image_sha256,
-        input logic [7:0] value,
+        input logic [31:0] data,
+        input logic [3:0] byte_en,
         inout int unsigned checks,
         inout int unsigned errors
     );
@@ -748,8 +749,11 @@ module soc_software_harness
         packet_bytes[1] = uart_ctrl_pkg::UART_CTRL_VERSION;
         packet_bytes[2] = uart_ctrl_pkg::UART_CTRL_CMD_APPLICATION_INPUT;
         packet_bytes[3] = 8'h84;
-        packet_bytes[8] = value;
-        packet_bytes[12] = 8'h01;
+        packet_bytes[8] = data[7:0];
+        packet_bytes[9] = data[15:8];
+        packet_bytes[10] = data[23:16];
+        packet_bytes[11] = data[31:24];
+        packet_bytes[12] = {4'b0, byte_en};
         packet_bytes[13] = 8'h01;
         crc = 16'hffff;
         requests_before = uart_application_request_count;
@@ -806,6 +810,19 @@ module soc_software_harness
         if (!idle_seen)
             fail_oracle(selector, image_sha256, "uart-transaction-completion",
                         "UART dispatcher did not return to idle", errors);
+    endtask
+
+    task automatic drive_uart_application_input_byte(
+        input string selector,
+        input string image_sha256,
+        input logic [7:0] value,
+        inout int unsigned checks,
+        inout int unsigned errors
+    );
+        drive_uart_application_input_event(
+            selector, image_sha256, {24'b0, value}, 4'b0001,
+            checks, errors
+        );
     endtask
 
     task automatic drive_ps2_bit(input logic bit_value);

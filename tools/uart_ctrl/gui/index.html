@@ -90,7 +90,7 @@
 
         <section class="tab-panel active" data-panel="board">
           <div class="page-heading">
-            <div><p class="eyebrow">HARDWARE-BACKED SNAPSHOT</p><h2>DE10-Lite Board</h2><p>Refresh reads the physical board state. LEDR and HEX are writable; SW and KEY are read-only physical inputs. The GUI briefly pauses and safely resumes a running program.</p></div>
+            <div><p class="eyebrow">HARDWARE-BACKED SNAPSHOT</p><h2>DE10-Lite Board</h2><p>Refresh reads the physical board state without changing CPU run state. LEDR and HEX are writable; SW and KEY are read-only physical inputs.</p></div>
             <div class="heading-actions">
               <button id="haltFromBoard" class="button button-secondary">Halt CPU</button>
               <button id="refreshBoard" class="button button-primary">Refresh Board</button>
@@ -100,18 +100,18 @@
           <div class="board-grid">
             <article class="card vga-card">
               <div class="card-heading">
-                <div><span class="card-kicker">EXACT 640 × 480 TEXT RASTER</span><h3>VGA Preview</h3></div>
+                <div><span class="card-kicker">640 × 480 TEXT MEMORY VIEW</span><h3>VGA Preview</h3></div>
                 <button id="refreshVga" class="button button-primary">Capture VGA Snapshot</button>
               </div>
               <div class="snapshot-line"><span id="vgaSnapshotBadge" class="badge badge-neutral"><i></i> No snapshot</span><span id="vgaSnapshotTime">Connect to capture the display.</span></div>
               <div class="monitor-frame">
                 <div class="monitor-bezel">
-                  <canvas id="vgaScreen" width="640" height="480" aria-label="Exact 80 by 30 CP437 VGA text raster"></canvas>
+                  <canvas id="vgaScreen" width="640" height="480" aria-label="80 by 30 CP437 VGA text memory view"></canvas>
                   <div id="vgaPlaceholder" class="vga-placeholder">VGA snapshot is available after connecting.</div>
                 </div>
                 <div class="monitor-foot"><span>FROG TEXT DISPLAY · CP437 8 × 16</span><i></i></div>
               </div>
-              <p class="hint">The canvas captures the same live font RAM, bit order, 80 × 30 text bytes, and IRGB colors as the FPGA. It is an exact captured memory frame—not a claim of continuous video streaming. A failed capture stops immediately with no retry.</p>
+              <p class="hint">The canvas reads the live font RAM, bit order, 80 × 30 text bytes, and IRGB colors used by the FPGA. Reads are bounded but not one atomic video frame, so a running game can change during capture. The physical VGA monitor is the authoritative live display. A failed capture stops immediately with no retry.</p>
             </article>
 
             <article class="card board-card">
@@ -127,7 +127,7 @@
                   <div id="ledRow" class="lamp-row"></div>
                 </div>
                 <div class="io-section">
-                  <div class="io-label"><span>SW · READ ONLY</span><small>Move the physical DE10-Lite switches · SW9 is ordinary application input</small></div>
+                  <div class="io-label"><span>SW · READ ONLY</span><small>Move the physical DE10-Lite switches · SW9 is an ordinary CPU-visible board switch</small></div>
                   <div id="switchRow" class="switch-row"></div>
                 </div>
                 <div class="io-section key-section">
@@ -161,7 +161,7 @@
                 <div><span class="card-kicker">CONSERVATIVE POLLING</span><h3>Live Update</h3></div>
                 <span id="liveBadge" class="badge badge-neutral"><i></i> Stopped</span>
               </div>
-              <p>Poll board MMIO at a bounded interval. Polling pauses while any UART, load, terminal, or FPGA operation owns the session.</p>
+              <p>Poll board MMIO at a bounded interval. Polling pauses while any UART, load, application-input, or FPGA operation owns the session.</p>
               <div class="live-controls">
                 <label for="liveInterval">Refresh every</label>
                 <div class="suffix-input"><input id="liveInterval" value="2.0" inputmode="decimal"><span>s</span></div>
@@ -173,7 +173,7 @@
 
         <section class="tab-panel" data-panel="games">
           <div class="page-heading">
-            <div><p class="eyebrow">REGISTERED SOFTWARE · REAL CPU + VGA</p><h2>FROG Games</h2><p>Each Play button builds one normal software image, updates a compatible fitted design through MIF Reload, safely programs it, and runs it.</p></div>
+            <div><p class="eyebrow">REGISTERED SOFTWARE · REAL CPU + VGA</p><h2>FROG Games</h2><p>Choose a game and press Play. The GUI selects the fastest currently supported authenticated deployment path and verifies the running CPU before enabling controls.</p></div>
           </div>
           <div id="gameCards" class="game-grid"></div>
           <div class="game-workspace">
@@ -181,13 +181,19 @@
               <span class="card-kicker">SIMPLE WORKFLOW</span>
               <h3>Game deployment</h3>
               <div id="gameStatus" class="program-status"></div>
-              <div class="notice success"><strong>What Play does</strong><span id="gameNextPlay">Checking fitted FPGA base…</span></div>
-              <p class="hint">A compatible full compile is needed once. Software/game changes can use the fast Quartus MIF-update path or UART Load; no resident multi-game SOF is used.</p>
+              <div class="notice success"><strong>What Play will do</strong><span id="gameNextPlay">Checking connection and fitted FPGA bases…</span></div>
+              <div id="gameFailure" class="notice danger hidden" role="alert"></div>
+              <p class="hint">When connected, Play uses the accepted no-retry UART image loader. When disconnected, it uses an authenticated fitted base—or performs the one-time full compile itself.</p>
             </article>
             <article class="card game-controller-card">
-              <div class="card-heading"><div><span class="card-kicker">NORMAL APPLICATION INPUT</span><h3>Play Controls</h3></div><span id="gameTerminalBadge" class="badge badge-neutral"><i></i> Choose a game</span></div>
-              <p>A laptop key does nothing unless it is submitted through Keyboard Input below. The GUI maps text to acknowledged Set-2 events on the connected packet UART; a physical PS/2 keyboard works through the same game input API.</p>
-              <button id="gameOpenTerminal" class="button button-secondary button-wide">Open Keyboard Controls</button>
+              <div class="card-heading"><div><span class="card-kicker">SOURCE-AGNOSTIC APPLICATION INPUT</span><h3>Laptop Game Controls</h3></div><span id="gameTerminalBadge" class="badge badge-neutral"><i></i> Choose a game</span></div>
+              <p>After Play reaches Ready, click the controller below and use the source-accurate keys. Laptop UART and physical PS/2 both feed the same CPU keyboard-event API.</p>
+              <div id="gameKeyCapture" class="game-key-capture" tabindex="0" role="application" aria-label="Laptop game keyboard controller">
+                <strong>Click here to activate laptop controls</strong>
+                <span id="gameCaptureHint">Controls remain disabled until a game is verified ready.</span>
+              </div>
+              <div id="gameControlButtons" class="game-control-buttons" aria-label="On-screen game controls"></div>
+              <button id="gameOpenTerminal" class="button button-secondary button-wide">Open Application Input</button>
               <div class="notice warning"><strong>No automatic retry</strong><span>Play keeps every UART or FPGA failure visible. It does not retry, pace, or disguise a failed operation.</span></div>
               <p id="gameControlHint" class="hint">Choose a game to see its controls.</p>
             </article>
@@ -290,7 +296,7 @@
 
         <section class="tab-panel" data-panel="terminal">
           <div class="page-heading">
-            <div><p class="eyebrow">ACKNOWLEDGED CPU APPLICATION INPUT</p><h2>Keyboard Input</h2><p>Text is mapped to PS/2 Set-2 events and sent through the existing packet UART without halting the CPU.</p></div>
+            <div><p class="eyebrow">ACKNOWLEDGED CPU APPLICATION INPUT</p><h2>Application Input</h2><p>Text is mapped to PS/2 Set-2 events and sent through the existing packet UART without halting the CPU.</p></div>
             <span id="terminalModeBadge" class="badge badge-neutral"><i></i> Connect first</span>
           </div>
           <div class="terminal-layout">
@@ -303,7 +309,7 @@
             <article class="card terminal-card">
               <div class="terminal-title"><span><i></i> FROG PACKET KEYBOARD</span><small id="terminalCounters">0 characters sent · CPU output is VGA-backed</small></div>
               <pre id="terminalOutput" aria-live="polite">Connect and ping before sending keyboard input.</pre>
-              <form id="terminalForm"><label for="terminalInput">Send to application</label><div class="inline-control"><input id="terminalInput" autocomplete="off" placeholder="Type a line and press Enter"><button class="button button-primary" type="submit">Send</button></div></form>
+              <form id="terminalForm"><label for="terminalInput">Send text to application</label><div class="inline-control"><input id="terminalInput" autocomplete="off" placeholder="Type a line and press Enter"><button class="button button-primary" type="submit">Send</button></div></form>
               <p class="hint">Only submitted text is sent. It is converted to the same Set-2 key events consumed from the physical PS/2 keyboard; CPU output remains visible on VGA.</p>
             </article>
           </div>

@@ -10,9 +10,9 @@ Use this page when connecting target software to the hardware contract. Focus on
 
 | Artifact | Contract |
 | --- | --- |
-| Checked-in selector schema | `frog.software_image.v1` records selector, architecture/ABI, sources, linker script, regions, sections, expected signature, artifact suffixes, and output root. |
+| Checked-in selector schema | `frog.software_image.v1` records selector, architecture/ABI, sources, linker script, regions, sections, expected signature, artifact suffixes, and output root. A user-facing game may additionally carry `gui.category: game` metadata for its title, exact controls, accepted Set-2 keys, and on-screen buttons; this metadata never changes build or artifact authentication rules. |
 | Generated image schema | `frog.generated_software_image.v1` records successful build status, canonical memory-map schema/hash and exact region metadata, translation-unit hashes, conservative dependency hashes for the selector manifest/public headers/linker/map, IMEM/DMEM/VGA-text/VGA-font paths and hashes, toolchain details, sections, diagnostics, and the complete generated artifact inventory. UART `load-image` consumes this generated manifest, not the checked-in selector. |
-| Registered selectors | `c-smoke`, `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, `console-demo`, `fpga-demo`, `frog-welcome`, `snake-game`, `dino-game`, and `tic-tac-toe` use the same artifact schema and isolated output roots. |
+| Registered selectors | `c-smoke`, `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`, `console-demo`, `fpga-demo`, `frog-welcome`, `snake-game`, `dino-game`, `tic-tac-toe`, `tetris-game`, `hello-name`, and `hello-name-explicit` use the same artifact schema and isolated output roots. |
 | Output root | Builder writes only below `workdir/build/software_images/<selector>/`. |
 | Required outputs | ELF, map, size, symbols, disassembly, BIN, Intel HEX, IMEM BIN/MIF, DMEM BIN/MIF, VGA text BIN/MIF, VGA font BIN/MIF, and generated image manifest. |
 | Debug fallback | `nm -n` normally writes symbols. If unavailable or host-blocked, `objdump -t` supplies the symbols sidecar with a diagnostic note; required images remain valid. |

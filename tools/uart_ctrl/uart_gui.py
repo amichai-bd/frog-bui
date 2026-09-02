@@ -242,10 +242,14 @@ class ControlCenterHandler(BaseHTTPRequestHandler):
                 "program-fpga", str(payload.get("selector", "")), "auto",
                 str(payload.get("base_selector", "")) or None,
             ), True
-        if path == "/api/terminal/send":
-            return c.terminal_send(str(payload.get("text", ""))), True
-        if path == "/api/terminal/clear":
-            return c.clear_terminal(), False
+        if path == "/api/input/text":
+            return c.application_input_send(str(payload.get("text", ""))), True
+        if path == "/api/input/key":
+            return c.game_input_key(
+                str(payload.get("key", "")), str(payload.get("action", "tap"))
+            ), True
+        if path == "/api/input/clear":
+            return c.clear_application_input(), False
         if path == "/api/logs/clear":
             return c.clear_logs(), False
         if path == "/api/operation/clear":

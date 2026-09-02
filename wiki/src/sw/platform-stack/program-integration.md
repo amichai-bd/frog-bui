@@ -16,10 +16,10 @@ descriptors. Generated CPU and display memories always come from one build.
 | `hello-name` | Minimal `frog/stdio.h` consumer with bounded `%s` input and VGA output. | Executable level1 SoC test runs two SoCs and proves exact `Ada` output through serialized PS/2 and packet-UART input. |
 | `hello-name-explicit` | No-include teaching version containing the polling, translation, VGA, line, format, and scan layers while retaining CRT0/linker integration. | Uses the same reusable dual-source SoC test on demand; kept out of the routine regression to avoid duplicating equivalent RTL coverage. |
 | `fpga-demo` | Live board-visible UART/VGA math game, line input, LED success chase, continuing heartbeat, and four memory outputs. | Build/reload-capable board acceptance image for packetized CPU-visible application input while debug/load remains available on the same endpoint. |
-| `snake-game` | Source-built VGA arena, deterministic game state, LED score, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
-| `dino-game` | Source-built VGA runner, deterministic jump/obstacle state, LED score, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
-| `tic-tac-toe` | Source-built two-player VGA match with scanned names/round count, alternating turns, scores, result LEDs, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
-| `tetris-game` | Source-built deterministic 10x18 VGA Tetris game with all tetrominoes, line clearing, scoring, level-based gravity, visible drop speed, and source-agnostic PS/2/packet-UART keyboard controls. | Executable level1 SoC test drives serialized packet-UART Set-2 movement/hard drops and checks a two-line clear plus live VGA score/level state; connected-board acceptance separately demonstrates autonomous live play. |
+| `snake-game` | Source-built VGA arena with an inert Enter-start landing page, four direction-correct head/tongue glyphs, animated apples, pixel-balanced relaxed motion, deterministic game state, LED score, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring and the 2:1 row/column timing contract without claiming interaction. |
+| `dino-game` | Source-built VGA runner with an inert Enter-start landing page, custom frog/reed glyphs, direct event-level Space handling, deterministic jump/obstacle state, current/best score, LEDs, and source-agnostic PS/2/packet-UART controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring and Space/sprite contracts without claiming interaction. |
+| `tic-tac-toe` | Source-built two-player VGA match with an Enter-start landing page, scanned names/round count, large multi-row X/O art, alternating turns, scores, result LEDs, and source-agnostic PS/2/packet-UART keyboard controls. | Build/reload/program-capable board game; hosted checks prove descriptor/artifact wiring without claiming interaction. |
+| `tetris-game` | Source-built deterministic 10x18 VGA Tetris game with an inert Enter-start landing page, a cyan-on-black dotted cell grid, one seamless filled 16x16 visual block per active or locked logical cell, outlined ghost cells, all tetrominoes, an exact shape preview, bottom-row gap hint, lock-only occupied-cell scoring, level-based gravity, held-key soft drop, release-debounced Space hard drop, and source-agnostic PS/2/packet-UART keyboard controls. The renderer uses direct paired-glyph writes and does not change the classical board, piece, collision, gravity, lock, or clear flow. | Executable level1 SoC test drives serialized packet-UART Set-2 start/movement/rotation/drop taps and checks zero input score, five four-cell locks, a two-line clear, grid/ghost/active rendering, next preview, and live VGA score/level state; hosted checks prove a four-cell piece produces four visible block pairs before and after locking; connected-board acceptance measures complete VGA reads and demonstrates live play. |
 | `frog-welcome` | Standalone VGA/LEDR/HEX board demo with switch-selected modes, edge-detected `KEY1`, a six-entry SHARON/HILA/AMICHA plus diagnostic-word sequence, and four memory outputs. | Default build/reload/program selector for the base SOF; hosted tests exercise its state transitions and rendered MMIO/text state without claiming FPGA execution. |
 
 `python tools/build/frog_builder.py -software_image -selector <selector>` builds
@@ -49,19 +49,20 @@ executable SoC tests observe their declared signature and selector effects.
 For `c-smoke`, those effects include the console-I/O self-check signature and
 final public VGA cells after cursor/clipping exercises.
 
-UART host/control generated-manifest loading remains a separate packet operation whose
-sustained-traffic reliability is tracked by Issue #164. The `frog-welcome` image uses
+UART host/control generated-manifest loading remains a separate no-retry packet
+operation accepted by Issue #164's 25 MHz physical evidence. The `frog-welcome` image uses
 only the existing switch/key/LEDR/HEX/VGA MMIO APIs and leaves UART host/control
-available but unnecessary. `fpga-demo` uses packetized application input and
-polls its MMIO FIFO without halting. Its start/exit menu, multi-digit
+available but unnecessary. `fpga-demo` uses the shared source-aware keyboard
+adapter over physical PS/2 and packetized application input without halting. Its start/exit menu, multi-digit
 question loop, input counters, VGA input/result, heartbeat, and
 LEDR success chase are target-owned evidence. `console-demo` consumes only
 `frog_keyboard_event_t` in its application loop. The target initializes the
 source-aware adapter over the physical PS/2 FIFO and packet-UART input FIFO;
 the host substitutes deterministic tri-state sources. The SoC test serializes
 both interfaces, including an attempted UART source change during a PS/2 `E0`
-event. Snake, Runner, Tic-Tac-Toe, and Tetris use the same adapter, so PS/2 and
-acknowledged packet-UART events reach one application input path without SW9
+event. Snake, Runner, Tic-Tac-Toe, and Tetris first hold on a VGA landing page
+until an acknowledged Enter event arrives. They use the same adapter, so PS/2
+and acknowledged packet-UART events reach one application input path without SW9
 mode switching. Their output remains VGA/LED-backed. This is simulator evidence,
 not physical UART or board execution.
 The Tetris test accelerates only its polling delay through a descriptor-owned

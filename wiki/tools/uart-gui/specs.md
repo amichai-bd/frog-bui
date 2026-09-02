@@ -2,12 +2,12 @@
 
 `frog-uart-gui` launches a local Python HTTP server and a dependency-free web UI.
 The implementation lives with the UART backend because it reuses that backend's
-interactive connection and terminal objects:
+interactive connection and application-input objects:
 
 | Path | Contract |
 | --- | --- |
-| `tools/uart_ctrl/uart_ctrl.py` | Shared command planner, image validation, transport, terminal adapter, packet execution, and response errors. |
-| `tools/uart_ctrl/gui_controller.py` | Single-board state, operation exclusion, polling, progress, builder routing, terminal session, and diagnostics. |
+| `tools/uart_ctrl/uart_ctrl.py` | Shared command planner, image validation, transport, application-input mapping, packet execution, and response errors. |
+| `tools/uart_ctrl/gui_controller.py` | Single-board state, operation exclusion, polling, progress, builder routing, application-input session, and diagnostics. |
 | `tools/uart_ctrl/uart_gui.py` | Local HTTP server, fixed API routing, input conversion, local-origin checks, and asset serving. |
 | `tools/uart_ctrl/gui/{index.html,app.css,app.js}` | Responsive views and presentation; no remote dependencies or low-level backend behavior. |
 | `tools/uart_ctrl/test_uart_gui.py` | Hosted fake-transport/controller/API/asset coverage. |
@@ -60,7 +60,9 @@ transport and delegates to the shared interactive hook. The GUI uses the same
 
 ## State And Operation Model
 
-`GET /api/state` returns `frog.uart_gui.state.v1`. The important fields are:
+`GET /api/state` returns `frog.uart_gui.state.v2`. The browser rejects an older
+contract with an explicit relaunch/remediation message and continues bounded
+HTTP polling so a restarted local server can recover without a page reload.
 
 | Field | Meaning |
 | --- | --- |
@@ -70,11 +72,11 @@ transport and delegates to the shared interactive hook. The GUI uses the same
 | `board` / `vga` | Last acknowledged canonical-MMIO snapshot and last manual 80x30 VGA read. |
 | `live_update` | Explicit enable, 1..30 second interval, and board-MMIO-only scope. |
 | `programs` | Selectors from `frog_builder.SOFTWARE_IMAGE_SELECTORS` and generated-manifest readiness. |
-| `games` | Curated registered game selectors, controls, signatures, and play notes. |
-| `game_workflow` | Compatible-base readiness, active game selector, next Play cost, MIF declaration, and packetized Set-2 application-input mode. |
+| `games` | Game metadata derived from registered software manifests, including source-accurate accepted keys and on-screen controls. |
+| `game_workflow` | Compatible-base readiness, installed selector, verified ready state, next Play path, and packetized Set-2 application-input mode. |
 | `host` | Platform, recommended software toolchain, WSL availability, and discovered Quartus capability/path. |
 | `memory_map` | Canonical SHA, known addresses, and VGA geometry from `tools.build.memory_map`. |
-| `terminal` | Connected packet-input readiness, bounded submitted-text history, acknowledgement count, and output-not-supported declaration. |
+| `application_input` | Connected packet-input readiness, bounded submitted-text history, acknowledgement count, and output-not-supported declaration. |
 | `recent_operations` / `logs` | Bounded structured history used by the UI and Copy Diagnostics. |
 | `safety` | No-retry, validated bulk-load, and polling declarations. |
 
@@ -92,15 +94,20 @@ require explicit reconnect because remaining buffered state is uncertain.
 | Connect & Ping | Resolve auto/D2XX/serial, execute the standard `ping` plan, and retain the selected backend only after validation passes. |
 | Ping | Execute the standard `ping` plan on the retained transport. |
 | Halt / Reset PC / Resume | Standard plans; update CPU state only after an acknowledged response. |
-| Read / Write | Standard CLI parser, alignment/byte-enable validation, plan, and response checks; rejected locally unless halt is acknowledged. |
-| Refresh Board | Explicit auto-halt, one 11-word burst read from canonical `HEX0` through `VGA_STATUS`, then resume when the GUI paused the CPU. |
-| HEX/LEDR control | Explicit auto-halt, one standard canonical masked write, then resume; HEX also has a novice digit/value control. |
-| Capture VGA Snapshot | Explicit HALT followed by the board snapshot and bounded burst reads covering 600 text words plus 1024 font words. Any CPU the GUI halted is resumed after success or failure, including an unknown prior state. |
+| Read / Write | Standard CLI parser, alignment/byte-enable validation, plan, and response checks against the live target; writes retain an explicit side-effect warning. |
+| Refresh Board | One live 11-word burst read from canonical `HEX0` through `VGA_STATUS`; it does not change acknowledged CPU state. |
+| HEX/LEDR control | One standard canonical masked write against the live target; HEX also has a novice digit/value control. |
+| Capture VGA Snapshot | Live board snapshot plus bounded burst reads covering 600 text words and 1024 font words. The CPU is not halted; a running application can update memory during the non-atomic capture. |
 
 HEX visualization treats the raw eight board outputs as active-low, matching
 the DE10-Lite board contract. VGA color treats `[7:4]` as foreground IRGB and
 `[3:0]` as background IRGB. The browser rasterizes the returned codepoints with
 the captured 256-by-16 live font RAM, bit 0 leftmost, into a 640x480 canvas.
+This is a best-effort memory view, not continuous video or one atomic frame;
+the physical VGA monitor remains authoritative. If Halt was already
+acknowledged before capture, CPU memory is stable and the GUI labels the result
+as a coherent memory snapshot; the capture action itself never changes CPU
+state.
 `GET /api/vga/font` exposes the immutable checked-in startup font plus its
 SHA-256 for disconnected fallback and provenance. Snapshot
 failures stop immediately and retain the exact phase/address; no read is retried.
@@ -144,24 +151,35 @@ normalized target artifact report exists, and safe programming revalidates it.
 
 ## Registered Software Games
 
-The Games view maps its four Play buttons directly to `fpga-demo`, `snake-game`,
-`dino-game`, and `tic-tac-toe`. Play requires one current
-compatible fitted base, normally `frog-welcome`, then executes one builder-owned
-MIF Reload for the selected software image, reload-only safe programming, and a
-debug reconnect/ping followed by one explicitly acknowledged Resume. Ping alone
-does not establish CPU state. MIF Reload itself builds the target image and all four MIF
-payloads before updating the copied authenticated fit. There is no resident
-arcade selector, HEX5 command channel, retry, pacing, or UART workaround.
+The Games view discovers `gui.category: game` metadata from registered
+software-image manifests. Current cards are `fpga-demo`, `snake-game`,
+`dino-game`, `tic-tac-toe`, and `tetris-game`; a selector cannot appear as a
+fake card without a registered manifest and validated Set-2 controls.
 
-The normal programs accept PS/2 input directly. Snake, Runner, and Tic-Tac-Toe
-also consume source-agnostic keyboard events from packet-UART Set-2 input. The
-Keyboard Input view maps only submitted text into complete acknowledged events;
-ordinary browser keystrokes are not captured. Game output remains VGA/LED-backed,
-and no SW9 UART mode exists. These same registered images can use the existing
-UART Load action without FPGA reprogramming; no new software or FPGA
-architecture is required.
+One Play operation chooses exactly one authoritative path:
 
-## Packetized Keyboard Input
+- connected board: build the selected software image, execute the accepted
+  no-retry UART `load-image` plan, then require Ping;
+- disconnected board with an authenticated compatible fit: MIF Reload, safe
+  reload-artifact programming, reconnect/Ping, then acknowledged Resume; or
+- no fitted base: one-time Full Compile of the selected game, safe full-artifact
+  programming, reconnect/Ping, then acknowledged Resume.
+
+There is no automatic fallback after a failed phase. The installed selector is
+not ready until deployment, Ping, and CPU-running evidence all pass. Failures
+retain phase, remediation, no-retry status, and CPU/board uncertainty.
+
+Every game consumes source-agnostic keyboard events from physical PS/2 or
+packet-UART Set-2 input. The focused Games controller captures only the active
+manifest whitelist, ignores repeat and browser modifier shortcuts, and sends a
+complete acknowledged tap through a bounded serialized queue. On-screen
+buttons reuse that endpoint. Ordinary form fields and tabs are never globally
+hijacked. Manifest spellings such as `space`, `enter`, and `backspace` normalize
+to the same Set-2 keys as browser keyboard events, so focused laptop keys and
+on-screen controls cannot diverge. Game output remains VGA/LED-backed, and no
+SW9 UART mode exists.
+
+## Packetized Application Input
 
 Keyboard Input requires an established packet connection. Submitted text is
 mapped with the same Set-2 table as `interactive-keyboard`; each complete make
@@ -176,7 +194,7 @@ Read-only routes are `/api/health`, `/api/state`, `/api/diagnostics`, and
 `/api/vga/font`.
 Mutation routes are fixed beneath `/api/ports`, `/api/connect`,
 `/api/disconnect`, `/api/ping`, `/api/cpu`, `/api/memory`, `/api/board`,
-`/api/vga`, `/api/games`, `/api/live`, `/api/program`, `/api/fpga`, `/api/terminal`,
+`/api/vga`, `/api/games`, `/api/live`, `/api/program`, `/api/fpga`, `/api/input`,
 `/api/logs`, and `/api/operation`. Long actions return HTTP `202`; completed
 immediate state changes return `200`; invalid state/input returns `400`; busy
 returns `409`. Unknown paths never map to arbitrary functions or commands.
@@ -192,12 +210,12 @@ python tools/uart_ctrl/uart_gui.py --no-browser
 ```
 
 The controller tests cover canonical board burst reads, memory state gating,
-explicit VGA halt/capture/resume behavior, exact font metadata, CRC failure/no
+live bounded VGA capture behavior, exact font metadata, CRC failure/no
 retry, session invalidation, operation exclusion, builder routing, packetized
 keyboard input, live-update floor, shared progress events, HTTP security, and
 remote-dependency-free assets.
 
 Physical acceptance uses a DE10-Lite and explicit port. Record ping, CPU
-controls, board/MMIO reads/writes, VGA view, terminal, and safe FPGA actions that
+controls, board/MMIO reads/writes, VGA view, application input, and safe FPGA actions that
 can be exercised. A UART Load failure remains recorded at its exact
 region/word and is never retried into a claimed pass.

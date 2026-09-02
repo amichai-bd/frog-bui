@@ -14,11 +14,11 @@ all four CPU/display memory images from one manifest for each image selector.
 | `console-demo` | Simulation-first demo | Host validation feeds deterministic Set-2 bytes through source callbacks. The RISC-V build arbitrates PS2 and packet-UART Set-2 input into source-free events, recovers malformed input, renders `FROG CONSOLE` with color `0xe0`, clears errors, and disables PS2 receive. `frog_demo_signature` is `0x434f4e53` (`CONS`) on success. |
 | `hello-name` | Minimal FROG stdio reference | Includes only `frog/stdio.h`, prints `What is your name? `, scans one bounded word, and prints `Hello <name>!`. The same application accepts physical PS/2 or packet-UART Set-2 input without a source branch. `frog_demo_signature` is `0x48454c4f` (`HELO`) on success. |
 | `hello-name-explicit` | Self-contained teaching reference | Reimplements the exact polling stack locally, with no includes: PS/2/UART FIFO adapters, source arbitration, Set-2 decoding, VGA output, line editing, and the small `%s` formatter/scanner. It retains the normal CRT0 and linker script and has the same behavior/signature as `hello-name`. |
-| `fpga-demo` | Board-visible UART/VGA demo image | Shows a FROG Math Game welcome screen and `PACKET UART READY`. Packetized application input offers a yes/no start menu, reads complete multi-digit answer lines, accepts `q` to return to the menu, and cycles through six fixed questions of increasing difficulty. Wrong answers retry the same question; correct answers advance and run an LEDR0-to-LEDR9 chase. It writes `0x46504741` (`FPGA`) to `frog_demo_signature`, records input count/last byte, mirrors input/results on VGA, and maintains the waiting heartbeat. |
-| `snake-game` | Board-visible VGA game | Runs a 44x21 bounded Snake arena with deterministic apples, LED score, pause/restart/quit, and collision/game-over state. WASD/P/R/Q arrives as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x534e414b` (`SNAK`) after initialization. |
-| `dino-game` | Board-visible VGA game | Runs a dinosaur-style endless FROG Runner with a jump arc, deterministic obstacle spacing, score/LED progress, pause/restart/quit, and persistent crash state. Space or W plus P/R/Q arrives as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x44494e4f` (`DINO`) after initialization. |
-| `tic-tac-toe` | Board-visible VGA game | Prompts for two player names and 1-9 rounds, alternates X/O turns on one keyboard, tracks wins/draws, and announces the match winner. Names and rounds use FROG `scanf`; move keys 1-9 arrive immediately as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x54494354` (`TICT`) after initialization. |
-| `tetris-game` | Board-visible VGA game | Runs a deterministic 10x18 text-mode Tetris board with CP437 solid/shaded block glyphs, all seven tetrominoes, opening practice pieces, line clearing, scoring, level-based gravity, visible drop speed, next-piece/state display, and A/D/W/S/Space/P/R/Q controls. Input arrives as source-agnostic Set-2 events from physical PS/2 or packet UART; the complete 80x30 screen remains readable through live UART host access while the CPU runs. `frog_demo_signature` is `0x54455452` (`TETR`) after initialization. |
+| `fpga-demo` | Board-visible UART/VGA demo image | Shows a framed FROG Math Pond with visible solved/streak counters and `PS2 / UART INPUT READY`. The shared keyboard-event API accepts physical PS/2 or packet-UART Set-2 input for a yes/no start menu, complete multi-digit answer lines, Backspace, Enter, and `q`. It cycles through six fixed questions; wrong answers retry and reset the streak, while correct answers advance and run an LEDR0-to-LEDR9 chase. It writes `0x46504741` (`FPGA`) to `frog_demo_signature`, records input count/last character, mirrors input/results on VGA, and maintains the waiting heartbeat. |
+| `snake-game` | Board-visible VGA game | Opens on an inert Pond Patrol landing page and starts only after Enter. It runs a 44x21 bounded Snake pond with four direction-correct custom head glyphs, custom body and animated-apple glyphs, deterministic apples, LED score, pause/restart/quit, and collision/game-over state. The relaxed base pace and 2:1 vertical delay compensate for the VGA font cell's 8x16 shape, producing equal physical-pixel velocity horizontally and vertically. Enter/WASD/P/R/Q arrives as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x534e414b` (`SNAK`) after initialization. |
+| `dino-game` | Board-visible VGA game | Opens on an inert Lily Leap landing page and starts only after Enter. It runs an endless FROG Runner with distinct custom crouching/jumping frog glyphs, reed obstacles, a jump arc, deterministic spacing, current/best score, LED progress, pause/restart/quit, and persistent crash state. Space is recognized directly as a source-agnostic keyboard event; Enter/W and P/R/Q use the same physical PS/2 or packet-UART event path. `frog_demo_signature` is `0x44494e4f` (`DINO`) after initialization. |
+| `tic-tac-toe` | Board-visible VGA game | Opens on an inert Lily League landing page and starts only after Enter, then prompts for two player names and 1-9 rounds, alternates large three-row X/O artwork on a lily-league board, tracks wins/draws, and announces the match winner. Names and rounds use FROG `scanf`; move keys 1-9 arrive immediately as source-agnostic Set-2 events from physical PS/2 or packet UART. `frog_demo_signature` is `0x54494354` (`TICT`) after initialization. |
+| `tetris-game` | Board-visible VGA game | Opens on an inert landing page and starts only after Enter. It runs a deterministic 10x18 text-mode Tetris board with all seven tetrominoes. One logical cell is one visible 16x16 square made from two seamless 8x16 hardware-glyph halves: empty cells use a dotted grid outline, active and locked cells use the same filled block, and the ghost uses a simple outline. The game also provides an exact graphical next-piece preview, opening practice pieces, line clearing, level-based gravity, and A/D/W/S/Space/P/R/Q controls. Holding S selects four-times-faster soft-drop gravity; Space lands and locks once on the decoded press event. Input actions never award points: each successfully locked piece contributes exactly its occupied-cell count, once, while `LINES` separately counts clears. Input arrives as source-agnostic Set-2 events from physical PS/2 or packet UART; the complete 80x30 screen remains readable through live UART host access while the CPU runs. `frog_demo_signature` is `0x54455452` (`TETR`) after initialization. |
 | `frog-welcome` | Default standalone board demo image | Boots directly into the FROG-branded VGA status screen, uses `SW[2:0]` for eight display modes, advances a six-entry word table once per `KEY1` press, and updates VGA, LEDR, and all six active-low HEX/decimal-point outputs from one state snapshot. `frog_demo_signature` is `0x57454c43` (`WELC`) after initialization. |
 | `rv32i-smoke` | Directed assembly smoke | Covers arithmetic, branch, jump, and load/store categories. Pass/fail is the retire stream plus `RESULT: PASS` from `python tools/build/frog_builder.py -rv32i_smoke`. |
 | `rv32i-conformance-*` | Focused DV assembly programs | Eleven descriptor-owned programs cover the claimed base integer instruction matrix, hazards, wrong-path suppression, reserved encodings, FENCE/FENCE.I policy, and precise alignment traps. Run them through `-rv32i_conformance -level level0|level1|level2|all`; generated selector manifests stay below ignored `workdir/build/rv32i_conformance/`. |
@@ -67,10 +67,14 @@ python tools/build/frog_builder.py -software_image_sim -selector tetris-game -so
 
 The executed test uses the production game source with only
 `FROG_TETRIS_LOOP_DELAY=1` as a descriptor-owned simulation pacing define. It
-sends packet-UART Set-2 make events, places the five deterministic opening O
-pieces, and requires a visible two-line clear with score `000460`, level `02`,
-and drop `350MS`. Normal software-image and FPGA builds retain the production
-delay.
+observes the inert landing page, starts with a packet-UART Enter event, proves
+A/D/W/S do not alter score, and places the five deterministic opening O pieces.
+It requires a visible two-line clear with score `000020`, lines `002`, level
+`02`, speed `350MS`, dotted logical-cell grid glyphs, filled active cells,
+outlined ghost cells, and an exact next-piece preview. Hosted rendering checks
+also require one four-cell piece to occupy exactly four visible block pairs both
+before and after locking. Normal software-image and FPGA builds retain the
+production delay.
 
 To play on a DE10-Lite already running the compatible host-access SOF, build and
 load the normal image, then start the acknowledged Set-2 keyboard frontend:
@@ -81,20 +85,17 @@ python tools/uart_ctrl/uart_ctrl.py --port <port> --transport d2xx --baud 100000
 python tools/uart_ctrl/uart_ctrl.py --port <port> --transport d2xx --baud 1000000 interactive-keyboard
 ```
 
-Use A/D to move, W to rotate, S to soft drop, Space to hard drop, P to pause,
-R to restart, and Q to stop. Ctrl+C exits only the host keyboard client; the
+Use Enter to start, A/D to move, W to rotate, S to soft drop, Space to hard
+drop, P to pause, R to return to the landing page, and Q to stop. Ctrl+C exits only the host keyboard client; the
 CPU game continues. A physical PS/2 keyboard uses the same controls immediately
 after the image is loaded. No application switch or PS/2-versus-UART branch is
 needed: both transports feed `frog_keyboard_input_poll`, which returns the same
 `frog_keyboard_event_t` stream to Tetris.
 
-### UART Answer Workflow
+### Interactive Answer Workflow
 
-Load and resume `fpga-demo`, then start the interactive packet frontend:
-
-```text
-python tools/uart_ctrl/uart_ctrl.py --port <port> interactive-input
-```
+In the FPGA Control Center, select Math Challenge and press Play. After the
+verified Ready state, focus Laptop Game Controls or use Application Input.
 
 Type `yes` and press Enter to start. On the first question type `5` and observe
 `WRONG, TRY AGAIN.`, then send `4` and observe `CORRECT! LED PARTY!` plus the
@@ -104,12 +105,10 @@ the game exited until `yes`. While waiting,
 LEDR0 stays on and LEDR8 toggles as the CPU-running heartbeat. The done value
 is replaced by the correct-answer LED chase before the waiting heartbeat
 resumes. Application-input is a normal packet command and does not halt the CPU.
-Each key is sent as one acknowledged packet; Enter maps to `0x0d`, Backspace
-maps to `0x08`, and Ctrl+C exits the host frontend. The finite
-`application-input 0x79 0x65 0x73 0x0d` form remains available for scripts,
-but a batched line plus carriage return can be rendered and cleared between VGA
-scans. Per-key interactive input leaves the typed text visible while software
-waits for Enter.
+Each make and break event is independently acknowledged without retry. Enter
+and Backspace use their canonical Set-2 taps. The finite `input-key` command
+remains available for scripts, while the GUI keeps typed input visible as the
+CPU program waits for Enter.
 
 ## Build And Artifact Contract
 
@@ -130,13 +129,14 @@ full compile, verifies the manifest/map/artifact hashes, replaces IMEM, DMEM,
 VGA text, and VGA font together, and assembles a fresh SOF. It does not alter a
 program's behavior or claim physical-board execution.
 
-UART packet debug/load and live input remain available through the same endpoint;
-`fpga-demo` keeps the raw-byte `frog/uart.h` API. `console-demo` uses
-`frog/keyboard_input.h` so its application loop consumes identical
-`frog_keyboard_event_t` values from physical PS/2 or Set-2 packets. The four
-additional games use the same source-aware keyboard API. The executable SoC
-harness now covers `mmio-basic`, `illegal-trap-runtime`, `vga-pixel-smoke`,
-`console-demo`, and `tetris-game`. `fpga-demo`
+UART packet debug/load and live input remain available through the same endpoint.
+`fpga-demo` and `console-demo` use `frog/keyboard_input.h` so their
+application loops consume identical `frog_keyboard_event_t` values from
+physical PS/2 or Set-2 packets. Snake, Runner, Tic-Tac-Toe, and Tetris use the
+same source-aware keyboard API. The executable SoC
+harness now covers `mmio-basic`,
+`illegal-trap-runtime`, `vga-pixel-smoke`, `console-demo`, and `tetris-game`.
+`fpga-demo`
 retains its independent question/answer behavior, while `frog-welcome` is the
 default base-SOF selector and runs locally after reset.
 

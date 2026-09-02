@@ -1,7 +1,7 @@
 {
   "schema": "frog.software_image.v1",
   "selector": "dino-game",
-  "description": "Source-built FROG endless runner for VGA with packet-UART and PS/2 keyboard jump controls.",
+  "description": "Source-built FROG endless runner with an animated custom frog, best score, and packet-UART/PS2 controls.",
   "entry": "_start",
   "architecture": "rv32i",
   "abi": "ilp32",
@@ -9,10 +9,10 @@
     "src/sw/crt0.S",
     "src/sw/runtime/runtime.c",
     "src/sw/runtime/vga_text.c",
+    "src/sw/runtime/vga_font.c",
     "src/sw/runtime/uart.c",
     "src/sw/runtime/keyboard.c",
     "src/sw/runtime/keyboard_input.c",
-    "src/sw/runtime/console_input.c",
     "src/sw/runtime/dino_game.c",
     "src/sw/assets/frog_vga_text_seed.c",
     "src/sw/assets/frog_font_cp437.c"
@@ -28,6 +28,22 @@
   "expected_signature": {
     "symbol": "frog_demo_signature",
     "value": "0x44494e4f"
+  },
+  "gui": {
+    "category": "game",
+    "order": 30,
+    "title": "FROG Runner",
+    "description": "Leap a real custom-pixel frog over reeds, chase a best score, and light the board as you run.",
+    "controls": "Press Start/Enter from the landing page. Space or W jumps; P pauses, R returns to the landing page, and Q quits.",
+    "accent": "cyan",
+    "accepted_keys": ["enter", "space", "w", "p", "r", "q"],
+    "buttons": [
+      {"key": "enter", "label": "Start"},
+      {"key": "space", "label": "Jump"},
+      {"key": "p", "label": "Pause"},
+      {"key": "r", "label": "Restart"},
+      {"key": "q", "label": "Quit"}
+    ]
   },
   "artifact_suffixes": {
     "elf": "elf", "map": "map", "size": "size", "symbols": "symbols",

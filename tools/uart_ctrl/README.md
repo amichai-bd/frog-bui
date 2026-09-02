@@ -62,17 +62,21 @@ locations. This discovery does not call vendor tools directly; all FPGA work
 still goes through the builder. The UI reports missing prerequisites and keeps
 dependent actions disabled instead of starting a known-doomed operation.
 
-The Games view offers Math Challenge, FROG Snake, FROG Runner, and Tic-Tac-Toe
-as normal registered software images. Pressing Play builds the selected image,
-reloads its MIFs into an authenticated compatible fitted base, safely programs
-the refreshed SOF, and reconnects. A compatible full compile is required once;
-subsequent software/game switches avoid a full FPGA compile. There is no resident
-multi-game SOF or private HEX5 command channel.
+The Games view derives Math Challenge, FROG Snake, FROG Runner, Tic-Tac-Toe,
+and Tetris cards from registered software manifests. Pressing Play owns the
+complete operation: a connected board uses the accepted no-retry UART image
+loader; a disconnected board uses an authenticated MIF-reload fit; and the
+first Play performs the one-time full compile itself when no fit exists. Ready
+is shown only after deployment, Ping, and CPU-running evidence pass. There is
+no resident multi-game SOF or private HEX5 command channel.
+
 Snake accepts WASD/P/R/Q; Runner accepts Space or W plus P/R/Q; Tic-Tac-Toe
-accepts 1-9/R/Q; Math accepts digits and Enter. Use a PS/2 keyboard directly,
-or submit text through the Keyboard Input view. The GUI maps it to acknowledged
-Set-2 events on the same packet UART; ordinary browser key presses are not game
-controls. Game output remains VGA/LED-backed.
+accepts names/rounds, 1-9, Backspace, and Enter; Tetris accepts A/D/W/S,
+Space/P/R/Q; Math accepts Y/N, digits, Backspace, Enter, and Q. Use a PS/2
+keyboard directly, focus the Games laptop controller, use its on-screen
+buttons, or submit text through Application Input. All paths produce
+acknowledged Set-2 events on the same packet UART. Game output remains
+VGA/LED-backed.
 
 Connect a 3.3 V USB-UART adapter with crossed data signals: adapter TX to
 DE10-Lite Arduino D0/RX, adapter RX to Arduino D1/TX, and a shared ground. Never
@@ -123,8 +127,9 @@ python tools/uart_ctrl/uart_ctrl.py --port COM4 interactive-keyboard
 Each make or break event is one acknowledged atomic packet. Extended keys use
 `E0` and `E0 F0`; shifted characters order Shift make, key make, key break,
 then Shift break. A failure stops without retry, pacing, or a compensating
-release. Raw `application-input` and `interactive-input` remain unchanged for
-raw-byte consumers such as `fpga-demo`.
+release. Raw `application-input` and `interactive-input` remain available
+for deliberately raw-byte test images. User-facing games including
+`fpga-demo` use the shared Set-2 keyboard-event architecture.
 
 The payload is atomically queued in the CPU-visible input FIFO. There is no
 SW9 UART mode and no raw terminal transport; ping, debug, load-image, and live

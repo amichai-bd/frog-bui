@@ -27,7 +27,7 @@ python tools/build/frog_builder.py -regression -level level1
 | `vga-pixel-soc-software` | Build and execute the VGA demo with image, retire, memory, pixel, blanking, sync, and CDC-status oracles. |
 | `console-demo-soc-software` | Build and execute the console demo with serialized PS2/UART Set-2 input, malformed-entry recovery, pending-event ownership, event-level source alternation, retire, signature, text/color, and final-state oracles. |
 | `hello-name-soc-software` | Run the minimal stdio program on two SoCs, type `Ada` through serialized PS/2 and packet-UART paths, and compare retire, signature, prompt, echo, and greeting. |
-| `tetris-game-soc-software` | Run the deterministic five-O opening through serialized packet-UART Set-2 input and check movement, hard drop, lock, two-line clear, score, level, and live VGA state. |
+| `tetris-game-soc-software` | Start from the inert landing page, run the deterministic five-O opening through serialized packet-UART Set-2 input, prove action keys do not score, and check hard drop, one-time lock scoring, two-line clear, next preview, level, and live VGA state. |
 | `uart-application-input-soc-software` | Serialize one application-input packet through the real dispatcher/FIFO/MMIO path, require CPU retirement before/during/after consumption, and exclude host-memory, halt, and reset-PC activity. |
 
 A clean expanded Level 1 run selects eighteen entries and all eighteen execute

@@ -32,7 +32,9 @@
     "image-poison-load-sentinels",
     "retire-reference-model-through-initialization",
     "serialized-uart-set2-input",
-    "movement-hard-drop-and-lock-vga",
-    "two-line-clear-score-level-vga"
+    "explicit-start-landing-vga",
+    "movement-rotation-soft-drop-zero-score",
+    "hard-drop-and-single-lock-score-vga",
+    "two-line-clear-level-next-preview-vga"
   ]
 }

@@ -11,8 +11,9 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
+from tools.build import frog_builder
 from tools.uart_ctrl import protocol, uart_ctrl, uart_gui
-from tools.uart_ctrl.gui_controller import BusyError, GuiController, GuiError
+from tools.uart_ctrl.gui_controller import BusyError, GuiController, GuiError, StateError
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -135,6 +136,7 @@ class ControllerTests(unittest.TestCase):
                 "mif-reload": builder,
                 "program-fpga": builder,
             },
+            fitted_base_validator=lambda repo_root, selector: {"ok": False},
         )
 
     def connect_and_halt(self) -> FakeTransport:
@@ -248,12 +250,23 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.controller.state()["cpu"]["state"], "unknown")
         self.assertEqual(protocol.Opcode(transport.packets[-1][2]), protocol.Opcode.BURST_READ)
 
+    def test_vga_snapshot_is_coherent_only_when_already_halted(self) -> None:
+        self.connect_and_halt()
+        self.controller.refresh_vga()
+        operation = wait_operation(self.controller)
+        self.assertEqual(operation["status"], "passed")
+        self.assertEqual(operation["progress"]["percent"], 100)
+        self.assertTrue(operation["result"]["exact_memory_snapshot"])
+        self.assertTrue(self.controller.state()["vga"]["exact_raster"])
+        self.assertEqual(self.controller.state()["cpu"]["state"], "halted")
+
     def test_play_game_reloads_registered_image_from_compatible_base(self) -> None:
         self.controller._programs = lambda: [
             {"selector": "frog-welcome", "full_compile_ready": True},
             {"selector": "snake-game", "full_compile_ready": False},
             {"selector": "tic-tac-toe", "full_compile_ready": False},
         ]
+        self.controller._fitted_base_ready = lambda selector, force=False: True
         self.controller.play_game(
             "snake-game", port="COM_TEST", baud=115200, timeout=0.1, toolchain="wsl"
         )
@@ -282,23 +295,131 @@ class ControllerTests(unittest.TestCase):
             self.controller.state()["game_workflow"]["active_game"],
             "snake-game",
         )
-        self.assertTrue(self.controller.state()["game_workflow"]["uses_mif_reload"])
-
-        self.controller.play_game(
-            "tic-tac-toe", port="COM_TEST", baud=115200, timeout=0.1
-        )
-        second = wait_operation(self.controller)
-        self.assertEqual(second["status"], "passed")
-        self.assertEqual(len(self.builder_calls), 4)
-        self.assertEqual(
-            self.controller.state()["game_workflow"]["active_game"],
-            "tic-tac-toe",
-        )
+        self.assertTrue(self.controller.state()["game_workflow"]["ready"])
+        self.assertTrue(self.controller.state()["game_workflow"]["uses_uart_load"])
         self.assertNotIn(protocol.Opcode.WRITE, [
             protocol.Opcode(packet[2])
             for uart_transport in self.transports
             for packet in uart_transport.packets
         ])
+
+    def test_first_play_performs_one_time_full_compile_and_program(self) -> None:
+        self.controller._programs = lambda: [
+            {"selector": selector, "full_compile_ready": False}
+            for selector in ("frog-welcome", "snake-game")
+        ]
+        self.controller.play_game(
+            "snake-game", port="COM_TEST", baud=115200, timeout=0.1,
+            toolchain="wsl",
+        )
+        operation = wait_operation(self.controller)
+        self.assertEqual(operation["status"], "passed")
+        self.assertEqual(operation["result"]["deployment"], "one-time-full-compile-and-safe-program")
+        self.assertEqual([call[1] for call in self.builder_calls], [
+            {"dry_run": False, "software_toolchain": "wsl"},
+            {
+                "dry_run": False,
+                "artifact_flow": "full",
+                "base_selector": "snake-game",
+            },
+        ])
+        self.assertEqual(
+            [protocol.Opcode(packet[2]) for packet in self.transports[-1].packets],
+            [protocol.Opcode.PING, protocol.Opcode.RESUME],
+        )
+        self.assertTrue(self.controller.state()["game_workflow"]["ready"])
+
+    def test_connected_play_uses_shared_uart_loader_for_every_game(self) -> None:
+        game_selectors = [game["selector"] for game in self.controller.state()["games"]]
+        for selector in game_selectors:
+            if self.controller.state()["connection"]["state"] != "connected":
+                self.controller.connect("COM_TEST", 115200, 0.1)
+                self.assertEqual(wait_operation(self.controller)["status"], "passed")
+            with mock.patch.object(
+                self.controller,
+                "_load_image_now",
+                return_value={"selector": selector, "responses": 4},
+            ) as loader:
+                self.controller.play_game(
+                    selector, port="COM_TEST", baud=115200, timeout=0.1,
+                    toolchain="native",
+                )
+                operation = wait_operation(self.controller)
+            self.assertEqual(operation["status"], "passed", selector)
+            loader.assert_called_once()
+            self.assertEqual(operation["result"]["deployment"], "authenticated-uart-load")
+            self.assertEqual(self.builder_calls[-1][1], {
+                "dry_run": False,
+                "toolchain_backend": "native",
+            })
+            self.assertEqual(
+                self.controller.state()["game_workflow"]["active_game"], selector
+            )
+            self.assertTrue(self.controller.state()["game_workflow"]["ready"])
+
+    def test_play_failure_never_claims_ready_and_is_not_retried(self) -> None:
+        self.controller._programs = lambda: [
+            {"selector": "frog-welcome", "full_compile_ready": True},
+            {"selector": "snake-game", "full_compile_ready": False},
+        ]
+        self.controller._fitted_base_ready = lambda selector, force=False: True
+        with mock.patch.object(
+            self.controller, "_connect_now",
+            side_effect=uart_ctrl.TransportError("reconnect failed"),
+        ) as reconnect:
+            self.controller.play_game(
+                "snake-game", port="COM_TEST", baud=115200, timeout=0.1
+            )
+            operation = wait_operation(self.controller)
+        self.assertEqual(operation["status"], "failed")
+        self.assertEqual(operation["error"]["context"]["phase"], "Reconnecting")
+        self.assertFalse(operation["error"]["automatic_retry"])
+        self.assertEqual(reconnect.call_count, 1)
+        workflow = self.controller.state()["game_workflow"]
+        self.assertIsNone(workflow["active_game"])
+        self.assertFalse(workflow["ready"])
+
+    def test_resume_failure_after_program_never_claims_ready(self) -> None:
+        self.controller._programs = lambda: [
+            {"selector": "frog-welcome", "full_compile_ready": True},
+            {"selector": "tetris-game", "full_compile_ready": False},
+        ]
+        self.controller._fitted_base_ready = lambda selector, force=False: True
+        with mock.patch.object(
+            self.controller, "_run_uart", side_effect=StateError("Resume rejected")
+        ) as run_uart:
+            self.controller.play_game(
+                "tetris-game", port="COM_TEST", baud=115200, timeout=0.1
+            )
+            operation = wait_operation(self.controller)
+        self.assertEqual(operation["status"], "failed")
+        self.assertEqual(operation["error"]["context"]["phase"], "Starting CPU")
+        self.assertEqual(run_uart.call_count, 1)
+        self.assertFalse(self.controller.state()["game_workflow"]["ready"])
+        self.assertIsNone(self.controller.state()["game_workflow"]["active_game"])
+
+    def test_first_play_compile_failure_stops_before_programming(self) -> None:
+        self.controller._programs = lambda: [
+            {"selector": "fpga-demo", "full_compile_ready": False},
+        ]
+        calls = 0
+
+        def failed_compile(*args: object, **kwargs: object) -> dict:
+            nonlocal calls
+            calls += 1
+            raise RuntimeError("Quartus compile failed")
+
+        self.controller._builder_actions["full-compile"] = failed_compile
+        self.controller.play_game(
+            "fpga-demo", port="COM_TEST", baud=115200, timeout=0.1
+        )
+        operation = wait_operation(self.controller)
+        self.assertEqual(operation["status"], "failed")
+        self.assertEqual(operation["error"]["context"]["phase"], "One-time hardware preparation")
+        self.assertEqual(calls, 1)
+        self.assertEqual(len(self.builder_calls), 0)
+        self.assertEqual(len(self.transports), 0)
+        self.assertFalse(self.controller.state()["game_workflow"]["ready"])
 
     def test_failed_live_vga_read_preserves_known_running_state_without_retry(self) -> None:
         transport = self.connect_and_halt()
@@ -395,7 +516,7 @@ class ControllerTests(unittest.TestCase):
         self.controller.connect("COM_TEST", 115200, 0.1)
         wait_operation(self.controller)
         transport = self.transports[-1]
-        self.controller.terminal_send("a\r")
+        self.controller.application_input_send("a\r")
         operation = wait_operation(self.controller)
         self.assertEqual(operation["status"], "passed")
         packets = transport.packets[-4:]
@@ -403,9 +524,218 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual([int.from_bytes(packet[8:12], "little") for packet in packets], [0x1C, 0x1CF0, 0x5A, 0x5AF0])
         state = self.controller.state()
         self.assertEqual(state["connection"]["state"], "connected")
-        self.assertTrue(state["terminal"]["active"])
-        self.assertEqual(state["terminal"]["sent_bytes"], 2)
-        self.assertEqual(state["terminal"]["text"], "a\n")
+        self.assertTrue(state["application_input"]["active"])
+        self.assertEqual(state["application_input"]["sent_bytes"], 2)
+        self.assertEqual(state["application_input"]["text"], "a\n")
+
+    def test_ready_game_key_uses_complete_set2_tap_and_whitelist(self) -> None:
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.controller._active_game_selector = "snake-game"
+        self.controller._cpu_state = "running"
+        transport = self.transports[-1]
+        before = len(transport.packets)
+        self.controller.game_input_key("w")
+        operation = wait_operation(self.controller)
+        self.assertEqual(operation["status"], "passed")
+        packets = transport.packets[before:]
+        self.assertEqual(
+            [protocol.Opcode(packet[2]) for packet in packets],
+            [protocol.Opcode.APPLICATION_INPUT, protocol.Opcode.APPLICATION_INPUT],
+        )
+        self.assertEqual(
+            [int.from_bytes(packet[8:12], "little") for packet in packets],
+            [0x1D, 0x1DF0],
+        )
+        self.assertFalse(
+            any(
+                item["category"] == "game-input"
+                for item in self.controller.state()["recent_operations"]
+            )
+        )
+        with self.assertRaisesRegex(GuiError, "not a supported control"):
+            self.controller.game_input_key("0")
+
+    def test_every_landing_page_start_button_emits_enter_tap(self) -> None:
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        transport = self.transports[-1]
+        for selector in ("snake-game", "dino-game", "tic-tac-toe", "tetris-game"):
+            self.controller._active_game_selector = selector
+            self.controller._cpu_state = "running"
+            before = len(transport.packets)
+            self.controller.game_input_key("enter")
+            self.assertEqual(wait_operation(self.controller)["status"], "passed")
+            self.assertEqual(
+                [
+                    int.from_bytes(packet[8:12], "little")
+                    for packet in transport.packets[before:]
+                ],
+                [0x5A, 0x5AF0],
+                selector,
+            )
+
+    def test_every_game_emits_its_representative_set2_tap(self) -> None:
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        transport = self.transports[-1]
+        cases = {
+            "fpga-demo": ("y", [0x35, 0x35F0]),
+            "snake-game": ("w", [0x1D, 0x1DF0]),
+            "dino-game": ("space", [0x29, 0x29F0]),
+            "tic-tac-toe": ("1", [0x16, 0x16F0]),
+            "tetris-game": ("a", [0x1C, 0x1CF0]),
+        }
+        for selector, (key, expected) in cases.items():
+            self.controller._active_game_selector = selector
+            self.controller._cpu_state = "running"
+            before = len(transport.packets)
+            self.controller.game_input_key(key)
+            self.assertEqual(wait_operation(self.controller)["status"], "passed")
+            self.assertEqual(
+                [
+                    int.from_bytes(packet[8:12], "little")
+                    for packet in transport.packets[before:]
+                ],
+                expected,
+                selector,
+            )
+
+    def test_tetris_soft_drop_preserves_press_and_release(self) -> None:
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.controller._active_game_selector = "tetris-game"
+        self.controller._cpu_state = "running"
+        transport = self.transports[-1]
+        before = len(transport.packets)
+        for action in ("press", "release"):
+            self.controller.game_input_key("s", action)
+            operation = wait_operation(self.controller)
+            self.assertEqual(operation["status"], "passed")
+            self.assertEqual(operation["result"]["action"], action)
+        self.assertEqual(self.controller.state()["application_input"]["text"], "s")
+        self.assertEqual(self.controller.state()["application_input"]["sent_bytes"], 1)
+        self.assertEqual(
+            [int.from_bytes(packet[8:12], "little") for packet in transport.packets[before:]],
+            [0x1B, 0x1BF0],
+        )
+        with self.assertRaisesRegex(GuiError, "not a supported key action"):
+            self.controller.game_input_key("s", "repeat")
+
+    def test_math_special_controls_use_exact_set2_taps(self) -> None:
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.controller._active_game_selector = "fpga-demo"
+        self.controller._cpu_state = "running"
+        transport = self.transports[-1]
+        before = len(transport.packets)
+        for key in ("backspace", "enter"):
+            self.controller.game_input_key(key)
+            self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.assertEqual(
+            [int.from_bytes(packet[8:12], "little") for packet in transport.packets[before:]],
+            [0x66, 0x66F0, 0x5A, 0x5AF0],
+        )
+
+    def test_game_catalog_is_manifest_backed_and_source_accurate(self) -> None:
+        games = {game["selector"]: game for game in self.controller.state()["games"]}
+        self.assertEqual(set(games), {
+            "fpga-demo", "snake-game", "dino-game", "tic-tac-toe", "tetris-game",
+        })
+        expected_keys = {
+            "fpga-demo": ["y", "n", "q", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "backspace", "enter"],
+            "snake-game": ["enter", "w", "a", "s", "d", "p", "r", "q"],
+            "dino-game": ["enter", "space", "w", "p", "r", "q"],
+            "tic-tac-toe": [
+                *list("abcdefghijklmnopqrstuvwxyz"),
+                "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+                "space", "backspace", "enter",
+            ],
+            "tetris-game": ["enter", "a", "d", "w", "s", "space", "p", "r", "q"],
+        }
+        self.assertEqual(
+            {selector: game["accepted_keys"] for selector, game in games.items()},
+            expected_keys,
+        )
+        self.assertIn("Space", games["dino-game"]["controls"])
+        self.assertIn("two-player", games["tic-tac-toe"]["description"])
+        self.assertIn("hard-drops", games["tetris-game"]["controls"])
+        self.assertIn("backspace", games["fpga-demo"]["accepted_keys"])
+        for selector, game in games.items():
+            manifest_path = REPO_ROOT / frog_builder.SOFTWARE_IMAGE_SELECTORS[selector]["manifest"]
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            self.assertEqual(manifest["gui"]["title"], game["title"])
+            self.assertTrue(set(button["key"] for button in game["buttons"]) <= set(game["accepted_keys"]))
+
+    def test_new_connection_session_cannot_resurrect_stale_game_readiness(self) -> None:
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.controller._active_game_selector = "snake-game"
+        self.controller._cpu_state = "running"
+        self.assertTrue(self.controller.state()["game_workflow"]["ready"])
+        self.controller.disconnect()
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.controller.cpu_command("resume")
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        workflow = self.controller.state()["game_workflow"]
+        self.assertIsNone(workflow["active_game"])
+        self.assertFalse(workflow["ready"])
+
+    def test_connected_build_failure_preserves_still_running_game(self) -> None:
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.controller._active_game_selector = "snake-game"
+        self.controller._cpu_state = "running"
+        self.controller._builder_actions["build-software"] = mock.Mock(
+            side_effect=RuntimeError("build failed before target mutation")
+        )
+        self.controller.play_game(
+            "dino-game", port="COM_TEST", baud=115200, timeout=0.1
+        )
+        operation = wait_operation(self.controller)
+        self.assertEqual(operation["status"], "failed")
+        self.assertFalse(operation["error"]["context"]["target_state_uncertain"])
+        workflow = self.controller.state()["game_workflow"]
+        self.assertEqual(workflow["active_game"], "snake-game")
+        self.assertTrue(workflow["ready"])
+
+    def test_failed_manual_load_cannot_restore_stale_game_readiness(self) -> None:
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.controller._active_game_selector = "snake-game"
+        self.controller._cpu_state = "running"
+        with mock.patch.object(
+            self.controller,
+            "_load_image_now",
+            side_effect=RuntimeError("partial image load"),
+        ):
+            self.controller.load_image("dino-game")
+            self.assertEqual(wait_operation(self.controller)["status"], "failed")
+        self.assertIsNone(self.controller.state()["game_workflow"]["active_game"])
+        self.controller.cpu_command("resume")
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.assertFalse(self.controller.state()["game_workflow"]["ready"])
+
+    def test_failed_safe_program_cannot_restore_stale_game_readiness(self) -> None:
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.controller._active_game_selector = "snake-game"
+        self.controller._cpu_state = "running"
+        self.controller._builder_actions["program-fpga"] = mock.Mock(
+            side_effect=RuntimeError("programming failed")
+        )
+        self.controller.builder_flow("program-fpga", "dino-game")
+        operation = wait_operation(self.controller)
+        self.assertEqual(operation["status"], "failed")
+        self.assertTrue(operation["error"]["context"]["target_state_uncertain"])
+        self.controller.connect("COM_TEST", 115200, 0.1)
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.controller.cpu_command("resume")
+        self.assertEqual(wait_operation(self.controller)["status"], "passed")
+        self.assertIsNone(self.controller.state()["game_workflow"]["active_game"])
+        self.assertFalse(self.controller.state()["game_workflow"]["ready"])
 
     def test_live_update_has_conservative_interval_floor(self) -> None:
         self.connect_and_halt()
@@ -433,12 +763,14 @@ class ControllerTests(unittest.TestCase):
         addresses = {item["name"]: item["address"] for item in state["memory_map"]["known_addresses"]}
         self.assertEqual(addresses["ledr"], 0x20000038)
         self.assertEqual(state["memory_map"]["vga"]["columns"], 80)
+        self.assertEqual(state["schema"], "frog.uart_gui.state.v2")
+        self.assertTrue(state["memory_map"]["known_addresses"][0]["label"].startswith("UART control"))
         self.assertFalse(state["safety"]["automatic_retries"])
         self.assertIn("25 MHz", state["safety"]["bulk_load_reliability"])
         self.assertIn("without retry", state["safety"]["bulk_load_reliability"])
         self.assertEqual(
             {game["selector"] for game in state["games"]},
-            {"fpga-demo", "snake-game", "dino-game", "tic-tac-toe"},
+            {"fpga-demo", "snake-game", "dino-game", "tic-tac-toe", "tetris-game"},
         )
         font = self.controller.vga_font()
         self.assertEqual(len(font["rows"]), 4096)
@@ -463,7 +795,10 @@ class SharedBackendProgressTests(unittest.TestCase):
 class HttpAndAssetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        controller = GuiController(port_lister=lambda: [])
+        controller = GuiController(
+            port_lister=lambda: [],
+            fitted_base_validator=lambda repo_root, selector: {"ok": False},
+        )
 
         class Handler(uart_gui.ControlCenterHandler):
             pass
@@ -531,13 +866,15 @@ class HttpAndAssetTests(unittest.TestCase):
         self.assertIn("Copy Diagnostics", html)
         self.assertNotIn("Issue #164", html)
         self.assertIn("FROG Games", html)
+        self.assertIn('id="gameKeyCapture"', html)
+        self.assertIn('id="gameControlButtons"', html)
+        self.assertIn("Application Input", html)
         self.assertIn("REGISTERED SOFTWARE", html)
         self.assertIn("SW · READ ONLY", html)
         self.assertIn("No retries", html)
         self.assertIn('id="transportSelect"', html)
         self.assertIn('id="gameOpenTerminal"', html)
         self.assertIn('id="setVgaColor"', html)
-        self.assertIn("Only submitted text is sent", html)
         self.assertNotIn("1 · Build Game", html)
         self.assertNotIn("2A · UART Load", html)
         self.assertNotIn("resident FPGA arcade", html)
@@ -546,9 +883,25 @@ class HttpAndAssetTests(unittest.TestCase):
         script = (REPO_ROOT / "tools" / "uart_ctrl" / "gui" / "app.js").read_text(
             encoding="utf-8"
         )
-        self.assertIn("state.game_workflow.active_game || state.games[0]?.selector", script)
+        self.assertIn('const GUI_STATE_SCHEMA = "frog.uart_gui.state.v2"', script)
+        self.assertIn('post("/api/input/key"', script)
+        self.assertIn('post("/api/input/text"', script)
+        self.assertIn("event.repeat", script)
+        self.assertIn("event.ctrlKey", script)
+        self.assertIn("serverUsable", script)
+        self.assertIn('operation.category !== "game-input"', script)
+        self.assertIn("app.gamesSignature", script)
+        self.assertIn('$("gameKeyCapture").onkeydown', script)
+        self.assertIn('$("gameKeyCapture").onkeyup', script)
+        self.assertIn('queueGameKey(normalized.wire, "press")', script)
+        self.assertIn('queueGameKey(normalized.wire, "release")', script)
+        self.assertIn('value === "space"', script)
+        self.assertIn('enter: "enter"', script)
+        self.assertIn('backspace: "backspace"', script)
+        self.assertIn("deactivateGameKeyboard(false)", script)
+        self.assertNotIn("document.onkeydown", script)
         self.assertNotIn("/api/arcade/command", script)
-        self.assertNotIn("!terminal", script)
+        self.assertNotIn("/api/terminal", script)
 
 
 if __name__ == "__main__":

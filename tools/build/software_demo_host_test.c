@@ -229,11 +229,36 @@ static bool test_fpga_demo_application_input_logic(void)
 
     CHECK(frog_fpga_demo_signature == FROG_FPGA_DEMO_READY);
     CHECK(MMIO_WORD(FROG_MMIO_LEDR_OFFSET) == FROG_FPGA_DEMO_WAITING);
-    CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0x0fu);
-    CHECK(frog_demo_uart_rx_count == 0u);
-    CHECK(frog_demo_uart_last_rx == 0u);
+    CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0xa0u);
+    CHECK(frog_demo_input_count == 0u);
+    CHECK(frog_demo_last_input == 0u);
+    CHECK(frog_demo_solved == 0u);
+    CHECK(frog_demo_streak == 0u);
 
     memset(expected_text, (uint8_t)' ', sizeof(expected_text));
+    for (size_t column = 20u; column <= 59u; ++column) {
+        expected_text[4u * FROG_VGA_TEXT_COLS + column] = (uint8_t)'-';
+        expected_text[20u * FROG_VGA_TEXT_COLS + column] = (uint8_t)'-';
+    }
+    memcpy(
+        &expected_text[4u * FROG_VGA_TEXT_COLS + 31u],
+        " FROG MATH POND ",
+        sizeof(" FROG MATH POND ") - 1u
+    );
+    expected_text[4u * FROG_VGA_TEXT_COLS + 20u] = (uint8_t)'+';
+    expected_text[4u * FROG_VGA_TEXT_COLS + 59u] = (uint8_t)'+';
+    expected_text[20u * FROG_VGA_TEXT_COLS + 20u] = (uint8_t)'+';
+    expected_text[20u * FROG_VGA_TEXT_COLS + 59u] = (uint8_t)'+';
+    for (size_t row = 5u; row < 20u; ++row) {
+        expected_text[row * FROG_VGA_TEXT_COLS + 20u] = (uint8_t)'|';
+        expected_text[row * FROG_VGA_TEXT_COLS + 59u] = (uint8_t)'|';
+    }
+    memcpy(
+        &expected_text[FROG_FPGA_DEMO_STATS_ROW * FROG_VGA_TEXT_COLS +
+                       FROG_FPGA_DEMO_STATS_COLUMN],
+        "SOLVED 00  STREAK 00",
+        sizeof("SOLVED 00  STREAK 00") - 1u
+    );
     memcpy(
         &expected_text[FROG_FPGA_DEMO_WELCOME_ROW * FROG_VGA_TEXT_COLS +
                        FROG_FPGA_DEMO_WELCOME_COLUMN],
@@ -263,8 +288,8 @@ static bool test_fpga_demo_application_input_logic(void)
     memcpy(
         &expected_text[FROG_FPGA_DEMO_MODE_ROW * FROG_VGA_TEXT_COLS +
                        FROG_FPGA_DEMO_MODE_COLUMN],
-        FROG_FPGA_DEMO_UART_READY,
-        sizeof(FROG_FPGA_DEMO_UART_READY) - 1u
+        FROG_FPGA_DEMO_INPUT_READY,
+        sizeof(FROG_FPGA_DEMO_INPUT_READY) - 1u
     );
     CHECK(memcmp(text_bytes, expected_text, sizeof(expected_text)) == 0);
 
@@ -475,6 +500,29 @@ static unsigned tetris_mask_cell_count(uint16_t mask)
     return count;
 }
 
+static unsigned tetris_visible_cell_count(uint8_t left_glyph, uint8_t right_glyph)
+{
+    unsigned count = 0u;
+    int row;
+    int column;
+
+    for (row = 0; row < FROG_TETRIS_HEIGHT; ++row) {
+        for (column = 0; column < FROG_TETRIS_WIDTH; ++column) {
+            size_t screen_column = FROG_TETRIS_LEFT + 1u +
+                (size_t)column * FROG_TETRIS_CELL_WIDTH;
+            size_t index =
+                (FROG_TETRIS_TOP + (size_t)row) * FROG_VGA_TEXT_COLS +
+                screen_column;
+
+            if (text_bytes[index] == left_glyph &&
+                text_bytes[index + 1u] == right_glyph) {
+                ++count;
+            }
+        }
+    }
+    return count;
+}
+
 static bool test_tetris_deterministic_game_rules(void)
 {
     bool seen[FROG_TETRIS_PIECE_COUNT] = {false};
@@ -515,21 +563,49 @@ static bool test_tetris_deterministic_game_rules(void)
     CHECK(frog_tetris_move(&piece, 1, 0));
     CHECK(frog_tetris_rotate(&piece));
     CHECK(piece.rotation == 1u);
+    CHECK(frog_tetris_score == 0u);
 
     frog_tetris_reset_board();
     piece = frog_tetris_spawn(FROG_TETRIS_O);
-    CHECK(frog_tetris_move(&piece, 0, 1));
-    CHECK(piece.y == 1);
-    dropped = 0u;
-    while (frog_tetris_move(&piece, 0, 1)) {
-        ++dropped;
+    frog_tetris_draw_frame();
+    CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0xb0u);
+    frog_tetris_draw(
+        &piece, FROG_TETRIS_I, FROG_TETRIS_STATE_RUNNING
+    );
+    CHECK(tetris_visible_cell_count(
+        FROG_TETRIS_BLOCK_LEFT_GLYPH, FROG_TETRIS_BLOCK_RIGHT_GLYPH
+    ) == 4u);
+    CHECK(tetris_visible_cell_count(
+        FROG_TETRIS_GHOST_LEFT_GLYPH, FROG_TETRIS_GHOST_RIGHT_GLYPH
+    ) == 4u);
+    CHECK(tetris_visible_cell_count(
+        FROG_TETRIS_GRID_LEFT_GLYPH, FROG_TETRIS_GRID_RIGHT_GLYPH
+    ) == 172u);
+    for (index = 0u; index < 10u; ++index) {
+        CHECK(frog_tetris_soft_drop(&piece));
     }
-    CHECK(dropped == 15u);
+    CHECK(piece.y == 10);
+    CHECK(frog_tetris_score == 0u);
+    frog_tetris_hard_drop(&piece);
+    dropped = (uint32_t)piece.y;
+    CHECK(dropped == 16u);
     CHECK(!frog_tetris_move(&piece, 0, 1));
+    CHECK(frog_tetris_score == 0u);
     frog_tetris_lock(&piece);
     CHECK(frog_tetris_pieces == 1u);
+    CHECK(frog_tetris_score == 4u);
     CHECK(frog_tetris_board[16][4] == 1u);
     CHECK(frog_tetris_board[17][5] == 1u);
+    frog_tetris_draw(NULL, FROG_TETRIS_I, FROG_TETRIS_STATE_RUNNING);
+    CHECK(tetris_visible_cell_count(
+        FROG_TETRIS_BLOCK_LEFT_GLYPH, FROG_TETRIS_BLOCK_RIGHT_GLYPH
+    ) == 4u);
+    CHECK(tetris_visible_cell_count(
+        FROG_TETRIS_GRID_LEFT_GLYPH, FROG_TETRIS_GRID_RIGHT_GLYPH
+    ) == 176u);
+    frog_tetris_lock(&piece);
+    CHECK(frog_tetris_pieces == 1u);
+    CHECK(frog_tetris_score == 4u);
 
     frog_tetris_reset_board();
     for (row = FROG_TETRIS_HEIGHT - 2;
@@ -547,9 +623,10 @@ static bool test_tetris_deterministic_game_rules(void)
     }
     CHECK(dropped == 16u);
     frog_tetris_lock(&piece);
+    CHECK(frog_tetris_score == 4u);
     CHECK(frog_tetris_clear_lines() == 2u);
     CHECK(frog_tetris_lines == 2u);
-    CHECK(frog_tetris_score == 300u);
+    CHECK(frog_tetris_score == 4u);
     CHECK(frog_tetris_level == 2u);
     CHECK(frog_tetris_drop_ms == 350u);
     for (row = 0; row < FROG_TETRIS_HEIGHT; ++row) {
@@ -568,10 +645,18 @@ static bool test_tetris_deterministic_game_rules(void)
     frog_tetris_board[1][4] = 1u;
     CHECK(!frog_tetris_fits(&piece));
     frog_tetris_draw_frame();
-    frog_tetris_draw(NULL, FROG_TETRIS_I, "GAME OVER");
+    frog_tetris_draw(
+        NULL, FROG_TETRIS_I, FROG_TETRIS_STATE_GAME_OVER
+    );
     CHECK(memcmp(
-        &text_bytes[7u * FROG_VGA_TEXT_COLS + 35u], "GAME OVER", 9u
+        &text_bytes[11u * FROG_VGA_TEXT_COLS + 38u], "GAME OVER", 9u
     ) == 0);
+    for (column = 38; column <= 44; column += 2) {
+        CHECK(text_bytes[6u * FROG_VGA_TEXT_COLS + (size_t)column] ==
+              FROG_TETRIS_BLOCK_LEFT_GLYPH);
+        CHECK(text_bytes[6u * FROG_VGA_TEXT_COLS + (size_t)column + 1u] ==
+              FROG_TETRIS_BLOCK_RIGHT_GLYPH);
+    }
     return true;
 }
 

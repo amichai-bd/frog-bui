@@ -31,6 +31,28 @@
     "symbol": "frog_demo_signature",
     "value": "0x54494354"
   },
+  "gui": {
+    "category": "game",
+    "order": 40,
+    "title": "Tic-Tac-Toe",
+    "description": "Play a two-player lily-league match with large VGA marks, names, rounds, and scoring.",
+    "controls": "Press Start/Enter from the landing page, then enter two names and rounds 1-9. During play, keys 1-9 choose a square; Enter advances rounds and returns to the menu after the match.",
+    "accent": "amber",
+    "accepted_keys": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "space", "backspace", "enter"],
+    "buttons": [
+      {"key": "enter", "label": "Start / Enter"},
+      {"key": "1", "label": "1"},
+      {"key": "2", "label": "2"},
+      {"key": "3", "label": "3"},
+      {"key": "4", "label": "4"},
+      {"key": "5", "label": "5"},
+      {"key": "6", "label": "6"},
+      {"key": "7", "label": "7"},
+      {"key": "8", "label": "8"},
+      {"key": "9", "label": "9"},
+      {"key": "backspace", "label": "Backspace"}
+    ]
+  },
   "artifact_suffixes": {
     "elf": "elf", "map": "map", "size": "size", "symbols": "symbols",
     "disassembly": "disassembly", "bin": "bin", "hex": "hex",

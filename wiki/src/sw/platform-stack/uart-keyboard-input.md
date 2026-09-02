@@ -87,8 +87,10 @@ make, or insert `F0` after `E0` for an extended make. The Python unit test owns
 an independent literal copy of this table so a changed constant cannot validate
 itself.
 
-The older `application-input` and `interactive-input` commands remain raw-byte
-interfaces for programs such as `fpga-demo`; their behavior is unchanged.
+Raw `application-input` remains available for deliberately raw-byte test
+images. User-facing interactive programs, including `fpga-demo`, consume
+Set-2 through `frog_keyboard_input.h`; the GUI does not create a raw
+game-specific input branch.
 
 `frog/stdio.h` is the blocking consumer for simple programs. It polls this
 same event API, filters to pressed ASCII characters, echoes through VGA, and

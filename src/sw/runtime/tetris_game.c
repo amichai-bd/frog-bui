@@ -6,6 +6,7 @@
 #include <frog/keyboard_input.h>
 #include <frog/mmio.h>
 #include <frog/ps2.h>
+#include <frog/vga_font.h>
 #include <frog/vga_text.h>
 
 #define FROG_TETRIS_READY 0x54455452u
@@ -13,16 +14,29 @@
 #define FROG_TETRIS_HEIGHT 18
 #define FROG_TETRIS_LEFT 8u
 #define FROG_TETRIS_TOP 4u
+#define FROG_TETRIS_CELL_WIDTH 2u
+#define FROG_TETRIS_BOARD_TEXT_WIDTH \
+    (FROG_TETRIS_WIDTH * FROG_TETRIS_CELL_WIDTH)
+#define FROG_TETRIS_RIGHT \
+    (FROG_TETRIS_LEFT + 1u + FROG_TETRIS_BOARD_TEXT_WIDTH)
 #define FROG_TETRIS_BASE_GRAVITY_TICKS 40u
 #define FROG_TETRIS_GRAVITY_STEP_TICKS 8u
 #define FROG_TETRIS_MIN_GRAVITY_TICKS 8u
+#define FROG_TETRIS_SOFT_DROP_DIVISOR 4u
+#define FROG_TETRIS_MIN_SOFT_DROP_TICKS 2u
 #define FROG_TETRIS_BASE_DROP_MS 450u
 #define FROG_TETRIS_DROP_STEP_MS 100u
 #define FROG_TETRIS_MIN_DROP_MS 150u
 #define FROG_TETRIS_LINES_PER_LEVEL 2u
 #define FROG_TETRIS_MAX_LEVEL 6u
-#define FROG_TETRIS_ACTIVE_GLYPH 0xb2u
-#define FROG_TETRIS_LOCKED_GLYPH 0xdbu
+#define FROG_TETRIS_BLOCK_LEFT_GLYPH 1u
+#define FROG_TETRIS_BLOCK_RIGHT_GLYPH 2u
+#define FROG_TETRIS_GRID_LEFT_GLYPH 3u
+#define FROG_TETRIS_GRID_RIGHT_GLYPH 4u
+#define FROG_TETRIS_GHOST_LEFT_GLYPH 5u
+#define FROG_TETRIS_GHOST_RIGHT_GLYPH 6u
+#define FROG_TETRIS_CLEAR_LEFT_GLYPH 7u
+#define FROG_TETRIS_CLEAR_RIGHT_GLYPH 8u
 #ifndef FROG_TETRIS_LOOP_DELAY
 #define FROG_TETRIS_LOOP_DELAY 0x00010000u
 #endif
@@ -43,7 +57,30 @@ typedef struct {
     uint8_t rotation;
     int8_t x;
     int8_t y;
+    bool scored;
 } frog_tetris_piece_t;
+
+typedef enum {
+    FROG_TETRIS_ACTION_NONE,
+    FROG_TETRIS_ACTION_START,
+    FROG_TETRIS_ACTION_LEFT,
+    FROG_TETRIS_ACTION_RIGHT,
+    FROG_TETRIS_ACTION_ROTATE,
+    FROG_TETRIS_ACTION_SOFT_DROP_PRESS,
+    FROG_TETRIS_ACTION_SOFT_DROP_RELEASE,
+    FROG_TETRIS_ACTION_HARD_DROP_PRESS,
+    FROG_TETRIS_ACTION_HARD_DROP_RELEASE,
+    FROG_TETRIS_ACTION_PAUSE,
+    FROG_TETRIS_ACTION_RESTART,
+    FROG_TETRIS_ACTION_QUIT,
+} frog_tetris_action_t;
+
+typedef enum {
+    FROG_TETRIS_STATE_READY,
+    FROG_TETRIS_STATE_RUNNING,
+    FROG_TETRIS_STATE_PAUSED,
+    FROG_TETRIS_STATE_GAME_OVER,
+} frog_tetris_state_t;
 
 static const uint16_t frog_tetris_masks[FROG_TETRIS_PIECE_COUNT][4] = {
     {0x00f0u, 0x4444u, 0x0f00u, 0x2222u},
@@ -64,6 +101,40 @@ static const uint8_t frog_tetris_sequence[] = {
 };
 
 static const char frog_tetris_names[] = "IOTSZJL";
+
+/* Each pair of 8x16 glyphs is one seamless 16x16 logical game cell. */
+static const uint8_t frog_tetris_block_left[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0xfeu, 0xfeu, 0xfeu, 0xfeu, 0xfeu, 0xfeu, 0xfeu,
+    0xfeu, 0xfeu, 0xfeu, 0xfeu, 0xfeu, 0xfeu, 0xfeu, 0x00u,
+};
+static const uint8_t frog_tetris_block_right[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x7fu,
+    0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x00u,
+};
+static const uint8_t frog_tetris_grid_left[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0xaau, 0x02u, 0x00u, 0x02u, 0x00u, 0x02u, 0x00u,
+    0x02u, 0x00u, 0x02u, 0x00u, 0x02u, 0x00u, 0xaau, 0x00u,
+};
+static const uint8_t frog_tetris_grid_right[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0x55u, 0x40u, 0x00u, 0x40u, 0x00u, 0x40u, 0x00u,
+    0x40u, 0x00u, 0x40u, 0x00u, 0x40u, 0x00u, 0x55u, 0x00u,
+};
+static const uint8_t frog_tetris_ghost_left[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0xfeu, 0x02u, 0x02u, 0x02u, 0x02u, 0x02u, 0x02u,
+    0x02u, 0x02u, 0x02u, 0x02u, 0x02u, 0x02u, 0xfeu, 0x00u,
+};
+static const uint8_t frog_tetris_ghost_right[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0x7fu, 0x40u, 0x40u, 0x40u, 0x40u, 0x40u, 0x40u,
+    0x40u, 0x40u, 0x40u, 0x40u, 0x40u, 0x40u, 0x7fu, 0x00u,
+};
+static const uint8_t frog_tetris_clear_left[FROG_VGA_GLYPH_HEIGHT] = {
+    0xffu, 0x00u, 0xffu, 0x00u, 0xffu, 0x00u, 0xffu, 0x00u,
+    0xffu, 0x00u, 0xffu, 0x00u, 0xffu, 0x00u, 0xffu, 0x00u,
+};
+static const uint8_t frog_tetris_clear_right[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0xffu, 0x00u, 0xffu, 0x00u, 0xffu, 0x00u, 0xffu,
+    0x00u, 0xffu, 0x00u, 0xffu, 0x00u, 0xffu, 0x00u, 0xffu,
+};
 static uint8_t frog_tetris_board[FROG_TETRIS_HEIGHT][FROG_TETRIS_WIDTH];
 static frog_keyboard_input_t frog_tetris_input;
 
@@ -84,14 +155,42 @@ static void frog_tetris_delay(void)
     }
 }
 
-static bool frog_tetris_read_character(char *character)
+static void frog_tetris_line_flash_delay(void)
 {
-    frog_keyboard_event_t event;
-    frog_keyboard_poll_result_t result =
-        frog_keyboard_input_poll(&frog_tetris_input, &event);
+    volatile uint32_t delay;
+    uint32_t limit = FROG_TETRIS_LOOP_DELAY * 4u;
 
-    return result == FROG_KEYBOARD_POLL_EVENT &&
-           frog_console_input_feed_event(&event, character);
+    for (delay = 0u; delay < limit; ++delay) {
+        __asm__ volatile ("" ::: "memory");
+    }
+}
+
+static void frog_tetris_install_art(void)
+{
+    (void)frog_vga_font_write_glyph(
+        FROG_TETRIS_BLOCK_LEFT_GLYPH, frog_tetris_block_left
+    );
+    (void)frog_vga_font_write_glyph(
+        FROG_TETRIS_BLOCK_RIGHT_GLYPH, frog_tetris_block_right
+    );
+    (void)frog_vga_font_write_glyph(
+        FROG_TETRIS_GRID_LEFT_GLYPH, frog_tetris_grid_left
+    );
+    (void)frog_vga_font_write_glyph(
+        FROG_TETRIS_GRID_RIGHT_GLYPH, frog_tetris_grid_right
+    );
+    (void)frog_vga_font_write_glyph(
+        FROG_TETRIS_GHOST_LEFT_GLYPH, frog_tetris_ghost_left
+    );
+    (void)frog_vga_font_write_glyph(
+        FROG_TETRIS_GHOST_RIGHT_GLYPH, frog_tetris_ghost_right
+    );
+    (void)frog_vga_font_write_glyph(
+        FROG_TETRIS_CLEAR_LEFT_GLYPH, frog_tetris_clear_left
+    );
+    (void)frog_vga_font_write_glyph(
+        FROG_TETRIS_CLEAR_RIGHT_GLYPH, frog_tetris_clear_right
+    );
 }
 
 static char frog_tetris_lower(char value)
@@ -100,6 +199,53 @@ static char frog_tetris_lower(char value)
         return (char)(value - 'A' + 'a');
     }
     return value;
+}
+
+static frog_tetris_action_t frog_tetris_poll_action(void)
+{
+    frog_keyboard_event_t event;
+    char value;
+
+    if (frog_keyboard_input_poll(&frog_tetris_input, &event) !=
+        FROG_KEYBOARD_POLL_EVENT) {
+        return FROG_TETRIS_ACTION_NONE;
+    }
+    if (event.key == FROG_KEY_SPACE) {
+        return event.pressed ? FROG_TETRIS_ACTION_HARD_DROP_PRESS
+                             : FROG_TETRIS_ACTION_HARD_DROP_RELEASE;
+    }
+    if (event.key == FROG_KEY_ENTER) {
+        return event.pressed ? FROG_TETRIS_ACTION_START
+                             : FROG_TETRIS_ACTION_NONE;
+    }
+    if (event.key == (frog_key_code_t)'s') {
+        return event.pressed ? FROG_TETRIS_ACTION_SOFT_DROP_PRESS
+                             : FROG_TETRIS_ACTION_SOFT_DROP_RELEASE;
+    }
+    if (!event.pressed ||
+        !frog_console_input_feed_event(&event, &value)) {
+        return FROG_TETRIS_ACTION_NONE;
+    }
+    value = frog_tetris_lower(value);
+    if (value == 'a') {
+        return FROG_TETRIS_ACTION_LEFT;
+    }
+    if (value == 'd') {
+        return FROG_TETRIS_ACTION_RIGHT;
+    }
+    if (value == 'w') {
+        return FROG_TETRIS_ACTION_ROTATE;
+    }
+    if (value == 'p') {
+        return FROG_TETRIS_ACTION_PAUSE;
+    }
+    if (value == 'r') {
+        return FROG_TETRIS_ACTION_RESTART;
+    }
+    if (value == 'q') {
+        return FROG_TETRIS_ACTION_QUIT;
+    }
+    return FROG_TETRIS_ACTION_NONE;
 }
 
 static bool frog_tetris_mask_cell(uint16_t mask, int row, int column)
@@ -146,6 +292,17 @@ static bool frog_tetris_move(frog_tetris_piece_t *piece, int dx, int dy)
     }
     *piece = candidate;
     return true;
+}
+
+static bool frog_tetris_soft_drop(frog_tetris_piece_t *piece)
+{
+    return frog_tetris_move(piece, 0, 1);
+}
+
+static void frog_tetris_hard_drop(frog_tetris_piece_t *piece)
+{
+    while (frog_tetris_move(piece, 0, 1)) {
+    }
 }
 
 static bool frog_tetris_rotate(frog_tetris_piece_t *piece)
@@ -200,36 +357,37 @@ static void frog_tetris_draw_frame(void)
     size_t row;
 
     frog_vga_text_clear();
-    frog_vga_text_color_write(0x0fu, 0x01u);
-    (void)frog_vga_text_write_string(1u, 31u, "FROG TETRIS");
+    frog_vga_text_color_write(0x0bu, 0x00u);
+    (void)frog_vga_text_write_string(0u, 31u, "~ FROG TETRIS ~");
     (void)frog_vga_text_write_string(
-        2u, 8u, "SCORE 000000  LINES 000  LEVEL 01  DROP 450MS"
+        2u, 8u, "SCORE 000000  LINES 000  LEVEL 01  SPEED 450MS"
     );
-    (void)frog_vga_text_write_string(3u, 8u, "+----------+");
+    (void)frog_vga_text_write_string(3u, 8u, "+--------------------+");
     (void)frog_vga_text_write_string(
         FROG_TETRIS_TOP + FROG_TETRIS_HEIGHT,
         FROG_TETRIS_LEFT,
-        "+----------+"
+        "+--------------------+"
     );
     for (row = 0u; row < (size_t)FROG_TETRIS_HEIGHT; ++row) {
-        (void)frog_vga_text_write(FROG_TETRIS_TOP + row, 8u, (uint8_t)'|');
-        (void)frog_vga_text_write(FROG_TETRIS_TOP + row, 19u, (uint8_t)'|');
+        (void)frog_vga_text_write(FROG_TETRIS_TOP + row, FROG_TETRIS_LEFT, (uint8_t)'|');
+        (void)frog_vga_text_write(FROG_TETRIS_TOP + row, FROG_TETRIS_RIGHT, (uint8_t)'|');
     }
-    (void)frog_vga_text_write_string(5u, 28u, "NEXT:");
-    (void)frog_vga_text_write_string(6u, 28u, "PIECES: 000");
-    (void)frog_vga_text_write_string(7u, 28u, "STATE: RUNNING");
-    (void)frog_vga_text_write_string(10u, 28u, "A / D  MOVE");
-    (void)frog_vga_text_write_string(11u, 28u, "W      ROTATE");
-    (void)frog_vga_text_write_string(12u, 28u, "S      SOFT DROP");
-    (void)frog_vga_text_write_string(13u, 28u, "SPACE  HARD DROP");
-    (void)frog_vga_text_write_string(14u, 28u, "P      PAUSE");
-    (void)frog_vga_text_write_string(15u, 28u, "R      RESTART");
-    (void)frog_vga_text_write_string(16u, 28u, "Q      QUIT");
+    (void)frog_vga_text_write_string(4u, 38u, "NEXT");
+    (void)frog_vga_text_write_string(10u, 38u, "STATE");
+    (void)frog_vga_text_write_string(13u, 38u, "CONTROLS");
+    (void)frog_vga_text_write_string(14u, 38u, "A / D  MOVE");
+    (void)frog_vga_text_write_string(15u, 38u, "W      ROTATE");
+    (void)frog_vga_text_write_string(16u, 38u, "HOLD S SOFT DROP");
+    (void)frog_vga_text_write_string(17u, 38u, "SPACE  HARD DROP");
+    (void)frog_vga_text_write_string(18u, 38u, "P      PAUSE");
+    (void)frog_vga_text_write_string(19u, 38u, "R      RESTART");
+    (void)frog_vga_text_write_string(20u, 38u, "Q      QUIT");
+    (void)frog_vga_text_write_string(23u, 38u, "BOTTOM NEED: 10");
     (void)frog_vga_text_write_string(
-        25u, 8u, "AI OBSERVES ALL 80x30 VGA CELLS THROUGH LIVE UART"
+        25u, 18u, "DOTTED GRID = ONE LOGICAL CELL EACH"
     );
     (void)frog_vga_text_write_string(
-        27u, 8u, "DETERMINISTIC PRACTICE BAG - OPEN WITH FIVE O PIECES"
+        27u, 19u, "GHOST OUTLINE = LANDING GUIDE"
     );
 }
 
@@ -251,48 +409,166 @@ static bool frog_tetris_active_cell(
            );
 }
 
+static void frog_tetris_write_cell(
+    int board_row,
+    int board_column,
+    uint8_t left,
+    uint8_t right
+)
+{
+    size_t screen_column = FROG_TETRIS_LEFT + 1u +
+        (size_t)board_column * FROG_TETRIS_CELL_WIDTH;
+
+    (void)frog_vga_text_write(
+        FROG_TETRIS_TOP + (size_t)board_row, screen_column, left
+    );
+    (void)frog_vga_text_write(
+        FROG_TETRIS_TOP + (size_t)board_row, screen_column + 1u, right
+    );
+}
+
+static const char *frog_tetris_state_name(frog_tetris_state_t state)
+{
+    if (state == FROG_TETRIS_STATE_READY) {
+        return "READY";
+    }
+    if (state == FROG_TETRIS_STATE_PAUSED) {
+        return "PAUSED";
+    }
+    if (state == FROG_TETRIS_STATE_GAME_OVER) {
+        return "GAME OVER";
+    }
+    return "RUNNING";
+}
+
+static void frog_tetris_draw_next(uint8_t next_type)
+{
+    uint16_t mask = frog_tetris_masks[next_type][0];
+    int row;
+    int column;
+
+    for (row = 0; row < 4; ++row) {
+        (void)frog_vga_text_write_string(
+            5u + (size_t)row, 38u, "        "
+        );
+        for (column = 0; column < 4; ++column) {
+            if (frog_tetris_mask_cell(mask, row, column)) {
+                size_t screen_column = 38u + (size_t)column * 2u;
+
+                (void)frog_vga_text_write(
+                    5u + (size_t)row,
+                    screen_column,
+                    FROG_TETRIS_BLOCK_LEFT_GLYPH
+                );
+                (void)frog_vga_text_write(
+                    5u + (size_t)row,
+                    screen_column + 1u,
+                    FROG_TETRIS_BLOCK_RIGHT_GLYPH
+                );
+            }
+        }
+    }
+    (void)frog_vga_text_write(4u, 43u, (uint8_t)':');
+    (void)frog_vga_text_write(4u, 45u, (uint8_t)frog_tetris_names[next_type]);
+}
+
+static uint32_t frog_tetris_bottom_gap(void)
+{
+    int row;
+
+    for (row = FROG_TETRIS_HEIGHT - 1; row >= 0; --row) {
+        uint32_t filled = 0u;
+        int column;
+
+        for (column = 0; column < FROG_TETRIS_WIDTH; ++column) {
+            if (frog_tetris_board[row][column] != 0u) {
+                ++filled;
+            }
+        }
+        if (filled != 0u) {
+            return FROG_TETRIS_WIDTH - filled;
+        }
+    }
+    return FROG_TETRIS_WIDTH;
+}
+
+static void frog_tetris_draw_overlay(frog_tetris_state_t state)
+{
+    if (state == FROG_TETRIS_STATE_READY) {
+        (void)frog_vga_text_write_string(10u, 13u, "FROG TETRIS");
+        (void)frog_vga_text_write_string(12u, 15u, "READY");
+        (void)frog_vga_text_write_string(14u, 11u, "PRESS ENTER");
+        (void)frog_vga_text_write_string(16u, 13u, "TO START");
+    } else if (state == FROG_TETRIS_STATE_PAUSED) {
+        (void)frog_vga_text_write_string(11u, 15u, "PAUSED");
+        (void)frog_vga_text_write_string(13u, 10u, "PRESS P TO RESUME");
+    } else if (state == FROG_TETRIS_STATE_GAME_OVER) {
+        (void)frog_vga_text_write_string(11u, 13u, "GAME OVER");
+        (void)frog_vga_text_write_string(13u, 10u, "PRESS R FOR MENU");
+    }
+}
+
 static void frog_tetris_draw(
     const frog_tetris_piece_t *piece,
     uint8_t next_type,
-    const char *state
+    frog_tetris_state_t state
 )
 {
     int row;
     int column;
+    frog_tetris_piece_t ghost;
+    bool show_ghost = false;
+
+    if (piece != NULL) {
+        ghost = *piece;
+        while (frog_tetris_move(&ghost, 0, 1)) {
+        }
+        show_ghost = ghost.y != piece->y;
+    }
 
     for (row = 0; row < FROG_TETRIS_HEIGHT; ++row) {
         for (column = 0; column < FROG_TETRIS_WIDTH; ++column) {
-            uint8_t value = (uint8_t)'.';
+            uint8_t left = FROG_TETRIS_GRID_LEFT_GLYPH;
+            uint8_t right = FROG_TETRIS_GRID_RIGHT_GLYPH;
 
             if (frog_tetris_board[row][column] != 0u) {
-                value = FROG_TETRIS_LOCKED_GLYPH;
+                left = FROG_TETRIS_BLOCK_LEFT_GLYPH;
+                right = FROG_TETRIS_BLOCK_RIGHT_GLYPH;
+            }
+            if (show_ghost && frog_tetris_active_cell(&ghost, row, column)) {
+                left = FROG_TETRIS_GHOST_LEFT_GLYPH;
+                right = FROG_TETRIS_GHOST_RIGHT_GLYPH;
             }
             if (piece != NULL && frog_tetris_active_cell(piece, row, column)) {
-                value = FROG_TETRIS_ACTIVE_GLYPH;
+                left = FROG_TETRIS_BLOCK_LEFT_GLYPH;
+                right = FROG_TETRIS_BLOCK_RIGHT_GLYPH;
             }
-            (void)frog_vga_text_write(
-                FROG_TETRIS_TOP + (size_t)row,
-                FROG_TETRIS_LEFT + 1u + (size_t)column,
-                value
-            );
+            frog_tetris_write_cell(row, column, left, right);
         }
     }
     frog_tetris_write_number(2u, 14u, frog_tetris_score, 6u);
     frog_tetris_write_number(2u, 28u, frog_tetris_lines, 3u);
     frog_tetris_write_number(2u, 39u, frog_tetris_level, 2u);
-    frog_tetris_write_number(2u, 48u, frog_tetris_drop_ms, 3u);
-    frog_tetris_write_number(6u, 36u, frog_tetris_pieces, 3u);
-    (void)frog_vga_text_write(5u, 34u, (uint8_t)frog_tetris_names[next_type]);
-    (void)frog_vga_text_write_string(7u, 35u, "          ");
-    (void)frog_vga_text_write_string(7u, 35u, state);
+    frog_tetris_write_number(2u, 49u, frog_tetris_drop_ms, 3u);
+    frog_tetris_write_number(23u, 51u, frog_tetris_bottom_gap(), 2u);
+    frog_tetris_draw_next(next_type);
+    (void)frog_vga_text_write_string(11u, 38u, "                  ");
+    (void)frog_vga_text_write_string(
+        11u, 38u, frog_tetris_state_name(state)
+    );
+    frog_tetris_draw_overlay(state);
 }
 
-static void frog_tetris_lock(const frog_tetris_piece_t *piece)
+static void frog_tetris_lock(frog_tetris_piece_t *piece)
 {
     uint16_t mask = frog_tetris_masks[piece->type][piece->rotation];
+    uint32_t occupied_cells = 0u;
     int row;
     int column;
 
+    if (piece->scored) {
+        return;
+    }
     for (row = 0; row < 4; ++row) {
         for (column = 0; column < 4; ++column) {
             if (frog_tetris_mask_cell(mask, row, column)) {
@@ -300,9 +576,12 @@ static void frog_tetris_lock(const frog_tetris_piece_t *piece)
                 int y = (int)piece->y + row;
 
                 frog_tetris_board[y][x] = 1u;
+                ++occupied_cells;
             }
         }
     }
+    piece->scored = true;
+    frog_tetris_score += occupied_cells;
     ++frog_tetris_pieces;
 }
 
@@ -320,6 +599,28 @@ static uint32_t frog_tetris_gravity_ticks(void)
         ticks = FROG_TETRIS_MIN_GRAVITY_TICKS;
     }
     return ticks;
+}
+
+static uint32_t frog_tetris_soft_drop_ticks(void)
+{
+    uint32_t ticks = frog_tetris_gravity_ticks() /
+                     FROG_TETRIS_SOFT_DROP_DIVISOR;
+
+    return ticks < FROG_TETRIS_MIN_SOFT_DROP_TICKS
+        ? FROG_TETRIS_MIN_SOFT_DROP_TICKS
+        : ticks;
+}
+
+static bool frog_tetris_row_full(int row)
+{
+    int column;
+
+    for (column = 0; column < FROG_TETRIS_WIDTH; ++column) {
+        if (frog_tetris_board[row][column] == 0u) {
+            return false;
+        }
+    }
+    return true;
 }
 
 static void frog_tetris_update_level(void)
@@ -348,17 +649,29 @@ static uint32_t frog_tetris_clear_lines(void)
     uint32_t cleared = 0u;
     int row = FROG_TETRIS_HEIGHT - 1;
 
-    while (row >= 0) {
-        bool full = true;
-        int column;
+    for (int scan_row = 0; scan_row < FROG_TETRIS_HEIGHT; ++scan_row) {
+        if (frog_tetris_row_full(scan_row)) {
+            int column;
 
-        for (column = 0; column < FROG_TETRIS_WIDTH; ++column) {
-            if (frog_tetris_board[row][column] == 0u) {
-                full = false;
-                break;
+            ++cleared;
+            for (column = 0; column < FROG_TETRIS_WIDTH; ++column) {
+                frog_tetris_write_cell(
+                    scan_row,
+                    column,
+                    FROG_TETRIS_CLEAR_LEFT_GLYPH,
+                    FROG_TETRIS_CLEAR_RIGHT_GLYPH
+                );
             }
         }
-        if (!full) {
+    }
+    if (cleared != 0u) {
+        frog_tetris_line_flash_delay();
+    }
+
+    while (row >= 0) {
+        int column;
+
+        if (!frog_tetris_row_full(row)) {
             --row;
             continue;
         }
@@ -371,18 +684,8 @@ static uint32_t frog_tetris_clear_lines(void)
         for (column = 0; column < FROG_TETRIS_WIDTH; ++column) {
             frog_tetris_board[0][column] = 0u;
         }
-        ++cleared;
     }
     frog_tetris_lines += cleared;
-    if (cleared == 1u) {
-        frog_tetris_score += 100u;
-    } else if (cleared == 2u) {
-        frog_tetris_score += 300u;
-    } else if (cleared == 3u) {
-        frog_tetris_score += 500u;
-    } else if (cleared >= 4u) {
-        frog_tetris_score += 800u;
-    }
     frog_tetris_update_level();
     frog_ledr_write(frog_tetris_lines & 0x3ffu);
     return cleared;
@@ -404,6 +707,7 @@ static frog_tetris_piece_t frog_tetris_spawn(uint8_t type)
     piece.rotation = 0u;
     piece.x = 3;
     piece.y = 0;
+    piece.scored = false;
     return piece;
 }
 
@@ -428,16 +732,32 @@ static void frog_tetris_reset_board(void)
 static bool frog_tetris_wait_for_restart(void)
 {
     for (;;) {
-        char value;
+        frog_tetris_action_t action = frog_tetris_poll_action();
 
-        if (frog_tetris_read_character(&value)) {
-            value = frog_tetris_lower(value);
-            if (value == 'r') {
-                return true;
-            }
-            if (value == 'q') {
-                return false;
-            }
+        if (action == FROG_TETRIS_ACTION_RESTART) {
+            return true;
+        }
+        if (action == FROG_TETRIS_ACTION_QUIT) {
+            return false;
+        }
+    }
+}
+
+static bool frog_tetris_wait_for_start(void)
+{
+    uint8_t first_type = frog_tetris_sequence_at(0u);
+
+    frog_tetris_reset_board();
+    frog_tetris_draw_frame();
+    frog_tetris_draw(NULL, first_type, FROG_TETRIS_STATE_READY);
+    for (;;) {
+        frog_tetris_action_t action = frog_tetris_poll_action();
+
+        if (action == FROG_TETRIS_ACTION_START) {
+            return true;
+        }
+        if (action == FROG_TETRIS_ACTION_QUIT) {
+            return false;
         }
     }
 }
@@ -449,53 +769,66 @@ static bool frog_tetris_run(void)
     uint8_t next_type;
     uint32_t gravity_ticks = 0u;
     bool paused = false;
+    bool soft_drop = false;
+    bool hard_drop_held = false;
 
     frog_tetris_reset_board();
     frog_tetris_draw_frame();
     piece = frog_tetris_spawn(frog_tetris_sequence_at(sequence_index));
     ++sequence_index;
     next_type = frog_tetris_sequence_at(sequence_index);
-    frog_tetris_draw(&piece, next_type, "RUNNING");
+    frog_tetris_draw(&piece, next_type, FROG_TETRIS_STATE_RUNNING);
 
     for (;;) {
-        char value;
+        frog_tetris_action_t action;
         bool changed = false;
         bool lock_now = false;
 
-        while (frog_tetris_read_character(&value)) {
-            value = frog_tetris_lower(value);
-            if (value == 'a' && !paused) {
+        while ((action = frog_tetris_poll_action()) !=
+               FROG_TETRIS_ACTION_NONE) {
+            if (action == FROG_TETRIS_ACTION_LEFT && !paused) {
                 changed = frog_tetris_move(&piece, -1, 0) || changed;
-            } else if (value == 'd' && !paused) {
+            } else if (action == FROG_TETRIS_ACTION_RIGHT && !paused) {
                 changed = frog_tetris_move(&piece, 1, 0) || changed;
-            } else if (value == 'w' && !paused) {
+            } else if (action == FROG_TETRIS_ACTION_ROTATE && !paused) {
                 changed = frog_tetris_rotate(&piece) || changed;
-            } else if (value == 's' && !paused) {
-                if (frog_tetris_move(&piece, 0, 1)) {
-                    ++frog_tetris_score;
+            } else if (action == FROG_TETRIS_ACTION_SOFT_DROP_PRESS && !paused) {
+                soft_drop = true;
+                if (frog_tetris_soft_drop(&piece)) {
+                    gravity_ticks = 0u;
                     changed = true;
                 } else {
                     lock_now = true;
                 }
-            } else if (value == ' ' && !paused) {
-                while (frog_tetris_move(&piece, 0, 1)) {
-                    frog_tetris_score += 2u;
-                }
+            } else if (action == FROG_TETRIS_ACTION_SOFT_DROP_RELEASE) {
+                soft_drop = false;
+            } else if (action == FROG_TETRIS_ACTION_HARD_DROP_PRESS &&
+                       !paused && !hard_drop_held) {
+                hard_drop_held = true;
+                frog_tetris_hard_drop(&piece);
                 changed = true;
                 lock_now = true;
-            } else if (value == 'p') {
+                soft_drop = false;
+            } else if (action == FROG_TETRIS_ACTION_HARD_DROP_RELEASE) {
+                hard_drop_held = false;
+            } else if (action == FROG_TETRIS_ACTION_PAUSE) {
                 paused = !paused;
+                soft_drop = false;
                 changed = true;
-            } else if (value == 'r') {
+            } else if (action == FROG_TETRIS_ACTION_RESTART) {
                 return true;
-            } else if (value == 'q') {
+            } else if (action == FROG_TETRIS_ACTION_QUIT) {
                 return false;
             }
         }
 
         if (!paused && !lock_now) {
             ++gravity_ticks;
-            if (gravity_ticks >= frog_tetris_gravity_ticks()) {
+            uint32_t threshold = soft_drop
+                ? frog_tetris_soft_drop_ticks()
+                : frog_tetris_gravity_ticks();
+
+            if (gravity_ticks >= threshold) {
                 gravity_ticks = 0u;
                 if (!frog_tetris_move(&piece, 0, 1)) {
                     lock_now = true;
@@ -511,10 +844,10 @@ static bool frog_tetris_run(void)
             ++sequence_index;
             next_type = frog_tetris_sequence_at(sequence_index);
             gravity_ticks = 0u;
+            soft_drop = false;
             if (!frog_tetris_fits(&piece)) {
-                frog_tetris_draw(NULL, next_type, "GAME OVER");
-                (void)frog_vga_text_write_string(
-                    20u, 28u, "GAME OVER - R RESTART"
+                frog_tetris_draw(
+                    NULL, next_type, FROG_TETRIS_STATE_GAME_OVER
                 );
                 frog_ledr_write(0x3ffu);
                 return frog_tetris_wait_for_restart();
@@ -525,7 +858,8 @@ static bool frog_tetris_run(void)
             frog_tetris_draw(
                 &piece,
                 next_type,
-                paused ? "PAUSED" : "RUNNING"
+                paused ? FROG_TETRIS_STATE_PAUSED :
+                         FROG_TETRIS_STATE_RUNNING
             );
         }
         frog_tetris_delay();
@@ -537,14 +871,15 @@ int main(void)
     frog_ps2_set_enabled(true);
     frog_keyboard_input_init(&frog_tetris_input);
     frog_keyboard_input_clear(&frog_tetris_input);
+    frog_tetris_install_art();
     frog_demo_signature = FROG_TETRIS_READY;
-    while (frog_tetris_run()) {
-    }
-    frog_vga_text_clear();
-    (void)frog_vga_text_write_string(14u, 25u, "FROG TETRIS STOPPED - R TO PLAY");
     for (;;) {
-        if (frog_tetris_wait_for_restart()) {
-            while (frog_tetris_run()) {
+        if (!frog_tetris_wait_for_start() || !frog_tetris_run()) {
+            frog_vga_text_clear();
+            (void)frog_vga_text_write_string(
+                14u, 25u, "FROG TETRIS STOPPED - R TO PLAY"
+            );
+            while (!frog_tetris_wait_for_restart()) {
             }
         }
     }

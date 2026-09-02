@@ -11,11 +11,40 @@ module tb_soc_software_tetris_game
     localparam logic [31:0] EXPECTED_SIGNATURE_ADDRESS = FROG_DMEM_BASE_ADDR;
     localparam logic [31:0] EXPECTED_SIGNATURE_VALUE = 32'h5445_5452;
     localparam int unsigned TETRIS_STAGE_TIMEOUT_CYCLES = 100000;
+    localparam logic [7:0] SET2_BREAK = 8'hf0;
     localparam logic [7:0] SET2_A = 8'h1c;
     localparam logic [7:0] SET2_D = 8'h23;
     localparam logic [7:0] SET2_SPACE = 8'h29;
+    localparam logic [7:0] SET2_ENTER = 8'h5a;
 
     soc_software_harness u_harness();
+
+    task automatic wait_input_drained(
+        input string image_sha256,
+        inout int unsigned checks,
+        inout int unsigned errors
+    );
+        bit input_drained = 1'b0;
+
+        for (int cycle = 0;
+             cycle < TETRIS_STAGE_TIMEOUT_CYCLES;
+             ++cycle) begin
+            @(posedge u_harness.clk);
+            #1;
+            if (u_harness.u_rv_memory_subsystem.application_input_status.count ==
+                0) begin
+                input_drained = 1'b1;
+                break;
+            end
+        end
+        checks++;
+        if (!input_drained)
+            u_harness.fail_oracle(
+                SELECTOR, image_sha256, "uart-application-consumption",
+                "target did not consume the acknowledged Set-2 event",
+                errors
+            );
+    endtask
 
     task automatic send_key(
         input logic [7:0] scan_code,
@@ -26,12 +55,28 @@ module tb_soc_software_tetris_game
         u_harness.drive_uart_application_input_byte(
             SELECTOR, image_sha256, scan_code, checks, errors
         );
+        wait_input_drained(image_sha256, checks, errors);
+    endtask
+
+    task automatic send_release(
+        input logic [7:0] scan_code,
+        input string image_sha256,
+        inout int unsigned checks,
+        inout int unsigned errors
+    );
+        u_harness.drive_uart_application_input_event(
+            SELECTOR, image_sha256,
+            {16'h0000, scan_code, SET2_BREAK}, 4'b0011,
+            checks, errors
+        );
+        wait_input_drained(image_sha256, checks, errors);
     endtask
 
     task automatic place_opening_o(
         input logic [7:0] move_scan_code,
         input int unsigned move_count,
-        input logic [7:0] expected_piece_digit,
+        input int unsigned score_column,
+        input logic [7:0] expected_score_digit,
         input string image_sha256,
         inout int unsigned checks,
         inout int unsigned errors
@@ -40,9 +85,10 @@ module tb_soc_software_tetris_game
             send_key(move_scan_code, image_sha256, checks, errors);
         send_key(SET2_SPACE, image_sha256, checks, errors);
         u_harness.wait_for_text_byte(
-            SELECTOR, image_sha256, 6, 38, expected_piece_digit,
+            SELECTOR, image_sha256, 2, score_column, expected_score_digit,
             TETRIS_STAGE_TIMEOUT_CYCLES, checks, errors
         );
+        send_release(SET2_SPACE, image_sha256, checks, errors);
     endtask
 
     initial begin
@@ -90,25 +136,52 @@ module tb_soc_software_tetris_game
         retires_before_input = u_harness.retire_count;
 
         u_harness.wait_for_text_byte(
-            SELECTOR, image_sha256, 7, 41, "G",
+            SELECTOR, image_sha256, 12, 15, "R",
+            TETRIS_STAGE_TIMEOUT_CYCLES, oracle_checks, oracle_errors
+        );
+        u_harness.expect_text_string(
+            SELECTOR, image_sha256, 2, 14, "000000",
+            oracle_checks, oracle_errors
+        );
+        send_key(SET2_ENTER, image_sha256, input_checks, input_errors);
+        u_harness.wait_for_text_byte(
+            SELECTOR, image_sha256, 11, 38, "R",
             TETRIS_STAGE_TIMEOUT_CYCLES, oracle_checks, oracle_errors
         );
 
-        place_opening_o(SET2_A, 4, "1", image_sha256,
+        // Horizontal movement and hard drop precede every lock. Exact +4
+        // transitions prove these input actions do not add their own points;
+        // hosted execution separately covers rotation and soft drop at zero.
+        place_opening_o(SET2_A, 4, 19, "4", image_sha256,
                         input_checks, input_errors);
         u_harness.expect_host_byte(
             SELECTOR, image_sha256, "far-left-locked-block-row20-column9",
             FROG_VGA_TEXT_BASE_ADDR + 20 * FROG_VGA_TEXT_COLS + 9,
-            8'hdb, oracle_checks, oracle_errors
+            8'h01, oracle_checks, oracle_errors
         );
-        place_opening_o(SET2_A, 2, "2", image_sha256,
+        u_harness.expect_host_byte(
+            SELECTOR, image_sha256, "far-left-locked-block-row20-column10",
+            FROG_VGA_TEXT_BASE_ADDR + 20 * FROG_VGA_TEXT_COLS + 10,
+            8'h02, oracle_checks, oracle_errors
+        );
+        place_opening_o(SET2_A, 2, 19, "8", image_sha256,
                         input_checks, input_errors);
-        place_opening_o(SET2_A, 0, "3", image_sha256,
+        place_opening_o(SET2_A, 0, 19, "2", image_sha256,
                         input_checks, input_errors);
-        place_opening_o(SET2_D, 2, "4", image_sha256,
+        place_opening_o(SET2_D, 2, 19, "6", image_sha256,
                         input_checks, input_errors);
-        place_opening_o(SET2_D, 4, "5", image_sha256,
+        place_opening_o(SET2_D, 4, 18, "2", image_sha256,
                         input_checks, input_errors);
+        u_harness.wait_for_text_byte(
+            SELECTOR, image_sha256, 2, 19, "0",
+            TETRIS_STAGE_TIMEOUT_CYCLES, oracle_checks, oracle_errors
+        );
+        // The preview is rendered after the HUD, so this also waits for the
+        // completed post-clear frame rather than sampling a partial repaint.
+        u_harness.wait_for_text_byte(
+            SELECTOR, image_sha256, 5, 40, 8'h01,
+            TETRIS_STAGE_TIMEOUT_CYCLES, oracle_checks, oracle_errors
+        );
 
         if (u_harness.retire_count <= retires_before_input) begin
             u_harness.fail_oracle(
@@ -126,11 +199,11 @@ module tb_soc_software_tetris_game
             32'hffff_ffff, oracle_checks, oracle_errors
         );
         u_harness.expect_text_string(
-            SELECTOR, image_sha256, 1, 31, "FROG TETRIS",
+            SELECTOR, image_sha256, 0, 33, "FROG TETRIS",
             oracle_checks, oracle_errors
         );
         u_harness.expect_text_string(
-            SELECTOR, image_sha256, 2, 14, "000460",
+            SELECTOR, image_sha256, 2, 14, "000020",
             oracle_checks, oracle_errors
         );
         u_harness.expect_text_string(
@@ -142,30 +215,70 @@ module tb_soc_software_tetris_game
             oracle_checks, oracle_errors
         );
         u_harness.expect_text_string(
-            SELECTOR, image_sha256, 2, 48, "350",
+            SELECTOR, image_sha256, 2, 49, "350",
             oracle_checks, oracle_errors
         );
         u_harness.expect_text_string(
-            SELECTOR, image_sha256, 6, 36, "005",
+            SELECTOR, image_sha256, 23, 51, "10",
             oracle_checks, oracle_errors
         );
-        u_harness.expect_text_string(
-            SELECTOR, image_sha256, 20, 9, "..........",
-            oracle_checks, oracle_errors
-        );
-        u_harness.expect_text_string(
-            SELECTOR, image_sha256, 21, 9, "..........",
-            oracle_checks, oracle_errors
-        );
-        for (int column = 12; column <= 15; ++column)
+        for (int column = 9; column <= 28; ++column)
+            u_harness.expect_host_byte(
+                SELECTOR, image_sha256,
+                $sformatf("grid-row20-column%0d", column),
+                FROG_VGA_TEXT_BASE_ADDR + 20 * FROG_VGA_TEXT_COLS + column,
+                (column & 1) == 1 ? 8'h03 : 8'h04,
+                oracle_checks, oracle_errors
+            );
+        for (int column = 9; column <= 14; ++column)
+            u_harness.expect_host_byte(
+                SELECTOR, image_sha256,
+                $sformatf("grid-row21-left-column%0d", column),
+                FROG_VGA_TEXT_BASE_ADDR + 21 * FROG_VGA_TEXT_COLS + column,
+                (column & 1) == 1 ? 8'h03 : 8'h04,
+                oracle_checks, oracle_errors
+            );
+        for (int column = 23; column <= 28; ++column)
+            u_harness.expect_host_byte(
+                SELECTOR, image_sha256,
+                $sformatf("grid-row21-right-column%0d", column),
+                FROG_VGA_TEXT_BASE_ADDR + 21 * FROG_VGA_TEXT_COLS + column,
+                (column & 1) == 1 ? 8'h03 : 8'h04,
+                oracle_checks, oracle_errors
+            );
+        for (int column = 15; column <= 22; ++column)
+            u_harness.expect_host_byte(
+                SELECTOR, image_sha256,
+                $sformatf("next-ghost-i-row21-column%0d", column),
+                FROG_VGA_TEXT_BASE_ADDR + 21 * FROG_VGA_TEXT_COLS + column,
+                (column & 1) == 1 ? 8'h05 : 8'h06,
+                oracle_checks, oracle_errors
+            );
+        for (int column = 15; column <= 22; ++column)
             u_harness.expect_host_byte(
                 SELECTOR, image_sha256,
                 $sformatf("next-active-i-row5-column%0d", column),
                 FROG_VGA_TEXT_BASE_ADDR + 5 * FROG_VGA_TEXT_COLS + column,
-                8'hb2, oracle_checks, oracle_errors
+                (column & 1) == 1 ? 8'h01 : 8'h02,
+                oracle_checks, oracle_errors
             );
 
-        $display("Tetris input evidence: pieces=5 lines=2 level=2 score=460 uart_requests=%0d retires_after_input=%0d",
+        // NEXT is the exact T that follows the active I in the deterministic bag.
+        u_harness.expect_host_byte(
+            SELECTOR, image_sha256, "next-t-top-left",
+            FROG_VGA_TEXT_BASE_ADDR + 5 * FROG_VGA_TEXT_COLS + 40,
+            8'h01, oracle_checks, oracle_errors
+        );
+        for (int column = 38; column <= 43; ++column)
+            u_harness.expect_host_byte(
+                SELECTOR, image_sha256,
+                $sformatf("next-t-base-column%0d", column),
+                FROG_VGA_TEXT_BASE_ADDR + 6 * FROG_VGA_TEXT_COLS + column,
+                (column & 1) == 0 ? 8'h01 : 8'h02,
+                oracle_checks, oracle_errors
+            );
+
+        $display("Tetris input evidence: start-gated pieces=5 lines=2 level=2 lock_score=20 input_score=0 next=T uart_requests=%0d retires_after_input=%0d",
                  u_harness.uart_application_request_count,
                  u_harness.retire_count - retires_before_input);
         $display("SoC software TB summary: selector=%s image_sha256=%s retires=%0d reference_checks=%0d image_load_checks=%0d input_checks=%0d oracle_checks=%0d errors=%0d",

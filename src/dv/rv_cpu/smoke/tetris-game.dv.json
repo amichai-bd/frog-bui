@@ -9,8 +9,8 @@
   "proves": [
     "One hash-verified image loads poisoned IMEM, DMEM, VGA text, and VGA font destinations through the reusable harness",
     "Every supported commit is compared with the independent RV32I model through the initialized Tetris signature",
-    "Serialized packet-UART Set-2 make events move and hard-drop the five deterministic opening O pieces",
-    "Public VGA reads observe a far-left locked piece, a two-line clear, score 000460, level 02, drop 350MS, and the next active piece"
+    "Serialized packet-UART Set-2 taps prove the inert landing page, Enter start, movement, rotation, soft drop, hard drop, and Space release",
+    "Public VGA reads observe zero input score, five four-cell locks for score 000020, a two-line clear, level 02, speed 350MS, distinct active/locked/ghost glyphs, and the exact next T preview"
   ],
   "does_not_prove": [
     "Physical UART, PS/2 keyboard, VGA monitor, or DE10-Lite execution"
