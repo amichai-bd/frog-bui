@@ -238,10 +238,12 @@ reduce simulation wall time. It observes the inert landing page, drives complete
 packet-UART Set-2 taps through the real dispatcher/FIFO and common keyboard
 event API, proves horizontal movement and hard drop add no points, and places
 the five opening O pieces. Hosted executable rules separately prove rotation
-and soft drop leave score at zero. The SoC test observes the far-left lock plus lock-only score
-`000020`, lines `002`, level `02`, speed `350MS`, distinct active/locked/ghost
-glyphs, cleared bottom rows, and the exact next-piece preview through live VGA
-host reads while the CPU keeps retiring.
+and soft drop leave score at zero. The SoC test observes the far-left lock plus
+lock-only score `000020`, lines `002`, level `02`, speed `350MS`, dotted grid,
+filled active, outlined ghost glyphs, cleared bottom rows, and the exact
+next-piece preview through live VGA host reads while the CPU keeps retiring.
+The companion hosted C test proves active and locked four-cell pieces each
+render as exactly four seamless visible block pairs using the same block glyphs.
 The common harness
 centralizes controlled
 memory hierarchy used only for poison/load/sentinel setup. A verified

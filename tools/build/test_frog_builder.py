@@ -1467,11 +1467,11 @@ class RegressionRunnerTests(unittest.TestCase):
                     "frog_tetris_clear_lines",
                     "frog_tetris_update_level",
                     "LEVEL 01",
-                    "FROG_TETRIS_ACTIVE_LEFT_GLYPH",
-                    "FROG_TETRIS_LOCKED_LEFT_GLYPH",
+                    "FROG_TETRIS_BLOCK_LEFT_GLYPH",
+                    "FROG_TETRIS_GRID_LEFT_GLYPH",
                     "FROG_TETRIS_GHOST_LEFT_GLYPH",
                     "GHOST OUTLINE = LANDING GUIDE",
-                    "PRESS ENTER TO START",
+                    "PRESS ENTER",
                     "for (;;)",
                 ),
                 "simulation_first": True,
@@ -1609,6 +1609,8 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertEqual(tetris.count("frog_tetris_score +="), 1)
         self.assertNotIn("frog_tetris_add_drop_points", tetris)
         self.assertIn("FROG_TETRIS_CLEAR_LEFT_GLYPH", tetris)
+        self.assertNotIn("FROG_TETRIS_LOCKED_LEFT_GLYPH", tetris)
+        self.assertIn("DOTTED GRID = ONE LOGICAL CELL EACH", tetris)
         self.assertIn("frog_tetris_draw_next", tetris)
         self.assertIn("PRESS ENTER", tetris)
         for selector in ("dino-game", "snake-game", "tetris-game"):

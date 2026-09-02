@@ -500,6 +500,29 @@ static unsigned tetris_mask_cell_count(uint16_t mask)
     return count;
 }
 
+static unsigned tetris_visible_cell_count(uint8_t left_glyph, uint8_t right_glyph)
+{
+    unsigned count = 0u;
+    int row;
+    int column;
+
+    for (row = 0; row < FROG_TETRIS_HEIGHT; ++row) {
+        for (column = 0; column < FROG_TETRIS_WIDTH; ++column) {
+            size_t screen_column = FROG_TETRIS_LEFT + 1u +
+                (size_t)column * FROG_TETRIS_CELL_WIDTH;
+            size_t index =
+                (FROG_TETRIS_TOP + (size_t)row) * FROG_VGA_TEXT_COLS +
+                screen_column;
+
+            if (text_bytes[index] == left_glyph &&
+                text_bytes[index + 1u] == right_glyph) {
+                ++count;
+            }
+        }
+    }
+    return count;
+}
+
 static bool test_tetris_deterministic_game_rules(void)
 {
     bool seen[FROG_TETRIS_PIECE_COUNT] = {false};
@@ -544,6 +567,20 @@ static bool test_tetris_deterministic_game_rules(void)
 
     frog_tetris_reset_board();
     piece = frog_tetris_spawn(FROG_TETRIS_O);
+    frog_tetris_draw_frame();
+    CHECK(MMIO_WORD(FROG_MMIO_VGA_TEXT_COLOR_OFFSET) == 0xb0u);
+    frog_tetris_draw(
+        &piece, FROG_TETRIS_I, FROG_TETRIS_STATE_RUNNING
+    );
+    CHECK(tetris_visible_cell_count(
+        FROG_TETRIS_BLOCK_LEFT_GLYPH, FROG_TETRIS_BLOCK_RIGHT_GLYPH
+    ) == 4u);
+    CHECK(tetris_visible_cell_count(
+        FROG_TETRIS_GHOST_LEFT_GLYPH, FROG_TETRIS_GHOST_RIGHT_GLYPH
+    ) == 4u);
+    CHECK(tetris_visible_cell_count(
+        FROG_TETRIS_GRID_LEFT_GLYPH, FROG_TETRIS_GRID_RIGHT_GLYPH
+    ) == 172u);
     for (index = 0u; index < 10u; ++index) {
         CHECK(frog_tetris_soft_drop(&piece));
     }
@@ -559,6 +596,13 @@ static bool test_tetris_deterministic_game_rules(void)
     CHECK(frog_tetris_score == 4u);
     CHECK(frog_tetris_board[16][4] == 1u);
     CHECK(frog_tetris_board[17][5] == 1u);
+    frog_tetris_draw(NULL, FROG_TETRIS_I, FROG_TETRIS_STATE_RUNNING);
+    CHECK(tetris_visible_cell_count(
+        FROG_TETRIS_BLOCK_LEFT_GLYPH, FROG_TETRIS_BLOCK_RIGHT_GLYPH
+    ) == 4u);
+    CHECK(tetris_visible_cell_count(
+        FROG_TETRIS_GRID_LEFT_GLYPH, FROG_TETRIS_GRID_RIGHT_GLYPH
+    ) == 176u);
     frog_tetris_lock(&piece);
     CHECK(frog_tetris_pieces == 1u);
     CHECK(frog_tetris_score == 4u);
@@ -609,9 +653,9 @@ static bool test_tetris_deterministic_game_rules(void)
     ) == 0);
     for (column = 38; column <= 44; column += 2) {
         CHECK(text_bytes[6u * FROG_VGA_TEXT_COLS + (size_t)column] ==
-              FROG_TETRIS_ACTIVE_LEFT_GLYPH);
+              FROG_TETRIS_BLOCK_LEFT_GLYPH);
         CHECK(text_bytes[6u * FROG_VGA_TEXT_COLS + (size_t)column + 1u] ==
-              FROG_TETRIS_ACTIVE_RIGHT_GLYPH);
+              FROG_TETRIS_BLOCK_RIGHT_GLYPH);
     }
     return true;
 }

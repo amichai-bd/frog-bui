@@ -29,10 +29,10 @@
 #define FROG_TETRIS_MIN_DROP_MS 150u
 #define FROG_TETRIS_LINES_PER_LEVEL 2u
 #define FROG_TETRIS_MAX_LEVEL 6u
-#define FROG_TETRIS_ACTIVE_LEFT_GLYPH 1u
-#define FROG_TETRIS_ACTIVE_RIGHT_GLYPH 2u
-#define FROG_TETRIS_LOCKED_LEFT_GLYPH 3u
-#define FROG_TETRIS_LOCKED_RIGHT_GLYPH 4u
+#define FROG_TETRIS_BLOCK_LEFT_GLYPH 1u
+#define FROG_TETRIS_BLOCK_RIGHT_GLYPH 2u
+#define FROG_TETRIS_GRID_LEFT_GLYPH 3u
+#define FROG_TETRIS_GRID_RIGHT_GLYPH 4u
 #define FROG_TETRIS_GHOST_LEFT_GLYPH 5u
 #define FROG_TETRIS_GHOST_RIGHT_GLYPH 6u
 #define FROG_TETRIS_CLEAR_LEFT_GLYPH 7u
@@ -102,30 +102,30 @@ static const uint8_t frog_tetris_sequence[] = {
 
 static const char frog_tetris_names[] = "IOTSZJL";
 
-/* Two 8x16 glyphs form one visibly bounded 16x16 logical block. */
-static const uint8_t frog_tetris_active_left[FROG_VGA_GLYPH_HEIGHT] = {
-    0xffu, 0xffu, 0x55u, 0xaau, 0x55u, 0xaau, 0x55u, 0xaau,
-    0x55u, 0xaau, 0x55u, 0xaau, 0x55u, 0xaau, 0xffu, 0xffu,
+/* Each pair of 8x16 glyphs is one seamless 16x16 logical game cell. */
+static const uint8_t frog_tetris_block_left[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0xfeu, 0xfeu, 0xfeu, 0xfeu, 0xfeu, 0xfeu, 0xfeu,
+    0xfeu, 0xfeu, 0xfeu, 0xfeu, 0xfeu, 0xfeu, 0xfeu, 0x00u,
 };
-static const uint8_t frog_tetris_active_right[FROG_VGA_GLYPH_HEIGHT] = {
-    0xffu, 0xffu, 0xaau, 0x55u, 0xaau, 0x55u, 0xaau, 0x55u,
-    0xaau, 0x55u, 0xaau, 0x55u, 0xaau, 0x55u, 0xffu, 0xffu,
+static const uint8_t frog_tetris_block_right[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x7fu,
+    0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x7fu, 0x00u,
 };
-static const uint8_t frog_tetris_locked_left[FROG_VGA_GLYPH_HEIGHT] = {
-    0xffu, 0x7fu, 0x7du, 0x7bu, 0x77u, 0x6fu, 0x5fu, 0x3fu,
-    0x3fu, 0x5fu, 0x6fu, 0x77u, 0x7bu, 0x7du, 0x7fu, 0xffu,
+static const uint8_t frog_tetris_grid_left[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0xaau, 0x02u, 0x00u, 0x02u, 0x00u, 0x02u, 0x00u,
+    0x02u, 0x00u, 0x02u, 0x00u, 0x02u, 0x00u, 0xaau, 0x00u,
 };
-static const uint8_t frog_tetris_locked_right[FROG_VGA_GLYPH_HEIGHT] = {
-    0xffu, 0xfeu, 0xbeu, 0xdeu, 0xeeu, 0xf6u, 0xfau, 0xfcu,
-    0xfcu, 0xfau, 0xf6u, 0xeeu, 0xdeu, 0xbeu, 0xfeu, 0xffu,
+static const uint8_t frog_tetris_grid_right[FROG_VGA_GLYPH_HEIGHT] = {
+    0x00u, 0x55u, 0x40u, 0x00u, 0x40u, 0x00u, 0x40u, 0x00u,
+    0x40u, 0x00u, 0x40u, 0x00u, 0x40u, 0x00u, 0x55u, 0x00u,
 };
 static const uint8_t frog_tetris_ghost_left[FROG_VGA_GLYPH_HEIGHT] = {
-    0x55u, 0x00u, 0x01u, 0x00u, 0x01u, 0x00u, 0x01u, 0x00u,
-    0x01u, 0x00u, 0x01u, 0x00u, 0x01u, 0x00u, 0x00u, 0x55u,
+    0x00u, 0xfeu, 0x02u, 0x02u, 0x02u, 0x02u, 0x02u, 0x02u,
+    0x02u, 0x02u, 0x02u, 0x02u, 0x02u, 0x02u, 0xfeu, 0x00u,
 };
 static const uint8_t frog_tetris_ghost_right[FROG_VGA_GLYPH_HEIGHT] = {
-    0xaau, 0x00u, 0x80u, 0x00u, 0x80u, 0x00u, 0x80u, 0x00u,
-    0x80u, 0x00u, 0x80u, 0x00u, 0x80u, 0x00u, 0x00u, 0xaau,
+    0x00u, 0x7fu, 0x40u, 0x40u, 0x40u, 0x40u, 0x40u, 0x40u,
+    0x40u, 0x40u, 0x40u, 0x40u, 0x40u, 0x40u, 0x7fu, 0x00u,
 };
 static const uint8_t frog_tetris_clear_left[FROG_VGA_GLYPH_HEIGHT] = {
     0xffu, 0x00u, 0xffu, 0x00u, 0xffu, 0x00u, 0xffu, 0x00u,
@@ -168,16 +168,16 @@ static void frog_tetris_line_flash_delay(void)
 static void frog_tetris_install_art(void)
 {
     (void)frog_vga_font_write_glyph(
-        FROG_TETRIS_ACTIVE_LEFT_GLYPH, frog_tetris_active_left
+        FROG_TETRIS_BLOCK_LEFT_GLYPH, frog_tetris_block_left
     );
     (void)frog_vga_font_write_glyph(
-        FROG_TETRIS_ACTIVE_RIGHT_GLYPH, frog_tetris_active_right
+        FROG_TETRIS_BLOCK_RIGHT_GLYPH, frog_tetris_block_right
     );
     (void)frog_vga_font_write_glyph(
-        FROG_TETRIS_LOCKED_LEFT_GLYPH, frog_tetris_locked_left
+        FROG_TETRIS_GRID_LEFT_GLYPH, frog_tetris_grid_left
     );
     (void)frog_vga_font_write_glyph(
-        FROG_TETRIS_LOCKED_RIGHT_GLYPH, frog_tetris_locked_right
+        FROG_TETRIS_GRID_RIGHT_GLYPH, frog_tetris_grid_right
     );
     (void)frog_vga_font_write_glyph(
         FROG_TETRIS_GHOST_LEFT_GLYPH, frog_tetris_ghost_left
@@ -357,7 +357,7 @@ static void frog_tetris_draw_frame(void)
     size_t row;
 
     frog_vga_text_clear();
-    frog_vga_text_color_write(0x0fu, 0x01u);
+    frog_vga_text_color_write(0x0bu, 0x00u);
     (void)frog_vga_text_write_string(0u, 31u, "~ FROG TETRIS ~");
     (void)frog_vga_text_write_string(
         2u, 8u, "SCORE 000000  LINES 000  LEVEL 01  SPEED 450MS"
@@ -384,10 +384,10 @@ static void frog_tetris_draw_frame(void)
     (void)frog_vga_text_write_string(20u, 38u, "Q      QUIT");
     (void)frog_vga_text_write_string(23u, 38u, "BOTTOM NEED: 10");
     (void)frog_vga_text_write_string(
-        25u, 19u, "GHOST OUTLINE = LANDING GUIDE"
+        25u, 18u, "DOTTED GRID = ONE LOGICAL CELL EACH"
     );
     (void)frog_vga_text_write_string(
-        27u, 19u, "RETRO FPGA EDITION - PRESS ENTER TO START"
+        27u, 19u, "GHOST OUTLINE = LANDING GUIDE"
     );
 }
 
@@ -458,12 +458,12 @@ static void frog_tetris_draw_next(uint8_t next_type)
                 (void)frog_vga_text_write(
                     5u + (size_t)row,
                     screen_column,
-                    FROG_TETRIS_ACTIVE_LEFT_GLYPH
+                    FROG_TETRIS_BLOCK_LEFT_GLYPH
                 );
                 (void)frog_vga_text_write(
                     5u + (size_t)row,
                     screen_column + 1u,
-                    FROG_TETRIS_ACTIVE_RIGHT_GLYPH
+                    FROG_TETRIS_BLOCK_RIGHT_GLYPH
                 );
             }
         }
@@ -528,20 +528,20 @@ static void frog_tetris_draw(
 
     for (row = 0; row < FROG_TETRIS_HEIGHT; ++row) {
         for (column = 0; column < FROG_TETRIS_WIDTH; ++column) {
-            uint8_t left = (uint8_t)'.';
-            uint8_t right = (uint8_t)'.';
+            uint8_t left = FROG_TETRIS_GRID_LEFT_GLYPH;
+            uint8_t right = FROG_TETRIS_GRID_RIGHT_GLYPH;
 
             if (frog_tetris_board[row][column] != 0u) {
-                left = FROG_TETRIS_LOCKED_LEFT_GLYPH;
-                right = FROG_TETRIS_LOCKED_RIGHT_GLYPH;
+                left = FROG_TETRIS_BLOCK_LEFT_GLYPH;
+                right = FROG_TETRIS_BLOCK_RIGHT_GLYPH;
             }
             if (show_ghost && frog_tetris_active_cell(&ghost, row, column)) {
                 left = FROG_TETRIS_GHOST_LEFT_GLYPH;
                 right = FROG_TETRIS_GHOST_RIGHT_GLYPH;
             }
             if (piece != NULL && frog_tetris_active_cell(piece, row, column)) {
-                left = FROG_TETRIS_ACTIVE_LEFT_GLYPH;
-                right = FROG_TETRIS_ACTIVE_RIGHT_GLYPH;
+                left = FROG_TETRIS_BLOCK_LEFT_GLYPH;
+                right = FROG_TETRIS_BLOCK_RIGHT_GLYPH;
             }
             frog_tetris_write_cell(row, column, left, right);
         }

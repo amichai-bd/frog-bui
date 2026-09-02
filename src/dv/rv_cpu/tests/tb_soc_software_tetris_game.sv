@@ -157,7 +157,12 @@ module tb_soc_software_tetris_game
         u_harness.expect_host_byte(
             SELECTOR, image_sha256, "far-left-locked-block-row20-column9",
             FROG_VGA_TEXT_BASE_ADDR + 20 * FROG_VGA_TEXT_COLS + 9,
-            8'h03, oracle_checks, oracle_errors
+            8'h01, oracle_checks, oracle_errors
+        );
+        u_harness.expect_host_byte(
+            SELECTOR, image_sha256, "far-left-locked-block-row20-column10",
+            FROG_VGA_TEXT_BASE_ADDR + 20 * FROG_VGA_TEXT_COLS + 10,
+            8'h02, oracle_checks, oracle_errors
         );
         place_opening_o(SET2_A, 2, 19, "8", image_sha256,
                         input_checks, input_errors);
@@ -217,18 +222,30 @@ module tb_soc_software_tetris_game
             SELECTOR, image_sha256, 23, 51, "10",
             oracle_checks, oracle_errors
         );
-        u_harness.expect_text_string(
-            SELECTOR, image_sha256, 20, 9, "....................",
-            oracle_checks, oracle_errors
-        );
-        u_harness.expect_text_string(
-            SELECTOR, image_sha256, 21, 9, "......",
-            oracle_checks, oracle_errors
-        );
-        u_harness.expect_text_string(
-            SELECTOR, image_sha256, 21, 23, "......",
-            oracle_checks, oracle_errors
-        );
+        for (int column = 9; column <= 28; ++column)
+            u_harness.expect_host_byte(
+                SELECTOR, image_sha256,
+                $sformatf("grid-row20-column%0d", column),
+                FROG_VGA_TEXT_BASE_ADDR + 20 * FROG_VGA_TEXT_COLS + column,
+                (column & 1) == 1 ? 8'h03 : 8'h04,
+                oracle_checks, oracle_errors
+            );
+        for (int column = 9; column <= 14; ++column)
+            u_harness.expect_host_byte(
+                SELECTOR, image_sha256,
+                $sformatf("grid-row21-left-column%0d", column),
+                FROG_VGA_TEXT_BASE_ADDR + 21 * FROG_VGA_TEXT_COLS + column,
+                (column & 1) == 1 ? 8'h03 : 8'h04,
+                oracle_checks, oracle_errors
+            );
+        for (int column = 23; column <= 28; ++column)
+            u_harness.expect_host_byte(
+                SELECTOR, image_sha256,
+                $sformatf("grid-row21-right-column%0d", column),
+                FROG_VGA_TEXT_BASE_ADDR + 21 * FROG_VGA_TEXT_COLS + column,
+                (column & 1) == 1 ? 8'h03 : 8'h04,
+                oracle_checks, oracle_errors
+            );
         for (int column = 15; column <= 22; ++column)
             u_harness.expect_host_byte(
                 SELECTOR, image_sha256,
