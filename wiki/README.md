@@ -29,12 +29,33 @@ Major project capabilities include:
 
 | If You Want To... | Start Here |
 | --- | --- |
+| Open the FPGA Control Center on Windows | Double-click [`run_gui.cmd`](https://github.com/amichai-bd/frog-bui/blob/main/run_gui.cmd) in the cloned repository root; see [GUI details](tools/uart-gui/PRD.md) |
 | Understand the product goals and project-wide documents | [Project](project/README.md) |
 | Learn the system structure and shared contracts | [System Architecture](project/system-architecture.md) |
 | Look up a project term or acronym | [FROG Project Dictionary](project/dictionary.md) |
 | Choose an FPGA build, reload, program, or UART command | [FPGA Commands: Start Here](src/fpga/README.md) |
 | Explore RTL, DV, software, FPGA, or tool documentation | Follow the relevant area in [Areas](#areas) |
 | Understand the clean-rebuild plan and target capabilities | [Issue Outline](issues/50-issue-outline.md) and [Final Project Capabilities](issues/final-project-capabilities.md) |
+
+## Open The FPGA Control Center
+
+On Windows, open the cloned `frog-bui` folder in File Explorer and double-click
+`run_gui.cmd`. A command window stays open while the local server is running,
+and the Control Center opens in the default browser. Keep that command window
+open. Close that window when finished, or press Ctrl+C and answer `Y` if
+Windows asks whether to terminate the batch job.
+
+The launcher delegates to the same repository-owned GUI command used by
+PowerShell and CMD. It does not program the FPGA automatically, and the normal
+Python dependency setup is still required once after cloning:
+
+```text
+python -m pip install -r tools/uart_ctrl/requirements.txt
+```
+
+A published wiki page cannot execute a local script directly because browsers
+block that for security; the link above identifies the checked-in launcher to
+use locally.
 
 ## Areas
 

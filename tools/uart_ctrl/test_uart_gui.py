@@ -904,5 +904,22 @@ class HttpAndAssetTests(unittest.TestCase):
         self.assertNotIn("/api/terminal", script)
 
 
+class LauncherContractTests(unittest.TestCase):
+    def test_windows_double_click_launcher_delegates_to_canonical_wrapper(self) -> None:
+        launcher = (REPO_ROOT / "run_gui.cmd").read_text(encoding="utf-8")
+        self.assertIn('set "FROG_REPO=%~dp0"', launcher)
+        self.assertIn(
+            'call "%FROG_REPO%cfg\\bin\\frog-uart-gui.cmd" %*', launcher
+        )
+        self.assertIn("FROG_GUI_NO_PAUSE", launcher)
+        self.assertNotIn("tools\\uart_ctrl\\uart_gui.py", launcher)
+
+    def test_wiki_landing_page_advertises_double_click_launcher(self) -> None:
+        landing = (REPO_ROOT / "wiki" / "README.md").read_text(encoding="utf-8")
+        self.assertIn("Open The FPGA Control Center", landing)
+        self.assertIn("run_gui.cmd", landing)
+        self.assertIn("double-click", landing)
+
+
 if __name__ == "__main__":
     unittest.main()

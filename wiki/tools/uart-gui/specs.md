@@ -12,6 +12,7 @@ interactive connection and application-input objects:
 | `tools/uart_ctrl/gui/{index.html,app.css,app.js}` | Responsive views and presentation; no remote dependencies or low-level backend behavior. |
 | `tools/uart_ctrl/test_uart_gui.py` | Hosted fake-transport/controller/API/asset coverage. |
 | `cfg/bin/frog-uart-gui{,.cmd}` | POSIX and Windows launch wrappers. |
+| `run_gui.cmd` | Beginner-facing Windows double-click wrapper that delegates to `cfg/bin/frog-uart-gui.cmd`. |
 
 ## Launch Contract
 
@@ -21,6 +22,16 @@ From the repository root:
 python -m pip install -r tools/uart_ctrl/requirements.txt
 cfg\bin\frog-uart-gui.cmd
 ```
+
+On Windows, the beginner-facing equivalent is to double-click `run_gui.cmd` in
+the cloned repository root. The wrapper resolves the repository from its own
+location, delegates to `cfg\bin\frog-uart-gui.cmd`, and forwards all optional
+arguments unchanged. It does not duplicate Python or server startup logic. If
+startup fails, it prints the child exit code and pauses so a File Explorer user
+can read the error and its exact dependency-install command. Automation may set
+`FROG_GUI_NO_PAUSE=1` to preserve the same nonzero exit code without waiting
+for input. A user may close the launcher window to stop the local server; if
+`cmd.exe` asks `Terminate batch job (Y/N)?` after Ctrl+C, answer `Y`.
 
 The direct form is equivalent:
 
