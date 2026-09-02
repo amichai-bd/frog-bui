@@ -3,372 +3,460 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="FROG Chip Design lecture: RTL architecture, memory-mapped peripherals, clocks, debug, and verification.">
+  <meta name="description" content="FROG Chip Design: learn how one instruction becomes owned RTL behavior and a verified architectural commit.">
   <title>FROG Chip Design</title>
   <link rel="stylesheet" href="assets/frog-presentation-series.css">
   <style>
     .nav-pair { display: flex; gap: .55rem; }
-    .soc-grid { display: grid; grid-template-columns: minmax(10rem, .7fr) minmax(16rem, 1.25fr) minmax(10rem, .7fr); gap: 1rem; align-items: stretch; }
-    .soc-column { display: grid; gap: .7rem; align-content: center; }
-    .soc-core { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; padding: 1rem; border: 2px solid var(--accent); background: var(--accent-soft); }
-    .soc-core > strong { grid-column: 1 / -1; color: var(--accent); font-size: clamp(1rem, 1.5vw, 1.35rem); }
-    .mini-block { min-height: 5.2rem; display: grid; align-content: center; padding: .7rem; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: clamp(.75rem, 1vw, .92rem); line-height: 1.35; }
-    .mini-block b { color: var(--ink); }
-    .policy-line { display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; align-items: center; }
-    .policy-arrow { color: var(--accent); font-size: clamp(1.5rem, 3vw, 2.4rem); }
-    .hazard-grid { display: grid; grid-template-columns: 1fr auto 1fr; grid-template-rows: 1fr 1fr; gap: .75rem 1rem; align-items: center; }
-    .hazard-grid .arrow { color: var(--accent); text-align: center; font-size: 1.6rem; }
-    .retire-line { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4rem; }
-    .retire-line .node { min-height: 7.6rem; }
-    .retire-line .node:not(:last-child)::after { content: "→"; position: absolute; right: -1.1rem; top: 50%; color: var(--accent); transform: translateY(-50%); font-size: 1.4rem; }
-    .uart-branch { display: grid; grid-template-columns: minmax(10rem, .8fr) minmax(10rem, .8fr) minmax(16rem, 1.4fr); gap: 1rem; align-items: center; }
-    .uart-routes { display: grid; gap: .75rem; }
-    .status-line { display: flex; flex-wrap: wrap; gap: .55rem .8rem; align-items: center; color: var(--muted); font-size: clamp(.75rem, 1vw, .92rem); }
-    .evidence-ladder { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; align-items: end; }
-    .evidence-step { display: grid; align-content: end; padding: 1rem; border-bottom: 5px solid var(--accent); background: linear-gradient(180deg, transparent, var(--surface)); color: var(--muted); line-height: 1.35; }
-    .evidence-step:nth-child(1) { min-height: 9rem; }
-    .evidence-step:nth-child(2) { min-height: 12rem; }
-    .evidence-step:nth-child(3) { min-height: 15rem; }
-    .evidence-step:nth-child(4) { min-height: 18rem; }
-    .evidence-step strong { display: block; margin-bottom: .45rem; color: var(--ink); }
+    .question { max-width: 18ch; font-size: clamp(2rem, 4.4vw, 4.3rem); line-height: 1.02; letter-spacing: -.04em; }
+    .learning-path, .hierarchy, .ownership, .route, .commit-path { display: grid; gap: .7rem; }
+    .learning-path { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .learning-step { min-height: 8rem; padding: 1rem; border-top: 4px solid var(--accent); background: var(--surface); }
+    .learning-step b { display: block; margin-bottom: .4rem; color: var(--accent); }
+    .learning-step span { color: var(--muted); line-height: 1.4; }
+    .hierarchy { grid-template-columns: minmax(11rem, .45fr) minmax(0, 1.55fr); align-items: stretch; }
+    .pin-rail, .owner-shell { padding: .9rem; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 82%, transparent); }
+    .pin-rail { display: grid; align-content: center; gap: .55rem; }
+    .pin { padding: .48rem .65rem; border-left: 3px solid var(--accent-2); color: var(--muted); }
+    .owner-shell { border: 2px solid var(--accent); }
+    .owner-shell > strong { display: block; margin-bottom: .65rem; color: var(--accent); }
+    .owner-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+    .owner { min-height: 5rem; padding: .65rem; border: 1px solid var(--line); background: var(--bg-2); color: var(--muted); font-size: clamp(.72rem, .95vw, .88rem); line-height: 1.35; }
+    .owner b { display: block; margin-bottom: .18rem; color: var(--ink); }
+    .owner.wide { grid-column: span 2; }
+    .ownership { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .contract { padding: 1.05rem; border-left: 4px solid var(--accent); background: var(--surface); }
+    .contract h3 { color: var(--accent); }
+    .contract code { display: block; margin: .65rem 0; padding: .65rem; background: var(--bg); color: var(--accent-2); white-space: normal; }
+    .contract p { margin: 0; color: var(--muted); line-height: 1.4; }
+    .decision { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 1rem; }
+    .decision .panel { min-height: 15rem; }
+    .decision-arrow { color: var(--accent); font-size: 2rem; }
+    .instruction { justify-self: center; padding: .7rem 1.1rem; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--ink); font: 800 clamp(1rem, 1.8vw, 1.55rem)/1.3 ui-monospace, Consolas, monospace; }
+    .stage code { color: var(--accent-2); font-size: clamp(.68rem, .86vw, .78rem); }
+    .timeline { display: grid; grid-template-columns: 9rem repeat(5, minmax(0, 1fr)); gap: .38rem; align-items: stretch; }
+    .timeline > * { min-height: 3.25rem; display: grid; place-items: center; padding: .35rem; border: 1px solid var(--line); font-size: clamp(.68rem, .9vw, .82rem); text-align: center; }
+    .timeline .label { place-items: center start; border: 0; color: var(--ink); font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
+    .timeline .hit { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+    .timeline .wait { border-color: var(--gold); color: var(--gold); }
+    .timeline .bubble { border-style: dashed; color: var(--muted); }
+    .route { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; }
+    .route .node { min-height: 8rem; }
+    .map-mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+    .map-mini div { padding: .62rem; border: 1px solid var(--line); color: var(--muted); font-size: clamp(.7rem, .9vw, .83rem); }
+    .map-mini b { display: block; color: var(--accent); }
+    .trace { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .45rem; }
+    .trace-step { position: relative; min-height: 7.2rem; padding: .7rem; border-top: 4px solid var(--accent); background: var(--surface); }
+    .trace-step:not(:last-child)::after { content: "→"; position: absolute; z-index: 2; right: -.42rem; top: 45%; color: var(--accent); }
+    .trace-step b { display: block; margin-bottom: .32rem; color: var(--ink); }
+    .trace-step span { color: var(--muted); font-size: clamp(.68rem, .88vw, .82rem); line-height: 1.35; }
+    .trap-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; }
+    .trap-flow .node { min-height: 9rem; }
+    .commit-path { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .commit-path .node { min-height: 9.5rem; }
+    .evidence-ladder { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; align-items: end; }
+    .evidence-step { padding: .85rem; border-bottom: 5px solid var(--accent); background: var(--surface); color: var(--muted); font-size: clamp(.72rem, .95vw, .88rem); line-height: 1.35; }
+    .evidence-step:nth-child(1) { min-height: 8rem; }
+    .evidence-step:nth-child(2) { min-height: 10rem; }
+    .evidence-step:nth-child(3) { min-height: 12rem; }
+    .evidence-step:nth-child(4) { min-height: 14rem; }
+    .evidence-step strong { display: block; margin-bottom: .4rem; color: var(--ink); }
+    .deep-links { display: flex; flex-wrap: wrap; gap: .55rem; }
+    .deep-button { padding: .48rem .68rem; border: 1px solid var(--accent); border-radius: .3rem; background: transparent; color: var(--accent); cursor: pointer; }
+    .final-loop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .55rem; }
+    .final-loop .node { min-height: 8rem; }
+    dialog { width: min(68rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; border: 1px solid var(--line); background: var(--bg-2); color: var(--ink); box-shadow: var(--shadow); }
+    dialog::backdrop { background: rgb(0 0 0 / 72%); backdrop-filter: blur(3px); }
+    .dialog-head { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); background: var(--bg-2); }
+    .dialog-head h2 { font-size: clamp(1.4rem, 3vw, 2.4rem); }
+    .dialog-body { display: grid; gap: 1rem; padding: 1.2rem 1.3rem 1.5rem; overflow: auto; }
+    .dialog-body h3 { color: var(--accent); }
+    .dialog-body p, .dialog-body li { color: var(--muted); line-height: 1.48; }
+    .dialog-body code, .dialog-body pre { color: var(--accent-2); font-family: ui-monospace, Consolas, monospace; }
+    .dialog-body pre { overflow: auto; padding: .9rem; border: 1px solid var(--line); background: var(--bg); line-height: 1.45; white-space: pre-wrap; }
+    .guide-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+    .guide-card { padding: .85rem; border-left: 3px solid var(--accent); background: var(--surface); }
+    .guide-card h3 { margin-bottom: .25rem; }
+    .guide-card p, .guide-card ul { margin-bottom: 0; }
+    .close-button { flex: none; }
     @media (max-width: 70rem) {
-      .soc-grid, .uart-branch { grid-template-columns: 1fr; }
-      .retire-line, .evidence-ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .retire-line .node::after { display: none; }
+      .owner-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .trace { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .trace-step::after { display: none; }
+      .final-loop { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
     @media (max-width: 52rem) {
-      .policy-line, .hazard-grid { grid-template-columns: 1fr; grid-template-rows: auto; }
-      .policy-arrow, .hazard-grid .arrow { transform: rotate(90deg); }
-      .deck-controls { grid-template-columns: 1fr 1fr; }
-      .nav-pair { justify-content: flex-end; }
-    }
-    @media (max-width: 34rem) {
-      .soc-core, .retire-line, .evidence-ladder { grid-template-columns: 1fr; }
-      .soc-core > strong { grid-column: 1; }
-      .nav-pair { display: grid; grid-template-columns: 1fr 1fr; }
+      .learning-path, .hierarchy, .ownership, .decision, .route, .trap-flow, .commit-path, .evidence-ladder, .final-loop, .guide-grid { grid-template-columns: 1fr; }
+      .decision-arrow { transform: rotate(90deg); text-align: center; }
+      .owner.wide { grid-column: auto; }
+      .timeline { grid-template-columns: 7rem repeat(5, minmax(4.2rem, 1fr)); overflow-x: auto; }
+      .deck-controls { grid-template-columns: auto 1fr auto; }
+      #guide { grid-column: 1; grid-row: 2; }
+      #fullscreen { grid-column: 3; grid-row: 2; }
     }
   </style>
 </head>
 <body>
   <main class="deck-shell" aria-label="FROG Chip Design presentation">
     <div class="slides" aria-live="polite">
-      <section class="slide is-active" data-slide tabindex="-1" aria-labelledby="slide-1-title">
-        <header class="slide-head">
-          <p class="eyebrow">FROG lecture series · Digital Design</p>
-        </header>
+      <section class="slide is-active" data-slide data-guide="guide-1" tabindex="-1" aria-labelledby="slide-1-title">
+        <header class="slide-head"><p class="eyebrow">FROG lecture series · Digital Design</p></header>
         <div class="slide-canvas hero-layout">
           <div>
             <h1 id="slide-1-title">FROG <span class="accent">Chip Design</span></h1>
-            <p class="lead">RTL architecture, memory-mapped hardware, clock domains, and verification—inside one compact FPGA system.</p>
+            <p class="question">How does an instruction become a physical, verified result?</p>
           </div>
-          <div class="hero-mark" aria-hidden="true">
-            <div class="hero-ring"><div class="hero-core">RTL<br>+ DV</div></div>
+          <div>
+            <div class="learning-path" aria-label="Learning path">
+              <div class="learning-step"><b>1 · Architect</b><span>Give every decision and value a clear RTL owner.</span></div>
+              <div class="learning-step"><b>2 · Execute</b><span>Follow instructions, dependencies, memory, and traps cycle by cycle.</span></div>
+              <div class="learning-step"><b>3 · Prove</b><span>Compare architectural commits, then climb the evidence ladder to hardware.</span></div>
+            </div>
+            <p class="callout">We will use four concrete objects: one <span class="mono">ADD</span>, one dependency, one LED store, and one committed instruction.</p>
           </div>
         </div>
-        <footer class="slide-foot"><span>FROG · Chip Design</span><span>01</span></footer>
-        <aside class="speaker-notes">[Sources] wiki/src/rtl/HAS.md; wiki/src/dv/verification_plan.md; src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv.</aside>
+        <footer class="slide-foot"><span>Architecture → execution → evidence</span><span>01</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/src/rtl/HAS.md; wiki/src/dv/verification_plan.md.</aside>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-2-title" hidden>
+      <section class="slide" data-slide data-guide="guide-2" tabindex="-1" aria-labelledby="slide-2-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Capability view</p>
-          <h2 id="slide-2-title">What the Hardware Can Do</h2>
-          <p class="claim">FROG turns a 32-bit program into computation, physical I/O, text pixels, and host-controlled debug.</p>
+          <p class="eyebrow">First mental model · hierarchy is ownership</p>
+          <h2 id="slide-2-title">From Board Pins to Owned RTL</h2>
+          <p class="claim">The top level wires the system together; child blocks own computation, storage, I/O, and debug behavior.</p>
         </header>
         <div class="slide-canvas">
-          <div class="capability-strip" role="list" aria-label="Implemented hardware capabilities">
-            <div class="capability" role="listitem"><b>Execute</b><span>RV32I-based integer code with bounded machine-mode CSR and trap support.</span></div>
-            <div class="capability" role="listitem"><b>Remember</b><span>Instruction, data, text, and font storage behind one address contract.</span></div>
-            <div class="capability" role="listitem"><b>Interact</b><span>Switches, keys, LEDs, six seven-segment displays, and PS/2 input.</span></div>
-            <div class="capability" role="listitem"><b>Display</b><span>An 80×30 text console rendered into a 640×480 VGA raster.</span></div>
-            <div class="capability" role="listitem"><b>Observe</b><span>UART packets can halt, inspect, load, reset, and resume the CPU.</span></div>
-          </div>
-          <span class="status implemented">Implemented</span>
-        </div>
-        <footer class="slide-foot"><span>Capability before implementation detail</span><span>02</span></footer>
-        <aside class="speaker-notes">[Sources] wiki/src/rtl/HAS.md; cfg/memory_map.yaml; wiki/src/rtl/MAS/MAS_rv_csr.md; wiki/src/rtl/MAS/MAS_ps2.md; wiki/src/rtl/MAS/MAS_vga.md; wiki/src/rtl/MAS/MAS_uart.md.</aside>
-      </section>
-
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-3-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Integration boundary</p>
-          <h2 id="slide-3-title">The SoC at a Glance</h2>
-          <p class="claim">The board wrapper binds pins and clocks; typed RTL blocks own the behavior.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="soc-grid" role="img" aria-label="Board inputs enter a top-level wrapper containing CPU, memory subsystem, debug, and peripherals, then drive board outputs">
-            <div class="soc-column">
-              <div class="mini-block"><b>Host</b><br>UART RX/TX</div>
-              <div class="mini-block"><b>Board input</b><br>SW · KEY · PS/2</div>
+          <div class="hierarchy" role="img" aria-label="FROG hierarchy from board pins through the top wrapper into CPU, memory, peripherals, and UART host control">
+            <div class="pin-rail">
+              <div class="pin"><b>CLOCK_50 · KEY[0]</b><br>reference clock · reset</div>
+              <div class="pin"><b>SW · KEY · PS/2</b><br>human input</div>
+              <div class="pin"><b>UART_RXD/TXD</b><br>host packets</div>
+              <div class="pin"><b>LEDR · HEX · VGA</b><br>physical output</div>
             </div>
-            <div class="soc-core">
-              <strong>frog_cpu_de10_lite_top</strong>
-              <div class="mini-block"><b>rv_cpu</b><br>pipeline · CSR · retire</div>
-              <div class="mini-block"><b>UART host/control</b><br>packet control · halt bridge</div>
-              <div class="mini-block"><b>rv_memory_subsystem</b><br>IMEM · DMEM · decode</div>
-              <div class="mini-block"><b>Peripherals</b><br>MMIO · PS/2 · VGA</div>
-            </div>
-            <div class="soc-column">
-              <div class="mini-block"><b>Board output</b><br>LEDR · HEX0–HEX5</div>
-              <div class="mini-block"><b>Display</b><br>RGB · HS · VS</div>
+            <div class="owner-shell">
+              <strong>frog_cpu_de10_lite_top · integration shell</strong>
+              <div class="owner-grid">
+                <div class="owner wide"><b>rv_cpu</b>rv_if · rv_ctrl · rv_dec/regfile · rv_exe · rv_csr · rv_ma · rv_wb</div>
+                <div class="owner"><b>rv_memory_subsystem</b>core/host rv_ls · IMEM · DMEM · rv_mmio</div>
+                <div class="owner"><b>rv_vga_subsystem</b>text/font memories · raster output</div>
+                <div class="owner"><b>ps2_keyboard</b>serial receive · decoded key data</div>
+                <div class="owner wide"><b>UART path</b>uart_ctrl packets ↔ rv_uart_host_ctrl debug requests</div>
+              </div>
             </div>
           </div>
+          <div class="deep-links"><button class="deep-button" data-open="deep-hierarchy">Open exact instance tree</button><button class="deep-button" data-open="deep-clock">Clock, reset &amp; CDC</button><button class="deep-button" data-open="deep-uart">UART debug path</button></div>
         </div>
-        <footer class="slide-foot"><span>Board wrapper outside · platform RTL inside</span><span>03</span></footer>
-        <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; src/rtl/rv_cpu/rv_cpu.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv; wiki/src/rtl/HAS.md; wiki/src/rtl/MAS/module-interface-ledger.md.</aside>
+        <footer class="slide-foot"><span>A shell connects owners; it should not hide them</span><span>02</span></footer>
+        <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; src/rtl/rv_cpu/rv_cpu.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv; wiki/src/rtl/rtl-structure-audit.md.</aside>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-4-title" hidden>
+      <section class="slide" data-slide data-guide="guide-3" tabindex="-1" aria-labelledby="slide-3-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Pipeline timing</p>
-          <h2 id="slide-4-title">Five Named Pipeline Roles</h2>
-          <p class="claim">Stage suffixes make timing ownership visible wherever a signal travels.</p>
+          <p class="eyebrow">Contracts before connections</p>
+          <h2 id="slide-3-title"><span class="mono">rv_pkg.sv</span> Names Meaning; <span class="mono">macros.svh</span> Names State</h2>
+          <p class="claim">Typed records carry intent between modules; sequential macros make every register’s reset and enable policy visible.</p>
         </header>
         <div class="slide-canvas">
-          <div class="pipeline" role="img" aria-label="Five CPU pipeline roles from fetch Q100H to writeback Q104H">
-            <div class="stage"><span class="stage-id">Q100H</span><strong>Fetch</strong><p>Present the instruction-memory word address.</p></div>
-            <div class="stage"><span class="stage-id">Q101H</span><strong>Decode</strong><p>Classify the instruction and capture source addresses.</p></div>
-            <div class="stage"><span class="stage-id">Q102H</span><strong>Execute</strong><p>Read operands; resolve ALU, branch, CSR, and traps.</p></div>
-            <div class="stage"><span class="stage-id">Q103H</span><strong>Memory</strong><p>Issue the shaped memory or MMIO request.</p></div>
-            <div class="stage"><span class="stage-id">Q104H</span><strong>Writeback</strong><p>Select the result and publish committed retirement.</p></div>
-          </div>
-          <div class="callout">Fetch and decode share one architectural cycle. The board IMEM captures the address on the falling edge, preserving the five-role contract.</div>
-        </div>
-        <footer class="slide-foot"><span>Names encode cycle intent</span><span>04</span></footer>
-        <aside class="speaker-notes">[Sources] wiki/src/rtl/HAS.md, section “CPU Pipeline And Control”; src/rtl/rv_cpu/rv_cpu.sv; src/rtl/rv_cpu/rv_if.sv; src/fpga/rv_cpu/de10_lite/frog_quartus_imem.sv; wiki/src/rtl/MAS/MAS_fpga_wrappers.md.</aside>
-      </section>
-
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-5-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Ownership model</p>
-          <h2 id="slide-5-title">Control Meets Datapath</h2>
-          <p class="claim">One block decides when work is valid; stage blocks decide what values become.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="policy-line" role="img" aria-label="rv_ctrl policy drives stage control while datapath blocks transform values">
-            <article class="panel">
-              <h3>rv_ctrl · policy</h3>
-              <p>Decode class · ready/stall · flush/kill · redirects · debug hold · retire qualification</p>
+          <div class="ownership">
+            <article class="contract">
+              <h3>Shared architectural vocabulary</h3>
+              <code>t_exe_payload · t_core2mem_req · t_vga_outputs · t_retire</code>
+              <p><span class="mono">rv_pkg</span> also owns RV_XLEN, reset PC, memory regions, op/control enums, CSR records, and helper functions.</p>
             </article>
-            <div class="policy-arrow" aria-hidden="true">⇄</div>
-            <article class="panel">
-              <h3>Datapath · values</h3>
-              <p>rv_if · rv_dec · rv_exe · rv_csr · rv_ma · rv_wb</p>
+            <article class="contract">
+              <h3>Explicit sequential policy</h3>
+              <code>`DFF_RST_VAL(pc_Q100H, next_pc_Q100H, clk, rst, rv_pkg::RV_RESET_PC)</code>
+              <p><span class="mono">macros.svh</span> centralizes DFF/reset/enable forms plus assertions for known, stable, never, and reset behavior.</p>
             </article>
           </div>
-          <div class="equation">control records + stage payloads = predictable pipeline boundaries</div>
+          <p class="equation">type says what crosses a boundary · macro says when state changes</p>
+          <div class="deep-links"><button class="deep-button" data-open="deep-package">Explore the package map</button><button class="deep-button" data-open="deep-macros">Explore macro policy</button></div>
         </div>
-        <footer class="slide-foot"><span>Policy is centralized · transformations stay local</span><span>05</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_ctrl.sv; src/rtl/rv_cpu/rv_cpu.sv; src/rtl/rv_cpu/rv_dec.sv; src/rtl/rv_cpu/rv_exe.sv; src/rtl/rv_cpu/rv_csr.sv; src/rtl/rv_cpu/rv_ma.sv; src/rtl/rv_cpu/rv_wb.sv; wiki/src/rtl/MAS/MAS_cpu_control.md; wiki/src/rtl/MAS/MAS_cpu_datapath.md.</aside>
+        <footer class="slide-foot"><span>Readable contracts reduce accidental architecture</span><span>03</span></footer>
+        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_pkg.sv; src/rtl/common/macros.svh; wiki/src/rtl/BKM-RTL.md.</aside>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-6-title" hidden>
+      <section class="slide" data-slide data-guide="guide-4" tabindex="-1" aria-labelledby="slide-4-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Data hazards</p>
-          <h2 id="slide-6-title">Hazards Without NOPs</h2>
-          <p class="claim">The hardware supplies the newest value—or briefly replays the consumer when a load is not ready.</p>
+          <p class="eyebrow">Second mental model · policy versus value</p>
+          <h2 id="slide-4-title">Control Decides; Datapath Transforms</h2>
+          <p class="claim">For <span class="mono">add x3, x1, x2</span>, control decides whether work may advance and commit; datapath computes the value.</p>
         </header>
         <div class="slide-canvas">
-          <div class="hazard-grid" role="img" aria-label="ALU results are forwarded while load-use dependencies hold and replay the consumer">
-            <div class="node"><strong>ALU / CSR producer</strong><span>Result in Q103H or Q104H</span></div>
-            <div class="arrow" aria-hidden="true">→</div>
-            <div class="node accent-node"><strong>Forward to Q102H</strong><span>Newest producer wins</span></div>
-            <div class="node"><strong>Load producer</strong><span>Data arrives in Q104H</span></div>
-            <div class="arrow" aria-hidden="true">→</div>
-            <div class="node gold-node"><strong>Hold + replay</strong><span>Preserve operands; resume when data is forwardable</span></div>
+          <div class="instruction">add x3, x1, x2</div>
+          <div class="decision">
+            <article class="panel"><h3>Control plane · <span class="mono">rv_ctrl</span></h3><ul><li>classifies the instruction</li><li>produces valid/ready, stall, bubble, kill, and redirect policy</li><li>qualifies memory and register side effects</li><li>authorizes retirement</li></ul></article>
+            <div class="decision-arrow" aria-hidden="true">⇄</div>
+            <article class="panel"><h3>Datapath owners</h3><ul><li><span class="mono">rv_dec/regfile</span> select x1 and x2</li><li><span class="mono">rv_exe</span> forwards operands and adds</li><li><span class="mono">rv_ma</span> carries the result</li><li><span class="mono">rv_wb</span> writes x3 when control permits</li></ul></article>
           </div>
-          <div class="status-line"><span class="status implemented">Implemented</span><span>Q104H register-file bypass also covers same-cycle write/read.</span></div>
+          <div class="callout">Centralized control does not mean centralized behavior: CSR values live in <span class="mono">rv_csr</span>; memory formatting lives in <span class="mono">rv_ls</span>.</div>
+          <div class="deep-links"><button class="deep-button" data-open="deep-control">Ownership boundary details</button></div>
         </div>
-        <footer class="slide-foot"><span>Forward when possible · stall only when necessary</span><span>06</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_exe.sv; src/rtl/rv_cpu/rv_ctrl.sv; src/rtl/rv_cpu/rv_regfile.sv; wiki/src/rtl/HAS.md, “CPU Pipeline And Control”; wiki/src/rtl/MAS/MAS_cpu_datapath.md; src/dv/rv_cpu/tests/rv32i_conformance/hazards/program.S.</aside>
+        <footer class="slide-foot"><span>Separate “may it happen?” from “what value is it?”</span><span>04</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/src/rtl/MAS/MAS_cpu_control.md; wiki/src/rtl/MAS/MAS_cpu_datapath.md; src/rtl/rv_cpu/rv_ctrl.sv; src/rtl/rv_cpu/rv_exe.sv.</aside>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-7-title" hidden>
+      <section class="slide" data-slide data-guide="guide-5" tabindex="-1" aria-labelledby="slide-5-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Architectural precision</p>
-          <h2 id="slide-7-title">Traps, CSRs, and Precise Retirement</h2>
-          <p class="claim">Only an architecturally committed instruction—or committed trap—crosses the DV boundary.</p>
+          <p class="eyebrow">Walkthrough 1 · one instruction</p>
+          <h2 id="slide-5-title">Follow One <span class="mono">ADD</span> Through Q100H–Q104H</h2>
+          <p class="claim">The stage names are timing contracts: fetch and decode share an architectural cycle; retirement is the visible end.</p>
         </header>
         <div class="slide-canvas">
-          <div class="retire-line" role="img" aria-label="Fault detection records trap state, redirects execution, suppresses effects, and publishes one committed retire event">
-            <div class="node"><strong>Detect</strong><span>Illegal encoding or misaligned target/load/store</span></div>
-            <div class="node"><strong>Record</strong><span>mepc · mcause · mtval</span></div>
-            <div class="node"><strong>Redirect</strong><span>Direct mtvec or mret target; squash wrong path</span></div>
-            <div class="node accent-node"><strong>Retire Q104H</strong><span>PC · instruction · register · memory · CSR · trap effect</span></div>
+          <div class="pipeline" aria-label="ADD instruction pipeline">
+            <div class="stage"><span class="stage-id">Q100H · IF</span><strong>Choose PC</strong><p><span class="mono">rv_if</span> drives the IMEM request and captures the next PC.</p><code>pc_Q100H</code></div>
+            <div class="stage"><span class="stage-id">Q101H · DEC</span><strong>Name operands</strong><p><span class="mono">rv_dec</span> parses fields; register reads begin.</p><code>instruction_Q101H</code></div>
+            <div class="stage"><span class="stage-id">Q102H · EXE</span><strong>Resolve values</strong><p><span class="mono">rv_exe</span> applies forwarding and computes x1 + x2.</p><code>exe_result_Q102H</code></div>
+            <div class="stage"><span class="stage-id">Q103H · MA</span><strong>Carry result</strong><p><span class="mono">rv_ma</span> forms memory requests when needed; ADD passes through.</p><code>ma_payload_Q103H</code></div>
+            <div class="stage"><span class="stage-id">Q104H · WB</span><strong>Commit x3</strong><p><span class="mono">rv_wb</span> writes the register and publishes retirement.</p><code>retire.commit</code></div>
+          </div>
+          <div class="callout">Board IMEM preserves this contract with falling-edge address capture and unregistered data before the next rising boundary.</div>
+          <div class="deep-links"><button class="deep-button" data-open="deep-pipeline">Signals and timing details</button></div>
+        </div>
+        <footer class="slide-foot"><span>An instruction becomes real only when its side effects commit</span><span>05</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/src/rtl/HAS.md; wiki/src/rtl/MAS/MAS_cpu_datapath.md; src/rtl/rv_cpu/rv_if.sv; src/rtl/rv_cpu/rv_wb.sv.</aside>
+      </section>
+
+      <section class="slide" data-slide data-guide="guide-6" tabindex="-1" aria-labelledby="slide-6-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Walkthrough 2 · dependencies</p>
+          <h2 id="slide-6-title">Forward What Exists; Replay What Does Not</h2>
+          <p class="claim">The newest producer wins—unless a load’s data has not returned yet.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="timeline" aria-label="Dependency handling timeline">
+            <div class="label"></div><div>Q100H</div><div>Q101H</div><div>Q102H</div><div>Q103H</div><div>Q104H</div>
+            <div class="label">add x3,x1,x2</div><div class="hit">fetch</div><div class="hit">decode</div><div class="hit">result = 7</div><div class="hit">forward x3</div><div class="hit">write x3</div>
+            <div class="label">add x4,x3,x5</div><div class="bubble">—</div><div class="hit">fetch/decode</div><div class="hit">take Q103 x3</div><div class="hit">carry</div><div class="hit">write x4</div>
+            <div class="label">load → consumer</div><div class="bubble">—</div><div class="wait">hold</div><div class="wait">bubble</div><div class="hit">load returns</div><div class="hit">replay + bypass</div>
           </div>
           <div class="split">
-            <div class="callout">Reset, debug hold, killed work, and flushed speculation publish no retire event.</div>
-            <div class="callout">Current scope is bounded machine mode: no interrupts, privilege expansion, PMP, or virtual memory.</div>
+            <div class="panel"><h3>ALU dependency</h3><p>Q103H forwarding is newer than Q104H, so it has priority. The consumer need not stall.</p></div>
+            <div class="panel"><h3>Load-use dependency</h3><p>Q103H has an address, not load data. Control holds Q101H/Q102H, inserts a Q103H bubble, then replays with Q104H data.</p></div>
           </div>
+          <div class="deep-links"><button class="deep-button" data-open="deep-hazards">Forwarding and replay details</button></div>
         </div>
-        <footer class="slide-foot"><span>Public commit behavior is the truth boundary</span><span>07</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_csr.sv; src/rtl/rv_cpu/rv_ctrl.sv; src/rtl/rv_cpu/rv_wb.sv; wiki/src/rtl/MAS/MAS_rv_csr.md; wiki/src/rtl/HAS.md, sections “RV32I-Based Behavior” and “Committed Retire Interface”; wiki/src/dv/tests/rv32i-conformance-matrix.md.</aside>
+        <footer class="slide-foot"><span>Correct timing is part of functional correctness</span><span>06</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/src/rtl/MAS/MAS_cpu_control.md; wiki/src/rtl/MAS/MAS_cpu_datapath.md; src/rtl/rv_cpu/rv_ctrl.sv; src/rtl/rv_cpu/rv_exe.sv; src/rtl/rv_cpu/rv_regfile.sv.</aside>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-8-title" hidden>
+      <section class="slide" data-slide data-guide="guide-7" tabindex="-1" aria-labelledby="slide-7-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Canonical address contract</p>
-          <h2 id="slide-8-title">One Address Space, Many Targets</h2>
-          <p class="claim">Software names an address; decode chooses instruction, data, control, text, or font storage.</p>
+          <p class="eyebrow">Third mental model · addresses select owners</p>
+          <h2 id="slide-7-title">One Address Space, Several Behaviors</h2>
+          <p class="claim">The CPU issues one typed request; decode and lane shaping route it to RAM or a peripheral.</p>
         </header>
         <div class="slide-canvas">
-          <div class="memory-map" role="table" aria-label="FROG memory map">
-            <div class="region" role="row"><strong role="cell">IMEM</strong><code role="cell">0x0000_0000</code><span role="cell">64 KiB · executable program</span></div>
-            <div class="region" role="row"><strong role="cell">DMEM</strong><code role="cell">0x1000_0000</code><span role="cell">64 KiB · program data</span></div>
-            <div class="region mmio" role="row"><strong role="cell">MMIO</strong><code role="cell">0x2000_0000</code><span role="cell">64 KiB aperture · registers and subwindows</span></div>
-            <div class="region" role="row"><strong role="cell">UART / debug</strong><code role="cell">0x2000_0000</code><span role="cell">256 B control window inside MMIO</span></div>
-            <div class="region display" role="row"><strong role="cell">VGA text</strong><code role="cell">0x2000_1000</code><span role="cell">4 KiB · character bytes</span></div>
-            <div class="region display" role="row"><strong role="cell">VGA font</strong><code role="cell">0x2000_2000</code><span role="cell">4 KiB · glyph-row bytes</span></div>
+          <div class="route">
+            <div class="node"><strong>rv_exe</strong><span>effective address = rs1 + immediate</span></div>
+            <div class="node"><strong>rv_ma</strong><span>builds <span class="mono">t_core2mem_req</span></span></div>
+            <div class="node accent-node"><strong>rv_ls</strong><span>region decode · byte enables · load extraction</span></div>
+            <div class="node"><strong>rv_memory_subsystem</strong><span>arbitrates core and halted-host access</span></div>
+            <div class="node"><strong>selected owner</strong><span>IMEM · DMEM · MMIO · VGA memory</span></div>
           </div>
+          <div class="map-mini">
+            <div><b>IMEM</b><span class="mono">0x0000_0000</span> · 64 KiB</div>
+            <div><b>DMEM</b><span class="mono">0x1000_0000</span> · 64 KiB</div>
+            <div><b>MMIO</b><span class="mono">0x2000_0000</span> · 64 KiB</div>
+            <div><b>UART</b><span class="mono">0x2000_0000</span> · 256 B</div>
+            <div><b>VGA text</b><span class="mono">0x2000_1000</span> · 4 KiB</div>
+            <div><b>VGA font</b><span class="mono">0x2000_2000</span> · 4 KiB</div>
+          </div>
+          <div class="deep-links"><button class="deep-button" data-open="deep-memory">Exact routing and map</button></div>
         </div>
-        <footer class="slide-foot"><span>Generated into RTL · software · linker</span><span>08</span></footer>
-        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml (canonical); wiki/cfg/memory-map.md; src/rtl/rv_cpu/rv_pkg.sv generated memory-map block. Region sizes and bases shown are the canonical values.</aside>
+        <footer class="slide-foot"><span>An address is also an ownership decision</span><span>07</span></footer>
+        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; wiki/src/rtl/MAS/MAS_memory_subsystem.md; src/rtl/rv_cpu/rv_ls.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv.</aside>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-9-title" hidden>
+      <section class="slide" data-slide data-guide="guide-8" tabindex="-1" aria-labelledby="slide-8-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Load/store routing</p>
-          <h2 id="slide-9-title">From LOAD/STORE to a Device</h2>
-          <p class="claim">A single shaped request path handles RAM, registers, and display memories.</p>
+          <p class="eyebrow">Walkthrough 3 · software becomes light</p>
+          <h2 id="slide-8-title">A <span class="mono">STORE</span> Reaches LEDR</h2>
+          <p class="claim">A normal architectural store becomes a physical output because the address map and module hierarchy agree.</p>
         </header>
         <div class="slide-canvas">
-          <div class="flow" role="img" aria-label="Instruction becomes a Q103H request, rv_ls decodes address and byte lanes, one target responds, and Q104H formats the result">
-            <div class="node"><strong>Instruction</strong><span>Effective byte address + width</span></div>
-            <div class="node"><strong>rv_ma</strong><span>Build Q103H request</span></div>
-            <div class="node accent-node"><strong>rv_ls</strong><span>Decode exactly one region; position byte enables</span></div>
-            <div class="node"><strong>Selected target</strong><span>IMEM · DMEM · MMIO · text · font</span></div>
-            <div class="node"><strong>Q104H</strong><span>Register and format the response</span></div>
+          <div class="instruction">sw x5, 0x38(x10) · x10 = 0x2000_0000</div>
+          <div class="trace" aria-label="Store to LED path">
+            <div class="trace-step"><b>1 · EXE</b><span>forms <span class="mono">0x2000_0038</span></span></div>
+            <div class="trace-step"><b>2 · MA</b><span>packages address, data, size, byte enables</span></div>
+            <div class="trace-step"><b>3 · rv_ls</b><span>decodes MMIO and aligns store lanes</span></div>
+            <div class="trace-step"><b>4 · rv_mmio</b><span>offset <span class="mono">0x38</span> selects <span class="mono">ledr</span></span></div>
+            <div class="trace-step"><b>5 · register</b><span>updates only on a valid, permitted write</span></div>
+            <div class="trace-step"><b>6 · pins</b><span><span class="mono">fpga_outputs.ledr[9:0]</span> drives LEDR</span></div>
           </div>
-          <div class="callout">CPU and host traffic use independent paths; a host beat waits only for a same-port collision, without halting the CPU.</div>
+          <div class="split">
+            <div class="panel"><h3>Architectural effect</h3><p>The retire record reports the memory write: address, data, and byte enables.</p></div>
+            <div class="panel"><h3>Physical effect</h3><p>The ten implemented LED bits reflect <span class="mono">mmio_regs.ledr[9:0]</span>.</p></div>
+          </div>
+          <div class="deep-links"><button class="deep-button" data-open="deep-led">Exact RTL path</button></div>
         </div>
-        <footer class="slide-foot"><span>Uniform protocol · different semantics</span><span>09</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_ma.sv; src/rtl/rv_cpu/rv_ls.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv; wiki/src/rtl/MAS/MAS_memory_subsystem.md; src/rtl/rv_cpu/rv_uart_host_ctrl.sv.</aside>
+        <footer class="slide-foot"><span>ISA → address contract → register → board pin</span><span>08</span></footer>
+        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; src/rtl/rv_cpu/rv_exe.sv; src/rtl/rv_cpu/rv_ma.sv; src/rtl/rv_cpu/rv_ls.sv; src/rtl/rv_cpu/rv_mmio.sv; src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv.</aside>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-10-title" hidden>
+      <section class="slide" data-slide data-guide="guide-9" tabindex="-1" aria-labelledby="slide-9-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Memory-mapped I/O</p>
-          <h2 id="slide-10-title">The Peripheral Fabric</h2>
-          <p class="claim">Ordinary loads and stores become visible hardware behavior at accepted MMIO accesses.</p>
+          <p class="eyebrow">Walkthrough 4 · precise failure</p>
+          <h2 id="slide-9-title">A Fault Redirects Without Half-Committing</h2>
+          <p class="claim">Detection, state capture, side-effect suppression, and redirection are separate owned decisions.</p>
         </header>
         <div class="slide-canvas">
-          <div class="concepts" role="list" aria-label="Memory-mapped peripheral groups">
-            <div class="concept" role="listitem"><strong>Read inputs</strong>10 switches and 2 active-low keys</div>
-            <div class="concept" role="listitem"><strong>Drive outputs</strong>10 LEDs and six 8-bit HEX mirrors</div>
-            <div class="concept" role="listitem"><strong>Keyboard FIFO</strong>Eight Set-2 events with sticky diagnostics</div>
-            <div class="concept" role="listitem"><strong>Display control</strong>Text color plus visible / hblank / vblank status</div>
-            <div class="concept" role="listitem"><strong>Serial I/O</strong>UART status, control, and application-data window</div>
+          <div class="trap-flow">
+            <div class="node"><strong>rv_exe detects</strong><span>illegal instruction or misaligned instruction/load/store address</span></div>
+            <div class="node"><strong>rv_csr records</strong><span><span class="mono">mepc</span> fault PC · <span class="mono">mcause</span> reason · <span class="mono">mtval</span> evidence</span></div>
+            <div class="node accent-node"><strong>rv_ctrl protects</strong><span>kills younger work and suppresses register/memory side effects</span></div>
+            <div class="node"><strong>rv_wb reports</strong><span>one trap retirement while fetch redirects to aligned <span class="mono">mtvec</span></span></div>
           </div>
-          <div class="callout">Partial writes preserve unselected lanes. Read-only writes and unmapped offsets have no side effects.</div>
+          <div class="split">
+            <div class="panel"><h3>Bounded machine mode</h3><p>Direct <span class="mono">mtvec</span>, <span class="mono">mret</span>, and machine counters are implemented.</p></div>
+            <div class="panel"><h3>Deliberate boundary</h3><p>No interrupts, PMP, virtual memory, or vectored trap mode are claimed.</p></div>
+          </div>
+          <div class="deep-links"><button class="deep-button" data-open="deep-traps">Trap causes and CSR semantics</button></div>
         </div>
-        <footer class="slide-foot"><span>Software-visible registers · board-visible effects</span><span>10</span></footer>
-        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml, registers.board and registers.uart_ctrl; src/rtl/rv_cpu/rv_mmio.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; wiki/src/rtl/MAS/MAS_memory_subsystem.md; wiki/src/rtl/MAS/MAS_ps2.md.</aside>
+        <footer class="slide-foot"><span>Precision means the architectural boundary stays unambiguous</span><span>09</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/src/rtl/MAS/MAS_rv_csr.md; src/rtl/rv_cpu/rv_exe.sv; src/rtl/rv_cpu/rv_csr.sv; src/rtl/rv_cpu/rv_ctrl.sv; src/rtl/rv_cpu/rv_wb.sv.</aside>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-11-title" hidden>
+      <section class="slide" data-slide data-guide="guide-10" tabindex="-1" aria-labelledby="slide-10-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Serial control plane</p>
-          <h2 id="slide-11-title">UART Control and Live Input</h2>
-          <p class="claim">The merged endpoint keeps debug, memory, software-loading, and application input in one framed, CRC-checked protocol.</p>
+          <p class="eyebrow">Verification boundary · compare what software sees</p>
+          <h2 id="slide-10-title">One Commit Becomes One DV Transaction</h2>
+          <p class="claim">The scoreboard ignores private pipeline timing and compares the complete architectural effect once per commit.</p>
         </header>
         <div class="slide-canvas">
-          <div class="uart-branch" role="img" aria-label="UART bytes enter a packet parser, then route either to halt-qualified debug control or a CPU-polled application input FIFO">
-            <div class="node"><strong>8-N-1 UART</strong><span>16-byte fixed packet · CRC-16/CCITT</span></div>
-            <div class="node accent-node"><strong>Packet endpoint</strong><span>Validate · decode opcode · deterministic response</span></div>
-            <div class="uart-routes">
-              <div class="node"><strong>Debug route</strong><span>halt → memory/load/reset-PC → resume</span></div>
-              <div class="node gold-node"><strong>Application route</strong><span>Atomic 1–4 byte enqueue → 16-byte CPU-polled FIFO</span></div>
-            </div>
+          <div class="commit-path">
+            <div class="node"><strong>rv_wb</strong><span>publishes <span class="mono">t_retire</span>: PC, instruction, register, memory, CSR, trap</span></div>
+            <div class="node"><strong>monitor + tracker</strong><span>samples the interface and filters commit-valid records</span></div>
+            <div class="node"><strong>reference model</strong><span>independently decodes the raw instruction and advances architectural state</span></div>
+            <div class="node accent-node"><strong>scoreboard</strong><span>steps once, compares every effect, and adds diagnostic context</span></div>
           </div>
-          <div class="status-line"><span class="status implemented">Implemented</span><span>One permanent packet endpoint dispatches every typed operation by opcode.</span></div>
-          <div class="status-line"><span class="status implemented">Implemented</span><span><span class="mono">APPLICATION_INPUT</span> atomically enqueues 1–4 Set-2 bytes without halting the CPU.</span></div>
-          <div class="status-line"><span class="status implemented">Implemented</span><span>Named laptop key press/release/tap actions converge with physical PS/2 events.</span></div>
-          <div class="callout">The 25 MHz SoC clock closed sustained 115200-baud packet reliability; HALT is reserved for operations that explicitly require control.</div>
+          <table class="matrix" aria-label="Retirement comparison fields">
+            <thead><tr><th>Identity</th><th>Register effect</th><th>Memory effect</th><th>CSR / trap effect</th></tr></thead>
+            <tbody><tr><td>PC · raw instruction</td><td>write enable · rd · data</td><td>write · address · data · byte enables</td><td>CSR address/data · trap · cause · value</td></tr></tbody>
+          </table>
+          <div class="deep-links"><button class="deep-button" data-open="deep-dv">Testbench component details</button></div>
         </div>
-        <footer class="slide-foot"><span>One wire · typed commands · two hardware consumers</span><span>11</span></footer>
-        <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/rtl/rv_cpu/rv_uart_host_ctrl.sv; tools/uart_ctrl/uart_ctrl.py; wiki/src/rtl/MAS/MAS_uart.md. GitHub Issue #184 and merged PR #197 establish the permanent packet endpoint and APPLICATION_INPUT FIFO; Issue #180 and merged PR #198 add Set-2 key actions and shared events; Issue #164 and merged PR #209 close physical-link reliability at 25 MHz/115200 baud.</aside>
+        <footer class="slide-foot"><span>Architectural comparison survives microarchitecture changes</span><span>10</span></footer>
+        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_pkg.sv; src/rtl/rv_cpu/rv_wb.sv; src/dv/rv_cpu/tb/rv_cpu_tb_pkg.sv; wiki/src/dv/verification_plan.md.</aside>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-12-title" hidden>
+      <section class="slide" data-slide data-guide="guide-11" tabindex="-1" aria-labelledby="slide-11-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">One shared operating clock</p>
-          <h2 id="slide-12-title">Clock, Reset, and Async Inputs</h2>
-          <p class="claim">The board reference creates one 25 MHz SoC domain for CPU, UART, PS/2, memories, MMIO, and VGA.</p>
+          <p class="eyebrow">Integration timing · trust the wires</p>
+          <h2 id="slide-11-title">Clock, Reset, and CDC Claims Start at the Top</h2>
+          <p class="claim">Port names suggest intent; actual top-level wiring determines clock relationships and reset behavior.</p>
         </header>
         <div class="slide-canvas">
-          <div class="clock-domains" role="img" aria-label="50 MHz board reference creates one lock-qualified 25 MHz SoC clock">
-            <article class="domain"><h3>50 MHz reference</h3><p class="muted">Clock-wrapper input only · reset synchronizer</p></article>
-            <div class="cdc-bridge">divide by two<br>lock qualifies reset</div>
-            <article class="domain"><h3>25 MHz shared SoC</h3><p class="muted">CPU · UART · PS/2 · memories · MMIO · VGA</p></article>
+          <div class="clock-domains">
+            <div class="domain"><h3>Reference and platform clock</h3><p><span class="mono">CLOCK_50</span> feeds the clock wrapper. A lock-qualified 25 MHz clock runs the platform.</p></div>
+            <div class="cdc-bridge">synchronize<br>external pins</div>
+            <div class="domain"><h3>Current board integration</h3><p>Platform and VGA clock ports both receive that same 25 MHz signal; UART RX and PS/2 remain asynchronous inputs.</p></div>
           </div>
-          <div class="split three">
-            <div class="panel"><h3>Reset</h3><p>KEY0 asserts asynchronously; SoC reset releases synchronously after clock lock.</p></div>
-            <div class="panel"><h3>Inputs</h3><p>PS/2 and UART pins are sampled through marked synchronizer stages.</p></div>
-            <div class="panel"><h3>Display</h3><p>Text/font access and pixel scanout now share the 25 MHz domain; color still commits at frame start.</p></div>
+          <div class="timing">
+            <div class="timing-row"><strong>KEY[0]</strong><div class="timing-track"><span class="front">async assert</span><span class="sync">sync release</span><span class="visible">run</span></div></div>
+            <div class="timing-row"><strong>clock lock</strong><div class="timing-track"><span class="back">not ready</span><span class="sync">qualify</span><span class="visible">25 MHz valid</span></div></div>
           </div>
+          <div class="callout">Different port names do not prove different clock domains. In this top, both CPU and VGA-facing ports share one clock source.</div>
+          <div class="deep-links"><button class="deep-button" data-open="deep-clock">Reset and asynchronous-input details</button></div>
         </div>
-        <footer class="slide-foot"><span>One SoC clock · synchronized asynchronous boundaries</span><span>12</span></footer>
-        <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; src/fpga/rv_cpu/de10_lite/rv_button_reset_sync.sv; src/fpga/rv_cpu/de10_lite/frog_de10_25mhz_pll.sv; src/rtl/uart_ctrl/uart_ctrl_rx.sv; src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; wiki/src/fpga/de10_lite/clocks-and-reset.md; GitHub Issue #164; merged PR #209. The 50 MHz reference feeds the clock wrapper; all operating SoC logic uses the lock-qualified 25 MHz clock.</aside>
+        <footer class="slide-foot"><span>CDC analysis follows connectivity, not naming</span><span>11</span></footer>
+        <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; wiki/src/fpga/de10_lite/clocks-and-reset.md; wiki/src/rtl/MAS/MAS_fpga_wrappers.md.</aside>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-13-title" hidden>
+      <section class="slide" data-slide data-guide="guide-12" tabindex="-1" aria-labelledby="slide-12-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Confidence architecture</p>
-          <h2 id="slide-13-title">Verification Architecture</h2>
-          <p class="claim">Tests drive public interfaces and compare committed behavior—not private pipeline timing.</p>
+          <p class="eyebrow">Two UART meanings · one serial link</p>
+          <h2 id="slide-12-title">Packets Separate Debug Control from Application Data</h2>
+          <p class="claim">The UART transport frames bytes; packet type and owning blocks decide whether they control the machine or serve the running program.</p>
         </header>
         <div class="slide-canvas">
-          <div class="flow" role="img" aria-label="Driver and BFM stimulate the DUT, passive monitors collect retire events, an independent reference model predicts results, and a scoreboard compares them">
-            <div class="node"><strong>Test intent</strong><span>Directed scenarios and programs</span></div>
-            <div class="node"><strong>Driver + BFM</strong><span>Legal clocked interface activity</span></div>
-            <div class="node accent-node"><strong>DUT</strong><span>Public ports + retire_Q104H</span></div>
-            <div class="node"><strong>Monitor + model</strong><span>Observe commit; step independent architecture</span></div>
-            <div class="node"><strong>Scoreboard</strong><span>Compare PC, register, memory, CSR, and trap effects</span></div>
+          <div class="flow">
+            <div class="node"><strong>UART pins</strong><span>asynchronous serial RX/TX</span></div>
+            <div class="node"><strong>uart_ctrl</strong><span>bit timing and packet RX/TX</span></div>
+            <div class="node accent-node"><strong>rv_uart_host_ctrl</strong><span>decode host commands and responses</span></div>
+            <div class="node"><strong>debug route</strong><span>halt/reset, registers, memory</span></div>
+            <div class="node"><strong>application route</strong><span>MMIO-visible input/output stream</span></div>
           </div>
-          <div class="callout">Assertions cover local invariants; procedural checkers mirror essential properties where the simulator cannot execute SVA.</div>
+          <div class="split">
+            <div class="panel"><h3>Debug ownership</h3><p>The host controller issues typed requests; memory arbitration protects shared state and halted-core access.</p></div>
+            <div class="panel"><h3>Application ownership</h3><p>Software sees ordinary MMIO status/data behavior, not the raw debug command protocol.</p></div>
+          </div>
+          <div class="deep-links"><button class="deep-button" data-open="deep-uart">Exact UART instance path</button></div>
         </div>
-        <footer class="slide-foot"><span>Stimulus → observation → independent prediction → comparison</span><span>13</span></footer>
-        <aside class="speaker-notes">[Sources] wiki/src/dv/verification_plan.md, “Verification Architecture”; wiki/src/dv/tb/BKM-tb.md; wiki/src/dv/tb/bfm.md; wiki/src/dv/tb/monitor.md; wiki/src/dv/tb/retirement-tracker.md; wiki/src/dv/tb/reference-model.md; wiki/src/dv/tb/scoreboard.md; src/rtl/rv_cpu/rv_wb.sv.</aside>
+        <footer class="slide-foot"><span>Transport, protocol, and target are separate contracts</span><span>12</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/src/rtl/MAS/MAS_uart.md; src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/rv_cpu/rv_uart_host_ctrl.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv.</aside>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-14-title" hidden>
+      <section class="slide" data-slide data-guide="guide-13" tabindex="-1" aria-labelledby="slide-13-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Layered evidence</p>
-          <h2 id="slide-14-title">Verification from Blocks to SoC</h2>
-          <p class="claim">Confidence grows from focused protocols to complete software running through timed peripherals.</p>
+          <p class="eyebrow">Display pipeline · memory becomes pixels</p>
+          <h2 id="slide-13-title">VGA Separates What to Draw from When to Draw It</h2>
+          <p class="claim">Software writes character and font memories; display RTL turns those stored meanings into a timed 640×480 raster.</p>
         </header>
         <div class="slide-canvas">
-          <div class="evidence-ladder" role="img" aria-label="Verification evidence rises from component checks through CPU programs and SoC software to physical FPGA observation">
-            <div class="evidence-step"><strong>Components</strong>Regfile · CSR · MMIO · UART · PS/2 · VGA</div>
-            <div class="evidence-step"><strong>CPU architecture</strong>Focused RV32I assembly + every committed retire event</div>
-            <div class="evidence-step"><strong>SoC software</strong>Built images + signatures + public peripheral effects</div>
-            <div class="evidence-step"><strong>FPGA</strong>Synthesis · timing · programming · physical observation</div>
+          <div class="flow">
+            <div class="node"><strong>software store</strong><span>text at <span class="mono">0x2000_1000</span> or font at <span class="mono">0x2000_2000</span></span></div>
+            <div class="node"><strong>VGA memories</strong><span>80×30 character cells and glyph rows</span></div>
+            <div class="node"><strong>graphics engine</strong><span>character + glyph bit → pixel color</span></div>
+            <div class="node accent-node"><strong>sync generator</strong><span>visible coordinates, HS, VS timing</span></div>
+            <div class="node"><strong>board pins</strong><span>RGB · VGA_HS · VGA_VS</span></div>
           </div>
-          <div class="status-line"><span class="status implemented">Implemented suites</span><span>Level 0 / 1 / configured Level 2</span><span class="status planned">Planned gate</span><span>Level 2 required/scheduled policy</span></div>
-          <div class="callout">A dry run, compile, simulation, and hardware observation remain distinct evidence states.</div>
+          <div class="split">
+            <div class="panel"><h3>Software-facing contract</h3><p>Memory-mapped text and font storage lets normal stores change the display.</p></div>
+            <div class="panel"><h3>Display-facing contract</h3><p>Raster timing continuously scans 640×480 pixels while content memory changes independently.</p></div>
+          </div>
+          <div class="callout">The current board top supplies the VGA subsystem’s clock port from the same 25 MHz platform clock described on the previous slide.</div>
         </div>
-        <footer class="slide-foot"><span>Use the lowest layer that can prove the claim</span><span>14</span></footer>
-        <aside class="speaker-notes">[Sources] wiki/src/dv/verification_plan.md; cfg/ci/dv_regressions.json; wiki/src/dv/regression/level0.md; wiki/src/dv/regression/level1.md; wiki/src/dv/regression/level2.md; src/dv/rv_cpu/tests/rv32i_conformance/suite.json; src/dv/uart_ctrl/uart-host-smoke.dv.json; src/dv/ps2_keyboard/ps2-keyboard-smoke.dv.json; src/dv/rv_cpu/smoke/vga-display-smoke.dv.json; GitHub Issue #39 owns later Level 2 gating.</aside>
+        <footer class="slide-foot"><span>Stored content and scan timing have different owners</span><span>13</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/src/rtl/MAS/MAS_vga.md; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; cfg/memory_map.yaml; src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv.</aside>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-15-title" hidden>
+      <section class="slide" data-slide data-guide="guide-14" tabindex="-1" aria-labelledby="slide-14-title" hidden>
         <header class="slide-head">
-          <p class="eyebrow">Syllabus lens</p>
-          <h2 id="slide-15-title">What This Hardware Teaches</h2>
-          <p class="claim">FROG makes the invisible contracts of a digital system inspectable—from an instruction to a pin.</p>
+          <p class="eyebrow">Confidence is cumulative</p>
+          <h2 id="slide-14-title">Use the Lowest Layer That Proves the Claim</h2>
+          <p class="claim">A parse, compile, simulation, software build, and hardware observation are distinct evidence states.</p>
         </header>
         <div class="slide-canvas">
-          <div class="concepts" role="list" aria-label="Chip-design concepts demonstrated by FROG">
-            <div class="concept" role="listitem"><strong>Microarchitecture</strong>Staged execution, centralized control, hazards, and redirects</div>
-            <div class="concept" role="listitem"><strong>Architecture</strong>RV32I behavior, CSR/trap precision, and committed state</div>
-            <div class="concept" role="listitem"><strong>SoC design</strong>Address decode, RAMs, MMIO, peripherals, and debug arbitration</div>
-            <div class="concept" role="listitem"><strong>FPGA design</strong>Board wrappers, inferred memories, resets, and clock-domain crossings</div>
-            <div class="concept" role="listitem"><strong>Verification</strong>BFMs, monitors, reference models, scoreboards, regressions, and hardware evidence</div>
+          <div class="evidence-ladder">
+            <div class="evidence-step"><strong>1 · Component</strong>Static checks, package/module compile, focused assertions and unit smoke.</div>
+            <div class="evidence-step"><strong>2 · CPU architecture</strong>Retirement scoreboard, RV32I suites, CSR/trap and hazard scenarios.</div>
+            <div class="evidence-step"><strong>3 · SoC + software</strong>Memory-map integration, UART/PS2/VGA smoke, built program images.</div>
+            <div class="evidence-step"><strong>4 · FPGA</strong>Builder-owned synthesis/compile, MIF reload, programming, and observed pins/display.</div>
           </div>
-          <div class="equation">RTL contract + executable evidence = an explainable chip</div>
+          <div class="status-line"><span class="status implemented">Implemented</span><span>named suites and builder paths</span><span class="status planned">Policy-dependent</span><span>scheduled/required Level 2 gates</span></div>
+          <div class="callout">ModelSim ASE can compile assertion syntax but does not execute those assertions; record the evidence you actually obtained.</div>
+          <div class="deep-links"><button class="deep-button" data-open="deep-evidence">Suites, runners, and evidence states</button></div>
         </div>
-        <footer class="slide-foot"><span>Digital Design · RTL · Verification</span><span>15</span></footer>
-        <aside class="speaker-notes">[Sources] wiki/src/rtl/HAS.md; wiki/src/rtl/MAS/BKM-MAS.md; wiki/src/rtl/MAS/module-interface-ledger.md; wiki/src/dv/verification_plan.md; wiki/src/fpga/BKM-fpga.md.</aside>
+        <footer class="slide-foot"><span>Evidence must match the claim</span><span>14</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/src/dv/verification_plan.md; wiki/devops/gh-ci-and-runner.md; wiki/src/fpga/BKM-fpga.md; cfg/ci/dv_regressions.json.</aside>
+      </section>
+
+      <section class="slide" data-slide data-guide="guide-15" tabindex="-1" aria-labelledby="slide-15-title" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Closing model</p>
+          <h2 id="slide-15-title">An Explainable Chip Is a Chain of Owned Contracts</h2>
+          <p class="claim">You can now trace a result from instruction meaning, through timed RTL decisions, to a commit and a pin.</p>
+        </header>
+        <div class="slide-canvas">
+          <div class="final-loop">
+            <div class="node"><strong>1 · Contract</strong><span><span class="mono">rv_pkg</span>, address map, module interfaces</span></div>
+            <div class="node"><strong>2 · Control</strong><span>advance, hold, kill, redirect, permit</span></div>
+            <div class="node"><strong>3 · Datapath</strong><span>decode, transform, store, render</span></div>
+            <div class="node"><strong>4 · Commit</strong><span>one precise architectural effect</span></div>
+            <div class="node accent-node"><strong>5 · Evidence</strong><span>compare, integrate, synthesize, observe</span></div>
+          </div>
+          <div class="equation">owned behavior + explicit timing + matching evidence = confidence</div>
+          <div class="concepts">
+            <div class="concept"><strong>Microarchitecture</strong>stages · hazards · redirects</div>
+            <div class="concept"><strong>Architecture</strong>RV32I · CSR · precise traps</div>
+            <div class="concept"><strong>SoC</strong>RAM · MMIO · peripherals</div>
+            <div class="concept"><strong>FPGA</strong>pins · clocks · CDC</div>
+            <div class="concept"><strong>DV</strong>retirement · models · regressions</div>
+          </div>
+        </div>
+        <footer class="slide-foot"><span>Ask of every signal: who owns it, when is it valid, how is it proved?</span><span>15</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/src/rtl/HAS.md; wiki/src/rtl/MAS/module-interface-ledger.md; wiki/src/dv/verification_plan.md; wiki/src/fpga/BKM-fpga.md.</aside>
       </section>
     </div>
 
@@ -382,10 +470,129 @@
         <button class="control-button" id="previous" type="button" aria-label="Previous slide">← Previous</button>
         <button class="control-button" id="next" type="button" aria-label="Next slide">Next →</button>
       </div>
+      <button class="control-button" id="guide" type="button" aria-label="Open presenter guide">Presenter guide</button>
       <button class="control-button" id="fullscreen" type="button" aria-label="Enter full screen" aria-pressed="false">Full screen</button>
     </nav>
-    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Page Up and Page Down, Space, Home, or End to navigate. Press F for full screen.</p>
+    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Page Up and Page Down, Space, Home, or End to navigate. Press G for the presenter guide and F for full screen.</p>
   </main>
+
+  <dialog id="detail-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head"><h2 id="dialog-title">Presenter guide</h2><button class="control-button close-button" data-close type="button">Close</button></div>
+    <div class="dialog-body" id="dialog-body"></div>
+  </dialog>
+
+  <template id="guide-1"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Give learners the end-to-end question and the four examples that organize the lecture.</p></div><div class="guide-card"><h3>Say</h3><p>“A chip is not a list of modules. It is a chain of decisions that turns an instruction into an observable effect.”</p></div><div class="guide-card"><h3>Terms</h3><p>RTL, architectural state, commit, evidence.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Why start with commit?</b> Because it is the stable boundary shared by hardware, software, and verification.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>All examples map to current modules and contracts.</p></div><div class="guide-card"><h3>Omitted</h3><p>Detailed ISA encoding and FPGA tool operation; those are not needed for the mental model.</p></div><div class="guide-card"><h3>Sources</h3><p><span class="mono">wiki/src/rtl/HAS.md</span>; <span class="mono">wiki/src/dv/verification_plan.md</span>.</p></div></div></template>
+  <template id="guide-2"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Teach hierarchy as behavioral ownership, not a block inventory.</p></div><div class="guide-card"><h3>Say</h3><p>Walk left to right: pins enter the DE10-Lite shell; the shell binds typed platform blocks; child modules own behavior.</p></div><div class="guide-card"><h3>Terms</h3><p>integration shell, instance, subsystem, ownership.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Does top own CPU behavior?</b> No. It owns board binding, clock/reset wiring, and module integration.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>The exact tree is available in the deep dive.</p></div><div class="guide-card"><h3>Omitted</h3><p>Individual VGA and UART leaf instances stay at click depth.</p></div><div class="guide-card"><h3>Sources</h3><p><span class="mono">frog_cpu_de10_lite_top.sv</span>; <span class="mono">rtl-structure-audit.md</span>; interface ledger.</p></div></div></template>
+  <template id="guide-3"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Show how shared types and DFF macros encode design intent before logic is connected.</p></div><div class="guide-card"><h3>Say</h3><p>Point out that a record makes an interface reviewable as one contract, while the macro exposes reset and enable policy at every register.</p></div><div class="guide-card"><h3>Terms</h3><p>package, typedef, packed record, reset value, assertion.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Do macros hide hardware?</b> These macros are deliberately thin and named by behavior.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>The PC line shown is the real fetch state declaration.</p></div><div class="guide-card"><h3>Omitted</h3><p>Every enum and field; open package map for representative families.</p></div><div class="guide-card"><h3>Sources</h3><p><span class="mono">rv_pkg.sv</span>; <span class="mono">macros.svh</span>; RTL BKM.</p></div></div></template>
+  <template id="guide-4"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Give learners a reusable test for control versus datapath ownership.</p></div><div class="guide-card"><h3>Say</h3><p>Ask: “Is this deciding whether/when an effect may happen, or computing/carrying the value?”</p></div><div class="guide-card"><h3>Terms</h3><p>valid, ready, stall, kill, redirect, side effect.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Why does rv_csr make a redirect target?</b> It owns CSR-derived values; rv_ctrl still qualifies whether the redirect occurs.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>Control is centralized in <span class="mono">rv_ctrl</span>; value transformations remain distributed.</p></div><div class="guide-card"><h3>Omitted</h3><p>Full control-record field tables are in MAS documents.</p></div><div class="guide-card"><h3>Sources</h3><p>Control and datapath MAS; <span class="mono">rv_ctrl.sv</span>; <span class="mono">rv_exe.sv</span>.</p></div></div></template>
+  <template id="guide-5"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Anchor abstract stage names in one ordinary ADD.</p></div><div class="guide-card"><h3>Say</h3><p>Emphasize what becomes known at each boundary, then finish on the commit—not merely the ALU result.</p></div><div class="guide-card"><h3>Terms</h3><p>Q100H–Q104H, payload, retirement.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Are fetch and decode two full memory cycles?</b> No; the architectural contract lets them share one cycle.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>Portable and board IMEM implementations preserve the same visible timing.</p></div><div class="guide-card"><h3>Omitted</h3><p>Branch and load paths appear on later slides.</p></div><div class="guide-card"><h3>Sources</h3><p>HAS; datapath MAS; IF and WB RTL.</p></div></div></template>
+  <template id="guide-6"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Contrast an available ALU value with unavailable load data.</p></div><div class="guide-card"><h3>Say</h3><p>Read the two producer cases across the timeline. “Forward” is a value choice; “hold/bubble/replay” is control policy.</p></div><div class="guide-card"><h3>Terms</h3><p>RAW dependency, forwarding priority, load-use hazard, replay, bubble.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Why exclude a Q103H load?</b> Q103H holds its address/request; returned data is not ready until Q104H.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>Q103H forwarding wins over Q104H. Same-cycle Q104H-to-Q102H register bypass supports replay.</p></div><div class="guide-card"><h3>Omitted</h3><p>Branch redirect timing and debug halt arbitration.</p></div><div class="guide-card"><h3>Sources</h3><p>Control/datapath MAS; <span class="mono">rv_ctrl.sv</span>; <span class="mono">rv_exe.sv</span>; <span class="mono">rv_regfile.sv</span>.</p></div></div></template>
+  <template id="guide-7"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Connect an ISA memory operation to address-owned hardware.</p></div><div class="guide-card"><h3>Say</h3><p>The CPU does not emit “turn on LED”; it emits a normal store whose address selects an owner.</p></div><div class="guide-card"><h3>Terms</h3><p>effective address, byte enable, region decode, MMIO.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Why two rv_ls instances?</b> Core and halted-host paths each normalize requests before shared subsystem ownership.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>Map values shown match <span class="mono">cfg/memory_map.yaml</span> and package constants.</p></div><div class="guide-card"><h3>Omitted</h3><p>All device-register offsets; the LED case supplies one.</p></div><div class="guide-card"><h3>Sources</h3><p>Memory map; memory-subsystem MAS; LS and subsystem RTL.</p></div></div></template>
+  <template id="guide-8"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Make memory-mapped I/O tangible with one trace from instruction to pin.</p></div><div class="guide-card"><h3>Say</h3><p>Follow the full address <span class="mono">0x2000_0038</span>, then separate architectural retirement from the physical LED observation.</p></div><div class="guide-card"><h3>Terms</h3><p>base+offset, store lanes, register decode, pin binding.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Why only ten bits?</b> DE10-Lite exposes LEDR[9:0]; MMIO masks the implemented field accordingly.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>Offset 0x38 selects the LED register; top binds <span class="mono">fpga_outputs.ledr</span> to LEDR.</p></div><div class="guide-card"><h3>Omitted</h3><p>HEX, switch, key, and VGA register details.</p></div><div class="guide-card"><h3>Sources</h3><p>Memory map; EXE/MA/LS/MMIO RTL; board top.</p></div></div></template>
+  <template id="guide-9"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Teach precise traps as coordinated ownership rather than a magic jump.</p></div><div class="guide-card"><h3>Say</h3><p>Detection produces facts, CSR state preserves the facts, control prevents partial effects, and WB reports one architectural event.</p></div><div class="guide-card"><h3>Terms</h3><p>mepc, mcause, mtval, mtvec, mret, precise trap.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Does mret retire as a trap?</b> No. It redirects to aligned mepc but is not a trap retirement.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>Implemented causes are instruction-address misaligned, illegal instruction, load misaligned, and store misaligned.</p></div><div class="guide-card"><h3>Omitted</h3><p>Interrupts, PMP, virtual memory, and vectored traps are outside this bounded machine mode.</p></div><div class="guide-card"><h3>Sources</h3><p>CSR MAS; EXE/CSR/control/WB RTL.</p></div></div></template>
+  <template id="guide-10"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Show why retirement is the durable hardware/DV contract.</p></div><div class="guide-card"><h3>Say</h3><p>The model decodes the raw instruction independently. The scoreboard steps exactly once for each valid commit and compares all visible effects.</p></div><div class="guide-card"><h3>Terms</h3><p>monitor, transaction, reference model, scoreboard, diagnostic context.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Why not compare pipeline stages?</b> That would bind the testbench to implementation timing instead of architectural behavior.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>The tracker filters commit-valid records before model/scoreboard comparison.</p></div><div class="guide-card"><h3>Omitted</h3><p>BFM reset and memory-loading mechanics are in the deep dive and DV BKM.</p></div><div class="guide-card"><h3>Sources</h3><p><span class="mono">t_retire</span>; CPU TB package; verification plan.</p></div></div></template>
+  <template id="guide-11"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Make learners derive clock and reset claims from top-level connectivity.</p></div><div class="guide-card"><h3>Say</h3><p>Trace CLOCK_50 through the wrapper, then point out that CPU and VGA ports share the resulting 25 MHz source in this integration.</p></div><div class="guide-card"><h3>Terms</h3><p>reference clock, lock qualification, asynchronous assertion, synchronized release, CDC.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Is VGA a separate clock domain?</b> Not in the current top-level wiring; its differently named port receives the same 25 MHz source.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>UART RX and PS/2 pins remain asynchronous inputs and require receiving/synchronizing logic.</p></div><div class="guide-card"><h3>Omitted</h3><p>Vendor PLL implementation detail.</p></div><div class="guide-card"><h3>Sources</h3><p>Board top; clocks-and-reset BKM; FPGA-wrapper MAS.</p></div></div></template>
+  <template id="guide-12"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Separate physical UART transport, packet protocol, debug control, and application I/O.</p></div><div class="guide-card"><h3>Say</h3><p>Follow bytes to packets first; only then branch by packet meaning toward host debug or application-visible MMIO.</p></div><div class="guide-card"><h3>Terms</h3><p>transport, framing, packet, host control, halted access.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Can host and core write memory together?</b> The subsystem owns arbitration; the host path is designed around halted-core debug access.</p></div><div class="guide-card"><h3>Actual FROG</h3><p><span class="mono">uart_ctrl</span> owns serial packets; <span class="mono">rv_uart_host_ctrl</span> owns CPU/debug commands.</p></div><div class="guide-card"><h3>Omitted</h3><p>Byte-level packet fields and CLI syntax.</p></div><div class="guide-card"><h3>Sources</h3><p>UART MAS; UART controller and host-controller RTL.</p></div></div></template>
+  <template id="guide-13"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Connect memory-mapped display content to raster timing without conflating their owners.</p></div><div class="guide-card"><h3>Say</h3><p>Software changes stored characters or glyphs. The graphics engine selects pixel color; the sync generator says when that pixel is visible.</p></div><div class="guide-card"><h3>Terms</h3><p>text memory, font memory, glyph, raster, visible region, HS/VS.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Why 80×30?</b> It is the text-grid contract rendered into the 640×480 visible raster.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>The text and font windows begin at 0x2000_1000 and 0x2000_2000.</p></div><div class="guide-card"><h3>Omitted</h3><p>Exact porch and glyph-bit equations remain in the VGA MAS.</p></div><div class="guide-card"><h3>Sources</h3><p>VGA MAS; VGA subsystem RTL; memory map.</p></div></div></template>
+  <template id="guide-14"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Prevent evidence inflation and explain why multiple validation layers exist.</p></div><div class="guide-card"><h3>Say</h3><p>Name the claim first, then choose the cheapest layer capable of falsifying it. Record compile, simulate, build, and observe as different verbs.</p></div><div class="guide-card"><h3>Terms</h3><p>static check, smoke, regression level, synthesis, hardware observation.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Does compiled SVA mean asserted behavior ran?</b> Not under ModelSim ASE; the evidence must say compile-only.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>Hosted runners cover ordinary checks; self-hosted runners are reserved for licensed tools and hardware.</p></div><div class="guide-card"><h3>Omitted</h3><p>Exact commands vary by named suite and builder target.</p></div><div class="guide-card"><h3>Sources</h3><p>Verification plan; runner matrix; FPGA BKM; regression config.</p></div></div></template>
+  <template id="guide-15"><div class="guide-grid"><div class="guide-card"><h3>Objective</h3><p>Leave a reusable review checklist rather than another inventory.</p></div><div class="guide-card"><h3>Say</h3><p>For any signal or effect, ask: who owns it, when is it valid, how is it proved?</p></div><div class="guide-card"><h3>Terms</h3><p>contract, control, datapath, commit, evidence.</p></div><div class="guide-card"><h3>Likely question</h3><p><b>Where next?</b> Pick one deep dive, then trace its sources in the RTL and MAS documents.</p></div><div class="guide-card"><h3>Actual FROG</h3><p>The loop summarizes the current CPU, SoC, FPGA, and DV structure.</p></div><div class="guide-card"><h3>Omitted</h3><p>Nothing new is claimed on this slide.</p></div><div class="guide-card"><h3>Sources</h3><p>HAS; interface ledger; verification plan; FPGA BKM.</p></div></div></template>
+
+  <template id="deep-hierarchy"><h3>Exact current instance tree</h3><pre>frog_cpu_de10_lite_top
+  clock/reset wrapper
+  uart_ctrl
+    uart_rx → uart_packet_rx
+    uart_packet_tx → uart_tx
+  rv_uart_host_ctrl
+  rv_cpu
+    rv_if
+    rv_ctrl
+    rv_dec → rv_regfile
+    rv_exe
+    rv_csr
+    rv_ma
+    rv_wb
+  rv_memory_subsystem
+    rv_ls (core) · rv_ls (host)
+    rv_imem · rv_dmem_ram · rv_mmio
+    uart_application_input
+    ps2_keyboard → ps2_keyboard_rx
+    rv_vga_subsystem</pre><p>The tree is summarized from the elaborated source hierarchy and the module-interface ledger. <span class="mono">frog_cpu_de10_lite_top</span> and <span class="mono">rv_cpu</span> are integration shells; leaf and subsystem modules own behavior.</p></template>
+  <template id="deep-clock"><h3>Clock and reset</h3><ul><li><span class="mono">CLOCK_50</span> is the reference input. The wrapper derives a lock-qualified 25 MHz platform clock.</li><li><span class="mono">KEY[0]</span> is the asynchronous reset source; release is synchronized.</li><li>The current top feeds both platform-clock and VGA-clock ports from the same lock-qualified 25 MHz signal. Do not imply two asynchronous domains in this configuration.</li></ul><h3>Where CDC still matters</h3><p>UART RX and PS/2 pins are asynchronous to the platform clock and enter synchronizing/receiver logic. Clock-domain claims must be made from actual top-level wiring, not merely from differently named ports.</p></template>
+  <template id="deep-uart"><h3>UART has two distinct routes</h3><pre>Host bytes ↔ uart_rx/uart_tx
+           ↔ uart_packet_rx/uart_packet_tx
+           ↔ rv_uart_host_ctrl
+              ├─ debug control: halt/reset/register &amp; memory access
+              └─ application stream: MMIO-visible UART data</pre><p>The debug host can inspect and modify CPU-visible state only through its owned request/response contract. Shared memory access is arbitrated by the memory subsystem; the host path is meaningful while the core is halted.</p></template>
+  <template id="deep-package"><h3>Representative <span class="mono">rv_pkg</span> families</h3><table class="matrix"><thead><tr><th>Family</th><th>Examples</th><th>Why it exists</th></tr></thead><tbody><tr><td>Architecture</td><td>RV_XLEN, RV_RESET_PC, opcode/ALU/CSR enums</td><td>One source of truth for ISA-scale meaning</td></tr><tr><td>Pipeline control</td><td>t_if_ctrl, t_dec_ctrl, t_ma_ctrl</td><td>Stage policy crosses explicit boundaries</td></tr><tr><td>Payloads</td><td>t_exe_payload and stage records</td><td>Values travel together with their meaning</td></tr><tr><td>Memory / I/O</td><td>t_core2mem_req, FPGA/VGA/PS2 records</td><td>Subsystem interfaces avoid loose signal bundles</td></tr><tr><td>Verification</td><td>t_retire</td><td>One architectural observation contract</td></tr></tbody></table><p>Memory-map constants and helper functions also live here, keeping RTL decode aligned with the canonical configuration.</p></template>
+  <template id="deep-macros"><h3>Sequential forms</h3><pre>DFF · DFF_RST · DFF_RST_VAL
+DFF_EN · DFF_RST_EN
+DFF_MEM · DFF_MEM_RST</pre><p>Names reveal whether state has reset, reset value, enable, or memory-array semantics. This supports the project convention that state is visible at declaration sites.</p><h3>Assertion forms</h3><pre>FROG_ASSERT · FROG_ASSERT_NO_RST
+FROG_ASSERT_NEVER · FROG_ASSERT_KNOWN
+FROG_ASSERT_STABLE_WHEN</pre><p><span class="mono">STABLE_WHEN</span> checks that a held condition in the previous sampled cycle implies a stable signal now. Simulation support still determines whether an assertion is merely compiled or actually executed.</p></template>
+  <template id="deep-control"><h3>Practical ownership test</h3><table class="matrix"><thead><tr><th>Question</th><th>Owner</th><th>Examples</th></tr></thead><tbody><tr><td>May this stage advance?</td><td>rv_ctrl</td><td>valid/ready, hold, bubble</td></tr><tr><td>May this effect happen?</td><td>rv_ctrl</td><td>register write, memory write, retire qualification</td></tr><tr><td>What is the value?</td><td>datapath block</td><td>ALU result, effective address, CSR next state</td></tr><tr><td>Where does execution continue?</td><td>value + policy</td><td>rv_exe/rv_csr form target; rv_ctrl qualifies redirect</td></tr></tbody></table><p>This boundary keeps exceptional paths from duplicating side-effect policy while allowing each datapath block to own its domain logic.</p></template>
+  <template id="deep-pipeline"><h3>Stage contract</h3><ul><li><b>Q100H / IF:</b> <span class="mono">pc_Q100H</span> and <span class="mono">next_pc_Q100H</span> drive instruction fetch.</li><li><b>Q101H / DEC:</b> decoded fields and source-register identities become available.</li><li><b>Q102H / EXE:</b> resolved operands, ALU/branch decisions, alignment checks, and CSR intent.</li><li><b>Q103H / MA:</b> memory request formation and the newest ordinary forwarding source.</li><li><b>Q104H / WB:</b> returned load data, register writeback, and <span class="mono">t_retire</span>.</li></ul><h3>IMEM portability contract</h3><p>Portable combinational instruction memory and the DE10-Lite M9K implementation must look identical at the CPU boundary. The board memory captures the address on the falling edge and exposes unregistered data before the rising stage boundary.</p></template>
+  <template id="deep-hazards"><h3>Forwarding order</h3><ol><li>Use Q103H when it writes the needed register and is not a load.</li><li>Otherwise use Q104H when it writes the needed register.</li><li>Otherwise use the register-file value.</li></ol><p>Q103H wins because it is the newer in-flight producer. <span class="mono">rv_exe</span> stores resolved operands so a held instruction retains the correct values.</p><h3>Load replay</h3><p><span class="mono">load_use_hazard_Q102H</span> holds Q101H and Q102H, inserts a Q103H bubble, and allows the load to reach Q104H. The consumer then replays; register-file same-cycle Q104H→Q102H bypass supplies the returned data.</p></template>
+  <template id="deep-memory"><h3>Canonical map</h3><table class="matrix"><thead><tr><th>Region</th><th>Base</th><th>Size</th><th>Owner</th></tr></thead><tbody><tr><td>IMEM</td><td>0x0000_0000</td><td>64 KiB</td><td>rv_imem</td></tr><tr><td>DMEM</td><td>0x1000_0000</td><td>64 KiB</td><td>rv_dmem_ram</td></tr><tr><td>MMIO window</td><td>0x2000_0000</td><td>64 KiB</td><td>rv_mmio / child ranges</td></tr><tr><td>UART registers</td><td>0x2000_0000</td><td>256 B</td><td>UART application path</td></tr><tr><td>VGA text</td><td>0x2000_1000</td><td>4 KiB</td><td>text memory</td></tr><tr><td>VGA font</td><td>0x2000_2000</td><td>4 KiB</td><td>font memory</td></tr></tbody></table><p><span class="mono">rv_ls</span> owns region selection, byte-lane shaping, and load extraction. The memory subsystem owns integration and core/host arbitration.</p></template>
+  <template id="deep-led"><h3>Concrete STORE path</h3><pre>sw x5, 0x38(x10)
+x10 = 0x2000_0000
+effective address = 0x2000_0038
+
+rv_exe → rv_ma.t_core2mem_req
+       → rv_ls MMIO selection / byte lanes
+       → rv_mmio LEDR register decode
+       → fpga_outputs.ledr[9:0]
+       → frog_cpu_de10_lite_top.LEDR[9:0]</pre><p><span class="mono">rv_mmio</span> masks the implemented LED field to ten bits. The memory write also appears in the retirement record, so simulation can prove the architectural store while FPGA observation proves the pin-level effect.</p></template>
+  <template id="deep-traps"><h3>Implemented synchronous causes</h3><table class="matrix"><thead><tr><th>mcause</th><th>Condition</th><th>mtval</th></tr></thead><tbody><tr><td>0</td><td>instruction address misaligned</td><td>bad target</td></tr><tr><td>2</td><td>illegal instruction</td><td>raw instruction</td></tr><tr><td>4</td><td>load address misaligned</td><td>bad address</td></tr><tr><td>6</td><td>store address misaligned</td><td>bad address</td></tr></tbody></table><p><span class="mono">mepc</span> records the faulting PC. Trap entry redirects to aligned direct <span class="mono">mtvec</span>. <span class="mono">mret</span> redirects to aligned <span class="mono">mepc</span> and is not a trap retirement. <span class="mono">minstret</span> increments only for non-trap commits.</p></template>
+  <template id="deep-dv"><h3>CPU environment</h3><pre>rv_cpu_agent
+  bfm        resets, clocks, loads memory, drives interfaces
+  driver     sequences test intent
+  monitor    samples DUT-visible activity
+  tracker    emits valid t_retire transactions
+
+rv_cpu_reference_model_hook
+  owns independent PC, registers, memory, CSR state
+  decodes the raw instruction
+
+scoreboard
+  steps once per commit
+  compares identity and every architectural side effect</pre><p>The main comparison deliberately avoids internal valid/ready and pipeline-stage timing. Failures include enough surrounding state to diagnose the divergence.</p></template>
+  <template id="deep-evidence"><h3>Evidence ladder</h3><table class="matrix"><thead><tr><th>Claim</th><th>Appropriate evidence</th><th>Typical runner</th></tr></thead><tbody><tr><td>Docs and contracts agree</td><td>link/path review, generation, static checks</td><td>hosted</td></tr><tr><td>RTL compiles</td><td>named package/module compile or lint</td><td>hosted when tool allows</td></tr><tr><td>Architecture behaves</td><td>retirement-scored smoke/regression</td><td>hosted by default</td></tr><tr><td>FPGA fits and runs</td><td>synth/compile, MIF reload, program, observed output</td><td>self-hosted licensed/hardware</td></tr></tbody></table><p>Implemented Level 0/1 and configured Level 2 suites are not the same as a repository policy that makes every Level 2 run a required gate. State exact command, result, artifact class, and runner.</p></template>
+
   <script src="assets/frog-presentation-series.js"></script>
+  <script>
+    (() => {
+      "use strict";
+      const dialog = document.getElementById("detail-dialog");
+      const title = document.getElementById("dialog-title");
+      const body = document.getElementById("dialog-body");
+      const guideButton = document.getElementById("guide");
+
+      function openTemplate(templateId, heading) {
+        const template = document.getElementById(templateId);
+        if (!template || !dialog || !body || !title) return;
+        title.textContent = heading;
+        body.replaceChildren(template.content.cloneNode(true));
+        dialog.showModal();
+      }
+
+      guideButton?.addEventListener("click", () => {
+        const active = document.querySelector("[data-slide].is-active");
+        if (active?.dataset.guide) openTemplate(active.dataset.guide, `Presenter guide · ${active.querySelector("h1,h2")?.textContent.trim() || "current slide"}`);
+      });
+      document.querySelectorAll("[data-open]").forEach((button) => {
+        button.addEventListener("click", () => openTemplate(button.dataset.open, button.textContent.trim()));
+      });
+      document.querySelector("[data-close]")?.addEventListener("click", () => dialog?.close());
+      dialog?.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (!event.altKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === "g" && !dialog?.open) {
+          event.preventDefault();
+          guideButton?.click();
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
