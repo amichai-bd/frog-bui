@@ -275,6 +275,8 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn('src="assets/frog-stdio-learning.js"', stdio_deck)
             self.assertIn('data-title="Deep Dive · The real frog_printf call chain"', stdio_deck)
             self.assertIn('data-title="Deep Dive · Line collection and typed parsing"', stdio_deck)
+            self.assertIn('data-title="Deep Dive · Walk a complete real program"', stdio_deck)
+            self.assertIn('src/sw/runtime/hello_name_minimal.c', stdio_deck)
             self.assertIn('Learning challenge: what would Hebrew require?', stdio_deck)
             self.assertIn('showModal', stdio_js)
             self.assertIn('dataset.deepDive', stdio_js)
