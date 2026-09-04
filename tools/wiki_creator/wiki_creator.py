@@ -90,7 +90,7 @@ PRESENTATION_SERIES = (
     (
         "FROG stdio — Hardware & Software Architecture",
         "C I/O + FPGA Interfaces",
-        "The complete printf/scanf path across callbacks, VGA memory, Set-2 input, packet UART, FIFOs, MMIO, and FPGA peripherals.",
+        "Follow one printed character to VGA pixels, then follow a keyboard action back into a typed C value—with implementation deep dives on demand.",
         "frog-stdio-hardware-software-architecture.html",
         "stdio",
     ),
@@ -102,6 +102,14 @@ PRESENTATION_SERIES = (
         "vga",
     ),
 )
+
+
+def _presentation_slide_count(source: Path) -> int:
+    """Count maintained main slides for gallery metadata."""
+    count = source.read_text(encoding="utf-8").count('<section class="slide')
+    if count <= 0:
+        raise ValueError(f"presentation has no main slides: {_rel(source)}")
+    return count
 
 
 @dataclass
@@ -448,13 +456,14 @@ def render_markdown(page: Page, page_by_source: dict[Path, Page], assets: dict[P
         cards = []
         for title, discipline, description, filename, accent in PRESENTATION_SERIES:
             presentation_source = (REPO_ROOT / "wiki" / "presentations" / filename).resolve()
+            slide_count = _presentation_slide_count(presentation_source)
             presentation_output = page_by_source[presentation_source].output_name
             cards.append(
                 f'<article class="presentation-card presentation-card--{accent}">'
                 f'<p class="presentation-label">{html.escape(discipline)}</p>'
                 f'<h2>{html.escape(title)}</h2>'
                 f'<p>{html.escape(description)}</p>'
-                '<div class="presentation-card-meta"><span>15 slides</span><span>Interactive HTML</span></div>'
+                f'<div class="presentation-card-meta"><span>{slide_count} slides</span><span>Interactive HTML</span></div>'
                 f'<a class="presentation-link" href="{presentation_output}">Open presentation'
                 f'<span class="sr-only">: {html.escape(title)}</span></a>'
                 '</article>'
