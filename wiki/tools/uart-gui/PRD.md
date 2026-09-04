@@ -12,6 +12,8 @@ live in [specs.md](specs.md). Shared tool behavior remains governed by
 
 ## Users And Goals
 
+- A Windows learner can double-click one clearly named file in the repository
+  root to open the Control Center without first entering PowerShell commands.
 - A student can identify a serial port, connect/ping, and immediately understand
   connection, CPU, operation, and error state.
 - A developer can halt/resume/reset the CPU, inspect canonical memory/MMIO, and
@@ -83,6 +85,9 @@ validated 1 Mbaud board rate.
 
 ## Acceptance
 
+- The checked-in Windows `run_gui.cmd` convenience entry point delegates to the
+  authoritative launcher, works independently of the caller's current
+  directory, forwards optional GUI flags, and keeps startup failures visible.
 - The local UI launches with `frog-uart-gui`, lists ports, and remains usable
   without hardware.
 - Hosted tests use fake transports for connection, state, error, operation,
