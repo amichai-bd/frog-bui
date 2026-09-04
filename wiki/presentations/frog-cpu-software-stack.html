@@ -3,369 +3,332 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="F.R.O.G CPU Software Stack technical presentation">
+  <meta name="description" content="How FROG turns a bare RV32I CPU into a usable C programming platform">
   <title>F.R.O.G — CPU Software Stack</title>
   <link rel="stylesheet" href="assets/frog-presentation-series.css">
+  <style>
+    .slide{gap:clamp(.7rem,1.4vw,1.15rem);padding:clamp(1.15rem,2.2vw,2.2rem) clamp(1.35rem,4.5vw,5rem) clamp(.7rem,1.3vw,1.15rem)}
+    .slide-head{gap:.34rem}.slide h1{max-width:18ch;font-size:clamp(3rem,6vw,5.8rem)}.slide h2{max-width:30ch;font-size:clamp(2.1rem,3.65vw,3.7rem)}.slide-canvas{gap:clamp(.7rem,1.3vw,1.05rem)}
+    .slide-foot{font-size:.76rem}.section-label{margin:0;color:var(--accent);font-size:clamp(.78rem,.95vw,.9rem);font-weight:850;letter-spacing:.12em;text-transform:uppercase}.prompt{margin:0;color:var(--gold);font-size:clamp(.95rem,1.35vw,1.18rem);font-weight:800}.claim{max-width:76rem}
+    .opening,.theory-code,.service-layout,.stdio-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(24rem,.95fr);gap:clamp(1.2rem,3vw,3.2rem);align-items:center}.code-card{border:1px solid var(--line);background:#080d17;box-shadow:var(--shadow)}.code-card.focus{border-color:var(--accent)}.code-label{display:flex;justify-content:space-between;gap:1rem;padding:.52rem .75rem;border-bottom:1px solid var(--line);color:var(--muted);font-size:.82rem}.code-label strong{color:var(--accent)}
+    pre.code{margin:0;padding:.82rem 1rem;overflow:auto;background:#080d17;color:#f5f1ff;font:650 clamp(.82rem,1.05vw,.98rem)/1.48 ui-monospace,"Cascadia Code",Consolas,monospace}.kw{color:#ff9bd2}.fn{color:#75e6be}.lit{color:#ffd37a}.cm{color:#8aa7b7}.hi{display:inline-block;margin:0 -.15rem;padding:0 .15rem;background:color-mix(in srgb,var(--accent) 22%,transparent)}
+    .reset-path{display:grid;justify-items:center;gap:.42rem;color:var(--muted);font-weight:850}.reset-path strong{color:var(--ink);font-size:clamp(1.15rem,1.7vw,1.55rem)}.reset-path .q{width:4.4rem;aspect-ratio:1;display:grid;place-items:center;border:2px dashed var(--gold);border-radius:50%;color:var(--gold);font-size:2rem}.arrow{color:var(--accent);font-size:1.35rem}.needs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.65rem}.need{min-height:4.7rem;display:grid;align-content:center;padding:.72rem;border-top:4px solid var(--accent);background:linear-gradient(180deg,var(--surface),transparent);color:var(--muted);font-size:clamp(.86rem,1vw,.98rem);text-align:center}.need b{display:block;margin-bottom:.2rem;color:var(--ink)}
+    .stack-map{display:grid;grid-template-columns:minmax(0,.72fr) minmax(18rem,.28fr);gap:2rem;align-items:center;max-width:68rem;width:100%;justify-self:center}.story{display:grid;gap:.45rem}.layer{display:grid;grid-template-columns:2.5rem 1fr auto;gap:.8rem;align-items:center;min-height:4.1rem;padding:.62rem .9rem;border-left:5px solid var(--accent);background:linear-gradient(90deg,var(--surface),transparent)}.layer:first-child{background:linear-gradient(90deg,var(--accent-soft),transparent)}.layer i{width:1.85rem;height:1.85rem;display:grid;place-items:center;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-style:normal;font-weight:900}.layer strong{font-size:clamp(1rem,1.25vw,1.18rem)}.layer span{color:var(--muted);font-size:clamp(.86rem,1vw,.96rem)}.map-note{display:grid;gap:.75rem;padding-left:1.25rem;border-left:1px solid var(--line);color:var(--muted);font-size:1rem;line-height:1.45}.map-note strong{color:var(--ink);font-size:1.15rem}
+    .flow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(7rem,1fr);gap:.7rem}.step{position:relative;min-height:6.2rem;display:grid;place-items:center;align-content:center;gap:.28rem;padding:.65rem;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 86%,transparent);text-align:center}.step:not(:last-child)::after{content:"→";position:absolute;right:-.62rem;color:var(--accent);z-index:1;font-size:1.15rem}.step.key{border-color:var(--accent);background:var(--accent-soft)}.step strong{font-size:clamp(.92rem,1.15vw,1.08rem)}.step span{color:var(--muted);font-size:clamp(.8rem,.95vw,.9rem);line-height:1.34}
+    .concept-list{display:grid;gap:.7rem}.concept-line{padding:.65rem .8rem;border-left:4px solid var(--accent);background:linear-gradient(90deg,var(--surface),transparent);color:var(--muted);font-size:clamp(.92rem,1.08vw,1rem);line-height:1.4}.concept-line b{display:block;color:var(--ink);font-size:1.02em}.callout{padding:.72rem .9rem;font-size:clamp(.86rem,1.02vw,.96rem)}
+    .placement-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(25rem,.95fr);gap:1.3rem;align-items:center}.memory-lanes{display:grid;gap:.42rem}.memory-lane{display:grid;grid-template-columns:minmax(11rem,.9fr) minmax(8rem,.55fr) minmax(0,1.05fr);align-items:center;min-height:3.75rem;border:1px solid var(--line);background:linear-gradient(90deg,var(--surface),transparent)}.memory-lane>*{padding:.62rem .75rem}.memory-lane strong{font-size:1rem}.memory-lane code{color:var(--accent);font-size:.9rem}.memory-lane span{color:var(--muted);font-size:.9rem}.memory-lane.io{border-style:dashed}.memory-lane.display{border-color:var(--accent-2)}
+    .bridge-view{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:1rem;align-items:center}.bridge-arrow{color:var(--accent);font-size:2rem}.symbol-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:.45rem}.symbol-strip button{padding:.65rem;border:1px solid var(--line);background:var(--surface);color:#d8ceff;font:700 .9rem/1.25 ui-monospace,Consolas,monospace;cursor:pointer}.contract{display:grid;gap:.55rem}.contract p{margin:0;color:var(--muted);font-size:.98rem;line-height:1.42}
+    .runtime-layout{display:grid;grid-template-columns:minmax(18rem,.65fr) minmax(0,1.35fr);gap:1.2rem;align-items:center}.support{display:grid;gap:.65rem}.support div{padding:.75rem .85rem;border-left:4px solid var(--accent);background:linear-gradient(90deg,var(--surface),transparent)}.support b{display:block;font-size:1rem}.support span{color:var(--muted);font-size:.91rem;line-height:1.4}.trap-area{display:grid;gap:.65rem}.trap-area pre.code{font-size:clamp(.76rem,.92vw,.9rem)}
+    .api-chain{display:grid;gap:.62rem}.api-call{padding:.72rem .9rem;border-left:5px solid var(--accent);background:var(--accent-soft);font:750 clamp(1rem,1.45vw,1.3rem)/1.25 ui-monospace,Consolas,monospace}.chain-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.52rem}.chain-node{position:relative;min-height:5.1rem;display:grid;align-content:center;padding:.62rem;border-top:3px solid var(--accent);background:var(--surface)}.chain-node:not(:last-child)::after{content:"→";position:absolute;right:-.47rem;top:42%;color:var(--accent)}.chain-node b{font-size:.96rem}.chain-node span{color:var(--muted);font-size:.84rem;line-height:1.35}
+    .services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}.service{min-height:7.1rem;padding:.82rem;border-left:5px solid var(--accent);background:linear-gradient(90deg,var(--surface),transparent)}.service b{display:block;font-size:1.08rem}.service span{display:block;margin:.25rem 0;color:var(--muted);font-size:.92rem;line-height:1.38}.service code{color:var(--accent);font-size:.82rem}.ownership{display:grid;gap:.7rem}.ownership .callout{border-color:var(--accent)}
+    .io-paths{display:grid;gap:.65rem}.io-path{display:grid;grid-template-columns:minmax(9rem,.7fr) repeat(3,minmax(0,1fr));gap:.42rem;align-items:stretch}.io-path>div{display:grid;align-content:center;padding:.65rem;border:1px solid var(--line);background:var(--surface);font-size:.9rem}.io-path>div:first-child{border-color:var(--accent);background:var(--accent-soft);font-family:ui-monospace,Consolas,monospace;font-weight:750}.io-path span{color:var(--muted);font-size:.8rem}.boundary{display:grid;gap:.6rem}.boundary div{padding:.8rem;border-left:4px solid var(--line);color:var(--muted);font-size:.92rem;line-height:1.4}.boundary b{color:var(--ink)}.final{margin:0;text-align:center;font-size:clamp(1.15rem,2.15vw,1.85rem);font-weight:850}.final span{display:block;color:var(--accent)}
+    .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem}.learn{border:1px solid var(--accent);border-radius:.35rem;padding:.48rem .72rem;background:var(--accent-soft);color:var(--ink);cursor:pointer;text-decoration:none;font-size:.82rem;font-weight:760}.learn.alt{border-color:var(--line);background:var(--surface);color:var(--muted)}.term-link{padding:0;border:0;border-bottom:1px dotted var(--gold);background:transparent;color:inherit;cursor:pointer;font:inherit}.term-link::after{content:" ·";color:var(--gold)}.micro-actions{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.3rem}.micro-actions .learn{padding:.34rem .52rem;font-size:.76rem}
+    .deck-controls{grid-template-columns:auto minmax(8rem,1fr) auto auto auto}
+    dialog.learning{width:min(78rem,calc(100vw - 2rem));max-height:90vh;padding:0;border:1px solid var(--line);border-radius:.6rem;color:var(--ink);background:#09141d;box-shadow:0 30px 100px #000b}dialog.learning.kind-term{width:min(30rem,calc(100vw - 2rem))}dialog.learning.kind-example{width:min(48rem,calc(100vw - 2rem))}dialog.learning.kind-source{width:min(62rem,calc(100vw - 2rem))}dialog.learning.kind-guide,dialog.learning.kind-deep{width:min(78rem,calc(100vw - 2rem))}dialog.learning::backdrop{background:#000b;backdrop-filter:blur(3px)}.dialog-head{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:.75rem .9rem;border-bottom:1px solid var(--line);background:#0b1822}.dialog-head h2{margin:0;max-width:none;font-size:1.35rem}.dialog-close{padding:.4rem .65rem;border:1px solid var(--line);border-radius:.3rem;background:var(--surface);color:var(--ink);cursor:pointer}.dialog-body{max-height:calc(90vh - 3.5rem);padding:.95rem;overflow:auto}.guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}.guide-card{padding:.72rem;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 76%,transparent)}.guide-card.wide{grid-column:1/-1}.guide-card h3,.deep h3,.popup h3{margin:0 0 .34rem;color:var(--accent);font-size:.92rem}.guide-card p,.guide-card li,.guide-card dd,.deep p,.deep li,.deep td,.deep th,.popup p,.popup li{margin:0;color:var(--muted);font-size:.8rem;line-height:1.45}.guide-card ul,.popup ul{margin:0;padding-left:1.1rem}.guide-card li+li,.popup li+li{margin-top:.22rem}.guide-card dl{display:grid;grid-template-columns:auto 1fr;gap:.25rem .48rem;margin:0}.guide-card dt{font-size:.8rem;font-weight:800}.guide-card code,.deep code,.popup code{color:#d8ceff}.presenter-guide{display:none}.deep,.popup{display:grid;gap:.75rem}.deep pre,.popup pre{margin:0;padding:.7rem;overflow:auto;border:1px solid var(--line);background:#080d17;color:#f5f1ff;font:600 .78rem/1.48 ui-monospace,Consolas,monospace}.cols{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}.deep-card{padding:.72rem;border:1px solid var(--line);background:var(--surface)}table.exact{width:100%;border-collapse:collapse}table.exact th,table.exact td{padding:.4rem .48rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}table.exact th{color:var(--accent)}
+    .explorer{display:grid;grid-template-columns:.63fr 1.37fr;gap:.75rem}.tree{display:grid;gap:.3rem;align-content:start}.tree button{padding:.5rem .62rem;border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;font-size:.8rem}.tree button.child{margin-left:1rem;width:calc(100% - 1rem);color:var(--muted);border-left-color:var(--accent-2)}.tree button.selected{background:var(--accent-soft);border-color:var(--accent)}.detail{min-height:23rem;padding:.8rem;border:1px solid var(--line);background:var(--surface)}.detail article[hidden]{display:none}.detail dl{display:grid;grid-template-columns:auto 1fr;gap:.32rem .52rem;margin:.45rem 0}.detail dt{font-weight:800}.detail dd{margin:0;color:var(--muted);font-size:.79rem;line-height:1.42}.detail pre{margin-top:.55rem}.call-chain{margin:.45rem 0;padding:.55rem;border-left:4px solid var(--accent);background:#080d17;color:#f5f1ff;font:650 .78rem/1.55 ui-monospace,Consolas,monospace}
+    @media(max-width:70rem){.opening,.theory-code,.placement-grid,.service-layout,.stdio-layout{grid-template-columns:1fr 1fr}.needs{grid-template-columns:repeat(3,1fr)}.chain-row{grid-template-columns:repeat(2,1fr)}.chain-node::after{display:none}}
+    @media(max-width:52rem){.opening,.theory-code,.placement-grid,.runtime-layout,.service-layout,.stdio-layout,.stack-map,.guide-grid,.cols,.explorer{grid-template-columns:1fr}.needs,.services{grid-template-columns:repeat(2,1fr)}.flow{grid-auto-flow:row;grid-template-columns:1fr 1fr}.step::after{display:none}.memory-lane,.io-path{grid-template-columns:1fr}.bridge-view{grid-template-columns:1fr}.bridge-arrow{transform:rotate(90deg);justify-self:center}.guide-card.wide{grid-column:auto}.deck-controls{grid-template-columns:1fr 1fr}.progress-wrap{grid-column:1/-1}}
+  </style>
 </head>
 <body>
   <main class="deck-shell" aria-label="F.R.O.G CPU Software Stack presentation">
     <div class="slides" aria-live="polite">
-      <section class="slide is-active" data-slide aria-labelledby="slide-1-title" tabindex="-1">
-        <header class="slide-head">
-          <p class="eyebrow">F.R.O.G lecture series · software</p>
-          <h1 id="slide-1-title">CPU Software <span class="accent">Stack</span></h1>
-          <p class="lead">A freestanding RV32I runtime that turns C programs into deterministic FPGA behavior.</p>
-        </header>
-        <div class="slide-canvas hero-layout">
-          <div>
-            <p class="claim">Reset, memory layout, runtime services, text I/O, keyboard events, and hardware access form one inspectable platform.</p>
-            <div class="callout">No operating system. No hosted C library. Every boundary is explicit.</div>
-          </div>
-          <div class="hero-mark" aria-label="Application software surrounded by runtime and hardware interfaces">
-            <div class="hero-ring"><div class="hero-core">C<br>on<br>RV32I</div></div>
-          </div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>01 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/crt0.S; src/sw/frog.ld; src/sw/runtime/runtime.c; src/sw/include/frog/mmio.h; tools/build/software_image.py; wiki/src/sw/platform-stack/startup.md; wiki/src/sw/platform-stack/linker.md.</aside>
+      <section class="slide is-active" data-slide data-guide="guide-1" aria-labelledby="slide-1-title" tabindex="-1">
+        <header class="slide-head"><p class="section-label">F.R.O.G lecture series</p><h1 id="slide-1-title">FROG CPU Software Stack</h1><p class="lead">How a bare RV32I CPU becomes a usable C programming platform.</p></header>
+        <div class="slide-canvas"><div class="opening"><div class="code-card focus"><div class="code-label"><strong>The program we want to write</strong><span>teaching-sized example using current APIs</span></div><pre class="code"><span class="kw">uint32_t</span> led_pattern = <span class="lit">0x155u</span>;
+<span class="kw">uint32_t</span> boot_count;
+
+<span class="kw">int</span> <span class="fn">main</span>(<span class="kw">void</span>) {
+  ++boot_count;
+  <span class="fn">frog_ledr_write</span>(led_pattern);
+  <span class="fn">frog_vga_text_write_string</span>(<span class="lit">0</span>, <span class="lit">0</span>, <span class="lit">"FROG READY"</span>);
+  <span class="kw">return</span> <span class="lit">0</span>;
+}</pre></div><div class="reset-path" aria-label="Reset reaches software before main"><strong>RESET</strong><span class="arrow">↓</span><span class="q">?</span><span class="arrow">↓</span><strong><span class="mono">main()</span></strong><p class="prompt">What must exist before this function is useful?</p></div></div><div class="needs"><div class="need"><b>Startup</b>prepare execution</div><div class="need"><b>Memory layout</b>place code and state</div><div class="need"><b>Runtime</b>support execution</div><div class="need"><b>Machine interface</b>reach hardware</div><div class="need"><b>Services</b>reuse common work</div></div></div>
+        <footer class="slide-foot"><a href="README.md">Presentations</a><span>01 / 10</span></footer><aside class="speaker-notes">[Sources] src/sw/runtime/mmio_basic.c; src/sw/crt0.S; src/sw/frog.ld; src/sw/include/frog/mmio.h; src/sw/runtime/vga_text.c. The recurring snippet is illustrative but its globals, calls, public APIs, and return behavior match current FROG contracts.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-2-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">One machine · explicit layers</p>
-          <h2 id="slide-2-title">A Freestanding Layered Stack</h2>
-          <p class="claim">Applications depend on narrow platform contracts—not on an operating system.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="stack" aria-label="F.R.O.G software stack layers">
-            <div class="stack-layer"><strong>Applications</strong><span>console demo · FPGA demo · smoke programs</span></div>
-            <div class="stack-layer"><strong>Services</strong><span>frog_printf · frog_scanf · keyboard · VGA text/font · UART</span></div>
-            <div class="stack-layer"><strong>Runtime</strong><span>crt0 · linker symbols · memory helpers · trap entry</span></div>
-            <div class="stack-layer"><strong>Machine I/O</strong><span>typed MMIO accessors · CSRs · software-visible memories</span></div>
-            <div class="stack-layer"><strong>Hardware</strong><span>RV32I CPU · memories · board peripherals</span></div>
-          </div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>02 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/runtime/fpga_demo.c; src/sw/runtime/console_demo.c; src/sw/include/frog/console_io.h; src/sw/include/frog/keyboard.h; src/sw/include/frog/vga_text.h; src/sw/include/frog/uart.h; src/sw/crt0.S; src/sw/include/frog/mmio.h; wiki/src/sw/BKM-sw.md.</aside>
+      <section class="slide" data-slide data-guide="guide-2" aria-labelledby="slide-2-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="section-label">System map</p><h2 id="slide-2-title">Software Stack Architecture</h2><p class="claim">FROG has no operating system underneath. Project software owns every boundary between reset and application behavior.</p></header>
+        <div class="slide-canvas"><div class="stack-map"><div class="story"><div class="layer"><i>5</i><strong>Application</strong><span>program intent in <span class="mono">main()</span></span></div><div class="layer"><i>4</i><strong>Reusable platform services</strong><span>display, input, UART, console</span></div><div class="layer"><i>3</i><strong>Runtime and startup</strong><span>valid C execution environment</span></div><div class="layer"><i>2</i><strong>Machine interface</strong><span>CPU-visible memory and registers</span></div><div class="layer"><i>1</i><strong>Hardware</strong><span>RV32I core, memories, peripherals</span></div></div><div class="map-note"><strong>Read upward to construct the platform.</strong><span>Read downward to follow an application dependency.</span><button class="learn" data-open="deep-walk" type="button">Walk the Software Stack</button></div></div></div>
+        <footer class="slide-foot"><a href="README.md">Presentations</a><span>02 / 10</span></footer><aside class="speaker-notes">[Sources] wiki/src/sw/BKM-sw.md; wiki/src/sw/platform-stack/startup.md; wiki/src/sw/platform-stack/platform-libraries.md; src/sw/include/frog/README.md. Orientation only. The interactive walker provides the real function paths and ownership.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-3-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">The first software path</p>
-          <h2 id="slide-3-title">Reset to <span class="mono">main()</span></h2>
-          <p class="claim"><span class="mono">crt0</span> establishes the minimum C execution environment before application code runs.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="flow" aria-label="CPU reset to main startup flow">
-            <article class="node"><strong>Reset</strong><span>CPU enters <span class="mono">_start</span></span></article>
-            <article class="node"><strong>Stack</strong><span><span class="mono">sp ← __stack_top</span></span></article>
-            <article class="node"><strong>Zero state</strong><span>Clear <span class="mono">.bss</span> word by word</span></article>
-            <article class="node"><strong>Trap vector</strong><span>Install <span class="mono">mtvec</span></span></article>
-            <article class="node accent-node"><strong>Application</strong><span>Call <span class="mono">main()</span></span></article>
-          </div>
-          <div class="callout"><strong class="gold">Important:</strong> initialized <span class="mono">.data</span> is already present in the DMEM image; startup does not copy it. Returning from <span class="mono">main()</span> enters a deterministic terminal path.</div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>03 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/crt0.S; src/sw/frog.ld; wiki/src/sw/platform-stack/startup.md; GitHub Issue #19; PR #107. The merged startup loads __stack_top, clears .bss, writes mtvec, calls main, and does not perform a .data copy.</aside>
+      <section class="slide" data-slide data-guide="guide-3" aria-labelledby="slide-3-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="section-label">Startup layer</p><h2 id="slide-3-title">C Runtime Startup (<span class="mono">crt0</span>)</h2><p class="prompt">What must happen before C code can run?</p></header>
+        <div class="slide-canvas"><div class="theory-code"><div class="concept-list"><div class="concept-line"><b>Stack</b>C function calls need working call storage.</div><div class="concept-line"><b><button class="term-link" data-open="term-bss" type="button">Zero-initialized globals</button></b>Static C state must begin at zero.</div><div class="concept-line"><b>Trap vector</b>Faults need a known software entry.</div><div class="callout"><strong class="gold">FROG-specific:</strong> initialized <span class="mono">.data</span> is already present in the DMEM image. <span class="mono">crt0</span> does not copy it. A returning <span class="mono">main()</span> enters an infinite terminal loop.</div></div><div class="code-card focus"><div class="code-label"><strong>src/sw/crt0.S</strong><span>real reset entry</span></div><pre class="code">_start:
+  <span class="hi">la sp, __stack_top</span>
+  la t0, __bss_start
+  la t1, __bss_end
+.Lbss_loop:
+  bgeu t0, t1, .Lmain
+  <span class="hi">sw zero, 0(t0)</span>
+  addi t0, t0, 4
+  j .Lbss_loop
+.Lmain:
+  la t0, frog_trap_entry
+  .word 0x30529073  <span class="cm"># csrw mtvec,t0</span>
+  <span class="hi">call main</span></pre></div></div><div class="micro-actions"><button class="learn" data-open="term-crt0" type="button">Define crt0</button><button class="learn alt" data-open="example-startup" type="button">Trace the example globals</button><button class="learn alt" data-open="source-crt0" type="button">Open complete startup source</button></div></div>
+        <footer class="slide-foot"><a href="README.md">Presentations</a><span>03 / 10</span></footer><aside class="speaker-notes">[Sources] src/sw/crt0.S; src/sw/frog.ld; wiki/src/sw/platform-stack/startup.md. crt0 is named on the main slide and tied directly to its repository owner.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-4-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Addresses are part of the platform ABI</p>
-          <h2 id="slide-4-title">The Linker Shapes the Machine</h2>
-          <p class="claim">One script places executable code, mutable state, startup symbols, and display assets into hardware-owned regions.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="split" aria-label="Linker placement by memory region">
-            <article class="panel">
-              <h3>Instruction memory</h3>
-              <p><span class="mono">.text</span> · <span class="mono">.rodata</span> · <span class="mono">.srodata</span></p>
-            </article>
-            <article class="panel">
-              <h3>Data memory</h3>
-              <p><span class="mono">.data</span> · <span class="mono">.bss</span> · signature · 4 KiB stack reserve</p>
-            </article>
-            <article class="panel">
-              <h3>VGA text memory</h3>
-              <p><span class="mono">.frog_vga_text</span> seeds character cells.</p>
-            </article>
-            <article class="panel">
-              <h3>VGA font memory</h3>
-              <p><span class="mono">.frog_vga_font</span> seeds the glyph table.</p>
-            </article>
-          </div>
-          <p class="equation">sections + symbols → one hardware-aware ELF</p>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>04 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/frog.ld; src/sw/crt0.S; wiki/src/sw/platform-stack/linker.md; wiki/src/sw/platform-stack/software-image-artifacts.md; GitHub Issue #19; PR #107. The 4 KiB stack is reserved at the top of DMEM.</aside>
+      <section class="slide" data-slide data-guide="guide-4" aria-labelledby="slide-4-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="section-label">Link-time placement</p><h2 id="slide-4-title">Linker Memory Placement</h2><p class="prompt">The compiler produced instructions and data. Where do they physically go?</p></header>
+        <div class="slide-canvas"><div class="placement-grid"><div class="memory-lanes"><div class="memory-lane"><strong>IMEM</strong><code>.text · .rodata</code><span><span class="mono">main()</span>, code, constants</span></div><div class="memory-lane"><strong>DMEM</strong><code>.data · .bss · stack</code><span><span class="mono">led_pattern</span>, <span class="mono">boot_count</span>, calls</span></div><div class="memory-lane io"><strong><button class="term-link" data-open="term-mmio" type="button">MMIO</button></strong><code>device registers</code><span>runtime accesses, not image bytes</span></div><div class="memory-lane display"><strong>VGA Text</strong><code>.vga_text</code><span>character-cell payload</span></div><div class="memory-lane display"><strong>VGA Font</strong><code>.vga_font</code><span>glyph-row payload</span></div></div><div class="code-card focus"><div class="code-label"><strong>src/sw/frog.ld</strong><span>selected real placement rules</span></div><pre class="code">.text : ALIGN(4) {
+  KEEP(*(.text.start))
+  *(.text*) *(.rodata*) *(.srodata*)
+} &gt; IMEM
+
+.data : ALIGN(4) {
+  *(.data*) *(.sdata*) *(.frog_signature)
+} &gt; DMEM
+
+.bss (NOLOAD) : ALIGN(4) {
+  __bss_start = .;
+  *(.bss*) *(.sbss*) *(COMMON)
+  __bss_end = .;
+} &gt; DMEM</pre></div></div><div class="micro-actions"><button class="learn" data-open="example-placement" type="button">Trace one C variable</button><button class="learn alt" data-open="source-linker" type="button">Open regions and full excerpt</button></div></div>
+        <footer class="slide-foot"><a href="README.md">Presentations</a><span>04 / 10</span></footer><aside class="speaker-notes">[Sources] cfg/memory_map.yaml; src/sw/frog.ld; tools/build/software_image.py; wiki/src/sw/platform-stack/linker.md. Exact addresses are in the source popup; the main canvas teaches the reason for placement.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-5-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Configuration becomes a software contract</p>
-          <h2 id="slide-5-title">One Canonical Memory Map</h2>
-          <p class="claim">The same address model connects the linker, generated C constants, image builder, and RTL decode.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="memory-map" aria-label="F.R.O.G software-visible address map">
-            <div class="region"><strong>IMEM</strong><code>0x0000_0000</code><span>64 KiB · instructions and constants</span></div>
-            <div class="region"><strong>DMEM</strong><code>0x1000_0000</code><span>64 KiB · data, BSS, signature, stack</span></div>
-            <div class="region mmio"><strong>MMIO</strong><code>0x2000_0000</code><span>register window · UART and board I/O</span></div>
-            <div class="region display"><strong>VGA text</strong><code>0x2000_1000</code><span>4 KiB · character bytes</span></div>
-            <div class="region display"><strong>VGA font</strong><code>0x2000_2000</code><span>4 KiB · glyph-row bytes</span></div>
-          </div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>05 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; src/sw/include/frog/memory_map.h; src/sw/frog.ld; tools/build/memory_map.py; tools/build/memory_map_yaml.py; tools/build/software_image.py; wiki/src/sw/platform-stack/mmio.md. Sizes and bases shown are the merged generated software contract.</aside>
+      <section class="slide" data-slide data-guide="guide-5" aria-labelledby="slide-5-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="section-label">Linker and startup boundary</p><h2 id="slide-5-title">The Linker–Startup Contract</h2><p class="claim">The linker publishes address-valued names. Startup consumes them instead of duplicating memory constants.</p></header>
+        <div class="slide-canvas"><div class="bridge-view"><div class="code-card"><div class="code-label"><strong>frog.ld defines</strong><span>link time</span></div><pre class="code">__bss_start = .;
+...
+__bss_end = .;
+
+__stack_top =
+  ORIGIN(DMEM) + LENGTH(DMEM);
+__stack_bottom =
+  __stack_top - 0x1000;</pre></div><div class="bridge-arrow">→</div><div class="code-card focus"><div class="code-label"><strong>crt0.S uses</strong><span>reset time</span></div><pre class="code">la sp, __stack_top
+la t0, __bss_start
+la t1, __bss_end
+
+.Lbss_loop:
+  bgeu t0, t1, .Lmain
+  sw zero, 0(t0)</pre></div></div><div class="contract"><div class="symbol-strip"><button data-open="term-linker-symbol" type="button">__stack_top</button><button data-open="term-linker-symbol" type="button">__bss_start</button><button data-open="term-linker-symbol" type="button">__bss_end</button></div><p><button class="term-link" data-open="term-linker-symbol" type="button">Linker symbols</button> are the small interface between final memory placement and reset-time initialization.</p></div><div class="micro-actions"><button class="learn" data-open="example-symbol-contract" type="button">See the boundary contract</button><button class="learn alt" data-open="source-linker-startup" type="button">Open definitions and uses</button></div></div>
+        <footer class="slide-foot"><a href="README.md">Presentations</a><span>05 / 10</span></footer><aside class="speaker-notes">[Sources] src/sw/frog.ld; src/sw/crt0.S; wiki/src/sw/platform-stack/linker.md; wiki/src/sw/platform-stack/startup.md. Linker owns final addresses; startup owns reset-time actions.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-6-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Small runtime · recoverable machine state</p>
-          <h2 id="slide-6-title">Minimal Runtime and Trap Recovery</h2>
-          <p class="claim">FROG supplies only the services the bare-metal programs need—and makes machine exceptions observable.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="flow" aria-label="Runtime service and trap recovery flow">
-            <article class="node"><strong>Memory helpers</strong><span><span class="mono">memset</span> + <span class="mono">memcpy</span></span></article>
-            <article class="node"><strong>Trap entry</strong><span>Save a 64-byte caller-clobbered frame</span></article>
-            <article class="node accent-node"><strong>C handler</strong><span><span class="mono">mcause</span> · <span class="mono">mepc</span> · <span class="mono">mtval</span></span></article>
-            <article class="node"><strong>Policy</strong><span>Weak default advances past the fault</span></article>
-            <article class="node"><strong>Resume</strong><span>Restore state and execute <span class="mono">mret</span></span></article>
-          </div>
-          <div class="callout">The illegal-instruction runtime image proves that a program can trap, record evidence, and continue.</div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>06 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/runtime/runtime.c; src/sw/runtime/trap_entry.S; src/sw/runtime/trap_runtime.c; src/sw/include/frog/csr.h; src/sw/runtime/illegal_trap_runtime.c; wiki/src/sw/platform-stack/csr-and-traps.md; GitHub Issue #130; PR #144.</aside>
+      <section class="slide" data-slide data-guide="guide-6" aria-labelledby="slide-6-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="section-label">Execution support</p><h2 id="slide-6-title">Minimal Runtime and Trap Handling</h2><p class="prompt"><span class="mono">main()</span> is running. What support still has to exist?</p></header>
+        <div class="slide-canvas"><div class="runtime-layout"><div class="support"><div><b>Compiler memory helpers</b><span><span class="mono">memcpy</span> and <span class="mono">memset</span> live in <span class="mono">runtime.c</span>.</span></div><div><b><button class="term-link" data-open="term-csr" type="button">Machine state access</button></b><span>Small helpers read and write the implemented control/status registers.</span></div><div><b>Deterministic bare-metal behavior</b><span>No host OS, process, heap, or file service is implied.</span></div></div><div class="trap-area"><div class="flow"><div class="step"><strong>Exception</strong><span>CPU records cause and PC</span></div><div class="step key"><strong>Trap entry</strong><span>save state</span></div><div class="step key"><strong>C handler</strong><span>choose resume PC</span></div><div class="step"><strong><span class="mono">mret</span></strong><span>restore and resume</span></div></div><div class="code-card"><div class="code-label"><strong>src/sw/runtime/trap_runtime.c</strong><span>real weak policy</span></div><pre class="code"><span class="kw">void</span> <span class="fn">frog_trap_handler</span>(<span class="kw">uint32_t</span> cause,
+                       <span class="kw">uint32_t</span> pc,
+                       <span class="kw">uint32_t</span> value) {
+  (<span class="kw">void</span>)cause; (<span class="kw">void</span>)value;
+  <span class="fn">frog_csr_write</span>(mepc, pc + <span class="lit">4u</span>);
+}</pre></div></div></div><div class="micro-actions"><button class="learn" data-open="deep-trap" type="button">Deep Dive: trap frame and limits</button><button class="learn alt" data-open="source-runtime" type="button">Open runtime sources</button></div></div>
+        <footer class="slide-foot"><a href="README.md">Presentations</a><span>06 / 10</span></footer><aside class="speaker-notes">[Sources] src/sw/runtime/runtime.c; src/sw/runtime/trap_entry.S; src/sw/runtime/trap_runtime.c; src/sw/include/frog/csr.h; wiki/src/sw/platform-stack/csr-and-traps.md. Trap-aware images link the strong 64-byte entry. Plain images keep crt0's weak infinite-loop entry.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-7-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">C expressions become peripheral transactions</p>
-          <h2 id="slide-7-title">MMIO Turns C into Board Behavior</h2>
-          <p class="claim">Typed, masked accessors keep applications aligned with the hardware register contract.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="flow" aria-label="Application to memory-mapped peripheral flow">
-            <article class="node"><strong>Application intent</strong><span>read switches · light LEDs · set text color</span></article>
-            <article class="node accent-node"><strong>Platform accessor</strong><span>volatile 32-bit read/write + masks</span></article>
-            <article class="node"><strong>Address + offset</strong><span><span class="mono">MMIO_BASE</span> + register</span></article>
-            <article class="node"><strong>SoC decode</strong><span>routes the bus transaction</span></article>
-            <article class="node"><strong>Visible effect</strong><span>board or display changes</span></article>
-          </div>
-          <div class="capability-strip">
-            <article class="capability"><b>Inputs</b><span>switches · keys · PS/2 FIFO</span></article>
-            <article class="capability"><b>Outputs</b><span>LEDs · six seven-segment digits</span></article>
-            <article class="capability"><b>Display</b><span>shared text colors · timing status</span></article>
-            <article class="capability"><b>Serial</b><span>UART status · data · control</span></article>
-          </div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>07 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/include/frog/mmio.h; src/sw/include/frog/memory_map.h; src/sw/runtime/uart.c; cfg/memory_map.yaml; src/sw/runtime/fpga_demo.c; wiki/src/sw/platform-stack/mmio.md; GitHub Issue #21; PR #109. Platform accessors mask LED, HEX, switch, key, VGA, and UART fields defined by the generated map.</aside>
+      <section class="slide" data-slide data-guide="guide-7" aria-labelledby="slide-7-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="section-label">Machine interface</p><h2 id="slide-7-title">MMIO Software Interface</h2><p class="prompt">How can a C function light an LED?</p></header>
+        <div class="slide-canvas"><div class="theory-code"><div class="api-chain"><div class="api-call">frog_ledr_write(led_pattern);</div><div class="chain-row"><div class="chain-node"><b>Typed API</b><span>names intent</span></div><div class="chain-node"><b>Mask</b><span>keep LEDR[9:0]</span></div><div class="chain-node"><b><button class="term-link" data-open="term-volatile" type="button">Volatile store</button></b><span>one 32-bit access</span></div><div class="chain-node"><b>Hardware register</b><span><span class="mono">0x2000_0038</span></span></div></div><div class="callout"><button class="term-link" data-open="term-mmio" type="button">Memory-mapped I/O</button> places hardware registers in the CPU address space. The API keeps raw addresses and masks out of application code.</div></div><div class="code-card focus"><div class="code-label"><strong>src/sw/include/frog/mmio.h</strong><span>real inline accessors</span></div><pre class="code"><span class="kw">static inline void</span>
+<span class="fn">frog_mmio_write32</span>(<span class="kw">uint32_t</span> offset,
+                    <span class="kw">uint32_t</span> value) {
+  *(<span class="kw">volatile uint32_t</span> *)(<span class="kw">uintptr_t</span>)
+    (FROG_MMIO_BASE + offset) = value;
+}
+
+<span class="kw">static inline void</span>
+<span class="fn">frog_ledr_write</span>(<span class="kw">uint32_t</span> value) {
+  <span class="fn">frog_mmio_write32</span>(FROG_MMIO_LEDR_OFFSET,
+                    value &amp; FROG_MMIO_LEDR_MASK);
+}</pre></div></div><div class="micro-actions"><button class="learn" data-open="example-led" type="button">Calculate the LED address</button><button class="learn alt" data-open="source-mmio" type="button">Open constants and accessor</button></div></div>
+        <footer class="slide-foot"><a href="README.md">Presentations</a><span>07 / 10</span></footer><aside class="speaker-notes">[Sources] cfg/memory_map.yaml; src/sw/include/frog/memory_map.h; src/sw/include/frog/mmio.h; wiki/src/sw/platform-stack/mmio.md. Chip Design owns address-decoder internals; this slide owns the C-side contract.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-8-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Display resources are writable data</p>
-          <h2 id="slide-8-title">Text and Font Are Software-Visible Memories</h2>
-          <p class="claim">Software chooses both the character grid and the 8×16 pixel shapes used to draw it.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="split" aria-label="Text memory and font memory roles">
-            <article class="panel">
-              <h3>Text memory</h3>
-              <div class="big-number">80×30</div>
-              <p>One byte selects each visible character. Bounds-safe helpers address 2,400 cells inside a 4 KiB region.</p>
-            </article>
-            <article class="panel">
-              <h3>Font memory</h3>
-              <div class="big-number">256</div>
-              <p>Glyphs × 16 row bytes. Each row contributes eight pixels; bit 0 is the leftmost pixel.</p>
-            </article>
-          </div>
-          <div class="flow" aria-label="Software text to pixel lookup concept">
-            <article class="node"><strong>Cell coordinate</strong><span>column + row</span></article>
-            <article class="node"><strong>Character byte</strong><span>text memory lookup</span></article>
-            <article class="node"><strong>Glyph row</strong><span>font memory lookup</span></article>
-            <article class="node accent-node"><strong>Pixel bits</strong><span>foreground or background</span></article>
-          </div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>08 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/include/frog/vga_text.h; src/sw/runtime/vga_text.c; src/sw/include/frog/vga_font.h; src/sw/runtime/vga_font.c; src/sw/assets/frog_font_cp437.c; src/sw/assets/frog_vga_text_seed.c; src/sw/include/frog/memory_map.h; wiki/src/sw/platform-stack/display.md; GitHub Issues #25 and #27; PRs #116, #120, and #125.</aside>
+      <section class="slide" data-slide data-guide="guide-8" aria-labelledby="slide-8-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="section-label">Reusable software</p><h2 id="slide-8-title">Reusable Platform Libraries</h2><p class="claim">Platform services package bounds, masks, state, polling, and transport policy so applications do not manipulate raw addresses everywhere.</p></header>
+        <div class="slide-canvas"><div class="service-layout"><div class="services"><div class="service"><b>Display</b><span>bounded text cells, strings, and glyph rows</span><code>vga_text.c · vga_font.c</code></div><div class="service"><b>Input</b><span>PS/2 or UART bytes become source-free key events</span><code>keyboard_input.c · keyboard.c</code></div><div class="service"><b>UART and board I/O</b><span>polling, FIFO access, LEDs, keys, switches, HEX</span><code>uart.c · mmio.h</code></div><div class="service"><b>Console</b><span>caller-owned row, column, clipping, and character callbacks</span><code>console_io.c</code></div></div><div class="ownership"><div class="callout"><b class="gold">State is explicit.</b><br>The console owns cursor behavior through a caller-owned structure. Keyboard input keeps decoder, source-owner, and next-source state.</div><div class="callout"><b class="gold">Polling is explicit.</b><br>Input returns empty, event, or error. Blocking helpers loop deliberately rather than relying on an OS.</div><div class="micro-actions"><button class="learn" data-open="deep-input" type="button">Deep Dive: keyboard and input state</button><button class="learn alt" data-open="source-services" type="button">Open service excerpts</button><a class="learn alt" href="frog-vga-architecture.html">VGA presentation</a></div></div></div></div>
+        <footer class="slide-foot"><a href="README.md">Presentations</a><span>08 / 10</span></footer><aside class="speaker-notes">[Sources] src/sw/runtime/vga_text.c; vga_font.c; keyboard.c; keyboard_input.c; uart.c; console_io.c; wiki/src/sw/platform-stack/platform-libraries.md. Stay at the software boundary: no pixels and no PS/2 wire protocol.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-9-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Transport bytes become semantic input</p>
-          <h2 id="slide-9-title">From Scan Code to Character</h2>
-          <p class="claim">A caller-owned Set 2 state machine separates keyboard protocol from application behavior.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="flow" aria-label="PS/2 scan-code translation flow">
-            <article class="node"><strong>PS/2 receiver</strong><span>framed scan bytes + error flags</span></article>
-            <article class="node"><strong>8-entry MMIO FIFO</strong><span>read pops one entry</span></article>
-            <article class="node"><strong>Console poll</strong><span>nonblocking transport adapter</span></article>
-            <article class="node accent-node"><strong>Keyboard state</strong><span>E0 · F0 · Shift · Caps Lock</span></article>
-            <article class="node"><strong>Typed event</strong><span>press/release · key · printable US ASCII</span></article>
-          </div>
-          <div class="callout">Applications receive meaning—letters, arrows, Enter, Backspace—not raw wire timing.</div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>09 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/include/frog/ps2.h; src/sw/runtime/console_input.c; src/sw/include/frog/console_input.h; src/sw/runtime/keyboard.c; src/sw/include/frog/keyboard.h; src/sw/runtime/console_demo.c; wiki/src/sw/platform-stack/platform-libraries.md; GitHub Issue #131; PR #151.</aside>
+      <section class="slide" data-slide data-guide="guide-9" aria-labelledby="slide-9-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="section-label">Application services</p><h2 id="slide-9-title">Formatted I/O Layer</h2><p class="prompt">Where do <span class="mono">frog_printf</span> and <span class="mono">frog_scanf</span> fit?</p></header>
+        <div class="slide-canvas"><div class="stdio-layout"><div class="io-paths"><div class="io-path"><div>frog_printf</div><div>format values<span>stdio.c</span></div><div><button class="term-link" data-open="term-callback" type="button">output callback</button><span>console_io.c</span></div><div>VGA text write<span>platform service</span></div></div><div class="io-path"><div>frog_scanf</div><div>read bounded line<span>128-byte default buffer</span></div><div><button class="term-link" data-open="term-polling" type="button">poll input</button><span>PS/2 or UART</span></div><div>parse values<span>console_io.c</span></div></div></div><div class="boundary"><div><b>Software Stack deck</b><br>Why the layers exist and where formatted I/O depends on them.</div><div><b>STDIO deck</b><br>The complete path from formatting to pixels and from input events to parsed values.</div><div class="micro-actions"><button class="learn" data-open="source-stdio" type="button">Open real call chains</button><a class="learn alt" href="frog-stdio-hardware-software-architecture.html">Continue to STDIO</a></div></div></div></div>
+        <footer class="slide-foot"><a href="README.md">Presentations</a><span>09 / 10</span></footer><aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/runtime/console_input.c; src/sw/runtime/console_io.c; wiki/src/sw/platform-stack/console-io.md. printf and scanf are high-level consumers, not foundations.</aside>
       </section>
 
-      <section class="slide" data-slide aria-labelledby="slide-10-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Formatting is independent of the destination</p>
-          <h2 id="slide-10-title"><span class="mono">frog_printf</span>: Formatting Through a Callback</h2>
-          <p class="claim">FROG implements a small formatter core plus a default VGA-backed facade; it is not hosted libc and has no OS-provided stdout.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="flow" aria-label="frog_printf callback output flow">
-            <article class="node"><strong>Application</strong><span>format + arguments</span></article>
-            <article class="node accent-node"><strong><span class="mono">frog_printf</span></strong><span>default stdio facade</span></article>
-            <article class="node"><strong>Formatter core</strong><span>%c · %s · %d · %u · %x · %X · %%</span></article>
-            <article class="node"><strong>Output contract</strong><span><span class="mono">putc</span> + context → VGA console</span></article>
-          </div>
-          <div class="split">
-            <article class="panel"><h3>Two useful layers</h3><p><span class="mono">frog_output_vprintf</span> accepts an explicit output object; <span class="mono">frog_printf</span> uses configured static stdio state.</p></article>
-            <article class="panel"><h3>Deliberately out</h3><p>Floating point, files, allocation, width/precision, and length modifiers.</p></article>
-          </div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>10 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; src/sw/runtime/stdio_smoke.c; wiki/src/sw/platform-stack/console-io.md; GitHub Issue #179 and PR #193 define the callback core; GitHub Issue #207 and PR #211 add the default VGA-backed frog_printf facade. The facade owns static configured state; the core remains callback-driven.</aside>
-      </section>
-
-      <section class="slide" data-slide aria-labelledby="slide-11-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Parsing stays explicit and bounded</p>
-          <h2 id="slide-11-title"><span class="mono">frog_scanf</span>: Bounded Input Without libc</h2>
-          <p class="claim">A callback-driven parser remains reusable; the default facade supplies a unified keyboard source and a bounded line buffer.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="flow" aria-label="frog_scanf callback input flow">
-            <article class="node"><strong>Input sources</strong><span>physical PS/2 + laptop UART</span></article>
-            <article class="node"><strong>Common event layer</strong><span>Set-2 → character + echo</span></article>
-            <article class="node accent-node"><strong><span class="mono">frog_scanf</span></strong><span>%c · %d · %u · %x · bounded %s</span></article>
-            <article class="node"><strong>Checked parser</strong><span>signed · unsigned · hexadecimal</span></article>
-            <article class="node"><strong>Caller storage</strong><span>conversion count reports progress</span></article>
-          </div>
-          <div class="callout"><strong class="gold">Safety rule:</strong> <span class="mono">%s</span> requires an explicit field width; unbounded string input is rejected.</div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>11 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; src/sw/runtime/console_io.c; src/sw/runtime/keyboard_input.c; src/sw/runtime/stdio_smoke.c; wiki/src/sw/platform-stack/console-io.md; GitHub Issue #179 and PR #193 define the bounded callback parser; GitHub Issue #180 and PR #198 provide unified keyboard events; GitHub Issue #207 and PR #211 add the default frog_scanf facade and 128-byte line buffer.</aside>
-      </section>
-
-      <section class="slide" data-slide aria-labelledby="slide-12-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">One physical link · typed packet operations</p>
-          <h2 id="slide-12-title">One Packet UART, Multiple Operations</h2>
-          <p class="claim">A single always-active packet endpoint dispatches debug, memory, software-loading, and application-input requests by opcode.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="split" aria-label="Current unified UART operation classes">
-            <article class="panel">
-              <span class="status implemented">Implemented</span>
-              <h3>Debug + software operations</h3>
-              <p>Fixed packets support control, memory access, and image loading. Sensitive replacement uses explicit HALT → operation → RESUME.</p>
-            </article>
-            <article class="panel">
-              <span class="status implemented">Implemented</span>
-              <h3><span class="mono">APPLICATION_INPUT</span></h3>
-              <p>Opcode <span class="mono">0x20</span> commits Set-2 bytes to a 16-entry FIFO that CPU software polls through MMIO.</p>
-            </article>
-          </div>
-          <div class="callout"><strong class="gold">No hardware-mode switch:</strong> normal application input keeps the CPU running. Operation policy—not SW9—determines whether control is required.</div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>12 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/uart_ctrl/uart_ctrl.sv; src/rtl/uart_ctrl/uart_application_input.sv; src/sw/include/frog/uart.h; src/sw/runtime/uart.c; tools/uart_ctrl/protocol.py; tools/uart_ctrl/uart_ctrl.py; wiki/src/rtl/MAS/MAS_uart.md; GitHub Issue #184; merged PR #197. The corrected merged architecture supersedes the earlier SW9-selected endpoint design in PR #190. Issue #164 closed via PR #209 as a physical-link reliability fix; it does not change stdio architecture.</aside>
-      </section>
-
-      <section class="slide" data-slide aria-labelledby="slide-13-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">One event model · two implemented transports</p>
-          <h2 id="slide-13-title">One Keyboard Model, Two Transports</h2>
-          <p class="claim">A laptop keyboard and the physical PS/2 port now produce the same source-free typed events.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="split" aria-label="Physical and host-injected keyboard transports">
-            <article class="panel">
-              <span class="status implemented">Implemented</span>
-              <h3>Physical PS/2</h3>
-              <p>Receiver → MMIO FIFO → Set 2 translator</p>
-            </article>
-            <article class="panel">
-              <span class="status implemented">Implemented</span>
-              <h3>Host key injection</h3>
-              <p>Named key/action → Set 2 make/break packet → CPU FIFO → same translator</p>
-            </article>
-          </div>
-          <p class="equation">either Set-2 source → frog_keyboard_input_poll → frog_keyboard_event_t</p>
-          <div class="callout">Round-robin arbitration preserves one source across E0/F0 prefixes; recovery is transport-specific, while events stay transport-independent.</div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>13 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/runtime/keyboard_input.c; src/sw/include/frog/keyboard_input.h; src/sw/runtime/keyboard.c; src/sw/include/frog/keyboard.h; src/sw/runtime/uart.c; tools/uart_ctrl/uart_ctrl.py; src/sw/runtime/stdio_smoke.c; GitHub Issue #180; merged PR #198. Named key actions, Set-2 make/break generation, shared source arbitration, and end-to-end PS/2/UART equivalence are merged.</aside>
-      </section>
-
-      <section class="slide" data-slide aria-labelledby="slide-14-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">A program is more than instruction bytes</p>
-          <h2 id="slide-14-title">Programs Become Four Memory Images</h2>
-          <p class="claim">Named manifests select freestanding software and display seeds; the builder materializes every hardware memory region.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="flow" aria-label="Software source to FPGA memory images">
-            <article class="node"><strong>Program selector</strong><span>C/assembly sources + optional text/font seeds</span></article>
-            <article class="node"><strong>RV32I build</strong><span>freestanding compile + hardware-aware link</span></article>
-            <article class="node accent-node"><strong>ELF contract</strong><span>sections define region payloads</span></article>
-            <article class="node"><strong>Extract</strong><span>BIN + MIF forms and manifest</span></article>
-            <article class="node"><strong>Consume</strong><span>simulation or FPGA flow</span></article>
-          </div>
-          <div class="capability-strip" aria-label="Four generated memory payloads">
-            <article class="capability"><b>IMEM</b><span>instructions + constants</span></article>
-            <article class="capability"><b>DMEM</b><span>initialized program data</span></article>
-            <article class="capability"><b>VGA text</b><span>initial character cells</span></article>
-            <article class="capability"><b>VGA font</b><span>initial glyph rows</span></article>
-          </div>
-          <div class="callout"><span class="status implemented">Implemented</span> Text-mode Tetris reuses the same image, VGA-text, and typed-keyboard contracts; it adds no new display mode.</div>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>14 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] tools/build/software_image.py; src/sw/frog.ld; src/sw/assets/software_images/c-smoke.manifest.json; src/sw/assets/software_images/mmio-basic.manifest.json; src/sw/assets/software_images/illegal-trap-runtime.manifest.json; src/sw/assets/software_images/vga-pixel-smoke.manifest.json; src/sw/assets/software_images/console-demo.manifest.json; src/sw/assets/software_images/fpga-demo.manifest.json; src/sw/assets/software_images/frog-welcome.manifest.json; src/sw/assets/software_images/tetris-game.manifest.json; src/sw/runtime/tetris_game.c; wiki/src/sw/platform-stack/software-image-artifacts.md. Tetris implementation is present on current main; Issue #181 remains open as a tracker despite the merged source and manifest.</aside>
-      </section>
-
-      <section class="slide" data-slide aria-labelledby="slide-15-title" tabindex="-1" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Software-platform syllabus</p>
-          <h2 id="slide-15-title">What This Stack Teaches</h2>
-          <p class="claim">A small platform exposes the full chain from language runtime to observable hardware.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="concepts" aria-label="CPU software engineering concepts demonstrated">
-            <article class="concept"><strong>Bare-metal startup</strong>Reset state, stack setup, BSS initialization, and transfer to main.</article>
-            <article class="concept"><strong>Linker contracts</strong>Sections and symbols mapped onto physical memories.</article>
-            <article class="concept"><strong>Machine runtime</strong>Minimal helpers, CSRs, trap frames, and recovery policy.</article>
-            <article class="concept"><strong>Hardware interfaces</strong>Typed MMIO, software-visible display memory, and event translation.</article>
-            <article class="concept"><strong>Portable I/O design</strong>Callback formatting/parsing and transport-independent keyboard events.</article>
-          </div>
-          <p class="equation">C intent → explicit contracts → deterministic FPGA behavior</p>
-        </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>15 / 15</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/crt0.S; src/sw/frog.ld; src/sw/runtime/runtime.c; src/sw/runtime/trap_entry.S; src/sw/include/frog/mmio.h; src/sw/runtime/vga_text.c; src/sw/runtime/keyboard.c; src/sw/runtime/console_io.c; tools/build/software_image.py; wiki/src/sw/platform-stack/startup.md; wiki/src/sw/platform-stack/linker.md; wiki/src/sw/platform-stack/display.md; wiki/src/sw/platform-stack/console-io.md; merged Issues #19, #21, #25, #27, #130, #131, and #179.</aside>
+      <section class="slide" data-slide data-guide="guide-10" aria-labelledby="slide-10-title" tabindex="-1" hidden>
+        <header class="slide-head"><p class="section-label">Complete path</p><h2 id="slide-10-title">From Reset to Application</h2><p class="claim">A small set of explicit software contracts turns bare hardware into a C platform.</p></header>
+        <div class="slide-canvas"><div class="flow"><div class="step"><strong>CPU reset</strong><span>machine begins</span></div><div class="step key"><strong><span class="mono">crt0</span></strong><span>stack, zero state, trap vector</span></div><div class="step key"><strong>Linker memory</strong><span>code and data homes</span></div><div class="step key"><strong>Runtime</strong><span>helpers and traps</span></div><div class="step key"><strong>Machine interface</strong><span>MMIO and memories</span></div><div class="step key"><strong>Platform services</strong><span>display, input, console</span></div><div class="step"><strong><span class="mono">main()</span></strong><span>useful application</span></div></div><p class="final">FROG makes the normally hidden software layers visible.<span><span class="mono">main()</span> is not the beginning of the machine.</span></p><div class="actions"><button class="learn" data-open="deep-artifacts" type="button">Deep Dive: software-image artifacts</button><button class="learn alt" data-open="deep-walk" type="button">Walk the stack again</button></div></div>
+        <footer class="slide-foot"><a href="README.md">Presentations</a><span>10 / 10</span></footer><aside class="speaker-notes">[Sources] wiki/src/sw/BKM-sw.md; wiki/src/sw/platform-stack/software-image-artifacts.md; wiki/src/sw/platform-stack/program-integration.md; src/sw/crt0.S; src/sw/frog.ld; src/sw/runtime/; src/sw/include/frog/; cfg/memory_map.yaml. Ask the audience to narrate the recurring program from reset to LED/text behavior.</aside>
       </section>
     </div>
 
-    <nav class="deck-controls" aria-label="Presentation controls" aria-describedby="keyboard-help">
-      <button class="control-button" id="previous" type="button" aria-label="Show previous slide">← Previous</button>
-      <div class="progress-wrap">
-        <div class="progress" role="progressbar" aria-label="Slide progress" aria-valuemin="1" aria-valuemax="15" aria-valuenow="1">
-          <span id="progress-bar"></span>
-        </div>
-        <span class="counter" id="counter" aria-live="off">1 / 15</span>
-      </div>
-      <button class="control-button" id="next" type="button" aria-label="Show next slide">Next →</button>
-      <button class="control-button" id="fullscreen" type="button" aria-label="Enter full screen" aria-pressed="false">Full screen</button>
-    </nav>
-    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Page Up and Page Down, Space, Home, or End to navigate. Press F for full screen.</p>
+    <nav class="deck-controls" aria-label="Presentation controls" aria-describedby="keyboard-help"><button class="control-button" id="previous" type="button">← Previous</button><div class="progress-wrap"><div class="progress" role="progressbar" aria-label="Slide progress" aria-valuemin="1" aria-valuemax="10" aria-valuenow="1"><span id="progress-bar"></span></div><span class="counter" id="counter">1 / 10</span></div><button class="control-button" id="next" type="button">Next →</button><button class="control-button" id="presenter-guide" type="button" aria-haspopup="dialog">Presenter guide</button><button class="control-button" id="fullscreen" type="button" aria-pressed="false">Full screen</button></nav>
+    <p class="sr-only" id="keyboard-help">Use arrow keys, Page Up, Page Down, Space, Home, or End to navigate. Press G for the guide and F for full screen.</p>
   </main>
+
+  <dialog class="learning" id="learning-dialog" aria-labelledby="dialog-title"><header class="dialog-head"><h2 id="dialog-title">Presenter learning</h2><button class="dialog-close" id="dialog-close" type="button">Close</button></header><div class="dialog-body" id="dialog-body"></div></dialog>
+
+  <template class="presenter-guide" id="guide-1" data-kind="guide" data-title="Presenter guide · FROG CPU Software Stack"><div class="guide-grid">
+    <section class="guide-card wide"><h3>After this slide, the audience should understand…</h3><p><code>main()</code> is the C application entry, not the CPU reset entry. Stack, placement, runtime assumptions, hardware access, and shared services must already exist.</p></section><section class="guide-card wide"><h3>Explain it naturally</h3><p>Start with the code, then RESET → ? → main. Ask whether reset knows C, owns a stack, or knows an LED address. The recurring snippet is teaching-sized: <code>led_pattern</code>, <code>boot_count</code>, and both public calls obey current FROG contracts.</p></section><section class="guide-card"><h3>Terms</h3><dl><dt>Reset</dt><dd>Hardware’s defined start.</dd><dt>Application</dt><dd>Program-specific intent.</dd><dt>Platform</dt><dd>Contracts that let applications run.</dd></dl></section><section class="guide-card"><h3>Owner / before / after / layer</h3><p><b>Before:</b> reset. <b>Owners:</b> linker, startup, runtime, libraries. <b>After:</b> application behavior. <b>Layer:</b> whole stack.</p></section><section class="guide-card"><h3>Questions</h3><ul><li>Who gives C a stack?</li><li>Where do both globals live?</li><li>Does a function name know an LED address?</li></ul></section><section class="guide-card"><h3>Moved elsewhere</h3><p>The next slides introduce <code>crt0</code>, sections, MMIO, and CSR only when each becomes necessary. Trap-frame layout remains a full Deep Dive.</p></section><section class="guide-card wide"><h3>Exact references</h3><p><code>src/sw/runtime/mmio_basic.c</code>; <code>src/sw/crt0.S</code>; <code>src/sw/frog.ld</code>; <code>src/sw/include/frog/mmio.h</code>; <code>src/sw/runtime/vga_text.c</code>; <code>wiki/src/sw/BKM-sw.md</code>.</p></section>
+  </div></template>
+  <template class="presenter-guide" id="guide-2" data-kind="guide" data-title="Presenter guide · Software Stack Architecture"><div class="guide-grid">
+    <section class="guide-card wide"><h3>After this slide, the audience should understand…</h3><p>Applications depend on services, runtime/startup, a machine interface, and hardware. FROG—not an OS—owns every boundary.</p></section><section class="guide-card wide"><h3>Explain it naturally</h3><p>Read bottom-up as construction, then top-down as dependency. Keep this an orientation slide. Use the explorer when someone asks what a box contains.</p></section><section class="guide-card"><h3>Terms</h3><dl><dt>Layer</dt><dd>A bounded responsibility.</dd><dt>Machine interface</dt><dd>CPU-visible memory/registers.</dd><dt>Service</dt><dd>Reusable packaged work.</dd></dl></section><section class="guide-card"><h3>Owner / before / after / layer</h3><p><b>Before:</b> opening mystery. <b>Owners:</b> explorer paths. <b>After:</b> startup. <b>Layer:</b> system map.</p></section><section class="guide-card"><h3>Questions</h3><ul><li>Which layers execute on the CPU?</li><li>Which one knows raw addresses?</li><li>Why separate services from apps?</li></ul></section><section class="guide-card"><h3>Moved elsewhere</h3><p>stdio journeys, VGA pixels, Set-2 details, UART packets, and build orchestration stay at click depth or in owning decks.</p></section><section class="guide-card wide"><h3>Exact references</h3><p><code>wiki/src/sw/BKM-sw.md</code>; <code>wiki/src/sw/platform-stack/startup.md</code>; <code>platform-libraries.md</code>; <code>src/sw/include/frog/README.md</code>.</p></section>
+  </div></template>
+  <template class="presenter-guide" id="guide-3" data-kind="guide" data-title="Presenter guide · C Runtime Startup (crt0)"><div class="guide-grid">
+    <section class="guide-card wide"><h3>After this slide, the audience should understand…</h3><p>Reset cannot jump safely to <code>main()</code>. FROG's <code>crt0</code> is <code>src/sw/crt0.S</code>: <code>_start</code> sets the stack, clears BSS, installs the trap vector, and calls C.</p></section><section class="guide-card wide"><h3>Explain it naturally</h3><p>C silently assumes call storage and zeroed static state. The highlighted instructions create those conditions. Initialized data is already in the extracted DMEM image, so there is no ROM-to-RAM copy.</p></section><section class="guide-card"><h3>Terms</h3><dl><dt>crt0</dt><dd>Reset-entry code that prepares C.</dd><dt>Stack</dt><dd>Working call memory.</dd><dt>.bss</dt><dd>Static storage required to begin zero.</dd><dt>Trap vector</dt><dd>Exception destination.</dd></dl></section><section class="guide-card"><h3>Owner / before / after / layer</h3><p><b>Before:</b> reset fetch. <b>Owner:</b> <code>src/sw/crt0.S</code>. <b>After:</b> <code>main</code>, then <code>.Lhalt</code> on return. <b>Layer:</b> startup.</p></section><section class="guide-card"><h3>Questions</h3><ul><li>Why set <code>sp</code> first?</li><li>What happens to <code>.data</code>?</li><li>What if <code>main</code> returns?</li></ul></section><section class="guide-card"><h3>Moved elsewhere</h3><p>The complete assembly is a source popup. Strong trap-entry behavior and its frame remain a later Deep Dive.</p></section><section class="guide-card wide"><h3>Exact references</h3><p><code>src/sw/crt0.S</code> <code>_start/.Lbss_loop/.Lmain/.Lhalt</code>; <code>src/sw/frog.ld</code>; <code>wiki/src/sw/platform-stack/startup.md</code>.</p></section>
+  </div></template>
+  <template class="presenter-guide" id="guide-4" data-kind="guide" data-title="Presenter guide · Linker Memory Placement"><div class="guide-grid">
+    <section class="guide-card wide"><h3>After this slide, the audience should understand…</h3><p>The linker assigns code, constants, initialized/zeroed variables, stack space, and display assets to physical FROG regions.</p></section><section class="guide-card wide"><h3>Explain it naturally</h3><p>Trace the example: <code>main</code>/literal in IMEM; initialized <code>led_pattern</code> in the DMEM image; <code>boot_count</code> in BSS cleared by startup; calls on the reserved stack. VGA memories have independent sections; MMIO holds registers, not image bytes.</p></section><section class="guide-card"><h3>Terms</h3><dl><dt>Linker</dt><dd>Combines objects and assigns addresses.</dd><dt>Section</dt><dd>Bytes with common placement needs.</dd><dt>Memory map</dt><dd>Agreed address ownership.</dd></dl></section><section class="guide-card"><h3>Owner / before / after / layer</h3><p><b>Before:</b> compiled objects. <b>Owner:</b> <code>frog.ld</code> and canonical YAML. <b>After:</b> startup/builder. <b>Layer:</b> link-time contract.</p></section><section class="guide-card"><h3>Questions</h3><ul><li>Why is BSS absent from the payload?</li><li>Why separate VGA memories?</li><li>Why must software know MMIO?</li></ul></section><section class="guide-card"><h3>Moved elsewhere</h3><p>Exact addresses/full linker syntax are in Deep Dive; DevOps owns generation/deployment.</p></section><section class="guide-card wide"><h3>Exact references</h3><p><code>cfg/memory_map.yaml</code>; <code>src/sw/frog.ld</code>; <code>tools/build/software_image.py</code>; <code>wiki/src/sw/platform-stack/linker.md</code>; <code>wiki/cfg/memory-map.md</code>.</p></section>
+  </div></template>
+  <template class="presenter-guide" id="guide-5" data-kind="guide" data-title="Presenter guide · The Linker–Startup Contract"><div class="guide-grid">
+    <section class="guide-card wide"><h3>After this slide, the audience should understand…</h3><p>Linker symbols are the address-valued interface between link-time placement and reset-time behavior.</p></section><section class="guide-card wide"><h3>Explain it naturally</h3><p>The linker sees the final program and names exact BSS boundaries and the top of DMEM. Startup loads those names as addresses instead of duplicating constants.</p></section><section class="guide-card"><h3>Terms</h3><dl><dt>Linker symbol</dt><dd>A name whose final value is an address.</dd><dt>Boundary</dt><dd>First or one-past-last address.</dd><dt>Reserve</dt><dd>Space protected for run time.</dd></dl></section><section class="guide-card"><h3>Owner / before / after / layer</h3><p><b>Before:</b> section layout. <b>Owner:</b> linker exports; startup consumes. <b>After:</b> valid stack/BSS. <b>Layer:</b> linker-startup boundary.</p></section><section class="guide-card"><h3>Questions</h3><ul><li>Why not hard-code the stack?</li><li>Who detects overlap?</li><li>What does <code>__bss_end</code> mean?</li></ul></section><section class="guide-card"><h3>Moved elsewhere</h3><p>Full script, map, and symbols sidecar stay out of the main slide.</p></section><section class="guide-card wide"><h3>Exact references</h3><p><code>src/sw/frog.ld</code> exported symbols and assertion; <code>src/sw/crt0.S</code>; <code>wiki/src/sw/platform-stack/linker.md</code>.</p></section>
+  </div></template>
+  <template class="presenter-guide" id="guide-6" data-kind="guide" data-title="Presenter guide · Minimal Runtime and Trap Handling"><div class="guide-grid">
+    <section class="guide-card wide"><h3>After this slide, the audience should understand…</h3><p>The runtime remains useful after startup: it provides memory helpers and, for trap-aware images, a defined save/handle/restore path.</p></section><section class="guide-card wide"><h3>Explain it naturally</h3><p>The compiler may call <code>memcpy</code>/<code>memset</code>. On an illegal instruction the CPU records cause, PC, and instruction; the strong entry saves state, calls C, restores, and executes <code>mret</code>. The handler chooses the next PC.</p></section><section class="guide-card"><h3>Terms</h3><dl><dt>Runtime</dt><dd>Support during execution.</dd><dt>CSR</dt><dd>Machine control/status register.</dd><dt>Trap</dt><dd>Controlled exception transfer.</dd><dt>Trap frame</dt><dd>Saved register words.</dd></dl></section><section class="guide-card"><h3>Owner / before / after / layer</h3><p><b>Before:</b> helper call or fault. <b>Owners:</b> runtime/entry/handler. <b>After:</b> helper return or <code>mret</code>. <b>Layer:</b> runtime/machine.</p></section><section class="guide-card"><h3>Questions</h3><ul><li>Who advances <code>mepc</code>?</li><li>Does every image link the strong entry?</li><li>What is unsupported?</li></ul></section><section class="guide-card"><h3>Moved elsewhere</h3><p>Exact frame, CSR table, and limitations stay in Deep Dive/spec.</p></section><section class="guide-card wide"><h3>Exact references</h3><p><code>src/sw/runtime/runtime.c</code>; <code>trap_entry.S</code>; <code>trap_runtime.c</code>; <code>src/sw/include/frog/csr.h</code>; <code>wiki/src/sw/platform-stack/csr-and-traps.md</code>.</p></section>
+  </div></template>
+  <template class="presenter-guide" id="guide-7" data-kind="guide" data-title="Presenter guide · MMIO Software Interface"><div class="guide-grid">
+    <section class="guide-card wide"><h3>After this slide, the audience should understand…</h3><p>MMIO lets normal loads/stores access hardware; <code>frog_ledr_write</code> gives the raw address/mask a typed application interface.</p></section><section class="guide-card wide"><h3>Explain it naturally</h3><p>No special “light LED” instruction exists. The inline API masks the value, adds offset <code>0x38</code> to the MMIO base, and performs one volatile store to <code>0x2000_0038</code>.</p></section><section class="guide-card"><h3>Terms</h3><dl><dt>MMIO</dt><dd>Device registers in address space.</dd><dt>Volatile</dt><dd>Every access must occur.</dd><dt>Mask</dt><dd>Keeps implemented bits.</dd></dl></section><section class="guide-card"><h3>Owner / before / after / layer</h3><p><b>Before:</b> API call. <b>Owner:</b> <code>mmio.h</code>; hardware owns decode. <b>After:</b> LED register. <b>Layer:</b> API → machine.</p></section><section class="guide-card"><h3>Questions</h3><ul><li>Why volatile?</li><li>Why mask to <code>0x3ff</code>?</li><li>Where is the address canonical?</li></ul></section><section class="guide-card"><h3>Moved elsewhere</h3><p>Address decoder internals stay in Chip Design; full tables stay in YAML/MAS.</p></section><section class="guide-card wide"><h3>Exact references</h3><p><code>src/sw/include/frog/mmio.h</code>; generated <code>memory_map.h</code>; <code>cfg/memory_map.yaml</code>; <code>wiki/src/sw/platform-stack/mmio.md</code>.</p></section>
+  </div></template>
+  <template class="presenter-guide" id="guide-8" data-kind="guide" data-title="Presenter guide · Reusable Platform Libraries"><div class="guide-grid">
+    <section class="guide-card wide"><h3>After this slide, the audience should understand…</h3><p>FROG libraries package repeated device work into small display, input, board/UART, and console services.</p></section><section class="guide-card wide"><h3>Explain it naturally</h3><p>Display validates bounds. Keyboard input arbitrates PS/2/UART but returns one event type. UART owns FIFO polling. Console owns cursor/character behavior. Each narrows what applications must know.</p></section><section class="guide-card"><h3>Terms</h3><dl><dt>Bounds-safe</dt><dd>Rejects invalid indices.</dd><dt>Abstraction</dt><dd>Smaller stable interface.</dd><dt>Source-free event</dt><dd>Meaning without transport identity.</dd></dl></section><section class="guide-card"><h3>Owner / before / after / layer</h3><p><b>Before:</b> MMIO/mapped memory. <b>Owner:</b> public headers + runtime C. <b>After:</b> apps/stdio. <b>Layer:</b> services.</p></section><section class="guide-card"><h3>Questions</h3><ul><li>What state is caller-owned?</li><li>Why unify input?</li><li>Does UART format output?</li></ul></section><section class="guide-card"><h3>Moved elsewhere</h3><p>Pixels → VGA deck; Set-2 path → STDIO; packet dispatch → Chip Design.</p></section><section class="guide-card wide"><h3>Exact references</h3><p><code>src/sw/runtime/vga_text.c</code>; <code>vga_font.c</code>; <code>keyboard.c</code>; <code>keyboard_input.c</code>; <code>uart.c</code>; <code>console_io.c</code>; <code>wiki/src/sw/platform-stack/platform-libraries.md</code>.</p></section>
+  </div></template>
+  <template class="presenter-guide" id="guide-9" data-kind="guide" data-title="Presenter guide · Formatted I/O Layer"><div class="guide-grid">
+    <section class="guide-card wide"><h3>After this slide, the audience should understand…</h3><p><code>frog_printf</code>/<code>frog_scanf</code> are high-level consumers of console, display, input, memory, and machine services.</p></section><section class="guide-card wide"><h3>Explain it naturally</h3><p>The default facade owns VGA-console state, a 128-byte line buffer, and unified keyboard state. Output is callback-driven. Input polls until a useful event, echoes through the console, then parses a bounded line. This is a frog-prefixed subset, not hosted libc.</p></section><section class="guide-card"><h3>Terms</h3><dl><dt>Callback</dt><dd>Function supplied to emit or receive one character.</dd><dt>Polling</dt><dd>Repeatedly checking for available input.</dd><dt>Formatting</dt><dd>Values to characters.</dd><dt>Scanning</dt><dd>Bounded text to C values.</dd></dl></section><section class="guide-card"><h3>Owner / before / after / layer</h3><p><b>Before:</b> platform services. <b>Owners:</b> <code>stdio.c</code>/<code>console_io.c</code>. <b>After:</b> application I/O. <b>Layer:</b> top service.</p></section><section class="guide-card"><h3>Questions</h3><ul><li>Is this libc?</li><li>Where does output go?</li><li>Why does input busy-wait?</li><li>Where is the line stored?</li></ul></section><section class="guide-card"><h3>Moved elsewhere</h3><p>Full echo, event decoding, pixel generation, and parsing paths belong to the STDIO presentation.</p></section><section class="guide-card wide"><h3>Exact references</h3><p><code>src/sw/include/frog/stdio.h</code>; <code>src/sw/runtime/stdio.c</code>; <code>console_io.c</code>; <code>keyboard_input.c</code>; <code>wiki/src/sw/platform-stack/console-io.md</code>; STDIO presentation.</p></section>
+  </div></template>
+  <template class="presenter-guide" id="guide-10" data-kind="guide" data-title="Presenter guide · From Reset to Application"><div class="guide-grid">
+    <section class="guide-card wide"><h3>After this slide, the audience should understand…</h3><p>Startup, linker memory, runtime, machine interfaces, and services turn bare RV32I into a usable C platform. <code>main()</code> is the result of preparation.</p></section><section class="guide-card wide"><h3>Explain it naturally</h3><p>Narrate the example: reset reaches <code>_start</code>; symbols create valid stack/BSS; DMEM already contains <code>led_pattern</code>; runtime remains available; the LED API becomes MMIO; the VGA helper writes text memory; return loops.</p></section><section class="guide-card"><h3>Terms</h3><p>No new terms—reuse startup, placement, runtime, MMIO, service, and application.</p></section><section class="guide-card"><h3>Owner / before / after / layer</h3><p><b>Before:</b> bare reset. <b>Owners:</b> every explicit layer. <b>After:</b> useful behavior. <b>Layer:</b> end-to-end.</p></section><section class="guide-card"><h3>Questions</h3><ul><li>Why not reset → main?</li><li>How do linker/startup cooperate?</li><li>How does C reach hardware?</li></ul></section><section class="guide-card"><h3>Moved elsewhere</h3><p>Open artifacts only when asked how linked sections become memory payloads; DevOps owns deployment.</p></section><section class="guide-card wide"><h3>Exact references</h3><p><code>wiki/src/sw/BKM-sw.md</code>; cited platform-stack specs; <code>src/sw/crt0.S</code>; <code>src/sw/frog.ld</code>; <code>src/sw/runtime/</code>; <code>src/sw/include/frog/</code>; <code>cfg/memory_map.yaml</code>.</p></section>
+  </div></template>
+
+  <template id="deep-walk" data-kind="deep" data-title="Walk the Software Stack"><div class="deep"><p>Start from <code>main()</code>. Each branch exposes the real call chain, source owner, implementation excerpt, and next lower dependency.</p><div class="explorer"><div class="tree" role="tablist"><button class="selected" data-node="walk-main" role="tab" aria-selected="true">main() · application</button><button data-node="walk-api" role="tab">├─ frog_ledr_write</button><button class="child" data-node="walk-mmio" role="tab">│ └─ frog_mmio_write32</button><button data-node="walk-display" role="tab">├─ VGA text + console</button><button data-node="walk-input" role="tab">├─ keyboard input</button><button data-node="walk-stdio" role="tab">├─ formatted I/O</button><button data-node="walk-assume" role="tab">└─ execution assumptions</button><button class="child" data-node="walk-start" role="tab">  ├─ _start in crt0</button><button class="child" data-node="walk-link" role="tab">  ├─ linker symbols</button><button class="child" data-node="walk-run" role="tab">  └─ runtime + traps</button></div><div class="detail">
+    <article id="walk-main"><h3><code>main()</code> · application</h3><div class="call-chain">reset → _start → main<br>main → frog_ledr_write<br>main → frog_vga_text_write_string<br>return → .Lhalt</div><dl><dt>Owner</dt><dd>Program source. The real <code>src/sw/runtime/mmio_basic.c</code> uses <code>frog_ledr_write(0x155u)</code>; the deck's shorter program adds one display call to expose another service branch.</dd><dt>Why</dt><dd>Keeps application intent separate from machine preparation.</dd><dt>Next</dt><dd>Choose an API branch or inspect the execution assumptions already established before the call.</dd><dt>Layer</dt><dd>Application.</dd></dl></article>
+    <article id="walk-api" hidden><h3><code>frog_ledr_write</code> · typed platform API</h3><div class="call-chain">main → frog_ledr_write<br>→ frog_mmio_write32(FROG_MMIO_LEDR_OFFSET, value &amp; FROG_MMIO_LEDR_MASK)</div><pre>static inline void frog_ledr_write(uint32_t value) {
+  frog_mmio_write32(FROG_MMIO_LEDR_OFFSET,
+                    value &amp; FROG_MMIO_LEDR_MASK);
+}</pre><dl><dt>Owner</dt><dd><code>src/sw/include/frog/mmio.h</code>.</dd><dt>Why</dt><dd>Names the device action and centralizes the ten-bit mask.</dd><dt>Next</dt><dd><code>frog_mmio_write32</code> performs the machine-visible store.</dd><dt>Layer</dt><dd>Platform API.</dd></dl></article>
+    <article id="walk-mmio" hidden><h3><code>frog_mmio_write32</code> · machine interface</h3><div class="call-chain">FROG_MMIO_BASE + 0x38 → 0x20000038 → volatile 32-bit store → LEDR register</div><pre>*(volatile uint32_t *)(uintptr_t)
+  (FROG_MMIO_BASE + offset) = value;</pre><dl><dt>Owner</dt><dd><code>src/sw/include/frog/mmio.h</code>; constants are generated in <code>frog/memory_map.h</code> from <code>cfg/memory_map.yaml</code>.</dd><dt>Why</dt><dd>Makes a hardware register accessible through a normal CPU store while preserving every observable access.</dd><dt>Next</dt><dd>The hardware address decoder owns what the register does.</dd><dt>Layer</dt><dd>Machine interface.</dd></dl></article>
+    <article id="walk-display" hidden><h3>VGA text and console · reusable services</h3><div class="call-chain">frog_vga_text_write_string → frog_vga_text_bytes → mapped byte store<br>frog_console_putc → frog_vga_text_write → mapped byte store</div><pre>text_memory[index++] = (uint8_t)text[written++];</pre><dl><dt>Owner</dt><dd><code>src/sw/runtime/vga_text.c</code> validates row/column bounds. <code>console_io.c</code> owns caller-provided cursor and clipping state.</dd><dt>Why</dt><dd>Applications use rows, columns, strings, and characters rather than repeated address arithmetic.</dd><dt>Next</dt><dd>The VGA presentation explains how these bytes become pixels.</dd><dt>Layer</dt><dd>Platform service.</dd></dl></article>
+    <article id="walk-input" hidden><h3>Keyboard input · stateful polling service</h3><div class="call-chain">frog_keyboard_input_poll<br>→ configured PS/2 or UART poll callback<br>→ frog_keyboard_decode_set2<br>→ frog_keyboard_event_t</div><pre>source = input->owner != FROG_KEYBOARD_SOURCE_NONE
+       ? input->owner : input->next_source;
+source_result = config->poll(config->context, &amp;scancode_byte);</pre><dl><dt>Owner</dt><dd><code>keyboard_input.c</code> owns source arbitration; caller-owned <code>frog_keyboard_input_t</code> stores decoder state, active owner, and next source. <code>keyboard.c</code> owns modifier/prefix state and event meaning.</dd><dt>Why</dt><dd>Both transports produce the same event interface without leaking the source to applications.</dd><dt>Next</dt><dd><code>frog_console_input_feed_event</code> filters pressed ASCII events for console input.</dd><dt>Layer</dt><dd>Platform service.</dd></dl></article>
+    <article id="walk-stdio" hidden><h3>Formatted I/O · composition above services</h3><div class="call-chain">frog_printf → frog_vprintf → frog_output_vprintf<br>→ output.putc → frog_console_putc → frog_vga_text_write<br><br>frog_scanf → frog_input_vscanf → frog_readline<br>→ input.getc → frog_stdio_getc → frog_keyboard_input_poll</div><dl><dt>Owner</dt><dd><code>src/sw/runtime/stdio.c</code> owns the default facade and static state; <code>console_io.c</code> owns formatting, line collection, and parsing.</dd><dt>Why</dt><dd>Provides familiar application I/O without implying hosted libc.</dd><dt>Next</dt><dd>The STDIO presentation follows callbacks, echo, decoding, pixels, and parsing end to end.</dd><dt>Layer</dt><dd>Application-facing service.</dd></dl></article>
+    <article id="walk-assume" hidden><h3>Execution assumptions · conditions below <code>main()</code></h3><div class="call-chain">linked placement + stack + zero state + mtvec + runtime helpers → safe C entry</div><dl><dt>Owner</dt><dd><code>frog.ld</code>, <code>crt0.S</code>, and runtime sources.</dd><dt>Why</dt><dd>Reset provides none of C's language-level expectations by itself.</dd><dt>Next</dt><dd>Inspect startup, linker, or runtime branches.</dd><dt>Layer</dt><dd>Link-time, startup, and runtime contracts.</dd></dl></article>
+    <article id="walk-start" hidden><h3><code>_start</code> in <code>crt0</code></h3><div class="call-chain">reset → _start → set sp → clear BSS → install mtvec → call main → .Lhalt</div><pre>la sp, __stack_top
+la t0, __bss_start
+la t1, __bss_end
+...
+call main</pre><dl><dt>Owner</dt><dd><code>src/sw/crt0.S</code>.</dd><dt>Why</dt><dd>Creates the minimum C environment. Initialized <code>.data</code> is already in DMEM and is not copied.</dd><dt>Next</dt><dd><code>main()</code>, or the deterministic terminal loop if it returns.</dd><dt>Layer</dt><dd>Startup.</dd></dl></article>
+    <article id="walk-link" hidden><h3>Linker symbols · placement interface</h3><div class="call-chain">cfg/memory_map.yaml → frog.ld MEMORY<br>frog.ld → __stack_top / __bss_start / __bss_end → crt0.S</div><pre>__stack_top = ORIGIN(DMEM) + LENGTH(DMEM);
+ASSERT(__bss_end &lt;= __stack_bottom,
+       "DMEM data/BSS overlaps reserved stack")</pre><dl><dt>Owner</dt><dd><code>src/sw/frog.ld</code>; the MEMORY values are generated from <code>cfg/memory_map.yaml</code>.</dd><dt>Why</dt><dd>Lets final layout supply exact addresses to startup without hard-coded duplicates.</dd><dt>Next</dt><dd>The ELF and extracted memory payloads carry the placement into the machine.</dd><dt>Layer</dt><dd>Link-time contract.</dd></dl></article>
+    <article id="walk-run" hidden><h3>Runtime and traps · execution continuity</h3><div class="call-chain">compiler helper call → memcpy / memset → return<br>exception → frog_trap_entry → frog_trap_handler → mret</div><pre>csrr a0, mcause
+csrr a1, mepc
+csrr a2, mtval
+call frog_trap_handler</pre><dl><dt>Owner</dt><dd><code>runtime.c</code>, <code>trap_entry.S</code>, and <code>trap_runtime.c</code>.</dd><dt>Why</dt><dd>Supplies compiler-required helpers and a defined recovery path for trap-aware images.</dd><dt>Next</dt><dd>Normal helper return or <code>mret</code> to the handler-selected PC.</dd><dt>Layer</dt><dd>Runtime and machine interface.</dd></dl></article>
+  </div></div></div></template>
+
+  <template id="term-crt0" data-kind="term" data-title="Term · crt0"><div class="popup"><p><strong><code>crt0</code></strong> is the reset-entry code that creates the minimum state C expects before calling <code>main()</code>.</p><p>FROG's implementation is <code>src/sw/crt0.S</code>; its entry symbol is <code>_start</code>.</p></div></template>
+  <template id="term-bss" data-kind="term" data-title="Term · .bss"><div class="popup"><p><strong><code>.bss</code></strong> is the linker section for static-duration objects that C requires to begin as zero, such as the example's <code>boot_count</code>.</p><p>It is <code>NOLOAD</code>: no zero bytes are stored in the image. <code>crt0</code> clears the range at reset.</p></div></template>
+  <template id="term-linker-symbol" data-kind="term" data-title="Term · linker symbol"><div class="popup"><p>A <strong>linker symbol</strong> is a name whose final value is computed while the program is linked, often an address or boundary.</p><p><code>__stack_top</code>, <code>__bss_start</code>, and <code>__bss_end</code> let <code>crt0.S</code> use the layout decided by <code>frog.ld</code>.</p></div></template>
+  <template id="term-mmio" data-kind="term" data-title="Term · MMIO"><div class="popup"><p><strong>Memory-mapped I/O (MMIO)</strong> places hardware registers inside the CPU address space. A normal load or store at a mapped address becomes a device access.</p><p>In FROG, the MMIO aperture begins at <code>0x20000000</code>.</p></div></template>
+  <template id="term-volatile" data-kind="term" data-title="Term · volatile"><div class="popup"><p><strong><code>volatile</code></strong> tells the compiler that each read or write is externally observable and must occur as written.</p><p>It does not make an access atomic or provide synchronization. Here it preserves device-register transactions.</p></div></template>
+  <template id="term-csr" data-kind="term" data-title="Term · CSR"><div class="popup"><p>A RISC-V <strong>control and status register (CSR)</strong> holds machine control or exception state.</p><p>FROG's trap path uses <code>mtvec</code>, <code>mcause</code>, <code>mepc</code>, and <code>mtval</code>, within the subset implemented by this CPU.</p></div></template>
+  <template id="term-callback" data-kind="term" data-title="Term · callback"><div class="popup"><p>A <strong>callback</strong> is a function supplied to another service. <code>frog_output_t</code> stores a <code>putc</code> callback and context; formatting calls it once per emitted character.</p></div></template>
+  <template id="term-polling" data-kind="term" data-title="Term · polling"><div class="popup"><p><strong>Polling</strong> repeatedly checks whether a device or service has data. FROG input reports <code>EMPTY</code>, <code>EVENT</code>, or <code>ERROR</code>.</p><p><code>frog_stdio_getc</code> deliberately loops until a useful character or an error; there is no operating-system wait primitive underneath it.</p></div></template>
+
+  <template id="example-startup" data-kind="example" data-title="Example · startup state for the recurring program"><div class="popup"><div class="cols"><div><h3>Before <code>main()</code></h3><ul><li><code>led_pattern</code> already contains <code>0x155</code> in the DMEM image.</li><li><code>boot_count</code> has been cleared to zero by <code>crt0</code>.</li><li><code>sp</code> points at <code>__stack_top</code>.</li><li><code>mtvec</code> names <code>frog_trap_entry</code>.</li></ul></div><div><h3>After <code>main()</code> returns</h3><p>Control returns to <code>crt0.S</code> and reaches <code>.Lhalt</code>, an intentional infinite loop. FROG does not invent an operating-system exit service.</p></div></div></div></template>
+  <template id="example-placement" data-kind="example" data-title="Example · one program mapped into memory"><div class="popup"><table class="exact"><tr><th>C element</th><th>Section</th><th>Physical region</th><th>Reset behavior</th></tr><tr><td><code>main()</code> and <code>"FROG READY"</code></td><td><code>.text/.rodata</code></td><td>IMEM</td><td>Fetched directly</td></tr><tr><td><code>led_pattern = 0x155</code></td><td><code>.data</code></td><td>DMEM</td><td>Already present in image</td></tr><tr><td><code>boot_count</code></td><td><code>.bss</code></td><td>DMEM</td><td>Cleared by <code>crt0</code></td></tr><tr><td>calls and locals</td><td>reserved stack</td><td>top of DMEM</td><td><code>sp = __stack_top</code></td></tr></table></div></template>
+  <template id="example-symbol-contract" data-kind="example" data-title="Example · why startup uses linker symbols"><div class="popup"><p>If the program's data grows, the final BSS boundary moves. <code>frog.ld</code> recomputes <code>__bss_end</code>; <code>crt0.S</code> still clears the correct range without changing one hard-coded address.</p><p>The link also asserts that BSS has not crossed into the reserved 4 KiB stack.</p><pre>ASSERT(__bss_end &lt;= __stack_bottom,
+       "DMEM data/BSS overlaps reserved stack")</pre></div></template>
+  <template id="example-led" data-kind="example" data-title="Example · LEDR address and mask"><div class="popup"><pre>FROG_MMIO_BASE         = 0x20000000
+FROG_MMIO_LEDR_OFFSET = 0x00000038
+effective address      = 0x20000038
+FROG_MMIO_LEDR_MASK   = 0x000003ff</pre><p><code>frog_ledr_write(0x155)</code> masks the value to LEDR[9:0], then performs one volatile 32-bit store to <code>0x20000038</code>.</p></div></template>
+
+  <template id="source-crt0" data-kind="source" data-title="Source · src/sw/crt0.S"><div class="deep"><div class="cols"><div class="deep-card"><h3>Current assembly</h3><pre>_start:
+  la sp, __stack_top
+  la t0, __bss_start
+  la t1, __bss_end
+.Lbss_loop:
+  bgeu t0, t1, .Lmain
+  sw zero, 0(t0)
+  addi t0, t0, 4
+  j .Lbss_loop
+.Lmain:
+  la t0, frog_trap_entry
+  .word 0x30529073  # csrw mtvec,t0
+  call main
+.Lhalt:
+  j .Lhalt
+
+.weak frog_trap_entry
+frog_trap_entry:
+  j frog_trap_entry</pre></div><div class="deep-card"><h3>Exact contract</h3><ul><li><code>_start</code> is the ELF entry.</li><li>4 KiB stack is reserved at the top of 64 KiB DMEM.</li><li>BSS is cleared over linker-defined word-aligned boundaries.</li><li>No data copy: builder extracts <code>.data</code> into DMEM.</li><li>Weak trap entry loops unless a trap-aware image links the strong entry.</li><li>A returning <code>main</code> enters <code>.Lhalt</code>.</li></ul></div></div><p><b>References:</b> <code>src/sw/crt0.S</code>; <code>src/sw/frog.ld</code>; <code>wiki/src/sw/platform-stack/startup.md</code>.</p></div></template>
+  <template id="source-linker" data-kind="source" data-title="Source · src/sw/frog.ld and canonical regions"><div class="deep"><table class="exact"><tr><th>Region</th><th>Base / size</th><th>Role</th></tr><tr><td>IMEM</td><td><code>0x0000_0000</code> / 64 KiB</td><td><code>.text</code> includes text/rodata/srodata</td></tr><tr><td>DMEM</td><td><code>0x1000_0000</code> / 64 KiB</td><td><code>.data</code>, <code>.bss</code>, signature, stack</td></tr><tr><td>MMIO</td><td><code>0x2000_0000</code> / 64 KiB</td><td>device registers; no image payload</td></tr><tr><td>VGA Text</td><td><code>0x2000_1000</code> / 4 KiB</td><td><code>.vga_text</code></td></tr><tr><td>VGA Font</td><td><code>0x2000_2000</code> / 4 KiB</td><td><code>.vga_font</code></td></tr></table><div class="cols"><div class="deep-card"><h3>Hand-owned policy</h3><p>Entry, section policy, symbols, stack reserve, and collision assertion live in <code>frog.ld</code>.</p></div><div class="deep-card"><h3>Generated values</h3><p>The linker <code>MEMORY</code> block and <code>memory_map.h</code> consume <code>cfg/memory_map.yaml</code>. Check with <code>-memory_map_check</code>.</p></div></div><p>Current section names are <code>.vga_text</code>/<code>.vga_font</code>. References: <code>src/sw/frog.ld</code>; <code>cfg/memory_map.yaml</code>; <code>wiki/src/sw/platform-stack/linker.md</code>.</p></div></template>
+  <template id="source-linker-startup" data-kind="source" data-title="Source · linker definitions and crt0 uses"><div class="deep"><div class="cols"><div class="deep-card"><h3><code>src/sw/frog.ld</code></h3><pre>.bss (NOLOAD) : ALIGN(4) {
+  __bss_start = .;
+  *(.bss*) *(.sbss*) *(COMMON)
+  . = ALIGN(4);
+  __bss_end = .;
+} &gt; DMEM
+__stack_size = 0x1000;
+__stack_top = ORIGIN(DMEM)+LENGTH(DMEM);
+__stack_bottom = __stack_top-__stack_size;
+ASSERT(__bss_end &lt;= __stack_bottom, ...)</pre></div><div class="deep-card"><h3><code>src/sw/crt0.S</code></h3><pre>la sp, __stack_top
+la t0, __bss_start
+la t1, __bss_end</pre><p><code>__data_start/end</code> are exported too, but current startup does not use them for a copy because DMEM already contains <code>.data</code>.</p></div></div><p><b>Ownership:</b> linker decides/proves addresses; startup performs initialization.</p></div></template>
+  <template id="deep-trap" data-kind="deep" data-title="Deep Dive · trap frame and recovery"><div class="deep"><div class="cols"><div class="deep-card"><h3>64-byte frame</h3><table class="exact"><tr><td>0–28</td><td><code>ra, t0–t6</code></td></tr><tr><td>32–60</td><td><code>a0–a7</code></td></tr></table><p>Entry reads <code>mcause→a0</code>, <code>mepc→a1</code>, <code>mtval→a2</code>, then calls <code>frog_trap_handler</code>.</p></div><div class="deep-card"><h3>Weak C policy</h3><pre>void frog_trap_handler(uint32_t cause,
+                       uint32_t pc,
+                       uint32_t value) {
+  frog_csr_write(mepc, pc + 4u);
+}</pre><p>+4 matches FROG’s 32-bit-only instructions. The handler owns the return PC.</p></div></div><p><code>illegal-trap-runtime</code> proves three illegal traps, recovery, signature <code>0x54524150</code>, and LEDR=3. No interrupts, vectored mode, nested traps, other privilege modes, or compressed instructions. Sources: <code>trap_entry.S</code>, <code>trap_runtime.c</code>, <code>csr-and-traps.md</code>.</p></div></template>
+  <template id="source-mmio" data-kind="source" data-title="Source · MMIO constants and LED accessor"><div class="deep"><div class="cols"><div class="deep-card"><h3><code>src/sw/include/frog/mmio.h</code></h3><pre>static inline void frog_mmio_write32(
+  uint32_t offset, uint32_t value) {
+  *(volatile uint32_t *)(uintptr_t)
+    (FROG_MMIO_BASE + offset) = value;
+}
+static inline void frog_ledr_write(uint32_t v) {
+  frog_mmio_write32(FROG_MMIO_LEDR_OFFSET,
+                    v &amp; FROG_MMIO_LEDR_MASK);
+}</pre></div><div class="deep-card"><h3>Generated constants</h3><table class="exact"><tr><td>base</td><td><code>0x20000000</code></td></tr><tr><td>offset</td><td><code>0x38</code></td></tr><tr><td>mask</td><td><code>0x000003ff</code></td></tr><tr><td>address</td><td><code>0x20000038</code></td></tr></table></div></div><p><b>Canonical:</b> <code>cfg/memory_map.yaml</code>. <b>Generated:</b> <code>memory_map.h</code>. <b>Behavior:</b> <code>mmio.h</code> and <code>platform-stack/mmio.md</code>.</p></div></template>
+  <template id="source-runtime" data-kind="source" data-title="Source · runtime helpers and trap entry"><div class="deep"><div class="cols"><div class="deep-card"><h3><code>src/sw/runtime/runtime.c</code></h3><pre>void *memset(void *destination, int value,
+             size_t count) {
+  unsigned char *bytes = destination;
+  while (count-- != 0u) {
+    *bytes++ = (unsigned char)value;
+  }
+  return destination;
+}</pre><p><code>memcpy</code> follows the same small freestanding style.</p></div><div class="deep-card"><h3><code>src/sw/runtime/trap_entry.S</code></h3><pre>addi sp, sp, -64
+sw ra, 0(sp)   # plus t0-t6, a0-a7
+csrr a0, mcause
+csrr a1, mepc
+csrr a2, mtval
+call frog_trap_handler
+# restore frame
+mret</pre></div></div><p>References: <code>runtime.c</code>; <code>trap_entry.S</code>; <code>trap_runtime.c</code>; <code>csr-and-traps.md</code>.</p></div></template>
+
+  <template id="deep-input" data-kind="deep" data-title="Deep Dive · keyboard and input state"><div class="deep"><div class="cols"><div class="deep-card"><h3>Caller-owned state</h3><pre>typedef struct {
+  frog_keyboard_state_t keyboard;
+  frog_scancode_source_config_t ps2;
+  frog_scancode_source_config_t uart;
+  frog_keyboard_source_t owner;
+  frog_keyboard_source_t next_source;
+} frog_keyboard_input_t;</pre><p>The decoder state retains break/extended prefixes plus Shift and Caps Lock. The input state retains the active source while a multi-byte sequence is incomplete.</p></div><div class="deep-card"><h3>Polling and recovery</h3><pre>config->poll(context, &amp;scancode_byte)
+  → EMPTY | BYTE | ERROR
+frog_keyboard_decode_set2(...)
+  → PENDING | EVENT | ERROR</pre><p>When no source owns a partial sequence, polling checks the configured next source, then the other source. Error recovery clears the transport and decoder state.</p></div></div><table class="exact"><tr><th>Stage</th><th>Input</th><th>Output</th><th>Owner</th></tr><tr><td>Transport poll</td><td>PS/2 or UART FIFO</td><td>raw byte / empty / error</td><td><code>keyboard_input.c</code>, <code>uart.c</code>, <code>ps2.h</code></td></tr><tr><td>Decode</td><td>raw byte sequence</td><td><code>frog_keyboard_event_t</code></td><td><code>keyboard.c</code></td></tr><tr><td>Console filter</td><td>pressed key event</td><td>ASCII control/printable character</td><td><code>console_input.c</code></td></tr><tr><td>STDIO wait</td><td>poll results</td><td>one echoed character</td><td><code>stdio.c</code></td></tr></table><p>The STDIO presentation owns the full Shift+A and end-to-end input journey. This Deep Dive only establishes software state, arbitration, polling, recovery, and the raw-to-meaning boundary.</p></div></template>
+
+  <template id="source-services" data-kind="source" data-title="Source · platform service ownership"><div class="deep"><table class="exact"><tr><th>Service</th><th>Interface → implementation</th><th>Owns / does not own</th></tr><tr><td>Text/font</td><td><code>vga_text.h/vga_font.h → *.c</code></td><td>bounds and mapped bytes; not pixels</td></tr><tr><td>Keyboard</td><td><code>keyboard.h → keyboard.c</code></td><td>decoder/modifier state to events; not wire timing</td></tr><tr><td>Unified input</td><td><code>keyboard_input.h → keyboard_input.c</code></td><td>PS/2/UART polling, ownership, recovery</td></tr><tr><td>UART input</td><td><code>uart.h → uart.c</code></td><td>FIFO polling and blocking convenience; not formatting</td></tr><tr><td>Console</td><td><code>console_io.h → console_io.c</code></td><td>caller-owned cursor, callbacks, bounded I/O</td></tr></table><div class="cols"><div class="deep-card"><h3>VGA text write</h3><pre>text_memory[index++] =
+  (uint8_t)text[written++];</pre></div><div class="deep-card"><h3>Blocking UART convenience</h3><pre>while (!frog_uart_try_getc(&amp;value)) {
+}
+return value;</pre></div></div><p>The VGA deck owns bytes to pixels. The STDIO deck owns complete keys to characters to values. References: <code>platform-libraries.md</code>; <code>display.md</code>; <code>mmio.md</code>.</p></div></template>
+  <template id="source-stdio" data-kind="source" data-title="Source · formatted I/O call chains"><div class="deep"><div class="cols"><div class="deep-card"><h3>Output composition</h3><pre>frog_printf → frog_vprintf
+→ frog_output_vprintf → output.putc
+→ frog_console_putc → frog_vga_text_write</pre></div><div class="deep-card"><h3>Input composition</h3><pre>frog_scanf → frog_vscanf
+→ frog_input_vscanf → frog_readline
+→ unified keyboard events → bounded parser</pre></div></div><p>The default facade owns a 128-byte line buffer. <code>%s</code> requires width and a capacity-aware destination. This deck only locates the service; <a href="frog-stdio-hardware-software-architecture.html">the STDIO presentation</a> owns callbacks, echo, Set-2, pixels, and parsing end to end.</p></div></template>
+  <template id="deep-artifacts" data-kind="deep" data-title="Deep Dive · one link, four memory payloads"><div class="deep"><div class="cols"><div class="deep-card"><h3>Build chain</h3><pre>selector manifest → RV32I compile
+→ hardware-aware ELF → section extraction
+→ IMEM / DMEM / VGA text / VGA font
+→ authenticated generated manifest</pre></div><div class="deep-card"><h3>Current extraction</h3><table class="exact"><tr><td><code>.text</code></td><td>IMEM</td></tr><tr><td><code>.data</code></td><td>DMEM</td></tr><tr><td><code>.vga_text</code></td><td>VGA text</td></tr><tr><td><code>.vga_font</code></td><td>VGA font</td></tr></table><p>BSS is <code>NOLOAD</code> and is cleared by startup.</p></div></div><p>ELF, map, size, symbols, disassembly, BIN, HEX, MIFs, and manifest live under ignored <code>workdir/build/software_images/&lt;selector&gt;/</code>. Sources: <code>tools/build/software_image.py</code>; <code>software-image-artifacts.md</code>; <code>program-integration.md</code>. <a href="frog-devops-engineering-infrastructure.html">DevOps</a> owns full deployment.</p></div></template>
+
   <script src="assets/frog-presentation-series.js"></script>
+  <script>
+    (()=>{"use strict";const d=document.getElementById("learning-dialog"),t=document.getElementById("dialog-title"),b=document.getElementById("dialog-body"),g=document.getElementById("presenter-guide"),c=document.getElementById("dialog-close");function explorer(){const q=[...b.querySelectorAll("[data-node]")];q.forEach(x=>x.onclick=()=>{q.forEach(y=>{const s=x===y;y.classList.toggle("selected",s);y.setAttribute("aria-selected",s)});b.querySelectorAll(".detail article").forEach(a=>a.hidden=a.id!==x.dataset.node)})}function open(id){const x=document.getElementById(id);if(!x)return;d.className=`learning kind-${x.dataset.kind||"deep"}`;t.textContent=x.dataset.title||"Presenter learning";b.replaceChildren(x.content.cloneNode(true));explorer();d.showModal();c.focus()}g.onclick=()=>open(document.querySelector("[data-slide].is-active")?.dataset.guide);document.querySelectorAll("[data-open]").forEach(x=>x.onclick=()=>open(x.dataset.open));c.onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()};window.addEventListener("keydown",e=>{if(d.open){e.preventDefault();e.stopPropagation();if(e.key==="Escape")d.close();return}if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key.toLowerCase()==="g"){e.preventDefault();e.stopPropagation();g.click()}},true)})();
+  </script>
 </body>
 </html>
