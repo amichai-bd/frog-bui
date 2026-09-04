@@ -39,7 +39,7 @@ section; discovery never creates a top-navbar entry.
 
 ## Navigation Experience
 
-The explicit top navbar order is F.R.O.G Overview, Execution Atlas, Presentations, Project, Source, Tools, Agents, and the external GitHub repository link. Overview, Execution Atlas, and Presentations have no sidebar. The atlas tab owns a dedicated wrapper page with normal embedded and webpage-expanded views. The Presentations tab owns a Markdown hub whose six cards open the checked-in Autonomous AI-to-FPGA Loop, Chip Design, DevOps & Engineering Infrastructure, CPU Software Stack, FROG stdio — Hardware & Software Architecture, and VGA Architecture decks.
+The explicit top navbar order is F.R.O.G Overview, Execution Atlas, Presentations, Project, Source, Tools, Agents, and the external GitHub repository link. Overview, Execution Atlas, and Presentations have no sidebar. The atlas tab owns a dedicated wrapper page with normal embedded and webpage-expanded views. The Presentations tab owns a Markdown hub whose six cards open the checked-in FROG System Overview, Chip Design, DevOps & Engineering Infrastructure, CPU Software Stack, VGA Architecture, and FROG stdio — Hardware & Software Architecture decks.
 Project, Configuration (within the Project section), Source, and Tools use hierarchical section trees. Agents renders
 `AGENTS.md` and presents exactly DevOps and Git Issues as its sidebar groups.
 

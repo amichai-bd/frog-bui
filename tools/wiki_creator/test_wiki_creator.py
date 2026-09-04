@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 import tempfile
 import unittest
 from contextlib import contextmanager
@@ -183,19 +184,19 @@ class WikiCreatorTests(unittest.TestCase):
             atlas_page = (output / "execution-atlas.html").read_text(encoding="utf-8")
             presentations = (output / "wiki-presentations-readme.html").read_text(encoding="utf-8")
             deck_names = (
-                "frog-autonomous-ai-loop.html",
+                "frog-system-overview.html",
                 "frog-chip-design.html",
                 "frog-devops-engineering-infrastructure.html",
                 "frog-cpu-software-stack.html",
-                "frog-stdio-hardware-software-architecture.html",
                 "frog-vga-architecture.html",
+                "frog-stdio-hardware-software-architecture.html",
             )
             presentation_decks = {
                 name: (output / "wiki" / "presentations" / name).read_text(encoding="utf-8")
                 for name in deck_names
             }
             slide_counts = {
-                "frog-autonomous-ai-loop.html": 15,
+                "frog-system-overview.html": 9,
                 "frog-chip-design.html": 12,
                 "frog-devops-engineering-infrastructure.html": 15,
                 "frog-cpu-software-stack.html": 10,
@@ -204,6 +205,8 @@ class WikiCreatorTests(unittest.TestCase):
             }
             series_css = (output / "wiki" / "presentations" / "assets" / "frog-presentation-series.css").read_text(encoding="utf-8")
             series_js = (output / "wiki" / "presentations" / "assets" / "frog-presentation-series.js").read_text(encoding="utf-8")
+            overview_css = (output / "wiki" / "presentations" / "assets" / "frog-system-overview.css").read_text(encoding="utf-8")
+            overview_js = (output / "wiki" / "presentations" / "assets" / "frog-system-overview.js").read_text(encoding="utf-8")
             stdio_css = (output / "wiki" / "presentations" / "assets" / "frog-stdio-learning.css").read_text(encoding="utf-8")
             stdio_js = (output / "wiki" / "presentations" / "assets" / "frog-stdio-learning.js").read_text(encoding="utf-8")
             architecture = (output / "wiki-project-system-architecture.html").read_text(encoding="utf-8")
@@ -244,12 +247,12 @@ class WikiCreatorTests(unittest.TestCase):
                 self.assertEqual(presentations.count(f'<span>{count} slides</span>'), expected_cards)
             self.assertNotIn("<iframe", presentations)
             for name, title in (
-                ("frog-autonomous-ai-loop.html", "Autonomous AI-to-FPGA Loop"),
+                ("frog-system-overview.html", "FROG System Overview"),
                 ("frog-chip-design.html", "Chip Design"),
                 ("frog-devops-engineering-infrastructure.html", "DevOps &amp; Engineering Infrastructure"),
                 ("frog-cpu-software-stack.html", "CPU Software Stack"),
-                ("frog-stdio-hardware-software-architecture.html", "FROG stdio — Hardware &amp; Software Architecture"),
                 ("frog-vga-architecture.html", "VGA Architecture"),
+                ("frog-stdio-hardware-software-architecture.html", "FROG stdio — Hardware &amp; Software Architecture"),
             ):
                 self.assertIn(f'href="wiki/presentations/{name}"', presentations)
                 self.assertIn(title, presentations)
@@ -267,6 +270,31 @@ class WikiCreatorTests(unittest.TestCase):
                 self.assertIn('id="fullscreen"', deck)
                 self.assertIn('href="../../wiki-presentations-readme.html"', deck)
                 self.assertNotIn("<img", deck)
+            self.assertNotIn("frog-autonomous-ai-loop.html", presentations)
+            self.assertNotIn("Autonomous AI-to-FPGA Loop", presentations)
+            overview_deck = presentation_decks["frog-system-overview.html"]
+            guide_targets = re.findall(r'data-guide="([^"]+)"', overview_deck)
+            guide_templates = set(re.findall(r'<template id="(guide-[^"]+)"', overview_deck))
+            deep_dive_targets = re.findall(r'data-deep-dive="([^"]+)"', overview_deck)
+            deep_dive_templates = set(re.findall(r'<template id="(deep-[^"]+)"', overview_deck))
+            document_ids = re.findall(r'\sid="([^"]+)"', overview_deck)
+            self.assertEqual(len(guide_targets), 9)
+            self.assertEqual(set(guide_targets), guide_templates)
+            self.assertEqual(len(deep_dive_targets), 6)
+            self.assertEqual(set(deep_dive_targets), deep_dive_templates)
+            self.assertEqual(len(document_ids), len(set(document_ids)))
+            self.assertIn("From CPU Core to a Complete FPGA Computer", overview_deck)
+            self.assertIn("What is FROG, and what did we actually build?", overview_deck)
+            self.assertIn('aria-valuemax="9"', overview_deck)
+            self.assertIn('id="learning-dialog"', overview_deck)
+            self.assertIn('id="presenter-guide"', overview_deck)
+            self.assertIn('href="assets/frog-system-overview.css"', overview_deck)
+            self.assertIn('src="assets/frog-system-overview.js"', overview_deck)
+            self.assertNotIn("Autonomous AI-to-FPGA Loop", overview_deck)
+            self.assertIn("showModal", overview_js)
+            self.assertIn("dataset.deepDive", overview_js)
+            self.assertIn("returnFocus", overview_js)
+            self.assertIn("#learning-dialog", overview_css)
             stdio_deck = presentation_decks["frog-stdio-hardware-software-architecture.html"]
             self.assertEqual(stdio_deck.count('class="presenter-guide"'), 11)
             self.assertGreaterEqual(stdio_deck.count('data-deep-dive="'), 12)

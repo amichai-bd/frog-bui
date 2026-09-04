@@ -60,11 +60,11 @@ EXECUTION_ATLAS_PAGE_OUTPUT = "execution-atlas.html"
 PRESENTATIONS_DIRECTIVE = "[[frog-presentations-gallery]]"
 PRESENTATION_SERIES = (
     (
-        "Autonomous AI-to-FPGA Loop",
-        "AI + Full Stack",
-        "How one delegated agent can implement RTL, DV, and embedded software, deploy to the FPGA, interact through UART, observe VGA, and close the evidence loop.",
-        "frog-autonomous-ai-loop.html",
-        "autonomy",
+        "FROG System Overview",
+        "Whole System",
+        "How the custom CPU, software, memories, MMIO, physical I/O, FPGA integration, verification, and tools operate as one complete computer.",
+        "frog-system-overview.html",
+        "overview",
     ),
     (
         "Chip Design",
@@ -88,18 +88,18 @@ PRESENTATION_SERIES = (
         "software",
     ),
     (
-        "FROG stdio — Hardware & Software Architecture",
-        "C I/O + FPGA Interfaces",
-        "Follow one printed character to VGA pixels, then follow a keyboard action back into a typed C value—with implementation deep dives on demand.",
-        "frog-stdio-hardware-software-architecture.html",
-        "stdio",
-    ),
-    (
         "VGA Architecture",
         "Display Pipeline",
         "Text and font memories, glyph lookup, raster timing, dual-clock scanout, and timed-pixel verification.",
         "frog-vga-architecture.html",
         "vga",
+    ),
+    (
+        "FROG stdio — Hardware & Software Architecture",
+        "C I/O + FPGA Interfaces",
+        "Follow one printed character to VGA pixels, then follow a keyboard action back into a typed C value—with implementation deep dives on demand.",
+        "frog-stdio-hardware-software-architecture.html",
+        "stdio",
     ),
 )
 
