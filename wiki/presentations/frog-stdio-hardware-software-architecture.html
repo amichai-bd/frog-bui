@@ -52,23 +52,36 @@ printf(<span class="value">"Hello World"</span>);</pre>
           <p class="claim">Formatting decides <strong>what</strong> characters exist. An output adapter decides <strong>where</strong> they go.</p>
         </header>
         <div class="slide-canvas output-software-story">
-          <div class="stdio-output-chain" aria-label="Format and values become characters, then the default output callback sends them to the VGA console">
-            <div class="chain-node software-node"><small>input</small><strong>format + values</strong><code>"%d", 123</code></div>
-            <span class="chain-arrow" aria-hidden="true">→</span>
-            <div class="chain-node software-node primary"><small>software</small><strong>Formatter</strong><span>creates characters</span></div>
-            <span class="chain-arrow" aria-hidden="true">→</span>
-            <div class="chain-node data-node"><small>result</small><strong class="character-stream"><b>1</b><b>2</b><b>3</b></strong><span>character stream</span></div>
-            <span class="chain-arrow" aria-hidden="true">→</span>
-            <div class="chain-node software-node"><small>destination-independent boundary</small><strong>Output callback</strong><span>sends each character</span></div>
-            <span class="chain-arrow" aria-hidden="true">→</span>
-            <div class="chain-node software-node default-node"><small>FROG default</small><strong>VGA console</strong><span>receives the stream</span></div>
-          </div>
-          <div class="cursor-answer" aria-label="The VGA console cursor supplies the next row and column">
-            <span class="need-label">The stream tells us <strong>WHAT</strong></span>
-            <span class="need-plus">+</span>
-            <span class="cursor-pill software-node"><strong>software cursor</strong><span>row + column tell us WHERE</span></span>
-            <span class="need-equals">=</span>
-            <strong class="ready-message">ready to place the next code</strong>
+          <div class="printf-schematic" aria-label="The formatter emits characters through an output callback. The default callback routes them to the VGA console, whose software cursor supplies the next row and column">
+            <div class="format-request">
+              <small>format + value</small>
+              <code>"%d" <span>+</span> 123</code>
+            </div>
+            <div class="request-signal" aria-hidden="true"><span>format request</span><i></i></div>
+            <div class="formatter-core software-node">
+              <small>WHAT?</small>
+              <strong>Formatter</strong>
+              <span>decides the characters</span>
+            </div>
+            <div class="emitted-signal">
+              <small>emits one at a time</small>
+              <div class="character-stream" aria-label="Characters 1, 2, and 3"><b>1</b><b>2</b><b>3</b></div>
+              <i aria-hidden="true"></i>
+            </div>
+            <div class="callback-junction software-node">
+              <span class="junction-dot" aria-hidden="true"></span>
+              <small>WHERE TO?</small>
+              <strong>output callback</strong>
+            </div>
+            <div class="destination-routes">
+              <div class="default-destination"><small>FROG default</small><strong>VGA console</strong></div>
+              <div class="alternate-destination"><span>another adapter can receive the same characters</span></div>
+            </div>
+            <div class="cursor-signal" aria-hidden="true"><i></i></div>
+            <div class="cursor-coordinate software-node">
+              <div><small>WHERE ON SCREEN?</small><strong>software cursor</strong><span>row 0 · column 3</span></div>
+              <div class="coordinate-crosshair" aria-label="Cursor coordinate row zero, column three"><span class="row-axis">row 0</span><i></i><b></b><span class="column-axis">column 3</span></div>
+            </div>
           </div>
           <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-printf-chain">Real printf call chain</button><button class="learn-more" type="button" data-deep-dive="deep-output-callback">Why use a callback?</button><button class="learn-more" type="button" data-deep-dive="deep-cursor">What the cursor owns</button></div>
           <p class="handoff-question"><strong>Now software knows WHAT and WHERE.</strong> Where can it leave the character for display hardware?</p>
@@ -142,20 +155,31 @@ printf(<span class="value">"Hello World"</span>);</pre>
       <section class="slide" data-slide data-guide="guide-7" aria-labelledby="slide-7-title" tabindex="-1" hidden>
         <header class="slide-head"><p class="eyebrow">Input journey · a core digital-design idea</p><h2 id="slide-7-title">Serial → Parallel → FIFO</h2><p class="claim">One register assembles a byte now. A queue keeps completed bytes safe until software can read them later.</p></header>
         <div class="slide-canvas serial-to-fifo" aria-label="PS/2 serial bits collected into one scan-code byte, buffered by a FIFO, and read by CPU software through MMIO">
-          <div class="serial-fifo-flow">
-            <div class="serial-flow-node wire-node"><span class="layer-tag hardware-tag">PS/2 hardware</span><small>DATA wire · one bit at a time</small><div class="serial-byte" aria-label="The eight payload bits of scan code 0x1C"><b>0</b><b>0</b><b>1</b><b>1</b><b>1</b><b>0</b><b>0</b><b>0</b></div></div>
-            <span class="chain-arrow" aria-hidden="true">→</span>
-            <div class="serial-flow-node receive-node hardware-node"><small>receive register</small><strong class="mono">shift_data[7:0]</strong><span>assembles <em>one</em> byte</span></div>
-            <span class="chain-arrow" aria-hidden="true">→</span>
-            <div class="serial-flow-node valid-node"><small>frame complete</small><strong class="mono">scan code 0x1C</strong><span><span class="mono">scan_code_valid</span> pulse</span></div>
-            <span class="chain-arrow" aria-hidden="true">→</span>
-            <div class="serial-flow-node fifo-node hardware-node"><small>PS/2 FIFO</small><div class="fifo-slots"><b>1C</b><b>next</b><b>next</b></div><span>stores completed bytes</span></div>
-            <span class="chain-arrow" aria-hidden="true">→</span>
-            <div class="serial-flow-node mmio-node memory-node"><small>MMIO boundary</small><strong>status + data</strong><span>CPU reads later</span></div>
-            <span class="chain-arrow" aria-hidden="true">→</span>
-            <div class="serial-flow-node software-node"><span class="layer-tag software-tag">software</span><strong>poll + pop</strong></div>
+          <div class="logic-diagram">
+            <div class="serial-input">
+              <small>PS/2 DATA</small>
+              <strong>serial input</strong>
+              <div class="serial-wave" aria-label="Payload bits arrive least-significant first"><span>0</span><span>0</span><span>1</span><span>1</span><span>1</span><span>0</span><span>0</span><span>0</span></div>
+              <p>one bit on each falling edge</p>
+            </div>
+            <div class="serial-capture-arrow" aria-hidden="true"><span>one bit at a time</span><i></i></div>
+            <div class="register-stage hardware-node">
+              <div class="logic-stage-title"><small>receive register</small><strong class="mono">shift_data[7:0]</strong></div>
+              <div class="register-bank" aria-label="Parallel register value 00011100"><span><small>7</small><b>0</b></span><span><small>6</small><b>0</b></span><span><small>5</small><b>0</b></span><span><small>4</small><b>1</b></span><span><small>3</small><b>1</b></span><span><small>2</small><b>1</b></span><span><small>1</small><b>0</b></span><span><small>0</small><b>0</b></span></div>
+              <p><strong>Builds one byte</strong> from bits arriving over time</p>
+            </div>
+            <div class="parallel-transfer">
+              <span class="valid-strobe"><span class="mono">scan_code_valid</span><small>completion pulse</small></span>
+              <div class="parallel-bus" aria-label="Eight-bit parallel scan code 0x1C"><i></i><strong class="mono">0x1C</strong><small>8-bit parallel value</small></div>
+            </div>
+            <div class="fifo-stage hardware-node">
+              <div class="logic-stage-title"><small>queue</small><strong>PS/2 FIFO</strong></div>
+              <div class="fifo-queue" aria-label="Completed scan bytes waiting in first-in first-out order"><span class="oldest"><small>oldest</small><b>1C</b></span><span><small>next</small><b>F0</b></span><span><small>next</small><b>1C</b></span><span class="empty"><small>free</small><b>—</b></span></div>
+              <p><strong>Stores completed bytes</strong> until the CPU is ready</p>
+            </div>
+            <div class="mmio-boundary"><span>MMIO</span><i></i><small>status + data</small></div>
+            <div class="cpu-reader software-node"><span class="layer-tag software-tag">CPU software</span><strong>poll + pop</strong><code>frog_ps2_scancode_poll</code><small>reads the oldest byte later</small></div>
           </div>
-          <div class="register-fifo-contrast" aria-label="Difference between the receive register and FIFO"><p><strong>Receive register</strong><span>assembles one byte from bits arriving over time</span></p><p><strong>FIFO</strong><span>preserves completed bytes until the CPU is ready</span></p></div>
           <button class="learn-more" type="button" data-deep-dive="deep-serial-parallel">Open the actual receiver state</button>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>07 / 11</span></footer>
