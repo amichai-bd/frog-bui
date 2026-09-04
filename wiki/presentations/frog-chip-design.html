@@ -7,6 +7,15 @@
   <title>FROG Chip Design</title>
   <link rel="stylesheet" href="assets/frog-presentation-series.css">
   <style>
+    .deck-controls { grid-template-columns: auto minmax(8rem, 1fr) auto auto auto; }
+    .slide {
+      gap: clamp(.55rem, 1.25vh, .95rem);
+      padding: clamp(1.15rem, 2.8vh, 2.35rem) clamp(1.6rem, 4.7vw, 5.35rem) clamp(.8rem, 1.8vh, 1.45rem);
+    }
+    .slide-head { gap: clamp(.22rem, .65vh, .45rem); }
+    .slide h2 { max-width: 25ch; font-size: clamp(2rem, min(3.7vw, 5.8vh), 4rem); line-height: 1.02; }
+    .claim { font-size: clamp(.92rem, min(1.3vw, 2.15vh), 1.2rem); line-height: 1.35; }
+    .slide-canvas { align-content: safe center; gap: clamp(.55rem, 1.25vh, .95rem); }
     .nav-pair { display: flex; gap: .55rem; }
     .question { max-width: 18ch; font-size: clamp(2rem, 4.4vw, 4.3rem); line-height: 1.02; letter-spacing: -.04em; }
     .learning-path, .hierarchy, .ownership, .route, .commit-path { display: grid; gap: .7rem; }
@@ -34,12 +43,25 @@
     .decision-arrow { color: var(--accent); font-size: 2rem; }
     .instruction { justify-self: center; padding: .7rem 1.1rem; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--ink); font: 800 clamp(1rem, 1.8vw, 1.55rem)/1.3 ui-monospace, Consolas, monospace; }
     .stage code { color: var(--accent-2); font-size: clamp(.68rem, .86vw, .78rem); }
-    .timeline { display: grid; grid-template-columns: 9rem repeat(5, minmax(0, 1fr)); gap: .38rem; align-items: stretch; }
-    .timeline > * { min-height: 3.25rem; display: grid; place-items: center; padding: .35rem; border: 1px solid var(--line); font-size: clamp(.68rem, .9vw, .82rem); text-align: center; }
-    .timeline .label { place-items: center start; border: 0; color: var(--ink); font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
-    .timeline .hit { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
-    .timeline .wait { border-color: var(--gold); color: var(--gold); }
-    .timeline .bubble { border-style: dashed; color: var(--muted); }
+    .stage-file { display: inline-flex; margin-top: .5rem; padding: .22rem .38rem; border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line)); border-radius: .25rem; background: transparent; color: var(--accent); font: 700 clamp(.68rem, .82vw, .78rem)/1.25 ui-monospace, Consolas, monospace; cursor: pointer; }
+    .stage-file:hover, .stage-file:focus-visible { background: var(--accent-soft); border-color: var(--accent); }
+    .pipeline-slide .pipeline { gap: clamp(.35rem, .7vw, .65rem); }
+    .pipeline-slide .stage { min-height: clamp(10.5rem, 30vh, 17rem); padding: clamp(.65rem, 1.2vw, .95rem); }
+    .pipeline-slide .stage strong { margin: .42rem 0 .5rem; }
+    .pipeline-slide .stage p { margin: 0 0 .38rem; }
+    .pipeline-slide .callout { padding-block: clamp(.55rem, 1.2vh, .8rem); }
+    .hazard-board { display: grid; gap: .65rem; }
+    .hazard-track { display: grid; grid-template-columns: minmax(7.5rem, .7fr) repeat(3, minmax(0, 1fr)); gap: .42rem; align-items: stretch; }
+    .hazard-track.load { grid-template-columns: minmax(7.5rem, .7fr) repeat(5, minmax(0, 1fr)); }
+    .hazard-label, .hazard-step { min-height: 4.25rem; display: grid; align-content: center; padding: .55rem; border: 1px solid var(--line); }
+    .hazard-label { border: 0; padding-left: 0; color: var(--ink); font: 800 clamp(.78rem, 1vw, .95rem)/1.25 ui-monospace, Consolas, monospace; }
+    .hazard-step { position: relative; background: var(--surface); color: var(--muted); font-size: clamp(.68rem, .82vw, .8rem); line-height: 1.3; }
+    .hazard-step:not(:last-child)::after { content: "→"; position: absolute; z-index: 2; right: -.48rem; top: calc(50% - .6rem); color: var(--accent); font-size: 1.15rem; }
+    .hazard-step strong { display: block; margin-bottom: .18rem; color: var(--accent); }
+    .hazard-step.wait { border-color: var(--gold); }
+    .hazard-step.wait strong { color: var(--gold); }
+    .hazard-trigger { display: flex; align-items: center; gap: .3rem; }
+    .hazard-trigger b { color: var(--gold); }
     .route { grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; }
     .route .node { min-height: 8rem; }
     .map-mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
@@ -61,7 +83,7 @@
     .evidence-step:nth-child(3) { min-height: 12rem; }
     .evidence-step:nth-child(4) { min-height: 14rem; }
     .evidence-step strong { display: block; margin-bottom: .4rem; color: var(--ink); }
-    .deep-links { display: flex; flex-wrap: wrap; gap: .55rem; }
+    .deep-links { min-height: 2.45rem; display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-top: .1rem; }
     .deep-button { padding: .48rem .68rem; border: 1px solid var(--accent); border-radius: .3rem; background: transparent; color: var(--accent); cursor: pointer; }
     .final-loop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .55rem; }
     .final-loop .node { min-height: 8rem; }
@@ -79,6 +101,12 @@
     .guide-card h3 { margin-bottom: .25rem; }
     .guide-card p, .guide-card ul { margin-bottom: 0; }
     .close-button { flex: none; }
+    .contracts-slide .ownership { align-items: stretch; }
+    .contracts-slide .contract { display: grid; grid-template-rows: auto auto 1fr; min-height: clamp(10rem, 30vh, 17rem); }
+    .contracts-slide .contract code { min-height: 3.8rem; display: flex; align-items: center; padding: clamp(.72rem, 1.4vw, 1rem); font-size: clamp(.82rem, min(1.12vw, 1.9vh), 1.05rem); line-height: 1.35; }
+    .contracts-slide .equation { margin-block: clamp(.3rem, 1vh, .7rem); }
+    .code-path { margin: 0; }
+    .code-path code { overflow-wrap: anywhere; }
     @media (max-width: 70rem) {
       .owner-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .trace { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -89,7 +117,7 @@
       .learning-path, .hierarchy, .ownership, .decision, .route, .trap-flow, .commit-path, .evidence-ladder, .final-loop, .guide-grid { grid-template-columns: 1fr; }
       .decision-arrow { transform: rotate(90deg); text-align: center; }
       .owner.wide { grid-column: auto; }
-      .timeline { grid-template-columns: 7rem repeat(5, minmax(4.2rem, 1fr)); overflow-x: auto; }
+      .hazard-track, .hazard-track.load { grid-template-columns: minmax(7rem, .7fr) repeat(5, minmax(7rem, 1fr)); overflow-x: auto; }
       .deck-controls { grid-template-columns: auto 1fr auto; }
       #guide { grid-column: 1; grid-row: 2; }
       #fullscreen { grid-column: 3; grid-row: 2; }
@@ -139,7 +167,7 @@
                 <div class="owner wide"><b>rv_cpu</b>rv_if · rv_ctrl · rv_dec/regfile · rv_exe · rv_csr · rv_ma · rv_wb</div>
                 <div class="owner"><b>rv_memory_subsystem</b>core/host rv_ls · IMEM · DMEM · rv_mmio</div>
                 <div class="owner"><b>rv_vga_subsystem</b>text/font memories · raster output</div>
-                <div class="owner"><b>ps2_keyboard</b>serial receive · decoded key data</div>
+                <div class="owner"><b>ps2_keyboard</b>PS/2 Set-2 frame decoding and scan-code FIFO</div>
                 <div class="owner wide"><b>UART path</b>uart_ctrl packets ↔ rv_uart_host_ctrl debug requests</div>
               </div>
             </div>
@@ -150,7 +178,7 @@
         <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; src/rtl/rv_cpu/rv_cpu.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv; wiki/src/rtl/rtl-structure-audit.md.</aside>
       </section>
 
-      <section class="slide" data-slide data-guide="guide-3" tabindex="-1" aria-labelledby="slide-3-title" hidden>
+      <section class="slide contracts-slide" data-slide data-guide="guide-3" tabindex="-1" aria-labelledby="slide-3-title" hidden>
         <header class="slide-head">
           <p class="eyebrow">Contracts before connections</p>
           <h2 id="slide-3-title"><span class="mono">rv_pkg.sv</span> Names Meaning; <span class="mono">macros.svh</span> Names State</h2>
@@ -196,7 +224,7 @@
         <aside class="speaker-notes">[Sources] wiki/src/rtl/MAS/MAS_cpu_control.md; wiki/src/rtl/MAS/MAS_cpu_datapath.md; src/rtl/rv_cpu/rv_ctrl.sv; src/rtl/rv_cpu/rv_exe.sv.</aside>
       </section>
 
-      <section class="slide" data-slide data-guide="guide-5" tabindex="-1" aria-labelledby="slide-5-title" hidden>
+      <section class="slide pipeline-slide" data-slide data-guide="guide-5" tabindex="-1" aria-labelledby="slide-5-title" hidden>
         <header class="slide-head">
           <p class="eyebrow">Walkthrough 1 · one instruction</p>
           <h2 id="slide-5-title">Follow One <span class="mono">ADD</span> Through Q100H–Q104H</h2>
@@ -204,11 +232,11 @@
         </header>
         <div class="slide-canvas">
           <div class="pipeline" aria-label="ADD instruction pipeline">
-            <div class="stage"><span class="stage-id">Q100H · IF</span><strong>Choose PC</strong><p><span class="mono">rv_if</span> drives the IMEM request and captures the next PC.</p><code>pc_Q100H</code></div>
-            <div class="stage"><span class="stage-id">Q101H · DEC</span><strong>Name operands</strong><p><span class="mono">rv_dec</span> parses fields; register reads begin.</p><code>instruction_Q101H</code></div>
-            <div class="stage"><span class="stage-id">Q102H · EXE</span><strong>Resolve values</strong><p><span class="mono">rv_exe</span> applies forwarding and computes x1 + x2.</p><code>exe_result_Q102H</code></div>
-            <div class="stage"><span class="stage-id">Q103H · MA</span><strong>Carry result</strong><p><span class="mono">rv_ma</span> forms memory requests when needed; ADD passes through.</p><code>ma_payload_Q103H</code></div>
-            <div class="stage"><span class="stage-id">Q104H · WB</span><strong>Commit x3</strong><p><span class="mono">rv_wb</span> writes the register and publishes retirement.</p><code>retire.commit</code></div>
+            <div class="stage"><span class="stage-id">Q100H · IF</span><strong>Choose PC</strong><p><span class="mono">rv_if</span> advances the PC and drives the IMEM request.</p><code>pc_Q100H · next_pc_Q100H</code><button class="stage-file" data-open="code-q100" type="button">rv_if.sv ↗</button></div>
+            <div class="stage"><span class="stage-id">Q101H · DEC</span><strong>Name operands</strong><p><span class="mono">rv_ctrl</span> classifies; <span class="mono">rv_dec</span> prepares register operands.</p><code>instruction_Q101H · dec_ctrl_Q101H</code><button class="stage-file" data-open="code-q101" type="button">rv_ctrl.sv + rv_dec.sv ↗</button></div>
+            <div class="stage"><span class="stage-id">Q102H · EXE</span><strong>Resolve values</strong><p><span class="mono">rv_exe</span> applies forwarding and computes x1 + x2.</p><code>alu_out_Q102H → alu_out_Q103H</code><button class="stage-file" data-open="code-q102" type="button">rv_exe.sv ↗</button></div>
+            <div class="stage"><span class="stage-id">Q103H · MA</span><strong>Carry result</strong><p><span class="mono">rv_ma</span> forms memory requests; ADD selects the ALU result.</p><code>wb_data_Q103H → pre_wb_data_Q104H</code><button class="stage-file" data-open="code-q103" type="button">rv_ma.sv ↗</button></div>
+            <div class="stage"><span class="stage-id">Q104H · WB</span><strong>Commit x3</strong><p><span class="mono">rv_wb</span> creates writeback and retirement; <span class="mono">rv_regfile</span> stores x3.</p><code>retire_Q104H · retire_valid_Q104H</code><button class="stage-file" data-open="code-q104" type="button">rv_wb.sv + rv_regfile.sv ↗</button></div>
           </div>
           <div class="callout">Board IMEM preserves this contract with falling-edge address capture and unregistered data before the next rising boundary.</div>
           <div class="deep-links"><button class="deep-button" data-open="deep-pipeline">Signals and timing details</button></div>
@@ -220,15 +248,25 @@
       <section class="slide" data-slide data-guide="guide-6" tabindex="-1" aria-labelledby="slide-6-title" hidden>
         <header class="slide-head">
           <p class="eyebrow">Walkthrough 2 · dependencies</p>
-          <h2 id="slide-6-title">Forward What Exists; Replay What Does Not</h2>
+          <h2 id="slide-6-title">Data Hazards: Forwarding and Load-Use Replay</h2>
           <p class="claim">The newest producer wins—unless a load’s data has not returned yet.</p>
         </header>
         <div class="slide-canvas">
-          <div class="timeline" aria-label="Dependency handling timeline">
-            <div class="label"></div><div>Q100H</div><div>Q101H</div><div>Q102H</div><div>Q103H</div><div>Q104H</div>
-            <div class="label">add x3,x1,x2</div><div class="hit">fetch</div><div class="hit">decode</div><div class="hit">result = 7</div><div class="hit">forward x3</div><div class="hit">write x3</div>
-            <div class="label">add x4,x3,x5</div><div class="bubble">—</div><div class="hit">fetch/decode</div><div class="hit">take Q103 x3</div><div class="hit">carry</div><div class="hit">write x4</div>
-            <div class="label">load → consumer</div><div class="bubble">—</div><div class="wait">hold</div><div class="wait">bubble</div><div class="hit">load returns</div><div class="hit">replay + bypass</div>
+          <div class="hazard-board" aria-label="Dependency handling sequences">
+            <div class="hazard-track">
+              <div class="hazard-label">ALU → ALU</div>
+              <div class="hazard-step"><strong>Producer · Q103H</strong><span class="mono">wb_data_Q103H</span> is ready</div>
+              <div class="hazard-step"><strong>Forward</strong>newest producer wins</div>
+              <div class="hazard-step"><strong>Consumer · Q102H</strong>uses x3 without a stall</div>
+            </div>
+            <div class="hazard-track load">
+              <div class="hazard-label">Load → use</div>
+              <div class="hazard-step wait"><strong>Detect</strong><span class="hazard-trigger"><span>load in Q103H</span><b>+</b><span>consumer in Q102H</span></span></div>
+              <div class="hazard-step wait"><strong>Hold</strong>Q101H and Q102H</div>
+              <div class="hazard-step wait"><strong>Bubble</strong>insert invalid slot into Q103H</div>
+              <div class="hazard-step"><strong>Return</strong>load data reaches Q104H</div>
+              <div class="hazard-step"><strong>Replay</strong>consumer uses returned Q104H data</div>
+            </div>
           </div>
           <div class="split">
             <div class="panel"><h3>ALU dependency</h3><p>Q103H forwarding is newer than Q104H, so it has priority. The consumer need not stall.</p></div>
@@ -530,6 +568,65 @@ DFF_MEM · DFF_MEM_RST</pre><p>Names reveal whether state has reset, reset value
 FROG_ASSERT_NEVER · FROG_ASSERT_KNOWN
 FROG_ASSERT_STABLE_WHEN</pre><p><span class="mono">STABLE_WHEN</span> checks that a held condition in the previous sampled cycle implies a stable signal now. Simulation support still determines whether an assertion is merely compiled or actually executed.</p></template>
   <template id="deep-control"><h3>Practical ownership test</h3><table class="matrix"><thead><tr><th>Question</th><th>Owner</th><th>Examples</th></tr></thead><tbody><tr><td>May this stage advance?</td><td>rv_ctrl</td><td>valid/ready, hold, bubble</td></tr><tr><td>May this effect happen?</td><td>rv_ctrl</td><td>register write, memory write, retire qualification</td></tr><tr><td>What is the value?</td><td>datapath block</td><td>ALU result, effective address, CSR next state</td></tr><tr><td>Where does execution continue?</td><td>value + policy</td><td>rv_exe/rv_csr form target; rv_ctrl qualifies redirect</td></tr></tbody></table><p>This boundary keeps exceptional paths from duplicating side-effect policy while allowing each datapath block to own its domain logic.</p></template>
+  <template id="code-q100"><h3>Q100H / Fetch · real RTL</h3><p class="code-path"><strong>Path:</strong> <code>src/rtl/rv_cpu/rv_if.sv</code></p><pre><code>assign next_pc_Q100H = debug_pc_rst        ? rv_pkg::RV_RESET_PC :
+                       fetch_advance_Q100H ? selected_next_pc_Q100H :
+                                             pc_Q100H;
+
+assign imem_word_addr_Q100H = pc_Q100H &gt;&gt; 2;
+assign imem_rd_en_Q100H     = ctrl.ready_Q100H;
+
+assign instruction_Q101H       = imem_instruction_Q101H;
+assign pc_Q101H                = pc_Q100H;
+assign instruction_valid_Q101H = valid_Q100H &amp;&amp; ctrl.ready_Q101H;</code></pre><p>The fetch owner selects advance versus hold, emits the word-addressed IMEM request, and presents the fetched instruction at the Q101H boundary.</p><p><strong>Signals:</strong> <span class="mono">pc_Q100H</span>, <span class="mono">next_pc_Q100H</span>, <span class="mono">imem_word_addr_Q100H</span>, <span class="mono">instruction_Q101H</span>.</p></template>
+  <template id="code-q101"><h3>Q101H / Decode · real RTL</h3><p class="code-path"><strong>Paths:</strong> <code>src/rtl/rv_cpu/rv_ctrl.sv</code>, <code>src/rtl/rv_cpu/rv_dec.sv</code>, <code>src/rtl/rv_cpu/rv_regfile.sv</code></p><pre><code>assign opcode_bits_Q101H = instruction_Q101H[6:0];
+assign funct3_Q101H      = instruction_Q101H[14:12];
+assign funct7_Q101H      = instruction_Q101H[31:25];
+assign opcode_Q101H      = rv_pkg::t_opcode'(opcode_bits_Q101H);
+
+`DFF_RST_EN(pc_Q102H, pc_Q101H, clk, ready_Q101H, rst, '0)
+`DFF_RST_EN(instruction_Q102H, instruction_Q101H, clk, ready_Q101H, rst, '0)
+`DFF_RST_EN(rs1_addr_Q102H, ctrl.rs1, clk, ready_Q101H, rst, '0)
+`DFF_RST_EN(rs2_addr_Q102H, ctrl.rs2, clk, ready_Q101H, rst, '0)
+
+assign rs1_data_Q102H = bypass_rs1_Q102H ? wb2rf_req_Q104H.wb_data_Q104H : rf_rs1_data_Q102H;
+assign rs2_data_Q102H = bypass_rs2_Q102H ? wb2rf_req_Q104H.wb_data_Q104H : rf_rs2_data_Q102H;</code></pre><p><span class="mono">rv_ctrl</span> owns instruction classification and control policy. <span class="mono">rv_dec</span> owns decode/register datapath preparation, while <span class="mono">rv_regfile</span> owns architectural register storage and its read/bypass behavior.</p><p><strong>Signals:</strong> <span class="mono">instruction_Q101H</span>, <span class="mono">dec_ctrl_Q101H</span>, <span class="mono">rs1_data_Q102H</span>, <span class="mono">rs2_data_Q102H</span>.</p></template>
+  <template id="code-q102"><h3>Q102H / Execute · real RTL</h3><p class="code-path"><strong>Path:</strong> <code>src/rtl/rv_cpu/rv_exe.sv</code></p><pre><code>assign alu_in2_Q102H = (ctrl.sel_alu_in2_Q102H == rv_pkg::ALU_SEL_IMM)  ? imm_Q102H :
+                       (ctrl.sel_alu_in2_Q102H == rv_pkg::ALU_SEL_ZERO) ? '0 :
+                                                                  fwd_rs2_data_Q102H;
+
+// ALU operation
+always_comb begin
+    unique case (ctrl.alu_op_Q102H)
+        rv_pkg::ALU_ADD:    alu_out_Q102H = alu_in1_Q102H + alu_in2_Q102H;
+        rv_pkg::ALU_SUB:    alu_out_Q102H = alu_in1_Q102H - alu_in2_Q102H;
+        rv_pkg::ALU_SLL:    alu_out_Q102H = alu_in1_Q102H &lt;&lt; alu_in2_Q102H[4:0];</code></pre><p>The execute stage selects forwarded operands, performs the ADD, and registers <span class="mono">alu_out_Q102H</span> as <span class="mono">alu_out_Q103H</span> at the stage boundary.</p><p><strong>Signals:</strong> <span class="mono">fwd_rs1_data_Q102H</span>, <span class="mono">fwd_rs2_data_Q102H</span>, <span class="mono">alu_out_Q102H</span>, <span class="mono">alu_out_Q103H</span>.</p></template>
+  <template id="code-q103"><h3>Q103H / Memory access · real RTL</h3><p class="code-path"><strong>Path:</strong> <code>src/rtl/rv_cpu/rv_ma.sv</code></p><pre><code>assign core2dmem_req_Q103H.address = alu_out_Q103H;
+assign core2dmem_req_Q103H.wr_data = dmem_wr_data_Q103H;
+assign core2dmem_req_Q103H.byte_en = ctrl.dmem_byte_en_Q103H;
+
+always_comb begin
+    unique case (ctrl.sel_wb_Q103H)
+        rv_pkg::WB_SEL_ALU:      wb_data_Q103H = alu_out_Q103H;
+        rv_pkg::WB_SEL_PC_PLUS4: wb_data_Q103H = pc_plus4_Q103H;
+        rv_pkg::WB_SEL_CSR:      wb_data_Q103H = csr_rd_data_Q103H;
+        default:                 wb_data_Q103H = '0;
+    endcase
+end
+`DFF_RST_EN(pre_wb_data_Q104H, wb_data_Q103H, clk, ctrl.ready_Q103H, rst, '0)</code></pre><p><span class="mono">rv_ma</span> forms a memory request when required and selects the non-load writeback value. For ADD, the ALU result becomes the Q104H pre-writeback value.</p><p><strong>Signals:</strong> <span class="mono">alu_out_Q103H</span>, <span class="mono">core2dmem_req_Q103H</span>, <span class="mono">wb_data_Q103H</span>, <span class="mono">pre_wb_data_Q104H</span>.</p></template>
+  <template id="code-q104"><h3>Q104H / Writeback · real RTL</h3><p class="code-path"><strong>Paths:</strong> <code>src/rtl/rv_cpu/rv_wb.sv</code>, <code>src/rtl/rv_cpu/rv_regfile.sv</code></p><pre><code>assign wb_data_Q104H = (ctrl.sel_wb_Q104H == rv_pkg::WB_SEL_MEM) ? dmem_rd_data_Q104H :
+                                                               pre_wb_data_Q104H;
+assign rd_is_x0_Q104H     = ctrl.rd_Q104H == rv_pkg::RV_REG_ZERO;
+assign reg_write_en_Q104H = ctrl.reg_write_en_Q104H &amp;&amp; !rd_is_x0_Q104H;
+assign wb2rf_req_Q104H.reg_write_en_Q104H = reg_write_en_Q104H;
+assign wb2rf_req_Q104H.rd_Q104H           = ctrl.rd_Q104H;
+assign wb2rf_req_Q104H.wb_data_Q104H      = wb_data_Q104H;
+
+assign retire_valid_Q104H = ctrl.retire_valid_Q104H;
+assign retire_Q104H.pc          = pc_Q104H;
+assign retire_Q104H.instruction = instruction_Q104H;
+assign retire_Q104H.rf_write_en = reg_write_en_Q104H;
+assign retire_Q104H.rf_rd       = reg_write_en_Q104H ? ctrl.rd_Q104H : '0;
+assign retire_Q104H.rf_data     = reg_write_en_Q104H ? wb_data_Q104H : '0;</code></pre><p><span class="mono">rv_wb</span> creates the qualified writeback request and publishes the retire record. <span class="mono">rv_regfile</span> consumes that request and owns architectural register storage.</p><p><strong>Signals:</strong> <span class="mono">pre_wb_data_Q104H</span>, <span class="mono">wb_data_Q104H</span>, <span class="mono">wb2rf_req_Q104H</span>, <span class="mono">retire_Q104H</span>, <span class="mono">retire_valid_Q104H</span>.</p></template>
   <template id="deep-pipeline"><h3>Stage contract</h3><ul><li><b>Q100H / IF:</b> <span class="mono">pc_Q100H</span> and <span class="mono">next_pc_Q100H</span> drive instruction fetch.</li><li><b>Q101H / DEC:</b> decoded fields and source-register identities become available.</li><li><b>Q102H / EXE:</b> resolved operands, ALU/branch decisions, alignment checks, and CSR intent.</li><li><b>Q103H / MA:</b> memory request formation and the newest ordinary forwarding source.</li><li><b>Q104H / WB:</b> returned load data, register writeback, and <span class="mono">t_retire</span>.</li></ul><h3>IMEM portability contract</h3><p>Portable combinational instruction memory and the DE10-Lite M9K implementation must look identical at the CPU boundary. The board memory captures the address on the falling edge and exposes unregistered data before the rising stage boundary.</p></template>
   <template id="deep-hazards"><h3>Forwarding order</h3><ol><li>Use Q103H when it writes the needed register and is not a load.</li><li>Otherwise use Q104H when it writes the needed register.</li><li>Otherwise use the register-file value.</li></ol><p>Q103H wins because it is the newer in-flight producer. <span class="mono">rv_exe</span> stores resolved operands so a held instruction retains the correct values.</p><h3>Load replay</h3><p><span class="mono">load_use_hazard_Q102H</span> holds Q101H and Q102H, inserts a Q103H bubble, and allows the load to reach Q104H. The consumer then replays; register-file same-cycle Q104H→Q102H bypass supplies the returned data.</p></template>
   <template id="deep-memory"><h3>Canonical map</h3><table class="matrix"><thead><tr><th>Region</th><th>Base</th><th>Size</th><th>Owner</th></tr></thead><tbody><tr><td>IMEM</td><td>0x0000_0000</td><td>64 KiB</td><td>rv_imem</td></tr><tr><td>DMEM</td><td>0x1000_0000</td><td>64 KiB</td><td>rv_dmem_ram</td></tr><tr><td>MMIO window</td><td>0x2000_0000</td><td>64 KiB</td><td>rv_mmio / child ranges</td></tr><tr><td>UART registers</td><td>0x2000_0000</td><td>256 B</td><td>UART application path</td></tr><tr><td>VGA text</td><td>0x2000_1000</td><td>4 KiB</td><td>text memory</td></tr><tr><td>VGA font</td><td>0x2000_2000</td><td>4 KiB</td><td>font memory</td></tr></tbody></table><p><span class="mono">rv_ls</span> owns region selection, byte-lane shaping, and load extraction. The memory subsystem owns integration and core/host arbitration.</p></template>
