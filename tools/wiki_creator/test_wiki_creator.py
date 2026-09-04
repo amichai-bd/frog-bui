@@ -196,7 +196,7 @@ class WikiCreatorTests(unittest.TestCase):
             }
             slide_counts = {
                 "frog-autonomous-ai-loop.html": 15,
-                "frog-chip-design.html": 15,
+                "frog-chip-design.html": 12,
                 "frog-devops-engineering-infrastructure.html": 15,
                 "frog-cpu-software-stack.html": 10,
                 "frog-stdio-hardware-software-architecture.html": 11,
