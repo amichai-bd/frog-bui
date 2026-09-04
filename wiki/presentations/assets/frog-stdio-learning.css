@@ -2089,3 +2089,570 @@
     padding-top: 0;
   }
 }
+
+/* Final lecture-layout pass.
+   The main canvas uses a small number of large teaching objects. Detailed
+   implementation labels remain available in the presenter guides and dialogs. */
+@media (min-width: 52.01rem) {
+  .slide {
+    gap: clamp(.7rem, 1.15vh, 1rem);
+    padding: clamp(1.25rem, 2.2vh, 2rem) clamp(2.5rem, 3.2vw, 4rem) clamp(.72rem, 1.2vh, 1rem);
+  }
+
+  .slide-head { gap: .36rem; }
+  .slide .eyebrow { font-size: clamp(.9rem, 1vw, 1.05rem); }
+  .slide:not(.opening-slide) h2 {
+    max-width: 34ch;
+    font-size: clamp(2.65rem, min(3.35vw, 5.8vh), 4rem);
+    line-height: .98;
+  }
+  .slide .claim {
+    max-width: 88rem;
+    font-size: clamp(1.08rem, 1.3vw, 1.36rem);
+    line-height: 1.38;
+  }
+  .slide-canvas { gap: clamp(.85rem, 1.45vh, 1.25rem); }
+  .learn-more { font-size: clamp(.88rem, .98vw, 1.02rem); }
+  .slide-actions { gap: .45rem 1.4rem; }
+
+  /* Orientation uses two broad paths instead of dots on a timeline. */
+  .promise-map { align-content: center; gap: clamp(2rem, 4vh, 3.5rem); }
+  .promise-lane {
+    grid-template-columns: minmax(9.5rem, 11rem) repeat(5, minmax(0, 1fr));
+    min-height: 7.4rem;
+    gap: clamp(.65rem, .9vw, 1rem);
+    padding: 0;
+  }
+  .promise-lane::before { display: none; }
+  .promise-label strong { font-size: clamp(1.25rem, 1.5vw, 1.55rem); }
+  .promise-label span { font-size: clamp(.96rem, 1.06vw, 1.1rem); }
+  .promise-step {
+    min-height: 6.4rem;
+    align-content: center;
+    padding: .8rem .6rem;
+    border-bottom: 3px solid color-mix(in srgb, var(--accent) 68%, var(--line));
+    background: transparent;
+    font-size: clamp(1.08rem, 1.22vw, 1.28rem);
+  }
+  .promise-lane.input .promise-step { border-color: color-mix(in srgb, var(--accent-2) 70%, var(--line)); }
+  .promise-step::before { display: none; }
+  .promise-step:not(:last-child)::after {
+    display: block;
+    top: 50%;
+    right: calc(clamp(.65rem, .9vw, 1rem) * -.78);
+    background: var(--bg);
+    font-size: 1.45rem;
+    transform: translateY(-50%);
+  }
+
+  /* Slide 3: one formatter story with a single cursor branch. */
+  .output-software-story { align-content: center; }
+  .printf-storyline {
+    display: grid;
+    grid-template-columns: minmax(10rem, .82fr) auto minmax(20rem, 1.45fr) minmax(10rem, .72fr) minmax(15rem, 1fr);
+    grid-template-rows: minmax(11.5rem, auto) minmax(4.6rem, auto);
+    align-items: center;
+    gap: .65rem clamp(1rem, 1.5vw, 1.65rem);
+    width: 100%;
+  }
+  .printf-request,
+  .printf-transform,
+  .vga-console-destination { min-height: 10rem; }
+  .printf-request {
+    display: grid;
+    align-content: center;
+    gap: .7rem;
+  }
+  .printf-request small,
+  .printf-transform small,
+  .callback-route small,
+  .vga-console-destination small,
+  .cursor-branch small {
+    color: var(--muted);
+    font-size: clamp(1rem, 1.08vw, 1.14rem);
+    font-weight: 850;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+  }
+  .printf-request code {
+    color: var(--gold);
+    font-size: clamp(1.65rem, 2vw, 2.1rem);
+    font-weight: 850;
+    white-space: nowrap;
+  }
+  .story-arrow {
+    color: var(--accent);
+    font-size: clamp(2rem, 2.6vw, 2.8rem);
+  }
+  .printf-transform {
+    display: grid;
+    align-content: center;
+    gap: .6rem;
+    padding: 1rem 1.35rem;
+    border-left: 5px solid var(--accent-2);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--accent-2) 11%, transparent), transparent);
+  }
+  .printf-transform small b,
+  .callback-route small b,
+  .cursor-branch small b { color: var(--ink); }
+  .printf-transform > strong {
+    color: var(--ink);
+    font-size: clamp(1.45rem, 1.75vw, 1.85rem);
+  }
+  .printf-transform .character-stream { gap: .5rem; }
+  .printf-transform .character-stream b {
+    min-width: 3.3rem;
+    min-height: 3.3rem;
+    border-width: 2px;
+    font-size: clamp(1.45rem, 1.7vw, 1.8rem);
+  }
+  .callback-route {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: .55rem;
+    text-align: center;
+  }
+  .callback-route span {
+    width: 100%;
+    color: var(--accent);
+    font-size: clamp(2rem, 2.5vw, 2.6rem);
+    line-height: 1;
+  }
+  .vga-console-destination {
+    display: grid;
+    align-content: center;
+    gap: .5rem;
+    padding: 1rem 1.2rem;
+    border-bottom: 4px solid var(--accent);
+    background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 9%, transparent));
+  }
+  .vga-console-destination strong {
+    color: var(--accent);
+    font-size: clamp(1.65rem, 2vw, 2.05rem);
+  }
+  .vga-console-destination > span {
+    color: var(--muted);
+    font-size: clamp(1rem, 1.1vw, 1.16rem);
+    line-height: 1.35;
+  }
+  .cursor-branch {
+    grid-column: 4 / 6;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: minmax(4rem, .55fr) minmax(15rem, 1fr);
+    align-items: center;
+    gap: 1rem;
+  }
+  .cursor-link {
+    position: relative;
+    display: block;
+    height: 2px;
+    background: var(--accent-2);
+  }
+  .cursor-link::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    height: 4.2rem;
+    border-right: 2px solid var(--accent-2);
+  }
+  .cursor-link::after {
+    content: "";
+    position: absolute;
+    right: -.32rem;
+    top: -.32rem;
+    width: .65rem;
+    height: .65rem;
+    border-top: 2px solid var(--accent-2);
+    border-right: 2px solid var(--accent-2);
+    transform: rotate(45deg);
+  }
+  .cursor-branch > div { display: grid; gap: .3rem; }
+  .cursor-branch strong {
+    color: var(--accent-2);
+    font: 850 clamp(1.2rem, 1.4vw, 1.45rem)/1.2 ui-monospace, Consolas, monospace;
+  }
+  .adapter-note {
+    justify-self: center;
+    margin: -.15rem 0 0;
+    color: var(--muted);
+    font-size: clamp(1rem, 1.08vw, 1.14rem);
+  }
+  .handoff-question { font-size: clamp(1.08rem, 1.2vw, 1.26rem); }
+
+  /* Slide 4: a three-part software, memory, hardware handoff. */
+  .memory-bridge {
+    grid-template-columns: minmax(13rem, .86fr) minmax(6rem, .38fr) minmax(25rem, 1.55fr) minmax(6rem, .38fr) minmax(14rem, .9fr);
+    grid-template-rows: auto auto auto auto;
+    align-content: center;
+    column-gap: clamp(.8rem, 1.3vw, 1.3rem);
+    row-gap: clamp(.85rem, 1.5vh, 1.2rem);
+  }
+  .cpu-store,
+  .vga-reader {
+    min-height: 11rem;
+    display: grid;
+    align-content: center;
+    gap: .7rem;
+    padding: 1rem 1.15rem;
+  }
+  .cpu-store { border-left: 5px solid var(--accent-2); background: linear-gradient(90deg, color-mix(in srgb, var(--accent-2) 9%, transparent), transparent); }
+  .vga-reader { border-left: 5px solid var(--accent); background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 9%, transparent), transparent); }
+  .cpu-store strong,
+  .vga-reader strong { color: var(--ink); font-size: clamp(1.45rem, 1.7vw, 1.78rem); }
+  .cpu-store code { color: var(--gold); font-size: clamp(1.1rem, 1.25vw, 1.32rem); }
+  .vga-reader > span:last-child { color: var(--muted); font-size: clamp(1.04rem, 1.15vw, 1.2rem); line-height: 1.35; }
+  .store-connection,
+  .scan-connection {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: .45rem;
+    text-align: center;
+  }
+  .store-connection small,
+  .scan-connection small { color: var(--muted); font-size: clamp(.96rem, 1.04vw, 1.1rem); line-height: 1.3; }
+  .store-connection span,
+  .scan-connection span { color: var(--accent); font-size: 2.25rem; line-height: 1; }
+  .text-memory { padding: 1.2rem 1.35rem; }
+  .text-memory-label strong { font-size: clamp(1.35rem, 1.55vw, 1.62rem); }
+  .text-memory-label span { font-size: clamp(1rem, 1.1vw, 1.16rem); }
+  .text-row { grid-template-columns: repeat(6, 1fr); }
+  .text-cell { aspect-ratio: 1.28; font-size: clamp(1.35rem, 1.75vw, 1.8rem); }
+  .memory-byte { font-size: clamp(1rem, 1.08vw, 1.14rem); }
+  .responsibility-band {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 1.25rem;
+    color: var(--muted);
+    font-size: clamp(1.02rem, 1.14vw, 1.2rem);
+    text-align: center;
+  }
+  .responsibility-band span { padding-bottom: .65rem; border-bottom: 2px solid var(--line); }
+  .responsibility-band strong { color: var(--gold); font-size: clamp(1rem, 1.1vw, 1.16rem); letter-spacing: .1em; text-transform: uppercase; }
+  .bridge-question { grid-column: 1 / -1; font-size: clamp(1.06rem, 1.18vw, 1.24rem); }
+
+  /* Slide 5: four conceptual stages followed by one compact raster example. */
+  .raster-lesson { align-content: center; }
+  .pixel-story {
+    display: grid;
+    grid-template-columns: minmax(10rem, .72fr) auto minmax(22rem, 1.45fr) auto minmax(17rem, 1fr) auto minmax(13rem, .85fr);
+    align-items: center;
+    gap: clamp(.8rem, 1.3vw, 1.4rem);
+    width: 100%;
+  }
+  .pixel-story > span { color: var(--accent); font-size: clamp(2rem, 2.6vw, 2.7rem); }
+  .pixel-coordinate,
+  .memory-lookup,
+  .glyph-choice,
+  .rgb-result {
+    min-height: 8.4rem;
+    display: grid;
+    align-content: center;
+    gap: .5rem;
+    padding: .85rem 1rem;
+  }
+  .pixel-coordinate small,
+  .memory-lookup small,
+  .glyph-choice small,
+  .rgb-result small {
+    color: var(--muted);
+    font-size: clamp(.98rem, 1.08vw, 1.14rem);
+    font-weight: 850;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  .pixel-coordinate strong { color: var(--accent); font-size: clamp(2rem, 2.6vw, 2.7rem); }
+  .memory-lookup {
+    grid-template-columns: 1fr auto 1fr;
+    border-left: 5px solid var(--gold);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 9%, transparent), transparent);
+  }
+  .memory-lookup small { grid-column: 1 / -1; }
+  .memory-lookup strong { color: var(--ink); font-size: clamp(1.2rem, 1.4vw, 1.48rem); }
+  .memory-lookup i { color: var(--gold); font-size: 1.35rem; font-style: normal; }
+  .glyph-choice { border-left: 5px solid var(--accent); }
+  .glyph-bit-row { display: grid; grid-template-columns: repeat(8, 1fr); gap: .22rem; }
+  .glyph-bit-row i { min-height: 2.4rem; border: 1px solid var(--line); background: #030a0f; }
+  .glyph-bit-row i.selected { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--accent) 15%, transparent); }
+  .rgb-result { border-left: 5px solid var(--accent); }
+  .rgb-result strong { color: var(--ink); font-size: clamp(1.2rem, 1.4vw, 1.48rem); }
+  .rgb-result > span { width: 100%; height: 1rem; background: linear-gradient(90deg, #53dfc3, #63c7ff, #ae9cff); }
+  .raster-sweep {
+    width: 100%;
+    padding: .8rem 1rem 1rem;
+    border-block: 1px solid color-mix(in srgb, var(--line) 74%, transparent);
+    background: color-mix(in srgb, #040a0f 72%, transparent);
+  }
+  .raster-sweep-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: .45rem;
+    color: var(--muted);
+    font-size: clamp(1rem, 1.1vw, 1.16rem);
+  }
+  .raster-sweep-head strong { color: var(--accent); font-size: clamp(1.15rem, 1.28vw, 1.34rem); }
+  .raster-columns,
+  .scanline {
+    display: grid;
+    grid-template-columns: minmax(9.5rem, .75fr) repeat(3, minmax(9rem, 1fr)) 2rem;
+    align-items: center;
+    gap: .6rem;
+  }
+  .raster-columns strong { color: var(--muted); font-size: clamp(.9rem, 1vw, 1.06rem); text-align: center; }
+  .scanline { min-height: 3.25rem; }
+  .scanline > span { display: grid; color: var(--ink); }
+  .scanline > span b { font-size: clamp(1rem, 1.12vw, 1.18rem); }
+  .scanline > span small { color: var(--muted); font-size: clamp(.9rem, 1vw, 1.06rem); }
+  .scanline code { padding: .55rem; border-bottom: 2px solid var(--line); color: var(--ink); font-size: clamp(1rem, 1.14vw, 1.2rem); letter-spacing: .16em; text-align: center; }
+  .scanline.active code:first-of-type { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .scanline > i { color: var(--accent); font-size: 1.5rem; font-style: normal; }
+  .geometry-line { font-size: clamp(1.02rem, 1.14vw, 1.2rem); }
+
+  /* Slide 7: register and FIFO use actual storage diagrams, not cards. */
+  .serial-to-fifo { align-content: center; }
+  .logic-story {
+    display: grid;
+    grid-template-columns: minmax(30rem, 1.5fr) minmax(8rem, .38fr) minmax(18rem, .88fr) minmax(16rem, .78fr);
+    align-items: stretch;
+    gap: clamp(1rem, 1.6vw, 1.7rem);
+    width: 100%;
+  }
+  .receiver-zone,
+  .fifo-zone,
+  .software-read {
+    min-height: 16rem;
+    padding: 1.15rem 1.25rem;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 70%, transparent), transparent);
+  }
+  .receiver-zone { border-top: 4px solid var(--accent); }
+  .fifo-zone { border-top: 4px solid var(--gold); }
+  .software-read { border-top: 4px solid var(--accent-2); }
+  .receiver-zone header,
+  .fifo-zone header { display: grid; gap: .25rem; margin-bottom: 1rem; }
+  .receiver-zone header small,
+  .fifo-zone header small,
+  .software-read > small {
+    color: var(--muted);
+    font-size: clamp(.96rem, 1.04vw, 1.1rem);
+    font-weight: 850;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  .receiver-zone header strong,
+  .fifo-zone header strong,
+  .software-read > strong { color: var(--ink); font-size: clamp(1.35rem, 1.55vw, 1.62rem); }
+  .receiver-schematic {
+    display: grid;
+    grid-template-columns: minmax(10rem, .75fr) auto minmax(18rem, 1.3fr);
+    align-items: center;
+    gap: 1rem;
+  }
+  .receiver-schematic > span { color: var(--accent); font-size: 2rem; }
+  .serial-wire { display: grid; gap: .55rem; }
+  .serial-wire > small { color: var(--muted); font-size: clamp(.98rem, 1.08vw, 1.14rem); line-height: 1.35; }
+  .serial-wave { height: 5.8rem; }
+  .serial-wave span { font-size: clamp(1rem, 1.08vw, 1.14rem); }
+  .register-stage { display: grid; gap: .48rem; }
+  .register-stage > strong { color: var(--accent); font-size: clamp(1.08rem, 1.2vw, 1.26rem); }
+  .register-stage > code { color: var(--muted); font-size: clamp(.96rem, 1.05vw, 1.1rem); }
+  .register-bank span { min-height: 6.6rem; }
+  .register-bank span::after { display: none; }
+  .register-bank small { font-size: clamp(.88rem, .96vw, 1rem); }
+  .register-bank b { font-size: clamp(1.5rem, 1.8vw, 1.86rem); }
+  .valid-transfer {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: .5rem;
+    text-align: center;
+  }
+  .valid-transfer small { color: var(--gold); font-size: clamp(1rem, 1.08vw, 1.14rem); font-weight: 850; text-transform: uppercase; }
+  .valid-transfer strong { color: var(--gold); font-size: clamp(1.7rem, 2.1vw, 2.2rem); }
+  .valid-transfer > span { width: 100%; color: var(--accent); font-size: 2.25rem; }
+  .fifo-zone { display: grid; align-content: center; }
+  .fifo-queue span { min-height: 7.2rem; }
+  .fifo-queue small { font-size: clamp(.9rem, .98vw, 1.02rem); }
+  .fifo-queue b { font-size: clamp(1.35rem, 1.6vw, 1.68rem); }
+  .software-read {
+    display: grid;
+    align-content: center;
+    gap: .7rem;
+  }
+  .software-read code { color: var(--gold); font-size: clamp(.96rem, 1.06vw, 1.12rem); overflow-wrap: anywhere; }
+  .software-read > span { color: var(--muted); font-size: clamp(1rem, 1.1vw, 1.16rem); }
+  .logic-distinction {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(1.5rem, 3vw, 3rem);
+    width: min(68rem, 100%);
+    justify-self: center;
+  }
+  .logic-distinction p {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: .75rem;
+    margin: 0;
+    padding-bottom: .6rem;
+    border-bottom: 2px solid var(--line);
+    font-size: clamp(1.04rem, 1.15vw, 1.2rem);
+  }
+  .logic-distinction strong { color: var(--ink); }
+  .logic-distinction span { color: var(--muted); }
+
+  /* Remaining slides: remove ornamental dots and let the information lead. */
+  .keyboard-state-story { align-content: center; }
+  .state-timeline { gap: clamp(.7rem, 1vw, 1rem); }
+  .state-timeline::before { top: 58%; }
+  .state-moment,
+  .state-transition {
+    min-height: 10.6rem;
+    padding: .8rem .65rem;
+    background: transparent;
+  }
+  .state-moment::before { display: none; }
+  .state-moment { border-bottom: 3px solid color-mix(in srgb, var(--accent-2) 70%, var(--line)); }
+  .state-moment.result { border-color: var(--accent); }
+  .state-moment small { padding-bottom: .25rem; font-size: clamp(.92rem, 1vw, 1.06rem); }
+  .state-moment > strong { padding-top: .25rem; font-size: clamp(1.1rem, 1.22vw, 1.28rem); }
+  .state-moment > span { font-size: clamp(.96rem, 1.06vw, 1.12rem); }
+  .state-transition code { font-size: clamp(1rem, 1.1vw, 1.16rem); }
+  .state-transition strong { font-size: clamp(1.02rem, 1.14vw, 1.2rem); }
+  .state-transition span { font-size: clamp(.96rem, 1.06vw, 1.12rem); }
+  .state-takeaway { font-size: clamp(1.08rem, 1.2vw, 1.26rem); }
+
+  .source-fork { align-content: center; gap: clamp(1rem, 1.8vh, 1.5rem); }
+  .transport-row { grid-template-columns: minmax(12rem, 14rem) minmax(0, 1fr); }
+  .transport-label { font-size: clamp(1.08rem, 1.2vw, 1.26rem); }
+  .transport-sequence .mini-step {
+    min-height: 6.4rem;
+    padding: .75rem .55rem;
+    background: transparent;
+    font-size: clamp(1.02rem, 1.12vw, 1.18rem);
+  }
+  .common-event { min-height: 7.4rem; }
+  .source-footer p { font-size: clamp(1rem, 1.1vw, 1.16rem); }
+
+  .roundtrip {
+    grid-template-columns: minmax(23rem, .72fr) minmax(0, 1.28fr);
+    align-content: center;
+    align-items: center;
+    gap: clamp(2.4rem, 3.8vw, 4.5rem);
+    padding-top: 0;
+  }
+  .roundtrip .stdio-code {
+    align-self: center;
+    padding: 1.5rem;
+    font-size: clamp(1.2rem, 1.48vw, 1.55rem);
+  }
+  .roundtrip-path { gap: clamp(.9rem, 1.5vh, 1.25rem); }
+  .roundtrip-line,
+  .answer-prefix { grid-template-columns: 6.8rem minmax(0, 1fr); }
+  .roundtrip-line > strong,
+  .answer-prefix > strong { font-size: clamp(1.1rem, 1.2vw, 1.26rem); }
+  .roundtrip-node,
+  .answer-prefix span { font-size: clamp(1.04rem, 1.14vw, 1.2rem); }
+  .echo-split {
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(5.7rem, auto));
+  }
+  .echo-source small { font-size: clamp(.98rem, 1.06vw, 1.12rem); }
+  .echo-branch { padding: .78rem .9rem; }
+  .echo-branch strong { min-width: 11.2rem; font-size: clamp(1.02rem, 1.12vw, 1.18rem); }
+  .echo-branch span { font-size: clamp(.98rem, 1.08vw, 1.14rem); }
+
+  .final-ladder { align-content: center; gap: clamp(1.5rem, 2.6vh, 2.2rem); }
+  .final-lane { min-height: 7.5rem; }
+  .final-lane::before { display: none; }
+  .final-lane > strong { font-size: clamp(1.18rem, 1.3vw, 1.36rem); }
+  .final-step {
+    min-height: 6.4rem;
+    align-content: center;
+    border-bottom: 3px solid var(--role-color, var(--line));
+    background: transparent;
+    font-size: clamp(1.06rem, 1.18vw, 1.24rem);
+  }
+  .final-step::before { display: none; }
+  .final-ladder .equation { font-size: clamp(1.3rem, 1.65vw, 1.72rem); }
+}
+
+/* Preserve readable proportions on short projectors without reintroducing
+   tiny labels. At 768px high and above the full lecture layout is used. */
+@media (max-height: 46rem) and (min-width: 52.01rem) {
+  .slide { gap: .5rem; padding: .85rem 2.25rem .55rem; }
+  .slide:not(.opening-slide) h2 { font-size: clamp(2.25rem, 5.8vh, 2.65rem); }
+  .slide .claim { font-size: clamp(.98rem, 2.35vh, 1.08rem); }
+  .printf-storyline { grid-template-rows: minmax(8.5rem, auto) minmax(3.8rem, auto); }
+  .printf-request,
+  .printf-transform,
+  .vga-console-destination { min-height: 8rem; }
+  .cpu-store,
+  .vga-reader { min-height: 8rem; }
+  .receiver-zone,
+  .fifo-zone,
+  .software-read { min-height: 12rem; }
+  .state-moment,
+  .state-transition { min-height: 8rem; }
+  .transport-sequence .mini-step { min-height: 5rem; }
+  .echo-split { grid-template-rows: repeat(2, minmax(4.6rem, auto)); }
+  .final-lane { min-height: 5.2rem; }
+  .final-step { min-height: 4.7rem; }
+}
+
+@media (max-width: 78rem) and (min-width: 52.01rem) {
+  .printf-storyline {
+    grid-template-columns: minmax(9rem, .75fr) auto minmax(17rem, 1.35fr) minmax(8rem, .68fr) minmax(13rem, 1fr);
+  }
+  .memory-bridge {
+    grid-template-columns: minmax(11rem, .82fr) minmax(4.8rem, .32fr) minmax(21rem, 1.45fr) minmax(4.8rem, .32fr) minmax(12rem, .85fr);
+  }
+  .pixel-story {
+    grid-template-columns: minmax(8rem, .66fr) auto minmax(18rem, 1.35fr) auto minmax(14rem, .95fr) auto minmax(11rem, .8fr);
+  }
+  .logic-story {
+    grid-template-columns: minmax(25rem, 1.45fr) minmax(6rem, .34fr) minmax(15rem, .82fr) minmax(13rem, .72fr);
+  }
+  .receiver-schematic { grid-template-columns: minmax(8rem, .7fr) auto minmax(15rem, 1.3fr); }
+}
+
+@media (max-width: 52rem) {
+  .printf-storyline,
+  .pixel-story,
+  .logic-story,
+  .receiver-schematic {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+  }
+  .printf-storyline > *,
+  .pixel-story > *,
+  .logic-story > *,
+  .receiver-schematic > * { grid-column: 1; grid-row: auto; }
+  .story-arrow,
+  .pixel-story > span,
+  .receiver-schematic > span { justify-self: center; transform: rotate(90deg); }
+  .callback-route { width: min(18rem, 90%); justify-self: center; }
+  .cursor-branch { grid-column: 1; grid-row: auto; }
+  .cursor-link::before { display: none; }
+  .memory-bridge { grid-template-columns: 1fr; }
+  .cpu-store,
+  .store-connection,
+  .text-memory,
+  .scan-connection,
+  .vga-reader,
+  .responsibility-band,
+  .bridge-question,
+  .memory-bridge > .learn-more { grid-column: 1; }
+  .store-connection span,
+  .scan-connection span { transform: rotate(90deg); }
+  .responsibility-band { grid-template-columns: 1fr; }
+  .raster-sweep { overflow-x: auto; }
+  .raster-columns,
+  .scanline { min-width: 42rem; }
+  .logic-distinction { grid-template-columns: 1fr; }
+}

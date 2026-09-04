@@ -52,37 +52,32 @@ printf(<span class="value">"Hello World"</span>);</pre>
           <p class="claim">Formatting decides <strong>what</strong> characters exist. An output adapter decides <strong>where</strong> they go.</p>
         </header>
         <div class="slide-canvas output-software-story">
-          <div class="printf-schematic" aria-label="The formatter emits characters through an output callback. The default callback routes them to the VGA console, whose software cursor supplies the next row and column">
-            <div class="format-request">
+          <div class="printf-storyline" aria-label="A format and value enter the formatter. The formatter produces characters. An output callback routes those characters to the default VGA console, and the software cursor selects the next screen cell">
+            <div class="printf-request">
               <small>format + value</small>
-              <code>"%d" <span>+</span> 123</code>
+              <code>"%d", 123</code>
             </div>
-            <div class="request-signal" aria-hidden="true"><span>format request</span><i></i></div>
-            <div class="formatter-core software-node">
-              <small>WHAT?</small>
-              <strong>Formatter</strong>
-              <span>decides the characters</span>
-            </div>
-            <div class="emitted-signal">
-              <small>emits one at a time</small>
+            <span class="story-arrow" aria-hidden="true">→</span>
+            <div class="printf-transform software-node">
+              <small>formatter decides <b>what</b></small>
+              <strong>produces characters</strong>
               <div class="character-stream" aria-label="Characters 1, 2, and 3"><b>1</b><b>2</b><b>3</b></div>
-              <i aria-hidden="true"></i>
             </div>
-            <div class="callback-junction software-node">
-              <span class="junction-dot" aria-hidden="true"></span>
-              <small>WHERE TO?</small>
-              <strong>output callback</strong>
+            <div class="callback-route">
+              <small>output callback decides <b>where to</b></small>
+              <span aria-hidden="true">→</span>
             </div>
-            <div class="destination-routes">
-              <div class="default-destination"><small>FROG default</small><strong>VGA console</strong></div>
-              <div class="alternate-destination"><span>another adapter can receive the same characters</span></div>
+            <div class="vga-console-destination software-node">
+              <small>FROG default</small>
+              <strong>VGA console</strong>
+              <span>receives the same character stream</span>
             </div>
-            <div class="cursor-signal" aria-hidden="true"><i></i></div>
-            <div class="cursor-coordinate software-node">
-              <div><small>WHERE ON SCREEN?</small><strong>software cursor</strong><span>row 0 · column 3</span></div>
-              <div class="coordinate-crosshair" aria-label="Cursor coordinate row zero, column three"><span class="row-axis">row 0</span><i></i><b></b><span class="column-axis">column 3</span></div>
+            <div class="cursor-branch software-node">
+              <span class="cursor-link" aria-hidden="true"></span>
+              <div><small>software cursor decides <b>where on screen</b></small><strong>row 0, column 3</strong></div>
             </div>
           </div>
+          <p class="adapter-note">The formatter stays independent of the destination. Another callback can consume the same characters.</p>
           <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-printf-chain">Real printf call chain</button><button class="learn-more" type="button" data-deep-dive="deep-output-callback">Why use a callback?</button><button class="learn-more" type="button" data-deep-dive="deep-cursor">What the cursor owns</button></div>
           <p class="handoff-question"><strong>Now software knows WHAT and WHERE.</strong> Where can it leave the character for display hardware?</p>
         </div>
@@ -93,15 +88,16 @@ printf(<span class="value">"Hello World"</span>);</pre>
       <section class="slide" data-slide data-guide="guide-4" aria-labelledby="slide-4-title" tabindex="-1" hidden>
         <header class="slide-head"><p class="eyebrow">Output journey · the bridge</p><h2 id="slide-4-title">The CPU stores characters—not pixels</h2><p class="claim">Text Memory lets software choose the contents while display hardware handles the continuous drawing.</p></header>
         <div class="slide-canvas memory-bridge">
-          <div class="memory-role software-role"><span class="layer-tag software-tag">software</span><strong>Character + cell are known</strong><span><span class="mono">'A'</span> belongs at<br>row 0, column 0</span><small>this output path does not use UART</small></div>
+          <div class="cpu-store software-node"><span class="layer-tag software-tag">software</span><strong>CPU store</strong><code>'A' → row 0, column 0</code></div>
+          <div class="store-connection" aria-hidden="true"><small>normal byte store<br>to a mapped address</small><span>→</span></div>
           <div class="text-memory memory-node" aria-label="A small view of memory-mapped VGA text memory">
             <div class="text-memory-label"><strong>Memory-mapped Text Memory</strong><span>one 8-bit code per cell</span></div>
-            <div class="text-row"><span class="text-cell active">41</span><span class="text-cell">20</span><span class="text-cell">20</span><span class="text-cell">20</span><span class="text-cell">20</span><span class="text-cell">20</span><span class="text-cell">20</span><span class="text-cell">20</span><span class="text-cell">20</span><span class="text-cell">20</span></div>
-            <div class="text-row"><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span><span class="text-cell"> </span></div>
-            <p class="memory-byte"><span class="mono">0x41</span> is A; <span class="mono">0x20</span> is a blank space. Memory stores codes—it does not draw or “understand” them.</p>
+            <div class="text-row"><span class="text-cell active">41</span><span class="text-cell">20</span><span class="text-cell">20</span><span class="text-cell">20</span><span class="text-cell">20</span><span class="text-cell">20</span></div>
+            <p class="memory-byte"><span class="mono">0x41</span> is the stored code for A. The memory does not draw it.</p>
           </div>
-          <div class="memory-role hardware-role"><span class="layer-tag hardware-tag">hardware</span><strong>VGA takes responsibility</strong><span>continuously reads codes<br>while scanning the display</span></div>
-          <div class="memory-handoff" aria-label="Software to hardware handoff"><span>ordinary CPU byte store</span><strong>mapped address · handoff</strong><span>continuous VGA hardware scan</span></div>
+          <div class="scan-connection" aria-hidden="true"><small>continuous<br>hardware read</small><span>→</span></div>
+          <div class="vga-reader hardware-node"><span class="layer-tag hardware-tag">hardware</span><strong>VGA renderer</strong><span>turns stored codes into pixels</span></div>
+          <div class="responsibility-band" aria-label="Software to hardware responsibility handoff"><span>Software chooses the character and cell</span><strong>handoff</strong><span>Hardware draws every frame</span></div>
           <p class="bridge-question">One byte now represents A. How does hardware turn it into an 8×16 shape on a 640×480 display?</p>
           <button class="learn-more" type="button" data-deep-dive="deep-text-memory">Inspect the real mapped memory</button>
         </div>
@@ -112,24 +108,22 @@ printf(<span class="value">"Hello World"</span>);</pre>
       <section class="slide" data-slide data-guide="guide-5" aria-labelledby="slide-5-title" tabindex="-1" hidden>
         <header class="slide-head"><p class="eyebrow">Output journey · character to light</p><h2 id="slide-5-title">VGA scans pixels—it never “prints A”</h2><p class="claim">For each pixel <span class="mono">(x,y)</span>, hardware finds one text cell, one glyph row, and one foreground/background decision.</p></header>
         <div class="slide-canvas raster-lesson">
-          <div class="pixel-lookup" aria-label="Complete conceptual lookup for one VGA pixel">
-            <span class="lookup-step hardware-node"><small>current</small><strong class="mono">pixel (x,y)</strong></span><i>→</i>
-            <span class="lookup-step hardware-node"><small>locate</small><strong>text cell</strong></span><i>→</i>
-            <span class="lookup-step memory-node"><small>Text Memory</small><strong>8-bit code</strong></span><i>→</i>
-            <span class="lookup-step memory-node"><small>Font Memory</small><strong>glyph row</strong></span><i>→</i>
-            <span class="lookup-step hardware-node"><small>select</small><strong>glyph bit</strong></span><i>→</i>
-            <span class="lookup-step hardware-node"><small>choose</small><strong>foreground / background</strong></span><i>→</i>
-            <span class="lookup-step output-node"><small>drive</small><strong>RGB pixel</strong></span>
+          <div class="pixel-story" aria-label="For the current pixel, VGA finds the character and glyph, chooses one glyph bit, then outputs the foreground or background RGB color">
+            <div class="pixel-coordinate hardware-node"><small>current pixel</small><strong class="mono">(x,y)</strong></div>
+            <span aria-hidden="true">→</span>
+            <div class="memory-lookup memory-node"><small>find character + glyph</small><strong>Text Memory</strong><i>+</i><strong>Font Memory</strong></div>
+            <span aria-hidden="true">→</span>
+            <div class="glyph-choice hardware-node"><small>choose one glyph pixel</small><div class="glyph-bit-row" aria-label="One selected bit in an eight-pixel glyph row"><i></i><i></i><i></i><i class="selected"></i><i></i><i></i><i></i><i></i></div></div>
+            <span aria-hidden="true">→</span>
+            <div class="rgb-result output-node"><small>output color</small><strong>foreground RGB</strong><span aria-hidden="true"></span></div>
           </div>
-          <div class="raster-board" aria-label="VGA raster moving left to right across glyph rows">
-            <div class="raster-heading"><strong>The raster repeats that lookup for every pixel</strong><span>cell 0 stores <span class="mono">0x41</span>; the next cells are blank</span></div>
-            <div class="raster-line"><span class="screen-line">screen y = 0</span><span class="glyph-line">glyph row 0</span><code>........</code><code>........</code><code>........</code><i>→</i></div>
-            <div class="raster-line"><span class="screen-line">screen y = 1</span><span class="glyph-line">glyph row 1</span><code>........</code><code>........</code><code>........</code><i>→</i></div>
-            <div class="raster-line active"><span class="screen-line">screen y = 2</span><span class="glyph-line">glyph row 2</span><code>...██...</code><code>........</code><code>........</code><i>→</i></div>
-            <div class="raster-cell-labels"><span></span><span></span><strong>cell 0 · A</strong><strong>cell 1 · blank</strong><strong>cell 2 · blank</strong></div>
+          <div class="raster-sweep" aria-label="Two physical VGA scanlines move left to right across character cells and use consecutive glyph rows">
+            <div class="raster-sweep-head"><strong>Raster scan</strong><span>left to right across every character cell</span></div>
+            <div class="raster-columns"><span></span><strong>cell 0 · A</strong><strong>cell 1 · blank</strong><strong>cell 2 · blank</strong><span></span></div>
+            <div class="scanline"><span><b>scanline 0</b><small>glyph row 0</small></span><code>........</code><code>........</code><code>........</code><i>→</i></div>
+            <div class="scanline active"><span><b>next scanline</b><small>glyph row 1</small></span><code>...██...</code><code>........</code><code>........</code><i>→</i></div>
           </div>
-          <p class="raster-explanation">Each physical scanline moves left → right through every character cell. The next scanline selects the next row of every 8×16 glyph.</p>
-          <p class="geometry-line">80 × 30 cells · 8 × 16 pixels per glyph · 640 × 480 visible pixels</p>
+          <p class="geometry-line">80 × 30 text cells &nbsp;•&nbsp; 8 × 16 pixels per glyph &nbsp;•&nbsp; 640 × 480 visible pixels</p>
           <button class="learn-more" type="button" data-deep-dive="deep-vga-renderer">Open the VGA lookup and timing details</button>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>05 / 11</span></footer>
@@ -155,31 +149,23 @@ printf(<span class="value">"Hello World"</span>);</pre>
       <section class="slide" data-slide data-guide="guide-7" aria-labelledby="slide-7-title" tabindex="-1" hidden>
         <header class="slide-head"><p class="eyebrow">Input journey · a core digital-design idea</p><h2 id="slide-7-title">Serial → Parallel → FIFO</h2><p class="claim">One register assembles a byte now. A queue keeps completed bytes safe until software can read them later.</p></header>
         <div class="slide-canvas serial-to-fifo" aria-label="PS/2 serial bits collected into one scan-code byte, buffered by a FIFO, and read by CPU software through MMIO">
-          <div class="logic-diagram">
-            <div class="serial-input">
-              <small>PS/2 DATA</small>
-              <strong>serial input</strong>
-              <div class="serial-wave" aria-label="Payload bits arrive least-significant first"><span>0</span><span>0</span><span>1</span><span>1</span><span>1</span><span>0</span><span>0</span><span>0</span></div>
-              <p>one bit on each falling edge</p>
+          <div class="logic-story">
+            <div class="receiver-zone hardware-node">
+              <header><small>1 · serial receiver</small><strong>Build one byte</strong></header>
+              <div class="receiver-schematic">
+                <div class="serial-wire"><small>PS/2 DATA<br>one bit at a time</small><div class="serial-wave" aria-label="Payload bits arrive least-significant first"><span>0</span><span>0</span><span>1</span><span>1</span><span>1</span><span>0</span><span>0</span><span>0</span></div></div>
+                <span aria-hidden="true">→</span>
+                <div class="register-stage"><strong>receive register</strong><code>shift_data[7:0]</code><div class="register-bank" aria-label="Parallel register value 00011100"><span><small>7</small><b>0</b></span><span><small>6</small><b>0</b></span><span><small>5</small><b>0</b></span><span><small>4</small><b>1</b></span><span><small>3</small><b>1</b></span><span><small>2</small><b>1</b></span><span><small>1</small><b>0</b></span><span><small>0</small><b>0</b></span></div></div>
+              </div>
             </div>
-            <div class="serial-capture-arrow" aria-hidden="true"><span>one bit at a time</span><i></i></div>
-            <div class="register-stage hardware-node">
-              <div class="logic-stage-title"><small>receive register</small><strong class="mono">shift_data[7:0]</strong></div>
-              <div class="register-bank" aria-label="Parallel register value 00011100"><span><small>7</small><b>0</b></span><span><small>6</small><b>0</b></span><span><small>5</small><b>0</b></span><span><small>4</small><b>1</b></span><span><small>3</small><b>1</b></span><span><small>2</small><b>1</b></span><span><small>1</small><b>0</b></span><span><small>0</small><b>0</b></span></div>
-              <p><strong>Builds one byte</strong> from bits arriving over time</p>
-            </div>
-            <div class="parallel-transfer">
-              <span class="valid-strobe"><span class="mono">scan_code_valid</span><small>completion pulse</small></span>
-              <div class="parallel-bus" aria-label="Eight-bit parallel scan code 0x1C"><i></i><strong class="mono">0x1C</strong><small>8-bit parallel value</small></div>
-            </div>
-            <div class="fifo-stage hardware-node">
-              <div class="logic-stage-title"><small>queue</small><strong>PS/2 FIFO</strong></div>
+            <div class="valid-transfer" aria-label="A valid completed frame transfers scan code 0x1C as an eight-bit parallel value"><small>frame valid</small><strong class="mono">0x1C</strong><span aria-hidden="true">→</span></div>
+            <div class="fifo-zone hardware-node">
+              <header><small>2 · PS/2 FIFO</small><strong>Keep completed bytes in order</strong></header>
               <div class="fifo-queue" aria-label="Completed scan bytes waiting in first-in first-out order"><span class="oldest"><small>oldest</small><b>1C</b></span><span><small>next</small><b>F0</b></span><span><small>next</small><b>1C</b></span><span class="empty"><small>free</small><b>—</b></span></div>
-              <p><strong>Stores completed bytes</strong> until the CPU is ready</p>
             </div>
-            <div class="mmio-boundary"><span>MMIO</span><i></i><small>status + data</small></div>
-            <div class="cpu-reader software-node"><span class="layer-tag software-tag">CPU software</span><strong>poll + pop</strong><code>frog_ps2_scancode_poll</code><small>reads the oldest byte later</small></div>
+            <div class="software-read software-node"><small>3 · MMIO</small><strong>CPU reads later</strong><code>frog_ps2_scancode_poll</code><span>poll + pop oldest byte</span></div>
           </div>
+          <div class="logic-distinction"><p><strong>Receive register</strong><span>assembles the byte currently arriving</span></p><p><strong>FIFO</strong><span>stores completed bytes until software is ready</span></p></div>
           <button class="learn-more" type="button" data-deep-dive="deep-serial-parallel">Open the actual receiver state</button>
         </div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>07 / 11</span></footer>
