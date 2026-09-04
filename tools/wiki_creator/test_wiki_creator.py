@@ -241,9 +241,12 @@ class WikiCreatorTests(unittest.TestCase):
                 self.assertIn(f'href="wiki/presentations/{name}"', presentations)
                 self.assertIn(title, presentations)
             self.assertIn('href="wiki/presentations/frog-platform-poc.html"', presentations)
+            expected_slide_counts = {name: 15 for name in deck_names}
+            expected_slide_counts["frog-chip-design.html"] = 12
             for name, deck in presentation_decks.items():
-                self.assertEqual(deck.count('<section class="slide'), 15, name)
-                self.assertEqual(deck.count('<aside class="speaker-notes">[Sources]'), 15, name)
+                expected_slide_count = expected_slide_counts[name]
+                self.assertEqual(deck.count('<section class="slide'), expected_slide_count, name)
+                self.assertEqual(deck.count('<aside class="speaker-notes">[Sources]'), expected_slide_count, name)
                 self.assertIn('href="assets/frog-presentation-series.css"', deck)
                 self.assertIn('src="assets/frog-presentation-series.js"', deck)
                 self.assertIn('id="previous"', deck)
