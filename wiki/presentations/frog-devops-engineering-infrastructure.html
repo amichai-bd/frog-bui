@@ -48,7 +48,7 @@
           <div class="lifecycle-grid" aria-label="FROG change lifecycle">
             <article class="lifecycle-step"><small>01</small><strong>Align</strong><span>What is in scope?</span></article>
             <article class="lifecycle-step"><small>02</small><strong>Issue</strong><span>Why change it?</span></article>
-            <article class="lifecycle-step accent-step"><small>03</small><strong>Worktree + Branch</strong><span>Where is work isolated?</span></article>
+            <button class="lifecycle-step accent-step concept-trigger" type="button" data-open="concept-worktree" data-tip="An isolated checkout and its dedicated Git history." data-tip-position="below"><small>03</small><strong>Worktree + Branch</strong><span>Where is work isolated?</span></button>
             <article class="lifecycle-step"><small>04</small><strong>Code + Spec</strong><span>What defines the result?</span></article>
             <article class="lifecycle-step"><small>05</small><strong>Build + Validate</strong><span>What evidence exists?</span></article>
             <article class="lifecycle-step"><small>06</small><strong>Pull Request</strong><span>What exactly changed?</span></article>
@@ -56,7 +56,6 @@
             <article class="lifecycle-step"><small>08</small><strong>Independent Review</strong><span>Is the evidence sufficient?</span></article>
             <article class="lifecycle-step gold-step"><small>09</small><strong>Merge + Closure</strong><span>What survives the handoff?</span></article>
           </div>
-          <button class="learn-more" type="button" data-open="deep-worktree">Deep Dive · what a Git worktree provides</button>
         </div>
         <footer class="slide-foot"><span>Automated CI and independent review both gate merge</span><span>03 / 15</span></footer>
         <aside class="speaker-notes">[Sources] AGENTS.md; wiki/issues/BKM-issues.md; wiki/devops/BKM-gh.md; .github/pull_request_template.md.</aside>
@@ -66,16 +65,21 @@
         <header class="slide-head"><p class="eyebrow">Tracked inputs · disposable outputs</p><h2 id="slide-4-title">Repository as a Contract</h2><p class="claim">Version what defines FROG. Regenerate what FROG produces.</p></header>
         <div class="slide-canvas truth-grid repository-contract">
           <article class="truth-card source"><h3>Versioned Source</h3><div class="truth-list">
-            <div class="truth-row"><code>cfg/</code><span>Canonical configuration</span></div>
-            <div class="truth-row"><code>src/</code><span>RTL, DV, software, and FPGA source</span></div>
-            <div class="truth-row"><code>tools/</code><span>Repeatable project automation</span></div>
-            <div class="truth-row"><code>wiki/</code><span>Architecture, specifications, and teaching material</span></div>
+            <button class="truth-row concept-trigger" type="button" data-open="concept-repo-cfg" data-tip="Checked-in inputs that configure project behavior." data-tip-position="below"><code>cfg/</code><span>Canonical configuration</span></button>
+            <button class="truth-row concept-trigger" type="button" data-open="concept-repo-src" data-tip="The authored RTL, DV, software, and board implementation." data-tip-position="below"><code>src/</code><span>RTL, DV, software, and FPGA source</span></button>
+            <button class="truth-row concept-trigger" type="button" data-open="concept-repo-tools" data-tip="Versioned automation that makes project actions repeatable."><code>tools/</code><span>Repeatable project automation</span></button>
+            <button class="truth-row concept-trigger" type="button" data-open="concept-repo-wiki" data-tip="Reviewable engineering documentation and presentation source."><code>wiki/</code><span>Architecture, specifications, and teaching material</span></button>
           </div></article>
           <article class="truth-card output"><h3>Generated Output</h3><div class="generated-list">
-            <strong class="mono">workdir/</strong>
-            <span>logs</span><span>reports</span><span>ELF / MIF</span><span>SOF</span><span>simulator databases</span><span>Quartus output</span><span>generated Wiki site</span>
+            <button class="generated-root concept-trigger" type="button" data-open="concept-output-workdir" data-tip="Ignored root for reproducible local build output." data-tip-position="below"><strong class="mono">workdir/</strong></button>
+            <button class="generated-item concept-trigger" type="button" data-open="concept-output-logs" data-tip="Run transcripts used to diagnose one execution." data-tip-position="below">logs</button>
+            <button class="generated-item concept-trigger" type="button" data-open="concept-output-reports" data-tip="Structured evidence produced by builder and CI flows." data-tip-position="below">reports</button>
+            <button class="generated-item concept-trigger" type="button" data-open="concept-output-images" data-tip="Compiled software and memory-initialization products.">ELF / MIF</button>
+            <button class="generated-item concept-trigger" type="button" data-open="concept-output-sof" data-tip="A Quartus-produced FPGA configuration artifact.">SOF</button>
+            <button class="generated-item concept-trigger" type="button" data-open="concept-output-sim" data-tip="Disposable simulator work, logs, and waveform data.">simulator databases</button>
+            <button class="generated-item concept-trigger" type="button" data-open="concept-output-quartus" data-tip="Quartus databases, reports, and output files.">Quartus output</button>
+            <button class="generated-item concept-trigger" type="button" data-open="concept-output-wiki" data-tip="A rendered site regenerated from versioned Wiki source.">generated Wiki site</button>
           </div></article>
-          <button class="learn-more" type="button" data-open="deep-source-output">Deep Dive · artifact and retention policy</button>
         </div>
         <footer class="slide-foot"><span>Reviewable definitions · reproducible outputs</span><span>04 / 15</span></footer>
         <aside class="speaker-notes">[Sources] AGENTS.md; .gitignore; wiki/project/root-layout.md; wiki/src/fpga/quartus/artifacts.md.</aside>
@@ -86,11 +90,11 @@
         <div class="slide-canvas builder-canvas">
           <div class="builder-route"><code>cfg/bin/frog-build</code><span aria-hidden="true">→</span><code>tools/build/frog_builder.py</code></div>
           <div class="capability-strip builder-families" aria-label="Builder-owned flow families">
-            <article class="capability"><b>Software</b><span>Compile, link, image, manifest</span><button class="mini-dive" type="button" data-open="deep-builder-software">Verified example</button></article>
-            <article class="capability"><b>RTL + DV</b><span>Structure, compile, smoke, regression</span><button class="mini-dive" type="button" data-open="deep-builder-dv">Verified example</button></article>
-            <article class="capability"><b>FPGA</b><span>Synthesis, Full Compile, MIF Reload, programming</span><button class="mini-dive" type="button" data-open="deep-builder-fpga">Verified example</button></article>
-            <article class="capability"><b>Evidence</b><span>Human summaries, JSON, reports, stable logs</span><button class="mini-dive" type="button" data-open="deep-builder-evidence">Verified example</button></article>
-            <article class="capability"><b>Wiki</b><span>Validate and generate the site</span><button class="mini-dive" type="button" data-open="deep-builder-wiki">Verified example</button></article>
+            <button class="capability concept-trigger" type="button" data-open="deep-builder-software" data-tip="Open one verified software-image command."><b>Software</b><span>Compile, link, image, manifest</span></button>
+            <button class="capability concept-trigger" type="button" data-open="deep-builder-dv" data-tip="Open one hosted-safe RTL validation command."><b>RTL + DV</b><span>Structure, compile, smoke, regression</span></button>
+            <button class="capability concept-trigger" type="button" data-open="deep-builder-fpga" data-tip="Open a verified Full Compile dry-run example."><b>FPGA</b><span>Synthesis, Full Compile, MIF Reload, programming</span></button>
+            <button class="capability concept-trigger" type="button" data-open="deep-builder-evidence" data-tip="See how existing reports become review evidence."><b>Evidence</b><span>Human summaries, JSON, reports, stable logs</span></button>
+            <button class="capability concept-trigger" type="button" data-open="deep-builder-wiki" data-tip="Open the implemented Wiki-generation command."><b>Wiki</b><span>Validate and generate the site</span></button>
           </div>
         </div>
         <footer class="slide-foot"><span>Project commands route to builder-owned flows</span><span>05 / 15</span></footer>
@@ -100,15 +104,18 @@
       <section class="slide" data-slide data-guide="guide-6" aria-labelledby="slide-6-title" tabindex="-1" hidden>
         <header class="slide-head"><p class="eyebrow">One model · many consumers</p><h2 id="slide-6-title">Canonical Configuration as the Spine</h2><p class="claim">Shared values are generated and checked, so hardware, software, and tools cannot silently drift apart.</p></header>
         <div class="slide-canvas canonical-canvas">
-          <div class="flow canonical-flow" aria-label="Canonical memory map and generated consumers">
-            <article class="node accent-node"><strong>cfg/memory_map.yaml</strong><span>Single architectural owner</span></article>
-            <article class="node"><strong>Schema + Semantics</strong><span>Shape, ranges, alignment, overlap</span></article>
-            <article class="node"><strong>RTL Package</strong><span>Hardware addresses and constants</span></article>
-            <article class="node"><strong>C Header</strong><span>Software MMIO boundaries</span></article>
-            <article class="node"><strong>Linker + Builder</strong><span>Placement and artifact checks</span></article>
+          <div class="canonical-branch-map" aria-label="One validated memory-map source branches to three generated consumers">
+            <button class="node accent-node concept-trigger canonical-source" type="button" data-open="concept-map-source" data-tip="The only owner of shared addresses, masks, regions, and geometry."><strong>cfg/memory_map.yaml</strong><span>Single architectural owner</span></button>
+            <span class="canonical-arrow" aria-hidden="true">→</span>
+            <button class="node concept-trigger canonical-validation" type="button" data-open="concept-map-validation" data-tip="Schema and semantic checks reject invalid or drifting values."><strong>Schema + Semantics</strong><span>Shape, ranges, alignment, overlap</span></button>
+            <div class="canonical-consumers" aria-label="Generated consumers">
+              <span class="consumer-label">Generated consumers</span>
+              <button class="node concept-trigger canonical-consumer" type="button" data-open="concept-map-rtl" data-tip="Generated constants consumed by RTL address decode."><strong>RTL Package</strong><span>Hardware addresses and constants</span></button>
+              <button class="node concept-trigger canonical-consumer" type="button" data-open="concept-map-c" data-tip="Generated public constants used by platform software."><strong>C Header</strong><span>Software MMIO boundaries</span></button>
+              <button class="node concept-trigger canonical-consumer" type="button" data-open="concept-map-linker" data-tip="Generated MEMORY regions used by the linker and builder."><strong>Linker Script</strong><span>Memory regions and placement limits</span></button>
+            </div>
           </div>
           <div class="problem-line"><strong>Without one owner:</strong> duplicated addresses, masks, or geometry can make hardware and software disagree.</div>
-          <button class="learn-more" type="button" data-open="deep-memory-map">Deep Dive · schema, consumers, hashes, and drift checks</button>
         </div>
         <footer class="slide-foot"><span>Canonical configuration prevents cross-layer drift</span><span>06 / 15</span></footer>
         <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; cfg/schema/memory_map.schema.json; tools/build/memory_map.py; wiki/cfg/memory-map.md; src/rtl/rv_cpu/rv_pkg.sv; src/sw/include/frog/memory_map.h; src/sw/frog.ld.</aside>
@@ -120,13 +127,12 @@
           <div class="example-label">Example · <span class="mono">frog-welcome</span></div>
           <div class="artifact-chain software-chain" aria-label="frog-welcome software-image pipeline">
             <div class="artifact-step accent-step"><strong>C Source</strong><span><span class="mono">frog_welcome.c</span></span></div>
-            <div class="artifact-step"><strong>Registered Selector</strong><span>Sources, ISA, entry, regions</span></div>
+            <button class="artifact-step concept-trigger" type="button" data-open="concept-software-selector" data-tip="A checked-in manifest names exactly what this image builds."><strong>Registered Selector</strong><span>Sources, ISA, entry, regions</span></button>
             <div class="artifact-step"><strong>Compiler + Linker</strong><span>Freestanding RV32I build</span></div>
             <div class="artifact-step"><strong>ELF + Diagnostics</strong><span>Map, symbols, disassembly</span></div>
-            <div class="artifact-step"><strong>Memory Outputs</strong><span>IMEM, DMEM, VGA text, VGA font</span></div>
-            <div class="artifact-step"><strong>Image Manifest</strong><span>Identity, geometry, hashes</span></div>
+            <button class="artifact-step concept-trigger" type="button" data-open="concept-memory-outputs" data-tip="Region-specific binaries and MIFs feed simulation and FPGA flows."><strong>Memory Outputs</strong><span>IMEM, DMEM, VGA text, VGA font</span></button>
+            <button class="artifact-step concept-trigger" type="button" data-open="concept-image-manifest" data-tip="Provenance binds generated files to their inputs and memory map." data-tip-align="right"><strong>Image Manifest</strong><span>Identity, geometry, hashes</span></button>
           </div>
-          <button class="learn-more" type="button" data-open="deep-software-image">Deep Dive · exact outputs, provenance, and CI boundary</button>
         </div>
         <footer class="slide-foot"><span>Source selection → deterministic build products</span><span>07 / 15</span></footer>
         <aside class="speaker-notes">[Sources] src/sw/runtime/frog_welcome.c; src/sw/assets/software_images/frog-welcome.manifest.json; tools/build/software_image.py; tools/build/frog_builder.py; .github/workflows/ci.yml; wiki/src/sw/platform-stack/software-image-artifacts.md.</aside>
@@ -137,11 +143,10 @@
         <div class="slide-canvas ci-canvas">
           <div class="ci-lanes" aria-label="Pull request through GitHub Actions to reviewer">
             <div class="ci-box endpoint"><strong>Pull Request</strong><span>Source + scope</span></div>
-            <div class="ci-box github"><div class="ci-title"><strong>GitHub Actions</strong><span class="evidence-tag automatic">ubuntu-latest</span></div><div class="ci-evidence"><span>Configuration + memory map</span><span>RTL structure</span><span>Regression plans</span><span>Software image builds</span><span>UART + Wiki tests</span><span>Wiki + CI reports</span></div></div>
+            <button class="ci-box github concept-trigger" type="button" data-open="concept-ci-hosted" data-tip="Inspect the exact checks and artifacts in the current hosted workflow."><span class="ci-title"><strong>GitHub Actions</strong><span class="evidence-tag automatic">ubuntu-latest</span></span><span class="ci-evidence"><span>Configuration + memory map</span><span>RTL structure</span><span>Regression plans</span><span>Software image builds</span><span>UART + Wiki tests</span><span>Wiki + CI reports</span></span></button>
             <div class="ci-box endpoint"><strong>Reviewer</strong><span>Change + evidence + limits</span></div>
           </div>
           <div class="boundary-line">Hosted CI proves portable project contracts and real software builds. It does not execute ModelSim/Questa, run Quartus, program the board, or observe VGA.</div>
-          <button class="learn-more" type="button" data-open="deep-ci">Deep Dive · exact workflow steps, artifacts, and review gate</button>
         </div>
         <footer class="slide-foot"><span>PR → automated checks → independent review</span><span>08 / 15</span></footer>
         <aside class="speaker-notes">[Sources] .github/workflows/ci.yml; wiki/devops/gh-ci-and-runner.md; wiki/devops/python-builder.md; .github/pull_request_template.md.</aside>
@@ -151,11 +156,10 @@
         <header class="slide-head"><p class="eyebrow">Right evidence in the right environment</p><h2 id="slide-9-title">Validation Environments</h2><p class="claim">Each claim must run where the required tools, licenses, or physical signals are available.</p></header>
         <div class="slide-canvas environments-canvas">
           <div class="environment-grid">
-            <article class="environment-card hosted"><span class="environment-index">01</span><h3>GitHub-Hosted</h3><p>Portable checks, configuration validation, software builds, Wiki generation, and dry-run contracts.</p></article>
-            <article class="environment-card licensed"><span class="environment-index">02</span><h3>Licensed / Local Host</h3><p>ModelSim or Questa execution, Quartus compilation, and other installed engineering tools.</p></article>
-            <article class="environment-card physical"><span class="environment-index">03</span><h3>Physical DE10-Lite</h3><p>JTAG programming, UART communication, VGA output, LEDs, switches, keys, and board observation.</p></article>
+            <button class="environment-card hosted concept-trigger" type="button" data-open="concept-environment-hosted" data-tip="Portable checks that currently run on GitHub's ubuntu-latest VM."><span class="environment-index">01</span><span class="environment-title">GitHub-Hosted</span><span class="environment-copy">Portable checks, configuration validation, software builds, Wiki generation, and dry-run contracts.</span></button>
+            <button class="environment-card licensed concept-trigger" type="button" data-open="concept-environment-licensed" data-tip="Real simulator and Quartus execution require an installed licensed environment."><span class="environment-index">02</span><span class="environment-title">Licensed / Local Host</span><span class="environment-copy">ModelSim or Questa execution, Quartus compilation, and other installed engineering tools.</span></button>
+            <button class="environment-card physical concept-trigger" type="button" data-open="concept-environment-physical" data-tip="Physical signals and board behavior require the actual DE10-Lite."><span class="environment-index">03</span><span class="environment-title">Physical DE10-Lite</span><span class="environment-copy">JTAG programming, UART communication, VGA output, LEDs, switches, keys, and board observation.</span></button>
           </div>
-          <button class="learn-more" type="button" data-open="deep-environments">Deep Dive · runner terminology, gating, and regression placement</button>
         </div>
         <footer class="slide-foot"><span>A local host is not automatically a GitHub self-hosted runner</span><span>09 / 15</span></footer>
         <aside class="speaker-notes">[Sources] .github/workflows/ci.yml; .github/workflows/pages.yml; wiki/devops/gh-ci-and-runner.md; wiki/devops/BKM-gh.md; cfg/ci/dv_regressions.json.</aside>
@@ -165,10 +169,10 @@
         <header class="slide-head"><p class="eyebrow">Execution mode and evidence state are different</p><h2 id="slide-10-title">Dry Run and Result States</h2><p class="claim">A dry run validates a plan; the reported state tells the reviewer what actually happened.</p></header>
         <div class="slide-canvas results-canvas">
           <div class="result-grid" aria-label="Dry run, planned, pass, and fail meanings">
-            <article class="result-card mode"><strong>Dry Run</strong><span>Checks inputs, configuration, commands, and expected outputs without the expensive or physical action.</span><button class="mini-dive" type="button" data-open="deep-dry-run">What does it check?</button></article>
-            <article class="result-card planned"><strong>Planned</strong><span>The plan is valid, but the simulator, Quartus flow, or board action did not execute.</span><button class="mini-dive" type="button" data-open="deep-planned">Why is this useful?</button></article>
-            <article class="result-card pass"><strong>Pass</strong><span>The requested action executed and produced its required evidence.</span><button class="mini-dive" type="button" data-open="deep-pass">What evidence is required?</button></article>
-            <article class="result-card fail"><strong>Fail</strong><span>The action or preflight failed; the stage, reason, and remediation remain visible.</span><button class="mini-dive" type="button" data-open="deep-fail">How is failure reported?</button></article>
+            <button class="result-card mode concept-trigger" type="button" data-open="deep-dry-run" data-tip="An execution mode that validates the plan without running the action."><strong>Dry Run</strong><span>Checks inputs, configuration, commands, and expected outputs without the expensive or physical action.</span></button>
+            <button class="result-card planned concept-trigger" type="button" data-open="deep-planned" data-tip="Useful plan evidence, but never execution proof."><strong>Planned</strong><span>The plan is valid, but the simulator, Quartus flow, or board action did not execute.</span></button>
+            <button class="result-card pass concept-trigger" type="button" data-open="deep-pass" data-tip="The requested action ran and met its own success contract."><strong>Pass</strong><span>The requested action executed and produced its required evidence.</span></button>
+            <button class="result-card fail concept-trigger" type="button" data-open="deep-fail" data-tip="A required check failed and its recovery path stays visible."><strong>Fail</strong><span>The action or preflight failed; the stage, reason, and remediation remain visible.</span></button>
           </div>
         </div>
         <footer class="slide-foot"><span>dry run = execution mode · PLANNED / PASS / FAIL = result states</span><span>10 / 15</span></footer>
@@ -179,11 +183,10 @@
         <header class="slide-head"><p class="eyebrow">Select the flow from the type of change</p><h2 id="slide-11-title">Full Compile vs MIF Reload</h2><p class="claim">Both paths create a new SOF; neither path programs the board.</p></header>
         <div class="slide-canvas fpga-decision-canvas">
           <div class="decision-grid">
-            <article class="decision-card full"><div class="decision-label">RTL · constraints · hardware structure</div><h3>Full Compile</h3><p>Synthesis → fit → timing → assembly</p><span class="decision-result">New fitted design + SOF</span></article>
-            <article class="decision-card reload"><div class="decision-label">Initialized memory content only</div><h3>MIF Reload</h3><p>Compatible fitted base → replace MIFs → reassemble</p><span class="decision-result">Updated software + new SOF</span></article>
+            <button class="decision-card full concept-trigger" type="button" data-open="concept-full-compile" data-tip="Use when hardware structure changed or no compatible fitted base exists."><span class="decision-label">RTL · constraints · hardware structure</span><span class="decision-title">Full Compile</span><span class="decision-copy">Synthesis → fit → timing → assembly</span><span class="decision-result">New fitted design + SOF</span></button>
+            <button class="decision-card reload concept-trigger" type="button" data-open="concept-mif-reload" data-tip="Reuse a compatible fitted base when only initialized memory changed."><span class="decision-label">Initialized memory content only</span><span class="decision-title">MIF Reload</span><span class="decision-copy">Compatible fitted base → replace MIFs → reassemble</span><span class="decision-result">Updated software + new SOF</span></button>
           </div>
           <div class="example-note"><strong>Example:</strong> a <span class="mono">frog-welcome</span> text change can use MIF Reload only when an authenticated compatible full-compile base exists.</div>
-          <button class="learn-more" type="button" data-open="deep-fpga-paths">Deep Dive · commands, compatibility checks, and ten MIF bindings</button>
         </div>
         <footer class="slide-foot"><span>If compatibility fails, run Full Compile</span><span>11 / 15</span></footer>
         <aside class="speaker-notes">[Sources] tools/build/quartus_flow.py; src/fpga/rv_cpu/de10_lite/build.yaml; wiki/src/fpga/quartus/full-compile.md; wiki/src/fpga/quartus/mif-reload.md; wiki/src/fpga/BKM-fpga.md.</aside>
@@ -197,12 +200,11 @@
             <div class="delivery-step"><strong>Memory Artifacts</strong></div>
             <div class="delivery-step"><strong>Quartus Reports</strong></div>
             <div class="delivery-step"><strong>Selector-Bound SOF</strong></div>
-            <div class="delivery-step accent-step"><strong>Authenticated Snapshot</strong></div>
+            <button class="delivery-step accent-step concept-trigger" type="button" data-open="concept-authenticated-snapshot" data-tip="A locked copy of the validated inputs used for this program attempt."><strong>Authenticated Snapshot</strong></button>
             <div class="delivery-step"><strong>USB-Blaster</strong></div>
-            <div class="delivery-step gold-step"><strong>Programming Result</strong></div>
+            <button class="delivery-step gold-step concept-trigger" type="button" data-open="concept-programming-result" data-tip="Recorded JTAG evidence; UART and application behavior remain separate." data-tip-align="right"><strong>Programming Result</strong></button>
           </div>
           <div class="boundary-line"><span class="mono">safe_program</span> verifies artifact identity and records JTAG success. UART communication and application behavior remain separate evidence.</div>
-          <button class="learn-more" type="button" data-open="deep-trust">Deep Dive · hashes, lock, cable selection, snapshots, and PASS rules</button>
         </div>
         <footer class="slide-foot"><span>Verified inputs → controlled hardware change</span><span>12 / 15</span></footer>
         <aside class="speaker-notes">[Sources] tools/build/fpga_program.py; tools/build/quartus_flow.py; wiki/src/fpga/quartus/artifacts.md; wiki/src/fpga/de10_lite/programming.md.</aside>
@@ -212,13 +214,12 @@
         <header class="slide-head"><p class="eyebrow">Human and automated control surfaces</p><h2 id="slide-13-title">Debug and Deployment Surfaces</h2><p class="claim">The CLI and FPGA Control Center use one validated UART backend to interact with a running FROG system.</p></header>
         <div class="slide-canvas debug-canvas">
           <div class="debug-architecture" aria-label="UART CLI and FPGA Control Center share a backend connected to the FPGA">
-            <div class="debug-clients"><article><strong>UART CLI</strong><span>Scriptable commands</span></article><article><strong>FPGA Control Center</strong><span>Human-facing GUI</span></article></div>
-            <div class="debug-backend"><strong>Shared Validated<br>UART Backend</strong></div>
+            <div class="debug-clients"><button class="debug-client concept-trigger" type="button" data-open="concept-uart-cli" data-tip="Scriptable control with text, JSON, and dry-run behavior."><strong>UART CLI</strong><span>Scriptable commands</span></button><button class="debug-client concept-trigger" type="button" data-open="concept-uart-gui" data-tip="Human-facing control built on the same operation contracts."><strong>FPGA Control Center</strong><span>Human-facing GUI</span></button></div>
+            <button class="debug-backend concept-trigger" type="button" data-open="concept-uart-backend" data-tip="Protocol, transport, operations, and register-map logic shared by both clients."><strong>Shared Validated<br>UART Backend</strong></button>
             <div class="debug-target"><strong>Running FROG FPGA</strong><span>DE10-Lite</span></div>
           </div>
           <div class="capability-chips" aria-label="Implemented debug and control capabilities"><span>Ping</span><span>Memory read / write</span><span>Halt / resume / reset-PC</span><span>Software-image load</span><span>Board state</span><span>VGA memory snapshot</span><span>Application input</span><span>Logs + diagnostics</span></div>
           <div class="observation-note"><strong>Keep distinct:</strong> a host-side VGA memory snapshot is not physical VGA observation.</div>
-          <button class="learn-more" type="button" data-open="deep-debug">Deep Dive · transport safety, operations, and observation limits</button>
         </div>
         <footer class="slide-foot"><span>One backend contract · two user surfaces</span><span>13 / 15</span></footer>
         <aside class="speaker-notes">[Sources] tools/uart_ctrl/uart_ctrl.py; tools/uart_ctrl/protocol.py; tools/uart_ctrl/gui_controller.py; tools/uart_ctrl/uart_gui.py; wiki/tools/uart-cli/specs.md; wiki/tools/uart-gui/specs.md; wiki/src/fpga/de10_lite/programming.md.</aside>
@@ -229,13 +230,12 @@
         <div class="slide-canvas wiki-canvas">
           <div class="doc-chain wiki-chain" aria-label="Wiki source to GitHub Pages">
             <div class="doc-step accent-step"><strong>Versioned Source</strong><span>Markdown, HTML, assets</span></div>
-            <div class="doc-step"><strong>Wiki Generator</strong><span>Discover, render, validate</span></div>
+            <button class="doc-step concept-trigger" type="button" data-open="concept-wiki-generator" data-tip="The checked-in generator turns authored Wiki source into a site."><strong>Wiki Generator</strong><span>Discover, render, validate</span></button>
             <div class="doc-step"><strong>Validation</strong><span>Catalog, links, assets</span></div>
-            <div class="doc-step"><strong>PR Artifact</strong><span>Generated review site</span></div>
+            <button class="doc-step concept-trigger" type="button" data-open="concept-wiki-pr-artifact" data-tip="CI uploads the generated site for review without publishing Pages."><strong>PR Artifact</strong><span>Generated review site</span></button>
             <div class="doc-step"><strong>Merge to Main</strong><span>Reviewed source</span></div>
-            <div class="doc-step"><strong>GitHub Pages</strong><span>Published site</span></div>
+            <button class="doc-step concept-trigger" type="button" data-open="concept-wiki-pages" data-tip="After merge, a separate workflow regenerates and deploys the site." data-tip-align="right"><strong>GitHub Pages</strong><span>Published site</span></button>
           </div>
-          <button class="learn-more" type="button" data-open="deep-wiki">Deep Dive · discovery, validation, retention, and Pages behavior</button>
         </div>
         <footer class="slide-foot"><span>PRs generate a review artifact · main deploys Pages</span><span>14 / 15</span></footer>
         <aside class="speaker-notes">[Sources] tools/wiki_creator/wiki_creator.py; wiki/tools/wiki-creator/PRD.md; wiki/tools/wiki-creator/specs.md; .github/workflows/ci.yml; .github/workflows/pages.yml.</aside>
@@ -259,7 +259,7 @@
       <button class="control-button" id="presenter-guide" type="button" aria-haspopup="dialog">Presenter guide</button>
       <button class="control-button" id="fullscreen" type="button" aria-label="Toggle full-screen presentation">Full screen</button>
     </nav>
-    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Page Up and Page Down, Space, Home, or End to navigate slides. Press G for the current presenter guide. Press F to toggle full screen.</p>
+    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Page Up and Page Down, Space, Home, or End to navigate slides. Use Tab to focus an explorable concept, then Enter or Space to open its details. Press G for the current presenter guide. Press F to toggle full screen.</p>
   </main>
 
   <dialog class="learning-dialog" id="learning-dialog" aria-labelledby="learning-dialog-title">
@@ -302,7 +302,7 @@
     <section class="guide-section wide"><h3>What I Should Say</h3><p>A repository becomes a contract when another engineer can recreate the project from reviewed inputs. Configuration, implementation, tools, and documentation belong in Git. Logs, reports, binaries, memory images, Quartus databases, and the generated site remain useful evidence, but they are products of those inputs and can be regenerated.</p></section>
     <section class="guide-section"><h3>Key Terminology</h3><dl><dt>Source of truth</dt><dd>The reviewed input that authoritatively defines the project.</dd><dt>Generated artifact</dt><dd>An output created from declared source by a build or validation action.</dd></dl></section>
     <section class="guide-section"><h3>What Actually Happens in FROG?</h3><p>Source lives under <code>cfg/</code>, <code>src/</code>, <code>tools/</code>, and <code>wiki/</code>. Generated work belongs under ignored <code>workdir/</code> or in retained CI artifacts.</p></section>
-    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Per-flow output directories, retention periods, and manifest formats are available in the Deep Dive and artifact specifications.</p></section>
+    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Per-flow directory trees and complete manifest schemas remain in the artifact specifications. Select a visible source or output for its focused explanation.</p></section>
     <section class="guide-section"><h3>Likely Questions</h3><ul><li><strong>Are reports unimportant?</strong> No; they are evidence, but they are not design source.</li><li><strong>Are selector manifests source?</strong> Checked-in selector manifests are versioned build inputs.</li></ul></section>
     <section class="guide-section wide"><h3>Sources</h3><p><code>AGENTS.md</code>; <code>.gitignore</code>; <code>wiki/project/root-layout.md</code>; <code>wiki/src/fpga/quartus/artifacts.md</code>.</p></section>
   </div></template>
@@ -322,7 +322,7 @@
     <section class="guide-section wide"><h3>What I Should Say</h3><p>If RTL decodes one address while software writes another, both sides may compile but the system fails. FROG therefore gives shared architecture values one owner. The memory-map model is validated and its generated boundaries are checked before downstream builds can claim success.</p></section>
     <section class="guide-section"><h3>Key Terminology</h3><dl><dt>Canonical configuration</dt><dd>The single authoritative representation of a shared project value.</dd><dt>Consumer</dt><dd>A generated or validated boundary that uses the canonical value.</dd><dt>Drift</dt><dd>A consumer no longer matches its authoritative source.</dd></dl></section>
     <section class="guide-section"><h3>What Actually Happens in FROG?</h3><p><code>cfg/memory_map.yaml</code> is checked against a JSON schema and semantic rules. <code>-memory_map_check</code> compares marked generated blocks in <code>rv_pkg.sv</code>, <code>memory_map.h</code>, and <code>frog.ld</code>. <code>-memory_map_generate</code> intentionally updates those blocks.</p></section>
-    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>The address table, schema fields, canonical hash, and regeneration command details remain in the Deep Dive.</p></section>
+    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>The full address table and schema field reference remain in the memory-map specification. Select the source, validation stage, or a consumer for its focused implementation detail.</p></section>
     <section class="guide-section"><h3>Likely Questions</h3><ul><li><strong>Does the check repair drift?</strong> No; generation is a separate intentional action.</li><li><strong>Why is the linker a consumer?</strong> Its memory regions must match the same architecture used by RTL and C code.</li></ul></section>
     <section class="guide-section wide"><h3>Sources</h3><p><code>cfg/memory_map.yaml</code>; <code>cfg/schema/memory_map.schema.json</code>; <code>tools/build/memory_map.py</code>; <code>wiki/cfg/memory-map.md</code>; <code>src/rtl/rv_cpu/rv_pkg.sv</code>; <code>src/sw/include/frog/memory_map.h</code>; <code>src/sw/frog.ld</code>.</p></section>
   </div></template>
@@ -332,7 +332,7 @@
     <section class="guide-section wide"><h3>What I Should Say</h3><p>The <code>frog-welcome</code> program is a useful concrete example here. Its selector manifest declares the source set, architecture, linker script, entry point, memory regions, and expected result. The build produces the executable, diagnostics, four region payloads, and a generated manifest that identifies every output for later flows.</p></section>
     <section class="guide-section"><h3>Key Terminology</h3><dl><dt>Selector</dt><dd>A registered name for one supported software-image configuration.</dd><dt>ELF</dt><dd>The linked executable and debug container.</dd><dt>MIF</dt><dd>A memory initialization file used by FPGA memory flows.</dd><dt>Manifest</dt><dd>Structured metadata that identifies inputs, outputs, configuration, and hashes.</dd></dl></section>
     <section class="guide-section"><h3>What Actually Happens in FROG?</h3><p><code>software_image.py</code> compiles and links RV32I, emits diagnostics and four memory payloads, hashes them, and writes a <code>frog.generated_software_image.v1</code> manifest. Hosted CI performs a real build of <code>frog-welcome</code>.</p></section>
-    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Startup code, linker internals, binary-to-MIF encoding, sidecar filenames, and exact hash fields remain in the Deep Dive.</p></section>
+    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Startup code, linker internals, binary-to-MIF encoding, sidecar filenames, and the complete manifest schema remain in the software-image specifications.</p></section>
     <section class="guide-section"><h3>Likely Questions</h3><ul><li><strong>Does hosted CI execute the image?</strong> No; it builds and validates the artifacts but does not run them in the CPU simulator or FPGA.</li><li><strong>Are generated MIFs committed?</strong> No; they remain under ignored output.</li></ul></section>
     <section class="guide-section wide"><h3>Sources</h3><p><code>src/sw/runtime/frog_welcome.c</code>; <code>src/sw/assets/software_images/frog-welcome.manifest.json</code>; <code>tools/build/software_image.py</code>; <code>.github/workflows/ci.yml</code>; <code>wiki/src/sw/platform-stack/software-image-artifacts.md</code>.</p></section>
   </div></template>
@@ -342,7 +342,7 @@
     <section class="guide-section wide"><h3>What I Should Say</h3><p>Continuous Integration, or CI, starts from the exact pull-request commit on a clean GitHub-hosted VM. It repeats portable checks, performs real open-toolchain software builds, validates expensive-flow plans, generates the Wiki, and retains review artifacts. The reviewer sees repeatable results rather than relying on one developer’s machine.</p></section>
     <section class="guide-section"><h3>Key Terminology</h3><dl><dt>CI</dt><dd>Automation that builds and checks repository revisions when changes are proposed.</dd><dt>GitHub-hosted runner</dt><dd>A GitHub-provided virtual machine selected by <code>runs-on: ubuntu-latest</code>.</dd><dt>CI artifact</dt><dd>Generated evidence retained by the workflow rather than committed to Git.</dd></dl></section>
     <section class="guide-section"><h3>What Actually Happens in FROG?</h3><p><code>ci.yml</code> defines one <code>bootstrap</code> job. It runs configuration, RTL structure, regression-plan, builder, UART, and Wiki checks; builds nine registered images; generates the site; and uploads three artifact families. Required CI and independent review both precede merge.</p></section>
-    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>The exact YAML step order, installed packages, artifact names, and retention periods remain in the Deep Dive.</p></section>
+    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Select GitHub Actions for the exact workflow categories and retained artifacts. Package installation details remain in <code>ci.yml</code>.</p></section>
     <section class="guide-section"><h3>Likely Questions</h3><ul><li><strong>Does green CI prove FPGA behavior?</strong> No; the hosted job cannot run Quartus, program the board, or observe VGA.</li><li><strong>Does local success replace CI?</strong> No; required CI must pass on the exact reviewed commit.</li><li><strong>Does CI replace review?</strong> No; it provides evidence for an independent reviewer.</li></ul></section>
     <section class="guide-section wide"><h3>Sources</h3><p><code>.github/workflows/ci.yml</code>; <code>wiki/devops/gh-ci-and-runner.md</code>; <code>wiki/devops/python-builder.md</code>; <code>.github/pull_request_template.md</code>.</p></section>
   </div></template>
@@ -352,7 +352,7 @@
     <section class="guide-section wide"><h3>What I Should Say</h3><p>An environment can prove only what it can execute or observe. GitHub-hosted Ubuntu handles portable work. A local host with licensed tools can run ModelSim, Questa, or Quartus. A connected DE10-Lite is required for JTAG, UART, and visible board behavior. A local machine becomes a self-hosted runner only when it is registered to execute GitHub Actions jobs.</p></section>
     <section class="guide-section"><h3>Key Terminology</h3><dl><dt>Hosted runner</dt><dd>A fresh VM provided by GitHub for an Actions job.</dd><dt>Licensed/local validation</dt><dd>A command run on a machine with the required installed engineering tools, outside or inside automation.</dd><dt>Self-hosted runner</dt><dd>A machine registered to receive GitHub Actions jobs.</dd><dt>Physical validation</dt><dd>Evidence that requires the actual FPGA board or external signals.</dd></dl></section>
     <section class="guide-section"><h3>What Actually Happens in FROG?</h3><p>Checked-in workflow YAML currently selects only <code>ubuntu-latest</code>. Simulator, Quartus, and programming actions are implemented, but no checked-in Actions job invokes them. Repository source alone cannot prove whether a self-hosted runner is registered in GitHub settings.</p></section>
-    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Runner labels, gating levels, regression scheduling, and current workflow details remain in the Deep Dive.</p></section>
+    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Select an environment for its current execution boundary. The complete runner matrix, gating levels, and regression policy remain in their DevOps specifications.</p></section>
     <section class="guide-section"><h3>Likely Questions</h3><ul><li><strong>Can hosted CI validate Quartus commands?</strong> It can validate dry-run contracts, but Quartus does not execute.</li><li><strong>Where should hardware claims be checked?</strong> On the board, with the relevant JTAG, UART, VGA, or I/O evidence recorded.</li></ul></section>
     <section class="guide-section wide"><h3>Sources</h3><p><code>.github/workflows/ci.yml</code>; <code>.github/workflows/pages.yml</code>; <code>wiki/devops/gh-ci-and-runner.md</code>; <code>wiki/devops/BKM-gh.md</code>; <code>cfg/ci/dv_regressions.json</code>.</p></section>
   </div></template>
@@ -362,7 +362,7 @@
     <section class="guide-section wide"><h3>What I Should Say</h3><p>A dry run deliberately skips an expensive, licensed, or physical action while checking that the requested inputs and command plan are valid. PLANNED is the honest outcome of that mode. PASS requires the requested action and its authoritative checks to execute. FAIL preserves the failed stage and a practical next step.</p></section>
     <section class="guide-section"><h3>Key Terminology</h3><dl><dt>Dry run</dt><dd>An execution mode that validates a plan without performing the expensive or physical action.</dd><dt>PLANNED</dt><dd>The plan validated, but the requested tool or hardware action did not run.</dd><dt>PASS</dt><dd>The requested action executed and produced its required evidence.</dd><dt>FAIL</dt><dd>A required action or preflight condition failed.</dd></dl></section>
     <section class="guide-section"><h3>What Actually Happens in FROG?</h3><p>Friendly dry-run prints the resolved direct builder command. Direct FPGA and regression dry-runs validate declared inputs and expected outputs, report <code>planned</code>, and avoid vendor-tool or simulator execution. Normal execution writes reports only when the action runs.</p></section>
-    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p><code>NOT_RUN</code>, <code>NOT_CHECKED</code>, and <code>NOT_APPLICABLE</code>, plus complete JSON report fields, remain in the focused Deep Dives.</p></section>
+    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p><code>NOT_RUN</code>, <code>NOT_CHECKED</code>, and <code>NOT_APPLICABLE</code>, plus complete JSON report fields, remain in the builder specifications. Each visible state opens its own explanation.</p></section>
     <section class="guide-section"><h3>Likely Questions</h3><ul><li><strong>Can a dry run exit successfully?</strong> Yes; that means the plan succeeded, not that the expensive action ran.</li><li><strong>Does PLANNED count as failure?</strong> No; it is useful plan evidence, but it cannot support an execution claim.</li></ul></section>
     <section class="guide-section wide"><h3>Sources</h3><p><code>wiki/tools/frog-build/specs.md</code>; <code>wiki/tools/BKM-tools.md</code>; <code>tools/build/frog_builder.py</code>; <code>tools/build/quartus_flow.py</code>; <code>cfg/ci/dv_regressions.json</code>.</p></section>
   </div></template>
@@ -372,7 +372,7 @@
     <section class="guide-section wide"><h3>What I Should Say</h3><p>Full Compile rebuilds the FPGA design through synthesis, fitting, timing analysis, and assembly. MIF Reload is the faster software-only path: it reuses an authenticated fitted design, replaces initialized memory contents, and assembles a fresh SOF. It is safe only when the structural inputs and database evidence still match.</p></section>
     <section class="guide-section"><h3>Key Terminology</h3><dl><dt>Full Compile</dt><dd>The complete Quartus path that creates a newly fitted FPGA design and SOF.</dd><dt>MIF Reload</dt><dd>A flow that updates initialized memories in a compatible fitted design and creates a new SOF.</dd><dt>Compatible base</dt><dd>A successful selector-bound full compile whose structural evidence still matches.</dd></dl></section>
     <section class="guide-section"><h3>What Actually Happens in FROG?</h3><p>Full Compile requires map, fit, timing, flow reports, ten RAM bindings, and a SOF. Reload authenticates and copies the fitted base, replaces ten bound MIFs, runs <code>quartus_cdb --update_mif</code> and <code>quartus_asm</code>, and records a new flow result. Neither action programs hardware.</p></section>
-    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Exact commands, report parsing, QSF normalization, fingerprints, timeouts, and false-PASS checks remain in the Deep Dive.</p></section>
+    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Select either path for its command and evidence boundary. Full report parsing, QSF normalization, fingerprints, timeouts, and false-PASS checks remain in the FPGA specifications.</p></section>
     <section class="guide-section"><h3>Likely Questions</h3><ul><li><strong>Why can the banner example use reload?</strong> It changes initialized memory content, not the hardware structure.</li><li><strong>Can reload guess any base?</strong> No; it requires an explicit compatible full-compile result.</li><li><strong>Does reload require the board?</strong> No, but it requires licensed Quartus tools.</li></ul></section>
     <section class="guide-section wide"><h3>Sources</h3><p><code>tools/build/quartus_flow.py</code>; <code>src/fpga/rv_cpu/de10_lite/build.yaml</code>; <code>wiki/src/fpga/quartus/full-compile.md</code>; <code>wiki/src/fpga/quartus/mif-reload.md</code>; <code>wiki/src/fpga/BKM-fpga.md</code>.</p></section>
   </div></template>
@@ -382,7 +382,7 @@
     <section class="guide-section wide"><h3>What I Should Say</h3><p>Programming is not selecting any SOF and clicking Program. The software-image manifest, memory artifacts, Quartus reports, selected SOF, and programming snapshot must agree. The programming action verifies that relationship before sending the artifact through USB-Blaster and records a separate programming result.</p></section>
     <section class="guide-section"><h3>Key Terminology</h3><dl><dt>Artifact identity</dt><dd>Metadata and hashes that connect an output to its inputs and flow.</dd><dt>Safe programming</dt><dd>The builder-owned action that validates a FROG artifact directory before JTAG programming.</dd><dt>Authenticated snapshot</dt><dd>A retained copy of the exact validated inputs used for one programming attempt.</dd></dl></section>
     <section class="guide-section"><h3>What Actually Happens in FROG?</h3><p><code>safe_program</code> accepts only successful <code>full</code> or <code>reload</code> flow directories, rechecks required reports and hashes, acquires a host lock, selects an unambiguous USB-Blaster, invokes <code>quartus_pgm</code>, and writes <code>program.json</code>.</p></section>
-    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Manifest fields, SHA-256 checks, lock recovery, cable syntax, and accepted Quartus log markers remain in the Deep Dive.</p></section>
+    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>The selected snapshot and result stages explain the key trust gates. Complete manifest fields, lock recovery, cable syntax, and accepted log markers remain in the programming specification.</p></section>
     <section class="guide-section"><h3>Likely Questions</h3><ul><li><strong>Can safe programming accept a loose SOF path?</strong> No; it requires the owning FROG flow directory.</li><li><strong>Does programming PASS prove UART or application behavior?</strong> No; those are separate checks.</li></ul></section>
     <section class="guide-section wide"><h3>Sources</h3><p><code>tools/build/fpga_program.py</code>; <code>tools/build/quartus_flow.py</code>; <code>wiki/src/fpga/de10_lite/programming.md</code>; <code>wiki/src/fpga/quartus/artifacts.md</code>.</p></section>
   </div></template>
@@ -392,7 +392,7 @@
     <section class="guide-section wide"><h3>What I Should Say</h3><p>After programming, engineers need to identify, control, and inspect the running system. FROG provides a scriptable UART CLI and a human-facing FPGA Control Center. Both reuse the same validated transport and operation layer, so the GUI does not introduce a second safety model.</p></section>
     <section class="guide-section"><h3>Key Terminology</h3><dl><dt>UART debug</dt><dd>Board interaction through the implemented packet protocol and serial transport.</dd><dt>UART CLI</dt><dd>The scriptable command surface for board control.</dd><dt>FPGA Control Center</dt><dd>The GUI built on the same UART backend.</dd><dt>VGA memory snapshot</dt><dd>A host-rendered view reconstructed from readable VGA memory, not a capture of the physical VGA signal.</dd></dl></section>
     <section class="guide-section"><h3>What Actually Happens in FROG?</h3><p><code>tools/uart_ctrl</code> supports ping, safe memory access, CPU halt/resume/reset-PC, registered image loading, board-state reads, application input, logs, and a bounded VGA text-memory snapshot. Hosted CI exercises fake-transport and dry-run paths rather than a physical serial port.</p></section>
-    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Packet framing, CRC, address allowlists, retry rules, snapshot consistency, and GUI implementation details remain in the Deep Dive and tool specs.</p></section>
+    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Select either client or the shared backend for current capabilities and boundaries. Packet framing, CRC, retry rules, and snapshot consistency remain in the tool specs.</p></section>
     <section class="guide-section"><h3>Likely Questions</h3><ul><li><strong>Does the GUI bypass safeguards?</strong> No; it calls the shared backend.</li><li><strong>Does a snapshot prove physical VGA timing?</strong> No; it shows memory content, not the external video signal.</li><li><strong>Is this source-level debugging?</strong> No; it is protocol-level control and observation.</li></ul></section>
     <section class="guide-section wide"><h3>Sources</h3><p><code>tools/uart_ctrl/uart_ctrl.py</code>; <code>tools/uart_ctrl/protocol.py</code>; <code>tools/uart_ctrl/gui_controller.py</code>; <code>tools/uart_ctrl/uart_gui.py</code>; <code>wiki/tools/uart-cli/specs.md</code>; <code>wiki/tools/uart-gui/specs.md</code>.</p></section>
   </div></template>
@@ -402,7 +402,7 @@
     <section class="guide-section wide"><h3>What I Should Say</h3><p>Documentation follows the same delivery model as code. Authors edit versioned Markdown, HTML, and assets. The Wiki generator validates and assembles a site. Pull-request CI uploads a generated review artifact. After reviewed source reaches <code>main</code>, the separate Pages workflow regenerates and publishes it.</p></section>
     <section class="guide-section"><h3>Key Terminology</h3><dl><dt>Wiki source</dt><dd>Reviewed documentation files under <code>wiki/</code>.</dd><dt>Generated Wiki</dt><dd>The disposable rendered site under <code>workdir/wiki_site</code>.</dd><dt>GitHub Pages</dt><dd>The publication environment used by the dedicated Pages workflow.</dd></dl></section>
     <section class="guide-section"><h3>What Actually Happens in FROG?</h3><p><code>wiki_creator.py</code> validates the catalog, resolves navigation, renders Markdown, preserves standalone HTML presentations, copies assets, and generates the site. PR CI retains <code>wiki-site-&lt;run_id&gt;</code> for seven days. <code>pages.yml</code> deploys from pushes to <code>main</code> or manual dispatch.</p></section>
-    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Catalog schema, discovery rules, asset validation, navigation generation, and Pages job steps remain in the Deep Dive.</p></section>
+    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>Select the generator, PR artifact, or Pages stage for its focused behavior. The complete catalog schema and navigation rules remain in the Wiki creator specification.</p></section>
     <section class="guide-section"><h3>Likely Questions</h3><ul><li><strong>Does a PR publish the public site?</strong> No; it creates a review artifact.</li><li><strong>Should generated site files be committed?</strong> No; the authored presentation source is committed, while generated site output remains ignored.</li></ul></section>
     <section class="guide-section wide"><h3>Sources</h3><p><code>tools/wiki_creator/wiki_creator.py</code>; <code>wiki/tools/wiki-creator/PRD.md</code>; <code>wiki/tools/wiki-creator/specs.md</code>; <code>.github/workflows/ci.yml</code>; <code>.github/workflows/pages.yml</code>.</p></section>
   </div></template>
@@ -412,86 +412,148 @@
     <section class="guide-section wide"><h3>What I Should Say</h3><p>Walk once across the final lifecycle. The issue defines the purpose. Isolated work protects the checkout and history. The builder creates controlled outputs. CI repeats portable checks on the exact commit. Independent review decides whether the evidence is sufficient. FPGA delivery authenticates the artifact. Debug and observation test the running system. The Wiki and closure handoff preserve what the next engineer needs.</p></section>
     <section class="guide-section"><h3>Key Terminology</h3><dl><dt>Traceable</dt><dd>Results connect back to intent and source.</dd><dt>Repeatable</dt><dd>Declared commands can recreate the work.</dd><dt>Reviewable</dt><dd>Another engineer can inspect the change and evidence.</dd><dt>Deployable</dt><dd>Verified artifacts can be delivered through controlled flows.</dd><dt>Understandable</dt><dd>The rationale, limits, and reproduction path survive the author.</dd></dl></section>
     <section class="guide-section"><h3>What Actually Happens in FROG?</h3><p>The issue, focused worktree, versioned source, builder reports, CI run, PR review, FPGA manifests, programming result, observed behavior, Wiki sources, and closure comment form the durable record. Evidence may run in different environments, but every claim remains explicit.</p></section>
-    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>No new mechanism appears on the summary slide. Use earlier Presenter Guides and Deep Dives for technical questions.</p></section>
+    <section class="guide-section"><h3>What Is Intentionally Omitted?</h3><p>No new mechanism appears on the summary slide. Use earlier Presenter Guides and contextual concept popups for technical questions.</p></section>
     <section class="guide-section"><h3>Likely Questions</h3><ul><li><strong>What is the shortest summary?</strong> FROG DevOps turns source changes into evidence another engineer can inspect and reproduce.</li><li><strong>What if hardware is unavailable?</strong> Report hosted and planned evidence honestly; do not claim physical acceptance.</li></ul></section>
     <section class="guide-section wide"><h3>Sources</h3><p><code>AGENTS.md</code>; <code>wiki/issues/BKM-issues.md</code>; <code>wiki/devops/BKM-gh.md</code>; <code>wiki/devops/python-builder.md</code>; <code>wiki/devops/gh-ci-and-runner.md</code>; <code>wiki/tools/BKM-tools.md</code>.</p></section>
   </div></template>
 
-  <template id="deep-worktree" data-title="Deep Dive · What a Git worktree provides"><article class="deep-dive">
-    <p>A Git worktree is an additional working directory connected to its own branch. It allows another task or agent to work in parallel without switching branches or mixing changes in the main checkout.</p>
-    <table><thead><tr><th>Object</th><th>Purpose</th><th>FROG convention</th></tr></thead><tbody>
-      <tr><td>Issue</td><td>Records scope, reason, dependencies, success criteria, and required validation.</td><td>One focused issue owns the task.</td></tr>
-      <tr><td>Branch</td><td>Records the task's Git history independently from <code>main</code>.</td><td><code>codex/issue-&lt;n&gt;-&lt;slug&gt;</code></td></tr>
-      <tr><td>Worktree</td><td>Provides an isolated checkout for that branch.</td><td><code>worktrees/issue-&lt;n&gt;-&lt;slug&gt;</code></td></tr>
-      <tr><td>Pull Request</td><td>Presents the exact diff, evidence, risks, and handoff for independent review.</td><td>One PR closes exactly its issue unless an exception is documented.</td></tr>
-    </tbody></table>
-    <p>Current FROG policy reserves the primary checkout for the human and coordination. Required CI runs on the exact PR commit, independent review precedes merge, and closure evidence follows merge.</p>
+  <template id="concept-worktree" data-kind="concept" data-title="Worktree + Branch"><article class="concept-detail">
+    <p>A <strong>branch</strong> records one task's Git history. A <strong>worktree</strong> gives that branch its own working directory, so the task does not switch or mix files in the primary checkout.</p>
+    <dl><dt>FROG convention</dt><dd><code>worktrees/issue-&lt;n&gt;-&lt;slug&gt;</code> is paired with <code>codex/issue-&lt;n&gt;-&lt;slug&gt;</code>.</dd><dt>Before</dt><dd>The issue defines scope and completion.</dd><dt>After</dt><dd>The focused diff and evidence move into one Pull Request.</dd></dl>
   </article></template>
 
-  <template id="deep-source-output" data-title="Deep Dive · Source, outputs, and retention"><article class="deep-dive">
-    <table><thead><tr><th>Versioned definition</th><th>Regenerated evidence/output</th></tr></thead><tbody>
-      <tr><td><code>cfg/</code>: manifests, schemas, memory map, regression policy</td><td>Builder plans, reports, generated constants, local caches</td></tr>
-      <tr><td><code>src/</code>: RTL, DV, software, FPGA project source</td><td>ELF/BIN/HEX/MIF/SOF, simulator logs and wave databases</td></tr>
-      <tr><td><code>tools/</code>: builder, CI checks, UART, Wiki generator</td><td>Execution logs, JSON manifests, statistics reports</td></tr>
-      <tr><td><code>wiki/</code>: specifications, BKMs, presentation source</td><td><code>workdir/wiki_site</code> and uploaded Pages/CI site artifacts</td></tr>
-    </tbody></table>
-    <p>Current PR CI retains statistics and regression diagnostics for 14 days and the generated Wiki site for 7 days. Retention makes evidence reviewable without pretending it is source.</p>
+  <template id="concept-repo-cfg" data-kind="concept" data-title="cfg/ · Versioned configuration"><article class="concept-detail">
+    <p><code>cfg/</code> stores checked-in inputs that make automation deterministic: wrappers, CI policy, schemas, the IP manifest, and the canonical memory map.</p>
+    <p>Without versioned configuration, two engineers could run the same command against different hidden assumptions.</p>
   </article></template>
 
-  <template id="deep-builder-software" data-title="Verified Example · Software image"><article class="deep-dive">
+  <template id="concept-repo-src" data-kind="concept" data-title="src/ · Implementation source"><article class="concept-detail">
+    <p><code>src/</code> contains the authored RTL, DV, software, and DE10-Lite project inputs. These files define the implementation that reviews and builds operate on.</p>
+    <p>Compiled images, simulator databases, and Quartus output are products of this source. They are not peers of it.</p>
+  </article></template>
+
+  <template id="concept-repo-tools" data-kind="concept" data-title="tools/ · Project automation"><article class="concept-detail">
+    <p><code>tools/</code> contains the versioned builder, CI checks, UART control software, Wiki generator, FPGA helpers, and statistics tools.</p>
+    <p>Keeping this logic in Git makes commands reviewable and repeatable instead of relying on undocumented local scripts.</p>
+  </article></template>
+
+  <template id="concept-repo-wiki" data-kind="concept" data-title="wiki/ · Engineering documentation source"><article class="concept-detail">
+    <p><code>wiki/</code> is the reviewable source for architecture, specifications, BKMs, tool contracts, and presentations.</p>
+    <p>The published site is regenerated from these files. It is not maintained as a second source tree.</p>
+  </article></template>
+
+  <template id="concept-output-workdir" data-kind="concept" data-title="workdir/ · Generated-output root"><article class="concept-detail">
+    <p><code>workdir/</code> is the ignored root for local build products, reports, logs, generated Wiki pages, and FPGA flow directories.</p>
+    <p>It may be deleted and regenerated from checked-in inputs. That disposable boundary keeps stale output out of code review.</p>
+  </article></template>
+
+  <template id="concept-output-logs" data-kind="concept" data-title="Logs · Execution transcripts"><article class="concept-detail">
+    <p>Logs record what one tool invocation printed and are useful for diagnosing a failure or reviewing a run.</p>
+    <p>They are generated evidence, not project definition. Builder flows expose a stable latest-log pointer only when the current report owns its stamped log.</p>
+  </article></template>
+
+  <template id="concept-output-reports" data-kind="concept" data-title="Reports · Structured evidence"><article class="concept-detail">
+    <p>Builder and CI flows produce human-readable and JSON reports that record status, inputs, commands, artifacts, and failure details.</p>
+    <p>CI may retain selected reports for review, but retention does not make them source. Current statistics and regression diagnostic artifacts are retained for 14 days.</p>
+  </article></template>
+
+  <template id="concept-output-images" data-kind="concept" data-title="ELF / MIF · Software build products"><article class="concept-detail">
+    <p>The ELF is the linked RISC-V executable. Region-specific MIF files initialize IMEM, DMEM, VGA text, and VGA font memories.</p>
+    <p>They are regenerated from the selected software source, linker contract, and canonical memory map. Their generated manifest records identity and hashes.</p>
+  </article></template>
+
+  <template id="concept-output-sof" data-kind="concept" data-title="SOF · FPGA configuration artifact"><article class="concept-detail">
+    <p>A SOF is produced by a successful Quartus Full Compile or compatible MIF Reload flow.</p>
+    <p>FROG does not treat a loose SOF as trusted input. Safe programming selects a successful flow directory and verifies the selector, reports, sizes, and hashes first.</p>
+  </article></template>
+
+  <template id="concept-output-sim" data-kind="concept" data-title="Simulator databases · Local execution state"><article class="concept-detail">
+    <p>Simulator work libraries, transcripts, waveforms, and related databases are generated while running RTL/DV validation.</p>
+    <p>They stay ignored because the checked-in testbench and regression policy must be able to reproduce them on an appropriate simulator host.</p>
+  </article></template>
+
+  <template id="concept-output-quartus" data-kind="concept" data-title="Quartus output · Licensed-flow products"><article class="concept-detail">
+    <p>Quartus creates local databases, reports, output files, and FPGA products below the builder-owned flow directory in <code>workdir/fpga/</code>.</p>
+    <p>Those outputs prove a particular execution. Checked-in RTL, constraints, board manifests, and configuration remain the reproducible inputs.</p>
+  </article></template>
+
+  <template id="concept-output-wiki" data-kind="concept" data-title="Generated Wiki site · Review and publication output"><article class="concept-detail">
+    <p>The Wiki generator renders the versioned source into <code>workdir/wiki_site</code>. Pull-request CI uploads that generated site for seven-day review.</p>
+    <p>After merge, the Pages workflow regenerates the site from <code>main</code> and deploys it. The generated directory itself remains ignored.</p>
+  </article></template>
+
+  <template id="deep-builder-software" data-kind="concept" data-title="Software · Verified image build"><article class="deep-dive">
     <pre><code>cfg/bin/frog-build -ip frog_cpu -software_image -selector frog-welcome</code></pre>
     <p><strong>What it does:</strong> routes to the implemented <code>-software_image</code> action, validates the registered selector, compiles and links its RV32I software, emits diagnostics and four memory-region artifacts, and writes the generated image manifest.</p>
     <p><strong>What it does not prove:</strong> it does not run the CPU simulator, create a SOF, program the FPGA, or prove visible application behavior.</p>
   </article></template>
 
-  <template id="deep-builder-dv" data-title="Verified Example · RTL structure"><article class="deep-dive">
+  <template id="deep-builder-dv" data-kind="concept" data-title="RTL + DV · Verified structure check"><article class="deep-dive">
     <pre><code>cfg/bin/frog-build -ip frog_cpu -lint rtl</code></pre>
     <p><strong>What it does:</strong> resolves to the hosted-safe RTL structure action and checks package order, includes, module names, ports, and required source contracts.</p>
     <p><strong>What it does not prove:</strong> it does not execute ModelSim or Questa and does not establish simulation behavior, timing, or FPGA implementation.</p>
   </article></template>
 
-  <template id="deep-builder-fpga" data-title="Verified Example · FPGA Full Compile plan"><article class="deep-dive">
+  <template id="deep-builder-fpga" data-kind="concept" data-title="FPGA · Verified Full Compile plan"><article class="deep-dive">
     <pre><code>cfg/bin/frog-build -ip frog_cpu -fpga full -selector frog-welcome -dry_run</code></pre>
     <p><strong>What it does:</strong> validates the friendly command options and prints the exact <code>frog_builder.py -quartus_full_compile</code> command that would run.</p>
     <p><strong>What it does not prove:</strong> Quartus does not run, no timing report or SOF is created, and no FPGA is programmed. The result is <code>PLANNED</code>.</p>
   </article></template>
 
-  <template id="deep-builder-evidence" data-title="Verified Example · Evidence collection"><article class="deep-dive">
+  <template id="deep-builder-evidence" data-kind="concept" data-title="Evidence · Verified statistics command"><article class="deep-dive">
     <pre><code>cfg/bin/frog-build -ip frog_cpu -stats</code></pre>
     <p><strong>What it does:</strong> routes to builder-owned statistics collection and summarizes declared builder and regression reports into human-readable and machine-readable evidence.</p>
     <p><strong>What it does not prove:</strong> it does not create missing upstream results or convert a dry-run plan into executed simulator, Quartus, or board evidence.</p>
   </article></template>
 
-  <template id="deep-builder-wiki" data-title="Verified Example · Wiki generation"><article class="deep-dive">
+  <template id="deep-builder-wiki" data-kind="concept" data-title="Wiki · Verified generation command"><article class="deep-dive">
     <pre><code>python tools/build/frog_builder.py -wiki_generation -output workdir/wiki_site</code></pre>
     <p><strong>What it does:</strong> validates the Wiki source and catalog, renders the generated site below ignored <code>workdir/</code>, and reports the generated page and asset counts.</p>
     <p><strong>What it does not prove:</strong> it does not commit generated pages or deploy GitHub Pages. Publication is owned by the separate Pages workflow.</p>
   </article></template>
 
-  <template id="deep-memory-map" data-title="Deep Dive · One address model, three generated boundaries"><article class="deep-dive">
-    <p><code>cfg/memory_map.yaml</code> is validated against its schema and semantic rules: region shape, alignment, overlap, peripheral placement, address width, and reset/register constraints.</p>
-    <table><thead><tr><th>Consumer</th><th>Owned boundary</th><th>Why it matters</th></tr></thead><tbody>
-      <tr><td><code>src/rtl/rv_cpu/rv_pkg.sv</code></td><td>RTL constants inside generated markers</td><td>Hardware decode uses the canonical addresses.</td></tr>
-      <tr><td><code>src/sw/include/frog/memory_map.h</code></td><td>C constants inside generated markers</td><td>Software accesses the same devices.</td></tr>
-      <tr><td><code>src/sw/frog.ld</code></td><td>Linker memory regions inside generated markers</td><td>The linked image fits the same architecture.</td></tr>
-    </tbody></table>
-    <pre><code>frog-build memory-map check     # read-only validation and drift detection
-frog-build memory-map generate  # intentional rewrite of generated blocks</code></pre>
-    <p>The check also emits a canonical hash used by downstream provenance. Every consuming build must reject stale generated boundaries before it can claim success.</p>
+  <template id="concept-map-source" data-kind="concept" data-title="cfg/memory_map.yaml · Canonical owner"><article class="concept-detail">
+    <p>This checked-in YAML file owns values shared across address decode, MMIO, software linking, image creation, DV, and FPGA memory binding.</p>
+    <p>The builder parses this one model. Consumers may not maintain an independent numeric mirror or parse a second ad hoc subset.</p>
   </article></template>
 
-  <template id="deep-software-image" data-title="Deep Dive · From selector to software artifacts"><article class="deep-dive">
-    <p>The checked-in <code>frog-welcome</code> selector manifest declares the source set, RV32I architecture/ABI, linker script, memory regions, entry point, expected signature, and output family.</p>
-    <table><thead><tr><th>Stage</th><th>Products</th><th>Evidence</th></tr></thead><tbody>
-      <tr><td>Compile + link</td><td>Objects and ELF</td><td>Command lines, compiler identity, linker diagnostics</td></tr>
-      <tr><td>Inspect</td><td>Map, size, symbols, disassembly</td><td>Section and symbol checks</td></tr>
-      <tr><td>Convert</td><td>BIN, HEX, four region BIN/MIF pairs</td><td>Bounds, MIF geometry, record counts, hashes</td></tr>
-      <tr><td>Package</td><td>Generated image manifest</td><td><code>frog.generated_software_image.v1</code> ties every output to inputs and memory-map hash</td></tr>
-    </tbody></table>
-    <p>Current hosted CI performs a real build of all nine selectors named in its workflow, including <code>frog-welcome</code>. It does not run this image in a CPU simulator or prove its VGA output. The later Quartus flow materializes the four region MIFs into ten RAM bindings.</p>
+  <template id="concept-map-validation" data-kind="concept" data-title="Schema + semantic validation"><article class="concept-detail">
+    <p><code>tools/build/memory_map.py</code> validates the YAML schema plus rules such as ordering, alignment, containment, overlap, masks, reset values, UART fields, and VGA geometry.</p>
+    <pre><code>python tools/build/frog_builder.py -memory_map_check -json</code></pre>
+    <p>The read-only check also rejects drift in every declared generated consumer.</p>
   </article></template>
 
-  <template id="deep-ci" data-title="Deep Dive · Current hosted CI, exactly"><article class="deep-dive">
+  <template id="concept-map-rtl" data-kind="concept" data-title="RTL package · Generated consumer"><article class="concept-detail">
+    <p><code>src/rtl/rv_cpu/rv_pkg.sv</code> contains a delimited generated parameter block for memory-map values.</p>
+    <p>CPU and CSR types remain hand-owned. Only the declared boundary is generated. This lets hardware address decode use the same values as software and tools.</p>
+  </article></template>
+
+  <template id="concept-map-c" data-kind="concept" data-title="C header · Generated consumer"><article class="concept-detail">
+    <p><code>src/sw/include/frog/memory_map.h</code> is the generated public constants header used by FROG platform software.</p>
+    <p>It gives software the same region bases, sizes, MMIO offsets, masks, and fields that the validated architecture model gives RTL.</p>
+  </article></template>
+
+  <template id="concept-map-linker" data-kind="concept" data-title="Linker script · Generated consumer"><article class="concept-detail">
+    <p><code>src/sw/frog.ld</code> contains a generated <code>MEMORY</code> block derived from the canonical regions. Its <code>SECTIONS</code>, entry, and stack policy remain hand-owned.</p>
+    <p>Software-image builds use these limits and the same parsed model for placement and artifact checks.</p>
+  </article></template>
+
+  <template id="concept-software-selector" data-kind="concept" data-title="Registered selector · Checked-in build identity"><article class="concept-detail">
+    <p>The checked-in <code>frog-welcome</code> selector manifest declares the source set, RV32I architecture and ABI, linker script, memory regions, entry point, expected signature, and output family.</p>
+    <p>The selector gives later simulation, UART, and FPGA commands one stable name for the same declared software image.</p>
+  </article></template>
+
+  <template id="concept-memory-outputs" data-kind="concept" data-title="Memory outputs · Region-specific build products"><article class="concept-detail">
+    <p>The software-image flow converts the linked program into IMEM, DMEM, VGA text, and VGA font region outputs, including BIN and MIF representations.</p>
+    <p>Bounds, MIF geometry, and record counts are checked before downstream simulation, UART loading, or Quartus materialization consumes them.</p>
+  </article></template>
+
+  <template id="concept-image-manifest" data-kind="concept" data-title="Image manifest · Artifact provenance"><article class="concept-detail">
+    <p>The generated <code>frog.generated_software_image.v1</code> manifest ties every output to its selector, source inputs, toolchain data, memory regions, canonical memory-map hash, sizes, and file hashes.</p>
+    <p>Hosted CI performs real software-image builds, including <code>frog-welcome</code>. That proves the build contract. It does not prove simulator execution, FPGA programming, or visible VGA behavior.</p>
+  </article></template>
+
+  <template id="concept-ci-hosted" data-kind="concept" data-title="GitHub Actions · Current hosted workflow"><article class="deep-dive">
     <p><code>.github/workflows/ci.yml</code> currently defines one <code>bootstrap</code> job on <code>ubuntu-latest</code>. Its sequence includes:</p>
     <ol><li>bootstrap and memory-map checks;</li><li>RTL structure and regression level 0/1/2 dry-runs;</li><li>RISC-V GCC/binutils installation;</li><li>builder and helper unit tests;</li><li>Quartus full/reload/program dry-runs;</li><li>UART fake-transport tests and dry-runs;</li><li>real builds of nine registered software images;</li><li>Wiki tests, dry-run, full generation, and statistics.</li></ol>
     <table><thead><tr><th>Uploaded artifact</th><th>Retention</th><th>What it supports</th></tr></thead><tbody>
@@ -502,70 +564,94 @@ frog-build memory-map generate  # intentional rewrite of generated blocks</code>
     <p>No checked-in CI job executes a simulator, Quartus, JTAG programming, or physical-board observation. A green hosted job must not be described as proof of those claims.</p>
   </article></template>
 
-  <template id="deep-environments" data-title="Deep Dive · Validation ladder and regression orchestration"><article class="deep-dive">
-    <table><thead><tr><th>Claim</th><th>Environment that can prove it</th><th>Current checked-in automation</th></tr></thead><tbody>
-      <tr><td>Docs, tool contracts, memory-map consistency, software compilation</td><td>GitHub-hosted VM</td><td>Executed by <code>ci.yml</code></td></tr>
-      <tr><td>RTL/DV simulator execution</td><td>Host with supported simulator</td><td>Plans generated in hosted CI; execution actions are implemented but not wired to a checked-in Actions job</td></tr>
-      <tr><td>Quartus compile/reload/stats</td><td>Licensed Quartus host</td><td>Dry-runs only in hosted CI</td></tr>
-      <tr><td>JTAG programming and visible board behavior</td><td>Host with cable plus DE10-Lite</td><td>No checked-in Actions job</td></tr>
-    </tbody></table>
-    <p><code>cfg/ci/dv_regressions.json</code> is the canonical regression policy. The orchestrator resolves an explicit level to named tests, seeds, timeouts, and runners. Dry-run creates report-shaped PLANNED records without launching a simulator.</p>
-    <p><strong>Current-main observation:</strong> level 1 resolves 18 planned executions. That count is descriptive, not a permanent teaching contract. Repository source proves only that current workflows select <code>ubuntu-latest</code>; the available account could not verify whether any runner is registered in GitHub settings.</p>
+  <template id="concept-environment-hosted" data-kind="concept" data-title="GitHub-hosted validation"><article class="concept-detail">
+    <p><code>.github/workflows/ci.yml</code> currently runs its bootstrap job on GitHub's <code>ubuntu-latest</code> environment. It executes portable configuration, policy, tool, software-image, UART-fake, and Wiki checks.</p>
+    <p>Simulator and Quartus dry-runs validate plans here, but those licensed tools do not execute. This is hosted automation, not a self-hosted runner.</p>
   </article></template>
 
-  <template id="deep-dry-run" data-title="Deep Dive · DRY RUN is an execution mode"><article class="deep-dive">
+  <template id="concept-environment-licensed" data-kind="concept" data-title="Licensed / local validation host"><article class="concept-detail">
+    <p>A host with ModelSim or Questa can execute the implemented simulation and regression actions. A host with Quartus can execute synthesis, Full Compile, MIF Reload, and statistics.</p>
+    <p>Those builder actions exist, but no checked-in GitHub Actions job currently schedules them. A local machine becomes a GitHub self-hosted runner only if it is actually registered and selected by a workflow.</p>
+  </article></template>
+
+  <template id="concept-environment-physical" data-kind="concept" data-title="Physical DE10-Lite validation"><article class="concept-detail">
+    <p>The actual board is required for USB-Blaster programming, UART exchange, VGA output, and observation of LEDs, switches, and keys.</p>
+    <p>FROG provides implemented safe-programming and UART tools, but no checked-in Actions job performs board validation. Programming PASS and observed application behavior remain separate evidence.</p>
+  </article></template>
+
+  <template id="deep-dry-run" data-kind="concept" data-title="DRY RUN · Execution mode"><article class="deep-dive">
     <p>A dry run performs read-only preflight and plan construction. Depending on the action, it validates selectors, manifests, configuration, source paths, expected reports, output locations, and the command that would run.</p>
     <pre><code>python tools/build/frog_builder.py -quartus_full_compile -selector frog-welcome -dry_run</code></pre>
     <p>It deliberately does not start Quartus, write a flow directory, create a SOF, touch JTAG hardware, or claim execution. A successful dry run normally reports <code>PLANNED</code>.</p>
   </article></template>
 
-  <template id="deep-planned" data-title="Deep Dive · PLANNED is valid plan evidence"><article class="deep-dive">
+  <template id="deep-planned" data-kind="concept" data-title="PLANNED · Valid plan evidence"><article class="deep-dive">
     <p><code>PLANNED</code> means the declared inputs and command plan resolved successfully while execution was intentionally skipped. It is useful because configuration errors can be found on a portable host before scarce licensed or physical resources are scheduled.</p>
     <p>It is not <code>PASS</code> for simulation, Quartus, programming, or board behavior. Additional states remain distinct: <code>NOT_RUN</code> means selected work did not execute, <code>NOT_CHECKED</code> means no authoritative check occurred, and <code>NOT_APPLICABLE</code> means the field does not apply to that action.</p>
   </article></template>
 
-  <template id="deep-pass" data-title="Deep Dive · PASS requires action-specific evidence"><article class="deep-dive">
+  <template id="deep-pass" data-kind="concept" data-title="PASS · Action-specific evidence"><article class="deep-dive">
     <p><code>PASS</code> means the requested action executed and every authoritative success condition for that action was satisfied. The evidence is action-specific:</p>
     <ul><li>A software-image PASS requires successful compilation, linking, bounds checks, declared outputs, and manifest/hash generation.</li><li>A Full Compile PASS requires successful Quartus stages, required reports, timing checks, RAM bindings, and an authenticated SOF.</li><li>A programming PASS requires successful artifact validation, an unambiguous cable, <code>quartus_pgm</code> success, and the required log markers.</li></ul>
     <p>One PASS must not silently stand in for another: programming success does not imply UART or application success.</p>
   </article></template>
 
-  <template id="deep-fail" data-title="Deep Dive · FAIL preserves the recovery path"><article class="deep-dive">
+  <template id="deep-fail" data-kind="concept" data-title="FAIL · Visible recovery evidence"><article class="deep-dive">
     <p><code>FAIL</code> means a required preflight, tool stage, report check, output check, or hardware action failed. Human output identifies what failed, where it failed, why it failed, and what to try next.</p>
     <p>Builder reports preserve structured failure detail for automation. Simulator, compile, and regression output exposes a stable current log only when the current report owns that log; it never points to an unproven prior-run file.</p>
     <p>A failure remains visible and nonzero. FROG does not downgrade required failures to warnings or count partial output as success.</p>
   </article></template>
 
-  <template id="deep-fpga-paths" data-title="Deep Dive · Full compile and authenticated MIF reload"><article class="deep-dive">
-    <table><thead><tr><th>Path</th><th>When to use it</th><th>Required evidence</th></tr></thead><tbody>
-      <tr><td>Full compile</td><td>RTL, constraints, project structure, or no compatible base</td><td>Map, fit, timing, flow reports; successful checks; ten RAM bindings; emitted SOF; manifest hashes</td></tr>
-      <tr><td>MIF reload</td><td>Software/VGA memory payload changed but fitted structure is identical</td><td>Explicit successful same-selector full base; matching structural fingerprint; authenticated database and QSF; new software-image manifest</td></tr>
-    </tbody></table>
-    <p>The current DE10-Lite contract binds ten MIF records: IMEM and DMEM word memories, four VGA text byte lanes, and four VGA font byte lanes. Reload copies the base flow into a new directory, overlays those ten inputs, runs <code>quartus_cdb --update_mif</code> and <code>quartus_asm</code>, and requires the output SOF hash to change when payload hashes change.</p>
-    <p>Neither flow programs hardware. Both produce a FROG artifact directory for the separate programming action.</p>
+  <template id="concept-full-compile" data-kind="concept" data-title="Full Compile · Rebuild hardware structure"><article class="concept-detail">
+    <pre><code>frog-build -ip frog_cpu -fpga full -selector &lt;selector&gt;</code></pre>
+    <p>Use Full Compile when RTL, constraints, project structure, or compatibility changed, or when no acceptable fitted base exists. Quartus runs synthesis, fit, timing, and assembly.</p>
+    <p>PASS requires the declared reports, successful checks, ten RAM bindings, an emitted SOF, and matching manifest hashes. It still does not program the board.</p>
   </article></template>
 
-  <template id="deep-trust" data-title="Deep Dive · Safe programming contract"><article class="deep-dive">
-    <ol><li>Select a successful <code>full</code> or <code>reload</code> flow directory—not a loose SOF.</li><li>Parse and validate its manifest, selector, status, required reports, product path, sizes, and SHA-256 hashes.</li><li>Acquire the programming lock and copy validated inputs into an attempt snapshot.</li><li>Discover/select USB-Blaster hardware and build the non-interactive <code>quartus_pgm</code> command.</li><li>Require exit success plus strict completion markers in the log.</li><li>Write <code>program.json</code> and keep the UART sanity phase distinct.</li></ol>
-    <p>Dry-run performs the read-only planning portion, uses a placeholder cable if necessary, reports <code>planned</code>, and writes no flow outputs. Programming PASS proves configuration completed; it does not prove application behavior.</p>
+  <template id="concept-mif-reload" data-kind="concept" data-title="MIF Reload · Reuse a compatible fitted base"><article class="concept-detail">
+    <pre><code>frog-build -ip frog_cpu -fpga reload -selector &lt;selector&gt;</code></pre>
+    <p>Use MIF Reload only when initialized software or VGA memory changed and an authenticated, successful, structurally compatible Full Compile base exists.</p>
+    <p>The flow overlays ten declared MIF bindings, runs <code>quartus_cdb --update_mif</code> and <code>quartus_asm</code>, and emits a new SOF. If compatibility fails, Full Compile is required.</p>
   </article></template>
 
-  <template id="deep-debug" data-title="Deep Dive · Current UART and observation surfaces"><article class="deep-dive">
-    <table><thead><tr><th>Surface</th><th>Current capabilities</th><th>Evidence boundary</th></tr></thead><tbody>
-      <tr><td>UART CLI</td><td>List ports; ping; raw/safe read and write; halt/resume; load registered software; dump VGA text; board-state summary; JSON and dry-run</td><td>Scriptable protocol/operation result</td></tr>
-      <tr><td>FPGA Control Center</td><td>Connect, ping, CPU control, memory operations, software load, board-state refresh, console/VGA text views</td><td>Human-facing interaction through the same backend</td></tr>
-      <tr><td>Physical VGA</td><td>Direct visible display of the running system</td><td>Physical video behavior, separate from a host-rendered memory snapshot</td></tr>
-    </tbody></table>
-    <p>Both software tools reuse <code>protocol.py</code>, <code>transport.py</code>, <code>operations.py</code>, and <code>register_map.py</code>; the GUI does not implement a separate safety model. Hosted CI uses fake transport and dry-run paths, not a physical serial port.</p>
+  <template id="concept-authenticated-snapshot" data-kind="concept" data-title="Authenticated snapshot · Inputs frozen for one attempt"><article class="concept-detail">
+    <p><code>safe_program</code> selects a successful <code>full</code> or <code>reload</code> directory, verifies its manifest, selector, reports, product path, sizes, and SHA-256 hashes, then acquires the programming lock.</p>
+    <p>The validated inputs are copied into an attempt snapshot so the exact artifact being programmed cannot silently change underneath the operation.</p>
   </article></template>
 
-  <template id="deep-wiki" data-title="Deep Dive · Wiki source, preview, and Pages"><article class="deep-dive">
-    <table><thead><tr><th>Moment</th><th>Action</th><th>Result</th></tr></thead><tbody>
-      <tr><td>Authoring</td><td>Edit versioned <code>wiki/</code> sources and catalog</td><td>Reviewable source change</td></tr>
-      <tr><td>PR CI</td><td>Run Wiki tests, dry-run, full generation</td><td>Validated <code>workdir/wiki_site</code> uploaded for 7-day review; no Pages deployment</td></tr>
-      <tr><td>After merge to main</td><td><code>pages.yml</code> regenerates the site on <code>ubuntu-latest</code></td><td>Pages artifact uploaded and deployed through the GitHub Pages environment</td></tr>
-    </tbody></table>
-    <p><code>wiki_creator.py</code> validates catalog entries, resolves navigation, copies assets, renders Markdown through Mistune, preserves authored HTML presentations, and writes deterministic site structure. The generated site belongs in <code>workdir/</code>, not Git.</p>
+  <template id="concept-programming-result" data-kind="concept" data-title="Programming result · JTAG evidence only"><article class="concept-detail">
+    <p>The programming flow requires one unambiguous USB-Blaster, a successful non-interactive <code>quartus_pgm</code> command, and strict completion markers before writing <code>program.json</code>.</p>
+    <p>PASS proves FPGA configuration completed. UART communication, software behavior, and physical VGA output require their own observations.</p>
+  </article></template>
+
+  <template id="concept-uart-cli" data-kind="concept" data-title="UART CLI · Scriptable control surface"><article class="concept-detail">
+    <p>The implemented CLI can list ports, ping, read and write memory, halt or resume the CPU, load a registered software image, dump VGA text memory, summarize board state, and emit JSON.</p>
+    <p>Dry-run and fake-transport paths support portable testing. Real UART evidence still requires a connected board.</p>
+  </article></template>
+
+  <template id="concept-uart-gui" data-kind="concept" data-title="FPGA Control Center · Human-facing surface"><article class="concept-detail">
+    <p>The GUI provides connect and ping actions, CPU control, memory operations, software loading, board-state refresh, and console/VGA text views.</p>
+    <p>It delegates to the same backend contracts as the CLI, so it is not a separate hidden protocol or safety implementation.</p>
+  </article></template>
+
+  <template id="concept-uart-backend" data-kind="concept" data-title="Shared UART backend · One operation contract"><article class="concept-detail">
+    <p><code>protocol.py</code>, <code>transport.py</code>, <code>operations.py</code>, and <code>register_map.py</code> own framing, I/O, higher-level operations, and canonical register access for both clients.</p>
+    <p>A host-rendered VGA memory snapshot reads memory through this backend. It is useful debug evidence, but it is not observation of the physical VGA signal.</p>
+  </article></template>
+
+  <template id="concept-wiki-generator" data-kind="concept" data-title="Wiki generator · Source to deterministic site"><article class="concept-detail">
+    <p><code>tools/wiki_creator/wiki_creator.py</code> validates catalog entries, resolves navigation, copies assets, renders Markdown through Mistune, preserves authored HTML presentations, and writes the generated site below <code>workdir/</code>.</p>
+    <p>Broken catalog entries, links, or assets fail before publication.</p>
+  </article></template>
+
+  <template id="concept-wiki-pr-artifact" data-kind="concept" data-title="PR artifact · Reviewable generated documentation"><article class="concept-detail">
+    <p>Pull-request CI runs Wiki tests, a dry run, and full generation, then uploads <code>workdir/wiki_site</code> as <code>wiki-site-&lt;run_id&gt;</code> for seven days.</p>
+    <p>This lets reviewers inspect the generated result without committing it and without deploying GitHub Pages from an unmerged branch.</p>
+  </article></template>
+
+  <template id="concept-wiki-pages" data-kind="concept" data-title="GitHub Pages · Publication after merge"><article class="concept-detail">
+    <p>On a push to <code>main</code>, <code>.github/workflows/pages.yml</code> regenerates the site on <code>ubuntu-latest</code>, uploads a Pages artifact, and deploys through the GitHub Pages environment.</p>
+    <p>Pages publication is separate from pull-request CI and does not depend on simulator, Quartus, or board execution.</p>
   </article></template>
 
 </body>
