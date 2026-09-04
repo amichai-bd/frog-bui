@@ -3,433 +3,449 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="FROG VGA Architecture lecture: text and font memories, raster timing, pixel pipeline, clock domains, and verification.">
+  <meta name="description" content="A ten-slide walkthrough of how one software-written character becomes correctly timed VGA pixels in FROG.">
   <title>FROG VGA Architecture</title>
   <link rel="stylesheet" href="assets/frog-presentation-series.css">
-  <style>
-    .nav-pair { display: flex; gap: .55rem; }
-    .metric-column { display: grid; gap: 1rem; }
-    .metric { display: grid; grid-template-columns: minmax(7rem, .6fr) minmax(0, 1fr); gap: 1rem; align-items: baseline; padding-bottom: .8rem; border-bottom: 1px solid var(--line); }
-    .metric strong { color: var(--accent); font-size: clamp(1.6rem, 3.6vw, 3.2rem); letter-spacing: -.05em; }
-    .metric span { color: var(--muted); font-size: clamp(.78rem, 1.05vw, .96rem); line-height: 1.35; }
-    .memory-pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 1.2rem; align-items: stretch; }
-    .memory-vs { display: grid; place-items: center; color: var(--accent); font-size: 2rem; }
-    .memory-card { min-height: 18rem; display: grid; align-content: center; gap: .8rem; padding: 1.5rem; border: 2px solid var(--accent); background: linear-gradient(160deg, var(--accent-soft), transparent); }
-    .memory-card strong { color: var(--accent); font-size: clamp(1.45rem, 2.4vw, 2.1rem); }
-    .memory-card .big-number { font-size: clamp(3rem, 6vw, 5.6rem); }
-    .no-framebuffer { display: grid; grid-template-columns: auto 1fr; gap: 1rem; align-items: center; padding: .9rem 1.1rem; border: 1px dashed var(--gold); color: var(--muted); }
-    .no-framebuffer b { color: var(--gold); font-size: 1.05rem; }
-    .coordinate-grid { display: grid; grid-template-columns: minmax(15rem, 1fr) minmax(15rem, 1fr); gap: 2rem; align-items: center; }
-    .cell-grid { aspect-ratio: 4 / 3; display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(6, 1fr); border: 2px solid var(--accent); background: var(--surface); }
-    .cell-grid i { border-right: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
-    .cell-grid i:nth-child(34) { background: var(--accent); box-shadow: 0 0 1.2rem color-mix(in srgb, var(--accent) 60%, transparent); }
-    .lookup-steps { display: grid; gap: .6rem; }
-    .lookup-step { display: grid; grid-template-columns: 2.2rem 1fr; gap: .75rem; align-items: center; padding: .75rem 0; border-bottom: 1px solid var(--line); }
-    .lookup-step b { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--accent); color: var(--bg); }
-    .lookup-step span { color: var(--muted); line-height: 1.35; }
-    .glyph-address { display: grid; grid-template-columns: minmax(10rem, .7fr) auto minmax(16rem, 1.3fr) auto minmax(10rem, .8fr); gap: 1rem; align-items: center; }
-    .glyph-row { display: grid; grid-template-columns: repeat(8, 1fr); min-height: 6rem; border: 2px solid var(--accent); }
-    .glyph-row i { border-right: 1px solid var(--line); background: var(--surface); }
-    .glyph-row i:last-child { border-right: 0; }
-    .glyph-row i.on { background: var(--accent); box-shadow: inset 0 0 1rem color-mix(in srgb, white 20%, transparent); }
-    .diagram-arrow { color: var(--accent); text-align: center; font-size: 1.7rem; }
-    .pixel-pipeline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
-    .pixel-stage { position: relative; min-height: 15rem; padding: 1.2rem; border-top: 5px solid var(--accent); background: linear-gradient(180deg, var(--surface), transparent); }
-    .pixel-stage:not(:last-child)::after { content: "→"; position: absolute; right: -1.25rem; top: 48%; color: var(--accent); font-size: 1.5rem; }
-    .pixel-stage em { color: var(--accent); font: 800 .85rem/1 ui-monospace, Consolas, monospace; font-style: normal; }
-    .pixel-stage strong { display: block; margin: .7rem 0; color: var(--ink); font-size: clamp(1.05rem, 1.6vw, 1.4rem); }
-    .pixel-stage p { color: var(--muted); font-size: clamp(.78rem, 1.04vw, .95rem); line-height: 1.4; }
-    .timing-legend { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; color: var(--muted); font-size: clamp(.75rem, 1vw, .9rem); }
-    .timing-key { display: inline-flex; gap: .45rem; align-items: center; }
-    .timing-swatch { width: 1.2rem; height: .7rem; background: var(--accent); }
-    .timing-swatch.front { background: #8aa7b7; }
-    .timing-swatch.sync { background: var(--gold); }
-    .timing-swatch.back { background: #526d7c; }
-    .rgb-choice { display: grid; grid-template-columns: minmax(10rem, .9fr) minmax(15rem, 1.2fr) minmax(10rem, .9fr); gap: 1rem; align-items: stretch; }
-    .choice { display: grid; gap: .65rem; }
-    .color-chip { min-height: 5.5rem; display: grid; place-items: center; border: 1px solid var(--line); font-weight: 900; }
-    .color-chip.fg { color: #071018; background: var(--accent); }
-    .color-chip.bg { background: #121923; color: var(--muted); }
-    .frame-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.2rem; align-items: stretch; }
-    .frame-line .node:not(:last-child)::after { content: "→"; position: absolute; right: -1rem; top: 50%; color: var(--accent); transform: translateY(-50%); font-size: 1.35rem; }
-    .port-diagram { display: grid; grid-template-columns: minmax(13rem, 1fr) minmax(15rem, 1fr) minmax(13rem, 1fr); gap: 1rem; align-items: stretch; }
-    .ram-core { display: grid; place-items: center; padding: 1.2rem; border: 3px solid var(--accent); background: var(--accent-soft); text-align: center; }
-    .ram-core strong { color: var(--accent); font-size: clamp(1.3rem, 2vw, 1.8rem); }
-    @media (max-width: 70rem) {
-      .glyph-address, .rgb-choice { grid-template-columns: 1fr; }
-      .diagram-arrow { transform: rotate(90deg); }
-      .frame-line { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .frame-line .node::after { display: none; }
-    }
-    @media (max-width: 52rem) {
-      .memory-pair, .coordinate-grid, .pixel-pipeline, .port-diagram { grid-template-columns: 1fr; }
-      .memory-vs { transform: rotate(90deg); }
-      .pixel-stage::after { display: none; }
-      .deck-controls { grid-template-columns: 1fr 1fr; }
-      .nav-pair { justify-content: flex-end; }
-    }
-    @media (max-width: 34rem) {
-      .frame-line { grid-template-columns: 1fr; }
-      .metric { grid-template-columns: 1fr; }
-      .nav-pair { display: grid; grid-template-columns: 1fr 1fr; }
-    }
-  </style>
+  <link rel="stylesheet" href="assets/frog-vga-learning.css">
 </head>
 <body>
-  <main class="deck-shell" aria-label="FROG VGA Architecture presentation">
-    <div class="slides" aria-live="polite">
-      <section class="slide is-active" data-slide tabindex="-1" aria-labelledby="slide-1-title">
+  <div class="deck-shell">
+    <main class="slides" aria-label="FROG VGA Architecture presentation">
+      <section class="slide is-active" data-slide data-guide="guide-1" tabindex="-1" aria-labelledby="slide-1-title">
         <header class="slide-head">
-          <p class="eyebrow">FROG lecture series · Display Systems</p>
+          <p class="eyebrow">FROG technical lecture · 01</p>
+          <h1 id="slide-1-title">FROG VGA Architecture</h1>
         </header>
-        <div class="slide-canvas hero-layout">
-          <div>
-            <h1 id="slide-1-title">FROG <span class="accent">VGA Architecture</span></h1>
-            <p class="lead">How character bytes and glyph rows become a synchronized 640×480 video signal.</p>
-          </div>
-          <div class="hero-mark" aria-hidden="true">
-            <div class="hero-ring"><div class="hero-core">80 × 30<br>TEXT</div></div>
-          </div>
-        </div>
-        <footer class="slide-foot"><span>FROG · VGA Architecture</span><span>01</span></footer>
-        <aside class="speaker-notes">[Sources] wiki/src/rtl/HAS.md, “VGA Subsystem”; wiki/src/rtl/MAS/MAS_vga.md; cfg/memory_map.yaml, registers.vga.</aside>
-      </section>
-
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-2-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Display capability</p>
-          <h2 id="slide-2-title">What the Display Can Do</h2>
-          <p class="claim">Software controls characters, glyph shapes, and a frame-stable color pair; hardware supplies every timed pixel.</p>
-        </header>
-        <div class="slide-canvas raster">
-          <div class="monitor-wrap" aria-hidden="true">
-            <div class="monitor"><div class="screen-grid">
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-            </div></div>
-            <div class="screen-word">FROG&gt;</div>
-          </div>
-          <div class="metric-column">
-            <div class="metric"><strong>640×480</strong><span>visible raster, driven at a 25 MHz pixel clock</span></div>
-            <div class="metric"><strong>80×30</strong><span>character cells, each exactly 8×16 pixels</span></div>
-            <div class="metric"><strong>256</strong><span>software-writable glyphs with 16 row bytes each</span></div>
-            <span class="status implemented">Implemented</span>
-          </div>
-        </div>
-        <footer class="slide-foot"><span>Text-mode capability · hardware-timed output</span><span>02</span></footer>
-        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml, registers.vga; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv; wiki/src/rtl/MAS/MAS_vga.md.</aside>
-      </section>
-
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-3-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Architecture correction</p>
-          <h2 id="slide-3-title">The Real Display Memories</h2>
-          <p class="claim">FROG stores meaning, not a full image: one byte chooses a character; one byte describes one glyph row.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="memory-pair" role="img" aria-label="FROG display uses a 4 KiB Text RAM and a 4 KiB Font RAM, not a framebuffer">
-            <article class="memory-card"><strong>Text RAM</strong><span class="big-number">4 KiB</span><span class="muted">80 × 30 visible bytes<br>one character code per cell</span></article>
-            <div class="memory-vs" aria-hidden="true">+</div>
-            <article class="memory-card"><strong>Font RAM</strong><span class="big-number">4 KiB</span><span class="muted">256 glyphs × 16 rows<br>one 8-pixel bitmap per byte</span></article>
-          </div>
-          <div class="no-framebuffer"><b>No framebuffer</b><span>CPU Data Memory stores program data; it is not scanned out and is not a VGA “Data Memory” plane.</span></div>
-        </div>
-        <footer class="slide-foot"><span>Character identity + glyph shape</span><span>03</span></footer>
-        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml defines separate dmem, vga_text, and vga_font regions; src/rtl/rv_cpu/rv_memory_subsystem.sv routes them as distinct targets; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv. Discrepancy resolved: the mentor’s “Text Memory / Data Memory” wording does not match the implemented Text RAM + Font RAM architecture.</aside>
-      </section>
-
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-4-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">End-to-end flow</p>
-          <h2 id="slide-4-title">Software-to-Monitor Flow</h2>
-          <p class="claim">Software changes compact display state; the scanout pipeline repeatedly expands it into pixels.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="flow" role="img" aria-label="CPU software writes display memory, the VGA hardware looks up character and glyph data, renders pixels, combines RGB with synchronization, and drives the monitor">
-            <div class="node"><strong>CPU software</strong><span>Text, font, and color writes</span></div>
-            <div class="node"><strong>Memory map</strong><span>Text RAM + Font RAM + color MMIO</span></div>
-            <div class="node accent-node"><strong>Lookup pipeline</strong><span>Cell → character → glyph row → bit</span></div>
-            <div class="node"><strong>Video outputs</strong><span>12-bit RGB + active-low HS/VS</span></div>
-            <div class="node"><strong>Monitor</strong><span>640×480 visible text image</span></div>
-          </div>
-          <div class="equation">small software writes → continuous hardware scanout</div>
-        </div>
-        <footer class="slide-foot"><span>The complete display data path</span><span>04</span></footer>
-        <aside class="speaker-notes">[Sources] src/sw/runtime/vga_text.c; src/sw/runtime/vga_font.c; src/sw/include/frog/vga_text.h; src/sw/include/frog/vga_font.h; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv.</aside>
-      </section>
-
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-5-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">CPU-visible interface</p>
-          <h2 id="slide-5-title">The Display Address Space</h2>
-          <p class="claim">Two memory windows hold content; two MMIO registers control color and report timing state.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="memory-map" role="table" aria-label="VGA-visible memory and register addresses">
-            <div class="region display" role="row"><strong role="cell">Text bytes</strong><code role="cell">0x2000_1000</code><span role="cell">4 KiB read/write window</span></div>
-            <div class="region display" role="row"><strong role="cell">Glyph rows</strong><code role="cell">0x2000_2000</code><span role="cell">4 KiB read/write window</span></div>
-            <div class="region mmio" role="row"><strong role="cell">Text color</strong><code role="cell">0x2000_0044</code><span role="cell">FG index [7:4] · BG index [3:0]</span></div>
-            <div class="region mmio" role="row"><strong role="cell">Raster status</strong><code role="cell">0x2000_0048</code><span role="cell">visible · hblank · vblank</span></div>
-          </div>
-          <div class="callout">CPU and host accesses are 32-bit and byte-enabled; scanout reads one byte at a time.</div>
-        </div>
-        <footer class="slide-foot"><span>Memory content + control/status registers</span><span>05</span></footer>
-        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml (canonical bases, sizes, offsets, masks, reset value); wiki/cfg/memory-map.md; src/rtl/rv_cpu/rv_pkg.sv generated constants; src/rtl/rv_cpu/rv_mmio.sv.</aside>
-      </section>
-
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-6-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Spatial lookup</p>
-          <h2 id="slide-6-title">From Pixel Coordinates to a Text Cell</h2>
-          <p class="claim">Power-of-two cell dimensions turn division into bit selection.</p>
-        </header>
-        <div class="slide-canvas coordinate-grid">
-          <div class="cell-grid" role="img" aria-label="A visible raster divided into text cells with one cell highlighted">
-            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-          </div>
-          <div class="lookup-steps">
-            <div class="lookup-step"><b>1</b><span><span class="mono">column = pixel_x &gt;&gt; 3</span> · eight pixels wide</span></div>
-            <div class="lookup-step"><b>2</b><span><span class="mono">row = pixel_y &gt;&gt; 4</span> · sixteen pixels high</span></div>
-            <div class="lookup-step"><b>3</b><span><span class="mono">text_addr = row × 80 + column</span></span></div>
-            <div class="lookup-step"><b>4</b><span>Outside the visible area, scanout selects address zero and RGB is blanked.</span></div>
-          </div>
-        </div>
-        <footer class="slide-foot"><span>640 / 8 = 80 · 480 / 16 = 30</span><span>06</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv, assignment to text_byte_addr; cfg/memory_map.yaml, vga text_columns/text_rows/glyph_width/glyph_height; wiki/src/rtl/MAS/MAS_vga.md.</aside>
-      </section>
-
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-7-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Glyph lookup</p>
-          <h2 id="slide-7-title">From Character Code to Glyph Row</h2>
-          <p class="claim">A character chooses one 16-byte glyph; the current scanline chooses one byte within it.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="glyph-address" role="img" aria-label="Character code and glyph row form a font address whose byte contains eight horizontal pixel bits">
-            <div class="node"><strong>Character code</strong><span>8 bits from Text RAM</span></div>
-            <div class="diagram-arrow" aria-hidden="true">+</div>
-            <div class="node accent-node"><strong>Font address</strong><span class="mono">{ character[7:0], pixel_y[3:0] }</span><span>character × 16 + glyph row</span></div>
-            <div class="diagram-arrow" aria-hidden="true">→</div>
-            <div class="glyph-row" aria-label="Eight-bit glyph row with bit zero shown at the left">
-              <i class="on"></i><i></i><i class="on"></i><i class="on"></i><i></i><i></i><i class="on"></i><i></i>
+        <div class="slide-canvas opening-layout">
+          <div class="opening-copy">
+            <p class="lead">How one software-written character becomes correctly timed VGA pixels.</p>
+            <div class="metric-ribbon" aria-label="Verified display geometry">
+              <div class="metric"><strong>640×480</strong><span>visible pixels</span></div>
+              <div class="metric"><strong>80×30</strong><span>text cells</span></div>
+              <div class="metric"><strong>8×16</strong><span>pixels per glyph</span></div>
             </div>
           </div>
-          <div class="callout">The horizontal subpixel selects <span class="mono">font_row[glyph_col]</span>. Bit 0 is the leftmost pixel in FROG’s verified convention.</div>
+          <div class="title-visual" aria-label="A character A shown on a VGA monitor">
+            <div class="monitor-frame"><div class="monitor-display"><span class="monitor-letter">A</span><span class="pixel-tag">one pixel at a time</span></div></div>
+            <div class="signal-triad" aria-hidden="true"><span>RGB</span><span>HSYNC</span><span>VSYNC</span></div>
+          </div>
         </div>
-        <footer class="slide-foot"><span>256 glyphs × 16 row bytes × 8 bits</span><span>07</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv, font_byte_addr and font_pixel assignments; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv; src/dv/rv_cpu/smoke/tb_vga_smoke.sv verifies bit 0 as the leftmost foreground pixel.</aside>
+        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; wiki/src/rtl/MAS/MAS_vga.md; wiki/src/fpga/de10_lite/vga-display.md.</aside>
+        <footer class="slide-foot"><span>FROG VGA Architecture</span><span>01 / 10</span></footer>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-8-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Cycle alignment</p>
-          <h2 id="slide-8-title">The Two-Read Pixel Pipeline</h2>
-          <p class="claim">Two synchronous RAM reads are matched by two cycles of coordinate, visibility, and sync delay.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="pixel-pipeline" role="img" aria-label="Pixel pipeline: calculate text address, read character and form font address, then read glyph row and emit aligned pixel">
-            <div class="pixel-stage"><em>CYCLE N</em><strong>Choose the cell</strong><p>Current x/y generate the Text RAM byte address. Glyph column, row, sync, and visibility enter delay registers.</p></div>
-            <div class="pixel-stage"><em>CYCLE N + 1</em><strong>Choose the glyph row</strong><p>Text RAM returns the character. Character code plus saved row generate the Font RAM address.</p></div>
-            <div class="pixel-stage"><em>CYCLE N + 2</em><strong>Emit the pixel</strong><p>Font RAM returns eight bits. Saved column selects one bit; saved sync/status align with RGB.</p></div>
+      <section class="slide" data-slide data-guide="guide-2" tabindex="-1" aria-labelledby="slide-2-title" hidden>
+        <header class="slide-head"><p class="eyebrow">The display’s demand · 02</p><h2 id="slide-2-title">VGA Requires a Continuous Pixel Stream</h2><p class="claim">The cable receives a repeating timing schedule—even when the picture is blank.</p></header>
+        <div class="slide-canvas raster-layout">
+          <div class="raster-map" aria-label="Visible area and horizontal and vertical blanking in a complete raster">
+            <div class="visible-field"><strong>visible pixels</strong><span class="scan-cursor" aria-hidden="true"></span><span class="line-step">then ↓ one line</span></div>
+            <div class="h-blank">horizontal<br>blank + sync</div><div class="v-blank">vertical blank + sync · then next frame</div><div class="corner-blank">still clocking</div>
           </div>
-          <div class="equation">two memory reads = two clocks of control alignment</div>
+          <div class="schedule" aria-label="Continuous VGA schedule">
+            <div class="schedule-step"><b>1</b><div><strong>Move across visible pixels</strong><span>RGB describes each current position.</span></div></div>
+            <div class="schedule-step"><b>2</b><div><strong>Continue through horizontal blanking</strong><span>RGB is black; HSYNC marks its interval.</span></div></div>
+            <div class="schedule-step"><b>3</b><div><strong>Advance to the next line</strong><span>The horizontal position wraps; vertical position increments.</span></div></div>
+            <div class="schedule-step"><b>4</b><div><strong>Continue through vertical blanking</strong><span>VSYNC marks its interval while clocks continue.</span></div></div>
+            <div class="continuous-note"><strong>25 million steps per second:</strong> the FROG scanout advances on every pixel clock.</div>
+          </div>
         </div>
-        <footer class="slide-foot"><span>Pipeline data and timing together</span><span>08</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv, Q1H/Q2H registers; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv synchronous pixel read; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv synchronous pixel read; src/dv/rv_cpu/smoke/tb_vga_smoke.sv, “Two synchronous memory reads delay pixel (0,0) by two pixel clocks.”</aside>
+        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv; wiki/src/rtl/MAS/MAS_vga.md.</aside>
+        <footer class="slide-foot"><span>Timing is the schedule</span><span>02 / 10</span></footer>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-9-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Raster timing</p>
-          <h2 id="slide-9-title">Building the 800×525 Raster</h2>
-          <p class="claim">Visible pixels are only one interval in a larger timing frame.</p>
-        </header>
+      <section class="slide" data-slide data-guide="guide-3" tabindex="-1" aria-labelledby="slide-3-title" hidden>
+        <header class="slide-head"><p class="eyebrow">System orientation · 03</p><h2 id="slide-3-title">The FROG VGA Subsystem</h2><p class="claim">Software changes compact memories; dedicated hardware turns them into a timed electrical stream.</p></header>
         <div class="slide-canvas">
-          <div class="timing" role="img" aria-label="Horizontal timing is 640 visible, 16 front porch, 96 active-low sync, 48 back porch; vertical timing is 480 visible, 10 front porch, 2 active-low sync, 33 back porch">
-            <div class="timing-row"><strong>Horizontal</strong><div class="timing-track" style="grid-template-columns: 640fr 16fr 96fr 48fr"><span class="visible" title="640 visible"></span><span class="front" title="16 front porch"></span><span class="sync" title="96 sync"></span><span class="back" title="48 back porch"></span></div></div>
-            <div class="timing-row"><strong>Vertical</strong><div class="timing-track" style="grid-template-columns: 480fr 10fr 2fr 33fr"><span class="visible" title="480 visible"></span><span class="front" title="10 front porch"></span><span class="sync" title="2 sync"></span><span class="back" title="33 back porch"></span></div></div>
+          <div class="architecture-flow" aria-label="Software to monitor VGA subsystem flow">
+            <div class="arch-node"><strong>Software</strong><span>Writes character codes, glyph row bytes, and one global color pair.</span></div><div class="action-arrow"><span>→</span><small>loads / stores</small></div>
+            <div class="arch-node"><strong>CPU memory access</strong><span>The memory subsystem decodes the mapped text and font windows.</span></div><div class="action-arrow"><span>→</span><small>reads / writes bytes</small></div>
+            <div class="arch-node memory-node"><strong>VGA memories</strong><div class="memory-pair"><span>Text RAM · which glyph?</span><span>Font RAM · which pixels?</span></div></div><div class="action-arrow"><span>→</span><small>returns character + row</small></div>
+            <div class="arch-node engine-node"><strong>Graphics engine + timing</strong><span>Aligns two RAM reads with coordinate, visibility, HSYNC, and VSYNC.</span></div><div class="action-arrow"><span>→</span><small>drives RGB + sync</small></div>
+            <div class="arch-node monitor-node"><strong>Monitor</strong><span>Receives a continuous 640×480 VGA raster.</span></div>
           </div>
-          <div class="timing-legend" aria-hidden="true">
-            <span class="timing-key"><i class="timing-swatch"></i>Visible · 640 / 480</span>
-            <span class="timing-key"><i class="timing-swatch front"></i>Front porch · 16 / 10</span>
-            <span class="timing-key"><i class="timing-swatch sync"></i>Active-low sync · 96 / 2</span>
-            <span class="timing-key"><i class="timing-swatch back"></i>Back porch · 48 / 33</span>
-          </div>
-          <div class="split">
-            <div class="panel"><h3>800 clocks / line</h3><p>The horizontal counter advances every 25 MHz pixel tick.</p></div>
-            <div class="panel"><h3>525 lines / frame</h3><p>The vertical counter advances when the horizontal counter wraps.</p></div>
-          </div>
+          <p class="board-note"><strong>Interface note:</strong> RTL keeps separate CPU/host and pixel-side ports. The current DE10-Lite top connects both to the same derived 25 MHz SoC clock.</p>
         </div>
-        <footer class="slide-foot"><span>Coordinates, blanking, and sync share two counters</span><span>09</span></footer>
-        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml, registers.vga.timing; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv; wiki/src/rtl/MAS/MAS_vga.md. Values: H 640/16/96/48 = 800; V 480/10/2/33 = 525; HS and VS are active low.</aside>
+        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv; src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; wiki/src/fpga/de10_lite/clocks-and-reset.md.</aside>
+        <footer class="slide-foot"><span>Orientation before detail</span><span>03 / 10</span></footer>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-10-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Pixel synthesis</p>
-          <h2 id="slide-10-title">From Glyph Bit to RGB</h2>
-          <p class="claim">One glyph bit chooses one of two indexed colors; visibility decides whether any color leaves the FPGA.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="rgb-choice" role="img" aria-label="Glyph bit selects foreground or background nibble, the palette maps the index to 12-bit RGB, and blanking forces black">
-            <div class="node"><strong>Glyph bit</strong><span>1 = ink<br>0 = paper</span></div>
-            <div class="choice">
-              <div class="color-chip fg">FG index · color[7:4]</div>
-              <div class="color-chip bg">BG index · color[3:0]</div>
-            </div>
-            <div class="node accent-node"><strong>Indexed palette → RGB</strong><span>4 bits red · 4 bits green · 4 bits blue</span></div>
-          </div>
-          <div class="flow" role="img" aria-label="Visibility gates the selected color before it reaches VGA outputs">
-            <div class="node"><strong>Selected 12-bit color</strong></div>
-            <div class="node"><strong>Visible?</strong><span>Raster status after pipeline alignment</span></div>
-            <div class="node accent-node"><strong>Yes: RGB</strong><span>No: 0, 0, 0</span></div>
-          </div>
+      <section class="slide" data-slide data-guide="guide-4" tabindex="-1" aria-labelledby="slide-4-title" hidden>
+        <header class="slide-head"><p class="eyebrow">Storage roles · 04</p><h2 id="slide-4-title">What the VGA Memories Store</h2><p class="claim">Text RAM selects the character. Font RAM defines its shape.</p></header>
+        <div class="slide-canvas memory-compare">
+          <article class="memory-card boundary"><h3>CPU DMEM</h3><span class="memory-size">program data</span><div class="stored-value"><strong>variables · stack</strong><span>ordinary software state</span></div><p>Not part of VGA scanout. Software must explicitly write display state into VGA memory.</p></article>
+          <article class="memory-card text"><h3>VGA Text RAM</h3><span class="memory-size">4096 bytes · 2400 visible</span><div class="stored-value"><strong>cell 0 → 0x41</strong><span>one character-code byte per cell</span></div><ul><li>80 columns × 30 rows</li><li>The byte is used directly as the glyph index.</li><li>No per-cell pixel or color array.</li></ul><button class="learn-more" type="button" data-deep-dive="deep-text-access">Real Text RAM Access</button></article>
+          <article class="memory-card font"><h3>VGA Font RAM</h3><span class="memory-size">4096 bytes · 256 glyphs</span><div class="stored-value"><strong>glyph × 16 + row</strong><span>one byte = eight horizontal pixels</span></div><ul><li>Sixteen row bytes per glyph</li><li>Bit 0 is the leftmost pixel.</li><li>Writable by software; read continuously by scanout.</li></ul><button class="learn-more" type="button" data-deep-dive="deep-font-row">Font RAM Stores One Row Byte</button></article>
         </div>
-        <footer class="slide-foot"><span>Glyph semantics become analog color pins</span><span>10</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv, font_pixel, foreground/background, and blanking assignments; src/rtl/rv_cpu/rv_pkg.sv, vga_color_from_index; cfg/memory_map.yaml, vga_text_color masks and reset.</aside>
+        <p class="memory-message"><span>Text RAM: identity</span> &nbsp;·&nbsp; <span>Font RAM: appearance</span></p>
+        <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; src/sw/include/frog/vga_text.h; src/sw/include/frog/vga_font.h; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv.</aside>
+        <footer class="slide-foot"><span>Two memories, two questions</span><span>04 / 10</span></footer>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-11-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Tear-free global color</p>
-          <h2 id="slide-11-title">One Stable Color Pair per Frame</h2>
-          <p class="claim">Software may write color at any time; scanout adopts it only at the next frame origin.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="frame-line" role="img" aria-label="CPU writes color, two VGA-domain sampling flops synchronize it, the value waits, commits at pixel zero zero, and remains stable for the frame">
-            <div class="node"><strong>CPU write</strong><span>8-bit FG/BG register</span></div>
-            <div class="node"><strong>Sample 1</strong><span>pixel-domain meta stage</span></div>
-            <div class="node"><strong>Sample 2</strong><span>synchronized value</span></div>
-            <div class="node accent-node"><strong>Commit at (0,0)</strong><span>frame boundary</span></div>
-            <div class="node"><strong>Hold</strong><span>same pair for the full frame</span></div>
-          </div>
-          <div class="split">
-            <div class="panel"><h3>Foreground</h3><p>High nibble selects the glyph’s “1” color.</p></div>
-            <div class="panel"><h3>Background</h3><p>Low nibble selects the glyph’s “0” color.</p></div>
-          </div>
-          <div class="status-line"><span class="status implemented">Reset</span><span class="mono">0xF4</span><span>foreground index F · background index 4</span></div>
+      <section class="slide" data-slide data-guide="guide-5" tabindex="-1" aria-labelledby="slide-5-title" hidden>
+        <header class="slide-head"><p class="eyebrow">Worked character · 05</p><h2 id="slide-5-title">One Character in FROG Memory</h2><p class="claim">A Text RAM byte names the glyph; sixteen Font RAM bytes draw its 8×16 shape.</p></header>
+        <div class="slide-canvas character-journey">
+          <div class="big-cell"><span>Text RAM cell 0</span><code>0x41</code><span>character code · glyph index</span></div><div class="journey-arrow"><span>→</span><small>select glyph A</small></div>
+          <div class="glyph-visual" aria-label="Sixteen pixel rows for glyph A, with row 2 highlighted"><pre class="glyph-row-numbers">00
+01
+02
+03
+04
+05
+06
+07
+08
+09
+10
+11
+12
+13
+14
+15</pre><pre class="glyph-bitmap">........
+........
+<span class="row-focus">...##...</span>
+..#..#..
+.#....#.
+.#....#.
+.#....#.
+.#....#.
+.######.
+.#....#.
+.#....#.
+.#....#.
+.#....#.
+.#....#.
+........
+........</pre></div>
+          <div class="journey-arrow"><span>→</span><small>choose row 2</small></div><div class="row-byte"><span>Font RAM row byte</span><code>0x18</code><div class="pixel-text">...##...</div><span>eight bits · left to right</span></div>
         </div>
-        <footer class="slide-foot"><span>CDC sampling + frame-boundary commit</span><span>11</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv, text_color_meta_Q1H, text_color_sync_Q2H, active_color_Q3H, and frame-origin update; src/rtl/rv_cpu/rv_mmio.sv; cfg/memory_map.yaml reset_values.vga_text_color = 0x000000f4; wiki/src/rtl/MAS/MAS_vga.md.</aside>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-a-storage">How 0x41 'A' Is Stored</button></div>
+        <aside class="speaker-notes">[Sources] src/sw/assets/frog_font_cp437.c lines around the complete 0x41 glyph; wiki/src/sw/platform-stack/display.md.</aside>
+        <footer class="slide-foot"><span>Identity becomes shape</span><span>05 / 10</span></footer>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-12-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Storage across clocks</p>
-          <h2 id="slide-12-title">Dual-Clock Text and Font RAM</h2>
-          <p class="claim">Each memory serves software-sized word accesses and scanout-sized byte reads at the same time.</p>
-        </header>
+      <section class="slide" data-slide data-guide="guide-6" tabindex="-1" aria-labelledby="slide-6-title" hidden>
+        <header class="slide-head"><p class="eyebrow">Address calculation · 06</p><h2 id="slide-6-title">From Screen Coordinates to a Glyph Row</h2><p class="claim">The same coordinate chooses a text cell, a row inside its glyph, and one Font RAM byte.</p></header>
         <div class="slide-canvas">
-          <div class="port-diagram" role="img" aria-label="A dual-clock RAM has a 50 MHz CPU/host word port and a 25 MHz scanout byte port">
-            <article class="domain"><h3>50 MHz CPU / host port</h3><p class="muted">32-bit read/write<br>four byte enables<br>Q103H request → Q104H response</p></article>
-            <div class="ram-core"><strong>Text RAM<br>or<br>Font RAM</strong></div>
-            <article class="domain"><h3>25 MHz scanout port</h3><p class="muted">one synchronous byte read<br>character code or glyph row</p></article>
+          <div class="coordinate-banner"><strong>Worked pixel</strong><code>x = 3 · y = 2</code></div>
+          <div class="calculation-grid">
+            <article class="calc-card"><span class="step">1 · cell</span><strong>Divide by cell size</strong><code>row = y &gt;&gt; 4 = 0<br>col = x &gt;&gt; 3 = 0</code><em>Right shift 4 divides by 16; right shift 3 divides by 8.</em><span class="result">row 0 · col 0</span></article>
+            <article class="calc-card"><span class="step">2 · Text RAM</span><strong>Find the row-major cell</strong><code>(0 × 80) + 0 = 0<br>Text RAM[0] = 0x41</code><em>The stored byte is used directly as the glyph index.</em><span class="result">glyph 0x41</span></article>
+            <article class="calc-card"><span class="step">3 · glyph row</span><strong>Keep y inside the cell</strong><code>glyph row = y[3:0]<br>= 2</code><em>The low four y bits select one of sixteen rows.</em><span class="result">row 2</span></article>
+            <article class="calc-card"><span class="step">4 · Font RAM</span><strong>Index glyph, then row</strong><code>(0x41 × 16) + 2<br>= 0x412</code><em>One glyph owns sixteen consecutive row bytes.</em><span class="result">byte offset 0x412</span></article>
           </div>
-          <div class="split three">
-            <div class="panel"><h3>Portable RTL</h3><p>Dual-clock byte arrays preserve the behavioral contract in simulation.</p></div>
-            <div class="panel"><h3>MAX 10 build</h3><p>Four byte-lane M9K wrappers per memory: eight inferred VGA lanes total.</p></div>
-            <div class="panel"><h3>Collision rule</h3><p>Same-byte cross-domain read/write results are device-dependent.</p></div>
-          </div>
+          <p class="offset-note"><strong>0x412 is a Font RAM byte offset.</strong> It is not the generated MIF word address.</p>
         </div>
-        <footer class="slide-foot"><span>One content store · two access shapes</span><span>12</span></footer>
-        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv; src/fpga/rv_cpu/de10_lite/frog_quartus_vga_ram.sv; src/fpga/rv_cpu/de10_lite/frog_quartus_vga_lane.sv; wiki/src/rtl/MAS/MAS_vga.md; wiki/src/dv/verification_plan.md records synthesis evidence for all eight VGA M9K lanes.</aside>
+        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv; cfg/memory_map.yaml; src/sw/assets/frog_font_cp437.c.</aside>
+        <footer class="slide-foot"><span>Coordinate → cell → row byte</span><span>06 / 10</span></footer>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-13-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Safe domain boundaries</p>
-          <h2 id="slide-13-title">Reset, CDC, and CPU-Visible Status</h2>
-          <p class="claim">The display crosses memories, a stable color value, and level status—never an unowned pulse.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="clock-domains" role="img" aria-label="The CPU domain writes memories and color and reads synchronized status; the pixel domain scans memory and produces visible, horizontal blank, and vertical blank levels">
-            <article class="domain"><h3>CPU domain · 50 MHz</h3><p class="muted">Write text/font/color<br>read visible/hblank/vblank</p></article>
-            <div class="cdc-bridge">RAM ports ⇄<br>color →→<br>status ←←</div>
-            <article class="domain"><h3>Pixel domain · 25 MHz</h3><p class="muted">Raster counters<br>graphics pipeline<br>RGB + HS/VS</p></article>
-          </div>
-          <div class="split three">
-            <div class="panel"><h3>Reset</h3><p>KEY0 asserts both domains; release is synchronized independently.</p></div>
-            <div class="panel"><h3>Color</h3><p>Two samples, then frame-boundary commit.</p></div>
-            <div class="panel"><h3>Status</h3><p>Visible, hblank, and vblank cross back through two CPU-domain flops.</p></div>
-          </div>
+      <section class="slide" data-slide data-guide="guide-7" tabindex="-1" aria-labelledby="slide-7-title" hidden>
+        <header class="slide-head"><p class="eyebrow">Pixel decision · 07</p><h2 id="slide-7-title">From One Glyph Bit to RGB</h2><p class="claim">At x = 3, row byte 0x18 contributes bit 3—and that bit is set.</p></header>
+        <div class="slide-canvas bit-layout">
+          <div class="bit-inspector"><div class="bit-labels" aria-hidden="true"><span>col 0</span><span>col 1</span><span>col 2</span><span>col 3</span><span>col 4</span><span>col 5</span><span>col 6</span><span>col 7</span></div><div class="bit-cells" aria-label="Font row 0x18 with bit 3 selected"><b>0</b><b>0</b><b>0</b><b class="on selected">1</b><b class="on">1</b><b>0</b><b>0</b><b>0</b></div><div class="bit-caption"><span>glyph row 2 = <strong>0x18</strong> = ...##...</span><span>bit 0 is drawn on the left</span></div></div>
+          <div class="selection-result"><div class="selection-equation">glyph column = x[2:0] = 3<br>font_row[3] = 1</div><div class="color-choice" aria-label="Foreground selected, background not selected"><div class="color-swatch foreground">1 → foreground</div><div class="color-swatch background">0 → background</div></div><p class="color-contract">FROG stores one global foreground/background IRGB pair. The selected color is expanded to 4-bit red, green, and blue outputs; blanking overrides RGB to black.</p><button class="learn-more" type="button" data-deep-dive="deep-glyph-pixel">From Glyph Row to Pixel</button></div>
         </div>
-        <footer class="slide-foot"><span>CDC is part of the architecture, not an afterthought</span><span>13</span></footer>
-        <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; src/fpga/rv_cpu/de10_lite/rv_button_reset_sync.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv; src/rtl/rv_cpu/rv_mmio.sv, vga_status_meta_Q1H/vga_status_sync_Q2H; wiki/src/rtl/HAS.md, “Clock, Reset, And CDC Contract”; wiki/src/fpga/de10_lite/clocks-and-reset.md.</aside>
+        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv; src/rtl/rv_cpu/rv_pkg.sv; wiki/src/rtl/MAS/MAS_vga.md.</aside>
+        <footer class="slide-foot"><span>One bit chooses one color</span><span>07 / 10</span></footer>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-14-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Executable display evidence</p>
-          <h2 id="slide-14-title">Verification from Bytes to Timed Pixels</h2>
-          <p class="claim">The VGA tests follow the same end-to-end path as the design: storage, lookup, timing, CDC, then software.</p>
-        </header>
-        <div class="slide-canvas">
-          <table class="matrix" aria-label="VGA verification layers and checked behavior">
-            <thead><tr><th>Layer</th><th>Checked behavior</th><th>Evidence</th></tr></thead>
-            <tbody>
-              <tr><td><strong>Memory ports</strong></td><td>Full/partial text and font writes; boundary locations</td><td><span class="status implemented">Simulated</span></td></tr>
-              <tr><td><strong>Pixel lookup</strong></td><td>Bit-0-leftmost foreground pixel, then background pixel</td><td><span class="status implemented">Simulated</span></td></tr>
-              <tr><td><strong>Raster + CDC</strong></td><td>800×525 timing, active-low sync, blanking, frame color, status settling</td><td><span class="status implemented">Simulated</span></td></tr>
-              <tr><td><strong>SoC software</strong></td><td>Built VGA demo, retire comparison, memory, pixel, sync, and signature oracles</td><td><span class="status implemented">Level 1</span></td></tr>
-              <tr><td><strong>Visual closure</strong></td><td>Frame-image comparison and explicit physical-monitor acceptance</td><td><span class="status planned">Gap</span></td></tr>
-            </tbody>
-          </table>
-          <div class="callout">The component test also scans one complete 800×525 frame and rejects any unknown output.</div>
+      <section class="slide" data-slide data-guide="guide-8" tabindex="-1" aria-labelledby="slide-8-title" hidden>
+        <header class="slide-head"><p class="eyebrow">Pipeline alignment · 08</p><h2 id="slide-8-title">Timing and Data Must Stay Aligned</h2><p class="claim">Two synchronous RAM reads mean two pixel-clock stages—and the timing signals must travel beside the data.</p></header>
+        <div class="slide-canvas pipeline-board">
+          <div class="pipeline-heading" aria-hidden="true"><span>lane</span><span>request</span><span>Q1H · after Text RAM</span><span>Q2H · after Font RAM</span></div>
+          <div class="pipeline-row"><strong>Pixel data</strong><div class="pipe-cell data"><strong>x = 3 · y = 2</strong><span>request Text RAM cell 0</span></div><div class="pipe-cell data"><strong>character 0x41</strong><span>request Font RAM byte offset 0x412</span></div><div class="pipe-cell data"><strong>row 0x18 · bit 3 = 1</strong><span>choose foreground RGB</span></div></div>
+          <div class="pipeline-row"><strong>Position + timing</strong><div class="pipe-cell timing"><strong>glyph column 3</strong><span>visible · HSYNC · VSYNC</span></div><div class="pipe-cell timing"><strong>delay to Q1H</strong><span>column, visibility, and sync move together</span></div><div class="pipe-cell timing"><strong>delay to Q2H</strong><span>the emitted RGB and sync describe the original pixel</span></div></div>
+          <p class="pipeline-conclusion">If only the data were delayed, the color for <strong>(3,2)</strong> would be attached to the wrong coordinate and sync interval.</p>
         </div>
-        <footer class="slide-foot"><span>Storage correctness is not enough—timing must agree</span><span>14</span></footer>
-        <aside class="speaker-notes">[Sources] src/dv/rv_cpu/smoke/tb_vga_smoke.sv; src/dv/rv_cpu/smoke/vga-display-smoke.dv.json; src/dv/rv_cpu/tests/tb_soc_software_vga_pixel_smoke.sv; src/dv/rv_cpu/tests/vga-pixel-smoke.software-test.json; wiki/src/dv/verification_plan.md, “VGA Memory, Pixels, Timing, And CDC” and known gaps; wiki/src/dv/regression/level1.md.</aside>
+        <aside class="speaker-notes">[Sources] src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv; wiki/src/rtl/MAS/MAS_vga.md.</aside>
+        <footer class="slide-foot"><span>Two reads · two matching delays</span><span>08 / 10</span></footer>
       </section>
 
-      <section class="slide" data-slide tabindex="-1" aria-labelledby="slide-15-title" hidden>
-        <header class="slide-head">
-          <p class="eyebrow">Syllabus lens</p>
-          <h2 id="slide-15-title">What the VGA Subsystem Teaches</h2>
-          <p class="claim">A small text engine connects address math, synchronous memory, pipelining, timing protocols, and CDC.</p>
-        </header>
-        <div class="slide-canvas">
-          <div class="concepts" role="list" aria-label="Display-system concepts demonstrated by FROG VGA">
-            <div class="concept" role="listitem"><strong>Representation</strong>Character codes and programmable glyph rows instead of a framebuffer</div>
-            <div class="concept" role="listitem"><strong>Addressing</strong>Coordinates become cell, character, row, and bit selections</div>
-            <div class="concept" role="listitem"><strong>Pipelining</strong>RAM latency, control delay, and output alignment move together</div>
-            <div class="concept" role="listitem"><strong>Video timing</strong>Visible area, porches, active-low sync, and RGB blanking</div>
-            <div class="concept" role="listitem"><strong>CDC + verification</strong>Dual-clock storage, synchronized state, timed-pixel checking, and SoC tests</div>
-          </div>
-          <div class="equation">character byte + glyph row + raster time = visible pixel</div>
+      <section class="slide" data-slide data-guide="guide-9" tabindex="-1" aria-labelledby="slide-9-title" hidden>
+        <header class="slide-head"><p class="eyebrow">Lifecycle · 09</p><h2 id="slide-9-title">Font Initialization and Runtime Rendering</h2><p class="claim">The build prepares initial bytes once; live scanout reads Font RAM—not a file.</p></header>
+        <div class="slide-canvas two-flows">
+          <article class="flow-band"><div class="flow-label"><strong>BUILD TIME / RELOAD</strong><span>prepare RAM contents</span></div><div class="process-chain" aria-label="Build and reload font flow"><div class="process-step">maintained C font source</div><div class="process-step">linked .vga_font section</div><div class="process-step">generated Font MIF</div><div class="process-step">initialize or reload Font RAM</div></div><p class="flow-statement"><strong>The MIF initializes or reloads the RAM.</strong> It is a generated artifact, not the maintained font source.</p></article>
+          <article class="flow-band runtime"><div class="flow-label"><strong>RUNTIME</strong><span>one pixel-clock stream</span></div><div class="process-chain" aria-label="Runtime rendering flow"><div class="process-step">Font RAM byte address</div><div class="process-step">glyph row byte</div><div class="process-step">selected glyph bit</div><div class="process-step">foreground / background RGB</div></div><p class="flow-statement"><strong>The VGA hardware does not open the MIF for every pixel.</strong> It reads the already-populated Font RAM.</p></article>
         </div>
-        <footer class="slide-foot"><span>Display Architecture · Memory · Timing · Verification</span><span>15</span></footer>
-        <aside class="speaker-notes">[Sources] wiki/src/rtl/MAS/MAS_vga.md; wiki/src/rtl/HAS.md, “VGA Subsystem”; cfg/memory_map.yaml; src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv; wiki/src/dv/verification_plan.md.</aside>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-font-mif">Maintained Font Source versus Generated Font MIF</button></div>
+        <aside class="speaker-notes">[Sources] src/sw/assets/frog_font_cp437.c; src/sw/frog.ld; tools/build/software_image.py; wiki/src/sw/platform-stack/software-image-artifacts.md.</aside>
+        <footer class="slide-foot"><span>Initialize once · read continuously</span><span>09 / 10</span></footer>
       </section>
-    </div>
+
+      <section class="slide" data-slide data-guide="guide-10" tabindex="-1" aria-labelledby="slide-10-title" hidden>
+        <header class="slide-head"><p class="eyebrow">Complete worked path · 10</p><h2 id="slide-10-title">One ‘A’, End to End</h2><p class="claim">The exact same x = 3, y = 2 pixel, reassembled from software store to aligned VGA output.</p></header>
+        <div class="slide-canvas">
+          <div class="end-flow" aria-label="Complete A pixel rendering path">
+            <div class="end-node"><span class="end-step">software</span><strong>Write character</strong><code>frog_vga_text_write<br>(0, 0, 0x41)</code><span>one byte of display identity</span></div><div class="end-node"><span class="end-step">Text RAM</span><strong>Select cell</strong><code>index 0 → 0x41</code><span>0x41 is the glyph index</span></div><div class="end-node"><span class="end-step">coordinate</span><strong>Choose glyph row</strong><code>y[3:0] = 2</code><span>x[2:0] keeps column 3</span></div><div class="end-node"><span class="end-step">Font RAM</span><strong>Read row byte</strong><code>offset 0x412 → 0x18</code><span>row visual: ...##...</span></div><div class="end-node"><span class="end-step">glyph bit</span><strong>Select column</strong><code>font_row[3] = 1</code><span>bit 3 is set</span></div><div class="end-node"><span class="end-step">color</span><strong>Choose foreground</strong><code>pixel = foreground</code><span>then expand IRGB to RGB</span></div><div class="end-node"><span class="end-step">VGA output</span><strong>Emit aligned signals</strong><code>RGB + HSYNC + VSYNC</code><span>for the original pixel position</span></div>
+          </div>
+          <p class="capability-close">FROG turns a one-byte software character write into reusable-glyph VGA output without a framebuffer or per-pixel CPU drawing.</p>
+        </div>
+        <aside class="speaker-notes">[Sources] src/sw/runtime/vga_text.c; src/sw/assets/frog_font_cp437.c; src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv; src/dv/rv_cpu/smoke/tb_vga_smoke.sv; src/dv/rv_cpu/tests/tb_soc_software_vga_pixel_smoke.sv.</aside>
+        <footer class="slide-foot"><span>One byte → one correctly timed pixel decision</span><span>10 / 10</span></footer>
+      </section>
+    </main>
 
     <nav class="deck-controls" aria-label="Presentation controls">
-      <a class="hub-link" href="README.md" aria-label="Back to Presentations">← Presentations</a>
-      <div class="progress-wrap">
-        <div class="progress" role="progressbar" aria-label="Presentation progress" aria-valuemin="1" aria-valuenow="1" aria-valuemax="15"><span id="progress-bar"></span></div>
-        <span class="counter" id="counter" aria-live="off">1 / 15</span>
-      </div>
-      <div class="nav-pair">
-        <button class="control-button" id="previous" type="button" aria-label="Previous slide">← Previous</button>
-        <button class="control-button" id="next" type="button" aria-label="Next slide">Next →</button>
-      </div>
-      <button class="control-button" id="fullscreen" type="button" aria-label="Enter full screen" aria-pressed="false">Full screen</button>
+      <button class="control-button" id="previous" type="button">Previous</button>
+      <div class="progress-wrap"><div class="progress" role="progressbar" aria-label="Slide progress" aria-valuemin="1" aria-valuemax="10" aria-valuenow="1"><span id="progress-bar"></span></div><span class="counter" id="counter">1 / 10</span></div>
+      <button class="control-button" id="next" type="button">Next</button><button class="control-button" id="presenter-guide" type="button" aria-haspopup="dialog">Presenter guide</button><button class="control-button" id="fullscreen" type="button" aria-pressed="false">Full screen</button><a class="hub-link" href="README.md">Presentation hub</a>
     </nav>
-    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Page Up and Page Down, Space, Home, or End to navigate. Press F for full screen.</p>
-  </main>
+    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Page Up and Page Down, Space, Home, or End to navigate. Press G for the current presenter guide. Press F for full screen.</p>
+  </div>
+
+  <dialog class="learning-dialog" id="learning-dialog" aria-labelledby="learning-dialog-title" aria-describedby="keyboard-help">
+    <header class="dialog-head"><h2 id="learning-dialog-title">Presenter learning</h2><button class="dialog-close" id="learning-dialog-close" type="button" aria-label="Close learning panel">Close</button></header>
+    <div class="dialog-body" id="learning-dialog-body"></div>
+  </dialog>
+
+  <template class="presenter-guide" id="guide-1" data-title="Presenter guide · FROG VGA Architecture">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Purpose</h3><p>Establish the one question the lecture answers: how a compact software write becomes a correctly timed physical video stream.</p></section>
+      <section class="guide-section"><h3>Suggested opening sentence</h3><p>“We are going to follow one letter all the way from a CPU store to one correctly timed VGA pixel.”</p></section>
+      <section class="guide-section"><h3>Explanation order</h3><ol><li>Name the outcome: a visible A.</li><li>Anchor the verified 640×480, 80×30, and 8×16 geometry.</li><li>Promise one worked pixel rather than previewing every mechanism.</li></ol></section>
+      <section class="guide-section"><h3>Definitions</h3><dl><dt>Text cell</dt><dd>One of 80×30 character positions.</dd><dt>Glyph</dt><dd>The 8×16 pixel pattern selected by a character code.</dd><dt>VGA</dt><dd>Continuous RGB and synchronization signals sent to a monitor.</dd></dl></section>
+      <section class="guide-section"><h3>How to read the visual</h3><p>The large A is the final human-visible result. The metrics are the three scales used later: raster, text grid, and glyph.</p></section>
+      <section class="guide-section"><h3>Transition from previous</h3><p>This is the opening slide; connect it to the audience’s familiar act of printing a character.</p></section>
+      <section class="guide-section"><h3>Transition to next</h3><p>“Before we ask where A is stored, we need to understand what the monitor demands every clock.”</p></section>
+      <section class="guide-section wide"><h3>Real source evidence</h3><p><code>cfg/memory_map.yaml</code> owns the 80×30 grid, 8×16 glyphs, 640×480 visible raster, 800×525 totals, and 25 MHz pixel clock. <code>MAS_vga.md</code> owns the implemented scanout behavior.</p></section>
+      <section class="guide-section"><h3>Likely audience questions</h3><ul><li><strong>Why is this not a framebuffer?</strong> Software stores one character byte per visible cell and one reusable font; it does not store an RGB value for every pixel.</li><li><strong>Does software draw every pixel?</strong> No. Software changes text/font/color state; hardware continuously renders pixels.</li></ul></section>
+      <section class="guide-section"><h3>Do not explain live unless asked</h3><p>Porch widths, memory addresses, dual-port RAM semantics, IRGB expansion, and pipeline registers. Each appears later at the moment it becomes necessary.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-2" data-title="Presenter guide · VGA Requires a Continuous Pixel Stream">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Purpose</h3><p>Replace the idea of “drawing a picture once” with the correct model: hardware advances through a repeating raster schedule without stopping.</p></section>
+      <section class="guide-section"><h3>Suggested opening sentence</h3><p>“A VGA monitor is not handed a finished image; it is fed the next color and the current timing, continuously.”</p></section>
+      <section class="guide-section"><h3>Explanation order</h3><ol><li>Scan visible pixels left to right.</li><li>Keep clocking through horizontal blank and HSYNC.</li><li>Advance rows.</li><li>Keep clocking through vertical blank and VSYNC.</li><li>Repeat the frame.</li></ol></section>
+      <section class="guide-section"><h3>Definitions</h3><dl><dt>Blanking</dt><dd>Non-visible timing where FROG forces RGB to zero.</dd><dt>HSYNC / VSYNC</dt><dd>Active-low intervals that locate lines and frames.</dd><dt>Raster</dt><dd>The complete visible plus blanking schedule.</dd></dl></section>
+      <section class="guide-section"><h3>How to read the visual</h3><p>Follow the arrow across the large visible rectangle, then the right blanking band, then down one line. The lower band represents vertical blanking before the frame repeats.</p></section>
+      <section class="guide-section"><h3>Transition from previous</h3><p>The title slide promised correctly timed pixels; this slide defines “correctly timed.”</p></section>
+      <section class="guide-section"><h3>Transition to next</h3><p>“Now we can orient the hardware that supplies one color decision at every point in that schedule.”</p></section>
+      <section class="guide-section wide"><h3>Real source evidence</h3><p><code>rv_vga_sync_gen.sv</code> counts x from 0–799 and y from 0–524. Visible is x&lt;640 and y&lt;480. HSYNC is low for x 656–751; VSYNC is low for y 490–491. <code>rv_graphics_engine.sv</code> forces RGB to zero when delayed visibility is false.</p></section>
+      <section class="guide-section"><h3>Likely audience questions</h3><ul><li><strong>What are the exact porches?</strong> Horizontal 16/96/48 and vertical 10/2/33 for front/sync/back.</li><li><strong>Does blank mean the clock stops?</strong> No; position and sync continue, while RGB is black.</li><li><strong>Why 25 MHz?</strong> It is the canonical FROG pixel-clock contract for this 640×480 timing.</li></ul></section>
+      <section class="guide-section"><h3>Do not explain live unless asked</h3><p>Exact counter comparisons, reset values, and monitor tolerance. The slide teaches the schedule, not a full timing table.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-3" data-title="Presenter guide · The FROG VGA Subsystem">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Purpose</h3><p>Give the audience a single system map before opening the two memories and two-read pixel pipeline.</p></section>
+      <section class="guide-section"><h3>Suggested opening sentence</h3><p>“Software changes state occasionally; the VGA subsystem reads that state continuously and emits RGB plus sync.”</p></section>
+      <section class="guide-section"><h3>Explanation order</h3><ol><li>Software issues ordinary memory accesses.</li><li>The memory subsystem routes VGA windows.</li><li>Text and Font RAM answer different questions.</li><li>Graphics and timing align the result.</li><li>Board pins drive the monitor.</li></ol></section>
+      <section class="guide-section"><h3>Definitions</h3><dl><dt>CPU/host port</dt><dd>The 32-bit word interface used to read or update RAM.</dd><dt>Pixel-side port</dt><dd>The synchronous byte-read interface used by scanout.</dd><dt>Graphics engine</dt><dd>The logic that requests memory and selects RGB.</dd></dl></section>
+      <section class="guide-section"><h3>How to read the visual</h3><p>Read left to right and say each action label aloud. The two boxes inside VGA memories are separate stores, not pipeline stages or copies.</p></section>
+      <section class="guide-section"><h3>Transition from previous</h3><p>The monitor needs a continuous schedule; this is the chain that keeps supplying it.</p></section>
+      <section class="guide-section"><h3>Transition to next</h3><p>“The architecture becomes simple once we ask exactly what each memory stores.”</p></section>
+      <section class="guide-section wide"><h3>Real source evidence</h3><p><code>rv_vga_subsystem.sv</code> instantiates text/font wrappers, sync generation, and the graphics engine. The RTL contract retains <code>clk</code> and <code>clk_25MHz</code>. <code>frog_cpu_de10_lite_top.sv</code> connects both to the same derived 25 MHz SoC clock in the current board realization.</p></section>
+      <section class="guide-section"><h3>Likely audience questions</h3><ul><li><strong>Are these currently different board frequencies?</strong> No. They are logically distinct interfaces tied to the same 25 MHz SoC clock at the DE10-Lite top.</li><li><strong>Why keep two interfaces?</strong> The reusable RAM contract separates CPU/host access from scanout and supports independent-clock verification.</li></ul></section>
+      <section class="guide-section"><h3>Do not explain live unless asked</h3><p>Host arbitration, same-address collision semantics, status synchronizers, reset release, and FPGA M9K lane materialization.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-4" data-title="Presenter guide · What the VGA Memories Store">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Purpose</h3><p>Make the Text RAM versus Font RAM split memorable while placing DMEM outside the scanout path.</p></section>
+      <section class="guide-section"><h3>Suggested opening sentence</h3><p>“Text RAM answers ‘which character is here?’; Font RAM answers ‘what does that character look like on this row?’”</p></section>
+      <section class="guide-section"><h3>Explanation order</h3><ol><li>Dismiss DMEM as ordinary program state.</li><li>Show one byte per Text RAM cell.</li><li>Use that byte as a glyph index.</li><li>Show sixteen Font RAM row bytes per glyph.</li><li>Repeat the identity-versus-shape sentence.</li></ol></section>
+      <section class="guide-section"><h3>Definitions</h3><dl><dt>Character code</dt><dd>The byte software writes, such as 0x41.</dd><dt>Glyph index</dt><dd>The same byte interpreted as a Font RAM glyph selector.</dd><dt>Glyph row</dt><dd>One byte encoding eight horizontal pixels.</dd></dl></section>
+      <section class="guide-section"><h3>How to read the visual</h3><p>DMEM is intentionally smaller and quieter. Compare the two bright cards: Text RAM stores identity; Font RAM stores reusable geometry.</p></section>
+      <section class="guide-section"><h3>Transition from previous</h3><p>The subsystem map named two memories; this slide assigns one job to each.</p></section>
+      <section class="guide-section"><h3>Transition to next</h3><p>“Let’s make that distinction tangible with the actual bytes that describe A.”</p></section>
+      <section class="guide-section wide"><h3>Real source evidence</h3><p><code>cfg/memory_map.yaml</code> declares two 4096-byte regions. <code>rv_graphics_engine.sv</code> constructs <code>font_byte_addr</code> directly from the returned text character and glyph row. The two RAM modules expose CPU/host word access plus pixel-side byte reads.</p></section>
+      <section class="guide-section"><h3>Likely audience questions</h3><ul><li><strong>Why are Text RAM and Font RAM separate?</strong> Many cells can reuse one glyph definition, and software can change text without duplicating pixel patterns.</li><li><strong>Why is DMEM not part of scanout?</strong> The graphics engine only addresses the dedicated text/font ports; DMEM has no pixel-side connection.</li><li><strong>Why not a framebuffer?</strong> The visible text identity is 2400 bytes, not 640×480 stored color values.</li></ul></section>
+      <section class="guide-section"><h3>Do not explain live unless asked</h3><p>Unused bytes 2400–4095 in Text RAM, byte-lane writes, region decode, and host-side collision arbitration. Use the two focused deep dives when asked.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-5" data-title="Presenter guide · One Character in FROG Memory">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Purpose</h3><p>Turn the abstract memory split into the recognizable shape of the real 0x41 A glyph, then isolate the exact row used by the worked pixel.</p></section>
+      <section class="guide-section"><h3>Suggested opening sentence</h3><p>“Text RAM contains only 0x41; the visible A lives in sixteen row bytes stored under glyph index 0x41.”</p></section>
+      <section class="guide-section"><h3>Explanation order</h3><ol><li>Point to Text RAM cell 0.</li><li>Interpret 0x41 as glyph index 0x41.</li><li>Read the 16-row A from top to bottom.</li><li>Highlight row 2.</li><li>Translate ...##... to byte 0x18.</li></ol></section>
+      <section class="guide-section"><h3>Definitions</h3><dl><dt>Glyph index</dt><dd>A number from 0 to 255 selecting one definition.</dd><dt>Glyph height</dt><dd>Sixteen independently stored rows.</dd><dt>Row byte</dt><dd>Eight bits that map left to right across one glyph row.</dd></dl></section>
+      <section class="guide-section"><h3>How to read the visual</h3><p>Move left to right: identity byte, complete glyph, highlighted row, row byte. The dots are clear bits; hashes are set bits.</p></section>
+      <section class="guide-section"><h3>Transition from previous</h3><p>The previous slide separated identity and shape; this slide shows both for one actual character.</p></section>
+      <section class="guide-section"><h3>Transition to next</h3><p>“Now we will let screen coordinate x=3, y=2 locate this exact highlighted row.”</p></section>
+      <section class="guide-section wide"><h3>Real source evidence</h3><p><code>src/sw/assets/frog_font_cp437.c</code> defines 0x41 as four little-endian C words. Its comments show rows 00–15; row 02 is <code>...##...</code>, byte <code>0x18</code>. Open the deep dive for the complete maintained definition.</p></section>
+      <section class="guide-section"><h3>Likely audience questions</h3><ul><li><strong>Why does one glyph use sixteen bytes?</strong> The glyph is sixteen pixels tall, and each stored byte describes one row.</li><li><strong>Why does one row use one byte?</strong> The glyph is eight pixels wide, so eight on/off decisions fit exactly in eight bits.</li><li><strong>Why does 0x41 select A?</strong> The maintained CP437-indexed table places the A definition in slot 0x41; hardware itself sees only index 0x41.</li></ul></section>
+      <section class="guide-section"><h3>Do not explain live unless asked</h3><p>Four-word packing, the other 255 glyphs, the absolute mapped address, and the generated MIF representation.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-6" data-title="Presenter guide · From Screen Coordinates to a Glyph Row">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Purpose</h3><p>Show the minimum arithmetic that converts x=3, y=2 into Text RAM cell 0 and Font RAM byte offset 0x412.</p></section>
+      <section class="guide-section"><h3>Suggested opening sentence</h3><p>“Because a cell is 8×16, division and remainder turn one screen coordinate into a cell and a position inside that cell.”</p></section>
+      <section class="guide-section"><h3>Explanation order</h3><ol><li>Divide y by 16 and x by 8.</li><li>Compute row-major cell index 0.</li><li>Read character code 0x41.</li><li>Keep low y bits as glyph row 2.</li><li>Compute 0x41×16+2 = 0x412.</li></ol></section>
+      <section class="guide-section"><h3>Definitions</h3><dl><dt>Right shift</dt><dd>For these non-negative coordinates, a power-of-two integer division.</dd><dt>Row-major</dt><dd>All 80 cells of row 0 precede row 1.</dd><dt>Font RAM byte offset</dt><dd>A byte position relative to the start of Font RAM.</dd></dl></section>
+      <section class="guide-section"><h3>How to read the visual</h3><p>Read the four cards left to right. Each result becomes an input to the next card. The emphasized labels distinguish cell index, glyph row, and byte offset.</p></section>
+      <section class="guide-section"><h3>Transition from previous</h3><p>We already know row 2 of A is useful; now the coordinate proves why row 2 is selected.</p></section>
+      <section class="guide-section"><h3>Transition to next</h3><p>“Font RAM has returned 0x18. The remaining question is which one of its eight bits x=3 selects.”</p></section>
+      <section class="guide-section wide"><h3>Real source evidence</h3><p><code>rv_graphics_engine.sv</code> assigns Text RAM address as <code>((pixel_y &gt;&gt; 4) * 80) + (pixel_x &gt;&gt; 3)</code>, captures <code>pixel_y[3:0]</code>, and forms the font address as <code>{text_char_code, glyph_row_Q1H}</code>, equivalent to character×16+row.</p></section>
+      <section class="guide-section"><h3>Likely audience questions</h3><ul><li><strong>Is 0x412 an absolute address?</strong> No. It is a byte offset inside Font RAM. If needed, the mapped byte address is 0x20002000+0x412 = 0x20002412.</li><li><strong>Is 0x412 the MIF address?</strong> No. The MIF is word-addressed; the containing word address is 0x104.</li></ul></section>
+      <section class="guide-section"><h3>Do not explain live unless asked</h3><p>Hex multiplication mechanics, address-width casts, unused Text RAM capacity, and word/lane addressing in the CPU-facing RAM port.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-7" data-title="Presenter guide · From One Glyph Bit to RGB">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Purpose</h3><p>Complete the worked pixel’s logical decision: glyph column 3 selects a one, so the foreground color—not the background color—is emitted.</p></section>
+      <section class="guide-section"><h3>Suggested opening sentence</h3><p>“The row byte is a tiny one-dimensional bitmap, and x chooses exactly one bit from it.”</p></section>
+      <section class="guide-section"><h3>Explanation order</h3><ol><li>Read columns 0–7 from left to right.</li><li>Locate column 3.</li><li>Observe bit 3 is one.</li><li>Select the global foreground color.</li><li>Mention blanking can still force RGB black.</li></ol></section>
+      <section class="guide-section"><h3>Definitions</h3><dl><dt>Glyph column</dt><dd>The low three x bits, selecting 0–7 inside a cell.</dd><dt>Foreground/background</dt><dd>The global IRGB pair chosen by a set or clear glyph bit.</dd><dt>IRGB</dt><dd>One intensity bit plus red, green, and blue enable bits.</dd></dl></section>
+      <section class="guide-section"><h3>How to read the visual</h3><p>The labels deliberately run col 0 to col 7 from left to right. The gold outline marks x=3. A nearby clear bit shows the alternative background path.</p></section>
+      <section class="guide-section"><h3>Transition from previous</h3><p>The coordinate calculation returned row byte 0x18 and kept glyph column 3; this slide uses both.</p></section>
+      <section class="guide-section"><h3>Transition to next</h3><p>“We know the right color now, but synchronous memories returned it two clocks after the original coordinate.”</p></section>
+      <section class="guide-section wide"><h3>Real source evidence</h3><p><code>rv_graphics_engine.sv</code> uses <code>font_row[glyph_col_Q2H]</code>. A set bit selects <code>foreground_color</code>; a clear bit selects <code>background_color</code>. <code>rv_pkg.sv</code> expands the chosen four-bit IRGB index to four bits per RGB channel.</p></section>
+      <section class="guide-section"><h3>Likely audience questions</h3><ul><li><strong>Why is bit 0 the leftmost pixel?</strong> That is the explicit FROG font layout contract and is implemented by indexing the row with x[2:0] without reversing the index.</li><li><strong>Is color stored per cell?</strong> No. One MMIO byte supplies a frame-stable foreground/background pair for the whole display.</li></ul></section>
+      <section class="guide-section"><h3>Do not explain live unless asked</h3><p>The exact IRGB active/inactive channel levels, color sampling flops, and frame-boundary color commit.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-8" data-title="Presenter guide · Timing and Data Must Stay Aligned">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Purpose</h3><p>Explain why two synchronous memory reads require a two-stage companion pipeline for glyph position, visibility, and sync.</p></section>
+      <section class="guide-section"><h3>Suggested opening sentence</h3><p>“A correct color arriving late is still wrong unless the coordinate and sync signals are delayed by the same amount.”</p></section>
+      <section class="guide-section"><h3>Explanation order</h3><ol><li>At request, x/y select Text RAM.</li><li>Q1H returns 0x41 and requests Font RAM.</li><li>Q2H returns 0x18 and selects bit 3.</li><li>Trace column, visible, HSYNC, and VSYNC through matching Q1H/Q2H delays.</li></ol></section>
+      <section class="guide-section"><h3>Definitions</h3><dl><dt>Synchronous RAM read</dt><dd>An address is presented before a clock edge; data becomes available after that registered stage.</dd><dt>Q1H / Q2H</dt><dd>FROG names for the first and second pixel-pipeline registers.</dd><dt>Alignment</dt><dd>Data and timing at the output refer to the same original raster position.</dd></dl></section>
+      <section class="guide-section"><h3>How to read the visual</h3><p>Read down each column as one moment, then move right. The upper lane transforms pixel data; the lower lane preserves the identity and timing of that same coordinate.</p></section>
+      <section class="guide-section"><h3>Transition from previous</h3><p>The previous slide made the color decision appear immediate; this slide reveals the two-cycle latency beneath it.</p></section>
+      <section class="guide-section"><h3>Transition to next</h3><p>“Those reads require Font RAM to already contain glyph bytes, so next we separate how bytes get there from how they are read.”</p></section>
+      <section class="guide-section wide"><h3>Real source evidence</h3><p><code>rv_graphics_engine.sv</code> registers <code>glyph_col_Q1H/Q2H</code>, <code>sync_outputs_Q1H/Q2H</code>, and <code>sync_status_Q1H/Q2H</code>. Text and Font RAM pixel ports each use a clocked read. The current board tying both ports to 25 MHz does not remove either synchronous read stage.</p></section>
+      <section class="guide-section"><h3>Likely audience questions</h3><ul><li><strong>Why are two pixel-clock stages required?</strong> Text RAM must first return the character before that character can address Font RAM; Font RAM then needs its own synchronous read.</li><li><strong>Why delay sync and visibility?</strong> Otherwise RGB derived for an earlier x/y would be paired with the current raster’s timing and blanking decision.</li></ul></section>
+      <section class="guide-section"><h3>Do not explain live unless asked</h3><p>Nonblocking-assignment scheduling, exact reset structs, color’s separate sampling/commit path, and SVA range checks.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-9" data-title="Presenter guide · Font Initialization and Runtime Rendering">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Purpose</h3><p>Separate the maintained font source and generated initialization/reload artifact from the live hardware read path.</p></section>
+      <section class="guide-section"><h3>Suggested opening sentence</h3><p>“The build gives Font RAM its initial bytes; after that, runtime scanout reads the RAM itself on every pixel path.”</p></section>
+      <section class="guide-section"><h3>Explanation order</h3><ol><li>Start with maintained C words.</li><li>Link them into .vga_font.</li><li>Generate a full-region Font MIF.</li><li>Initialize or reload RAM.</li><li>Contrast with the live Font RAM→bit→RGB flow.</li></ol></section>
+      <section class="guide-section"><h3>Definitions</h3><dl><dt>MIF</dt><dd>A generated memory initialization file consumed by the FPGA memory flow.</dd><dt>.vga_font</dt><dd>The dedicated linked section extracted into font artifacts.</dd><dt>Reload</dt><dd>Builder-owned replacement of fitted RAM contents without changing the rendering algorithm.</dd></dl></section>
+      <section class="guide-section"><h3>How to read the visual</h3><p>Read the left band once—from source to populated RAM. Then repeatedly read the right band for runtime. The boundary is Font RAM: build writes its starting contents; scanout reads its live contents.</p></section>
+      <section class="guide-section"><h3>Transition from previous</h3><p>The pipeline assumes a row byte is available; this slide explains how Font RAM gains and retains those bytes.</p></section>
+      <section class="guide-section"><h3>Transition to next</h3><p>“With storage, lookup, color, timing, and initialization established, we can replay the exact A pixel end to end.”</p></section>
+      <section class="guide-section wide"><h3>Real source evidence</h3><p><code>frog_font_cp437.c</code> is the maintained 4096-byte CP437-indexed source. <code>frog.ld</code> maps <code>.vga_font</code> directly into the canonical Font RAM window. The builder emits BIN/MIF artifacts below ignored <code>workdir/</code>; current generated A records are <code>0104–0107</code>.</p></section>
+      <section class="guide-section"><h3>Likely audience questions</h3><ul><li><strong>Why is a MIF needed?</strong> The FPGA memory flow needs deterministic initial/reload contents in its supported memory-file format.</li><li><strong>Is the MIF read during runtime?</strong> No. Hardware reads Font RAM; the file only supplies content during initialization or builder-owned reload.</li><li><strong>What does little-endian packing change?</strong> It determines which byte of a 32-bit C/MIF word corresponds to each increasing Font RAM byte offset; it does not reverse pixel-bit order inside a row byte.</li></ul></section>
+      <section class="guide-section"><h3>Do not explain live unless asked</h3><p>Manifest hashes, four FPGA byte-lane MIF derivations, fitted-node discovery, toolchain selection, or UART loading. Open the deep dive for the A mapping only.</p></section>
+    </div>
+  </template>
+
+  <template class="presenter-guide" id="guide-10" data-title="Presenter guide · One ‘A’, End to End">
+    <div class="guide-grid">
+      <section class="guide-section wide"><h3>Purpose</h3><p>Let the audience retell the complete implementation path using the same values introduced on slides 5–8, then close on the concrete capability the architecture provides.</p></section>
+      <section class="guide-section"><h3>Suggested opening sentence</h3><p>“Nothing new appears on this slide; every box is one verified step of our x=3, y=2 pixel.”</p></section>
+      <section class="guide-section"><h3>Explanation order</h3><ol><li>Software writes 0x41 to cell 0.</li><li>Coordinate selects cell 0 and row 2.</li><li>Offset 0x412 returns 0x18.</li><li>Column 3 selects one.</li><li>Foreground RGB travels with delayed sync.</li><li>State the no-framebuffer capability.</li></ol></section>
+      <section class="guide-section"><h3>Definitions</h3><dl><dt>Component evidence</dt><dd>A focused RTL test of memory, pixel, timing, and status behavior.</dd><dt>SoC evidence</dt><dd>A CPU-executed software image observed through the integrated RTL.</dd><dt>Physical evidence</dt><dd>Observation on an actual programmed board and monitor.</dd></dl></section>
+      <section class="guide-section"><h3>How to read the visual</h3><p>Move left to right once. Ask the audience to supply each next value before revealing it verbally: 0, 0x41, 2, 0x412, 0x18, bit 3, foreground.</p></section>
+      <section class="guide-section"><h3>Transition from previous</h3><p>Build/reload populated Font RAM; runtime can now execute the full path already assembled in the earlier slides.</p></section>
+      <section class="guide-section"><h3>Transition to next</h3><p>This is the close. Invite questions by returning to the engineering capability: compact writable text and font state drives continuous timed video.</p></section>
+      <section class="guide-section wide"><h3>Real source evidence</h3><p><code>tb_vga_smoke.sv</code> verifies full/partial text and font memory access, bit-0-leftmost foreground/background selection, 800×525 sync timing and polarity, RGB blanking, and synchronized status. <code>tb_soc_software_vga_pixel_smoke.sv</code> executes a generated software image and observes text/font state, foreground/background/blank pixels, sync widths, and status.</p></section>
+      <section class="guide-section"><h3>Likely audience questions</h3><ul><li><strong>What has been verified in simulation?</strong> The RTL and SoC tests verify memory access, glyph selection, RGB generation, blanking, and VGA timing behavior.</li><li><strong>What has not been proven on a physical VGA monitor?</strong> The reviewed evidence does not explicitly record final monitor observation; frame-image comparison and physical acceptance remain gaps.</li><li><strong>Does software draw every pixel?</strong> No. One character store is reused by the autonomous scanout pipeline.</li></ul></section>
+      <section class="guide-section"><h3>Do not explain live unless asked</h3><p>Simulator assertion limitations, self-hosted runner history, all regression labels, FPGA timing reports, and unrelated software demo behavior. Do not upgrade simulation evidence into a physical-display claim.</p></section>
+    </div>
+  </template>
+
+  <template class="deep-dive" id="deep-text-access" data-kind="deep" data-title="Deep Dive · Real Text RAM Access">
+    <div class="deep-grid">
+      <section class="deep-panel"><h3>Software writes character identity</h3><span class="source-path">src/sw/runtime/vga_text.c</span><pre class="code-block">bool frog_vga_text_write(size_t row, size_t column, uint8_t codepoint)
+{
+    if (row &gt;= FROG_VGA_TEXT_ROWS || column &gt;= FROG_VGA_TEXT_COLS) {
+        return false;
+    }
+
+    frog_vga_text_bytes()[row * FROG_VGA_TEXT_COLS + column] = codepoint;
+    return true;
+}</pre><p>The API calls this parameter <code>codepoint</code>; at the hardware boundary it is simply the eight-bit character code stored in Text RAM.</p></section>
+      <section class="deep-panel"><h3>Scanout later reads that identity</h3><span class="source-path">src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv</span><pre class="code-block">logic [7:0] text_mem [0:rv_pkg::FROG_VGA_TEXT_SIZE_BYTES-1];
+
+always_ff @(posedge clk_25MHz) begin
+    pixel_read_byte &lt;= text_mem[pixel_byte_addr];
+end</pre><p>The CPU/host side may update byte lanes through its word port. The logically separate pixel-side port performs a synchronous byte read for scanout.</p></section>
+      <section class="deep-panel full"><h3>Ownership boundary</h3><p>Software writes <strong>which glyph belongs in a cell</strong>. VGA hardware independently and repeatedly reads that value as the raster revisits the cell. The store does not draw eight by sixteen pixels and DMEM is not scanned.</p></section>
+    </div>
+  </template>
+
+  <template class="deep-dive" id="deep-font-row" data-kind="deep" data-title="Deep Dive · Font RAM Stores One Row Byte">
+    <div class="deep-grid">
+      <section class="deep-panel full"><h3>One 4096-byte array, two logical interfaces</h3><span class="source-path">src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv</span><pre class="code-block compact">logic [7:0] font_mem [0:rv_pkg::FROG_VGA_FONT_SIZE_BYTES-1];
+
+always_ff @(posedge clk) begin
+    if (cpu_wr_en_Q103H) begin
+        if (cpu_lane_wr_en_Q103H[0]) font_mem[cpu_byte_addr_Q103H] &lt;= cpu_wr_word_Q103H[7:0];
+        if (cpu_lane_wr_en_Q103H[1]) font_mem[cpu_byte_addr_Q103H + 1'b1] &lt;= cpu_wr_word_Q103H[15:8];
+        if (cpu_lane_wr_en_Q103H[2]) font_mem[cpu_byte_addr_Q103H + 2'd2] &lt;= cpu_wr_word_Q103H[23:16];
+        if (cpu_lane_wr_en_Q103H[3]) font_mem[cpu_byte_addr_Q103H + 2'd3] &lt;= cpu_wr_word_Q103H[31:24];
+    end
+end
+
+always_ff @(posedge clk_25MHz) begin
+    pixel_read_byte &lt;= font_mem[pixel_byte_addr];
+end</pre></section>
+      <section class="deep-panel"><h3>Why a row is one byte</h3><p>Each glyph is eight pixels wide. A byte carries eight independent set/clear decisions, so one byte exactly describes one horizontal row. Sixteen row bytes produce the 8×16 glyph.</p></section>
+      <section class="deep-panel"><h3>What changes at runtime</h3><p>The CPU/host port can rewrite any row byte. The pixel-side read sees stable contents on later scans; a same-byte cross-interface collision is intentionally device-dependent and software must not assume same-edge coherency.</p></section>
+    </div>
+  </template>
+
+  <template class="deep-dive" id="deep-a-storage" data-kind="deep" data-title="Deep Dive · How 0x41 'A' Is Stored">
+    <div class="deep-grid">
+      <section class="deep-panel full"><h3>Complete maintained four-word, sixteen-row definition</h3><span class="source-path">src/sw/assets/frog_font_cp437.c</span><pre class="code-block">// 0x41 'A'
+0x24180000u, // 00: ........
+             // 01: ........
+             // 02: ...##...
+             // 03: ..#..#..
+0x42424242u, // 04: .#....#.
+             // 05: .#....#.
+             // 06: .#....#.
+             // 07: .#....#.
+0x4242427eu, // 08: .######.
+             // 09: .#....#.
+             // 10: .#....#.
+             // 11: .#....#.
+0x00004242u, // 12: .#....#.
+             // 13: .#....#.
+             // 14: ........
+             // 15: ........</pre></section>
+      <section class="deep-panel"><h3>Read the comments as bytes</h3><p>Rows increase from 00 through 15. Row 02 is <code>...##...</code>, whose set columns are 3 and 4 because FROG renders bit 0 on the left. The byte is therefore <code>00011000₂ = 0x18</code>.</p></section>
+      <section class="deep-panel"><h3>Read the words as storage packing</h3><p>Each 32-bit C word packs four consecutive row bytes in little-endian order. The first word <code>0x24180000</code> yields row bytes <code>00 00 18 24</code> at increasing byte offsets.</p></section>
+    </div>
+  </template>
+
+  <template class="deep-dive" id="deep-font-mif" data-kind="deep" data-title="Deep Dive · Maintained Font Source versus Generated Font MIF">
+    <div class="deep-grid">
+      <section class="deep-panel"><h3>Maintained source</h3><span class="source-path">src/sw/assets/frog_font_cp437.c</span><pre class="code-block">0x24180000u,
+0x42424242u,
+0x4242427eu,
+0x00004242u,</pre><p>These four words are the reviewed source for glyph 0x41. The linker places the complete table in <code>.vga_font</code>.</p></section>
+      <section class="deep-panel"><h3>Generated Font MIF records</h3><span class="source-path">workdir/build/software_images/vga-pixel-smoke/vga-pixel-smoke.vga_font.mif</span><pre class="code-block">0104 : 24180000;
+0105 : 42424242;
+0106 : 4242427E;
+0107 : 00004242;</pre><p>The MIF is generated, ignored output. It initializes or reloads Font RAM; runtime VGA logic never parses this file.</p></section>
+      <section class="deep-panel full"><h3>Three values with three precise meanings</h3><div class="mapping-grid"><div class="mapping-card"><strong>Font RAM byte offset</strong><code>0x412</code><span>0x41×16+row 2; the exact byte read for the worked pixel.</span></div><div class="mapping-card"><strong>MIF word address</strong><code>0x104</code><span>(0x41×16)/4; the 32-bit record containing rows 0–3.</span></div><div class="mapping-card"><strong>Mapped byte address</strong><code>0x20002412</code><span>Font RAM base 0x20002000 plus byte offset 0x412.</span></div></div></section>
+      <section class="deep-panel"><h3>Why word 0104 contains row 2</h3><div class="byte-pack"><span><strong>+0</strong>row 0<br>00</span><span><strong>+1</strong>row 1<br>00</span><span><strong>+2</strong>row 2<br>18</span><span><strong>+3</strong>row 3<br>24</span></div></section>
+      <section class="deep-panel"><h3>What little-endian packing changes</h3><p>It maps the least-significant word byte to the lowest Font RAM byte offset, so <code>0x24180000</code> becomes <code>00, 00, 18, 24</code> in increasing address order. It does <strong>not</strong> change FROG’s bit-0-leftmost pixel convention inside row byte <code>0x18</code>.</p></section>
+    </div>
+  </template>
+
+  <template class="deep-dive" id="deep-glyph-pixel" data-kind="deep" data-title="Deep Dive · From Glyph Row to Pixel">
+    <div class="deep-grid">
+      <section class="deep-panel full"><h3>Exact lookup and selection expressions</h3><span class="source-path">src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv</span><pre class="code-block">assign font_byte_addr = {text_char_code, glyph_row_Q1H};
+assign font_pixel = font_row[glyph_col_Q2H];
+
+assign vga_outputs.r = !sync_status_Q2H.visible ? '0 :
+                       font_pixel ? foreground_color.r : background_color.r;
+assign vga_outputs.g = !sync_status_Q2H.visible ? '0 :
+                       font_pixel ? foreground_color.g : background_color.g;
+assign vga_outputs.b = !sync_status_Q2H.visible ? '0 :
+                       font_pixel ? foreground_color.b : background_color.b;</pre></section>
+      <section class="deep-panel"><h3>For x=3, y=2</h3><p>Concatenating character <code>0x41</code> with four-bit glyph row <code>2</code> forms byte offset <code>0x412</code>. Font RAM returns <code>0x18</code>. Delayed glyph column 3 selects <code>font_row[3] = 1</code>, so foreground RGB wins.</p></section>
+      <section class="deep-panel"><h3>Timing still has final authority</h3><p>Even a set glyph bit cannot produce light during blanking. Delayed <code>visible</code> forces all RGB channels to zero, while delayed HSYNC and VSYNC continue to describe the same original raster position.</p></section>
+    </div>
+  </template>
+
+  <script src="assets/frog-vga-learning.js"></script>
   <script src="assets/frog-presentation-series.js"></script>
 </body>
 </html>
