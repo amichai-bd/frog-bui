@@ -198,7 +198,7 @@ class WikiCreatorTests(unittest.TestCase):
                 "frog-autonomous-ai-loop.html": 15,
                 "frog-chip-design.html": 15,
                 "frog-devops-engineering-infrastructure.html": 15,
-                "frog-cpu-software-stack.html": 15,
+                "frog-cpu-software-stack.html": 10,
                 "frog-stdio-hardware-software-architecture.html": 11,
                 "frog-vga-architecture.html": 15,
             }
@@ -239,8 +239,9 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn('href="wiki-presentations-readme.html">Presentations</a>', landing)
             self.assertNotIn('id="sidebar"', presentations)
             self.assertEqual(presentations.count('class="presentation-card presentation-card--'), 6)
-            self.assertEqual(presentations.count('<span>15 slides</span>'), 5)
-            self.assertEqual(presentations.count('<span>11 slides</span>'), 1)
+            for count in set(slide_counts.values()):
+                expected_cards = sum(value == count for value in slide_counts.values())
+                self.assertEqual(presentations.count(f'<span>{count} slides</span>'), expected_cards)
             self.assertNotIn("<iframe", presentations)
             for name, title in (
                 ("frog-autonomous-ai-loop.html", "Autonomous AI-to-FPGA Loop"),
