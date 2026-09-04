@@ -16,7 +16,7 @@ roots.
 
 - Read `wiki/README.md` as the focused F.R.O.G landing page without embedding the execution atlas.
 - Open the execution atlas from its dedicated top-level tab and expand it within the webpage when more canvas space is useful.
-- Browse six maintainable technical presentations from a dedicated top-level hub and open each deck as a full standalone lecture.
+- See all six maintainable technical presentations together in the initial desktop hub viewport and open each deck as a full standalone lecture.
 - Navigate the stable Overview, Project, Source, Tools, Agents, and GitHub areas
   without seeing repository filenames or paths as presentation labels.
 - Follow deep, hierarchical documentation trees without manually maintained page
@@ -64,6 +64,11 @@ The site uses restrained technical styling, readable typography and line length,
 responsive images/tables/code, keyboard-visible focus, active navigation states,
 a mobile sidebar panel, light/dark themes, and print-friendly articles. The
 palette is intentionally adjustable for the #94 pilot.
+
+At standard 1366×768 and 1920×1080 desktop viewports, the Presentations hub
+shows its complete six-card gallery and legacy link without vertical scrolling.
+Narrower layouts remain responsive and may scroll rather than shrinking text
+below a readable size.
 
 Published pages place concise introductory prose directly below their H1 rather
 than displaying a `TLDR` heading. Navigation and breadcrumbs preserve canonical
