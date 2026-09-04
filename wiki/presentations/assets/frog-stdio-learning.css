@@ -1730,3 +1730,362 @@
   .roundtrip-actions,
   .source-footer { flex-direction: column; align-items: center; text-align: center; }
 }
+
+/* Audience-readability pass: presentation text stays legible at 100% zoom and
+   each teaching visual uses the full canvas instead of sitting in a narrow band. */
+.slide {
+  gap: clamp(.72rem, 1.15vw, 1rem);
+  padding: clamp(1.2rem, 2.3vw, 2.25rem) clamp(1.6rem, 3.8vw, 4rem) clamp(.78rem, 1.25vw, 1.15rem);
+}
+
+.slide .eyebrow { font-size: clamp(.86rem, 1.02vw, 1rem); }
+.slide:not(.opening-slide) h2 {
+  max-width: 30ch;
+  font-size: clamp(2.35rem, 4.15vw, 4.15rem);
+  line-height: .98;
+}
+.slide .claim {
+  max-width: 82rem;
+  font-size: clamp(1.05rem, 1.4vw, 1.32rem);
+  line-height: 1.42;
+}
+.slide-canvas { gap: clamp(.9rem, 1.35vw, 1.2rem); }
+.slide-foot { font-size: clamp(.76rem, .86vw, .88rem); }
+.layer-tag { font-size: clamp(.92rem, .98vw, 1.04rem); }
+.learn-more { font-size: clamp(.94rem, 1vw, 1.06rem); }
+.slide-actions { gap: .55rem 1.5rem; }
+.guide-section p,
+.guide-section li,
+.guide-section dd { font-size: 1.06rem; }
+.deep-dive-content p,
+.deep-dive-content li { font-size: 1.08rem; }
+.deep-dive-content pre { font-size: .96rem; }
+.walkthrough-stage p { font-size: 1rem; }
+
+/* Slide 1 */
+.opening-slide .lead { font-size: clamp(1.15rem, 1.8vw, 1.6rem); }
+.opening-slide .stdio-code { font-size: clamp(1.2rem, 1.75vw, 1.8rem); }
+.opening-slide .frog-reality { font-size: clamp(1rem, 1.18vw, 1.18rem); }
+.opening-question { gap: clamp(2rem, 5vw, 5rem); }
+
+/* Slide 2 */
+.promise-map {
+  max-width: none;
+  align-content: space-evenly;
+  padding-block: clamp(.7rem, 2vh, 1.5rem);
+}
+.promise-lane { min-height: 8.3rem; gap: clamp(.75rem, 1vw, 1.05rem); }
+.promise-lane::before { left: 10.7rem; }
+.promise-label { min-width: 9.5rem; }
+.promise-label strong { font-size: clamp(1.15rem, 1.36vw, 1.42rem); }
+.promise-label span { font-size: clamp(.9rem, 1vw, 1.06rem); }
+.promise-step {
+  min-height: 7.1rem;
+  padding: 1rem .7rem;
+  font-size: clamp(1.05rem, 1.2vw, 1.24rem);
+}
+
+/* Slide 3 */
+.output-software-story { align-content: space-evenly; }
+.printf-schematic {
+  width: 100%;
+  min-height: 22rem;
+  grid-template-columns: minmax(9rem, .86fr) minmax(3.8rem, .32fr) minmax(11rem, 1.08fr) minmax(9rem, .88fr) minmax(9rem, .8fr) minmax(13rem, 1.16fr);
+  gap: .55rem clamp(.8rem, 1.25vw, 1.25rem);
+}
+.format-request small,
+.formatter-core small,
+.emitted-signal small,
+.callback-junction small,
+.cursor-coordinate small,
+.destination-routes small {
+  font-size: clamp(.92rem, 1vw, 1.06rem);
+}
+.format-request code { font-size: clamp(1.35rem, 1.75vw, 1.82rem); }
+.request-signal span { font-size: clamp(.9rem, .98vw, 1.04rem); }
+.formatter-core { width: min(13rem, 100%); }
+.formatter-core strong { font-size: clamp(1.4rem, 1.75vw, 1.78rem); }
+.formatter-core span { font-size: clamp(.94rem, 1.04vw, 1.1rem); }
+.emitted-signal .character-stream b {
+  min-width: 2.8rem;
+  min-height: 2.8rem;
+  font-size: clamp(1.2rem, 1.45vw, 1.5rem);
+}
+.callback-junction strong { font-size: clamp(1.05rem, 1.2vw, 1.28rem); }
+.default-destination strong { font-size: clamp(1.25rem, 1.55vw, 1.6rem); }
+.alternate-destination span { font-size: clamp(.94rem, 1.02vw, 1.08rem); }
+.cursor-coordinate strong { font-size: clamp(1.15rem, 1.3vw, 1.36rem); }
+.cursor-coordinate span { font-size: clamp(.9rem, 1vw, 1.06rem); }
+.handoff-question { font-size: clamp(1.02rem, 1.14vw, 1.2rem); }
+
+/* Slide 4 */
+.memory-bridge { align-content: space-evenly; column-gap: clamp(1.6rem, 3.4vw, 3.7rem); }
+.memory-role strong { font-size: clamp(1.3rem, 1.55vw, 1.62rem); }
+.memory-role span { font-size: clamp(1.05rem, 1.18vw, 1.22rem); }
+.memory-role small { font-size: clamp(.88rem, .96vw, 1rem); }
+.text-memory { padding: clamp(1rem, 1.55vw, 1.45rem); }
+.text-memory-label strong { font-size: clamp(1.15rem, 1.3vw, 1.38rem); }
+.text-memory-label span { font-size: clamp(.95rem, 1.04vw, 1.08rem); }
+.text-cell { font-size: clamp(1.1rem, 1.52vw, 1.55rem); }
+.memory-byte { font-size: clamp(.96rem, 1.06vw, 1.1rem); }
+.memory-handoff { font-size: clamp(.98rem, 1.08vw, 1.14rem); }
+.bridge-question { font-size: clamp(1.02rem, 1.14vw, 1.2rem); }
+
+/* Slide 5 */
+.raster-lesson { align-content: space-evenly; }
+.pixel-lookup { width: 100%; gap: clamp(.4rem, .62vw, .72rem); }
+.lookup-step { min-height: 6.8rem; padding: .8rem .48rem; }
+.lookup-step small { font-size: clamp(.92rem, 1vw, 1.06rem); }
+.lookup-step strong { font-size: clamp(.98rem, 1.08vw, 1.14rem); }
+.pixel-lookup > i { font-size: 1.42rem; }
+.raster-board { width: 100%; padding: clamp(.9rem, 1.25vw, 1.2rem); }
+.raster-heading { font-size: clamp(.96rem, 1.08vw, 1.14rem); }
+.raster-line { min-height: 2.9rem; }
+.raster-line span { font-size: clamp(.94rem, 1.02vw, 1.08rem); }
+.raster-line code { font-size: clamp(1rem, 1.12vw, 1.18rem); }
+.raster-cell-labels strong { font-size: clamp(.94rem, 1.02vw, 1.08rem); }
+.raster-explanation { max-width: 82rem; font-size: clamp(1.02rem, 1.12vw, 1.18rem); }
+.geometry-line { font-size: clamp(1rem, 1.1vw, 1.16rem); }
+
+/* Slide 6 */
+.serial-scene { width: 100%; gap: clamp(2.2rem, 5.5vw, 6rem); }
+.serial-scene { align-content: start; padding-top: clamp(2rem, 6vh, 4rem); }
+.keycap { width: min(14rem, 33vh); }
+.key-press strong { font-size: clamp(1.15rem, 1.28vw, 1.34rem); }
+.wire-card > p { font-size: clamp(1.18rem, 1.42vw, 1.46rem); }
+.bit-stream span { min-height: 4.5rem; font-size: clamp(1.12rem, 1.26vw, 1.32rem); }
+.bit-labels { font-size: clamp(.94rem, 1.02vw, 1.08rem); }
+.not-ascii { font-size: clamp(1.18rem, 1.38vw, 1.44rem); }
+
+/* Slide 7 */
+.serial-to-fifo { align-content: start; padding-top: clamp(2rem, 6vh, 4rem); }
+.logic-diagram {
+  width: 100%;
+  min-height: 23rem;
+  grid-template-columns: minmax(9rem, .76fr) minmax(4rem, .28fr) minmax(16rem, 1.38fr) minmax(9rem, .78fr) minmax(14rem, 1.2fr) minmax(4.5rem, .34fr) minmax(14.5rem, 1.08fr);
+  gap: clamp(.6rem, 1vw, 1rem);
+}
+.serial-input > small,
+.logic-stage-title small { font-size: clamp(.9rem, 1vw, 1.06rem); }
+.serial-input > strong { font-size: clamp(1.22rem, 1.42vw, 1.48rem); }
+.serial-input > p,
+.register-stage > p,
+.fifo-stage > p { font-size: clamp(.92rem, 1.02vw, 1.08rem); }
+.serial-wave { height: 6.2rem; }
+.serial-wave span { font-size: clamp(.92rem, 1.02vw, 1.08rem); }
+.serial-capture-arrow span { font-size: clamp(.9rem, .98vw, 1.04rem); }
+.logic-stage-title strong { font-size: clamp(1.22rem, 1.4vw, 1.46rem); }
+.logic-stage-title code { font-size: clamp(.9rem, 1vw, 1.06rem); }
+.register-bank span,
+.fifo-queue span { min-height: 7.4rem; }
+.register-bank small,
+.fifo-queue small { font-size: clamp(.9rem, .96vw, 1rem); }
+.register-bank b { font-size: clamp(1.5rem, 1.9vw, 1.9rem); }
+.fifo-queue b { font-size: clamp(1.24rem, 1.5vw, 1.55rem); }
+.valid-strobe > span { font-size: clamp(.94rem, 1.02vw, 1.08rem); }
+.valid-strobe small,
+.parallel-bus small { font-size: clamp(.92rem, 1vw, 1.06rem); }
+.parallel-bus strong { font-size: clamp(1.35rem, 1.62vw, 1.66rem); }
+.mmio-boundary span { font-size: clamp(.9rem, 1vw, 1.06rem); }
+.mmio-boundary small { font-size: clamp(.92rem, 1vw, 1.06rem); }
+.cpu-reader strong { font-size: clamp(1.24rem, 1.44vw, 1.5rem); }
+.cpu-reader code { font-size: clamp(.94rem, 1.02vw, 1.08rem); }
+.cpu-reader > small { font-size: clamp(.92rem, 1vw, 1.06rem); }
+
+/* Slide 8 */
+.keyboard-state-story { align-content: start; padding-top: clamp(2rem, 6vh, 4rem); }
+.state-timeline { width: 100%; gap: clamp(.62rem, .9vw, .9rem); }
+.state-moment,
+.state-transition { min-height: 11rem; padding: .82rem; }
+.state-moment small { font-size: clamp(.9rem, .98vw, 1.04rem); }
+.state-moment > strong { font-size: clamp(1.04rem, 1.16vw, 1.22rem); }
+.state-moment > span { font-size: clamp(.94rem, 1.02vw, 1.08rem); }
+.state-transition code { font-size: clamp(.98rem, 1.08vw, 1.14rem); }
+.state-transition strong { font-size: clamp(1rem, 1.12vw, 1.18rem); }
+.state-transition span { font-size: clamp(.92rem, 1.02vw, 1.08rem); }
+.state-takeaway { font-size: clamp(1.02rem, 1.14vw, 1.2rem); }
+
+/* Slide 9 */
+.source-fork {
+  height: 100%;
+  align-content: space-evenly;
+  gap: clamp(1rem, 1.7vh, 1.45rem);
+  padding-block: clamp(.45rem, 1.5vh, 1.15rem);
+}
+.transport-row {
+  grid-template-columns: minmax(11.5rem, 13.5rem) minmax(0, 1fr);
+  gap: clamp(1.2rem, 2vw, 2rem);
+}
+.transport-label { font-size: clamp(1rem, 1.12vw, 1.18rem); }
+.transport-sequence { gap: clamp(.6rem, .9vw, .92rem); }
+.transport-sequence > i { font-size: 1.45rem; }
+.transport-sequence .mini-step {
+  min-height: 6.3rem;
+  padding: .75rem .6rem;
+  font-size: clamp(.98rem, 1.08vw, 1.14rem);
+  line-height: 1.34;
+}
+.convergence { max-width: 46rem; gap: .3rem; }
+.convergence > small { font-size: clamp(.94rem, 1.02vw, 1.08rem); }
+.convergence > span { font-size: 1.7rem; }
+.common-event { min-height: 7.8rem; padding: .9rem 1.25rem; }
+.common-event strong { font-size: clamp(1.18rem, 1.34vw, 1.42rem); }
+.common-event span { font-size: clamp(1rem, 1.1vw, 1.16rem); }
+.common-event small { font-size: clamp(.92rem, 1vw, 1.06rem); }
+.source-footer { gap: clamp(1.4rem, 2vw, 2.2rem); }
+.source-footer p { font-size: clamp(.96rem, 1.06vw, 1.12rem); }
+
+/* Slide 10 */
+.roundtrip {
+  grid-template-columns: minmax(21rem, .66fr) minmax(0, 1.34fr);
+  align-content: start;
+  align-items: start;
+  gap: clamp(2.2rem, 3.4vw, 4rem);
+  padding-top: clamp(1.3rem, 3.8vh, 3rem);
+}
+.roundtrip .stdio-code {
+  align-self: start;
+  padding: clamp(1.35rem, 1.7vw, 1.7rem);
+  font-size: clamp(1.15rem, 1.55vw, 1.58rem);
+}
+.roundtrip-path { align-content: start; gap: clamp(1rem, 1.5vh, 1.35rem); }
+.roundtrip-line,
+.answer-prefix { grid-template-columns: 6.4rem minmax(0, 1fr); gap: .9rem; }
+.roundtrip-line > strong,
+.answer-prefix > strong { font-size: clamp(1.1rem, 1.18vw, 1.24rem); }
+.roundtrip-line > div,
+.answer-prefix > div { gap: .65rem; }
+.roundtrip-node,
+.answer-prefix span { font-size: clamp(1.08rem, 1.16vw, 1.22rem); }
+.roundtrip-arrow,
+.answer-prefix i { font-size: 1.25rem; }
+.echo-split {
+  grid-template-columns: 9.2rem minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(5.5rem, auto));
+  gap: .65rem 1rem;
+}
+.echo-source { gap: .5rem; padding-right: .75rem; }
+.echo-source small { font-size: clamp(1rem, 1.08vw, 1.14rem); }
+.echo-source .character-token { min-width: 3.25rem; min-height: 3.25rem; font-size: 1.8rem; }
+.echo-branch { gap: .55rem; padding: .7rem .9rem; }
+.echo-branch strong { min-width: 11.5rem; font-size: clamp(1.08rem, 1.16vw, 1.22rem); }
+.echo-branch span { font-size: clamp(1.05rem, 1.12vw, 1.18rem); }
+.echo-branch small { font-size: 1em; }
+.roundtrip-actions { gap: .55rem 1.35rem; }
+
+/* Slide 11 */
+.final-ladder { align-content: space-evenly; }
+.final-lane { min-height: 8rem; gap: clamp(.8rem, 1.1vw, 1.15rem); }
+.final-lane > strong { font-size: clamp(1.05rem, 1.18vw, 1.24rem); }
+.final-step { min-height: 6.8rem; font-size: clamp(1.02rem, 1.14vw, 1.2rem); }
+.final-ladder .equation { font-size: clamp(1.25rem, 1.78vw, 1.8rem); }
+
+@media (max-height: 50rem) and (min-width: 52.01rem) {
+  .slide { gap: .52rem; padding: 1rem 2.5rem .66rem; }
+  .slide:not(.opening-slide) h2 { font-size: clamp(2.05rem, 4.9vh, 2.45rem); }
+  .slide .claim { font-size: clamp(.96rem, 2.15vh, 1.06rem); }
+  .slide-canvas { gap: .5rem; }
+  .slide .eyebrow { font-size: .82rem; }
+  .learn-more { font-size: .94rem; }
+  .opening-slide .lead { font-size: 1rem; }
+  .opening-slide .stdio-code { font-size: 1.05rem; }
+  .opening-slide .frog-reality { font-size: .9rem; }
+  .promise-lane { min-height: 5.8rem; }
+  .promise-step { min-height: 5.3rem; font-size: .96rem; }
+  .printf-schematic { min-height: 17rem; }
+  .lookup-step { min-height: 5.1rem; }
+  .raster-line { min-height: 2.12rem; }
+  .keycap { width: min(10rem, 29vh); }
+  .bit-stream span { min-height: 3.1rem; }
+  .logic-diagram { min-height: 17.5rem; }
+  .register-bank span,
+  .fifo-queue span { min-height: 5.4rem; }
+  .serial-wave { height: 4.7rem; }
+  .cpu-reader { min-height: 8.8rem; }
+  .state-moment,
+  .state-transition { min-height: 8.2rem; }
+  .transport-sequence .mini-step { min-height: 5.15rem; }
+  .common-event { min-height: 6.1rem; }
+  .roundtrip { padding-top: .55rem; gap: 2.8rem; }
+  .roundtrip .stdio-code { font-size: 1.15rem; padding: 1.1rem 1.25rem; }
+  .roundtrip-path { gap: .82rem; }
+  .echo-split { grid-template-rows: repeat(2, minmax(5.7rem, auto)); }
+  .echo-branch { padding: .68rem .8rem; }
+  .final-lane { min-height: 5.3rem; }
+  .final-step { min-height: 5rem; font-size: .96rem; }
+}
+
+@media (max-width: 52rem) {
+  .slide { padding: 1.35rem 1.1rem .9rem; }
+  .slide:not(.opening-slide) h2 { font-size: clamp(2rem, 8.4vw, 3rem); }
+  .slide .claim { font-size: 1rem; }
+  .opening-question { grid-template-columns: 1fr; }
+  .promise-map,
+  .output-software-story,
+  .memory-bridge,
+  .raster-lesson,
+  .serial-to-fifo,
+  .keyboard-state-story,
+  .source-fork,
+  .final-ladder { align-content: start; }
+  .printf-schematic,
+  .logic-diagram { min-height: auto; }
+  .transport-row { grid-template-columns: 1fr; }
+  .transport-sequence { grid-template-columns: 1fr; }
+  .roundtrip { grid-template-columns: 1fr; padding-top: 0; }
+  .roundtrip .stdio-code { font-size: 1rem; }
+  .echo-split { grid-template-columns: 1fr; grid-template-rows: auto; }
+}
+
+/* Keep supporting labels readable from the back of a room. These are the
+   smallest labels inside the teaching diagrams, not decorative metadata. */
+@media (min-width: 52.01rem) {
+  .promise-label span,
+  .request-signal span,
+  .format-request small,
+  .formatter-core small,
+  .emitted-signal small,
+  .callback-junction small,
+  .cursor-coordinate small,
+  .destination-routes small,
+  .cursor-coordinate > span,
+  .cursor-canvas .row-axis,
+  .cursor-canvas .column-axis,
+  .memory-role small,
+  .text-memory-label span,
+  .lookup-step small,
+  .raster-line span,
+  .raster-cell-labels strong,
+  .bit-labels,
+  .serial-input > small,
+  .logic-stage-title small,
+  .serial-input > p,
+  .register-stage > p,
+  .fifo-stage > p,
+  .serial-wave span,
+  .serial-capture-arrow span,
+  .register-bank small,
+  .valid-strobe > span,
+  .valid-strobe small,
+  .parallel-bus small,
+  .fifo-queue small,
+  .mmio-boundary span,
+  .mmio-boundary small,
+  .cpu-reader code,
+  .cpu-reader > small,
+  .state-moment small,
+  .state-moment > span,
+  .state-transition span,
+  .common-event small {
+    font-size: clamp(1rem, 1.05vw, 1.12rem);
+  }
+
+  .layer-tag { font-size: clamp(1rem, 1.05vw, 1.12rem); }
+
+  .serial-scene,
+  .serial-to-fifo,
+  .keyboard-state-story {
+    align-content: center;
+    padding-top: 0;
+  }
+}
