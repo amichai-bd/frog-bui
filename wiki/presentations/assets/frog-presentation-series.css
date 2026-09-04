@@ -43,7 +43,7 @@ html[data-discipline="vga"] {
   --accent-2: #63c7ff;
 }
 
-html[data-discipline="autonomy"] {
+html[data-discipline="overview"] {
   --accent: #ff719a;
   --accent-soft: #462238;
   --accent-2: #70e1a6;

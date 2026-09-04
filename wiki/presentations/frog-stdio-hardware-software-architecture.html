@@ -372,7 +372,7 @@ frog_scanf(<span class="value">"%d"</span>, &amp;answer);
       <section class="guide-section"><h3>Terms to understand</h3><dl><dt>Contract</dt><dd>An agreed interface between layers: callback, address map, FIFO register, packet, or memory layout.</dd><dt>Abstraction</dt><dd>A simpler API that hides details without making them nonexistent.</dd><dt>Verification</dt><dd>Evidence that each layer and their integration behave as specified.</dd></dl></section>
       <section class="guide-section"><h3>Likely questions</h3><ul><li><strong>Which work was WIP?</strong> None of the shown stdio paths; #179, #180, #184, #207, and #164 are merged on current main.</li><li><strong>What did #164 change?</strong> Physical UART transfer reliability, not the stdio architecture.</li><li><strong>Where would another display fit?</strong> Behind a different output callback; the current default remains VGA.</li></ul></section>
       <section class="guide-section"><h3>What FROG actually does</h3><p>Unit/host tests cover formatting, parsing, keyboard decoding, dual sources, and VGA bytes; component DV covers PS/2, UART, CPU/MMIO, and VGA behavior; FPGA demos provide board evidence.</p></section>
-      <section class="guide-section"><h3>Deliberately omitted</h3><p>The separate CPU, Chip Design, VGA, DevOps, and Autonomous AI decks go deeper into their own disciplines. Open verification here for the STDIO-specific evidence chain.</p></section>
+      <section class="guide-section"><h3>Deliberately omitted</h3><p>The separate CPU, Chip Design, VGA, DevOps, and System Overview decks go deeper into their own disciplines. Open verification here for the STDIO-specific evidence chain.</p></section>
     </div>
   </template>
 

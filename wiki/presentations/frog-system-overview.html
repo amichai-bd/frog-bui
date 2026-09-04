@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en" data-discipline="overview">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="FROG System Overview: how a custom CPU, software, memories, peripherals, FPGA integration, verification, and tools form a complete computer.">
+  <title>FROG System Overview — From CPU Core to a Complete FPGA Computer</title>
+  <link rel="stylesheet" href="assets/frog-presentation-series.css">
+  <link rel="stylesheet" href="assets/frog-system-overview.css">
+</head>
+<body>
+  <main class="deck-shell" aria-label="FROG System Overview presentation" aria-describedby="keyboard-help">
+    <div class="slides" aria-live="polite">
+      <section class="slide overview-cover is-active" data-slide data-guide="guide-1" aria-labelledby="slide-1-title" tabindex="-1">
+        <div class="slide-canvas cover-layout">
+          <div class="cover-copy">
+            <p class="eyebrow">FROG lecture series · Whole-system orientation</p>
+            <h1 id="slide-1-title">FROG <span class="accent">System Overview</span></h1>
+            <p class="subtitle">From CPU Core to a Complete FPGA Computer</p>
+            <p class="opening-question">What is FROG, and what did we actually build?</p>
+          </div>
+          <div class="complete-machine" role="img" aria-label="A complete FPGA computer surrounded by its CPU, software, memory, input and output, verification, and tools">
+            <div class="machine-orbit orbit-cpu">CPU</div>
+            <div class="machine-orbit orbit-software">Software</div>
+            <div class="machine-orbit orbit-memory">Memories</div>
+            <div class="machine-orbit orbit-io">Physical I/O</div>
+            <div class="machine-orbit orbit-proof">Verification</div>
+            <div class="machine-orbit orbit-tools">Tools</div>
+            <div class="machine-core"><small>DE10-Lite FPGA</small><strong>Complete<br>computer</strong></div>
+          </div>
+        </div>
+        <footer class="slide-foot"><span>One system, from source to observable behavior</span><span>01 / 09</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/project/system-architecture.md; wiki/src/rtl/HAS.md; wiki/src/sw/BKM-sw.md; wiki/src/dv/verification_plan.md; wiki/src/fpga/BKM-fpga.md.</aside>
+      </section>
+
+      <section class="slide" data-slide data-guide="guide-2" aria-labelledby="slide-2-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">The whole machine</p>
+          <h2 id="slide-2-title">What Did We Build?</h2>
+          <p class="claim">An inspectable path connects source code to execution, physical interaction, and evidence.</p>
+        </header>
+        <div class="slide-canvas system-blueprint" role="img" aria-label="Software and hardware sources are built and loaded into the FROG FPGA system. The CPU fetches and accesses memories and memory-mapped peripherals. Keyboard, laptop, board controls, VGA, LEDs, and seven-segment displays provide physical input and output. Verification checks the system at each boundary.">
+          <div class="blueprint-host">
+            <div class="blueprint-label">Design source</div>
+            <strong>C · assembly · RTL</strong>
+            <span>config + manifests</span>
+          </div>
+          <div class="blueprint-link"><span>builds + loads</span><b aria-hidden="true">→</b></div>
+          <div class="blueprint-fpga">
+            <div class="blueprint-label">FROG on DE10-Lite</div>
+            <div class="soc-triad">
+              <div><strong>CPU</strong><span>executes</span></div>
+              <div><strong>Memories</strong><span>instructions + data</span></div>
+              <div><strong>MMIO + peripherals</strong><span>input + output</span></div>
+            </div>
+            <div class="soc-actions"><span>fetches</span><span>reads / writes</span><span>controls</span></div>
+          </div>
+          <div class="blueprint-link"><span>senses + drives</span><b aria-hidden="true">→</b></div>
+          <div class="blueprint-world">
+            <div class="blueprint-label">Physical world</div>
+            <strong>Keyboard · laptop</strong>
+            <span>VGA · LEDs · HEX · switches</span>
+          </div>
+          <div class="blueprint-evidence"><strong>Verification + tools</strong><span>validate sources</span><b>→</b><span>execute tests</span><b>→</b><span>build FPGA</span><b>→</b><span>observe behavior</span></div>
+          <button class="learn-more blueprint-button" type="button" data-deep-dive="deep-shared-map">How every layer shares one map</button>
+        </div>
+        <footer class="slide-foot"><span>Hardware, software, tools, and evidence share explicit contracts</span><span>02 / 09</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/project/system-architecture.md; cfg/memory_map.yaml; src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; tools/build/frog_builder.py; wiki/src/dv/verification_plan.md.</aside>
+      </section>
+
+      <section class="slide" data-slide data-guide="guide-3" aria-labelledby="slide-3-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">The key distinction</p>
+          <h2 id="slide-3-title">Why a CPU Is Not Yet a Complete Computer</h2>
+          <p class="claim">A CPU can execute instructions. A usable machine must also supply the world those instructions act on.</p>
+        </header>
+        <div class="slide-canvas completion-equation">
+          <div class="cpu-only"><small>CPU core</small><strong>fetch · decode · execute</strong><span>computes</span></div>
+          <div class="equation-symbol" aria-hidden="true">+</div>
+          <div class="system-needs" role="list" aria-label="What must accompany a CPU">
+            <div role="listitem"><strong>Memory</strong><span>stores code + state</span></div>
+            <div role="listitem"><strong>Startup</strong><span>reaches main()</span></div>
+            <div role="listitem"><strong>I/O</strong><span>connects people</span></div>
+            <div role="listitem"><strong>Integration</strong><span>binds FPGA pins</span></div>
+            <div role="listitem"><strong>Build path</strong><span>creates loadable images</span></div>
+            <div role="listitem"><strong>Evidence</strong><span>proves behavior</span></div>
+          </div>
+          <div class="equation-symbol" aria-hidden="true">=</div>
+          <div class="computer-result"><small>FROG</small><strong>complete computer</strong><span>executable · interactive · observable</span></div>
+          <button class="learn-more equation-button" type="button" data-deep-dive="deep-cpu-alone">Open the CPU-versus-computer distinction</button>
+        </div>
+        <footer class="slide-foot"><span>The core computes; the platform makes computation useful</span><span>03 / 09</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/project/system-architecture.md; wiki/src/rtl/HAS.md; wiki/src/sw/platform-stack/startup.md; wiki/src/sw/platform-stack/linker.md; wiki/src/fpga/de10_lite/board.md.</aside>
+      </section>
+
+      <section class="slide" data-slide data-guide="guide-4" aria-labelledby="slide-4-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Hardware architecture</p>
+          <h2 id="slide-4-title">Inside the FPGA</h2>
+          <p class="claim">The board wrapper connects owned blocks; addresses and typed interfaces decide where each request goes.</p>
+        </header>
+        <div class="slide-canvas fpga-architecture" role="img" aria-label="The 50 megahertz board reference is converted to a lock-qualified 25 megahertz system clock. The CPU fetches instructions and reads or writes the memory subsystem. The subsystem contains instruction memory, data memory, address decode and MMIO, VGA text and font memories, PS2 input, UART application input, and VGA scanout. The wrapper connects these functions to laptop UART, keyboard, monitor, switches, keys, LEDs, and seven-segment displays.">
+          <div class="clock-ribbon"><strong>50 MHz board reference</strong><span>derives + qualifies reset</span><strong>25 MHz system clock</strong></div>
+          <div class="board-shell">
+            <div class="board-title">frog_cpu_de10_lite_top</div>
+            <div class="cpu-block"><small>custom RV32I</small><strong>CPU</strong><span>fetches · loads · stores</span></div>
+            <div class="request-arrow"><span>requests</span><b>→</b></div>
+            <div class="memory-block">
+              <small>rv_memory_subsystem</small>
+              <strong>Address + storage fabric</strong>
+              <div class="memory-chips"><span>IMEM</span><span>DMEM</span><span>MMIO</span><span>VGA text</span><span>VGA font</span></div>
+            </div>
+            <div class="peripheral-rail">
+              <div><strong>UART</strong><span>sends / receives packets</span></div>
+              <div><strong>PS/2</strong><span>queues scan codes</span></div>
+              <div><strong>VGA</strong><span>reads + displays</span></div>
+              <div><strong>Board I/O</strong><span>reads SW/KEY · drives LED/HEX</span></div>
+            </div>
+          </div>
+          <div class="pin-rail"><span>Laptop ↔ UART</span><span>Keyboard → PS/2</span><span>VGA → Monitor</span><span>SW/KEY ↔ LED/HEX</span></div>
+          <button class="learn-more fpga-button" type="button" data-deep-dive="deep-mmio">What is memory-mapped I/O?</button>
+        </div>
+        <footer class="slide-foot"><span>The FPGA is the computer’s physical implementation</span><span>04 / 09</span></footer>
+        <aside class="speaker-notes">[Sources] src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv; src/rtl/rv_cpu/rv_cpu.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv; src/rtl/rv_cpu/rv_mmio.sv; wiki/src/rtl/HAS.md.</aside>
+      </section>
+
+      <section class="slide" data-slide data-guide="guide-5" aria-labelledby="slide-5-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Software becomes machine state</p>
+          <h2 id="slide-5-title">From C Source to Running Instructions</h2>
+          <p class="claim">The build path turns one program into the initial memories the CPU and display consume.</p>
+        </header>
+        <div class="slide-canvas source-to-execution">
+          <div class="build-flow" role="img" aria-label="C and assembly compile into linked program state. The linker and startup contract place content into instruction, data, VGA text, and VGA font images. The builder loads those images into FPGA memories. The CPU fetches and executes instructions, producing memory or peripheral effects.">
+            <div class="build-stage"><small>source</small><strong>C + assembly</strong></div>
+            <div class="build-link"><span>compiles</span><b>→</b></div>
+            <div class="build-stage"><small>toolchain</small><strong>objects + ELF</strong></div>
+            <div class="build-link"><span>links + places</span><b>→</b></div>
+            <div class="build-stage accent-stage"><small>one program</small><strong>four images</strong><span>IMEM · DMEM · text · font</span></div>
+            <div class="build-link"><span>loads</span><b>→</b></div>
+            <div class="build-stage"><small>FPGA state</small><strong>memories</strong></div>
+            <div class="build-link"><span>fetches + executes</span><b>→</b></div>
+            <div class="build-stage result-stage"><small>observable effect</small><strong>memory or I/O</strong></div>
+          </div>
+          <div class="startup-ribbon"><strong>After reset</strong><span>_start sets the stack</span><b>→</b><span>clears BSS</span><b>→</b><span>installs the trap vector</span><b>→</b><span>calls main()</span></div>
+          <button class="learn-more build-button" type="button" data-deep-dive="deep-before-main">What happens before main()?</button>
+        </div>
+        <footer class="slide-foot"><span>Source is not executable until placement and startup agree with hardware</span><span>05 / 09</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/crt0.S; src/sw/frog.ld; cfg/memory_map.yaml; tools/build/software_image.py; wiki/src/sw/platform-stack/software-image-artifacts.md; wiki/src/sw/platform-stack/startup.md.</aside>
+      </section>
+
+      <section class="slide" data-slide data-guide="guide-6" aria-labelledby="slide-6-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">One complete input-to-output journey</p>
+          <h2 id="slide-6-title">Follow One Keyboard Character</h2>
+          <p class="claim">A physical key becomes protocol data, software meaning, stored display state, and finally light.</p>
+        </header>
+        <div class="slide-canvas character-journey">
+          <div class="journey-flow" role="img" aria-label="Pressing the A key sends a PS2 frame. The receiver queues scan code 1C. The CPU polls and pops the FIFO through memory-mapped IO. Software decodes Set 2 into character a and stores that byte in VGA text memory. VGA hardware reads the character and glyph and drives RGB and sync to display a on the monitor.">
+            <div class="journey-node input-node"><small>human</small><strong>Press A</strong></div>
+            <div class="journey-link"><span>sends frame</span><b>→</b></div>
+            <div class="journey-node hardware-node"><small>PS/2 RTL</small><strong>receive + queue</strong><span>scan code 1C</span></div>
+            <div class="journey-link"><span>CPU polls + pops</span><b>→</b></div>
+            <div class="journey-node software-node"><small>MMIO + software</small><strong>decode Set-2</strong><span>character “a”</span></div>
+            <div class="journey-link"><span>stores byte</span><b>→</b></div>
+            <div class="journey-node memory-node"><small>display state</small><strong>VGA text memory</strong></div>
+            <div class="journey-link"><span>reads char + glyph</span><b>→</b></div>
+            <div class="journey-node output-node"><small>VGA RTL</small><strong>drives RGB + sync</strong></div>
+            <div class="journey-link"><span>displays</span><b>→</b></div>
+            <div class="monitor-result" aria-label="Monitor showing the letter a"><span>a</span></div>
+          </div>
+          <div class="alternate-input"><strong>Laptop path</strong><span>Packet UART queues the same Set-2 event model; software joins it at the decoder.</span></div>
+        </div>
+        <footer class="slide-foot"><span>Each arrow crosses a real hardware or software contract</span><span>06 / 09</span></footer>
+        <aside class="speaker-notes">[Sources] src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/rtl/ps2_keyboard/ps2_keyboard.sv; src/rtl/rv_cpu/rv_mmio.sv; src/sw/runtime/keyboard_input.c; src/sw/runtime/keyboard.c; src/sw/runtime/vga_text.c; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv.</aside>
+      </section>
+
+      <section class="slide" data-slide data-guide="guide-7" aria-labelledby="slide-7-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Evidence must match the claim</p>
+          <h2 id="slide-7-title">Verification and Tooling</h2>
+          <p class="claim">FROG distinguishes a valid plan, executed behavior, an FPGA artifact, a programmed target, and physical proof.</p>
+        </header>
+        <div class="slide-canvas evidence-system">
+          <div class="tool-banner"><strong>Builder</strong><span>orchestrates named flows</span><strong>Hosted CI</strong><span>runs portable checks</span><strong>UART tools</strong><span>load + interact + inspect</span></div>
+          <div class="evidence-ladder" role="img" aria-label="Source and configuration checks validate contracts. Simulation executes RTL and software tests. Quartus compile maps, fits, checks timing, and assembles an FPGA artifact. Programming configures the connected FPGA. Physical observation demonstrates behavior on VGA, UART, LEDs, keys, or other board IO.">
+            <div class="evidence-step step-check"><small>VALIDATE</small><strong>Source + config</strong><span>static / unit / dry-run</span></div>
+            <div class="evidence-arrow"><span>executes tests</span><b>→</b></div>
+            <div class="evidence-step step-sim"><small>SIMULATE</small><strong>RTL + software</strong><span>behavior + oracles</span></div>
+            <div class="evidence-arrow"><span>builds artifact</span><b>→</b></div>
+            <div class="evidence-step step-fpga"><small>COMPILE</small><strong>Quartus</strong><span>map · fit · timing · SOF</span></div>
+            <div class="evidence-arrow"><span>programs</span><b>→</b></div>
+            <div class="evidence-step step-target"><small>RUN</small><strong>FPGA target</strong><span>configured hardware</span></div>
+            <div class="evidence-arrow"><span>demonstrates</span><b>→</b></div>
+            <div class="evidence-step step-observe"><small>OBSERVE</small><strong>Physical I/O</strong><span>VGA · UART · board</span></div>
+          </div>
+          <button class="learn-more evidence-button" type="button" data-deep-dive="deep-evidence">How to name evidence honestly</button>
+        </div>
+        <footer class="slide-foot"><span>A dry-run is planned execution, not simulation or board proof</span><span>07 / 09</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/src/dv/verification_plan.md; wiki/devops/python-builder.md; wiki/devops/gh-ci-and-runner.md; wiki/src/fpga/BKM-fpga.md; tools/build/frog_builder.py; tools/uart_ctrl/uart_ctrl.py.</aside>
+      </section>
+
+      <section class="slide" data-slide data-guide="guide-8" aria-labelledby="slide-8-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">Full-system proof</p>
+          <h2 id="slide-8-title">A Game Exercises the Whole Stack</h2>
+          <p class="claim">Tetris is not the definition of FROG; it is compact evidence that the layers work together.</p>
+        </header>
+        <div class="slide-canvas proof-layout">
+          <div class="tetris-monitor" role="img" aria-label="Stylized FROG text-mode Tetris screen with a block field, score, lines, and next-piece preview">
+            <div class="tetris-title">FROG TETRIS</div>
+            <div class="tetris-board" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i class="cyan"></i><i class="cyan"></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i class="cyan"></i><i class="cyan"></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i class="gold-cell"></i><i class="gold-cell"></i><i class="gold-cell"></i><i class="gold-cell"></i><i></i><i></i><i class="mint"></i><i class="mint"></i><i></i><i></i>
+              <i class="gold-cell"></i><i class="gold-cell"></i><i></i><i></i><i class="mint"></i><i class="mint"></i><i class="mint"></i><i></i><i></i><i></i>
+              <i class="gold-cell"></i><i></i><i></i><i class="mint"></i><i class="mint"></i><i></i><i class="mint"></i><i class="mint"></i><i></i><i></i>
+            </div>
+            <div class="tetris-stats"><span>SCORE 000020</span><span>LINES 002</span><span>LEVEL 02</span></div>
+          </div>
+          <div class="proof-stack" role="list" aria-label="System layers exercised by the Tetris program">
+            <div role="listitem"><small>software</small><strong>C game + FROG runtime</strong><span>builds into one image set</span></div>
+            <div role="listitem"><small>execution</small><strong>CPU + memories + MMIO</strong><span>run game state and effects</span></div>
+            <div role="listitem"><small>interaction</small><strong>PS/2 or UART input</strong><span>controls the same event path</span></div>
+            <div role="listitem"><small>display</small><strong>Text + glyph memories</strong><span>become timed VGA pixels</span></div>
+            <div role="listitem"><small>evidence</small><strong>SoC DV + board observation</strong><span>prove different boundaries</span></div>
+          </div>
+          <button class="learn-more proof-button" type="button" data-deep-dive="deep-tetris-proof">What this example proves—and does not</button>
+        </div>
+        <footer class="slide-foot"><span>A demanding application exposes integration failures quickly</span><span>08 / 09</span></footer>
+        <aside class="speaker-notes">[Sources] src/sw/runtime/tetris_game.c; src/sw/assets/software_images/tetris-game.manifest.json; wiki/src/sw/programs.md; src/dv/rv_cpu/tests/tb_soc_software_tetris_game.sv; wiki/src/dv/verification_plan.md.</aside>
+      </section>
+
+      <section class="slide closing-slide" data-slide data-guide="guide-9" aria-labelledby="slide-9-title" tabindex="-1" hidden>
+        <header class="slide-head">
+          <p class="eyebrow">The complete lecture map</p>
+          <h2 id="slide-9-title">Six Presentations, One System</h2>
+          <p class="claim">The focused decks explain individual boundaries; this overview shows why they matter together.</p>
+        </header>
+        <div class="slide-canvas presentation-constellation" role="img" aria-label="The FROG System Overview connects five focused presentations: Chip Design explains CPU and RTL, CPU Software Stack explains startup and C execution, FROG stdio explains input and output software, VGA Architecture explains text and pixel generation, and DevOps and Engineering Infrastructure explains build, verification, and deployment.">
+          <div class="focus-deck deck-chip"><strong>Chip Design</strong><span>CPU · RTL · hazards</span></div>
+          <div class="focus-deck deck-software"><strong>CPU Software Stack</strong><span>reset · linker · C</span></div>
+          <div class="focus-deck deck-stdio"><strong>FROG stdio</strong><span>formatted input + output</span></div>
+          <div class="focus-deck deck-vga"><strong>VGA Architecture</strong><span>text · glyphs · pixels</span></div>
+          <div class="focus-deck deck-devops"><strong>DevOps / Infrastructure</strong><span>build · verify · deploy</span></div>
+          <div class="overview-center"><small>FROG System Overview</small><strong>Complete FPGA computer</strong></div>
+          <p class="final-takeaway">FROG is a complete HW/SW computer implemented on an FPGA—CPU, software, memories, peripherals, physical I/O, verification, and tooling working together as one system.</p>
+        </div>
+        <footer class="slide-foot"><span>Executable · observable · reviewable</span><span>09 / 09</span></footer>
+        <aside class="speaker-notes">[Sources] wiki/presentations/README.md; wiki/project/system-architecture.md; wiki/src/rtl/HAS.md; wiki/src/sw/BKM-sw.md; wiki/src/dv/verification_plan.md; wiki/devops/python-builder.md.</aside>
+      </section>
+    </div>
+
+    <nav class="deck-controls overview-controls" aria-label="Presentation controls">
+      <a class="hub-link" href="README.md" aria-label="Back to Presentations">← Presentations</a>
+      <div class="progress-wrap">
+        <div class="progress" role="progressbar" aria-label="Presentation progress" aria-valuemin="1" aria-valuenow="1" aria-valuemax="9"><span id="progress-bar"></span></div>
+        <span class="counter" id="counter" aria-live="off">1 / 9</span>
+      </div>
+      <div class="nav-pair">
+        <button class="control-button" id="previous" type="button" aria-label="Show previous slide">← Previous</button>
+        <button class="control-button" id="next" type="button" aria-label="Show next slide">Next →</button>
+      </div>
+      <button class="control-button" id="presenter-guide" type="button" aria-label="Open presenter guide for the current slide">Presenter guide</button>
+      <button class="control-button" id="fullscreen" type="button" aria-label="Enter full screen" aria-pressed="false">Full screen</button>
+    </nav>
+    <p class="sr-only" id="keyboard-help">Use Left and Right Arrow, Page Up and Page Down, Space, Home, or End to navigate slides. Press G for the current Presenter Guide and F for full screen. Press Escape to close a Guide or Deep Dive.</p>
+  </main>
+
+  <dialog id="learning-dialog" aria-labelledby="learning-dialog-title" aria-describedby="learning-dialog-description">
+    <div class="dialog-head">
+      <div><p class="dialog-kicker">Presentation learning layer</p><h2 id="learning-dialog-title">Presenter Guide</h2></div>
+      <button class="control-button close-button" id="learning-dialog-close" type="button">Close</button>
+    </div>
+    <p class="sr-only" id="learning-dialog-description">Additional presenter explanation and implementation detail for the current slide.</p>
+    <div class="dialog-body" id="learning-dialog-body"></div>
+  </dialog>
+
+  <template id="guide-1" data-title="Presenter Guide · FROG System Overview"><div class="guide-grid"><section class="guide-card"><h3>Purpose</h3><p>Reset the audience’s mental model: the project outcome is a computer, not a standalone processor block.</p></section><section class="guide-card"><h3>Remember</h3><p>FROG joins computation, executable state, physical interaction, and proof on one reviewable FPGA platform.</p></section><section class="guide-card guide-card-wide"><h3>Present</h3><p>Ask the opening question, then let the six orbit labels answer it provisionally. The rest of the talk will replace each label with one concrete implementation path.</p></section><section class="guide-card"><h3>Read the visual</h3><p>The FPGA is the physical center. CPU, software, memories, I/O, verification, and tools are not optional decorations; together they make the center useful.</p></section><section class="guide-card"><h3>Story bridge</h3><p>There is no previous slide. Next, expand this compact model into one source-to-world system diagram.</p></section><section class="guide-card"><h3>Actual FROG</h3><p>The DE10-Lite top integrates a custom RV32I CPU, memory subsystem, UART, PS/2, VGA, and board I/O; the builder and DV layers exercise that implementation.</p></section><section class="guide-card guide-card-wide"><h3>Sources</h3><p><code>wiki/project/system-architecture.md</code>; <code>wiki/src/rtl/HAS.md</code>; <code>wiki/src/sw/BKM-sw.md</code>; <code>wiki/src/dv/verification_plan.md</code>; <code>wiki/src/fpga/BKM-fpga.md</code>.</p></section><section class="guide-card"><h3>Go deeper</h3><p>All five focused presentations supply the detail behind this opening map.</p></section></div></template>
+  <template id="guide-2" data-title="Presenter Guide · What Did We Build?"><div class="guide-grid"><section class="guide-card"><h3>Purpose</h3><p>Give the audience one durable system picture before discussing any layer separately.</p></section><section class="guide-card"><h3>Remember</h3><p>FROG has a traceable path from maintained source to physical behavior and back to evidence.</p></section><section class="guide-card guide-card-wide"><h3>Present</h3><p>Walk left to right once. Source is transformed by build tools; the FPGA CPU executes against memory and MMIO; peripherals connect the design to people. Then read the lower evidence rail to show how claims are checked.</p></section><section class="guide-card"><h3>Read the arrows</h3><p>“Builds + loads” changes source into initial machine state. “Fetches / reads / writes” is CPU activity. “Senses + drives” crosses the FPGA pins. The lower arrows increase evidence depth.</p></section><section class="guide-card"><h3>Story bridge</h3><p>The cover named the parts. This slide connects them; the next slide explains why removing any of the surrounding platform leaves only a CPU.</p></section><section class="guide-card"><h3>Actual FROG</h3><p><code>cfg/memory_map.yaml</code> and selector manifests connect RTL, software, DV, and tools without creating private copies of addresses or image meaning.</p></section><section class="guide-card guide-card-wide"><h3>Sources</h3><p><code>wiki/project/system-architecture.md</code>; <code>cfg/memory_map.yaml</code>; <code>src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv</code>; <code>tools/build/frog_builder.py</code>; <code>wiki/src/dv/verification_plan.md</code>.</p></section><section class="guide-card"><h3>Go deeper</h3><p>DevOps / Engineering Infrastructure explains the tool and evidence rail; the other decks explain the executed system.</p></section></div></template>
+  <template id="guide-3" data-title="Presenter Guide · CPU versus Complete Computer"><div class="guide-grid"><section class="guide-card"><h3>Purpose</h3><p>Separate processor capability from system capability without diminishing the CPU design.</p></section><section class="guide-card"><h3>Remember</h3><p>The CPU supplies instruction execution; the platform supplies persistent state, startup, communication, physical realization, and confidence.</p></section><section class="guide-card guide-card-wide"><h3>Present</h3><p>Start with the left box: fetch, decode, and execute are necessary. Then name one failure if each middle item is absent—for example, no startup means no defined path to <code>main()</code>; no I/O means no useful human interaction.</p></section><section class="guide-card"><h3>Important terms</h3><p><b>Startup</b> establishes C state. <b>Integration</b> connects logical interfaces to an FPGA board. <b>Evidence</b> is a result produced at the layer being claimed.</p></section><section class="guide-card"><h3>Story bridge</h3><p>The system diagram showed the whole. This slide motivates the surrounding parts; next, the FPGA view names their actual hardware owners.</p></section><section class="guide-card"><h3>Actual FROG</h3><p><code>rv_cpu</code> is integrated with instruction/data memories, MMIO, UART, PS/2, VGA, clock/reset logic, and board pins in the DE10-Lite realization.</p></section><section class="guide-card guide-card-wide"><h3>Sources</h3><p><code>wiki/project/system-architecture.md</code>; <code>wiki/src/rtl/HAS.md</code>; <code>wiki/src/sw/platform-stack/startup.md</code>; <code>wiki/src/sw/platform-stack/linker.md</code>; <code>wiki/src/fpga/de10_lite/board.md</code>.</p></section><section class="guide-card"><h3>Go deeper</h3><p>Chip Design covers the processor and hardware ownership; CPU Software Stack covers the missing runtime half.</p></section></div></template>
+  <template id="guide-4" data-title="Presenter Guide · Inside the FPGA"><div class="guide-grid"><section class="guide-card"><h3>Purpose</h3><p>Turn the abstract complete-computer claim into the current top-level RTL structure.</p></section><section class="guide-card"><h3>Remember</h3><p>The board top wires blocks together; the CPU, memory subsystem, and peripherals retain clear behavioral ownership.</p></section><section class="guide-card guide-card-wide"><h3>Present</h3><p>Begin at the clock ribbon: the 50 MHz pin is a reference and the current board system uses the lock-qualified 25 MHz result. Then follow CPU requests into the memory subsystem and read the peripheral rail as the bridge to pins.</p></section><section class="guide-card"><h3>Read the arrows</h3><p>CPU requests are instruction fetches or data loads/stores. UART sends and receives packets; PS/2 receives scan codes; VGA reads display memories and drives the monitor.</p></section><section class="guide-card"><h3>Story bridge</h3><p>The previous slide named the needed platform. This one locates it in hardware; next, software fills those memories with executable state.</p></section><section class="guide-card"><h3>Actual FROG</h3><p><code>frog_cpu_de10_lite_top</code> instantiates <code>rv_cpu</code>, <code>rv_memory_subsystem</code>, <code>uart_ctrl</code>, and <code>rv_uart_host_ctrl</code>. PS/2 and VGA live below the memory subsystem.</p></section><section class="guide-card guide-card-wide"><h3>Sources</h3><p><code>src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv</code>; <code>src/rtl/rv_cpu/rv_cpu.sv</code>; <code>src/rtl/rv_cpu/rv_memory_subsystem.sv</code>; <code>src/rtl/rv_cpu/rv_mmio.sv</code>; <code>wiki/src/rtl/HAS.md</code>.</p></section><section class="guide-card"><h3>Go deeper</h3><p>Chip Design owns CPU, hierarchy, MMIO, clock/reset, UART, and verification detail; VGA Architecture owns scanout.</p></section></div></template>
+  <template id="guide-5" data-title="Presenter Guide · From C Source to Running Instructions"><div class="guide-grid"><section class="guide-card"><h3>Purpose</h3><p>Show that executable software is engineered machine state, not merely a C file placed beside the RTL.</p></section><section class="guide-card"><h3>Remember</h3><p>The linker, startup code, canonical map, and builder must agree before the CPU can reach an application.</p></section><section class="guide-card guide-card-wide"><h3>Present</h3><p>Follow the upper path from source to effect. Pause at “four images”: one build supplies instruction memory, data memory, initial VGA text, and the font. Then use the lower ribbon to explain runtime entry after reset.</p></section><section class="guide-card"><h3>Read the arrows</h3><p>Compile creates target objects; link/place assigns regions; load initializes FPGA memories; fetch/execute turns those bits into architectural and peripheral effects.</p></section><section class="guide-card"><h3>Story bridge</h3><p>The hardware slide supplied places to store and execute state. This slide populates them; next, a key press exercises the running system in the opposite direction.</p></section><section class="guide-card"><h3>Actual FROG</h3><p><code>frog.ld</code> places text, data, VGA text, and VGA font sections. <code>crt0.S</code> initializes the stack/BSS/trap vector and calls <code>main</code>. The builder emits one authenticated image manifest.</p></section><section class="guide-card guide-card-wide"><h3>Sources</h3><p><code>src/sw/crt0.S</code>; <code>src/sw/frog.ld</code>; <code>cfg/memory_map.yaml</code>; <code>tools/build/software_image.py</code>; <code>wiki/src/sw/platform-stack/software-image-artifacts.md</code>.</p></section><section class="guide-card"><h3>Go deeper</h3><p>CPU Software Stack explains startup, linker placement, runtime, libraries, and C execution.</p></section></div></template>
+  <template id="guide-6" data-title="Presenter Guide · Follow One Keyboard Character"><div class="guide-grid"><section class="guide-card"><h3>Purpose</h3><p>Make the entire computer tangible with one item that crosses physical hardware, RTL, MMIO, software, memory, and display logic.</p></section><section class="guide-card"><h3>Remember</h3><p>The character is not present at the keyboard wire; meaning is added in stages until VGA turns stored state into light.</p></section><section class="guide-card guide-card-wide"><h3>Present</h3><p>Read every action verb. A PS/2 frame carries scan code <code>0x1C</code>, not ASCII. Hardware queues it; CPU software polls through MMIO, decodes Set-2, and writes a character byte. VGA repeatedly reads character and glyph state to generate pixels.</p></section><section class="guide-card"><h3>Important terms</h3><p><b>FIFO</b> preserves completed bytes until software is ready. <b>Set-2</b> is the keyboard scan-code protocol. <b>Glyph</b> is the stored bitmap shape of a character.</p></section><section class="guide-card"><h3>Story bridge</h3><p>The previous slide ran software. This slide shows that software reacting to real input; next, the evidence ladder explains how each boundary is tested.</p></section><section class="guide-card"><h3>Actual FROG</h3><p>The physical PS/2 FIFO has eight entries. Packet UART uses a separate 16-byte application-input FIFO, but both feed <code>frog_keyboard_input_poll</code> and the same source-free event decoder.</p></section><section class="guide-card guide-card-wide"><h3>Sources</h3><p><code>src/rtl/ps2_keyboard/ps2_keyboard_rx.sv</code>; <code>src/rtl/ps2_keyboard/ps2_keyboard.sv</code>; <code>src/rtl/rv_cpu/rv_mmio.sv</code>; <code>src/sw/runtime/keyboard_input.c</code>; <code>src/sw/runtime/keyboard.c</code>; <code>src/sw/runtime/vga_text.c</code>; <code>src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv</code>.</p></section><section class="guide-card"><h3>Go deeper</h3><p>FROG stdio follows both input and output paths; VGA Architecture explains the final character-to-pixel steps.</p></section></div></template>
+  <template id="guide-7" data-title="Presenter Guide · Verification and Tooling"><div class="guide-grid"><section class="guide-card"><h3>Purpose</h3><p>Prevent evidence inflation while showing how the project moves from cheap checks to physical confidence.</p></section><section class="guide-card"><h3>Remember</h3><p>Each stage answers a different question; passing an earlier stage never implies a later stage ran.</p></section><section class="guide-card guide-card-wide"><h3>Present</h3><p>Name the claim before the tool. Static checks validate source and configuration. Simulation executes models and oracles. Quartus creates and authenticates an FPGA image. Programming changes the connected target. Physical observation demonstrates external behavior.</p></section><section class="guide-card"><h3>Important terms</h3><p><b>Dry-run</b> validates a plan without execution. <b>Oracle</b> predicts or checks behavior. <b>SOF</b> is the assembled FPGA configuration artifact used by the safe programming flow.</p></section><section class="guide-card"><h3>Story bridge</h3><p>The character path supplied a behavior to prove. This slide maps proof levels; next, Tetris provides one demanding integration example.</p></section><section class="guide-card"><h3>Actual FROG</h3><p>The builder owns simulation, software-image, Quartus, programming, and Wiki flows. Hosted CI runs portable checks; licensed simulation, Quartus, programming, and board evidence require the appropriate local/self-hosted environment.</p></section><section class="guide-card guide-card-wide"><h3>Sources</h3><p><code>wiki/src/dv/verification_plan.md</code>; <code>wiki/devops/python-builder.md</code>; <code>wiki/devops/gh-ci-and-runner.md</code>; <code>wiki/src/fpga/BKM-fpga.md</code>; <code>tools/build/frog_builder.py</code>; <code>tools/uart_ctrl/uart_ctrl.py</code>.</p></section><section class="guide-card"><h3>Go deeper</h3><p>DevOps / Engineering Infrastructure explains builder, CI, artifact, FPGA, UART, and Wiki workflows.</p></section></div></template>
+  <template id="guide-8" data-title="Presenter Guide · A Game Exercises the Whole Stack"><div class="guide-grid"><section class="guide-card"><h3>Purpose</h3><p>Use a recognizable application as integration evidence without turning the overview into a game lecture.</p></section><section class="guide-card"><h3>Remember</h3><p>A complex program is valuable here because it forces many independently owned contracts to work simultaneously.</p></section><section class="guide-card guide-card-wide"><h3>Present</h3><p>Keep the explanation architectural: C and runtime become images; the CPU updates state; the common keyboard path supplies events; VGA expands text/glyph state into pixels. DV and board observation then check different parts of that chain.</p></section><section class="guide-card"><h3>Read the visual</h3><p>The monitor is output, not decoration. The five layers beside it identify the software, execution, interaction, display, and evidence boundaries needed to produce that screen.</p></section><section class="guide-card"><h3>Story bridge</h3><p>The evidence ladder defined proof. Tetris shows the layers collaborating; the final slide maps each layer to the focused presentation that explains it.</p></section><section class="guide-card"><h3>Actual FROG</h3><p>The checked-in <code>tetris-game</code> selector builds four images. Its SoC test uses packet-UART Set-2 input and checks score, line clear, rendering, and live VGA state while the CPU runs.</p></section><section class="guide-card guide-card-wide"><h3>Sources</h3><p><code>src/sw/runtime/tetris_game.c</code>; <code>src/sw/assets/software_images/tetris-game.manifest.json</code>; <code>wiki/src/sw/programs.md</code>; <code>src/dv/rv_cpu/tests/tb_soc_software_tetris_game.sv</code>; <code>wiki/src/dv/verification_plan.md</code>.</p></section><section class="guide-card"><h3>Go deeper</h3><p>FROG stdio and VGA Architecture explain interaction/display; Chip Design and DevOps explain execution and proof.</p></section></div></template>
+  <template id="guide-9" data-title="Presenter Guide · Six Presentations, One System"><div class="guide-grid"><section class="guide-card"><h3>Purpose</h3><p>Close the series by assigning depth to the focused lectures while restoring the complete-system view.</p></section><section class="guide-card"><h3>Remember</h3><p>No single focused deck is the whole project; together they explain one executable, observable, and reviewable computer.</p></section><section class="guide-card guide-card-wide"><h3>Present</h3><p>Point from each focused title toward the center and name its owned boundary. End by reading the takeaway as an architecture claim: hardware, software, physical I/O, verification, and tooling cooperate in one FPGA implementation.</p></section><section class="guide-card"><h3>Important terms</h3><p><b>Executable</b> means real target programs run. <b>Observable</b> means effects appear in state or physical I/O. <b>Reviewable</b> means contracts and evidence remain inspectable.</p></section><section class="guide-card"><h3>Story bridge</h3><p>The Tetris example combined all layers. This final map shows where to continue learning and returns to the opening question with a complete answer.</p></section><section class="guide-card"><h3>Actual FROG</h3><p>The six maintained HTML presentations are registered by the Wiki creator and published as one gallery with separate routes and shared navigation behavior.</p></section><section class="guide-card guide-card-wide"><h3>Sources</h3><p><code>wiki/presentations/README.md</code>; <code>tools/wiki_creator/wiki_creator.py</code>; <code>wiki/project/system-architecture.md</code>; <code>wiki/src/rtl/HAS.md</code>; <code>wiki/src/sw/BKM-sw.md</code>; <code>wiki/src/dv/verification_plan.md</code>.</p></section><section class="guide-card"><h3>Go deeper</h3><p>Choose the focused deck that owns the boundary you want to inspect next.</p></section></div></template>
+
+  <template id="deep-shared-map" data-title="Deep Dive · One Memory Map Across Hardware and Software"><div class="deep-dive-content"><h3>The shared contract</h3><p><code>cfg/memory_map.yaml</code> is the canonical definition of address regions, register offsets and masks, reset values, and VGA/PS/2 geometry. It generates checked-in consumers for RTL, C, and the linker instead of asking each layer to copy numbers by hand.</p><div class="deep-flow"><span>canonical YAML</span><b>generates</b><span>rv_pkg.sv</span><span>memory_map.h</span><span>frog.ld MEMORY</span><b>validates</b><span>builder + image consumers</span></div><p>The map currently separates instruction memory, data memory, a memory-mapped I/O aperture, UART application-input registers, VGA text memory, and VGA font memory. The builder rejects drift before producing or consuming an image.</p><h3>Why it matters</h3><p>A CPU store, a C pointer, a linker section, a DV expectation, and a host image load must agree on the same destination. The shared map makes that agreement reviewable and enforceable.</p><ul class="source-list"><li><code>cfg/memory_map.yaml</code></li><li><code>wiki/cfg/memory-map.md</code></li><li><code>src/rtl/rv_cpu/rv_pkg.sv</code></li><li><code>src/sw/include/frog/memory_map.h</code></li><li><code>src/sw/frog.ld</code></li></ul></div></template>
+  <template id="deep-cpu-alone" data-title="Deep Dive · Why the CPU Alone Is Not the Computer"><div class="deep-dive-content"><h3>Necessary, but not sufficient</h3><p>The CPU defines instruction execution and architectural state. By itself, however, it has no program to fetch, no initialized data or stack, no device addresses, no human input, no visible output, and no board-level clock/reset/pin realization.</p><div class="deep-comparison"><div><strong>CPU question</strong><span>What instruction executes next, and what architectural effect commits?</span></div><div><strong>System question</strong><span>Where do instructions and data come from, how do people interact, and how is the result built and proved?</span></div></div><p>FROG answers the system question with IMEM/DMEM and display memories, a freestanding startup/runtime, MMIO and peripherals, the DE10-Lite wrapper, builder-owned flows, and layered DV.</p><ul class="source-list"><li><code>wiki/src/rtl/HAS.md</code></li><li><code>wiki/project/system-architecture.md</code></li><li><code>wiki/src/sw/platform-stack/startup.md</code></li><li><code>wiki/src/fpga/de10_lite/board.md</code></li></ul></div></template>
+  <template id="deep-mmio" data-title="Deep Dive · What Is MMIO?"><div class="deep-dive-content"><h3>Ordinary instructions, hardware-owned addresses</h3><p>Memory-mapped I/O lets the CPU use normal load and store instructions to communicate with devices. Address decode selects whether a request belongs to RAM, VGA memory, UART input, or a board register.</p><div class="mmio-example"><code>store value → MMIO address</code><b>decodes</b><code>rv_mmio register</code><b>drives</b><code>LEDR / HEX / VGA color</code></div><p>Inputs work in the other direction: a load can read switches, keys, VGA status, or FIFO state. Reading the PS/2 data register pops the oldest queued event; that side effect belongs to the MMIO contract.</p><p>Exact addresses and masks live in the canonical YAML and generated consumers. The overview deliberately leaves those numbers to the sources so the main slide can teach the ownership idea.</p><ul class="source-list"><li><code>cfg/memory_map.yaml</code></li><li><code>src/rtl/rv_cpu/rv_ls.sv</code></li><li><code>src/rtl/rv_cpu/rv_memory_subsystem.sv</code></li><li><code>src/rtl/rv_cpu/rv_mmio.sv</code></li><li><code>src/sw/include/frog/mmio.h</code></li></ul></div></template>
+  <template id="deep-before-main" data-title="Deep Dive · What Happens Before main()?"><div class="deep-dive-content"><h3>Build time</h3><p>The linker script places executable code and read-only data in IMEM; initialized data and zero-initialized state in DMEM; and initial text/font assets in their dedicated display memories. It exports symbols for startup rather than duplicating addresses in assembly.</p><h3>Reset time</h3><ol><li>The reset PC enters <code>_start</code>.</li><li><code>sp</code> receives <code>__stack_top</code>.</li><li>The word-aligned BSS range is cleared.</li><li><code>mtvec</code> receives the FROG trap entry.</li><li>Startup calls <code>main</code>; a returning <code>main</code> enters a deterministic halt loop.</li></ol><p>There is no target operating system performing these steps. This small startup sequence is part of the computer FROG implements.</p><ul class="source-list"><li><code>src/sw/crt0.S</code></li><li><code>src/sw/frog.ld</code></li><li><code>wiki/src/sw/platform-stack/startup.md</code></li><li><code>wiki/src/sw/platform-stack/linker.md</code></li></ul></div></template>
+  <template id="deep-evidence" data-title="Deep Dive · Name the Evidence Honestly"><div class="deep-dive-content"><table class="evidence-table"><thead><tr><th>Result</th><th>What it supports</th><th>What it does not claim</th></tr></thead><tbody><tr><td>Source/config validation</td><td>Inputs, schemas, links, and plans agree</td><td>RTL or software executed</td></tr><tr><td>Dry-run / planned</td><td>The selected flow is coherent and runnable</td><td>The expensive tool or target ran</td></tr><tr><td>Simulation</td><td>Named RTL/software behavior met its oracles</td><td>FPGA fit, programming, or physical signals</td></tr><tr><td>Quartus compile</td><td>The design mapped, fit, met the checked timing gate, and produced an authenticated SOF</td><td>The board was programmed or observed</td></tr><tr><td>Programming</td><td>The selected artifact configured the connected FPGA</td><td>The complete application behavior is correct</td></tr><tr><td>Physical observation</td><td>The named external behavior occurred on the board</td><td>Unobserved corner cases</td></tr></tbody></table><p>FROG’s builder reports distinct result states so a successful plan cannot silently become a simulation, Quartus, programming, or board claim.</p><ul class="source-list"><li><code>wiki/tools/BKM-tools.md</code></li><li><code>wiki/devops/python-builder.md</code></li><li><code>wiki/devops/gh-ci-and-runner.md</code></li><li><code>wiki/src/fpga/BKM-fpga.md</code></li></ul></div></template>
+  <template id="deep-tetris-proof" data-title="Deep Dive · What the Tetris Example Proves"><div class="deep-dive-content"><h3>Integration exercised</h3><p>The checked-in Tetris program and selector use the normal startup/linker/image pipeline, custom CPU, IMEM/DMEM, MMIO, source-agnostic keyboard events, VGA text/font memories, and pixel scanout. The executable SoC test injects packet-UART Set-2 events through the real dispatcher/FIFO and checks game and display effects while the CPU keeps running.</p><h3>Evidence boundary</h3><p>Simulation checks deterministic movement, locking, line clearing, score/level state, and rendered cells. Connected-board evidence separately demonstrates live play and readable VGA state. Neither one alone proves every game corner case or all hardware timing.</p><h3>Why keep it here</h3><p>The game compresses many interfaces into one observable workload. It is evidence that the computer layers integrate; it is not the presentation’s organizing subject.</p><ul class="source-list"><li><code>src/sw/runtime/tetris_game.c</code></li><li><code>src/sw/assets/software_images/tetris-game.manifest.json</code></li><li><code>src/dv/rv_cpu/tests/tb_soc_software_tetris_game.sv</code></li><li><code>wiki/src/sw/programs.md</code></li><li><code>wiki/src/dv/verification_plan.md</code></li></ul></div></template>
+
+  <script src="assets/frog-system-overview.js"></script>
+  <script src="assets/frog-presentation-series.js"></script>
+</body>
+</html>
