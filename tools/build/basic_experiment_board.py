@@ -1,5 +1,6 @@
 """Snake board acceptance: replaces the current program and RAM session."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -157,12 +158,26 @@ def main():
         print(json.dumps({"port": args.port, "load_and_test": selectors,
                           "sequence": "load, start, up 5, left 4, pause, wall, quit, restart"}))
         return
+    output = ROOT / "workdir/basic"
+    output.mkdir(parents=True, exist_ok=True)
+    pair_path = output / "paired-acceptance.json"
+    pair_path.unlink(missing_ok=True)
+    for selector in selectors:
+        (output / (selector + "-board.json")).unlink(missing_ok=True)
     for selector in selectors:
         test(selector, args.port)
     if len(selectors) == 2:
         boards = [(ROOT / "workdir/basic" / (s + "-food-paused.bin")).read_bytes()[4*80:25*80]
                   for s in selectors]
         require(boards[0] == boards[1], "C/BASIC rendered boards differ")
+        hashes = {}
+        for selector in selectors:
+            folder = ROOT / "workdir/build/software_images" / selector
+            paths = [output / (selector + "-board.json"),
+                     output / (selector + "-food-paused.bin"),
+                     folder / (selector + ".imem.bin")]
+            hashes[selector] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+        pair_path.write_text(json.dumps({"status": "PASS", "sha256": hashes}, indent=2), encoding="ascii")
         print("PASS: complete C/BASIC board regions identical after food")
 
 

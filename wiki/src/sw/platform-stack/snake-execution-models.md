@@ -69,7 +69,6 @@ Select the actual port, preserve any wanted files and close competing UART clien
 python tools/build/basic_experiment_board.py --port COM4 --dry-run
 python tools/build/basic_experiment_board.py --port COM4
 python tools/build/basic_stress_board.py --port COM4 --seconds 180
-python tools/build/basic_experiment_report.py
 ```
 
 The board helper uses acknowledged `load-image`, then Set-2 keyboard injection
