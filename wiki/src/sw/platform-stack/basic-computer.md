@@ -149,3 +149,61 @@ restriction; this is host and physical FPGA evidence, not a fresh RTL simulation
 claim. No new synthesis is needed for unchanged hardware. Raw captures, image
 artifacts and reports stay ignored under `workdir/basic/`; curated diffable
 screen/font JS is presentation source, not a generated binary build artifact.
+
+## Editable Classic Games
+
+`src/sw/assets/basic-games/` contains standalone numbered BASIC programs for the
+computer. These differ from the earlier C/BASIC comparison Snake: they use the
+computer's canvas, keyboard and WAIT services and fit its editor limits.
+
+| RAM file | Source bytes | Lines | Controls and rules |
+| --- | ---: | ---: | --- |
+| SNAKE | 1,919 | 100 | Space starts; WASD turns; food grows a ring-buffer body; walls/body end the run |
+| PONG | 1,394 | 75 | Solo paddle game; Space starts, A/D moves; three lives; score on paddle returns |
+| BREAKOUT | 2,037 | 107 | Space starts, A/D moves; 27 bricks, three lives, score per brick |
+
+Escape always returns to the editor. OPEN/EDIT/SAVE/RUN works on these games
+just like HELLO. WAIT regulates updates; the host does not calculate game state.
+Host acceptance includes directed final-life and final-brick fixtures; those are
+not claims of a complete physical-board victory.
+
+The three games occupy 5,350 source bytes. With the 48-byte HELLO example they
+use all four slots but only 5,398 / 16,380 usable saved-source bytes (33.0%).
+The currently opened SNAKE editor separately holds 1,919 bytes. All buffers were
+already reserved, so the firmware's static allocation does not grow when saved
+source grows. A fifth name still fails even when total unused bytes are large.
+
+### Keyboard Installation And Live Acceptance
+
+After building and running the computer acceptance above:
+
+```text
+python tools/build/basic_games_board.py install --port COM4 --replace CHASE --dry-run
+python tools/build/basic_games_board.py install --port COM4 --replace CHASE
+python tools/build/basic_games_board.py test --port COM4
+```
+
+The installer never reloads firmware. It refuses dirty/running sessions and
+existing game names. It backs up all RAM file contents under a timestamped
+`workdir/basic/games/` folder before explicitly deleting CHASE to free its slot.
+Omit `--replace CHASE` when enough slots are already free. It types each source
+line as Set-2 keyboard events, saves through the shell, then compares the saved
+RAM sources byte-for-byte. The test reads complete VGA screens and supplies
+live keyboard moves, then leaves SNAKE waiting for Space.
+
+The backup reader intentionally uses a private RV32 structure layout, pinned
+to the reviewed image SHA-256 `74ee9c14b258ed34a13ca1cac5895e98de08612df8ef0f2844111fba38018219`.
+It compares the entire running IMEM with the local image before reading that
+layout. A different compiler/firmware image safely refuses this specialized
+automation; it does not prevent ordinary keyboard editing or running games.
+Do not update the hash without revalidating offsets against the RV32 structure.
+This is not a general stable host file API.
+
+The published-image installation was repeated after the signed-STATUS editor
+fix: 290 keyboard commands stored all three sources exactly, retained HELLO,
+and reported zero input drops. The private structure header and its RV32 base
+(`computer` symbol) did not change; the hash was revalidated against the rebuilt
+16,804-byte-text firmware. The full game host suite passes with ASAN/UBSAN.
+The Pong test predicts the first serve's landing column from the complete ready
+screen and its down/right serve rule. Chasing current ball position once per
+UART screen was too late and correctly failed an earlier acceptance attempt.
