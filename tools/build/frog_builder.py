@@ -1714,6 +1714,9 @@ SOFTWARE_IMAGE_SELECTORS = {
     "snake-basic": _demo_software_image_selector(
         "snake-basic", "src/sw/runtime/snake_basic_main.c"
     ),
+    "basic-computer": _demo_software_image_selector(
+        "basic-computer", "src/sw/runtime/basic_computer_main.c"
+    ),
     "basic-stress": _demo_software_image_selector(
         "basic-stress", "src/sw/runtime/basic_stress_main.c"
     ),
