@@ -28,6 +28,7 @@ int main(void)
     command("NEW HELLO");command("30 END");command("10 PRINT \"hello frog\"");command("20 PRINT -2147483648");
     assert(strstr(c.editor,"10 PRINT")==c.editor);command("SAVE");assert(!c.dirty);
     command("NEW OTHER");command("OPEN HELLO");assert(strstr(c.editor,"hello frog"));
+    command("999");assert(!c.dirty&&screen("LINE NOT FOUND"));
     command("RUN");ticks(0,100);assert(!c.running&&!c.vm.error);
     assert(screen("hello frog")&&screen("-2147483648")&&screen("PROGRAM ENDED"));
     command("EDIT 10");assert(!strcmp(c.command,"10 PRINT \"hello frog\""));
@@ -64,6 +65,9 @@ int main(void)
     computer_key(&c,27);command("NEW! WRAP");command("10 WAIT 20");command("20 END");
     c.now=0xfffffff0u;command("RUN");computer_tick(&c,0xfffffff0u);
     computer_tick(&c,3);assert(c.running);computer_tick(&c,4);assert(!c.running);
+    computer_key(&c,27);command("NEW! SIGNED");
+    command("10 STATUS -2147483648,-1");command("20 END");command("RUN");
+    computer_tick(&c,5);assert(screen("-2147483648")&&screen("-1")&&!c.vm.error);
     randomized_editor();
     puts("PASS RAM files, ordered editor, deletion, recall/backspace, dirty/overwrite guards, capacity, PRINT, WAIT, KEY, Escape, errors");
     puts("PASS 10000 independently modeled editor mutations and WAIT deadline rollover");

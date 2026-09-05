@@ -23,6 +23,12 @@ static void text(basic_computer *c,unsigned row,unsigned col,const char *s)
 }
 static void number(basic_computer *c,unsigned row,unsigned col,uint32_t n)
 { char s[11];decimal(s,n);text(c,row,col,s); }
+static void signed_number(basic_computer *c,unsigned row,unsigned col,int32_t n)
+{
+    uint32_t magnitude=(uint32_t)n;
+    if(n<0){text(c,row,col++,"-");magnitude=0u-magnitude;}
+    number(c,row,col,magnitude);
+}
 static void message(basic_computer *c,const char *s)
 { copy(c->message,s);fill(c->screen+27*80,80,' ');text(c,27,1,s); }
 static void prompt(basic_computer *c)
@@ -78,6 +84,7 @@ static void edit_line(basic_computer *c,char *line)
     unsigned end=pos;
     if(c->editor[pos]&&label(c->editor+pos)==n)end=line_end(c->editor,pos);
     unsigned add=*body?length(line)+1u:0u;
+    if(!add&&end==pos){message(c,"LINE NOT FOUND");return;}
     if(add&&end==pos){
         unsigned count=0;
         for(unsigned i=0;c->editor[i];++i)if(c->editor[i]=='\n')++count;
@@ -131,8 +138,8 @@ static void draw(void *context,int32_t x,int32_t y,int32_t value)
 static void status(void *context,int32_t score,int32_t phase)
 {
     basic_computer *c=context;fill(c->screen+80,80,' ');
-    text(c,1,1,c->name);text(c,1,20,"SCORE");number(c,1,26,(uint32_t)score);
-    text(c,1,44,"STATE");number(c,1,50,(uint32_t)phase);
+    text(c,1,1,c->name);text(c,1,20,"SCORE");signed_number(c,1,26,score);
+    text(c,1,44,"STATE");signed_number(c,1,50,phase);
 }
 static void run(basic_computer *c)
 {

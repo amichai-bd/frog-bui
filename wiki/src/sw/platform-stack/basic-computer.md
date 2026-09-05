@@ -83,7 +83,7 @@ Fresh RV32 build, 5 September 2026:
 
 | Allocation | Bytes | Meaning |
 | --- | ---: | --- |
-| IMEM `.text` | 16,728 / 65,536 | Firmware code/read-only constants |
+| IMEM `.text` | 16,804 / 65,536 | Firmware code/read-only constants |
 | DMEM `.data` + `.bss` | 26,872 / 65,536 | Statically reserved, even when files are empty |
 | Stack reservation | 4,096 | Linker allowance, not measured high-water usage |
 | Static data + stack reservation | 30,968 | Leaves 34,568 bytes unreserved DMEM |
@@ -138,7 +138,7 @@ recall, PRINT/WAIT/KEY, infinite-loop escape, error recovery, 10,000 independent
 modeled editor mutations and deadline rollover. The image builds through the
 canonical builder; CI includes its build and host harness.
 
-Fresh FPGA acceptance: 69 commands, 18 full-screen reads, 932 characters,
+Fresh FPGA acceptance: 74 commands, 20 full-screen reads, additional signed STATUS and absent-line deletion checks, and
 zero dropped characters. HELLO prints text and 42; EDIT/SAVE/OPEN/RUN changes its
 output. CHASE is typed, saved, reopened, run and moved to score 1. Escape stops
 an infinite loop and a 60-second WAIT. A malformed line reports its BASIC label
