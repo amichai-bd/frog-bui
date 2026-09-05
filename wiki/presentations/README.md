@@ -13,6 +13,11 @@ count for that deck rather than assuming one fixed length for the series.
 
 [[frog-presentations-gallery]]
 
+## Software Experiments
+
+- [One CPU, Two Execution Models: C and BASIC Snake](frog-snake-execution-models.html)
+  compares compiled game code with a C interpreter executing BASIC on the same FPGA CPU.
+
 The presentation sources are maintained beside the documentation as diffable
 HTML, CSS, and JavaScript. Open any deck in a browser and use the on-screen
 controls, arrow keys, Page Up/Page Down, Home/End, or `F` for full screen. In

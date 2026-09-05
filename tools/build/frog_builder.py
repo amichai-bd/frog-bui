@@ -1708,6 +1708,15 @@ SOFTWARE_IMAGE_SELECTORS = {
     "tetris-game": _demo_software_image_selector(
         "tetris-game", "src/sw/runtime/tetris_game.c"
     ),
+    "snake-native": _demo_software_image_selector(
+        "snake-native", "src/sw/runtime/snake_native_main.c"
+    ),
+    "snake-basic": _demo_software_image_selector(
+        "snake-basic", "src/sw/runtime/snake_basic_main.c"
+    ),
+    "basic-stress": _demo_software_image_selector(
+        "basic-stress", "src/sw/runtime/basic_stress_main.c"
+    ),
     "illegal-trap-runtime": _illegal_trap_software_image_selector(),
 }
 

@@ -1,0 +1,10 @@
+{
+  "schema": "frog.dv_software_test.v1",
+  "selector": "snake-basic",
+  "software_manifest": "src/sw/assets/software_images/snake-basic.manifest.json",
+  "generated_image_manifest": "workdir/build/software_images/snake-basic/snake-basic.image.json",
+  "initialized_signature": {
+    "symbol": "frog_demo_signature",
+    "value": "0x42415349"
+  }
+}
