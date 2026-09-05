@@ -175,7 +175,11 @@ def main():
             folder = ROOT / "workdir/build/software_images" / selector
             paths = [output / (selector + "-board.json"),
                      output / (selector + "-food-paused.bin"),
-                     folder / (selector + ".imem.bin")]
+                     folder / (selector + ".imem.bin"),
+                     folder / (selector + ".dmem.bin"),
+                     folder / (selector + ".vga_text.bin"),
+                     folder / (selector + ".vga_font.bin"),
+                     folder / (selector + ".image.json")]
             hashes[selector] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
         pair_path.write_text(json.dumps({"status": "PASS", "sha256": hashes}, indent=2), encoding="ascii")
         print("PASS: complete C/BASIC board regions identical after food")
