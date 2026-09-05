@@ -16,6 +16,6 @@ count for that deck rather than assuming one fixed length for the series.
 The presentation sources are maintained beside the documentation as diffable
 HTML, CSS, and JavaScript. Open any deck in a browser and use the on-screen
 controls, arrow keys, Page Up/Page Down, Home/End, or `F` for full screen. In
-the System Overview and stdio decks, choose **Presenter guide** or press `G`
+the System Overview, VGA Architecture, and stdio decks, choose **Presenter guide** or press `G`
 for the current slide’s learning notes; highlighted subsystem links open
 implementation deep dives.
