@@ -193,6 +193,9 @@ def main():
         hashes = {}
         for selector in selectors:
             folder = ROOT / "workdir/build/software_images" / selector
+            report = json.loads((output / (selector + "-board.json")).read_text())
+            require(image_fingerprint(folder / (selector + ".image.json")) == report["loaded_mif_sha256"],
+                    "Image inputs changed before paired evidence was finalized")
             paths = [output / (selector + "-board.json"),
                      output / (selector + "-food-paused.bin"),
                      folder / (selector + ".imem.bin"),
