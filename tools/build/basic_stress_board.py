@@ -25,7 +25,7 @@ def main():
     p.add_argument("--seconds",type=float,default=180)
     p.add_argument("--dry-run",action="store_true")
     args=p.parse_args()
-    if not math.isfinite(args.seconds) or args.seconds<=0:p.error("--seconds must be finite and positive")
+    if not math.isfinite(args.seconds) or args.seconds<5:p.error("--seconds must be finite and at least 5")
     if args.dry_run:
         print(json.dumps({"load":"basic-stress","port":args.port,"seconds":args.seconds,
                           "traffic":"1 KiB DMEM roundtrips, VGA write/read, Set-2 keys, CSR telemetry"}))
@@ -56,7 +56,7 @@ def main():
             return m
         time.sleep(.2)
         initial=metrics();start=time.monotonic();next_log=0
-        while time.monotonic()-start<args.seconds:
+        while sequence==0 or time.monotonic()-start<args.seconds:
             sequence+=1
             values=[sequence^(i<<16)^0x5a39c7e1 for i in range(256)]
             write(b,symbols["stress_buffer"],values)
