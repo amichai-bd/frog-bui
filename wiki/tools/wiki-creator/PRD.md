@@ -60,6 +60,13 @@ an introduction remain expandable and non-clickable.
 
 ## Presentation And Accessibility
 
+Each of the six architecture lectures offers a focused CLI replay from its
+first slide: connectivity, instruction/MMIO inspection, image build/load plan,
+keyboard events, complete VGA text readback, or validation commands. Replays
+show captured commands and results as compact ASCII SVG, not screenshots.
+LIVE, HOST, and DRY-RUN labels distinguish board access, local execution, and
+plans. No dry-run loading or synthesis result is presented as FPGA execution.
+
 Both BASIC presentations offer a recorded edit/save/open/edit/run session using
 animated SVG rather than a binary GIF or video. Screen rows must be editable
 ASCII SVG text, reused across frames, not pixels encoded as glyph paths or raster

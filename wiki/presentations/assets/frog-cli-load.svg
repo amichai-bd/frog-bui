@@ -1,0 +1,279 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 576" role="img" aria-labelledby="title description">
+  <title id="title">Build an Image and Inspect Its Load Plan</title>
+  <desc id="description">Captured CLI output in editable ASCII. Commands and results are paginated and retimed, not a real-time terminal video. Each command identifies live, dry-run or host execution. Reduced motion shows the first frame.</desc>
+  <metadata id="recording">{
+  "captured_utc": "2026-09-05T21:01:04.365459+00:00",
+  "firmware_sha256": null,
+  "restored": true,
+  "commands": [
+    "python tools/build/frog_builder.py -software_image -selector frog-welcome -software_toolchain wsl",
+    "python tools/uart_ctrl/uart_ctrl.py --dry-run load-image --image-manifest workdir/build/software_images/frog-welcome/frog-welcome.image.json"
+  ],
+  "note": "Real command output, retimed and paginated. Excerpts mark omitted lines. Checkout paths shortened; non-ASCII output escaped. Live COM4 1 Mbaud. Firmware and four RAM files preserved; Snake start screen restored. Load/synthesis are dry-run only.",
+  "source_revision": "4d82662f24ca0efca7b121c85a829acf7045cb71",
+  "columns": 96,
+  "height": 36,
+  "duration_ms": 12000,
+  "frames": [
+    {
+      "start_ms": 0,
+      "hold_ms": 1500,
+      "chapter": "HOST",
+      "action": "Compile and link a real RV32I image using WSL; no FPGA load",
+      "capture_ms": 8478,
+      "sha256": "2b4d2ec5b1db5f6f504e70dc6e905d576eba84cde0c59229c6a0f8209603f5db"
+    },
+    {
+      "start_ms": 1500,
+      "hold_ms": 4500,
+      "chapter": "HOST",
+      "action": "Compile and link a real RV32I image using WSL; no FPGA load",
+      "capture_ms": 8478,
+      "sha256": "26e64f21fc668882f9f98cf2e3c3847ce058f117c6c6d8a7dff315b8159b3ce9"
+    },
+    {
+      "start_ms": 6000,
+      "hold_ms": 1500,
+      "chapter": "DRY-RUN",
+      "action": "Plan halt, image writes, reset-PC, resume; no hardware write",
+      "capture_ms": 208,
+      "sha256": "a13c406a20189d69dc35930b7b512fe78131ef349cb9fca268b6670aae105f7e"
+    },
+    {
+      "start_ms": 7500,
+      "hold_ms": 4500,
+      "chapter": "DRY-RUN",
+      "action": "Plan halt, image writes, reset-PC, resume; no hardware write",
+      "capture_ms": 208,
+      "sha256": "a6490a0b0fc0890ffcb216d75b31ca5b32bd02e5423b5c564374034cba079e95"
+    }
+  ]
+}</metadata>
+  <style>svg{background:#000}.poster{display:none} @media(prefers-reduced-motion:reduce){svg:not(.motion-enabled) .motion{display:none} svg:not(.motion-enabled) .poster{display:inline}}</style>
+  <rect width="768" height="576" fill="#000" />
+  <defs>
+    <text id="row-0" y="13" font-family="monospace" font-size="14" textLength="280" lengthAdjust="spacingAndGlyphs" xml:space="preserve">FROG CLI / 1 of 1 / RETIMED CAPTURE</text>
+    <text id="row-1" y="13" font-family="monospace" font-size="14" textLength="528" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[HOST] Compile and link a real RV32I image using WSL; no FPGA load</text>
+    <text id="row-2" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ python tools/build/frog_builder.py -software_image -selector frog-welcome -software_toolchain</text>
+    <text id="row-3" y="13" font-family="monospace" font-size="14" textLength="24" lengthAdjust="spacingAndGlyphs" xml:space="preserve">wsl</text>
+    <text id="row-4" y="13" font-family="monospace" font-size="14" textLength="344" lengthAdjust="spacingAndGlyphs" xml:space="preserve">FROG software image: completed successfully</text>
+    <text id="row-5" y="13" font-family="monospace" font-size="14" textLength="96" lengthAdjust="spacingAndGlyphs" xml:space="preserve">RESULT: PASS</text>
+    <text id="row-6" y="13" font-family="monospace" font-size="14" textLength="368" lengthAdjust="spacingAndGlyphs" xml:space="preserve">TARGET: software_image / selector=frog-welcome</text>
+    <text id="row-7" y="13" font-family="monospace" font-size="14" textLength="464" lengthAdjust="spacingAndGlyphs" xml:space="preserve">HARDWARE: NOT_APPLICABLE (no board access for this action)</text>
+    <text id="row-8" y="13" font-family="monospace" font-size="14" textLength="728" lengthAdjust="spacingAndGlyphs" xml:space="preserve">ARTIFACT: image_manifest=workdir/build/software_images/frog-welcome/frog-welcome.image.json</text>
+    <text id="row-9" y="13" font-family="monospace" font-size="14" textLength="80" lengthAdjust="spacingAndGlyphs" xml:space="preserve">(selected)</text>
+    <text id="row-10" y="13" font-family="monospace" font-size="14" textLength="200" lengthAdjust="spacingAndGlyphs" xml:space="preserve">NEXT: No action required.</text>
+    <text id="row-11" y="13" font-family="monospace" font-size="14" textLength="600" lengthAdjust="spacingAndGlyphs" xml:space="preserve">DETAILS: workdir/build/software_images/frog-welcome/frog-welcome.image.json</text>
+    <text id="row-12" y="13" font-family="monospace" font-size="14" textLength="144" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Technical details:</text>
+    <text id="row-13" y="13" font-family="monospace" font-size="14" textLength="272" lengthAdjust="spacingAndGlyphs" xml:space="preserve">FROG software image (frog-welcome)</text>
+    <text id="row-14" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  - src/sw/runtime/frog_welcome.c: PASS</text>
+    <text id="row-15" y="13" font-family="monospace" font-size="14" textLength="264" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[... 19 output lines omitted ...]</text>
+    <text id="row-16" y="13" font-family="monospace" font-size="14" textLength="504" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  - workdir/build/software_images/frog-welcome/frog-welcome.bin</text>
+    <text id="row-17" y="13" font-family="monospace" font-size="14" textLength="504" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  - workdir/build/software_images/frog-welcome/frog-welcome.hex</text>
+    <text id="row-18" y="13" font-family="monospace" font-size="14" textLength="544" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  - workdir/build/software_images/frog-welcome/frog-welcome.imem.bin</text>
+    <text id="row-19" y="13" font-family="monospace" font-size="14" textLength="544" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  - workdir/build/software_images/frog-welcome/frog-welcome.dmem.bin</text>
+    <text id="row-20" y="13" font-family="monospace" font-size="14" textLength="576" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  - workdir/build/software_images/frog-welcome/frog-welcome.vga_text.bin</text>
+    <text id="row-21" y="13" font-family="monospace" font-size="14" textLength="576" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  - workdir/build/software_images/frog-welcome/frog-welcome.vga_font.bin</text>
+    <text id="row-22" y="13" font-family="monospace" font-size="14" textLength="544" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  - workdir/build/software_images/frog-welcome/frog-welcome.imem.mif</text>
+    <text id="row-23" y="13" font-family="monospace" font-size="14" textLength="544" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  - workdir/build/software_images/frog-welcome/frog-welcome.dmem.mif</text>
+    <text id="row-24" y="13" font-family="monospace" font-size="14" textLength="576" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  - workdir/build/software_images/frog-welcome/frog-welcome.vga_text.mif</text>
+    <text id="row-25" y="13" font-family="monospace" font-size="14" textLength="576" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  - workdir/build/software_images/frog-welcome/frog-welcome.vga_font.mif</text>
+    <text id="row-26" y="13" font-family="monospace" font-size="14" textLength="560" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  - workdir/build/software_images/frog-welcome/frog-welcome.image.json</text>
+    <text id="row-27" y="13" font-family="monospace" font-size="14" textLength="64" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[exit 0]</text>
+    <text id="row-28" y="13" font-family="monospace" font-size="14" textLength="560" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[DRY-RUN] Plan halt, image writes, reset-PC, resume; no hardware write</text>
+    <text id="row-29" y="13" font-family="monospace" font-size="14" textLength="600" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ python tools/uart_ctrl/uart_ctrl.py --dry-run load-image --image-manifest</text>
+    <text id="row-30" y="13" font-family="monospace" font-size="14" textLength="528" lengthAdjust="spacingAndGlyphs" xml:space="preserve">workdir/build/software_images/frog-welcome/frog-welcome.image.json</text>
+    <text id="row-31" y="13" font-family="monospace" font-size="14" textLength="152" lengthAdjust="spacingAndGlyphs" xml:space="preserve">command: load-image</text>
+    <text id="row-32" y="13" font-family="monospace" font-size="14" textLength="104" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mode: dry-run</text>
+    <text id="row-33" y="13" font-family="monospace" font-size="14" textLength="656" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x00 opcode=halt address=0x00000000 data=0x00000000 burst=1 crc=0x9733</text>
+    <text id="row-34" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501100000000000000000000f013397</text>
+    <text id="row-35" y="13" font-family="monospace" font-size="14" textLength="712" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x01 opcode=load-image address=0x00000000 data=0x10010117 burst=16 crc=0x05b6</text>
+    <text id="row-36" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501130100000000170101100f10b605</text>
+    <text id="row-37" y="13" font-family="monospace" font-size="14" textLength="712" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x02 opcode=load-image address=0x00000004 data=0x00010113 burst=15 crc=0x7665</text>
+    <text id="row-38" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501130204000000130101000f0f6576</text>
+    <text id="row-39" y="13" font-family="monospace" font-size="14" textLength="712" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x03 opcode=load-image address=0x00000008 data=0x10000297 burst=14 crc=0x50f7</text>
+    <text id="row-40" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501130308000000970200100f0ef750</text>
+    <text id="row-41" y="13" font-family="monospace" font-size="14" textLength="280" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[... 1615 output lines omitted ...]</text>
+    <text id="row-42" y="13" font-family="monospace" font-size="14" textLength="688" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x53 opcode=reset-pc address=0x00000000 data=0x00000000 burst=1 crc=0xfd54</text>
+    <text id="row-43" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501115300000000000000000f0154fd</text>
+    <text id="row-44" y="13" font-family="monospace" font-size="14" textLength="672" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x54 opcode=resume address=0x00000000 data=0x00000000 burst=1 crc=0xd176</text>
+    <text id="row-45" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501125400000000000000000f0176d1</text>
+    <text id="row-46" y="13" font-family="monospace" font-size="14" textLength="504" lengthAdjust="spacingAndGlyphs" xml:space="preserve">note: load-image planned 1618 explicit words from 4 MIF file(s)</text>
+    <text id="row-47" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">note: image source: &lt;checkout&gt;\workdir\build\software_images\frog-welcome\frog-welcome.imem.mif</text>
+    <text id="row-48" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">note: image source: &lt;checkout&gt;\workdir\build\software_images\frog-welcome\frog-welcome.dmem.mif</text>
+    <text id="row-49" y="13" font-family="monospace" font-size="14" textLength="632" lengthAdjust="spacingAndGlyphs" xml:space="preserve">note: image source: &lt;checkout&gt;\workdir\build\software_images\frog-welcome\frog-</text>
+    <text id="row-50" y="13" font-family="monospace" font-size="14" textLength="160" lengthAdjust="spacingAndGlyphs" xml:space="preserve">welcome.vga_text.mif</text>
+    <text id="row-51" y="13" font-family="monospace" font-size="14" textLength="160" lengthAdjust="spacingAndGlyphs" xml:space="preserve">welcome.vga_font.mif</text>
+  </defs>
+  <g class="motion" fill="#55ff55">
+    <use href="#row-0" y="0" visibility="visible" />
+    <use href="#row-1" y="32" visibility="visible">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="visible;hidden;visible" keyTimes="0.000000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-28" y="32" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-2" y="64" visibility="visible">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="visible;hidden;visible" keyTimes="0.000000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-29" y="64" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-3" y="80" visibility="visible">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="visible;hidden;visible" keyTimes="0.000000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-30" y="80" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-4" y="112" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-5" y="112" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-5" y="128" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-31" y="128" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-6" y="144" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-32" y="144" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-7" y="160" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-33" y="160" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-8" y="176" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-34" y="176" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-9" y="192" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-35" y="192" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-10" y="208" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-36" y="208" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-11" y="224" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-37" y="224" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-38" y="240" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-12" y="256" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-39" y="256" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-13" y="272" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-40" y="272" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-14" y="288" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-41" y="288" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-15" y="304" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-42" y="304" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-16" y="320" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-43" y="320" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-17" y="336" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-44" y="336" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-18" y="352" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-45" y="352" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-19" y="368" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-46" y="368" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-20" y="384" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-47" y="384" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-21" y="400" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-48" y="400" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-22" y="416" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-49" y="416" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-23" y="432" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-50" y="432" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-24" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-49" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-25" y="464" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-51" y="464" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-26" y="480" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+    <use href="#row-27" y="496" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.625000000;1.000000000" />
+    </use>
+    <use href="#row-27" y="512" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="12s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.125000000;0.500000000;1.000000000" />
+    </use>
+  </g>
+  <g class="poster" fill="#55ff55">
+    <use href="#row-0" y="0" />
+    <use href="#row-1" y="32" />
+    <use href="#row-2" y="64" />
+    <use href="#row-3" y="80" />
+  </g>
+</svg>

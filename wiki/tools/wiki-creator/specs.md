@@ -228,6 +228,38 @@ frame timing, character-exact reconstruction against all 101 captured frame hash
 complete recording metadata, publication of the SVG iframe asset,
 and browser playback/seek/pause/reduced-motion behavior in both decks.
 
+### CLI Replay Integration
+
+The six architecture decks link respectively to `frog-cli-connect.svg`,
+`frog-cli-memory.svg`, `frog-cli-load.svg`, `frog-cli-keyboard.svg`,
+`frog-cli-screen.svg`, and `frog-cli-validation.svg` under presentation assets.
+Each first-slide `data-replay-open` button opens a native dialog, lazily clones
+its iframe template, and reuses `frog-svg-replay.js`. Closing removes the iframe,
+pauses playback, and restores focus; dialog keys do not navigate the lecture.
+
+The same authoring helper also accepts a `steps` transcript: `title`, capture
+date, source revision, note, and steps containing `command`, `output`, `label`,
+`mode` (`live`, `host`, `dry-run`), and integer `exit_code`. It wraps printable
+ASCII into 96-column, 36-row pages, preserves output order, and reveals command
+and output pages with teaching holds. This is not a recording of terminal
+timing. Explicit output excerpt markers and escaped non-ASCII characters remain
+visible. Frame recordings default to 80x30 but can declare bounded `columns`
+(1..160) and `height` (1..60). Existing BASIC recordings remain unchanged.
+
+Curated CLI SVGs total under 180 KB, use text rows rather than glyph paths,
+and carry frame hashes, commands, revision and capture provenance. The recorded
+live session used COM4 at 1 Mbaud: ping, non-consuming status/MMIO reads,
+instruction and text burst reads, Escape and HELP key events, then complete
+2400-byte VGA readback using the existing board helper. It restored the Snake
+start screen and verified all four RAM file names/sources byte-for-byte.
+The software build ran with the WSL toolchain. Image loading and Full Compile
+are explicitly dry-run captures; neither changed firmware or programmed FPGA
+logic. Raw transcripts and local capture scripts remain ignored evidence.
+
+Validation includes every curated SVG frame hash, all six asset links, terminal
+pagination/escaping/modes, wiki generation, and browser playback, keyboard
+isolation, seek, replay, focus restoration, mobile layout and reduced motion.
+
 ### BASIC Lecture Integration
 
 Both ten-slide BASIC lectures belong to the main series, with no separate

@@ -7,10 +7,66 @@ import unittest
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from tools.wiki_creator.basic_session_svg import SVG, render
+from tools.wiki_creator.basic_session_svg import SVG, render, transcript_recording
 
 
 class BasicSessionSvgTests(unittest.TestCase):
+    def test_transcript_pagination_and_execution_modes(self):
+        transcript = {"title": "CLI", "steps": [{"label": "Inspect", "mode": "live",
+            "command": "read <address>", "output": "\n".join(f"line {i}" for i in range(70)), "exit_code": 0}]}
+        recording = transcript_recording(transcript)
+        self.assertGreater(len(recording["frames"]), 2)
+        self.assertTrue(all(len(f["rows"]) == 36 and all(len(r) == 96 for r in f["rows"])
+                            for f in recording["frames"]))
+        svg = render(transcript)
+        self.assertIn("line 69", svg)
+        self.assertIn("[LIVE] Inspect", svg)
+        self.assertIn("[exit 0]", svg)
+        self.assertIn("read &lt;address&gt;", svg)
+        for mode in ("fake", None):
+            transcript["steps"][0]["mode"] = mode
+            with self.assertRaises(ValueError):
+                render(transcript)
+
+    def test_all_cli_replay_frames_and_links(self):
+        base = Path(__file__).resolve().parents[2] / "wiki/presentations"
+        ns = {"s": SVG}
+        paths = list((base / "assets").glob("frog-cli-*.svg"))
+        self.assertEqual(len(paths), 6)
+        self.assertLess(sum(p.stat().st_size for p in paths), 180000)
+        for path in paths:
+            root = ET.parse(path).getroot()
+            metadata = json.loads(root.find("s:metadata", ns).text)
+            self.assertTrue(metadata["source_revision"])
+            self.assertTrue(metadata["commands"])
+            text = {e.get("id"): e.text for e in root.findall("s:defs/s:text", ns)}
+            self.assertTrue(text)
+            for tag in ("path", "image", "script"):
+                self.assertEqual(root.findall(f".//s:{tag}", ns), [])
+            for frame in metadata["frames"]:
+                clock = (frame["start_ms"] + frame["hold_ms"]/2) / metadata["duration_ms"]
+                rows = [" "*metadata["columns"] for _ in range(metadata["height"])]
+                occupied = set()
+                for use in root.findall("s:g[@class='motion']/s:use", ns):
+                    visibility = use.get("visibility")
+                    animation = use.find("s:animate", ns)
+                    if animation is not None:
+                        for t, state in zip(animation.get("keyTimes").split(";"), animation.get("values").split(";")):
+                            if float(t) <= clock:
+                                visibility = state
+                    if visibility == "visible":
+                        y = int(use.get("y"))//16
+                        self.assertNotIn(y, occupied)
+                        occupied.add(y)
+                        rows[y] = text[use.get("href")[1:]].ljust(metadata["columns"])
+                self.assertEqual(hashlib.sha256("".join(rows).encode()).hexdigest(), frame["sha256"])
+            linked = [p for p in base.glob("*.html") if path.name in p.read_text(encoding="utf-8")]
+            self.assertEqual(len(linked), 1)
+            source = linked[0].read_text(encoding="utf-8")
+            self.assertIn('data-replay-open="cli-replay-dialog"', source)
+            self.assertIn('src="assets/frog-svg-replay.js"', source)
+            self.assertIn('href="assets/frog-svg-replay.css"', source)
+
     def test_text_rows_and_discrete_loop(self):
         first = [[32] * 80 for _ in range(30)]
         second = [row[:] for row in first]
