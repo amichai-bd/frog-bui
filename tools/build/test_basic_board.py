@@ -10,6 +10,14 @@ from tools.build.basic_experiment_board import image_fingerprint, read_symbols, 
 
 
 class BasicBoardTests(unittest.TestCase):
+    def test_short_stress_duration_refused_before_hardware(self):
+        script = Path(__file__).with_name("basic_stress_board.py")
+        for seconds in ("1e-300", "0", "nan", "inf"):
+            result = subprocess.run([sys.executable, "-O", str(script), "--port", "NONE",
+                                     "--seconds", seconds], capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("at least 5", result.stderr)
+
     def test_checks_survive_optimization(self):
         code = "from tools.build.basic_experiment_board import require; require(False, 'sentinel')"
         for flags in ([], ["-O"]):
