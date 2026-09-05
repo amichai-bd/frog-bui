@@ -199,7 +199,7 @@ records capture times, per-frame hashes, playback holds, commands and firmware
 identity. Four original RAM files were backed up and restored byte-for-byte.
 
 The BASIC computer exposes this replay on slide 9. The C/BASIC deck uses a
-40-frame edit/save/reopen/run excerpt (`frog-basic-edit.svg`) on slide 2,
+42-frame edit/save/reopen/run excerpt (`frog-basic-edit.svg`) on slide 2,
 explicitly a PRINT program rather than Snake gameplay. Both use the existing
 deep-dive dialog. `frog-svg-replay.js` controls a same-origin SVG iframe using
 the native SVG animation clock, with play/pause, replay and seek controls.

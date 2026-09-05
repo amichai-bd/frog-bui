@@ -192,6 +192,26 @@ class BasicSessionSvgTests(unittest.TestCase):
         self.assertIn('Stale Snake', svg)
         self.assertIn('CP437', svg)
 
+    def test_evidence_sequences_keep_save_and_repeated_observations(self):
+        assets = Path(__file__).resolve().parents[2] / 'wiki/presentations/assets'
+        def metadata(name):
+            return json.loads(ET.parse(assets / name).getroot().find(f'{{{SVG}}}metadata').text)
+        basic = metadata('frog-basic-edit.svg')
+        self.assertEqual(len(basic['frames']), 42)
+        saves = [f for f in basic['frames'] if f['chapter'] == 'Save']
+        self.assertEqual([f['action'] for f in saves], ['Typing: SAVE', 'SAVE'])
+        self.assertEqual([f['capture_ms'] for f in saves], [17336, 17533])
+        chapters = [f['chapter'] for f in basic['frames']]
+        self.assertLess(chapters.index('Protect'), chapters.index('Save'))
+        self.assertLess(chapters.index('Save'), chapters.index('Reopen'))
+        commands = metadata('frog-cli-run-inspect.svg')['commands']
+        self.assertEqual(len(commands), 8)
+        self.assertIn('--screen-only', commands[3])
+        self.assertIn('read 0x10000000', commands[4])
+        self.assertIn('input-key', commands[5])
+        self.assertEqual(commands[3], commands[6])
+        self.assertEqual(commands[4], commands[7])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -18,7 +18,7 @@
   "source_revision": "a90f29d349f2349e6d0a6f4fe11f040feabf594d",
   "columns": 80,
   "height": 30,
-  "duration_ms": 26650,
+  "duration_ms": 28400,
   "frames": [
     {
       "start_ms": 0,
@@ -191,13 +191,29 @@
     {
       "start_ms": 10500,
       "hold_ms": 350,
+      "chapter": "Save",
+      "action": "Typing: SAVE",
+      "capture_ms": 17336,
+      "sha256": "5a045ce8b31b77971773c989288ab87d0de22b02a955a8b8e42a46a0497f58dd"
+    },
+    {
+      "start_ms": 10850,
+      "hold_ms": 1400,
+      "chapter": "Save",
+      "action": "SAVE",
+      "capture_ms": 17533,
+      "sha256": "01d743eaaa61f39406a5a6b596c661bed46eb6e6e8df2a2e2302574a55f39de9"
+    },
+    {
+      "start_ms": 12250,
+      "hold_ms": 350,
       "chapter": "Reopen",
       "action": "Typing: NEW TEMP",
       "capture_ms": 17708,
       "sha256": "ef48741758fc4205ca790d5fcb5eda769c5d567d3b6e9f13e83222ffccb7d749"
     },
     {
-      "start_ms": 10850,
+      "start_ms": 12600,
       "hold_ms": 350,
       "chapter": "Reopen",
       "action": "Typing: NEW TEMP",
@@ -205,7 +221,7 @@
       "sha256": "f5c82801e5acdc2bad3fd9182bef0054df1cc61642dc354c574549bfb543f6e3"
     },
     {
-      "start_ms": 11200,
+      "start_ms": 12950,
       "hold_ms": 1400,
       "chapter": "Reopen",
       "action": "NEW TEMP",
@@ -213,7 +229,7 @@
       "sha256": "d72579b4671c5d161b103d7432a9f32f727b3d3324bd05fdb51ca00079ff03cf"
     },
     {
-      "start_ms": 12600,
+      "start_ms": 14350,
       "hold_ms": 350,
       "chapter": "Reopen",
       "action": "Typing: OPEN TOUR",
@@ -221,7 +237,7 @@
       "sha256": "68b3a52e1b4154e8ef625bb66d579dffbc97bf2b1d5480464d8545f69700fc3c"
     },
     {
-      "start_ms": 12950,
+      "start_ms": 14700,
       "hold_ms": 350,
       "chapter": "Reopen",
       "action": "Typing: OPEN TOUR",
@@ -229,7 +245,7 @@
       "sha256": "5a8c212c85b76d33d2b20cf65f9d3b9b0f24a2ba7fcf2ea0450a1c37b3681e8a"
     },
     {
-      "start_ms": 13300,
+      "start_ms": 15050,
       "hold_ms": 350,
       "chapter": "Reopen",
       "action": "Typing: OPEN TOUR",
@@ -237,7 +253,7 @@
       "sha256": "6921ff15517551b01711b6b68d58b92d25e2cb9d762685be0cae73e56d8f0db5"
     },
     {
-      "start_ms": 13650,
+      "start_ms": 15400,
       "hold_ms": 1400,
       "chapter": "Reopen",
       "action": "OPEN TOUR",
@@ -245,7 +261,7 @@
       "sha256": "67210ce106acd3e2c98203c4523345fbf555b75949f1ad6e7d9dfe34a485e3f3"
     },
     {
-      "start_ms": 15050,
+      "start_ms": 16800,
       "hold_ms": 350,
       "chapter": "Execute",
       "action": "Typing: RUN",
@@ -253,7 +269,7 @@
       "sha256": "fff19487f448dbd6cb75ded5240427a5cb3d6ce25cf18491d5ed4bd61dcbbb1c"
     },
     {
-      "start_ms": 15400,
+      "start_ms": 17150,
       "hold_ms": 1400,
       "chapter": "Execute",
       "action": "RUN",
@@ -261,7 +277,7 @@
       "sha256": "60286e14667fe118475ec3907a38cbae37e897f3f0464e80c69d53ed41d3de8d"
     },
     {
-      "start_ms": 16800,
+      "start_ms": 18550,
       "hold_ms": 650,
       "chapter": "Execute",
       "action": "The same firmware runs the edited RAM source",
@@ -269,7 +285,7 @@
       "sha256": "60286e14667fe118475ec3907a38cbae37e897f3f0464e80c69d53ed41d3de8d"
     },
     {
-      "start_ms": 17450,
+      "start_ms": 19200,
       "hold_ms": 650,
       "chapter": "Execute",
       "action": "The same firmware runs the edited RAM source",
@@ -277,7 +293,7 @@
       "sha256": "60286e14667fe118475ec3907a38cbae37e897f3f0464e80c69d53ed41d3de8d"
     },
     {
-      "start_ms": 18100,
+      "start_ms": 19850,
       "hold_ms": 650,
       "chapter": "Execute",
       "action": "The same firmware runs the edited RAM source",
@@ -285,7 +301,7 @@
       "sha256": "a2dc5fab74b7693854e09eda6ba7510f20ac5cca9ee48260481a48b92140dc1e"
     },
     {
-      "start_ms": 18750,
+      "start_ms": 20500,
       "hold_ms": 650,
       "chapter": "Execute",
       "action": "The same firmware runs the edited RAM source",
@@ -293,7 +309,7 @@
       "sha256": "a2dc5fab74b7693854e09eda6ba7510f20ac5cca9ee48260481a48b92140dc1e"
     },
     {
-      "start_ms": 19400,
+      "start_ms": 21150,
       "hold_ms": 650,
       "chapter": "Execute",
       "action": "The same firmware runs the edited RAM source",
@@ -301,7 +317,7 @@
       "sha256": "a2dc5fab74b7693854e09eda6ba7510f20ac5cca9ee48260481a48b92140dc1e"
     },
     {
-      "start_ms": 20050,
+      "start_ms": 21800,
       "hold_ms": 650,
       "chapter": "Execute",
       "action": "The same firmware runs the edited RAM source",
@@ -309,7 +325,7 @@
       "sha256": "ef22b5db061c4620dd94c7383c80c7f7a161bb395ffc07a6b39a280d980b2e8d"
     },
     {
-      "start_ms": 20700,
+      "start_ms": 22450,
       "hold_ms": 650,
       "chapter": "Execute",
       "action": "The same firmware runs the edited RAM source",
@@ -317,7 +333,7 @@
       "sha256": "ef22b5db061c4620dd94c7383c80c7f7a161bb395ffc07a6b39a280d980b2e8d"
     },
     {
-      "start_ms": 21350,
+      "start_ms": 23100,
       "hold_ms": 650,
       "chapter": "Execute",
       "action": "The same firmware runs the edited RAM source",
@@ -325,7 +341,7 @@
       "sha256": "ef22b5db061c4620dd94c7383c80c7f7a161bb395ffc07a6b39a280d980b2e8d"
     },
     {
-      "start_ms": 22000,
+      "start_ms": 23750,
       "hold_ms": 650,
       "chapter": "Execute",
       "action": "The same firmware runs the edited RAM source",
@@ -333,7 +349,7 @@
       "sha256": "b21f9cf3fccdcdf1297320a3e41a0ecf3b412ae0d3e22f106fde3fd42a3d7111"
     },
     {
-      "start_ms": 22650,
+      "start_ms": 24400,
       "hold_ms": 4000,
       "chapter": "Execute",
       "action": "Edited program output: EDITED ON FROG, 1, 2, 3",
@@ -391,252 +407,256 @@
     <text id="row-43" y="13" font-family="monospace" font-size="14" textLength="88" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; OPEN TOU_</text>
     <text id="row-44" y="13" font-family="monospace" font-size="14" textLength="96" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; OPEN TOUR_</text>
     <text id="row-45" y="13" font-family="monospace" font-size="14" textLength="328" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> UNSAVED EDITS - SAVE OR USE NEW! / OPEN!</text>
-    <text id="row-46" y="13" font-family="monospace" font-size="14" textLength="480" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> TOUR              SAVED / CLEAN          106   / 4095 BYTES</text>
-    <text id="row-47" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 30 PRINT N                                                   |106   BYTES</text>
-    <text id="row-48" y="13" font-family="monospace" font-size="14" textLength="144" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> FILE SAVED TO RAM</text>
-    <text id="row-49" y="13" font-family="monospace" font-size="14" textLength="56" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; NEW _</text>
-    <text id="row-50" y="13" font-family="monospace" font-size="14" textLength="88" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; NEW TEMP_</text>
-    <text id="row-51" y="13" font-family="monospace" font-size="14" textLength="480" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> TEMP              SAVED / CLEAN          0     / 4095 BYTES</text>
-    <text id="row-52" y="13" font-family="monospace" font-size="14" textLength="576" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |RAM FILES</text>
-    <text id="row-53" y="13" font-family="monospace" font-size="14" textLength="536" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |TOUR</text>
-    <text id="row-54" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |106   BYTES</text>
-    <text id="row-55" y="13" font-family="monospace" font-size="14" textLength="544" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |SNAKE</text>
-    <text id="row-56" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |1919  BYTES</text>
-    <text id="row-57" y="13" font-family="monospace" font-size="14" textLength="88" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> NEW BUFFER</text>
-    <text id="row-58" y="13" font-family="monospace" font-size="14" textLength="96" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> FILE OPENED</text>
-    <text id="row-59" y="13" font-family="monospace" font-size="14" textLength="48" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; RUN_</text>
-    <text id="row-60" y="13" font-family="monospace" font-size="14" textLength="120" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> EDITED ON FROG</text>
-    <text id="row-61" y="13" font-family="monospace" font-size="14" textLength="64" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> RUNNING</text>
-    <text id="row-62" y="13" font-family="monospace" font-size="14" textLength="80" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> ESC  STOP</text>
+    <text id="row-46" y="13" font-family="monospace" font-size="14" textLength="56" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; SAVE_</text>
+    <text id="row-47" y="13" font-family="monospace" font-size="14" textLength="480" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> TOUR              SAVED / CLEAN          106   / 4095 BYTES</text>
+    <text id="row-48" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 30 PRINT N                                                   |106   BYTES</text>
+    <text id="row-49" y="13" font-family="monospace" font-size="14" textLength="144" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> FILE SAVED TO RAM</text>
+    <text id="row-50" y="13" font-family="monospace" font-size="14" textLength="56" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; NEW _</text>
+    <text id="row-51" y="13" font-family="monospace" font-size="14" textLength="88" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; NEW TEMP_</text>
+    <text id="row-52" y="13" font-family="monospace" font-size="14" textLength="480" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> TEMP              SAVED / CLEAN          0     / 4095 BYTES</text>
+    <text id="row-53" y="13" font-family="monospace" font-size="14" textLength="576" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |RAM FILES</text>
+    <text id="row-54" y="13" font-family="monospace" font-size="14" textLength="536" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |TOUR</text>
+    <text id="row-55" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |106   BYTES</text>
+    <text id="row-56" y="13" font-family="monospace" font-size="14" textLength="544" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |SNAKE</text>
+    <text id="row-57" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |1919  BYTES</text>
+    <text id="row-58" y="13" font-family="monospace" font-size="14" textLength="88" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> NEW BUFFER</text>
+    <text id="row-59" y="13" font-family="monospace" font-size="14" textLength="96" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> FILE OPENED</text>
+    <text id="row-60" y="13" font-family="monospace" font-size="14" textLength="48" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; RUN_</text>
+    <text id="row-61" y="13" font-family="monospace" font-size="14" textLength="120" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> EDITED ON FROG</text>
+    <text id="row-62" y="13" font-family="monospace" font-size="14" textLength="64" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> RUNNING</text>
+    <text id="row-63" y="13" font-family="monospace" font-size="14" textLength="80" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> ESC  STOP</text>
   </defs>
   <g class="motion" fill="#55ff55">
     <use href="#row-0" y="0" visibility="visible">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-9" y="0" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-1" y="16" visibility="visible">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-10" y="16" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.249530957;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.234154930;1.000000000" />
     </use>
     <use href="#row-38" y="16" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.249530957;0.393996248;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.234154930;0.382042254;1.000000000" />
     </use>
-    <use href="#row-46" y="16" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.393996248;0.420262664;0.512195122;0.577861163;1.000000000" />
+    <use href="#row-47" y="16" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.382042254;0.455985915;0.542253521;0.603873239;1.000000000" />
     </use>
-    <use href="#row-51" y="16" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.420262664;0.512195122;1.000000000" />
+    <use href="#row-52" y="16" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
     </use>
     <use href="#row-11" y="32" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-2" y="48" visibility="visible">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="visible;hidden;visible" keyTimes="0.000000000;0.026266417;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible" keyTimes="0.000000000;0.024647887;1.000000000" />
     </use>
     <use href="#row-12" y="48" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.249530957;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.234154930;1.000000000" />
     </use>
     <use href="#row-39" y="48" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.249530957;0.420262664;0.512195122;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.234154930;0.455985915;0.542253521;0.603873239;1.000000000" />
     </use>
-    <use href="#row-52" y="48" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.420262664;0.512195122;1.000000000" />
+    <use href="#row-53" y="48" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
     </use>
-    <use href="#row-60" y="48" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.577861163;1.000000000" />
+    <use href="#row-61" y="48" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.603873239;1.000000000" />
     </use>
     <use href="#row-3" y="64" visibility="visible">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-13" y="64" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.420262664;0.512195122;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.455985915;0.542253521;0.603873239;1.000000000" />
     </use>
-    <use href="#row-53" y="64" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.420262664;0.512195122;1.000000000" />
+    <use href="#row-54" y="64" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
     </use>
     <use href="#row-4" y="80" visibility="visible">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.026266417;0.679174484;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.024647887;0.698943662;1.000000000" />
     </use>
     <use href="#row-14" y="80" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.393996248;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.382042254;1.000000000" />
     </use>
-    <use href="#row-47" y="80" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.393996248;0.420262664;0.512195122;0.577861163;1.000000000" />
+    <use href="#row-48" y="80" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.382042254;0.455985915;0.542253521;0.603873239;1.000000000" />
     </use>
-    <use href="#row-54" y="80" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.420262664;0.512195122;1.000000000" />
+    <use href="#row-55" y="80" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
     </use>
     <use href="#row-5" y="96" visibility="visible">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.026266417;0.752345216;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.024647887;0.767605634;1.000000000" />
     </use>
     <use href="#row-15" y="96" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.420262664;0.512195122;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.455985915;0.542253521;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="96" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.420262664;0.512195122;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
     </use>
     <use href="#row-16" y="112" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.420262664;0.512195122;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.455985915;0.542253521;0.603873239;1.000000000" />
     </use>
-    <use href="#row-55" y="112" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.420262664;0.512195122;1.000000000" />
+    <use href="#row-56" y="112" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
     </use>
     <use href="#row-17" y="128" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.420262664;0.512195122;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.455985915;0.542253521;0.603873239;1.000000000" />
     </use>
-    <use href="#row-56" y="128" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.420262664;0.512195122;1.000000000" />
+    <use href="#row-57" y="128" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
     </use>
     <use href="#row-18" y="144" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.420262664;0.512195122;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.455985915;0.542253521;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="144" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.420262664;0.512195122;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
     </use>
     <use href="#row-19" y="160" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-20" y="176" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="192" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-22" y="208" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-23" y="224" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="240" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="256" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="272" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="288" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="304" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="320" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="336" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="352" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="368" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="384" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-21" y="400" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
     </use>
     <use href="#row-6" y="432" visibility="visible">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.249530957;0.825515947;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.234154930;0.836267606;1.000000000" />
     </use>
     <use href="#row-40" y="432" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.249530957;0.341463415;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.234154930;0.320422535;1.000000000" />
     </use>
     <use href="#row-45" y="432" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.341463415;0.393996248;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.320422535;0.382042254;1.000000000" />
     </use>
-    <use href="#row-48" y="432" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.393996248;0.420262664;1.000000000" />
-    </use>
-    <use href="#row-57" y="432" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.420262664;0.512195122;1.000000000" />
+    <use href="#row-49" y="432" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.382042254;0.455985915;1.000000000" />
     </use>
     <use href="#row-58" y="432" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.512195122;0.577861163;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
     </use>
-    <use href="#row-61" y="432" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.577861163;0.825515947;1.000000000" />
+    <use href="#row-59" y="432" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.542253521;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-62" y="432" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.603873239;0.836267606;1.000000000" />
     </use>
     <use href="#row-7" y="448" visibility="visible">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="visible;hidden;visible" keyTimes="0.000000000;0.013133208;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible" keyTimes="0.000000000;0.012323944;1.000000000" />
     </use>
     <use href="#row-8" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.013133208;0.026266417;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.012323944;0.024647887;1.000000000" />
     </use>
     <use href="#row-24" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.026266417;0.078799250;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.073943662;1.000000000" />
     </use>
     <use href="#row-25" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.078799250;0.091932458;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.073943662;0.086267606;1.000000000" />
     </use>
     <use href="#row-26" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.091932458;0.105065666;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.086267606;0.098591549;1.000000000" />
     </use>
     <use href="#row-27" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.105065666;0.118198874;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.098591549;0.110915493;1.000000000" />
     </use>
     <use href="#row-28" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.118198874;0.131332083;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.110915493;0.123239437;1.000000000" />
     </use>
     <use href="#row-29" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.131332083;0.144465291;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.123239437;0.135563380;1.000000000" />
     </use>
     <use href="#row-30" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.144465291;0.157598499;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.135563380;0.147887324;1.000000000" />
     </use>
     <use href="#row-31" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.157598499;0.170731707;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.147887324;0.160211268;1.000000000" />
     </use>
     <use href="#row-32" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.170731707;0.183864916;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.160211268;0.172535211;1.000000000" />
     </use>
     <use href="#row-33" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.183864916;0.196998124;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.172535211;0.184859155;1.000000000" />
     </use>
     <use href="#row-34" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.196998124;0.210131332;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.184859155;0.197183099;1.000000000" />
     </use>
     <use href="#row-35" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.210131332;0.223264540;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.197183099;0.209507042;1.000000000" />
     </use>
     <use href="#row-36" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.223264540;0.236397749;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.209507042;0.221830986;1.000000000" />
     </use>
     <use href="#row-37" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.236397749;0.249530957;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.221830986;0.234154930;1.000000000" />
     </use>
     <use href="#row-41" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.249530957;0.302063790;0.341463415;0.393996248;0.420262664;0.472795497;0.512195122;0.564727955;0.825515947;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.234154930;0.283450704;0.320422535;0.369718310;0.382042254;0.431338028;0.455985915;0.505281690;0.542253521;0.591549296;0.836267606;1.000000000" />
     </use>
     <use href="#row-42" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.302063790;0.315196998;0.472795497;0.485928705;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.283450704;0.295774648;0.505281690;0.517605634;1.000000000" />
     </use>
     <use href="#row-43" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.315196998;0.328330206;0.485928705;0.499061914;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.295774648;0.308098592;0.517605634;0.529929577;1.000000000" />
     </use>
     <use href="#row-44" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.328330206;0.341463415;0.499061914;0.512195122;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.308098592;0.320422535;0.529929577;0.542253521;1.000000000" />
     </use>
-    <use href="#row-49" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.393996248;0.407129456;1.000000000" />
+    <use href="#row-46" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.369718310;0.382042254;1.000000000" />
     </use>
     <use href="#row-50" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.407129456;0.420262664;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.431338028;0.443661972;1.000000000" />
     </use>
-    <use href="#row-59" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.564727955;0.577861163;1.000000000" />
+    <use href="#row-51" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.443661972;0.455985915;1.000000000" />
     </use>
-    <use href="#row-62" y="448" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="26.65s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.577861163;0.825515947;1.000000000" />
+    <use href="#row-60" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.591549296;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-63" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.603873239;0.836267606;1.000000000" />
     </use>
   </g>
   <g class="poster" fill="#55ff55">

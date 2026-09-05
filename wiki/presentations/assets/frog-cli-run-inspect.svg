@@ -11,7 +11,9 @@
     "python tools/uart_ctrl/uart_ctrl.py --port COM4 load-image --image-manifest workdir/build/software_images/hello-name/hello-name.image.json",
     "python tools/build/basic_computer_board.py --port COM4 --screen-only",
     "python tools/uart_ctrl/uart_ctrl.py --port COM4 read 0x10000000",
-    "$keys = @(@('left-shift','press'), @('a','tap'),\n          @('left-shift','release'), @('d','tap'), @('a','tap'), @('enter','tap'))\nforeach ($key in $keys) {\n  $r = python tools/uart_ctrl/uart_ctrl.py --port COM4 --json input-key $key[0] --action $key[1] | ConvertFrom-Json\n  if (-not $r.ok) { throw 'Keyboard packet failed' }\n  '{0} {1}: {2} events acknowledged' -f $key[0], $key[1], $r.responses.Count\n}"
+    "$keys = @(@('left-shift','press'), @('a','tap'),\n          @('left-shift','release'), @('d','tap'), @('a','tap'), @('enter','tap'))\nforeach ($key in $keys) {\n  $r = python tools/uart_ctrl/uart_ctrl.py --port COM4 --json input-key $key[0] --action $key[1] | ConvertFrom-Json\n  if (-not $r.ok) { throw 'Keyboard packet failed' }\n  '{0} {1}: {2} events acknowledged' -f $key[0], $key[1], $r.responses.Count\n}",
+    "python tools/build/basic_computer_board.py --port COM4 --screen-only",
+    "python tools/uart_ctrl/uart_ctrl.py --port COM4 read 0x10000000"
   ],
   "note": "6 September 2026 local date, COM4 at 1 Mbaud. Host WSL build and live UART image load; not Quartus programming. Output excerpts explicitly mark omissions. Screen glyph transliteration is labeled. Original firmware and four RAM files restored.",
   "source_revision": "a90f29d349f2349e6d0a6f4fe11f040feabf594d",
