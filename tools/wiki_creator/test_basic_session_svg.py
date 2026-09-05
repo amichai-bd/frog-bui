@@ -198,6 +198,10 @@ class BasicSessionSvgTests(unittest.TestCase):
             return json.loads(ET.parse(assets / name).getroot().find(f'{{{SVG}}}metadata').text)
         basic = metadata('frog-basic-edit.svg')
         self.assertEqual(len(basic['frames']), 42)
+        source = (assets.parent / 'frog-snake-execution-models.html').read_text(encoding='utf-8')
+        fallback_max = re.search(r'data-replay-seek min="0" max="([\d.]+)"', source)
+        self.assertEqual(float(fallback_max[1]) * 1000, basic['duration_ms'])
+        self.assertIn(f'data-replay-time>0 / {(basic["duration_ms"] + 999) // 1000} s', source)
         saves = [f for f in basic['frames'] if f['chapter'] == 'Save']
         self.assertEqual([f['action'] for f in saves], ['Typing: SAVE', 'SAVE'])
         self.assertEqual([f['capture_ms'] for f in saves], [17336, 17533])
