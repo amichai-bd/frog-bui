@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One CPU, Two Execution Models: C and BASIC Snake</title>
+<meta name="description" content="Compiled C versus BASIC interpreted by C on the FROG RISC-V CPU: architecture, memory, measured cost and FPGA evidence.">
+<link rel="stylesheet" href="assets/frog-presentation-series.css"><link rel="stylesheet" href="assets/frog-basic-learning.css"></head>
+<body><main class="deck-shell" aria-label="C and BASIC Snake presentation"><div class="slides">
+<section class="slide is-active" data-slide tabindex="-1">
+<header class="slide-head"><p class="eyebrow">FROG software lectures</p><h1>One CPU, Two Execution Models</h1><p class="lead">C and BASIC Snake on the same RISC-V FPGA computer</p></header>
+<div class="slide-canvas basic-columns"><figure><canvas data-snake-screen="snake-basic" role="img" aria-label="Actual FPGA VGA readback of BASIC Snake paused after eating food"></canvas><figcaption>BASIC Snake on the FPGA, paused at score 1.</figcaption></figure><div><h3>The experiment</h3><p>Implement the same game twice: once as compiled C and once as BASIC source interpreted by C.</p><p>Keep the CPU, input, display and game behavior comparable. Measure what changes in software.</p><p class="basic-note">The CPU executes RISC-V instructions in both cases.</p></div></div>
+<footer class="slide-foot"><span>FPGA evidence captured 5 September 2026</span><span>01 / 10</span></footer>
+<aside class="speaker-notes">Source: wiki/src/sw/platform-stack/snake-execution-models.md. Capture: snake-basic-food-paused.bin rendered with the image font; not a camera photograph.</aside></section>
+<section class="slide" data-slide tabindex="-1" hidden>
+<header class="slide-head"><p class="eyebrow">The execution boundary</p><h2>What the CPU executes</h2></header>
+<div class="slide-canvas"><table class="basic-table"><thead><tr><th>Stage</th><th>Compiled C</th><th>Interpreted BASIC</th></tr></thead><tbody>
+<tr><td>Author</td><td>Game rules in C</td><td>Game rules in numbered BASIC</td></tr><tr><td>Build</td><td>Compile game + services to RISC-V</td><td>Compile interpreter + services to RISC-V; embed BASIC text</td></tr><tr><td>CPU fetch</td><td>Instructions implementing game rules</td><td>Instructions implementing the interpreter</td></tr><tr><td>Each game update</td><td>Call the compiled C step function</td><td>Parse and execute BASIC statements</td></tr><tr><td>Program state</td><td>C structure</td><td>BASIC variables and integer array</td></tr></tbody></table>
+<p class="basic-note">BASIC is data to the CPU. The interpreter gives that data executable meaning; it never calls the native Snake step function.</p></div>
+<footer class="slide-foot"><span>snake_native_main.c · snake_basic_main.c · basic.c</span><span>02 / 10</span></footer></section>
+<section class="slide" data-slide tabindex="-1" hidden>
+<header class="slide-head"><p class="eyebrow">Comparable workloads</p><h2>One game contract</h2></header>
+<div class="slide-canvas basic-columns"><div><h3>Shared rules</h3><ul class="basic-steps"><li>44 × 21 arena, including walls.</li><li>Start at (12,10), length four; grow up to 96.</li><li>Reject reversal; detect body and wall collisions.</li><li>Permit movement into a vacating tail cell.</li><li>Use the same deterministic food policy.</li></ul></div><div><h3>Shared interaction</h3><p>Enter starts. WASD steers. P pauses, R resets and Q stops.</p><p>Keyboard polling, character translation, VGA services and the cooperative dispatcher are shared.</p><p>Game logic remains independently implemented in C and BASIC.</p></div></div>
+<footer class="slide-foot"><span>snake_compare_c.c · src/sw/assets/snake.bas · snake_platform.c</span><span>03 / 10</span></footer></section>
+<section class="slide" data-slide tabindex="-1" hidden>
+<header class="slide-head"><p class="eyebrow">Program representation</p><h2>The BASIC interpreter</h2></header>
+<div class="slide-canvas basic-columns"><pre class="basic-code">310 LET K = KEY()
+360 IF K = 119 THEN 410
+...
+550 LET X = X + 1
+...
+600 IF Y &lt; 1 THEN 800</pre><div><h3>Load once</h3><p>Validate numbered labels and index source-line pointers.</p><h3>Execute repeatedly</h3><p>Parse expressions, update variables, branch by label and call output services.</p><h3>Bound each dispatch</h3><p>Run at most 16 statements before returning to other tasks. YIELD marks a completed game tick.</p></div></div>
+<footer class="slide-foot"><span>26 variables · 256 array entries · 256 indexed lines · checked expression depth</span><span>04 / 10</span></footer></section>
+<section class="slide" data-slide tabindex="-1" hidden>
+<header class="slide-head"><p class="eyebrow">Software scheduling</p><h2>Input stays responsive</h2></header>
+<div class="slide-canvas"><table class="basic-table"><thead><tr><th>Task</th><th>Work per dispatch</th></tr></thead><tbody><tr><td>Keyboard</td><td>Poll up to eight events and queue translated characters.</td></tr><tr><td>Game</td><td>One native update or one bounded interpreter slice.</td></tr><tr><td>Heartbeat</td><td>Increment a counter independently of game progress.</td></tr></tbody></table>
+<p>Once a game tick completes, the cycle counter schedules the next: 250 ms horizontally or 500 ms vertically. The longer vertical delay compensates for taller text cells.</p><p class="basic-note">This is a cooperative executive, not a preemptive RTOS. No interrupts, priorities or independent task stacks were added.</p></div>
+<footer class="slide-foot"><span>25 MHz mcycle clock · waiting occurs outside measured game work</span><span>05 / 10</span></footer></section>
+<section class="slide" data-slide tabindex="-1" hidden>
+<header class="slide-head"><p class="eyebrow">Current build allocation</p><h2>Memory cost</h2></header>
+<div class="slide-canvas"><table class="basic-table"><thead><tr><th>Allocation</th><th>Native C image</th><th>BASIC image</th></tr></thead><tbody><tr><td>IMEM code + constants</td><td>7,408 bytes</td><td>10,340 bytes</td></tr><tr><td>Initialized DMEM</td><td>20 bytes</td><td>2,704 bytes</td></tr><tr><td>Zero-initialized DMEM</td><td>1,268 bytes</td><td>3,672 bytes</td></tr><tr><td>Reserved C stack</td><td>4,096 bytes</td><td>4,096 bytes</td></tr><tr><td>Total DMEM reservation</td><td>5,384 / 65,536 bytes</td><td>10,472 / 65,536 bytes</td></tr></tbody></table>
+<p>BASIC adds source text, the parser and VM state. The font occupies a separate 4 KiB window in both images.</p><p class="basic-note">Separate images make the comparison clearer; they are not evidence that memory was exhausted. Reserved stack size is not measured peak usage.</p></div>
+<footer class="slide-foot"><span>Builder .size output · RISC-V GCC build on 5 September 2026</span><span>06 / 10</span></footer></section>
+<section class="slide" data-slide tabindex="-1" hidden>
+<header class="slide-head"><p class="eyebrow">Measured active work</p><h2>Execution cost of one sampled move</h2></header>
+<div class="slide-canvas"><table class="basic-table"><thead><tr><th>CSR measurement</th><th>Native C</th><th>BASIC</th></tr></thead><tbody><tr><td>CPU cycles</td><td>322</td><td>148,884</td></tr><tr><td>Retired instructions</td><td>257</td><td>114,317</td></tr><tr><td>Time at 25 MHz</td><td>12.88 microseconds</td><td>5.96 milliseconds</td></tr></tbody></table>
+<p>The interpreter spends work parsing text and managing VM state. This sample costs about 462 times as many cycles, but still fits well within a 250 ms movement interval.</p><p class="basic-note">These are one observed move's active-work counters, summed across interpreter slices. They exclude scheduled waiting, input polling and heartbeat work. This is not a universal slowdown or worst-case benchmark.</p></div>
+<footer class="slide-foot"><span>Fresh FPGA UART telemetry · steady_move_metrics · counters mcycle and minstret</span><span>07 / 10</span></footer></section>
+<section class="slide" data-slide tabindex="-1" hidden>
+<header class="slide-head"><p class="eyebrow">Behavioral evidence</p><h2>Equal states and equal screens</h2></header>
+<div class="slide-canvas basic-columns"><figure><canvas data-snake-screen="snake-native" role="img" aria-label="FPGA native C Snake at score one with the same arena state as BASIC Snake"></canvas><figcaption>Native C at the same food-and-pause checkpoint.</figcaption></figure><div><p><strong>1,000,039</strong> host comparisons check state, the complete arena, score and scratch effects.</p><p>On FPGA, both images complete start, turns, food, pause, wall collision, quit and restart.</p><p>The 44 × 21 arena regions read over UART are byte-for-byte identical at the paused checkpoint.</p><p class="basic-note">Directed expected outcomes complement equivalence: two matching implementations could otherwise share a mistake.</p></div></div>
+<footer class="slide-foot"><span>Host sanitizer suite + separate physical FPGA acceptance</span><span>08 / 10</span></footer></section>
+<section class="slide" data-slide tabindex="-1" hidden>
+<header class="slide-head"><p class="eyebrow">Beyond one application</p><h2>Two live interpreters and host access</h2></header>
+<div class="slide-canvas"><ul class="basic-steps"><li>Two independent VMs repeatedly update arrays and verify checksums.</li><li>UART exchanges a 1 KiB data buffer with CPU-owned acknowledgment.</li><li>The host writes reserved VGA rows while the CPU animates another row.</li><li>Keyboard characters pass through the same input path; an order hash checks delivery.</li><li>CSR/trap self-tests and cycle rollover exercise additional CPU software contracts.</li></ul><p class="basic-note">The stress program tests cooperative progress and selected CSR behavior. It does not establish a full RTOS, worst-case deadlines or correctness of every RISC-V instruction.</p></div>
+<footer class="slide-foot"><span>basic_stress_main.c · basic_stress_board.py · real FPGA, not an RTL simulation claim</span><span>09 / 10</span></footer></section>
+<section class="slide" data-slide tabindex="-1" hidden>
+<header class="slide-head"><p class="eyebrow">Reproduce and extend</p><h2>Choose the execution model deliberately</h2></header>
+<div class="slide-canvas basic-columns"><div><h3>Compiled C</h3><p>Lower execution cost and direct access to platform APIs. Changing game logic requires rebuilding its machine-code image.</p><h3>Interpreted BASIC</h3><p>More runtime work and storage, but the game stays readable data. An editor can change that data without rebuilding the interpreter.</p></div><div><pre class="basic-code">python tools/build/basic_runtime.py test
+python tools/build/basic_experiment.py test
+python tools/build/basic_experiment.py build</pre><p>For the connected-board procedure and exact evidence boundaries, see <a href="../src/sw/platform-stack/snake-execution-models.md">the execution-model specification</a>.</p></div></div>
+<footer class="slide-foot"><span>No new RTL · no JIT · no standard BASIC compatibility claim</span><span>10 / 10</span></footer></section>
+</div><footer class="basic-toolbar"><span>FROG / C and BASIC Snake</span><nav aria-label="Slide navigation"><button id="previous" title="Previous slide" aria-label="Previous slide">&#8592;</button><span id="counter" aria-live="polite"></span><button id="next" title="Next slide" aria-label="Next slide">&#8594;</button></nav></footer></main><script src="assets/frog-snake-evidence.js"></script><script src="assets/frog-presentation-series.js"></script></body></html>
