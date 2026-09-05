@@ -7,6 +7,7 @@
   <meta name="description" content="Compiled C and interpreted BASIC on the same FROG CPU, with execution diagrams, source-backed measurements and recorded FPGA evidence.">
   <link rel="stylesheet" href="assets/frog-presentation-series.css">
   <link rel="stylesheet" href="assets/frog-basic-learning.css">
+  <link rel="stylesheet" href="assets/frog-svg-replay.css">
 </head>
 <body>
 <main class="deck-shell" aria-label="One CPU, Two Execution Models: C and BASIC Snake">
@@ -19,7 +20,7 @@
       </header>
       <div class="slide-canvas">
 <div class="opening-evidence"><figure class="evidence-screen"><canvas data-snake-screen="snake-basic" role="img" aria-label="Recorded FPGA readback: BASIC Snake at score 1."></canvas><figcaption>Recorded FPGA readback: BASIC Snake at score 1.</figcaption></figure><div><div class="basic-flow"><div class="flow-step"><strong>C game</strong><span>Compiler produces the game instructions.</span></div><div class="flow-step"><strong>BASIC game</strong><span>Compiled interpreter reads the game as text.</span></div></div><p class="takeaway">Both paths execute RISC-V instructions on the same hardware.</p></div></div>
-        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-1">What changes between the two images?</button></div>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-1">What changes between the two images?</button><button class="learn-more" type="button" data-deep-dive="recorded-session">Watch the BASIC session / 68 s</button></div>
       </div>
       <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_native_main.c; src/sw/runtime/snake_basic_main.c; assets/frog-snake-evidence.js.</aside>
       <footer class="slide-foot"><span>Same CPU / same platform / different program representation</span><span>01 / 10</span></footer>
@@ -283,8 +284,23 @@ python tools/build/basic_experiment.py build</pre><p>These commands test and bui
 </template>
 <script src="assets/frog-snake-evidence.js"></script>
 <!-- Reuse the established template/dialog controller and series navigation. -->
+<template id="recorded-session" data-kind="deep" data-title="Recorded FPGA session: create, save, edit and run">
+  <div class="svg-replay">
+    <iframe src="assets/frog-basic-session.svg" title="Animated SVG replay of real BASIC computer text snapshots"></iframe>
+    <div class="replay-controls">
+      <button class="control-button" type="button" data-replay-play aria-pressed="false" disabled>Play</button>
+      <button class="control-button" type="button" data-replay-restart disabled>Replay</button>
+      <input type="range" data-replay-seek min="0" max="68" step="0.05" value="0" aria-label="Recording position" disabled>
+      <output data-replay-time>0 / 68 s</output>
+    </div>
+    <p class="replay-caption" data-replay-caption>Loading the recorded BASIC session.</p>
+    <p class="replay-provenance">Recorded on the FPGA, 5 September 2026. 101 full VGA text snapshots, 19 keyboard commands. Timing is retimed for readability. No browser interpreter, camera video, or live connection. All original RAM files were restored.</p>
+    <a href="assets/frog-basic-session.svg" target="_blank" rel="noopener">Open standalone animated SVG</a>
+  </div>
+</template>
 <script src="assets/frog-vga-learning.js"></script>
 <script src="assets/frog-basic-learning.js"></script>
+<script src="assets/frog-svg-replay.js"></script>
 <script src="assets/frog-presentation-series.js"></script>
 </body>
 </html>
