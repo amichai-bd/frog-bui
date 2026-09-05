@@ -194,7 +194,13 @@ The approved page shell does not include a local `On this page` table-of-content
 panel. Documentation pages use only their hierarchical directory sidebar and
 the article consumes the remaining content area. F.R.O.G Overview has neither
 a directory sidebar nor a local table of contents; its article uses the full
-available content area subject to the shared readable maximum width. The Presentations hub also omits the directory sidebar and uses the full article width so its embedded deck remains legible.
+available content area subject to the shared readable maximum width. The
+Presentations hub also omits the directory sidebar and uses the full article
+width. At widths of 64rem and above, its six maintained deck cards form a
+compact three-column by two-row grid. The card set and legacy presentation link
+fit in the initial viewport at both 1366×768 and 1920×1080 at 100% zoom; the
+intermediate layout uses two columns, while narrow layouts stack cards and may
+scroll to preserve readable text.
 
 ## Warning And Error Contract
 

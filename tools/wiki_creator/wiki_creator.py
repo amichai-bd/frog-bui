@@ -62,42 +62,42 @@ PRESENTATION_SERIES = (
     (
         "FROG System Overview",
         "Whole System",
-        "How the custom CPU, software, memories, MMIO, physical I/O, FPGA integration, verification, and tools operate as one complete computer.",
+        "CPU, software, memories, physical I/O, verification, and tools working as one computer.",
         "frog-system-overview.html",
         "overview",
     ),
     (
         "Chip Design",
         "RTL + Verification",
-        "CPU pipeline, memory-mapped hardware, peripherals, clocks, debug, and retirement-based verification.",
+        "CPU pipeline, peripherals, clocks, debug, and retirement-based verification.",
         "frog-chip-design.html",
         "chip",
     ),
     (
         "DevOps & Engineering Infrastructure",
         "Build + CI + Automation",
-        "The evidence-driven path from Issue and worktree through builds, CI, artifacts, FPGA deployment, and Wiki publication.",
+        "Issues, worktrees, builds, CI, FPGA deployment, evidence, and Wiki publication.",
         "frog-devops-engineering-infrastructure.html",
         "devops",
     ),
     (
         "CPU Software Stack",
         "Runtime + Libraries",
-        "Reset, linker placement, crt0, traps, MMIO, formatted I/O, text support, and coordinated software images.",
+        "Reset, linking, runtime, MMIO, formatted I/O, and coordinated program images.",
         "frog-cpu-software-stack.html",
         "software",
     ),
     (
         "VGA Architecture",
         "Display Pipeline",
-        "Text and font memories, glyph lookup, raster timing, dual-clock scanout, and timed-pixel verification.",
+        "Text memories, glyph lookup, raster timing, scanout, and pixel verification.",
         "frog-vga-architecture.html",
         "vga",
     ),
     (
         "FROG stdio — Hardware & Software Architecture",
         "C I/O + FPGA Interfaces",
-        "Follow one printed character to VGA pixels, then follow a keyboard action back into a typed C value—with implementation deep dives on demand.",
+        "Trace printed characters to pixels and keyboard input back to typed C values.",
         "frog-stdio-hardware-software-architecture.html",
         "stdio",
     ),
@@ -614,7 +614,10 @@ def render_shell(page: Page, pages: list[Page], trees: dict[str, TreeNode], body
         title=html.escape(page.title),
         top_nav=top_nav_html(page, pages, trees),
         sidebar=sidebar_block,
-        layout_class=" with-sidebar" if sidebar else "",
+        layout_class=(" with-sidebar" if sidebar else "") + (
+            " presentations-layout" if page.section == "Presentations" else ""
+        ),
+        shell_class=" presentations-shell" if page.section == "Presentations" else "",
         breadcrumbs=breadcrumbs_html(page, pages, trees),
         article_class=(
             " atlas-article" if page.section == "Execution Atlas"
