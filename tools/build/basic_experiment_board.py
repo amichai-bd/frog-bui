@@ -13,6 +13,7 @@ from tools.build.memory_map import load_repo_model
 from tools.uart_ctrl.d2xx_transport import D2XXTransport
 from tools.uart_ctrl.protocol import Opcode, Request, Response
 from tools.uart_ctrl.uart_ctrl import TransportError, TransportTimeoutError, set2_key_action
+from tools.uart_ctrl.uart_ctrl import _resolve_manifest_artifact
 
 
 def require(condition, message="FPGA acceptance check failed"):
@@ -31,6 +32,21 @@ def read_symbols(path):
         except ValueError:
             continue
     return result
+
+
+def image_fingerprint(manifest_path):
+    raw = manifest_path.read_bytes()
+    manifest = json.loads(raw)
+    hashes = {"manifest": hashlib.sha256(raw).hexdigest()}
+    for region in ("imem", "dmem", "vga_text", "vga_font"):
+        path = _resolve_manifest_artifact(manifest_path, manifest["memory_outputs"][region])
+        artifact = manifest["artifacts"][region + "_mif"]
+        require(path == _resolve_manifest_artifact(manifest_path, artifact["path"]),
+                "Loaded MIF differs from declared artifact")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        require(digest == artifact["sha256"], "MIF hash mismatch: " + str(path))
+        hashes[region] = digest
+    return hashes
 
 
 class Board:
@@ -71,6 +87,8 @@ class Board:
 def test(selector, port):
     output = ROOT / "workdir/basic"
     folder = ROOT / "workdir/build/software_images" / selector
+    manifest_path = folder / (selector + ".image.json")
+    loaded_hashes = image_fingerprint(manifest_path)
     address = read_symbols(folder / (selector + ".symbols"))["snake_metrics"]
     command = [sys.executable, "tools/uart_ctrl/uart_ctrl.py", "--port", port,
                "--transport", "d2xx", "--json", "load-image", "--image-manifest",
@@ -143,6 +161,8 @@ def test(selector, port):
         require(b"READY" in screen("restart"))
         report["final_metrics"] = metrics()
     report["status"] = "PASS"
+    require(image_fingerprint(manifest_path) == loaded_hashes, "Image inputs changed during acceptance")
+    report["loaded_mif_sha256"] = loaded_hashes
     (output / (selector + "-board.json")).write_text(json.dumps(report, indent=2), encoding="ascii")
     print(json.dumps(report), flush=True)
 
