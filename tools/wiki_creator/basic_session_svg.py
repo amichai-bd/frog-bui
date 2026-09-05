@@ -14,11 +14,15 @@ ET.register_namespace("", SVG)
 
 def transcript_recording(transcript: dict) -> dict:
     """Paginate captured output; reveal lines with teaching holds, not fake timings."""
-    if not isinstance(transcript, dict) or not transcript.get("steps"):
+    if (not isinstance(transcript, dict) or not isinstance(transcript.get("steps"), list)
+            or not transcript["steps"]):
         raise ValueError("Transcript needs a nonempty steps array")
     columns, height = 96, 36
     frames = []
     for step in transcript["steps"]:
+        if (not isinstance(step, dict)
+                or any(not isinstance(step.get(key), str) for key in ("mode", "label", "command", "output"))):
+            raise ValueError("Each transcript step needs string mode, label, command and output")
         mode = step["mode"]
         if mode not in ("live", "dry-run", "host") or type(step["exit_code"]) is not int:
             raise ValueError("Each step needs live/dry-run/host mode and integer exit_code")

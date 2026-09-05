@@ -27,6 +27,9 @@ class BasicSessionSvgTests(unittest.TestCase):
             transcript["steps"][0]["mode"] = mode
             with self.assertRaises(ValueError):
                 render(transcript)
+        for steps in ("wrong", [None], [{"output": None}], []):
+            with self.assertRaises(ValueError):
+                render({"steps": steps})
 
     def test_all_cli_replay_frames_and_links(self):
         base = Path(__file__).resolve().parents[2] / "wiki/presentations"
