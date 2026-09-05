@@ -1,563 +1,247 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 576" role="img" aria-labelledby="title description">
-  <title id="title">Host Keys Become Program Input</title>
-  <desc id="description">Captured CLI output in editable ASCII. Commands and results are paginated and retimed, not a real-time terminal video. Each command identifies live, dry-run or host execution. Reduced motion shows the first frame.</desc>
+  <title id="title">A Name Travels Through frog_scanf</title>
+  <desc id="description">Real FPGA UART commands and readback, retimed for teaching. Full 80x30 screen included, with CP437 DB mapped to ASCII # and 04 to *. Stale Snake content is deliberately retained. No live connection or physical PS/2 test.</desc>
   <metadata id="recording">{
-  "captured_utc": "2026-09-05T21:01:04.237521+00:00",
-  "firmware_sha256": null,
+  "captured_utc": "2026-09-05T21:54:05.702397+00:00",
+  "firmware_sha256": "325733297b3f59b321195d3ea679b0bc992ec160eb28daf439a80f85359bc666",
   "restored": true,
   "commands": [
-    "python tools/uart_ctrl/uart_ctrl.py --dry-run input-key a --action tap",
-    "python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key escape --action tap",
-    "python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key left-shift --action press",
-    "python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key h --action tap",
-    "python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key e --action tap",
-    "python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key l --action tap",
-    "python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key p --action tap",
-    "python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key left-shift --action release",
-    "python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key enter --action tap",
-    "python -c \"from tools.build.basic_experiment_board import Board; from tools.build.memory_map import load_repo_model; from pathlib import Path; b=Board('COM4'); raw=b''.join(w.to_bytes(4,'little') for w in b.read(load_repo_model(Path.cwd()).region('vga_text').base,600)); b.transport.close(); print('Full VGA text: 2400 bytes, 80 columns x 30 rows'); print('\\n'.join(raw[i:i+80].decode('ascii').rstrip() for i in range(0,2400,80)))\""
+    "python tools/build/basic_computer_board.py --port COM4 --screen-only",
+    "$keys = @(@('left-shift','press'), @('a','tap'),\n          @('left-shift','release'), @('d','tap'), @('a','tap'), @('enter','tap'))\nforeach ($key in $keys) {\n  $r = python tools/uart_ctrl/uart_ctrl.py --port COM4 --json input-key $key[0] --action $key[1] | ConvertFrom-Json\n  if (-not $r.ok) { throw 'Keyboard packet failed' }\n  '{0} {1}: {2} events acknowledged' -f $key[0], $key[1], $r.responses.Count\n}"
   ],
-  "note": "Real command output, retimed and paginated. Excerpts mark omitted lines. Checkout paths shortened; non-ASCII output escaped. Live COM4 1 Mbaud. Firmware and four RAM files preserved; Snake start screen restored. Load/synthesis are dry-run only.",
-  "source_revision": "4d82662f24ca0efca7b121c85a829acf7045cb71",
+  "note": "6 September 2026 local date, COM4 at 1 Mbaud. Host WSL build and live UART image load; not Quartus programming. Output excerpts explicitly mark omissions. Screen glyph transliteration is labeled. Original firmware and four RAM files restored.",
+  "source_revision": "a90f29d349f2349e6d0a6f4fe11f040feabf594d",
   "columns": 96,
   "height": 36,
-  "duration_ms": 66000,
+  "duration_ms": 34000,
   "frames": [
     {
       "start_ms": 0,
-      "hold_ms": 1500,
-      "chapter": "DRY-RUN",
-      "action": "Set-2 make and break: packet plan, no key sent",
-      "capture_ms": 124,
-      "sha256": "97bb377072b09ec6f99efa587870b0010dde1eb0fe0094c54b57354feafbe6f6"
-    },
-    {
-      "start_ms": 1500,
-      "hold_ms": 4500,
-      "chapter": "DRY-RUN",
-      "action": "Set-2 make and break: packet plan, no key sent",
-      "capture_ms": 124,
-      "sha256": "3188aec173290839c2547b028a9e9da97921ed2e9af71834a9bb90c7b70653e2"
-    },
-    {
-      "start_ms": 6000,
-      "hold_ms": 1500,
-      "chapter": "LIVE",
-      "action": "Keyboard event: leave Snake for the BASIC editor",
-      "capture_ms": 274,
-      "sha256": "669496eadabb096ef4718beab23ae9713095fc640ef0636d34a8d024cde61a96"
-    },
-    {
-      "start_ms": 7500,
       "hold_ms": 4500,
       "chapter": "LIVE",
-      "action": "Keyboard event: leave Snake for the BASIC editor",
-      "capture_ms": 274,
-      "sha256": "7436c9e27d16d82abaa92822cf55a7410d30713e2c51edd828166a0de34d3fda"
+      "action": "Read all 2400 text cells while the application runs.",
+      "capture_ms": null,
+      "sha256": "25ecb21e34528c4464ab7b496eea776a5d3733cf5b5051c8043be853c521e9e2"
+    },
+    {
+      "start_ms": 4500,
+      "hold_ms": 7500,
+      "chapter": "VGA READBACK",
+      "action": "The name prompt is visible; old Snake cells also remain. This is the actual readback.",
+      "capture_ms": null,
+      "sha256": "641308e37f99ad0e5ee580e76b83c09bcdf8345a047283c673a8c6721e115dcb"
     },
     {
       "start_ms": 12000,
-      "hold_ms": 1500,
+      "hold_ms": 10000,
       "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 269,
-      "sha256": "3f437b5d68ef15bb56ce51f29b07dfe95e347826c80b92a475adcda8cfc2b938"
+      "action": "Type Ada and Enter: each Set-2 event is acknowledged",
+      "capture_ms": null,
+      "sha256": "fd914ea360b734b5cb8a6f808638055292331239ea2a65c55fb3eb4d820e1c04"
     },
     {
-      "start_ms": 13500,
+      "start_ms": 22000,
       "hold_ms": 4500,
       "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 269,
-      "sha256": "d02ea585b0ce8f2cc3ed07603aa5e5d5a8d0e3c234f4f120998ea1c50e9e2b53"
+      "action": "Read all 2400 text cells while the application runs.",
+      "capture_ms": null,
+      "sha256": "25ecb21e34528c4464ab7b496eea776a5d3733cf5b5051c8043be853c521e9e2"
     },
     {
-      "start_ms": 18000,
-      "hold_ms": 1500,
-      "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 260,
-      "sha256": "9471087ad0b26c2c8cfc29efbbc7d45c0bdbfa22a4c0408ad2a2c1f4e8265f9c"
-    },
-    {
-      "start_ms": 19500,
-      "hold_ms": 4500,
-      "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 260,
-      "sha256": "fd28a0c6dd833a1b9bbe039d4f7f183af60092ccdc339ff283019ca778e8113a"
-    },
-    {
-      "start_ms": 24000,
-      "hold_ms": 1500,
-      "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 273,
-      "sha256": "31bee7f9325889b6af045b51b98e9a70a719ffd1674fcc343fd4ecac257987d2"
-    },
-    {
-      "start_ms": 25500,
-      "hold_ms": 4500,
-      "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 273,
-      "sha256": "665454fa6f262172b7e63cf202f34b8d7b131559e03a6e8bf5a6b7e37cec5ce7"
-    },
-    {
-      "start_ms": 30000,
-      "hold_ms": 1500,
-      "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 275,
-      "sha256": "a14c4cdb4e9f2c19696359e98f2192ba52c87555ca5448e8ebf609ef3f35c0f8"
-    },
-    {
-      "start_ms": 31500,
-      "hold_ms": 4500,
-      "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 275,
-      "sha256": "1327eed1fefc7db1aeaee38661a002b5923b31d8a306429b17f7676b75d10461"
-    },
-    {
-      "start_ms": 36000,
-      "hold_ms": 1500,
-      "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 269,
-      "sha256": "de21343ea3ed5930e30206b363a076bdb92913b9c9233a00104bd44b48efaabb"
-    },
-    {
-      "start_ms": 37500,
-      "hold_ms": 4500,
-      "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 269,
-      "sha256": "85c409ba20baad9489ec82e4734b14446c4c452cb625f01b18d777fe51e67d5c"
-    },
-    {
-      "start_ms": 42000,
-      "hold_ms": 1500,
-      "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 260,
-      "sha256": "88aaf9575b1c9f174e178ad01cb9ffb56ef88d19a9fdcde6393ab6eacc9d53ed"
-    },
-    {
-      "start_ms": 43500,
-      "hold_ms": 4500,
-      "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 260,
-      "sha256": "3aa1ba6115519c89469029ab31221b6afac974142634304aef48292bb3042066"
-    },
-    {
-      "start_ms": 48000,
-      "hold_ms": 1500,
-      "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 252,
-      "sha256": "3966b790284ee86fdd18997d31b9b7cfece0f6d2c8f369373615794e8c149fe8"
-    },
-    {
-      "start_ms": 49500,
-      "hold_ms": 4500,
-      "chapter": "LIVE",
-      "action": "Type HELP through the shared keyboard FIFO",
-      "capture_ms": 252,
-      "sha256": "48168ba75221a7dea80c843c146ab646e48802756e8ea5560bcb7adf88fc97fb"
-    },
-    {
-      "start_ms": 54000,
-      "hold_ms": 1500,
-      "chapter": "LIVE",
-      "action": "Read all 2400 text bytes: the FPGA program answered HELP",
-      "capture_ms": 394,
-      "sha256": "a7506a75e02cf6e5e237bed995d98168e04e2fc76a01c2d404541608a317d9da"
-    },
-    {
-      "start_ms": 55500,
-      "hold_ms": 4500,
-      "chapter": "LIVE",
-      "action": "Read all 2400 text bytes: the FPGA program answered HELP",
-      "capture_ms": 394,
-      "sha256": "2033a5cbd1909b9d7c9b431bcbb1e1bed619b7461083261751e59cf911f58eff"
-    },
-    {
-      "start_ms": 60000,
-      "hold_ms": 1500,
-      "chapter": "LIVE",
-      "action": "Read all 2400 text bytes: the FPGA program answered HELP",
-      "capture_ms": 394,
-      "sha256": "c768fd4da59de9606cf2f7edaed6059a3daf98c9ef1a511f4802ea58652b8981"
-    },
-    {
-      "start_ms": 61500,
-      "hold_ms": 4500,
-      "chapter": "LIVE",
-      "action": "Read all 2400 text bytes: the FPGA program answered HELP",
-      "capture_ms": 394,
-      "sha256": "e63edb56c78ea43aa08b0b6fed5610ee41f5e55a6b63aae7d10fa5d1599a6cf3"
+      "start_ms": 26500,
+      "hold_ms": 7500,
+      "chapter": "VGA READBACK",
+      "action": "Hello Ada! is visible. Stale Snake cells remain; success does not prove a clean display.",
+      "capture_ms": null,
+      "sha256": "264c2a09f6e399aa6a4c101c8b012a6154c0e4efff8c66834a232bccbb67e2ca"
     }
   ]
 }</metadata>
   <style>svg{background:#000}.poster{display:none} @media(prefers-reduced-motion:reduce){svg:not(.motion-enabled) .motion{display:none} svg:not(.motion-enabled) .poster{display:inline}}</style>
   <rect width="768" height="576" fill="#000" />
   <defs>
-    <text id="row-0" y="13" font-family="monospace" font-size="14" textLength="280" lengthAdjust="spacingAndGlyphs" xml:space="preserve">FROG CLI / 1 of 1 / RETIMED CAPTURE</text>
-    <text id="row-1" y="13" font-family="monospace" font-size="14" textLength="448" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[DRY-RUN] Set-2 make and break: packet plan, no key sent</text>
-    <text id="row-2" y="13" font-family="monospace" font-size="14" textLength="576" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ python tools/uart_ctrl/uart_ctrl.py --dry-run input-key a --action tap</text>
-    <text id="row-3" y="13" font-family="monospace" font-size="14" textLength="96" lengthAdjust="spacingAndGlyphs" xml:space="preserve">RESULT: PASS</text>
-    <text id="row-4" y="13" font-family="monospace" font-size="14" textLength="144" lengthAdjust="spacingAndGlyphs" xml:space="preserve">command: input-key</text>
-    <text id="row-5" y="13" font-family="monospace" font-size="14" textLength="104" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mode: dry-run</text>
-    <text id="row-6" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x00 opcode=application-input address=0x00000000 data=0x0000001c burst=1 crc=0xfcab</text>
-    <text id="row-7" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a5012000000000001c0000000101abfc</text>
-    <text id="row-8" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x01 opcode=application-input address=0x00000000 data=0x00001cf0 burst=1 crc=0x4d2a</text>
-    <text id="row-9" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501200100000000f01c000003012a4d</text>
-    <text id="row-10" y="13" font-family="monospace" font-size="14" textLength="440" lengthAdjust="spacingAndGlyphs" xml:space="preserve">note: input-key a tap planned 2 complete Set-2 event(s)</text>
-    <text id="row-11" y="13" font-family="monospace" font-size="14" textLength="64" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[exit 0]</text>
-    <text id="row-12" y="13" font-family="monospace" font-size="14" textLength="440" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[LIVE] Keyboard event: leave Snake for the BASIC editor</text>
-    <text id="row-13" y="13" font-family="monospace" font-size="14" textLength="632" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key escape --action tap</text>
-    <text id="row-14" y="13" font-family="monospace" font-size="14" textLength="80" lengthAdjust="spacingAndGlyphs" xml:space="preserve">mode: live</text>
-    <text id="row-15" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x00 opcode=application-input address=0x00000000 data=0x00000076 burst=1 crc=0x25b1</text>
-    <text id="row-16" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501200000000000760000000101b125</text>
-    <text id="row-17" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x01 opcode=application-input address=0x00000000 data=0x000076f0 burst=1 crc=0x1258</text>
-    <text id="row-18" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501200100000000f076000003015812</text>
-    <text id="row-19" y="13" font-family="monospace" font-size="14" textLength="432" lengthAdjust="spacingAndGlyphs" xml:space="preserve">response seq=0x00 status=ok data=0x00000001 crc=0x7a58</text>
-    <text id="row-20" y="13" font-family="monospace" font-size="14" textLength="432" lengthAdjust="spacingAndGlyphs" xml:space="preserve">response seq=0x01 status=ok data=0x00000002 crc=0x0a93</text>
-    <text id="row-21" y="13" font-family="monospace" font-size="14" textLength="480" lengthAdjust="spacingAndGlyphs" xml:space="preserve">note: input-key escape tap planned 2 complete Set-2 event(s)</text>
-    <text id="row-22" y="13" font-family="monospace" font-size="14" textLength="392" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[LIVE] Type HELP through the shared keyboard FIFO</text>
-    <text id="row-23" y="13" font-family="monospace" font-size="14" textLength="680" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key left-shift --action press</text>
-    <text id="row-24" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x00 opcode=application-input address=0x00000000 data=0x00000012 burst=1 crc=0x7c08</text>
-    <text id="row-25" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501200000000000120000000101087c</text>
-    <text id="row-26" y="13" font-family="monospace" font-size="14" textLength="528" lengthAdjust="spacingAndGlyphs" xml:space="preserve">note: input-key left-shift press planned 1 complete Set-2 event(s)</text>
-    <text id="row-27" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key h --action tap</text>
-    <text id="row-28" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x00 opcode=application-input address=0x00000000 data=0x00000033 burst=1 crc=0x0ca0</text>
-    <text id="row-29" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501200000000000330000000101a00c</text>
-    <text id="row-30" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x01 opcode=application-input address=0x00000000 data=0x000033f0 burst=1 crc=0x2067</text>
-    <text id="row-31" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501200100000000f033000003016720</text>
-    <text id="row-32" y="13" font-family="monospace" font-size="14" textLength="440" lengthAdjust="spacingAndGlyphs" xml:space="preserve">note: input-key h tap planned 2 complete Set-2 event(s)</text>
-    <text id="row-33" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key e --action tap</text>
-    <text id="row-34" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x00 opcode=application-input address=0x00000000 data=0x00000024 burst=1 crc=0xde65</text>
-    <text id="row-35" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a50120000000000024000000010165de</text>
-    <text id="row-36" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x01 opcode=application-input address=0x00000000 data=0x000024f0 burst=1 crc=0x43e9</text>
-    <text id="row-37" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501200100000000f02400000301e943</text>
-    <text id="row-38" y="13" font-family="monospace" font-size="14" textLength="440" lengthAdjust="spacingAndGlyphs" xml:space="preserve">note: input-key e tap planned 2 complete Set-2 event(s)</text>
-    <text id="row-39" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key l --action tap</text>
-    <text id="row-40" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x00 opcode=application-input address=0x00000000 data=0x0000004b burst=1 crc=0x447e</text>
-    <text id="row-41" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a5012000000000004b00000001017e44</text>
-    <text id="row-42" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x01 opcode=application-input address=0x00000000 data=0x00004bf0 burst=1 crc=0x3fcc</text>
-    <text id="row-43" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501200100000000f04b00000301cc3f</text>
-    <text id="row-44" y="13" font-family="monospace" font-size="14" textLength="440" lengthAdjust="spacingAndGlyphs" xml:space="preserve">note: input-key l tap planned 2 complete Set-2 event(s)</text>
-    <text id="row-45" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key p --action tap</text>
-    <text id="row-46" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x00 opcode=application-input address=0x00000000 data=0x0000004d burst=1 crc=0xc99f</text>
-    <text id="row-47" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a5012000000000004d00000001019fc9</text>
-    <text id="row-48" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x01 opcode=application-input address=0x00000000 data=0x00004df0 burst=1 crc=0xf249</text>
-    <text id="row-49" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501200100000000f04d0000030149f2</text>
-    <text id="row-50" y="13" font-family="monospace" font-size="14" textLength="440" lengthAdjust="spacingAndGlyphs" xml:space="preserve">note: input-key p tap planned 2 complete Set-2 event(s)</text>
-    <text id="row-51" y="13" font-family="monospace" font-size="14" textLength="696" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key left-shift --action release</text>
-    <text id="row-52" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x00 opcode=application-input address=0x00000000 data=0x000012f0 burst=1 crc=0x5acb</text>
-    <text id="row-53" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501200000000000f01200000301cb5a</text>
-    <text id="row-54" y="13" font-family="monospace" font-size="14" textLength="432" lengthAdjust="spacingAndGlyphs" xml:space="preserve">response seq=0x00 status=ok data=0x00000002 crc=0xd2da</text>
-    <text id="row-55" y="13" font-family="monospace" font-size="14" textLength="544" lengthAdjust="spacingAndGlyphs" xml:space="preserve">note: input-key left-shift release planned 1 complete Set-2 event(s)</text>
-    <text id="row-56" y="13" font-family="monospace" font-size="14" textLength="624" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ python tools/uart_ctrl/uart_ctrl.py --port COM4 input-key enter --action tap</text>
-    <text id="row-57" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x00 opcode=application-input address=0x00000000 data=0x0000005a burst=1 crc=0x1b5a</text>
-    <text id="row-58" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a5012000000000005a00000001015a1b</text>
-    <text id="row-59" y="13" font-family="monospace" font-size="14" textLength="760" lengthAdjust="spacingAndGlyphs" xml:space="preserve">request seq=0x01 opcode=application-input address=0x00000000 data=0x00005af0 burst=1 crc=0x91c7</text>
-    <text id="row-60" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">packet=a501200100000000f05a00000301c791</text>
-    <text id="row-61" y="13" font-family="monospace" font-size="14" textLength="472" lengthAdjust="spacingAndGlyphs" xml:space="preserve">note: input-key enter tap planned 2 complete Set-2 event(s)</text>
-    <text id="row-62" y="13" font-family="monospace" font-size="14" textLength="280" lengthAdjust="spacingAndGlyphs" xml:space="preserve">FROG CLI / 1 of 2 / RETIMED CAPTURE</text>
-    <text id="row-63" y="13" font-family="monospace" font-size="14" textLength="504" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[LIVE] Read all 2400 text bytes: the FPGA program answered HELP</text>
-    <text id="row-64" y="13" font-family="monospace" font-size="14" textLength="752" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ python -c "from tools.build.basic_experiment_board import Board; from tools.build.memory_map</text>
-    <text id="row-65" y="13" font-family="monospace" font-size="14" textLength="528" lengthAdjust="spacingAndGlyphs" xml:space="preserve">import load_repo_model; from pathlib import Path; b=Board('COM4');</text>
-    <text id="row-66" y="13" font-family="monospace" font-size="14" textLength="352" lengthAdjust="spacingAndGlyphs" xml:space="preserve">raw=b''.join(w.to_bytes(4,'little') for w in</text>
-    <text id="row-67" y="13" font-family="monospace" font-size="14" textLength="688" lengthAdjust="spacingAndGlyphs" xml:space="preserve">b.read(load_repo_model(Path.cwd()).region('vga_text').base,600)); b.transport.close();</text>
-    <text id="row-68" y="13" font-family="monospace" font-size="14" textLength="456" lengthAdjust="spacingAndGlyphs" xml:space="preserve">print('Full VGA text: 2400 bytes, 80 columns x 30 rows');</text>
-    <text id="row-69" y="13" font-family="monospace" font-size="14" textLength="648" lengthAdjust="spacingAndGlyphs" xml:space="preserve">print('\n'.join(raw[i:i+80].decode('ascii').rstrip() for i in range(0,2400,80)))"</text>
-    <text id="row-70" y="13" font-family="monospace" font-size="14" textLength="376" lengthAdjust="spacingAndGlyphs" xml:space="preserve">Full VGA text: 2400 bytes, 80 columns x 30 rows</text>
-    <text id="row-71" y="13" font-family="monospace" font-size="14" textLength="176" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> FROG BASIC / COMMANDS</text>
-    <text id="row-72" y="13" font-family="monospace" font-size="14" textLength="440" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> NEW name       OPEN name       SAVE [name]       FILES</text>
-    <text id="row-73" y="13" font-family="monospace" font-size="14" textLength="424" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> LIST [line]    EDIT line       DELETE name       RUN</text>
-    <text id="row-74" y="13" font-family="monospace" font-size="14" textLength="552" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> Numbered text inserts or replaces a line; a number alone deletes it.</text>
-    <text id="row-75" y="13" font-family="monospace" font-size="14" textLength="464" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> EDIT recalls a line. Backspace edits it. Enter stores it.</text>
-    <text id="row-76" y="13" font-family="monospace" font-size="14" textLength="432" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> Escape stops running BASIC and returns to the editor.</text>
-    <text id="row-77" y="13" font-family="monospace" font-size="14" textLength="488" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> NEW! / OPEN! discard unsaved edits. SAVE! permits overwrite.</text>
-    <text id="row-78" y="13" font-family="monospace" font-size="14" textLength="520" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> PRINT string or number. WAIT milliseconds. KEY() is nonblocking.</text>
-    <text id="row-79" y="13" font-family="monospace" font-size="14" textLength="536" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> DRAW x,y,glyph uses an 80x23 canvas. PEEK/POKE use scratch 0..255.</text>
-    <text id="row-80" y="13" font-family="monospace" font-size="14" textLength="528" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> Four files, 4095 source bytes each. RAM files disappear on reset.</text>
-    <text id="row-81" y="13" font-family="monospace" font-size="14" textLength="280" lengthAdjust="spacingAndGlyphs" xml:space="preserve">FROG CLI / 2 of 2 / RETIMED CAPTURE</text>
-    <text id="row-82" y="13" font-family="monospace" font-size="14" textLength="40" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> HELP</text>
-    <text id="row-83" y="13" font-family="monospace" font-size="14" textLength="24" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; _</text>
+    <text id="row-0" y="13" font-family="monospace" font-size="14" textLength="288" lengthAdjust="spacingAndGlyphs" xml:space="preserve">FROG / LIVE / READ THE ENTIRE SCREEN</text>
+    <text id="row-1" y="13" font-family="monospace" font-size="14" textLength="560" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ python tools/build/basic_computer_board.py --port COM4 --screen-only</text>
+    <text id="row-2" y="13" font-family="monospace" font-size="14" textLength="400" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[The next frame is the full text-memory readback.]</text>
+    <text id="row-3" y="13" font-family="monospace" font-size="14" textLength="536" lengthAdjust="spacingAndGlyphs" xml:space="preserve">The helper reads memory; it does not halt, reset, or load firmware.</text>
+    <text id="row-4" y="13" font-family="monospace" font-size="14" textLength="320" lengthAdjust="spacingAndGlyphs" xml:space="preserve">FULL VGA TEXT / 80 x 30 / ALL 2400 CELLS</text>
+    <text id="row-5" y="13" font-family="monospace" font-size="14" textLength="544" lengthAdjust="spacingAndGlyphs" xml:space="preserve">ASCII view: CP437 block DB = #; glyph 04 = *. Other cells unchanged.</text>
+    <text id="row-6" y="13" font-family="monospace" font-size="14" textLength="272" lengthAdjust="spacingAndGlyphs" xml:space="preserve">        What is your name? R / RUN</text>
+    <text id="row-7" y="13" font-family="monospace" font-size="14" textLength="472" lengthAdjust="spacingAndGlyphs" xml:space="preserve">         SNAKE              SCORE 0                 STATE 0</text>
+    <text id="row-8" y="13" font-family="monospace" font-size="14" textLength="304" lengthAdjust="spacingAndGlyphs" xml:space="preserve">         SNAKE - WASD - SPACE TO START</text>
+    <text id="row-9" y="13" font-family="monospace" font-size="14" textLength="528" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                          ########################################</text>
+    <text id="row-10" y="13" font-family="monospace" font-size="14" textLength="528" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                          #                                      #</text>
+    <text id="row-11" y="13" font-family="monospace" font-size="14" textLength="528" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                          #       ###    *                       #</text>
+    <text id="row-12" y="13" font-family="monospace" font-size="14" textLength="128" lengthAdjust="spacingAndGlyphs" xml:space="preserve">         RUNNING</text>
+    <text id="row-13" y="13" font-family="monospace" font-size="14" textLength="144" lengthAdjust="spacingAndGlyphs" xml:space="preserve">         ESC  STOP</text>
+    <text id="row-14" y="13" font-family="monospace" font-size="14" textLength="328" lengthAdjust="spacingAndGlyphs" xml:space="preserve">FROG / LIVE / CAPTURED COMMAND AND OUTPUT</text>
+    <text id="row-15" y="13" font-family="monospace" font-size="14" textLength="400" lengthAdjust="spacingAndGlyphs" xml:space="preserve">$ $keys = @(@('left-shift','press'), @('a','tap'),</text>
+    <text id="row-16" y="13" font-family="monospace" font-size="14" textLength="656" lengthAdjust="spacingAndGlyphs" xml:space="preserve">          @('left-shift','release'), @('d','tap'), @('a','tap'), @('enter','tap'))</text>
+    <text id="row-17" y="13" font-family="monospace" font-size="14" textLength="200" lengthAdjust="spacingAndGlyphs" xml:space="preserve">foreach ($key in $keys) {</text>
+    <text id="row-18" y="13" font-family="monospace" font-size="14" textLength="768" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  $r = python tools/uart_ctrl/uart_ctrl.py --port COM4 --json input-key $key[0] --action $key[1]</text>
+    <text id="row-19" y="13" font-family="monospace" font-size="14" textLength="152" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> | ConvertFrom-Json</text>
+    <text id="row-20" y="13" font-family="monospace" font-size="14" textLength="416" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  if (-not $r.ok) { throw 'Keyboard packet failed' }</text>
+    <text id="row-21" y="13" font-family="monospace" font-size="14" textLength="608" lengthAdjust="spacingAndGlyphs" xml:space="preserve">  '{0} {1}: {2} events acknowledged' -f $key[0], $key[1], $r.responses.Count</text>
+    <text id="row-22" y="13" font-family="monospace" font-size="14" textLength="8" lengthAdjust="spacingAndGlyphs" xml:space="preserve">}</text>
+    <text id="row-23" y="13" font-family="monospace" font-size="14" textLength="312" lengthAdjust="spacingAndGlyphs" xml:space="preserve">left-shift press: 1 events acknowledged</text>
+    <text id="row-24" y="13" font-family="monospace" font-size="14" textLength="224" lengthAdjust="spacingAndGlyphs" xml:space="preserve">a tap: 2 events acknowledged</text>
+    <text id="row-25" y="13" font-family="monospace" font-size="14" textLength="328" lengthAdjust="spacingAndGlyphs" xml:space="preserve">left-shift release: 1 events acknowledged</text>
+    <text id="row-26" y="13" font-family="monospace" font-size="14" textLength="224" lengthAdjust="spacingAndGlyphs" xml:space="preserve">d tap: 2 events acknowledged</text>
+    <text id="row-27" y="13" font-family="monospace" font-size="14" textLength="256" lengthAdjust="spacingAndGlyphs" xml:space="preserve">enter tap: 2 events acknowledged</text>
+    <text id="row-28" y="13" font-family="monospace" font-size="14" textLength="64" lengthAdjust="spacingAndGlyphs" xml:space="preserve">[exit 0]</text>
+    <text id="row-29" y="13" font-family="monospace" font-size="14" textLength="272" lengthAdjust="spacingAndGlyphs" xml:space="preserve">        What is your name? Ada RUN</text>
+    <text id="row-30" y="13" font-family="monospace" font-size="14" textLength="472" lengthAdjust="spacingAndGlyphs" xml:space="preserve">        Hello Ada!          SCORE 0                 STATE 0</text>
   </defs>
   <g class="motion" fill="#55ff55">
     <use href="#row-0" y="0" visibility="visible">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="visible;hidden;visible" keyTimes="0.000000000;0.818181818;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="visible;hidden;visible;hidden;visible" keyTimes="0.000000000;0.132352941;0.647058824;0.779411765;1.000000000" />
     </use>
-    <use href="#row-62" y="0" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.818181818;0.909090909;1.000000000" />
+    <use href="#row-4" y="0" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-81" y="0" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.909090909;1.000000000" />
+    <use href="#row-14" y="0" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
+    </use>
+    <use href="#row-5" y="16" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
     <use href="#row-1" y="32" visibility="visible">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="visible;hidden;visible" keyTimes="0.000000000;0.090909091;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="visible;hidden;visible;hidden;visible" keyTimes="0.000000000;0.132352941;0.647058824;0.779411765;1.000000000" />
     </use>
-    <use href="#row-12" y="32" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.090909091;0.181818182;1.000000000" />
+    <use href="#row-15" y="32" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
-    <use href="#row-22" y="32" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.181818182;0.818181818;1.000000000" />
+    <use href="#row-6" y="48" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.132352941;0.352941176;1.000000000" />
     </use>
-    <use href="#row-63" y="32" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.818181818;0.909090909;1.000000000" />
+    <use href="#row-16" y="48" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
+    </use>
+    <use href="#row-29" y="48" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.779411765;1.000000000" />
     </use>
     <use href="#row-2" y="64" visibility="visible">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="visible;hidden;visible" keyTimes="0.000000000;0.090909091;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="visible;hidden;visible;hidden;visible" keyTimes="0.000000000;0.132352941;0.647058824;0.779411765;1.000000000" />
     </use>
-    <use href="#row-13" y="64" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.090909091;0.181818182;1.000000000" />
+    <use href="#row-7" y="64" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.132352941;0.352941176;1.000000000" />
     </use>
-    <use href="#row-23" y="64" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.181818182;0.272727273;1.000000000" />
+    <use href="#row-17" y="64" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
-    <use href="#row-27" y="64" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.272727273;0.363636364;1.000000000" />
+    <use href="#row-30" y="64" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.779411765;1.000000000" />
     </use>
-    <use href="#row-33" y="64" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.363636364;0.454545455;1.000000000" />
+    <use href="#row-18" y="80" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
-    <use href="#row-39" y="64" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.454545455;0.545454545;1.000000000" />
+    <use href="#row-3" y="96" visibility="visible">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="visible;hidden;visible;hidden;visible" keyTimes="0.000000000;0.132352941;0.647058824;0.779411765;1.000000000" />
     </use>
-    <use href="#row-45" y="64" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.545454545;0.636363636;1.000000000" />
+    <use href="#row-8" y="96" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-51" y="64" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.636363636;0.727272727;1.000000000" />
+    <use href="#row-19" y="96" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
-    <use href="#row-56" y="64" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.727272727;0.818181818;1.000000000" />
+    <use href="#row-20" y="112" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
-    <use href="#row-64" y="64" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.818181818;0.909090909;1.000000000" />
+    <use href="#row-9" y="128" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-65" y="80" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.818181818;0.909090909;1.000000000" />
+    <use href="#row-21" y="128" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
-    <use href="#row-82" y="80" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.909090909;1.000000000" />
+    <use href="#row-10" y="144" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-3" y="96" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.022727273;0.090909091;0.113636364;0.181818182;0.204545455;0.272727273;0.295454545;0.363636364;0.386363636;0.454545455;0.477272727;0.545454545;0.568181818;0.636363636;0.659090909;0.727272727;0.750000000;0.818181818;1.000000000" />
+    <use href="#row-22" y="144" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
-    <use href="#row-66" y="96" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
+    <use href="#row-10" y="160" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-83" y="96" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.931818182;1.000000000" />
+    <use href="#row-10" y="176" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-4" y="112" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.022727273;0.090909091;0.113636364;0.181818182;0.204545455;0.272727273;0.295454545;0.363636364;0.386363636;0.454545455;0.477272727;0.545454545;0.568181818;0.636363636;0.659090909;0.727272727;0.750000000;0.818181818;1.000000000" />
+    <use href="#row-23" y="176" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
-    <use href="#row-67" y="112" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
+    <use href="#row-10" y="192" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-5" y="128" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.022727273;0.090909091;1.000000000" />
-    </use>
-    <use href="#row-14" y="128" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.113636364;0.181818182;0.204545455;0.272727273;0.295454545;0.363636364;0.386363636;0.454545455;0.477272727;0.545454545;0.568181818;0.636363636;0.659090909;0.727272727;0.750000000;0.818181818;1.000000000" />
-    </use>
-    <use href="#row-68" y="128" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
-    </use>
-    <use href="#row-11" y="128" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.931818182;1.000000000" />
-    </use>
-    <use href="#row-6" y="144" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.022727273;0.090909091;1.000000000" />
-    </use>
-    <use href="#row-15" y="144" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.113636364;0.181818182;1.000000000" />
-    </use>
-    <use href="#row-24" y="144" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.204545455;0.272727273;1.000000000" />
-    </use>
-    <use href="#row-28" y="144" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.295454545;0.363636364;1.000000000" />
-    </use>
-    <use href="#row-34" y="144" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.386363636;0.454545455;1.000000000" />
-    </use>
-    <use href="#row-40" y="144" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.477272727;0.545454545;1.000000000" />
-    </use>
-    <use href="#row-46" y="144" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.568181818;0.636363636;1.000000000" />
-    </use>
-    <use href="#row-52" y="144" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.659090909;0.727272727;1.000000000" />
-    </use>
-    <use href="#row-57" y="144" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.750000000;0.818181818;1.000000000" />
-    </use>
-    <use href="#row-69" y="144" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
-    </use>
-    <use href="#row-7" y="160" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.022727273;0.090909091;1.000000000" />
-    </use>
-    <use href="#row-16" y="160" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.113636364;0.181818182;1.000000000" />
-    </use>
-    <use href="#row-25" y="160" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.204545455;0.272727273;1.000000000" />
-    </use>
-    <use href="#row-29" y="160" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.295454545;0.363636364;1.000000000" />
-    </use>
-    <use href="#row-35" y="160" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.386363636;0.454545455;1.000000000" />
-    </use>
-    <use href="#row-41" y="160" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.477272727;0.545454545;1.000000000" />
-    </use>
-    <use href="#row-47" y="160" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.568181818;0.636363636;1.000000000" />
-    </use>
-    <use href="#row-53" y="160" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.659090909;0.727272727;1.000000000" />
-    </use>
-    <use href="#row-58" y="160" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.750000000;0.818181818;1.000000000" />
-    </use>
-    <use href="#row-8" y="176" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.022727273;0.090909091;1.000000000" />
-    </use>
-    <use href="#row-17" y="176" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.113636364;0.181818182;1.000000000" />
-    </use>
-    <use href="#row-19" y="176" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.204545455;0.272727273;1.000000000" />
-    </use>
-    <use href="#row-30" y="176" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.295454545;0.363636364;1.000000000" />
-    </use>
-    <use href="#row-36" y="176" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.386363636;0.454545455;1.000000000" />
-    </use>
-    <use href="#row-42" y="176" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.477272727;0.545454545;1.000000000" />
-    </use>
-    <use href="#row-48" y="176" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.568181818;0.636363636;1.000000000" />
-    </use>
-    <use href="#row-54" y="176" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.659090909;0.727272727;1.000000000" />
-    </use>
-    <use href="#row-59" y="176" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.750000000;0.818181818;1.000000000" />
-    </use>
-    <use href="#row-70" y="176" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
-    </use>
-    <use href="#row-9" y="192" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.022727273;0.090909091;1.000000000" />
-    </use>
-    <use href="#row-18" y="192" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.113636364;0.181818182;1.000000000" />
-    </use>
-    <use href="#row-26" y="192" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.204545455;0.272727273;1.000000000" />
-    </use>
-    <use href="#row-31" y="192" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.295454545;0.363636364;1.000000000" />
-    </use>
-    <use href="#row-37" y="192" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.386363636;0.454545455;1.000000000" />
-    </use>
-    <use href="#row-43" y="192" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.477272727;0.545454545;1.000000000" />
-    </use>
-    <use href="#row-49" y="192" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.568181818;0.636363636;1.000000000" />
-    </use>
-    <use href="#row-55" y="192" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.659090909;0.727272727;1.000000000" />
-    </use>
-    <use href="#row-60" y="192" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.750000000;0.818181818;1.000000000" />
-    </use>
-    <use href="#row-71" y="192" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
+    <use href="#row-24" y="192" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
     <use href="#row-10" y="208" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.022727273;0.090909091;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-19" y="208" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.113636364;0.181818182;0.295454545;0.363636364;0.386363636;0.454545455;0.477272727;0.545454545;0.568181818;0.636363636;0.750000000;0.818181818;1.000000000" />
+    <use href="#row-25" y="208" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
-    <use href="#row-20" y="224" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.113636364;0.181818182;0.295454545;0.363636364;0.386363636;0.454545455;0.477272727;0.545454545;0.568181818;0.636363636;0.750000000;0.818181818;1.000000000" />
+    <use href="#row-10" y="224" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-11" y="224" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.204545455;0.272727273;0.659090909;0.727272727;1.000000000" />
+    <use href="#row-26" y="224" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
-    <use href="#row-11" y="240" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.022727273;0.090909091;1.000000000" />
+    <use href="#row-10" y="240" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-21" y="240" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.113636364;0.181818182;1.000000000" />
+    <use href="#row-24" y="240" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
-    <use href="#row-32" y="240" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.295454545;0.363636364;1.000000000" />
+    <use href="#row-10" y="256" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-38" y="240" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.386363636;0.454545455;1.000000000" />
-    </use>
-    <use href="#row-44" y="240" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.477272727;0.545454545;1.000000000" />
-    </use>
-    <use href="#row-50" y="240" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.568181818;0.636363636;1.000000000" />
-    </use>
-    <use href="#row-61" y="240" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.750000000;0.818181818;1.000000000" />
-    </use>
-    <use href="#row-72" y="240" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
+    <use href="#row-27" y="256" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
     <use href="#row-11" y="272" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.113636364;0.181818182;0.295454545;0.363636364;0.386363636;0.454545455;0.477272727;0.545454545;0.568181818;0.636363636;0.750000000;0.818181818;1.000000000" />
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-73" y="272" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
+    <use href="#row-10" y="288" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-74" y="304" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
+    <use href="#row-28" y="288" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.352941176;0.647058824;1.000000000" />
     </use>
-    <use href="#row-75" y="336" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
+    <use href="#row-10" y="304" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-76" y="368" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
+    <use href="#row-10" y="320" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-77" y="400" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
+    <use href="#row-10" y="336" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-78" y="432" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
+    <use href="#row-10" y="352" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-79" y="464" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
+    <use href="#row-10" y="368" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
-    <use href="#row-80" y="496" visibility="hidden">
-      <animate attributeName="visibility" calcMode="discrete" dur="66s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.840909091;0.909090909;1.000000000" />
+    <use href="#row-10" y="384" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
+    </use>
+    <use href="#row-10" y="400" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
+    </use>
+    <use href="#row-9" y="416" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
+    </use>
+    <use href="#row-12" y="480" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
+    </use>
+    <use href="#row-13" y="496" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="34s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.132352941;0.352941176;0.779411765;1.000000000" />
     </use>
   </g>
   <g class="poster" fill="#55ff55">
     <use href="#row-0" y="0" />
     <use href="#row-1" y="32" />
     <use href="#row-2" y="64" />
+    <use href="#row-3" y="96" />
   </g>
 </svg>

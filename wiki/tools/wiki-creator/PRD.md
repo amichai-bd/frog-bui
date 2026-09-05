@@ -60,20 +60,27 @@ an introduction remain expandable and non-clickable.
 
 ## Presentation And Accessibility
 
-Each of the six architecture lectures offers a focused CLI replay from its
-first slide: connectivity, instruction/MMIO inspection, image build/load plan,
-keyboard events, complete VGA text readback, or validation commands. Replays
+Each lecture offers evidence at the slide that explains it, not a generic
+opening-slide demo. Instruction/MMIO inspection belongs beside memory ownership;
+actual C build/load belongs beside startup; typed input belongs beside
+frog_scanf; character/font reads belong beside VGA storage. DevOps separates
+host checks and dry-run planning from a complete live run-inspect-verify loop. Replays
 show captured commands and results as compact ASCII SVG, not screenshots.
 LIVE, HOST, and DRY-RUN labels distinguish board access, local execution, and
 plans. No dry-run loading or synthesis result is presented as FPGA execution.
 
-Both BASIC presentations offer a recorded edit/save/open/edit/run session using
+The BASIC computer lecture offers a recorded edit/save/open/edit/run session;
+the C/BASIC lecture uses only the source-change excerpt, explicitly identified
+as a small PRINT program, not Snake gameplay. Both use
 animated SVG rather than a binary GIF or video. Screen rows must be editable
 ASCII SVG text, reused across frames, not pixels encoded as glyph paths or raster
 images. Viewers can pause, replay, and
 seek through complete text-screen snapshots. The standalone SVG loops, while
 reduced-motion preferences select a static first frame until the viewer starts
 playback explicitly. The replay is clearly distinguished from a live FPGA link.
+Unexpected captured state must not be removed to make a demo appear successful.
+Any CP437-to-ASCII glyph substitutions are labeled; full-grid readback is not
+claimed to be an atomic capture or a photograph of physical pixels.
 
 The C/BASIC execution-model and BASIC-computer lectures are full members of the
 main presentation series. Their diagrams, concise teaching language, presenter

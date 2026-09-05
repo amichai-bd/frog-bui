@@ -198,7 +198,9 @@ video, an atomic framebuffer capture, or a browser interpreter. SVG metadata
 records capture times, per-frame hashes, playback holds, commands and firmware
 identity. Four original RAM files were backed up and restored byte-for-byte.
 
-Both BASIC decks expose the replay from their first slide using the existing
+The BASIC computer exposes this replay on slide 9. The C/BASIC deck uses a
+40-frame edit/save/reopen/run excerpt (`frog-basic-edit.svg`) on slide 2,
+explicitly a PRINT program rather than Snake gameplay. Both use the existing
 deep-dive dialog. `frog-svg-replay.js` controls a same-origin SVG iframe using
 the native SVG animation clock, with play/pause, replay and seek controls.
 Closing the dialog or hiding the browser pauses playback. Reduced motion
@@ -230,10 +232,21 @@ and browser playback/seek/pause/reduced-motion behavior in both decks.
 
 ### CLI Replay Integration
 
-The six architecture decks link respectively to `frog-cli-connect.svg`,
-`frog-cli-memory.svg`, `frog-cli-load.svg`, `frog-cli-keyboard.svg`,
-`frog-cli-screen.svg`, and `frog-cli-validation.svg` under presentation assets.
-Each first-slide `data-replay-open` button opens a native dialog, lazily clones
+Replay placement is an editorial contract, verified by tests:
+
+| Lecture | Slide | Evidence and learning objective |
+| --- | --- | --- |
+| System Overview | 7: Verification and Tooling | `frog-cli-connect.svg`: observe the greeting and independent DMEM completion marker. |
+| Chip Design | 7: Memory and MMIO | `frog-cli-memory.svg`: instruction RAM versus a board switch register, without halting. |
+| CPU Software Stack | 10: From Reset to Application | `frog-cli-load.svg`: real C source, WSL build, UART load, application prompt. |
+| stdio | 10: frog_scanf | `frog-cli-keyboard.svg`: waiting prompt, acknowledged Ada/Enter key events, greeting. |
+| VGA | 4: What the VGA Memories Store | `frog-cli-screen.svg`: packed character words, A glyph row bytes, complete text grid. |
+| DevOps | 5: One CLI, Many Engineering Flows | `frog-cli-validation.svg`: host checks and explicitly dry-run Full Compile. |
+| DevOps | 13: Debug and Deployment Surfaces | `frog-cli-run-inspect.svg`: source/build/load, prompt, zero marker, input, greeting, success marker, interpretation. |
+| C/BASIC Snake | 2: Where Do the Game Rules Live? | `frog-basic-edit.svg`: source changes without rebuilding the interpreter. |
+| BASIC Computer | 9: Typed Source Runs on the FPGA | `frog-basic-session.svg`: complete create/edit/save/open/run workflow. |
+
+No replay launches from a title slide. Each `data-replay-open` button opens a native dialog, lazily clones
 its iframe template, and reuses `frog-svg-replay.js`. Closing removes the iframe,
 pauses playback, and restores focus; dialog keys do not navigate the lecture.
 
@@ -246,17 +259,27 @@ timing. Explicit output excerpt markers and escaped non-ASCII characters remain
 visible. Frame recordings default to 80x30 but can declare bounded `columns`
 (1..160) and `height` (1..60). Existing BASIC recordings remain unchanged.
 
-Curated CLI SVGs total under 180 KB, use text rows rather than glyph paths,
-and carry frame hashes, commands, revision and capture provenance. The recorded
-live session used COM4 at 1 Mbaud: ping, non-consuming status/MMIO reads,
-instruction and text burst reads, Escape and HELP key events, then complete
-2400-byte VGA readback using the existing board helper. It restored the Snake
-start screen and verified all four RAM file names/sources byte-for-byte.
-The software build ran with the WSL toolchain. Image loading and Full Compile
-are explicitly dry-run captures; neither changed firmware or programmed FPGA
-logic. Raw transcripts and local capture scripts remain ignored evidence.
+Curated CLI SVGs total under 220 KB, use text rows rather than glyph paths,
+and carry frame hashes, commands, revision and capture provenance. The real
+hello-name session used COM4 at 1 Mbaud, a WSL software build, and live UART
+load-image (not Quartus programming). `basic_computer_board.py --screen-only`
+reads all 2400 visible text bytes without reloading or stopping the program.
+The Set-2 keyboard sequence typed Ada and Enter; VGA contained Hello Ada!
+and the symbol-pinned DMEM marker changed from zero to `0x48454c4f`.
 
-Validation includes every curated SVG frame hash, all six asset links, terminal
+The readbacks also contained old Snake cells. These are retained, not cleaned
+away: in the explicitly labeled ASCII view, CP437 DB maps to # and 04 to *;
+every other cell is unchanged. Hashes describe these displayed ASCII grids,
+not the original CP437 bytes. The final DevOps frame separates passing input/
+output checks from this unresolved display-state observation. Packet success
+alone does not prove a clean display. UART injection does not test the physical
+PS/2 serial receiver. Full Compile remains an explicitly dry-run capture.
+Original BASIC firmware, all four RAM file names/sources and the Snake start
+screen were restored and verified byte-for-byte. Raw transcripts, backups and
+local capture scripts remain ignored evidence.
+
+Validation includes every curated SVG frame hash, all seven CLI asset links,
+the source-change excerpt, slide-specific launch locations, terminal
 pagination/escaping/modes, wiki generation, and browser playback, keyboard
 isolation, seek, replay, focus restoration, mobile layout and reduced motion.
 

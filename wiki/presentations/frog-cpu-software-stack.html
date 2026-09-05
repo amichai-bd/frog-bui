@@ -45,7 +45,7 @@
   <span class="fn">frog_vga_text_write_string</span>(<span class="lit">0</span>, <span class="lit">0</span>, <span class="lit">"FROG READY"</span>);
   <span class="kw">return</span> <span class="lit">0</span>;
 }</pre></div><div class="reset-path" aria-label="Reset reaches software before main"><strong>RESET</strong><span class="arrow">↓</span><span class="q">?</span><span class="arrow">↓</span><strong><span class="mono">main()</span></strong><p class="prompt">What must exist before this function is useful?</p></div></div><div class="needs"><div class="need"><b>Startup</b>prepare execution</div><div class="need"><b>Memory layout</b>place code and state</div><div class="need"><b>Runtime</b>support execution</div><div class="need"><b>Machine interface</b>reach hardware</div><div class="need"><b>Services</b>reuse common work</div></div></div>
-        <footer class="slide-foot"><a href="README.md">Presentations</a><span>01 / 10</span><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">CLI replay</button></footer><aside class="speaker-notes">[Sources] src/sw/runtime/mmio_basic.c; src/sw/crt0.S; src/sw/frog.ld; src/sw/include/frog/mmio.h; src/sw/runtime/vga_text.c. The recurring snippet is illustrative but its globals, calls, public APIs, and return behavior match current FROG contracts.</aside>
+        <footer class="slide-foot"><a href="README.md">Presentations</a><span>01 / 10</span></footer><aside class="speaker-notes">[Sources] src/sw/runtime/mmio_basic.c; src/sw/crt0.S; src/sw/frog.ld; src/sw/include/frog/mmio.h; src/sw/runtime/vga_text.c. The recurring snippet is illustrative but its globals, calls, public APIs, and return behavior match current FROG contracts.</aside>
       </section>
 
       <section class="slide" data-slide data-guide="guide-2" aria-labelledby="slide-2-title" tabindex="-1" hidden>
@@ -153,6 +153,7 @@ la t1, __bss_end
       <section class="slide" data-slide data-guide="guide-10" aria-labelledby="slide-10-title" tabindex="-1" hidden>
         <header class="slide-head"><p class="section-label">Complete path</p><h2 id="slide-10-title">From Reset to Application</h2><p class="claim">A small set of explicit software contracts turns bare hardware into a C platform.</p></header>
         <div class="slide-canvas"><div class="flow"><div class="step"><strong>CPU reset</strong><span>machine begins</span></div><div class="step key"><strong><span class="mono">crt0</span></strong><span>stack, zero state, trap vector</span></div><div class="step key"><strong>Linker memory</strong><span>code and data homes</span></div><div class="step key"><strong>Runtime</strong><span>helpers and traps</span></div><div class="step key"><strong>Machine interface</strong><span>MMIO and memories</span></div><div class="step key"><strong>Platform services</strong><span>display, input, console</span></div><div class="step"><strong><span class="mono">main()</span></strong><span>useful application</span></div></div><p class="final">FROG makes the normally hidden software layers visible.<span><span class="mono">main()</span> is not the beginning of the machine.</span></p><div class="actions"><button class="learn" data-open="deep-artifacts" type="button">Deep Dive: software-image artifacts</button><button class="learn alt" data-open="deep-walk" type="button">Walk the stack again</button></div></div>
+        <div class="replay-actions"><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">Build and load the C program</button></div>
         <footer class="slide-foot"><a href="README.md">Presentations</a><span>10 / 10</span></footer><aside class="speaker-notes">[Sources] wiki/src/sw/BKM-sw.md; wiki/src/sw/platform-stack/software-image-artifacts.md; wiki/src/sw/platform-stack/program-integration.md; src/sw/crt0.S; src/sw/frog.ld; src/sw/runtime/; src/sw/include/frog/; cfg/memory_map.yaml. Ask the audience to narrate the recurring program from reset to LED/text behavior.</aside>
       </section>
     </div>
@@ -332,7 +333,8 @@ return value;</pre></div></div><p>The VGA deck owns bytes to pixels. The STDIO d
     (()=>{"use strict";const d=document.getElementById("learning-dialog"),t=document.getElementById("dialog-title"),b=document.getElementById("dialog-body"),g=document.getElementById("presenter-guide"),c=document.getElementById("dialog-close");function explorer(){const q=[...b.querySelectorAll("[data-node]")];q.forEach(x=>x.onclick=()=>{q.forEach(y=>{const s=x===y;y.classList.toggle("selected",s);y.setAttribute("aria-selected",s)});b.querySelectorAll(".detail article").forEach(a=>a.hidden=a.id!==x.dataset.node)})}function open(id){const x=document.getElementById(id);if(!x)return;d.className=`learning kind-${x.dataset.kind||"deep"}`;t.textContent=x.dataset.title||"Presenter learning";b.replaceChildren(x.content.cloneNode(true));explorer();d.showModal();c.focus()}g.onclick=()=>open(document.querySelector("[data-slide].is-active")?.dataset.guide);document.querySelectorAll("[data-open]").forEach(x=>x.onclick=()=>open(x.dataset.open));c.onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()};window.addEventListener("keydown",e=>{if(document.querySelector(".replay-dialog[open]"))return;if(d.open){e.preventDefault();e.stopPropagation();if(e.key==="Escape")d.close();return}if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key.toLowerCase()==="g"){e.preventDefault();e.stopPropagation();g.click()}},true)})();
   </script>
   <dialog class="replay-dialog" id="cli-replay-dialog" aria-labelledby="cli-replay-title">
-    <header><h2 id="cli-replay-title">Build an Image and Inspect Its Load Plan</h2><button type="button" data-replay-close>Close</button></header>
+    <header><h2 id="cli-replay-title">Build C, Load It, Reach main()</h2><button type="button" data-replay-close>Close</button></header>
+    <p class="replay-context">Real hello-name source, WSL compilation and UART image loading, followed by the program prompt. This replaces the earlier dry-run load example.</p>
     <div data-replay-mount></div>
     <template>
       <div class="svg-replay">
@@ -344,7 +346,7 @@ return value;</pre></div></div><p>The VGA deck owns bytes to pixels. The STDIO d
           <output data-replay-time>0 s</output>
         </div>
         <p class="replay-caption" data-replay-caption>Loading recording...</p>
-        <p class="replay-provenance">Captured command output, 6 September 2026. Retimed and paginated; excerpts mark omissions. LIVE means FPGA UART access, HOST means local execution, and DRY-RUN means no hardware operation. Firmware and RAM files were preserved.</p>
+        <p class="replay-provenance">Real FPGA capture, 6 September 2026, COM4 at 1 Mbaud. Retimed; output omissions are marked. Full 80x30 VGA readbacks retain unexpected old Snake content. For this ASCII view only, CP437 block DB becomes # and glyph 04 becomes *. All other cells are unchanged. BASIC firmware and all four RAM files were restored.</p>
         <a href="assets/frog-cli-load.svg" target="_blank" rel="noopener">Open standalone animated SVG</a>
       </div>
     </template>

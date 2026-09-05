@@ -30,7 +30,7 @@
             <div class="machine-core"><small>DE10-Lite FPGA</small><strong>Complete<br>computer</strong></div>
           </div>
         </div>
-        <footer class="slide-foot"><span>One system, from source to observable behavior</span><span>01 / 09</span><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">CLI replay</button></footer>
+        <footer class="slide-foot"><span>One system, from source to observable behavior</span><span>01 / 09</span></footer>
         <aside class="speaker-notes">[Sources] wiki/project/system-architecture.md; wiki/src/rtl/HAS.md; wiki/src/sw/BKM-sw.md; wiki/src/dv/verification_plan.md; wiki/src/fpga/BKM-fpga.md.</aside>
       </section>
 
@@ -197,6 +197,7 @@
           </div>
           <button class="learn-more evidence-button" type="button" data-deep-dive="deep-evidence">How to name evidence honestly</button>
         </div>
+        <div class="replay-actions"><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">Observe a running program</button></div>
         <footer class="slide-foot"><span>A dry-run is planned execution, not simulation or board proof</span><span>07 / 09</span></footer>
         <aside class="speaker-notes">[Sources] wiki/src/dv/verification_plan.md; wiki/devops/python-builder.md; wiki/devops/gh-ci-and-runner.md; wiki/src/fpga/BKM-fpga.md; tools/build/frog_builder.py; tools/uart_ctrl/uart_ctrl.py.</aside>
       </section>
@@ -304,7 +305,8 @@
   <script src="assets/frog-system-overview.js"></script>
   <script src="assets/frog-presentation-series.js"></script>
   <dialog class="replay-dialog" id="cli-replay-dialog" aria-labelledby="cli-replay-title">
-    <header><h2 id="cli-replay-title">Connect to a Running FROG</h2><button type="button" data-replay-close>Close</button></header>
+    <header><h2 id="cli-replay-title">Observe a Running Program</h2><button type="button" data-replay-close>Close</button></header>
+    <p class="replay-context">Two independent observations: VGA text contains the greeting; DMEM contains the program completion marker. This excerpt starts after input, not at connection setup.</p>
     <div data-replay-mount></div>
     <template>
       <div class="svg-replay">
@@ -316,7 +318,7 @@
           <output data-replay-time>0 s</output>
         </div>
         <p class="replay-caption" data-replay-caption>Loading recording...</p>
-        <p class="replay-provenance">Captured command output, 6 September 2026. Retimed and paginated; excerpts mark omissions. LIVE means FPGA UART access, HOST means local execution, and DRY-RUN means no hardware operation. Firmware and RAM files were preserved.</p>
+        <p class="replay-provenance">Real FPGA capture, 6 September 2026, COM4 at 1 Mbaud. Retimed; output omissions are marked. Full 80x30 VGA readbacks retain unexpected old Snake content. For this ASCII view only, CP437 block DB becomes # and glyph 04 becomes *. All other cells are unchanged. BASIC firmware and all four RAM files were restored.</p>
         <a href="assets/frog-cli-connect.svg" target="_blank" rel="noopener">Open standalone animated SVG</a>
       </div>
     </template>
