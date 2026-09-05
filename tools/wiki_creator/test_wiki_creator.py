@@ -201,7 +201,7 @@ class WikiCreatorTests(unittest.TestCase):
                 "frog-devops-engineering-infrastructure.html": 15,
                 "frog-cpu-software-stack.html": 10,
                 "frog-stdio-hardware-software-architecture.html": 11,
-                "frog-vga-architecture.html": 15,
+                "frog-vga-architecture.html": 10,
             }
             series_css = (output / "wiki" / "presentations" / "assets" / "frog-presentation-series.css").read_text(encoding="utf-8")
             series_js = (output / "wiki" / "presentations" / "assets" / "frog-presentation-series.js").read_text(encoding="utf-8")
@@ -209,6 +209,8 @@ class WikiCreatorTests(unittest.TestCase):
             overview_js = (output / "wiki" / "presentations" / "assets" / "frog-system-overview.js").read_text(encoding="utf-8")
             stdio_css = (output / "wiki" / "presentations" / "assets" / "frog-stdio-learning.css").read_text(encoding="utf-8")
             stdio_js = (output / "wiki" / "presentations" / "assets" / "frog-stdio-learning.js").read_text(encoding="utf-8")
+            vga_css = (output / "wiki" / "presentations" / "assets" / "frog-vga-learning.css").read_text(encoding="utf-8")
+            vga_js = (output / "wiki" / "presentations" / "assets" / "frog-vga-learning.js").read_text(encoding="utf-8")
             architecture = (output / "wiki-project-system-architecture.html").read_text(encoding="utf-8")
             rtl_has = (output / "wiki-src-rtl-has.html").read_text(encoding="utf-8")
             devops_bkm = (output / "wiki-devops-bkm-gh.html").read_text(encoding="utf-8")
@@ -312,6 +314,68 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn('showModal', stdio_js)
             self.assertIn('dataset.deepDive', stdio_js)
             self.assertIn('.learning-dialog', stdio_css)
+            vga_deck = presentation_decks["frog-vga-architecture.html"]
+            vga_guide_targets = re.findall(r'data-guide="([^"]+)"', vga_deck)
+            vga_guide_templates = set(re.findall(
+                r'<template class="presenter-guide" id="([^"]+)"', vga_deck
+            ))
+            vga_deep_dive_targets = re.findall(r'data-deep-dive="([^"]+)"', vga_deck)
+            vga_deep_dive_templates = set(re.findall(
+                r'<template class="deep-dive" id="([^"]+)"', vga_deck
+            ))
+            vga_document_ids = re.findall(r'\sid="([^"]+)"', vga_deck)
+            self.assertEqual(len(vga_guide_targets), 10)
+            self.assertEqual(set(vga_guide_targets), vga_guide_templates)
+            self.assertEqual(len(vga_deep_dive_targets), 5)
+            self.assertEqual(set(vga_deep_dive_targets), vga_deep_dive_templates)
+            self.assertEqual(len(vga_document_ids), len(set(vga_document_ids)))
+            for deep_dive_title in (
+                "Real Text RAM Access",
+                "Font RAM Stores One Row Byte",
+                "How 0x41 'A' Is Stored",
+                "Maintained Font Source versus Generated Font MIF",
+                "From Glyph Row to Pixel",
+            ):
+                self.assertIn(f">{deep_dive_title}</button>", vga_deck)
+                self.assertIn(f'data-title="Deep Dive · {deep_dive_title}"', vga_deck)
+            for title in (
+                "FROG VGA Architecture",
+                "VGA Requires a Continuous Pixel Stream",
+                "The FROG VGA Subsystem",
+                "What the VGA Memories Store",
+                "One Character in FROG Memory",
+                "From Screen Coordinates to a Glyph Row",
+                "From One Glyph Bit to RGB",
+                "Timing and Data Must Stay Aligned",
+                "Font Initialization and Runtime Rendering",
+                "One ‘A’, End to End",
+            ):
+                self.assertIn(title, vga_deck)
+            for guide_section in (
+                "Purpose",
+                "Suggested opening sentence",
+                "Explanation order",
+                "Definitions",
+                "How to read the visual",
+                "Transition from previous",
+                "Transition to next",
+                "Real source evidence",
+                "Likely audience questions",
+                "Do not explain live unless asked",
+            ):
+                self.assertEqual(vga_deck.count(f"<h3>{guide_section}</h3>"), 10)
+            self.assertIn('href="assets/frog-vga-learning.css"', vga_deck)
+            self.assertIn('src="assets/frog-vga-learning.js"', vga_deck)
+            self.assertIn('aria-valuemax="10"', vga_deck)
+            self.assertIn("Font RAM byte offset</strong><code>0x412", vga_deck)
+            self.assertIn("MIF word address</strong><code>0x104", vga_deck)
+            self.assertIn("Mapped byte address</strong><code>0x20002412", vga_deck)
+            self.assertIn("0104 : 24180000;", vga_deck)
+            self.assertIn("The VGA hardware does not open the MIF for every pixel.", vga_deck)
+            self.assertIn("showModal", vga_js)
+            self.assertIn("dataset.deepDive", vga_js)
+            self.assertIn("returnFocus", vga_js)
+            self.assertIn('.learning-dialog', vga_css)
             self.assertIn("ArrowRight", series_js)
             self.assertIn("PageDown", series_js)
             self.assertIn('event.key === "Home"', series_js)
