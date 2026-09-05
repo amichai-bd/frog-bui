@@ -14,6 +14,24 @@ from tools.uart_ctrl.protocol import Opcode, Request, Response
 from tools.uart_ctrl.uart_ctrl import TransportError, TransportTimeoutError, set2_key_action
 
 
+def require(condition, message="FPGA acceptance check failed"):
+    if not condition:
+        raise AssertionError(message)
+
+
+def read_symbols(path):
+    result = {}
+    for line in path.read_text().splitlines():
+        parts = line.split()
+        if len(parts) < 3:
+            continue
+        try:
+            result[parts[-1]] = int(parts[0], 16)
+        except ValueError:
+            continue
+    return result
+
+
 class Board:
     def __init__(self, port):
         self.transport = D2XXTransport(port, 1_000_000, 2.0,
@@ -52,6 +70,7 @@ class Board:
 def test(selector, port):
     output = ROOT / "workdir/basic"
     folder = ROOT / "workdir/build/software_images" / selector
+    address = read_symbols(folder / (selector + ".symbols"))["snake_metrics"]
     command = [sys.executable, "tools/uart_ctrl/uart_ctrl.py", "--port", port,
                "--transport", "d2xx", "--json", "load-image", "--image-manifest",
                str(folder / (selector + ".image.json"))]
@@ -59,16 +78,14 @@ def test(selector, port):
     (output / (selector + "-load.json")).write_text(loaded.stdout, encoding="utf-8")
     if loaded.returncode:
         raise RuntimeError(loaded.stderr + loaded.stdout[-3000:])
-    symbols = (folder / (selector + ".symbols")).read_text().splitlines()
-    address = next(int(s.split()[0], 16) for s in symbols if s.split()[-1] == "snake_metrics")
     vga = load_repo_model(ROOT).region("vga_text").base
     b = Board(port)
     report = {"selector": selector, "port": port, "baud": 1_000_000}
     with b.transport:
         def metrics():
             m = b.read(address, 16)
-            assert m[10] == 0, "Interpreter error"
-            assert m[9] == 0, "Input queue overflow"
+            require(m[10] == 0, "Interpreter error")
+            require(m[9] == 0, "Input queue overflow")
             return m
 
         def wait(predicate, seconds=8):
@@ -91,38 +108,38 @@ def test(selector, port):
 
         time.sleep(0.4)
         m = wait(lambda m: m[7] == 0)
-        assert m[0] == int(selector == "snake-basic")
-        assert b"READY" in screen("ready")
+        require(m[0] == int(selector == "snake-basic"))
+        require(b"READY" in screen("ready"))
         b.key("enter")
         wait(lambda m: m[7] == 1)
         b.key("w")
         wait(lambda m: m[15] >= 3)
         report["steady_move_metrics"] = metrics()
         m = wait(lambda m: m[15] >= 5)
-        assert m[15] == 5, "Missed turn deadline"
+        require(m[15] == 5, "Missed turn deadline")
         b.key("a")
         m = wait(lambda m: m[15] >= 9)
-        assert m[15] == 9 and m[6] == 1, "Failed first food"
+        require(m[15] == 9 and m[6] == 1, "Failed first food")
         b.key("p")
         paused = wait(lambda m: m[7] == 2)
         raw = screen("food-paused")
-        assert raw[(5+4)*80+8+18] == 178, "Incorrect head cell"
-        assert raw[(14+4)*80+31+18] == 4, "Incorrect next food"
-        assert b"PAUSED" in raw and b"SCORE 1" in raw
+        require(raw[(5+4)*80+8+18] == 178, "Incorrect head cell")
+        require(raw[(14+4)*80+31+18] == 4, "Incorrect next food")
+        require(b"PAUSED" in raw and b"SCORE 1" in raw)
         time.sleep(0.65)
         still = metrics()
-        assert still[15] == paused[15] and still[1] > paused[1], "Pause/fairness failed"
+        require(still[15] == paused[15] and still[1] > paused[1], "Pause/fairness failed")
         report["paused_metrics"] = still
         # Resume straight into the left wall; the CPU keeps running throughout.
         b.key("p")
         wait(lambda m: m[7] == 3)
-        assert b"GAME OVER" in screen("wall")
+        require(b"GAME OVER" in screen("wall"))
         b.key("q")
         wait(lambda m: m[7] == 4)
-        assert b"STOPPED" in screen("quit")
+        require(b"STOPPED" in screen("quit"))
         b.key("r")
         wait(lambda m: m[7] == 0 and m[6] == 0 and m[15] == 0)
-        assert b"READY" in screen("restart")
+        require(b"READY" in screen("restart"))
         report["final_metrics"] = metrics()
     report["status"] = "PASS"
     (output / (selector + "-board.json")).write_text(json.dumps(report, indent=2), encoding="ascii")
@@ -145,7 +162,7 @@ def main():
     if len(selectors) == 2:
         boards = [(ROOT / "workdir/basic" / (s + "-food-paused.bin")).read_bytes()[4*80:25*80]
                   for s in selectors]
-        assert boards[0] == boards[1], "C/BASIC rendered boards differ"
+        require(boards[0] == boards[1], "C/BASIC rendered boards differ")
         print("PASS: complete C/BASIC board regions identical after food")
 
 

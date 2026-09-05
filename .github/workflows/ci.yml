@@ -60,6 +60,7 @@ jobs:
         run: python3 tools/build/basic_runtime.py test
       - name: Validate C and BASIC execution models
         run: |
+          python3 -m unittest tools.build.test_basic_board -v
           python3 tools/build/basic_experiment.py test
           python3 tools/build/basic_experiment.py build
       - name: Validate Quartus builder contracts

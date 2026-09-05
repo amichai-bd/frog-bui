@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from basic_experiment_board import Board, ROOT
+from basic_experiment_board import Board, ROOT, require, read_symbols
 from tools.build.memory_map import load_repo_model
 from tools.uart_ctrl.protocol import Opcode
 
@@ -32,23 +32,24 @@ def main():
         return
     out=ROOT/"workdir/basic";out.mkdir(parents=True,exist_ok=True)
     folder=ROOT/"workdir/build/software_images/basic-stress"
+    symbols=read_symbols(folder/"basic-stress.symbols")
+    require(all(name in symbols for name in ("stress_metrics", "stress_buffer", "stress_command")),
+            "Missing stress symbols; refusing to load firmware")
     loaded=subprocess.run([sys.executable,"tools/uart_ctrl/uart_ctrl.py","--port",args.port,
                            "--transport","d2xx","--json","load-image","--image-manifest",
                            str(folder/"basic-stress.image.json")],cwd=ROOT,capture_output=True,text=True,timeout=120)
     (out/"stress-load.json").write_text(loaded.stdout,encoding="utf-8")
     if loaded.returncode:raise RuntimeError(loaded.stdout[-3000:]+loaded.stderr)
-    symbols={parts[-1]:int(parts[0],16) for line in (folder/"basic-stress.symbols").read_text().splitlines()
-             if len(parts:=line.split())==3}
     vga=load_repo_model(ROOT).region("vga_text").base
     samples=[];latencies=[];expected_hash=0;sent=0;sequence=0
     b=Board(args.port)
     with b.transport:
         def metrics():
             m=b.read(symbols["stress_metrics"],32)
-            assert m[0]==0,f"Target errors: {m}"
-            assert m[1]==1 and m[2]==1,f"CSR/trap self-test: {m}"
-            assert m[12]==0,f"Input overflow: {m}"
-            assert abs(m[6]-m[7])<=1,f"VM fairness: {m}"
+            require(m[0]==0, f"Target errors: {m}")
+            require(m[1]==1 and m[2]==1, f"CSR/trap self-test: {m}")
+            require(m[12]==0, f"Input overflow: {m}")
+            require(abs(m[6]-m[7])<=1, f"VM fairness: {m}")
             return m
         time.sleep(.2)
         initial=metrics();start=time.monotonic();next_log=0
@@ -59,8 +60,8 @@ def main():
             b.request(Opcode.WRITE,address=symbols["stress_command"],data=sequence)
             deadline=time.monotonic()+3
             while b.read(symbols["stress_command"]+4,1)[0]!=sequence:
-                assert time.monotonic()<deadline,"CPU memory roundtrip timeout"
-            assert b.read(symbols["stress_buffer"],256)==[v^0xffffffff for v in values]
+                require(time.monotonic()<deadline, "CPU memory roundtrip timeout")
+            require(b.read(symbols["stress_buffer"],256)==[v^0xffffffff for v in values])
             # Host owns the last four rows; CPU animates row 5 concurrently.
             char=65+sequence%26
             text_words=[char*0x01010101]*80
@@ -68,8 +69,8 @@ def main():
             before=time.perf_counter()
             raw=b"".join(v.to_bytes(4,"little") for v in b.read(vga,600))
             latencies.append((time.perf_counter()-before)*1000)
-            assert b"TWO LIVE INTERPRETERS" in raw
-            assert raw[26*80:]==bytes([char])*320,"VGA host-write readback mismatch"
+            require(b"TWO LIVE INTERPRETERS" in raw)
+            require(raw[26*80:]==bytes([char])*320, "VGA host-write readback mismatch")
             c="wasd"[sequence%4];b.key(c);sent+=1
             expected_hash=((expected_hash<<5)-expected_hash+ord(c))&0xffffffff
             m=metrics();samples.append(m)
@@ -81,11 +82,11 @@ def main():
                 next_log=elapsed+15
         end=time.monotonic()+10
         while (m:=metrics())[13]<sent:
-            assert time.monotonic()<end,"BASIC input consumption timeout"
+            require(time.monotonic()<end, "BASIC input consumption timeout")
             time.sleep(.05)
-        assert m[11]==sent and m[13]==sent and m[15]==expected_hash,"Input order/hash failed"
-        assert m[6]>initial[6]+10 and m[7]>initial[7]+10
-        if args.seconds>=180:assert m[17]>=1,"Natural mcycle low-word rollover not observed"
+        require(m[11]==sent and m[13]==sent and m[15]==expected_hash, "Input order/hash failed")
+        require(m[6]>initial[6]+10 and m[7]>initial[7]+10)
+        if args.seconds>=180:require(m[17]>=1, "Natural mcycle low-word rollover not observed")
         (out/"stress-final-screen.bin").write_bytes(raw)
     report={"status":"PASS","seconds":round(time.monotonic()-start,3),"transactions":sequence,
             "dmem_bytes_each_direction":sequence*1024,"vga_bytes_written":sequence*320,
