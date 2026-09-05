@@ -641,4 +641,3 @@ for (const canvas of document.querySelectorAll("canvas[data-snake-screen]")) {
     });
   }));
 }
-
