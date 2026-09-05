@@ -88,6 +88,11 @@ guides, implementation deep dives, progress and fullscreen controls match the
 established lectures. Interactive state traces distinguish source text, VM
 state and file/editor copies without pretending to execute on a live FPGA.
 
+Readers can open named implementation files from these lectures without losing
+their slide. The execution-model lecture also compares the complete C and BASIC
+Snake sources in the presentation, with a state/behavior crosswalk so readers
+can relate the two implementations rather than only visit separate files.
+
 The site uses restrained technical styling, readable typography and line length,
 responsive images/tables/code, keyboard-visible focus, active navigation states,
 a mobile sidebar panel, light/dark themes, and print-friendly articles. The
