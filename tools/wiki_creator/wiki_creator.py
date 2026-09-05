@@ -61,45 +61,59 @@ PRESENTATIONS_DIRECTIVE = "[[frog-presentations-gallery]]"
 PRESENTATION_SERIES = (
     (
         "FROG System Overview",
-        "Whole System",
-        "CPU, software, memories, physical I/O, verification, and tools working as one computer.",
+        "Start Here",
+        "How the CPU, software, I/O, and tools form one computer.",
         "frog-system-overview.html",
         "overview",
     ),
     (
         "Chip Design",
         "RTL + Verification",
-        "CPU pipeline, peripherals, clocks, debug, and retirement-based verification.",
+        "CPU pipeline, peripherals, clocks, and verification.",
         "frog-chip-design.html",
         "chip",
     ),
     (
-        "DevOps & Engineering Infrastructure",
+        "Build & Deployment",
         "Build + CI + Automation",
-        "Issues, worktrees, builds, CI, FPGA deployment, evidence, and Wiki publication.",
+        "From issues and CI to FPGA deployment and published docs.",
         "frog-devops-engineering-infrastructure.html",
         "devops",
     ),
     (
         "CPU Software Stack",
         "Runtime + Libraries",
-        "Reset, linking, runtime, MMIO, formatted I/O, and coordinated program images.",
+        "Startup, linking, libraries, MMIO, and program images.",
         "frog-cpu-software-stack.html",
         "software",
     ),
     (
         "VGA Architecture",
         "Display Pipeline",
-        "Text memories, glyph lookup, raster timing, scanout, and pixel verification.",
+        "From text memory and font glyphs to pixels on screen.",
         "frog-vga-architecture.html",
         "vga",
     ),
     (
-        "FROG stdio — Hardware & Software Architecture",
+        "Keyboard & Text I/O",
         "C I/O + FPGA Interfaces",
-        "Trace printed characters to pixels and keyboard input back to typed C values.",
+        "Follow FROG printf and scanf through software and hardware.",
         "frog-stdio-hardware-software-architecture.html",
         "stdio",
+    ),
+    (
+        "C vs. BASIC Snake",
+        "Compiled + Interpreted",
+        "One game and CPU, two ways to execute: compiled C or BASIC.",
+        "frog-snake-execution-models.html",
+        "snake",
+    ),
+    (
+        "The BASIC Computer",
+        "Edit + Save + Run",
+        "A self-contained editor, RAM files, and BASIC interpreter.",
+        "frog-basic-computer.html",
+        "basic",
     ),
 )
 
@@ -459,14 +473,12 @@ def render_markdown(page: Page, page_by_source: dict[Path, Page], assets: dict[P
             slide_count = _presentation_slide_count(presentation_source)
             presentation_output = page_by_source[presentation_source].output_name
             cards.append(
-                f'<article class="presentation-card presentation-card--{accent}">'
-                f'<p class="presentation-label">{html.escape(discipline)}</p>'
+                f'<a class="presentation-card presentation-card--{accent}" href="{presentation_output}">'
+                f'<div class="presentation-card-meta"><span class="presentation-label">{html.escape(discipline)}</span>'
+                f'<span>{slide_count} slides</span></div>'
                 f'<h2>{html.escape(title)}</h2>'
                 f'<p>{html.escape(description)}</p>'
-                f'<div class="presentation-card-meta"><span>{slide_count} slides</span><span>Interactive HTML</span></div>'
-                f'<a class="presentation-link" href="{presentation_output}">Open presentation'
-                f'<span class="sr-only">: {html.escape(title)}</span></a>'
-                '</article>'
+                '</a>'
             )
         legacy_source = (REPO_ROOT / "wiki" / "presentations" / "frog-platform-poc.html").resolve()
         legacy_output = page_by_source[legacy_source].output_name

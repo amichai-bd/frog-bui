@@ -1,21 +1,290 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FROG BASIC Computer: Edit, Save, Run</title><meta name="description" content="A self-contained FROG computer with a RAM BASIC editor, files and interpreter."><link rel="stylesheet" href="assets/frog-presentation-series.css"><link rel="stylesheet" href="assets/frog-basic-learning.css"></head><body><main class="deck-shell" aria-label="FROG BASIC computer presentation"><div class="slides">
-<section class="slide is-active" data-slide tabindex="-1"><header class="slide-head"><p class="eyebrow">Edit, Save, Run</p><h1>FROG BASIC Computer</h1></header><div class="slide-canvas"><div class="basic-columns"><figure><canvas data-computer-screen="editor" role="img" aria-label="Real FPGA BASIC editor showing saved source and RAM directory"></canvas><figcaption>Source and directory read from the physical FPGA.</figcaption></figure><div><h3>A computer that edits its own programs</h3><p>Write BASIC with the keyboard. Save in RAM. Reopen, change and run it on the FROG CPU.</p><p class="basic-note">The interpreter stays compiled C. The program you edit is RAM-resident text.</p></div></div></div><footer class="slide-foot"><span>FROG BASIC Computer / fresh FPGA evidence, 5 September 2026</span><span>1 / 10</span></footer></section>
-<section class="slide" data-slide tabindex="-1" hidden><header class="slide-head"><p class="eyebrow">Not a Linux or RTOS claim</p><h2>A small operating environment</h2></header><div class="slide-canvas"><table class="basic-table"><tr><th>Present</th><th>Deliberately absent</th></tr><tr><td>Keyboard command shell and numbered-line editor</td><td>POSIX processes or a general terminal</td></tr><tr><td>Four named RAM files and an editor buffer</td><td>Persistent disk, directories or SD card</td></tr><tr><td>Cooperative input, interpreter and display tasks</td><td>Preemption or interrupt-driven scheduling</td></tr><tr><td>Bounded application callbacks</td><td>MMU protection or privilege isolation</td></tr></table><p class="basic-note">Self-contained means the FPGA CPU performs editing and interpretation. UART is an optional host keyboard and screen-access path, not the interpreter.</p></div><footer class="slide-foot"><span>FROG BASIC Computer / fresh FPGA evidence, 5 September 2026</span><span>2 / 10</span></footer></section>
-<section class="slide" data-slide tabindex="-1" hidden><header class="slide-head"><p class="eyebrow">One input stack</p><h2>From keyboard to BASIC</h2></header><div class="slide-canvas"><ol class="basic-steps"><li>PS/2 hardware assembles serial scan codes into parallel bytes and buffers them in its FIFO.</li><li>Alternatively, UART application-input commands supply equivalent Set-2 bytes.</li><li>C polls the shared input path, translates keyboard events, then produces characters.</li><li>The shell edits commands; a running program receives characters through KEY().</li><li>Escape stops execution and returns to the editor, even when the character queue is full.</li></ol><p class="basic-note">No new RTL or interrupts. The BASIC program is transport-independent.</p></div><footer class="slide-foot"><span>FROG BASIC Computer / fresh FPGA evidence, 5 September 2026</span><span>3 / 10</span></footer></section>
-<section class="slide" data-slide tabindex="-1" hidden><header class="slide-head"><p class="eyebrow">The complete authoring loop</p><h2>Edit, save, reopen, run</h2></header><div class="slide-canvas"><div class="basic-columns"><pre class="basic-code">NEW HELLO
-10 PRINT "HELLO FROM FPGA"
-20 PRINT 6 * 7
-30 END
-SAVE
-NEW TEMP
-OPEN HELLO
-RUN</pre><div><p>Numbered lines are stored in numeric order. Re-enter a label to replace its line; enter the number alone to delete it.</p><p>EDIT recalls a line. Backspace changes it. Enter stores the result.</p><p>SAVE copies the editor to a RAM file. OPEN copies it back. RUN executes the editor, including unsaved changes.</p></div></div></div><footer class="slide-foot"><span>FROG BASIC Computer / fresh FPGA evidence, 5 September 2026</span><span>4 / 10</span></footer></section>
-<section class="slide" data-slide tabindex="-1" hidden><header class="slide-head"><p class="eyebrow">BASIC source is data</p><h2>The CPU executes the interpreter</h2></header><div class="slide-canvas"><div class="basic-columns"><div><h3>At build time</h3><p>C shell, editor, interpreter and platform libraries become RISC-V machine code in instruction memory.</p><h3>At run time</h3><p>RUN indexes numbered source lines. The interpreter reads expressions, updates variables and follows labels.</p></div><div><h3>At the service boundary</h3><p>PRINT and DRAW update the shadow screen. KEY consumes queued input. PEEK/POKE use application scratch bytes.</p><p class="basic-note">Editing a BASIC game does not rebuild or reload the C firmware.</p></div></div></div><footer class="slide-foot"><span>FROG BASIC Computer / fresh FPGA evidence, 5 September 2026</span><span>5 / 10</span></footer></section>
-<section class="slide" data-slide tabindex="-1" hidden><header class="slide-head"><p class="eyebrow">Cooperative execution</p><h2>Responsive through bounded work</h2></header><div class="slide-canvas"><ol class="basic-steps"><li>Input task polls up to eight keyboard events.</li><li>Runtime task executes at most 16 BASIC statements per slice.</li><li>WAIT establishes a cycle-derived millisecond deadline and returns.</li><li>Display task copies a dirty shadow screen to VGA text RAM.</li><li>The dispatcher repeats on one C stack at the established 25 MHz CPU clock.</li></ol><p class="basic-note">Even an infinite BASIC loop returns between slices. This enables Escape and input progress, but does not prove hard real-time deadlines.</p></div><footer class="slide-foot"><span>FROG BASIC Computer / fresh FPGA evidence, 5 September 2026</span><span>6 / 10</span></footer></section>
-<section class="slide" data-slide tabindex="-1" hidden><header class="slide-head"><p class="eyebrow">Measured RV32 allocation</p><h2>Memory is reserved, not unlimited</h2></header><div class="slide-canvas"><table class="basic-table"><tr><th>Region or component</th><th>Bytes</th><th>Interpretation</th></tr><tr><td>Instruction memory used</td><td>16,804 / 65,536</td><td>Firmware code/constants</td></tr><tr><td>Static data</td><td>26,872 / 65,536</td><td>Includes all buffers below</td></tr><tr><td>Stack reservation</td><td>4,096</td><td>Not measured high-water usage</td></tr><tr><td>Four file buffers + editor</td><td>16,384 + 4,096</td><td>4,095 source bytes per buffer</td></tr><tr><td>VM + shadow screen</td><td>3,236 + 2,400</td><td>Included in static data</td></tr></table><p class="basic-note">34,568 DMEM bytes remain unreserved after static data and stack allowance. VGA text and font occupy separate hardware regions.</p></div><footer class="slide-foot"><span>FROG BASIC Computer / fresh FPGA evidence, 5 September 2026</span><span>7 / 10</span></footer></section>
-<section class="slide" data-slide tabindex="-1" hidden><header class="slide-head"><p class="eyebrow">Predictable storage and recovery</p><h2>Limits should fail visibly</h2></header><div class="slide-canvas"><table class="basic-table"><tr><th>Condition</th><th>Behavior</th></tr><tr><td>Fifth saved name</td><td>RAM DIRECTORY FULL</td></tr><tr><td>Editor exceeds 4,095 bytes</td><td>EDITOR FULL; existing line unchanged</td></tr><tr><td>257th line</td><td>256 LINE LIMIT; insertion refused</td></tr><tr><td>Dirty editor before OPEN/NEW</td><td>UNSAVED EDITS; explicit ! can discard</td></tr><tr><td>Runtime syntax or bounds error</td><td>Report BASIC label and return to prompt</td></tr><tr><td>Reset or power loss</td><td>All RAM files disappear</td></tr></table><p>SAVE is a session copy, not persistent storage. The computer uses no heap allocator.</p></div><footer class="slide-foot"><span>FROG BASIC Computer / fresh FPGA evidence, 5 September 2026</span><span>8 / 10</span></footer></section>
-<section class="slide" data-slide tabindex="-1" hidden><header class="slide-head"><p class="eyebrow">Typed, executed, observed</p><h2>A closed hardware feedback loop</h2></header><div class="slide-canvas"><div class="basic-columns"><figure><canvas data-computer-screen="run" role="img" aria-label="FPGA program output EDITED ON FROG and 42"></canvas><figcaption>Changed source, saved and reopened, then executed on FPGA.</figcaption></figure><div><p><strong>74 commands, 20 complete screen reads.</strong> The acceptance types BASIC through UART keyboard events, never directly into source RAM.</p><p>HELLO prints 42. CHASE moves to score 1. Infinite loops and WAIT stop with Escape. A syntax error is repaired in the editor.</p><p class="basic-note">Zero dropped characters in this run. These are physical FPGA readbacks, not host-rendered game execution.</p></div></div></div><footer class="slide-foot"><span>FROG BASIC Computer / fresh FPGA evidence, 5 September 2026</span><span>9 / 10</span></footer></section>
-<section class="slide" data-slide tabindex="-1" hidden><header class="slide-head"><p class="eyebrow">Build once, author on the computer</p><h2>A foundation for editable games</h2></header><div class="slide-canvas"><div class="basic-columns"><div><p>The same editor can hold a small animation or an interactive game. DRAW exposes an 80 by 23 glyph canvas; KEY is nonblocking.</p><p>The C firmware remains fixed while BASIC source and state evolve in RAM.</p><p>Host tests, real FPGA interaction and full VGA readbacks provide different, complementary evidence.</p></div><div><pre class="basic-code">python tools/build/basic_experiment.py test
-python tools/build/frog_builder.py -software_image -selector basic-computer -software_toolchain wsl</pre><p>See the <a href="../src/sw/platform-stack/basic-computer.md">computer specification</a> for loading, keyboard interaction, limits and validation scope.</p></div></div></div><footer class="slide-foot"><span>FROG BASIC Computer / fresh FPGA evidence, 5 September 2026</span><span>10 / 10</span></footer></section>
-</div><footer class="basic-toolbar"><span>FROG / BASIC Computer</span><nav aria-label="Slide navigation"><button id="previous" title="Previous slide" aria-label="Previous slide">&#8592;</button><span id="counter" aria-live="polite"></span><button id="next" title="Next slide" aria-label="Next slide">&#8594;</button></nav></footer></main><script src="assets/frog-computer-evidence.js"></script><script src="assets/frog-presentation-series.js"></script></body></html>
+<html lang="en" data-discipline="basic">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FROG BASIC Computer: Edit, Save, Run</title>
+  <meta name="description" content="The FROG editor, RAM files, BASIC interpreter and hardware services, with interactive state walkthroughs and recorded FPGA evidence.">
+  <link rel="stylesheet" href="assets/frog-presentation-series.css">
+  <link rel="stylesheet" href="assets/frog-basic-learning.css">
+</head>
+<body>
+<main class="deck-shell" aria-label="FROG BASIC Computer: Edit, Save, Run">
+  <div class="slides">
+    <section class="slide is-active" data-slide data-guide="guide-1" tabindex="-1" aria-labelledby="slide-1-title">
+      <header class="slide-head">
+        <p class="eyebrow">FROG lecture series / A programmable computer</p>
+        <h1 id="slide-1-title">FROG BASIC Computer</h1>
+        <p class="claim">Write a program with the keyboard, save it in RAM, and run it on the FPGA CPU.</p>
+      </header>
+      <div class="slide-canvas">
+<div class="opening-evidence"><figure class="evidence-screen"><canvas data-computer-screen="editor" role="img" aria-label="Recorded FPGA readback: BASIC source and RAM directory."></canvas><figcaption>Recorded FPGA readback: BASIC source and RAM directory.</figcaption></figure><div><div class="basic-flow"><div class="flow-step"><strong>Firmware</strong><span>C editor and interpreter execute on the CPU.</span></div><div class="flow-step"><strong>Programs</strong><span>BASIC source stays editable in RAM.</span></div></div><p class="takeaway">Changing BASIC source does not rebuild the C firmware.</p></div></div>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-1">What makes this self-contained?</button></div>
+      </div>
+      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic_computer_main.c; assets/frog-computer-evidence.js.</aside>
+      <footer class="slide-foot"><span>Firmware stays compiled / programs stay editable</span><span>01 / 10</span></footer>
+    </section>
+    <section class="slide" data-slide data-guide="guide-2" tabindex="-1" aria-labelledby="slide-2-title" hidden>
+      <header class="slide-head">
+        <p class="eyebrow">FROG lecture series / Software ownership</p>
+        <h2 id="slide-2-title">The Software Stack Gains an Editor</h2>
+        <p class="claim">The application environment adds authoring and storage above the existing platform.</p>
+      </header>
+      <div class="slide-canvas">
+<div class="software-stack"><div><b>BASIC program</b><span>Numbered source and game state</span></div><div><b>Shell and editor</b><span>Commands, source buffer, four RAM files</span></div><div><b>C interpreter</b><span>Labels, expressions, callbacks</span></div><div><b>FROG platform</b><span>Keyboard polling, display, cooperative dispatch</span></div><div><b>CPU and hardware</b><span>Instructions, memories, UART, PS/2, VGA</span></div></div>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-2">Inspect the ownership boundaries</button></div>
+      </div>
+      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/basic-computer.md; src/sw/include/frog/basic.h; wiki/src/sw/platform-stack/basic-runtime.md; src/sw/crt0.S; src/sw/frog.ld.</aside>
+      <footer class="slide-foot"><span>Clear owners from source editing to hardware</span><span>02 / 10</span></footer>
+    </section>
+    <section class="slide" data-slide data-guide="guide-3" tabindex="-1" aria-labelledby="slide-3-title" hidden>
+      <header class="slide-head">
+        <p class="eyebrow">FROG lecture series / One input model</p>
+        <h2 id="slide-3-title">Two Input Sources Become Characters</h2>
+        <p class="claim">Physical PS/2 and host UART join the same software keyboard decoder.</p>
+      </header>
+      <div class="slide-canvas">
+<div class="model-lanes"><section><h3>Physical keyboard</h3><div class="basic-flow"><div class="flow-step"><strong>PS/2 receiver</strong><span>Serial bits become scan-code bytes.</span></div><div class="flow-step"><strong>PS/2 FIFO</strong><span>CPU polls the hardware queue.</span></div></div></section><section><h3>Host keyboard</h3><div class="basic-flow"><div class="flow-step"><strong>UART packet</strong><span>APPLICATION_INPUT carries Set-2 bytes.</span></div><div class="flow-step"><strong>UART input FIFO</strong><span>CPU polls the second queue.</span></div></div></section></div><div class="basic-flow"><div class="flow-step"><strong>Keyboard decoder</strong><span>Make/break and modifier state.</span></div><div class="flow-step"><strong>Shell or KEY()</strong><span>Characters reach the current program.</span></div></div>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-3">Follow a key through FIFO and software</button></div>
+      </div>
+      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/keyboard_input.c; src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/rtl/uart_ctrl/uart_application_input.sv; cfg/memory_map.yaml.</aside>
+      <footer class="slide-foot"><span>Separate transport queues / shared character semantics</span><span>03 / 10</span></footer>
+    </section>
+    <section class="slide" data-slide data-guide="guide-4" tabindex="-1" aria-labelledby="slide-4-title" hidden>
+      <header class="slide-head">
+        <p class="eyebrow">FROG lecture series / The authoring loop</p>
+        <h2 id="slide-4-title">Editor and Saved File Are Separate Copies</h2>
+        <p class="claim">SAVE copies source into a file slot. OPEN copies it back. RUN executes the editor.</p>
+      </header>
+      <div class="slide-canvas">
+<div class="walkthrough" data-walk><div class="walk-panels" aria-live="polite"><section data-walk-step><p class="walk-stage">1 / 4 / Edit</p><pre>10 PRINT 6 * 7
+20 END</pre><p>Editor: HELLO, modified. No saved file exists yet.</p></section><section data-walk-step hidden><p class="walk-stage">2 / 4 / SAVE</p><pre>Editor: HELLO  =  10 PRINT 6 * 7
+RAM file: HELLO =  10 PRINT 6 * 7</pre><p>The saved copy now matches the editor.</p></section><section data-walk-step hidden><p class="walk-stage">3 / 4 / Change line 10</p><pre>Editor: HELLO  =  10 PRINT 7 * 7
+RAM file: HELLO =  10 PRINT 6 * 7</pre><p>The editor is dirty. RUN would use 49; the saved copy still computes 42.</p></section><section data-walk-step hidden><p class="walk-stage">4 / 4 / OPEN! HELLO</p><pre>Editor: HELLO  =  10 PRINT 6 * 7
+RAM file: HELLO =  10 PRINT 6 * 7</pre><p>Explicit discard restores the saved source. RUN prints 42.</p></section></div><div class="walk-controls"><button class="control-button" type="button" data-walk-back aria-label="Previous stage" title="Previous stage">&#8592;</button><button class="control-button" type="button" data-walk-next aria-label="Next stage" title="Next stage">&#8594;</button></div></div><p class="takeaway">Illustrative state trace. SAVE keeps a RAM copy only for this computer session.</p>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-4">Inspect commands and overwrite guards</button></div>
+      </div>
+      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic_computer.c; src/sw/include/frog/basic_computer.h.</aside>
+      <footer class="slide-foot"><span>RAM file and editor / two independent copies</span><span>04 / 10</span></footer>
+    </section>
+    <section class="slide" data-slide data-guide="guide-5" tabindex="-1" aria-labelledby="slide-5-title" hidden>
+      <header class="slide-head">
+        <p class="eyebrow">FROG lecture series / Execution and display</p>
+        <h2 id="slide-5-title">RUN Connects Text to Hardware Services</h2>
+        <p class="claim">The compiled interpreter gives BASIC statements meaning through application callbacks.</p>
+      </header>
+      <div class="slide-canvas">
+<div class="basic-flow"><div class="flow-step"><strong>Editor text</strong><span>RUN indexes numbered lines.</span></div><div class="flow-step"><strong>C interpreter</strong><span>Parse and execute BASIC.</span></div><div class="flow-step"><strong>Callbacks</strong><span>PRINT, DRAW, KEY, WAIT.</span></div><div class="flow-step"><strong>Platform</strong><span>Input state and shadow screen.</span></div><div class="flow-step"><strong>VGA</strong><span>Text + font become pixels.</span></div></div><p class="takeaway">PEEK and POKE access the computer's scratch bytes, not arbitrary MMIO.</p>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-5">Inspect BASIC service contracts</button></div>
+      </div>
+      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic.c; src/sw/runtime/basic_computer.c; src/sw/runtime/basic_computer_main.c.</aside>
+      <footer class="slide-foot"><span>Text is program data / C callbacks own hardware effects</span><span>05 / 10</span></footer>
+    </section>
+    <section class="slide" data-slide data-guide="guide-6" tabindex="-1" aria-labelledby="slide-6-title" hidden>
+      <header class="slide-head">
+        <p class="eyebrow">FROG lecture series / Cooperative progress</p>
+        <h2 id="slide-6-title">WAIT Returns Control to the Computer</h2>
+        <p class="claim">Input and display work continue between bounded interpreter slices.</p>
+      </header>
+      <div class="slide-canvas">
+<div class="basic-flow"><div class="flow-step"><strong>Input</strong><span>Poll up to 8 events.</span></div><div class="flow-step"><strong>Interpreter</strong><span>Execute up to 16 statements.</span></div><div class="flow-step"><strong>Display</strong><span>Copy dirty text to VGA.</span></div><div class="flow-step"><strong>Dispatcher</strong><span>Repeat on one C stack.</span></div></div><div class="deadline"><code>WAIT 250</code><span>Record a deadline</span><span>Return to other tasks</span><span>Resume after it is due</span></div><p class="takeaway">Escape stops a running BASIC loop or WAIT and returns to the editor.</p>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-6">Inspect scheduling and timing limits</button></div>
+      </div>
+      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic_computer.c; src/sw/runtime/basic_computer_main.c; wiki/src/sw/platform-stack/basic-runtime.md.</aside>
+      <footer class="slide-foot"><span>Bounded work / deadline-based waiting / no preemption</span><span>06 / 10</span></footer>
+    </section>
+    <section class="slide" data-slide data-guide="guide-7" tabindex="-1" aria-labelledby="slide-7-title" hidden>
+      <header class="slide-head">
+        <p class="eyebrow">FROG lecture series / Memory capacity</p>
+        <h2 id="slide-7-title">Memory Has Fixed, Visible Roles</h2>
+        <p class="claim">File contents grow inside reserved buffers; saving more source does not allocate more RAM.</p>
+      </header>
+      <div class="slide-canvas">
+<div class="basic-metrics"><div><strong>16,804 B</strong><span>IMEM firmware</span></div><div><strong>30,968 B</strong><span>Static DMEM + stack allowance</span></div><div><strong>34,568 B</strong><span>Unreserved DMEM</span></div></div><div class="memory-strip" role="img" aria-label="Static DMEM includes four file buffers, the editor, VM, shadow screen, and other state. Stack reserves another 4096 bytes."><div><b>4 files</b><span>16,384 B</span></div><div><b>Editor</b><span>4,096 B</span></div><div><b>VM</b><span>3,236 B</span></div><div><b>Shadow screen</b><span>2,400 B</span></div></div><p class="takeaway">Component sizes are included in static data. Do not add them to the total again.</p>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-7">Open the RV32 allocation breakdown</button></div>
+      </div>
+      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/basic-computer.md; src/sw/include/frog/basic_computer.h; src/sw/include/frog/basic.h; src/sw/frog.ld; cfg/memory_map.yaml.</aside>
+      <footer class="slide-foot"><span>Recorded allocation / capacity differs from current contents</span><span>07 / 10</span></footer>
+    </section>
+    <section class="slide" data-slide data-guide="guide-8" tabindex="-1" aria-labelledby="slide-8-title" hidden>
+      <header class="slide-head">
+        <p class="eyebrow">FROG lecture series / Failure and recovery</p>
+        <h2 id="slide-8-title">Limits Return the User to a Known State</h2>
+        <p class="claim">Capacity checks preserve existing source, and execution errors identify the BASIC line.</p>
+      </header>
+      <div class="slide-canvas">
+<div class="limit-grid"><div><strong>4 file slots</strong><p>Fifth name: directory full.</p></div><div><strong>4,095 source bytes</strong><p>Oversized edit: line unchanged.</p></div><div><strong>256 source lines</strong><p>Extra label: insertion refused.</p></div><div><strong>Runtime error</strong><p>Report the label and return to the prompt.</p></div></div><p class="takeaway">SAVE is volatile. Reset, power loss, or a new firmware load erases the session.</p>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-8">Inspect exact errors and recovery</button></div>
+      </div>
+      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic_computer.c; src/sw/runtime/basic.c.</aside>
+      <footer class="slide-foot"><span>Explicit limits / recoverable editing errors</span><span>08 / 10</span></footer>
+    </section>
+    <section class="slide" data-slide data-guide="guide-9" tabindex="-1" aria-labelledby="slide-9-title" hidden>
+      <header class="slide-head">
+        <p class="eyebrow">FROG lecture series / Physical evidence</p>
+        <h2 id="slide-9-title">Typed Source Runs on the FPGA</h2>
+        <p class="claim">The acceptance changed source through keyboard events, then read the resulting VGA text.</p>
+      </header>
+      <div class="slide-canvas">
+<div class="opening-evidence"><figure class="evidence-screen"><canvas data-computer-screen="run" role="img" aria-label="Recorded FPGA readback: edited output and 42."></canvas><figcaption>Recorded FPGA readback: edited output and 42.</figcaption></figure><div><div class="basic-metrics"><div><strong>74</strong><span>Keyboard commands</span></div><div><strong>20</strong><span>Complete screen reads</span></div><div><strong>0</strong><span>Dropped characters</span></div></div></div></div>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-9">What the recorded acceptance proves</button></div>
+      </div>
+      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/basic-computer.md; tools/build/basic_computer_board.py; assets/frog-computer-evidence.js.</aside>
+      <footer class="slide-foot"><span>Recorded board acceptance / 5 September 2026</span><span>09 / 10</span></footer>
+    </section>
+    <section class="slide" data-slide data-guide="guide-10" tabindex="-1" aria-labelledby="slide-10-title" hidden>
+      <header class="slide-head">
+        <p class="eyebrow">FROG lecture series / Programs as editable data</p>
+        <h2 id="slide-10-title">The Same Computer Runs Classic Games</h2>
+        <p class="claim">Snake, Pong, and Breakout use the same editor, interpreter, and platform services.</p>
+      </header>
+      <div class="slide-canvas">
+<div class="basic-metrics"><div><strong>SNAKE</strong><span>1,919 B / 100 lines</span></div><div><strong>PONG</strong><span>1,394 B / 75 lines</span></div><div><strong>BREAKOUT</strong><span>2,037 B / 107 lines</span></div></div><div class="basic-flow"><div class="flow-step"><strong>OPEN SNAKE</strong><span>Recall the saved source.</span></div><div class="flow-step"><strong>EDIT</strong><span>Change a numbered line.</span></div><div class="flow-step"><strong>SAVE</strong><span>Update the RAM copy.</span></div><div class="flow-step"><strong>RUN</strong><span>Execute on the FPGA CPU.</span></div></div><a class="related-deck" href="frog-snake-execution-models.html">Related: C vs. BASIC execution models</a>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-10">Explore games, installation, and session safety</button></div>
+      </div>
+      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/basic-computer.md; src/sw/assets/basic-games/; tools/build/basic_games_board.py.</aside>
+      <footer class="slide-foot"><span>Build the firmware once / author programs on the computer</span><span>10 / 10</span></footer>
+    </section>
+  </div>
+  <nav class="deck-controls" aria-label="Presentation controls">
+    <a class="hub-link" href="README.md">Presentations</a>
+    <div class="progress-wrap">
+      <div class="progress" role="progressbar" aria-label="Presentation progress" aria-valuemin="1" aria-valuemax="10" aria-valuenow="1"><span id="progress-bar"></span></div>
+      <span class="counter" id="counter" aria-live="off">1 / 10</span>
+    </div>
+    <div class="nav-pair"><button class="control-button" id="previous" type="button" title="Previous slide" aria-label="Previous slide">&#8592;</button><button class="control-button" id="next" type="button" title="Next slide" aria-label="Next slide">&#8594;</button></div>
+    <button class="control-button" id="presenter-guide" type="button">Presenter guide</button>
+    <button class="control-button" id="fullscreen" type="button" aria-pressed="false">Full screen</button>
+  </nav>
+</main>
+<dialog class="learning-dialog" id="learning-dialog" aria-labelledby="learning-dialog-title">
+  <div class="dialog-head"><h2 id="learning-dialog-title">Presenter guide</h2><button class="control-button" id="learning-dialog-close" type="button">Close</button></div>
+  <div class="dialog-body" id="learning-dialog-body"></div>
+</dialog>
+<template id="guide-1" data-title="Presenter guide: FROG BASIC Computer">
+  <div class="guide-grid">
+    <section><h3>Purpose</h3><p>Write a program with the keyboard, save it in RAM, and run it on the FPGA CPU.</p></section>
+    <section><h3>Read the visual</h3><p>Point to the source pane and directory in the recorded screen. Editing and execution both happen on the FPGA CPU. The host can supply keys and read text memory.</p></section>
+    <section><h3>Explain the boundary</h3><p>The basic-computer image contains a shell, numbered-line editor, RAM file storage, interpreter, and platform services. UART is an optional input and observation path; it does not run the BASIC program.</p><p>This is a small cooperative operating environment. It has no Linux processes, persistent disk, preemptive scheduling, or MMU protection. Reset, power loss, and loading a new image destroy the RAM session.</p><p>The screen illustration is a recorded UART readback rendered with the image font, not a live browser session or a photograph.</p></section>
+    <section><h3>Story bridge</h3><p>Next: The Software Stack Gains an Editor. The application environment adds authoring and storage above the existing platform.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic_computer_main.c; assets/frog-computer-evidence.js.</p></section>
+  </div>
+</template>
+<template id="deep-1" data-kind="deep" data-title="What makes this self-contained?">
+  <div class="deep-content"><p>The basic-computer image contains a shell, numbered-line editor, RAM file storage, interpreter, and platform services. UART is an optional input and observation path; it does not run the BASIC program.</p><p>This is a small cooperative operating environment. It has no Linux processes, persistent disk, preemptive scheduling, or MMU protection. Reset, power loss, and loading a new image destroy the RAM session.</p><p>The screen illustration is a recorded UART readback rendered with the image font, not a live browser session or a photograph.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic_computer_main.c; assets/frog-computer-evidence.js.</p></div>
+</template>
+<template id="guide-2" data-title="Presenter guide: The Software Stack Gains an Editor">
+  <div class="guide-grid">
+    <section><h3>Purpose</h3><p>The application environment adds authoring and storage above the existing platform.</p></section>
+    <section><h3>Read the visual</h3><p>Read upward to build the computer. Read downward to follow what a BASIC program depends on. The shell owns files; the generic interpreter does not.</p></section>
+    <section><h3>Explain the boundary</h3><p>The existing crt0 and linker establish the C environment. The computer supplies basic_io callbacks and owns the source lifetime, shell state, input queue, shadow screen, and file buffers.</p><p>The interpreter owns variables, an integer array, indexed labels, and execution state. It knows no device addresses or game rules. Callbacks connect language operations to this application's services.</p><p>Cooperative callbacks share one C stack and must return. No interrupt or RTL change is part of this computer.</p></section>
+    <section><h3>Story bridge</h3><p>Next: Two Input Sources Become Characters. Physical PS/2 and host UART join the same software keyboard decoder.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/basic-computer.md; src/sw/include/frog/basic.h; wiki/src/sw/platform-stack/basic-runtime.md; src/sw/crt0.S; src/sw/frog.ld.</p></section>
+  </div>
+</template>
+<template id="deep-2" data-kind="deep" data-title="Inspect the ownership boundaries">
+  <div class="deep-content"><p>The existing crt0 and linker establish the C environment. The computer supplies basic_io callbacks and owns the source lifetime, shell state, input queue, shadow screen, and file buffers.</p><p>The interpreter owns variables, an integer array, indexed labels, and execution state. It knows no device addresses or game rules. Callbacks connect language operations to this application's services.</p><p>Cooperative callbacks share one C stack and must return. No interrupt or RTL change is part of this computer.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/basic-computer.md; src/sw/include/frog/basic.h; wiki/src/sw/platform-stack/basic-runtime.md; src/sw/crt0.S; src/sw/frog.ld.</p></div>
+</template>
+<template id="guide-3" data-title="Presenter guide: Two Input Sources Become Characters">
+  <div class="guide-grid">
+    <section><h3>Purpose</h3><p>Physical PS/2 and host UART join the same software keyboard decoder.</p></section>
+    <section><h3>Read the visual</h3><p>Keep the two hardware queues distinct. They converge at the software abstraction, not at the physical PS/2 pins. BASIC sees a character regardless of its transport.</p></section>
+    <section><h3>Explain the boundary</h3><p>The physical receiver samples synchronized PS/2 signals and assembles data bits into a parallel byte with framing/parity status. The physical FIFO has eight entries. UART APPLICATION_INPUT packets queue Set-2 bytes in a separate 16-byte input FIFO.</p><p>frog_keyboard_input_poll combines the source adapters with Set-2 decoding and shared keyboard state. The shell edits commands; a running program receives characters through KEY().</p><p>The computer's running-program character ring holds 63 usable characters. New characters drop and increment a counter when full. Escape is handled before that ring, so stopping does not depend on a free slot.</p></section>
+    <section><h3>Story bridge</h3><p>Next: Editor and Saved File Are Separate Copies. SAVE copies source into a file slot. OPEN copies it back. RUN executes the editor.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/keyboard_input.c; src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/rtl/uart_ctrl/uart_application_input.sv; cfg/memory_map.yaml.</p></section>
+  </div>
+</template>
+<template id="deep-3" data-kind="deep" data-title="Follow a key through FIFO and software">
+  <div class="deep-content"><p>The physical receiver samples synchronized PS/2 signals and assembles data bits into a parallel byte with framing/parity status. The physical FIFO has eight entries. UART APPLICATION_INPUT packets queue Set-2 bytes in a separate 16-byte input FIFO.</p><p>frog_keyboard_input_poll combines the source adapters with Set-2 decoding and shared keyboard state. The shell edits commands; a running program receives characters through KEY().</p><p>The computer's running-program character ring holds 63 usable characters. New characters drop and increment a counter when full. Escape is handled before that ring, so stopping does not depend on a free slot.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/keyboard_input.c; src/rtl/ps2_keyboard/ps2_keyboard_rx.sv; src/rtl/uart_ctrl/uart_application_input.sv; cfg/memory_map.yaml.</p></div>
+</template>
+<template id="guide-4" data-title="Presenter guide: Editor and Saved File Are Separate Copies">
+  <div class="guide-grid">
+    <section><h3>Purpose</h3><p>SAVE copies source into a file slot. OPEN copies it back. RUN executes the editor.</p></section>
+    <section><h3>Read the visual</h3><p>Advance through the four states. Ask which copy RUN uses before revealing the answer. Explain why ordinary OPEN refuses to discard the modified editor.</p></section>
+    <section><h3>Explain the boundary</h3><div class="table-scroll"><table><thead><tr><th>Command</th><th>Effect</th></tr></thead><tbody><tr><td>NEW name</td><td>Empty editor; no file allocation until SAVE</td></tr><tr><td>10 PRINT 42</td><td>Insert or replace numbered source</td></tr><tr><td>10</td><td>Delete that source line</td></tr><tr><td>EDIT 10</td><td>Recall the full line into the prompt</td></tr><tr><td>SAVE / OPEN</td><td>Copy editor to file / file to editor</td></tr><tr><td>RUN</td><td>Execute editor, including unsaved edits</td></tr></tbody></table></div><p>NEW and OPEN refuse dirty edits. NEW! and OPEN! explicitly discard them. SAVE refuses to overwrite a different existing name; SAVE! permits it. Names are case-insensitive and contain 1–12 supported characters.</p><p>FILES lists the directory and DELETE removes a saved file. There are no directories or file handles.</p></section>
+    <section><h3>Story bridge</h3><p>Next: RUN Connects Text to Hardware Services. The compiled interpreter gives BASIC statements meaning through application callbacks.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic_computer.c; src/sw/include/frog/basic_computer.h.</p></section>
+  </div>
+</template>
+<template id="deep-4" data-kind="deep" data-title="Inspect commands and overwrite guards">
+  <div class="deep-content"><div class="table-scroll"><table><thead><tr><th>Command</th><th>Effect</th></tr></thead><tbody><tr><td>NEW name</td><td>Empty editor; no file allocation until SAVE</td></tr><tr><td>10 PRINT 42</td><td>Insert or replace numbered source</td></tr><tr><td>10</td><td>Delete that source line</td></tr><tr><td>EDIT 10</td><td>Recall the full line into the prompt</td></tr><tr><td>SAVE / OPEN</td><td>Copy editor to file / file to editor</td></tr><tr><td>RUN</td><td>Execute editor, including unsaved edits</td></tr></tbody></table></div><p>NEW and OPEN refuse dirty edits. NEW! and OPEN! explicitly discard them. SAVE refuses to overwrite a different existing name; SAVE! permits it. Names are case-insensitive and contain 1–12 supported characters.</p><p>FILES lists the directory and DELETE removes a saved file. There are no directories or file handles.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic_computer.c; src/sw/include/frog/basic_computer.h.</p></div>
+</template>
+<template id="guide-5" data-title="Presenter guide: RUN Connects Text to Hardware Services">
+  <div class="guide-grid">
+    <section><h3>Purpose</h3><p>The compiled interpreter gives BASIC statements meaning through application callbacks.</p></section>
+    <section><h3>Read the visual</h3><p>Follow one PRINT from the source buffer to the screen. Then contrast it with KEY, which consumes input in the opposite direction.</p></section>
+    <section><h3>Explain the boundary</h3><p>PRINT emits a literal or integer followed by a newline. DRAW accepts x=0..79 and y=0..22, mapping to VGA rows 3..25. STATUS updates the score/phase row. The 2400-byte shadow screen is copied to text RAM when dirty.</p><p>PEEK/POKE are restricted by this application's callbacks to 256 scratch bytes. Out-of-range PEEK returns -1; rejected POKE reports a VM error. These are software policies, not protection against a C defect.</p><p>RUN resets VM variables, array, and queued characters. Scratch bytes persist across runs until computer initialization. The interpreter borrows editor text while execution is active.</p></section>
+    <section><h3>Story bridge</h3><p>Next: WAIT Returns Control to the Computer. Input and display work continue between bounded interpreter slices.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic.c; src/sw/runtime/basic_computer.c; src/sw/runtime/basic_computer_main.c.</p></section>
+  </div>
+</template>
+<template id="deep-5" data-kind="deep" data-title="Inspect BASIC service contracts">
+  <div class="deep-content"><p>PRINT emits a literal or integer followed by a newline. DRAW accepts x=0..79 and y=0..22, mapping to VGA rows 3..25. STATUS updates the score/phase row. The 2400-byte shadow screen is copied to text RAM when dirty.</p><p>PEEK/POKE are restricted by this application's callbacks to 256 scratch bytes. Out-of-range PEEK returns -1; rejected POKE reports a VM error. These are software policies, not protection against a C defect.</p><p>RUN resets VM variables, array, and queued characters. Scratch bytes persist across runs until computer initialization. The interpreter borrows editor text while execution is active.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic.c; src/sw/runtime/basic_computer.c; src/sw/runtime/basic_computer_main.c.</p></div>
+</template>
+<template id="guide-6" data-title="Presenter guide: WAIT Returns Control to the Computer">
+  <div class="guide-grid">
+    <section><h3>Purpose</h3><p>Input and display work continue between bounded interpreter slices.</p></section>
+    <section><h3>Read the visual</h3><p>The wait is a deadline in software, not a busy loop inside BASIC. Returning to the dispatcher is what keeps keyboard handling available.</p></section>
+    <section><h3>Explain the boundary</h3><p>WAIT accepts 0..60000 ms. WAIT 0 yields for at least one millisecond. The application uses the established 25 MHz cycle clock to manage deadlines, with unsigned rollover-aware checks.</p><p>Even an infinite BASIC loop returns between slices. Statement count is bounded; callback duration and parser cost still vary. No hard real-time guarantee follows from this scheme.</p><p>Escape is an out-of-band input action handled before the program queue. STOP is a shell command, not text interpreted as a command while BASIC is running.</p></section>
+    <section><h3>Story bridge</h3><p>Next: Memory Has Fixed, Visible Roles. File contents grow inside reserved buffers; saving more source does not allocate more RAM.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic_computer.c; src/sw/runtime/basic_computer_main.c; wiki/src/sw/platform-stack/basic-runtime.md.</p></section>
+  </div>
+</template>
+<template id="deep-6" data-kind="deep" data-title="Inspect scheduling and timing limits">
+  <div class="deep-content"><p>WAIT accepts 0..60000 ms. WAIT 0 yields for at least one millisecond. The application uses the established 25 MHz cycle clock to manage deadlines, with unsigned rollover-aware checks.</p><p>Even an infinite BASIC loop returns between slices. Statement count is bounded; callback duration and parser cost still vary. No hard real-time guarantee follows from this scheme.</p><p>Escape is an out-of-band input action handled before the program queue. STOP is a shell command, not text interpreted as a command while BASIC is running.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic_computer.c; src/sw/runtime/basic_computer_main.c; wiki/src/sw/platform-stack/basic-runtime.md.</p></div>
+</template>
+<template id="guide-7" data-title="Presenter guide: Memory Has Fixed, Visible Roles">
+  <div class="guide-grid">
+    <section><h3>Purpose</h3><p>File contents grow inside reserved buffers; saving more source does not allocate more RAM.</p></section>
+    <section><h3>Read the visual</h3><p>Separate the top-level total from the components underneath it. All five source buffers reserve space even when they are empty.</p></section>
+    <section><h3>Explain the boundary</h3><div class="table-scroll"><table><thead><tr><th>Allocation</th><th>Bytes</th></tr></thead><tbody><tr><td>IMEM code/constants</td><td>16,804 / 65,536</td></tr><tr><td>Static DMEM (.data + .bss)</td><td>26,872 / 65,536</td></tr><tr><td>Reserved stack</td><td>4,096</td></tr><tr><td>Static DMEM plus stack</td><td>30,968</td></tr><tr><td>Four source buffers</td><td>16,384 (16,380 usable)</td></tr><tr><td>Editor buffer</td><td>4,096 (4,095 usable)</td></tr><tr><td>VM / shadow screen</td><td>3,236 / 2,400</td></tr></tbody></table></div><p>Recorded RV32 build, 5 September 2026. Stack allowance is not measured peak usage. VGA text and font are separate mapped regions. ELF debug sections are host metadata. The computer has no heap allocator.</p></section>
+    <section><h3>Story bridge</h3><p>Next: Limits Return the User to a Known State. Capacity checks preserve existing source, and execution errors identify the BASIC line.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/basic-computer.md; src/sw/include/frog/basic_computer.h; src/sw/include/frog/basic.h; src/sw/frog.ld; cfg/memory_map.yaml.</p></section>
+  </div>
+</template>
+<template id="deep-7" data-kind="deep" data-title="Open the RV32 allocation breakdown">
+  <div class="deep-content"><div class="table-scroll"><table><thead><tr><th>Allocation</th><th>Bytes</th></tr></thead><tbody><tr><td>IMEM code/constants</td><td>16,804 / 65,536</td></tr><tr><td>Static DMEM (.data + .bss)</td><td>26,872 / 65,536</td></tr><tr><td>Reserved stack</td><td>4,096</td></tr><tr><td>Static DMEM plus stack</td><td>30,968</td></tr><tr><td>Four source buffers</td><td>16,384 (16,380 usable)</td></tr><tr><td>Editor buffer</td><td>4,096 (4,095 usable)</td></tr><tr><td>VM / shadow screen</td><td>3,236 / 2,400</td></tr></tbody></table></div><p>Recorded RV32 build, 5 September 2026. Stack allowance is not measured peak usage. VGA text and font are separate mapped regions. ELF debug sections are host metadata. The computer has no heap allocator.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/basic-computer.md; src/sw/include/frog/basic_computer.h; src/sw/include/frog/basic.h; src/sw/frog.ld; cfg/memory_map.yaml.</p></div>
+</template>
+<template id="guide-8" data-title="Presenter guide: Limits Return the User to a Known State">
+  <div class="guide-grid">
+    <section><h3>Purpose</h3><p>Capacity checks preserve existing source, and execution errors identify the BASIC line.</p></section>
+    <section><h3>Read the visual</h3><p>Use the fifth-file case to show why unused bytes do not imply another available slot. Capacity has several independent limits.</p></section>
+    <section><h3>Explain the boundary</h3><div class="table-scroll"><table><thead><tr><th>Condition</th><th>Visible result</th></tr></thead><tbody><tr><td>Fifth name</td><td>RAM DIRECTORY FULL - DELETE A FILE</td></tr><tr><td>Oversized insertion</td><td>EDITOR FULL - LINE NOT CHANGED</td></tr><tr><td>257th line</td><td>256 LINE LIMIT - LINE NOT CHANGED</td></tr><tr><td>More than 75 typed characters</td><td>INPUT LINE FULL</td></tr><tr><td>Invalid runtime statement</td><td>ERROR AT BASIC LINE n</td></tr><tr><td>Dirty OPEN / NEW</td><td>UNSAVED EDITS</td></tr></tbody></table></div><p>Repair a bad line with EDIT or replace its numbered source, then RUN again. The display may abbreviate a long line with &gt;; EDIT recalls the complete stored line.</p><p>Bounds checks protect the language and editor contracts. There is no privilege isolation or MMU sandbox.</p></section>
+    <section><h3>Story bridge</h3><p>Next: Typed Source Runs on the FPGA. The acceptance changed source through keyboard events, then read the resulting VGA text.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic_computer.c; src/sw/runtime/basic.c.</p></section>
+  </div>
+</template>
+<template id="deep-8" data-kind="deep" data-title="Inspect exact errors and recovery">
+  <div class="deep-content"><div class="table-scroll"><table><thead><tr><th>Condition</th><th>Visible result</th></tr></thead><tbody><tr><td>Fifth name</td><td>RAM DIRECTORY FULL - DELETE A FILE</td></tr><tr><td>Oversized insertion</td><td>EDITOR FULL - LINE NOT CHANGED</td></tr><tr><td>257th line</td><td>256 LINE LIMIT - LINE NOT CHANGED</td></tr><tr><td>More than 75 typed characters</td><td>INPUT LINE FULL</td></tr><tr><td>Invalid runtime statement</td><td>ERROR AT BASIC LINE n</td></tr><tr><td>Dirty OPEN / NEW</td><td>UNSAVED EDITS</td></tr></tbody></table></div><p>Repair a bad line with EDIT or replace its numbered source, then RUN again. The display may abbreviate a long line with &gt;; EDIT recalls the complete stored line.</p><p>Bounds checks protect the language and editor contracts. There is no privilege isolation or MMU sandbox.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/basic-computer.md; src/sw/runtime/basic_computer.c; src/sw/runtime/basic.c.</p></div>
+</template>
+<template id="guide-9" data-title="Presenter guide: Typed Source Runs on the FPGA">
+  <div class="guide-grid">
+    <section><h3>Purpose</h3><p>The acceptance changed source through keyboard events, then read the resulting VGA text.</p></section>
+    <section><h3>Read the visual</h3><p>Read the output before discussing the automation. The host typed through UART Set-2 input; it did not inject the tested program directly into the editor buffer.</p></section>
+    <section><h3>Explain the boundary</h3><p>The recorded acceptance typed HELLO, saved and reopened it, changed source, and ran the edited output. CHASE reached score 1. Escape stopped both an infinite loop and a 60-second WAIT. A malformed line was repaired through the editor.</p><p>Host sanitizer tests separately cover guards, limits, 10,000 modeled editor mutations, scheduling rollover, and runtime services. The recorded FPGA run also checked signed STATUS and absent-line deletion.</p><p>These are stored physical-board results, not a fresh run performed by this deck. UART VGA snapshots are sequential memory reads, not atomic frames or direct observation of electrical VGA output. Questa execution was separately blocked by its Windows Terminal Services license restriction.</p></section>
+    <section><h3>Story bridge</h3><p>Next: The Same Computer Runs Classic Games. Snake, Pong, and Breakout use the same editor, interpreter, and platform services.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/basic-computer.md; tools/build/basic_computer_board.py; assets/frog-computer-evidence.js.</p></section>
+  </div>
+</template>
+<template id="deep-9" data-kind="deep" data-title="What the recorded acceptance proves">
+  <div class="deep-content"><p>The recorded acceptance typed HELLO, saved and reopened it, changed source, and ran the edited output. CHASE reached score 1. Escape stopped both an infinite loop and a 60-second WAIT. A malformed line was repaired through the editor.</p><p>Host sanitizer tests separately cover guards, limits, 10,000 modeled editor mutations, scheduling rollover, and runtime services. The recorded FPGA run also checked signed STATUS and absent-line deletion.</p><p>These are stored physical-board results, not a fresh run performed by this deck. UART VGA snapshots are sequential memory reads, not atomic frames or direct observation of electrical VGA output. Questa execution was separately blocked by its Windows Terminal Services license restriction.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/basic-computer.md; tools/build/basic_computer_board.py; assets/frog-computer-evidence.js.</p></div>
+</template>
+<template id="guide-10" data-title="Presenter guide: The Same Computer Runs Classic Games">
+  <div class="guide-grid">
+    <section><h3>Purpose</h3><p>Snake, Pong, and Breakout use the same editor, interpreter, and platform services.</p></section>
+    <section><h3>Read the visual</h3><p>Conclude with the authoring loop on a useful application. These are BASIC programs interpreted by the CPU, not precompiled game functions hidden behind language commands.</p></section>
+    <section><h3>Explain the boundary</h3><p>The three games plus the 48-byte HELLO example use all four slots and 5,398 of 16,380 usable saved-source bytes. The open editor is a separate copy. Space starts each game; WASD steers Snake, A/D controls Pong and Breakout, and Escape returns to the editor.</p><p>The games installer types source through keyboard events and checks saved text byte for byte. It refuses dirty/running sessions, backs up RAM files, and only deletes a named replacement when explicitly requested. Loading new firmware instead destroys the session.</p><p>The specialized backup reader is pinned to a reviewed firmware hash and private RV32 layout. It is not a stable general filesystem protocol. See <a href='../src/sw/platform-stack/basic-computer.md'>the computer specification</a> for exact build, installation, and safe interaction commands.</p></section>
+    <section><h3>Story bridge</h3><p>Return to the presentation hub to explore the adjacent hardware and software layers.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/basic-computer.md; src/sw/assets/basic-games/; tools/build/basic_games_board.py.</p></section>
+  </div>
+</template>
+<template id="deep-10" data-kind="deep" data-title="Explore games, installation, and session safety">
+  <div class="deep-content"><p>The three games plus the 48-byte HELLO example use all four slots and 5,398 of 16,380 usable saved-source bytes. The open editor is a separate copy. Space starts each game; WASD steers Snake, A/D controls Pong and Breakout, and Escape returns to the editor.</p><p>The games installer types source through keyboard events and checks saved text byte for byte. It refuses dirty/running sessions, backs up RAM files, and only deletes a named replacement when explicitly requested. Loading new firmware instead destroys the session.</p><p>The specialized backup reader is pinned to a reviewed firmware hash and private RV32 layout. It is not a stable general filesystem protocol. See <a href='../src/sw/platform-stack/basic-computer.md'>the computer specification</a> for exact build, installation, and safe interaction commands.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/basic-computer.md; src/sw/assets/basic-games/; tools/build/basic_games_board.py.</p></div>
+</template>
+<script src="assets/frog-computer-evidence.js"></script>
+<!-- Reuse the established template/dialog controller and series navigation. -->
+<script src="assets/frog-vga-learning.js"></script>
+<script src="assets/frog-basic-learning.js"></script>
+<script src="assets/frog-presentation-series.js"></script>
+</body>
+</html>
