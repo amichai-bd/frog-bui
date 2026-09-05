@@ -16,7 +16,7 @@ roots.
 
 - Read `wiki/README.md` as the focused F.R.O.G landing page without embedding the execution atlas.
 - Open the execution atlas from its dedicated top-level tab and expand it within the webpage when more canvas space is useful.
-- See all six maintainable technical presentations together in the initial desktop hub viewport and open each deck as a full standalone lecture.
+- See all eight current presentations together in the initial desktop hub viewport, including both BASIC lectures, and open each deck through its whole-tile link.
 - Navigate the stable Overview, Project, Source, Tools, Agents, and GitHub areas
   without seeing repository filenames or paths as presentation labels.
 - Follow deep, hierarchical documentation trees without manually maintained page
@@ -39,7 +39,7 @@ section; discovery never creates a top-navbar entry.
 
 ## Navigation Experience
 
-The explicit top navbar order is F.R.O.G Overview, Execution Atlas, Presentations, Project, Source, Tools, Agents, and the external GitHub repository link. Overview, Execution Atlas, and Presentations have no sidebar. The atlas tab owns a dedicated wrapper page with normal embedded and webpage-expanded views. The Presentations tab owns a Markdown hub whose six cards open the checked-in FROG System Overview, Chip Design, DevOps & Engineering Infrastructure, CPU Software Stack, VGA Architecture, and FROG stdio — Hardware & Software Architecture decks.
+The explicit top navbar order is F.R.O.G Overview, Execution Atlas, Presentations, Project, Source, Tools, Agents, and the external GitHub repository link. Overview, Execution Atlas, and Presentations have no sidebar. The atlas tab owns a dedicated wrapper page with normal embedded and webpage-expanded views. The Presentations tab owns a Markdown hub whose eight whole-card links open the system overview, chip design, build and deployment, CPU software, VGA, text I/O, C versus BASIC Snake, and self-contained BASIC computer decks.
 Project, Configuration (within the Project section), Source, and Tools use hierarchical section trees. Agents renders
 `AGENTS.md` and presents exactly DevOps and Git Issues as its sidebar groups.
 
@@ -66,7 +66,10 @@ a mobile sidebar panel, light/dark themes, and print-friendly articles. The
 palette is intentionally adjustable for the #94 pilot.
 
 At standard 1366×768 and 1920×1080 desktop viewports, the Presentations hub
-shows its complete six-card gallery and legacy link without vertical scrolling.
+shows its complete eight-card gallery and legacy link without vertical scrolling.
+The same applies at 1280x720. Concise titles, subject descriptions, and slide
+counts distinguish the decks; the system overview comes first. No filters or
+separate below-gallery lists are needed to discover current presentations.
 Narrower layouts remain responsive and may scroll rather than shrinking text
 below a readable size.
 
@@ -78,7 +81,7 @@ without requiring presentation-only file or directory renames.
 
 ## Rendering And Assets
 
-Checked-in `.html` files beneath approved Wiki roots are trusted, diffable standalone pages. They are discovered automatically, retain their scripts and styles, appear in the relevant navigation tree, and publish at their repository-relative path. Their local page links are rewritten deterministically; referenced local assets must be diffable text such as CSS, JavaScript, JSON, XML, or SVG. The six `wiki/presentations/` lectures share one responsive CSS/JavaScript presentation system with click, keyboard, hash, progress, and fullscreen navigation. Decks may choose the main-slide count required by their teaching story, and the hub reports that count from maintained source. The System Overview, VGA Architecture, and focused stdio lectures add accessible presenter guidance and selected implementation deep dives without exposing the learning material on the calm main canvas. The generated hub links the decks without committing generated site output or raster snapshots; the original proof of concept remains available as legacy evidence.
+Checked-in `.html` files beneath approved Wiki roots are trusted, diffable standalone pages. They are discovered automatically, retain their scripts and styles, appear in the relevant navigation tree, and publish at their repository-relative path. Their local page links are rewritten deterministically; referenced local assets must be diffable text such as CSS, JavaScript, JSON, XML, or SVG. The original six `wiki/presentations/` lectures share one responsive CSS/JavaScript presentation system with click, keyboard, hash, progress, and fullscreen navigation. Decks may choose the main-slide count required by their teaching story, and the hub reports that count from maintained source. The System Overview, VGA Architecture, and focused stdio lectures add accessible presenter guidance and selected implementation deep dives without exposing the learning material on the calm main canvas. The generated hub links the decks without committing generated site output or raster snapshots; the original proof of concept remains available as legacy evidence.
 
 The Markdown renderer supports headings, emphasis, inline and fenced code, language
 classes, lists, links, images, tables, blockquotes, horizontal rules, and common

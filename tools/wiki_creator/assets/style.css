@@ -17,7 +17,7 @@ a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px soli
 .skip-link:focus { top: var(--space-2); }
 .site-header { position: sticky; top: 0; z-index: 10; min-height: 4rem; display: flex; align-items: center; gap: var(--space-6); padding: 0 var(--space-6); background: var(--surface); border-bottom: 1px solid var(--border); }
 .brand { color: var(--accent); font-size: 1.25rem; font-weight: 800; letter-spacing: .04em; text-decoration: none; }
-.top-nav { display: flex; align-items: stretch; gap: var(--space-1); flex: 1; overflow-x: auto; }
+.top-nav { position: relative; display: flex; align-items: stretch; gap: var(--space-1); flex: 1; overflow-x: auto; }
 .top-link { color: var(--muted); padding: 1.25rem var(--space-3) 1rem; border-bottom: .25rem solid transparent; font-weight: 650; text-decoration: none; white-space: nowrap; }
 .top-link:hover, .top-link.active { color: var(--text); border-bottom-color: var(--accent); }
 .top-link.overview { color: var(--accent); font-weight: 800; }
@@ -84,29 +84,29 @@ body.atlas-view-open { overflow: hidden; }
 .article.presentations-article { max-width: none; }
 .site-layout.presentations-layout { min-height: 0; }
 .presentations-shell { padding-block: var(--space-3); }
-.presentations-article > h1 { margin-bottom: var(--space-2); font-size: clamp(2rem, 3vw, 2.5rem); }
+.presentations-article > h1 { margin-bottom: var(--space-2); font-size: 2rem; }
 .presentations-article > h1 + p { max-width: none; margin: 0 0 var(--space-3); color: var(--muted); line-height: 1.45; }
 .presentation-gallery { display: grid; gap: var(--space-2); margin: var(--space-3) 0; }
-.presentation-card { --deck-accent: var(--accent); position: relative; min-height: 11rem; display: flex; flex-direction: column; padding: var(--space-3); border: 1px solid var(--border); border-radius: .75rem; background: linear-gradient(145deg, color-mix(in srgb, var(--deck-accent) 10%, var(--surface-alt)), var(--surface)); overflow: hidden; }
-.presentation-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: .32rem; background: var(--deck-accent); }
+.presentation-card { --deck-accent: var(--accent); min-width: 0; display: flex; flex-direction: column; padding: var(--space-4); border: 1px solid var(--border); border-top: 3px solid var(--deck-accent); border-radius: .375rem; background: var(--surface); color: var(--text); text-decoration: none; }
+.presentation-card:hover, .presentation-card:focus-visible { background: var(--surface-alt); border-color: var(--accent); text-decoration: none; }
+.presentation-card:hover h2, .presentation-card:focus-visible h2 { text-decoration: underline; text-underline-offset: .2em; }
 .presentation-card--chip { --deck-accent: #50d6ff; }
 .presentation-card--overview { --deck-accent: #ff719a; }
 .presentation-card--devops { --deck-accent: #ffb454; }
 .presentation-card--software { --deck-accent: #72e39f; }
 .presentation-card--stdio { --deck-accent: #53dfc3; }
 .presentation-card--vga { --deck-accent: #b695ff; }
-.presentation-card h2 { margin: var(--space-1) 0 var(--space-2); font-size: clamp(1.1rem, 1.55vw, 1.45rem); line-height: 1.2; }
-.presentation-card > p:not(.presentation-label) { max-width: 58ch; margin: 0; color: var(--muted); font-size: .86rem; line-height: 1.4; }
-.presentation-label { margin: 0 0 var(--space-1); color: var(--accent); font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.presentation-card-meta { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: auto; padding-top: var(--space-2); color: var(--muted); font-size: .74rem; }
-.presentation-card-meta span { padding: .18rem .42rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-alt); }
-.presentation-link { display: inline-block; margin-top: var(--space-2); color: var(--deck-accent, var(--accent)); font-size: .84rem; font-weight: 800; }
-.presentation-link:hover { text-decoration-thickness: .14em; }
+.presentation-card--snake { --deck-accent: #e887a1; }
+.presentation-card--basic { --deck-accent: #68b9de; }
+.presentation-card h2 { margin: var(--space-2) 0; font-size: 1.125rem; line-height: 1.25; overflow-wrap: anywhere; }
+.presentation-card > p { margin: 0; color: var(--muted); font-size: .875rem; line-height: 1.4; }
+.presentation-label { font-weight: 700; letter-spacing: 0; }
+.presentation-card-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-2); color: var(--muted); font-size: .75rem; line-height: 1.4; }
 .presentation-legacy { margin: var(--space-2) 0 0; color: var(--muted); font-size: .8rem; }
 .presentation-legacy a { color: inherit; }
 
 @media (min-width: 64rem) {
-  .presentation-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .presentation-gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 @media (min-width: 48.001rem) and (max-width: 63.999rem) {
@@ -116,7 +116,8 @@ body.atlas-view-open { overflow: hidden; }
 @media (max-width: 48rem) {
   .execution-atlas-frame { min-height: 44rem; }
   .atlas-viewer { min-height: 36rem; }
-  .presentation-gallery { gap: var(--space-4); }
-  .presentations-shell { padding-block: var(--space-6); }
-  .presentation-card { min-height: 13rem; padding: var(--space-5); }
+  .presentation-gallery { gap: var(--space-2); }
+  .presentation-card { padding: var(--space-2) var(--space-3); }
+  .presentation-card-meta { font-size: .75rem; }
+  .presentation-card h2 { margin: var(--space-1) 0; font-size: 1rem; }
 }

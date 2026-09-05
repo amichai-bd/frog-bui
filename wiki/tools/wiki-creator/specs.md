@@ -139,7 +139,7 @@ syntax. Code preserves whitespace, scrolls horizontally, and is styled for
 light/dark themes. Syntax language classes are emitted; a client-side syntax
 highlighter is intentionally not required in this slice.
 
-Standalone HTML may reference only diffable local assets: CSS, JavaScript, JSON, SVG, TXT, or XML. These assets retain repository-relative output paths; missing, escaping, or non-diffable HTML references fail generation. HTML links to public Markdown or HTML sources are rewritten to their generated routes. The Presentations hub recognizes the exact generator-owned `[[frog-presentations-gallery]]` directive and replaces it with six cards linking the FROG System Overview, Chip Design, DevOps & Engineering Infrastructure, CPU Software Stack, VGA Architecture, and FROG stdio — Hardware & Software Architecture standalone routes. The gallery counts `<section class="slide...">` elements in each maintained source and reports the resulting main-slide count; a source with no main slide is invalid. Every deck references the shared `frog-presentation-series.css` and `frog-presentation-series.js` assets for responsive layout, Previous/Next controls, counter/progress, hash and keyboard navigation, and browser fullscreen. The nine-slide System Overview, ten-slide VGA Architecture deck, and focused 11-slide stdio deck each use local diffable CSS/JavaScript to open accessible presenter guides and selected implementation deep dives in one reusable dialog; every main slide in those decks owns exactly one presenter guide. Every main slide in the series retains a hidden `[Sources]` evidence note. The series has no raster or external presentation-framework dependency; the original proof of concept remains a secondary legacy link.
+Standalone HTML may reference only diffable local assets: CSS, JavaScript, JSON, SVG, TXT, or XML. These assets retain repository-relative output paths; missing, escaping, or non-diffable HTML references fail generation. HTML links to public Markdown or HTML sources are rewritten to their generated routes. The Presentations hub recognizes the exact generator-owned `[[frog-presentations-gallery]]` directive and replaces it with eight whole-card links covering the six architecture lectures and both BASIC lectures. Concise hub labels do not change standalone deck titles or routes. The gallery counts `<section class="slide...">` elements in each maintained source and reports the resulting main-slide count; a source with no main slide is invalid. The original six architecture decks reference the shared `frog-presentation-series.css` and `frog-presentation-series.js` assets for responsive layout, Previous/Next controls, counter/progress, hash and keyboard navigation, and browser fullscreen. The nine-slide System Overview, ten-slide VGA Architecture deck, and focused 11-slide stdio deck each use local diffable CSS/JavaScript to open accessible presenter guides and selected implementation deep dives in one reusable dialog; every main slide in those decks owns exactly one presenter guide. Every main slide in the series retains a hidden `[Sources]` evidence note. The series has no raster or external presentation-framework dependency; the original proof of concept remains a secondary legacy link.
 Referenced SVG, PNG, JPG/JPEG, and WebP assets from Markdown are copied to
 `assets/<repository-relative-path>` and references are rewritten. Empty alt text
 warns; missing or unsupported images fail. An image title is converted to a
@@ -196,11 +196,15 @@ the article consumes the remaining content area. F.R.O.G Overview has neither
 a directory sidebar nor a local table of contents; its article uses the full
 available content area subject to the shared readable maximum width. The
 Presentations hub also omits the directory sidebar and uses the full article
-width. At widths of 64rem and above, its six maintained deck cards form a
-compact three-column by two-row grid. The card set and legacy presentation link
-fit in the initial viewport at both 1366×768 and 1920×1080 at 100% zoom; the
-intermediate layout uses two columns, while narrow layouts stack cards and may
-scroll to preserve readable text.
+width. At widths of 64rem and above, its eight maintained deck cards form a
+compact four-column by two-row grid. Both BASIC decks belong to this same
+gallery. The card set and legacy link fit at 1280x720, 1366x768, and 1920x1080
+at 100% zoom. Intermediate layouts use two columns; narrow layouts use compact
+rows and may scroll to preserve readable text. Each entire card is a native
+link with a visible keyboard focus state, concise title, subject description,
+and source-derived slide count. No content is clipped or hidden to fit a screen.
+The registry must cover every presentation HTML source except the separately
+linked legacy proof of concept; a regression catches missing gallery entries.
 
 ## Warning And Error Contract
 

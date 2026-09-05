@@ -245,18 +245,26 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertNotIn('id="sidebar"', presentations)
             self.assertIn('<div class="site-layout presentations-layout">', presentations)
             self.assertIn('<main id="article" class="article-shell presentations-shell">', presentations)
-            self.assertEqual(presentations.count('class="presentation-card presentation-card--'), 6)
-            for count in set(slide_counts.values()):
-                expected_cards = sum(value == count for value in slide_counts.values())
+            self.assertEqual(presentations.count('<a class="presentation-card presentation-card--'), 8)
+            gallery_counts = [wc._presentation_slide_count(wc.REPO_ROOT / "wiki/presentations" / entry[3]) for entry in wc.PRESENTATION_SERIES]
+            for count in set(gallery_counts):
+                expected_cards = gallery_counts.count(count)
                 self.assertEqual(presentations.count(f'<span>{count} slides</span>'), expected_cards)
+            deck_files = {p.name for p in (wc.REPO_ROOT / "wiki/presentations").glob("*.html")}
+            self.assertEqual({entry[3] for entry in wc.PRESENTATION_SERIES}, deck_files - {"frog-platform-poc.html"})
+            for entry in wc.PRESENTATION_SERIES:
+                self.assertEqual(presentations.count(f'href="wiki/presentations/{entry[3]}"'), 1)
+            self.assertNotIn("Software Experiments", presentations)
             self.assertNotIn("<iframe", presentations)
             for name, title in (
                 ("frog-system-overview.html", "FROG System Overview"),
                 ("frog-chip-design.html", "Chip Design"),
-                ("frog-devops-engineering-infrastructure.html", "DevOps &amp; Engineering Infrastructure"),
+                ("frog-devops-engineering-infrastructure.html", "Build &amp; Deployment"),
                 ("frog-cpu-software-stack.html", "CPU Software Stack"),
                 ("frog-vga-architecture.html", "VGA Architecture"),
-                ("frog-stdio-hardware-software-architecture.html", "FROG stdio — Hardware &amp; Software Architecture"),
+                ("frog-stdio-hardware-software-architecture.html", "Keyboard &amp; Text I/O"),
+                ("frog-snake-execution-models.html", "C vs. BASIC Snake"),
+                ("frog-basic-computer.html", "The BASIC Computer"),
             ):
                 self.assertIn(f'href="wiki/presentations/{name}"', presentations)
                 self.assertIn(title, presentations)
@@ -410,8 +418,8 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn("#sidebar.open { display: block; }", generated_css)
             self.assertIn(".site-layout.presentations-layout { min-height: 0; }", generated_css)
             self.assertIn(".presentations-shell { padding-block: var(--space-3); }", generated_css)
-            self.assertIn(".presentation-card { --deck-accent: var(--accent); position: relative; min-height: 11rem;", generated_css)
-            self.assertIn(".presentation-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }", generated_css)
+            self.assertIn(".presentation-card:hover, .presentation-card:focus-visible", generated_css)
+            self.assertIn(".presentation-gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); }", generated_css)
             self.assertIn(".presentation-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }", generated_css)
             self.assertIn('sidebarButton.setAttribute("aria-expanded", String(open))', generated_js)
             self.assertIn('atlasViewer.classList.toggle("is-expanded", expanded)', generated_js)
