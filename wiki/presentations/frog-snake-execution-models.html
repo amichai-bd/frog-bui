@@ -20,7 +20,7 @@
       </header>
       <div class="slide-canvas">
 <div class="opening-evidence"><figure class="evidence-screen"><canvas data-snake-screen="snake-basic" role="img" aria-label="Recorded FPGA readback: BASIC Snake at score 1."></canvas><figcaption>Recorded FPGA readback: BASIC Snake at score 1.</figcaption></figure><div><div class="basic-flow"><div class="flow-step"><strong>C game</strong><span>Compiler produces the game instructions.</span></div><div class="flow-step"><strong>BASIC game</strong><span>Compiled interpreter reads the game as text.</span></div></div><p class="takeaway">Both paths execute RISC-V instructions on the same hardware.</p></div></div>
-        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-1">What changes between the two images?</button><button class="learn-more" type="button" data-deep-dive="recorded-session">Watch the BASIC session / 68 s</button></div>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-1">What changes between the two images?</button></div>
       </div>
       <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_native_main.c; src/sw/runtime/snake_basic_main.c; assets/frog-snake-evidence.js.</aside>
       <footer class="slide-foot"><span>Same CPU / same platform / different program representation</span><span>01 / 10</span></footer>
@@ -33,7 +33,7 @@
       </header>
       <div class="slide-canvas">
 <div class="model-lanes"><section><h3>Compiled C</h3><div class="basic-flow"><div class="flow-step"><strong>C rules</strong><span>snake_compare_c.c</span></div><div class="flow-step"><strong>Build</strong><span>Compile and link the game.</span></div><div class="flow-step"><strong>IMEM</strong><span>CPU fetches the game instructions.</span></div></div></section><section><h3>Interpreted BASIC</h3><div class="basic-flow"><div class="flow-step"><strong>BASIC rules</strong><span>snake.bas</span></div><div class="flow-step"><strong>DMEM</strong><span>Numbered text remains program data.</span></div><div class="flow-step"><strong>IMEM</strong><span>CPU fetches the C interpreter.</span></div></div></section></div><p class="takeaway">BASIC text never becomes a second instruction set for the CPU.</p>
-        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-2">Inspect the source and memory boundary</button></div>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-2">Inspect the source and memory boundary</button><button class="learn-more" type="button" data-deep-dive="recorded-session">Watch a source edit change the result</button></div>
       </div>
       <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/include/frog/basic.h; src/sw/runtime/basic.c; tools/build/basic_experiment.py.</aside>
       <footer class="slide-foot"><span>IMEM contains instructions / DMEM contains program state</span><span>02 / 10</span></footer>
@@ -284,18 +284,18 @@ python tools/build/basic_experiment.py build</pre><p>These commands test and bui
 </template>
 <script src="assets/frog-snake-evidence.js"></script>
 <!-- Reuse the established template/dialog controller and series navigation. -->
-<template id="recorded-session" data-kind="deep" data-title="Recorded FPGA session: create, save, edit and run">
+<template id="recorded-session" data-kind="deep" data-title="BASIC source changes without rebuilding the interpreter">
   <div class="svg-replay">
-    <iframe src="assets/frog-basic-session.svg" title="Animated SVG replay of real BASIC computer text snapshots"></iframe>
+    <iframe src="assets/frog-basic-edit.svg" title="Animated SVG replay of real BASIC computer text snapshots"></iframe>
     <div class="replay-controls">
       <button class="control-button" type="button" data-replay-play aria-pressed="false" disabled>Play</button>
       <button class="control-button" type="button" data-replay-restart disabled>Replay</button>
-      <input type="range" data-replay-seek min="0" max="68" step="0.05" value="0" aria-label="Recording position" disabled>
-      <output data-replay-time>0 / 68 s</output>
+      <input type="range" data-replay-seek min="0" max="28.4" step="0.05" value="0" aria-label="Recording position" disabled>
+      <output data-replay-time>0 / 29 s</output>
     </div>
     <p class="replay-caption" data-replay-caption>Loading the recorded BASIC session.</p>
-    <p class="replay-provenance">Recorded on the FPGA, 5 September 2026. 101 full VGA text snapshots, 19 keyboard commands. Timing is retimed for readability. No browser interpreter, camera video, or live connection. All original RAM files were restored.</p>
-    <a href="assets/frog-basic-session.svg" target="_blank" rel="noopener">Open standalone animated SVG</a>
+    <p class="replay-provenance">Excerpt of the 5 September 2026 FPGA session: edit a PRINT line, save, reopen and run. This small TOUR program illustrates editable source; it is not Snake gameplay. The interpreter firmware did not change. Complete text snapshots, retimed; all original RAM files restored.</p>
+    <a href="assets/frog-basic-edit.svg" target="_blank" rel="noopener">Open standalone animated SVG</a>
   </div>
 </template>
 <script src="assets/frog-vga-learning.js"></script>

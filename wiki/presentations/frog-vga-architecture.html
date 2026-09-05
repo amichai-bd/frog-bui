@@ -32,7 +32,7 @@
           </div>
         </div>
         <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; wiki/src/rtl/MAS/MAS_vga.md; wiki/src/fpga/de10_lite/vga-display.md.</aside>
-        <footer class="slide-foot"><span>FROG VGA Architecture</span><span>01 / 10</span><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">CLI replay</button></footer>
+        <footer class="slide-foot"><span>FROG VGA Architecture</span><span>01 / 10</span></footer>
       </section>
 
       <section class="slide" data-slide data-guide="guide-2" tabindex="-1" aria-labelledby="slide-2-title" hidden>
@@ -79,6 +79,7 @@
         </div>
         <p class="memory-message"><span>Text RAM: identity</span> &nbsp;·&nbsp; <span>Font RAM: appearance</span></p>
         <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; src/sw/include/frog/vga_text.h; src/sw/include/frog/vga_font.h; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv; src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv.</aside>
+        <div class="replay-actions"><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">Read text and glyph memory</button></div>
         <footer class="slide-foot"><span>Two memories, two questions</span><span>04 / 10</span></footer>
       </section>
 
@@ -449,7 +450,8 @@ assign vga_outputs.b = !sync_status_Q2H.visible ? '0 :
   <script src="assets/frog-vga-learning.js"></script>
   <script src="assets/frog-presentation-series.js"></script>
   <dialog class="replay-dialog" id="cli-replay-dialog" aria-labelledby="cli-replay-title">
-    <header><h2 id="cli-replay-title">Read the Screen as Memory</h2><button type="button" data-replay-close>Close</button></header>
+    <header><h2 id="cli-replay-title">Character Words, Glyph Bytes, Full Screen</h2><button type="button" data-replay-close>Close</button></header>
+    <p class="replay-context">0x74616857 is four little-endian character bytes: W h a t. At 0x20002410, sixteen bytes describe uppercase A in the font. The final frame reads the entire text grid, not RGB pixels.</p>
     <div data-replay-mount></div>
     <template>
       <div class="svg-replay">
@@ -461,7 +463,7 @@ assign vga_outputs.b = !sync_status_Q2H.visible ? '0 :
           <output data-replay-time>0 s</output>
         </div>
         <p class="replay-caption" data-replay-caption>Loading recording...</p>
-        <p class="replay-provenance">Captured command output, 6 September 2026. Retimed and paginated; excerpts mark omissions. LIVE means FPGA UART access, HOST means local execution, and DRY-RUN means no hardware operation. Firmware and RAM files were preserved.</p>
+        <p class="replay-provenance">Real FPGA capture, 6 September 2026, COM4 at 1 Mbaud. Retimed; output omissions are marked. Full 80x30 VGA readbacks retain unexpected old Snake content. For this ASCII view only, CP437 block DB becomes # and glyph 04 becomes *. All other cells are unchanged. BASIC firmware and all four RAM files were restored.</p>
         <a href="assets/frog-cli-screen.svg" target="_blank" rel="noopener">Open standalone animated SVG</a>
       </div>
     </template>

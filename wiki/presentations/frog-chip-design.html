@@ -156,7 +156,7 @@
           <h1 id="slide-1-title">FROG <span class="accent">Chip Design</span></h1>
           <p class="question">How does an instruction become a physical, verified result?</p>
         </div>
-        <footer class="slide-foot"><span></span><span>01</span><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">CLI replay</button></footer>
+        <footer class="slide-foot"><span></span><span>01</span></footer>
         <aside class="speaker-notes">[Sources] wiki/src/rtl/HAS.md; wiki/src/dv/verification_plan.md.</aside>
       </section>
 
@@ -302,6 +302,7 @@
           </div>
           <div class="deep-links"><button class="deep-button" data-open="deep-memory">Exact routing and map</button></div>
         </div>
+        <div class="replay-actions"><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">Inspect IMEM and switches</button></div>
         <footer class="slide-foot"><span>An address is also an ownership decision</span><span>07</span></footer>
         <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; wiki/src/rtl/MAS/MAS_memory_subsystem.md; src/rtl/rv_cpu/rv_ls.sv; src/rtl/rv_cpu/rv_memory_subsystem.sv.</aside>
       </section>
@@ -573,6 +574,7 @@ scoreboard
   </script>
   <dialog class="replay-dialog" id="cli-replay-dialog" aria-labelledby="cli-replay-title">
     <header><h2 id="cli-replay-title">Inspect Instructions and MMIO</h2><button type="button" data-replay-close>Close</button></header>
+    <p class="replay-context">The same host read command reaches two owners: instruction RAM and the board switch register. Neither read halts the CPU.</p>
     <div data-replay-mount></div>
     <template>
       <div class="svg-replay">

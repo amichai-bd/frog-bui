@@ -1,5 +1,6 @@
 import json
 import hashlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -36,8 +37,9 @@ class BasicSessionSvgTests(unittest.TestCase):
         base = Path(__file__).resolve().parents[2] / "wiki/presentations"
         ns = {"s": SVG}
         paths = list((base / "assets").glob("frog-cli-*.svg"))
-        self.assertEqual(len(paths), 6)
-        self.assertLess(sum(p.stat().st_size for p in paths), 180000)
+        self.assertEqual(len(paths), 7)
+        self.assertLess(sum(p.stat().st_size for p in paths), 220000)
+        paths.append(base / 'assets/frog-basic-edit.svg')
         for path in paths:
             root = ET.parse(path).getroot()
             metadata = json.loads(root.find("s:metadata", ns).text)
@@ -67,7 +69,7 @@ class BasicSessionSvgTests(unittest.TestCase):
             linked = [p for p in base.glob("*.html") if path.name in p.read_text(encoding="utf-8")]
             self.assertEqual(len(linked), 1)
             source = linked[0].read_text(encoding="utf-8")
-            self.assertIn('data-replay-open="cli-replay-dialog"', source)
+            self.assertTrue('data-replay-open=' in source or 'data-deep-dive="recorded-session"' in source)
             self.assertIn('src="assets/frog-svg-replay.js"', source)
             self.assertIn('href="assets/frog-svg-replay.css"', source)
 
@@ -163,11 +165,56 @@ class BasicSessionSvgTests(unittest.TestCase):
                     occupied.add(y)
                     rows[y] = text[use.get("href")[1:]].ljust(80)
             self.assertEqual(hashlib.sha256("".join(rows).encode("ascii")).hexdigest(), frame["sha256"])
-        for filename in ("frog-basic-computer.html", "frog-snake-execution-models.html"):
+        for filename in ("frog-basic-computer.html",):
             source = (root_path / "wiki/presentations" / filename).read_text(encoding="utf-8")
             self.assertIn('data-deep-dive="recorded-session"', source)
             self.assertIn('src="assets/frog-basic-session.svg"', source)
             self.assertIn('src="assets/frog-svg-replay.js"', source)
+
+    def test_replays_belong_to_their_teaching_slides(self):
+        base = Path(__file__).resolve().parents[2] / "wiki/presentations"
+        placements = {"system-overview": [7], "chip-design": [7],
+                      "cpu-software-stack": [10], "stdio-hardware-software-architecture": [10],
+                      "vga-architecture": [4], "devops-engineering-infrastructure": [5, 13],
+                      "snake-execution-models": [2], "basic-computer": [9]}
+        for deck, expected in placements.items():
+            source = (base / f"frog-{deck}.html").read_text(encoding="utf-8")
+            slides = re.split(r'<section class="slide[" ]', source)[1:]
+            actual = []
+            for i, slide in enumerate(slides, 1):
+                slide = slide.split('</main>')[0]
+                if 'data-replay-open=' in slide or 'data-deep-dive="recorded-session"' in slide:
+                    actual.append(i)
+            self.assertEqual(actual, expected, deck)
+        svg = (base / 'assets/frog-cli-run-inspect.svg').read_text(encoding='utf-8')
+        self.assertIn('0x48454c4f', svg)
+        self.assertIn('Hello Ada!', svg)
+        self.assertIn('Stale Snake', svg)
+        self.assertIn('CP437', svg)
+
+    def test_evidence_sequences_keep_save_and_repeated_observations(self):
+        assets = Path(__file__).resolve().parents[2] / 'wiki/presentations/assets'
+        def metadata(name):
+            return json.loads(ET.parse(assets / name).getroot().find(f'{{{SVG}}}metadata').text)
+        basic = metadata('frog-basic-edit.svg')
+        self.assertEqual(len(basic['frames']), 42)
+        source = (assets.parent / 'frog-snake-execution-models.html').read_text(encoding='utf-8')
+        fallback_max = re.search(r'data-replay-seek min="0" max="([\d.]+)"', source)
+        self.assertEqual(float(fallback_max[1]) * 1000, basic['duration_ms'])
+        self.assertIn(f'data-replay-time>0 / {(basic["duration_ms"] + 999) // 1000} s', source)
+        saves = [f for f in basic['frames'] if f['chapter'] == 'Save']
+        self.assertEqual([f['action'] for f in saves], ['Typing: SAVE', 'SAVE'])
+        self.assertEqual([f['capture_ms'] for f in saves], [17336, 17533])
+        chapters = [f['chapter'] for f in basic['frames']]
+        self.assertLess(chapters.index('Protect'), chapters.index('Save'))
+        self.assertLess(chapters.index('Save'), chapters.index('Reopen'))
+        commands = metadata('frog-cli-run-inspect.svg')['commands']
+        self.assertEqual(len(commands), 8)
+        self.assertIn('--screen-only', commands[3])
+        self.assertIn('read 0x10000000', commands[4])
+        self.assertIn('input-key', commands[5])
+        self.assertEqual(commands[3], commands[6])
+        self.assertEqual(commands[4], commands[7])
 
 
 if __name__ == "__main__":

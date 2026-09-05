@@ -23,7 +23,7 @@
             <p class="capability-line">Build · CI · Review · FPGA Delivery · Debug · Documentation</p>
           </div>
         </div>
-        <footer class="slide-foot"><span>From Change to Evidence</span><span>01 / 15</span><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">CLI replay</button></footer>
+        <footer class="slide-foot"><span>From Change to Evidence</span><span>01 / 15</span></footer>
         <aside class="speaker-notes">[Sources] AGENTS.md; wiki/devops/BKM-gh.md; wiki/devops/python-builder.md; wiki/devops/gh-ci-and-runner.md.</aside>
       </section>
 
@@ -98,6 +98,7 @@
             <button class="capability concept-trigger" type="button" data-open="deep-builder-wiki" data-tip="Open the implemented Wiki-generation command."><b>Wiki</b><span>Validate and generate the site</span></button>
           </div>
         </div>
+        <div class="replay-actions"><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">Watch checks and a build plan</button></div>
         <footer class="slide-foot"><span>Project commands route to builder-owned flows</span><span>05 / 15</span></footer>
         <aside class="speaker-notes">[Sources] cfg/bin/frog-build; cfg/bin/frog-build.cmd; tools/build/frog_builder.py; wiki/tools/frog-build/specs.md; wiki/tools/BKM-tools.md.</aside>
       </section>
@@ -222,6 +223,7 @@
           <div class="capability-chips" aria-label="Implemented debug and control capabilities"><span>Ping</span><span>Memory read / write</span><span>Halt / resume / reset-PC</span><span>Software-image load</span><span>Board state</span><span>VGA memory snapshot</span><span>Application input</span><span>Logs + diagnostics</span></div>
           <div class="observation-note"><strong>Keep distinct:</strong> a host-side VGA memory snapshot is not physical VGA observation.</div>
         </div>
+        <div class="replay-actions"><button class="replay-launch" type="button" data-replay-open="run-inspect-dialog">Run, inspect and verify over UART</button></div>
         <footer class="slide-foot"><span>One backend contract · two user surfaces</span><span>13 / 15</span></footer>
         <aside class="speaker-notes">[Sources] tools/uart_ctrl/uart_ctrl.py; tools/uart_ctrl/protocol.py; tools/uart_ctrl/gui_controller.py; tools/uart_ctrl/uart_gui.py; wiki/tools/uart-cli/specs.md; wiki/tools/uart-gui/specs.md; wiki/src/fpga/de10_lite/programming.md.</aside>
       </section>
@@ -266,6 +268,26 @@
   <dialog class="learning-dialog" id="learning-dialog" aria-labelledby="learning-dialog-title">
     <header class="dialog-head"><h2 id="learning-dialog-title">Presenter guide</h2><button class="dialog-close" id="learning-dialog-close" type="button">Close</button></header>
     <div class="dialog-body" id="learning-dialog-body"></div>
+  </dialog>
+
+  <dialog class="replay-dialog" id="run-inspect-dialog" aria-labelledby="run-inspect-title">
+    <header><h2 id="run-inspect-title">Build, Run, Inspect and Verify</h2><button type="button" data-replay-close>Close</button></header>
+    <p class="replay-context">Follow one real hello-name program from C source to FPGA execution. Read the waiting screen and zero marker, send Ada, then compare the greeting and success marker. The final frame separates the passing checks from unexpected leftover screen content.</p>
+    <div data-replay-mount></div>
+    <template>
+      <div class="svg-replay">
+        <iframe src="assets/frog-cli-run-inspect.svg" title="Build, Run, Inspect and Verify"></iframe>
+        <div class="replay-controls">
+          <button type="button" data-replay-play aria-pressed="false" disabled>Play</button>
+          <button type="button" data-replay-restart disabled>Replay</button>
+          <input type="range" data-replay-seek min="0" max="1" step="0.05" value="0" aria-label="Recording position" disabled>
+          <output data-replay-time>0 s</output>
+        </div>
+        <p class="replay-caption" data-replay-caption>Loading recording...</p>
+        <p class="replay-provenance">Real host build and FPGA UART load/input/readback, 6 September 2026. Retimed, with marked output excerpts. Full VGA grids retain old Snake content: CP437 DB is shown as # and 04 as *; other cells are unchanged. This is not physical PS/2 or Quartus synthesis proof. BASIC and four RAM files were restored.</p>
+        <a href="assets/frog-cli-run-inspect.svg" target="_blank" rel="noopener">Open standalone animated SVG</a>
+      </div>
+    </template>
   </dialog>
 
   <template id="guide-1" data-title="Presenter Guide · Professional overview"><div class="guide-grid">
@@ -657,6 +679,7 @@
 
   <dialog class="replay-dialog" id="cli-replay-dialog" aria-labelledby="cli-replay-title">
     <header><h2 id="cli-replay-title">Checks, Results and Hardware Plans</h2><button type="button" data-replay-close>Close</button></header>
+    <p class="replay-context">Memory-map and RTL structure checks run locally. Full Compile is explicitly a dry-run plan, not synthesis evidence. The live application workflow is on slide 13.</p>
     <div data-replay-mount></div>
     <template>
       <div class="svg-replay">

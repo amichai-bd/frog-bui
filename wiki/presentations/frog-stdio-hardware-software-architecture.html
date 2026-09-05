@@ -28,7 +28,7 @@ printf(<span class="value">"Hello World"</span>);</pre>
           </div>
           <div class="question-orbit" aria-label="Question: what happens below a printf call"><strong>?</strong></div>
         </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>01 / 11</span><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">CLI replay</button></footer>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>01 / 11</span></footer>
         <aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; wiki/src/sw/BKM-sw.md; wiki/src/sw/platform-stack/console-io.md. FROG is a freestanding RV32I target and intentionally supplies frog_printf/frog_scanf rather than claiming hosted libc stdio.</aside>
       </section>
 
@@ -224,6 +224,7 @@ frog_scanf(<span class="value">"%d"</span>, &amp;answer);
             <div class="roundtrip-actions"><button class="learn-more" type="button" data-deep-dive="deep-scanf">Open line reading and parsing</button><button class="learn-more" type="button" data-deep-dive="deep-echo">Open polling and echo</button><button class="learn-more" type="button" data-deep-dive="deep-hello-name">Walk a complete real program</button></div>
           </div>
         </div>
+        <div class="replay-actions"><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">Watch scanf receive a name</button></div>
         <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>10 / 11</span></footer>
         <aside class="speaker-notes">[Sources] src/sw/runtime/stdio.c frog_stdio_getc/frog_scanf; src/sw/runtime/console_io.c frog_readline/frog_input_vscanf/frog_scan_line/frog_parse_i32; src/sw/runtime/keyboard.c scan code 0x25 mapping; src/sw/runtime/stdio_smoke.c; src/sw/runtime/hello_name_minimal.c; src/sw/runtime/tic_tac_toe.c. The code fragment is a compact architecture example using the real merged API; stdio_smoke, hello-name, and Tic-Tac-Toe exercise the same facade on current main.</aside>
       </section>
@@ -457,7 +458,8 @@ if (frog_scanf("%15s", &amp;name) == 1)
   <script src="assets/frog-stdio-learning.js"></script>
   <script src="assets/frog-presentation-series.js"></script>
   <dialog class="replay-dialog" id="cli-replay-dialog" aria-labelledby="cli-replay-title">
-    <header><h2 id="cli-replay-title">Host Keys Become Program Input</h2><button type="button" data-replay-close>Close</button></header>
+    <header><h2 id="cli-replay-title">A Name Travels Through frog_scanf</h2><button type="button" data-replay-close>Close</button></header>
+    <p class="replay-context">Start at the waiting C program, send Ada and Enter as acknowledged Set-2 events, then read Hello Ada! from text memory. UART exercises the shared software input path, not the physical PS/2 receiver.</p>
     <div data-replay-mount></div>
     <template>
       <div class="svg-replay">
@@ -469,7 +471,7 @@ if (frog_scanf("%15s", &amp;name) == 1)
           <output data-replay-time>0 s</output>
         </div>
         <p class="replay-caption" data-replay-caption>Loading recording...</p>
-        <p class="replay-provenance">Captured command output, 6 September 2026. Retimed and paginated; excerpts mark omissions. LIVE means FPGA UART access, HOST means local execution, and DRY-RUN means no hardware operation. Firmware and RAM files were preserved.</p>
+        <p class="replay-provenance">Real FPGA capture, 6 September 2026, COM4 at 1 Mbaud. Retimed; output omissions are marked. Full 80x30 VGA readbacks retain unexpected old Snake content. For this ASCII view only, CP437 block DB becomes # and glyph 04 becomes *. All other cells are unchanged. BASIC firmware and all four RAM files were restored.</p>
         <a href="assets/frog-cli-keyboard.svg" target="_blank" rel="noopener">Open standalone animated SVG</a>
       </div>
     </template>

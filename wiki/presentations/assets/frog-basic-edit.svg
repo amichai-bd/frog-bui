@@ -1,0 +1,672 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-labelledby="title description">
+  <title id="title">Change BASIC Source Without Rebuilding the Interpreter</title>
+  <desc id="description">Full UART VGA text snapshots rendered as editable ASCII text in a browser monospace font. Character-accurate, not pixel-identical to the FPGA font. Retimed playback, not a live session or camera video. Reduced motion shows the first frame.</desc>
+  <metadata id="recording">{
+  "captured_utc": "2026-09-05T20:22:11Z",
+  "firmware_sha256": "74ee9c14b258ed34a13ca1cac5895e98de08612df8ef0f2844111fba38018219",
+  "restored": true,
+  "commands": [
+    "EDIT 10",
+    "10 PRINT \"EDITED ON FROG\"",
+    "OPEN TOUR",
+    "SAVE",
+    "NEW TEMP",
+    "OPEN TOUR",
+    "RUN"
+  ],
+  "note": "Excerpt of the recorded TOUR edit/save/reopen/run session. This is a small PRINT program in the BASIC computer, not a Snake gameplay recording. Firmware unchanged during editing; all four original files restored.",
+  "source_revision": "a90f29d349f2349e6d0a6f4fe11f040feabf594d",
+  "columns": 80,
+  "height": 30,
+  "duration_ms": 28400,
+  "frames": [
+    {
+      "start_ms": 0,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Typing: EDIT 10",
+      "capture_ms": 13717,
+      "sha256": "21cb6a32a2bdad0dcaae9862a893b5feaf707d3e28ef96fcbbd6d5ca99ee8178"
+    },
+    {
+      "start_ms": 350,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Typing: EDIT 10",
+      "capture_ms": 13877,
+      "sha256": "98ff74edb2dc8f24af108372aa4fd8f42e690d6d88bc9d910b22b14c99390e73"
+    },
+    {
+      "start_ms": 700,
+      "hold_ms": 1400,
+      "chapter": "Edit",
+      "action": "EDIT 10",
+      "capture_ms": 14078,
+      "sha256": "93dcdb4206a9088871450f3db821e6dd9eb449e11192006c13f6c33b34b66c50"
+    },
+    {
+      "start_ms": 2100,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Backspace edits the recalled line",
+      "capture_ms": 14240,
+      "sha256": "8792ceb468a81a34f7ff590b9c260d7475b5401ff4b544ae54eb65f728297cd9"
+    },
+    {
+      "start_ms": 2450,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Backspace edits the recalled line",
+      "capture_ms": 14405,
+      "sha256": "a2f86db62d4173820f694fc8c94394d9d298532504c45e313b481ba3a18f557e"
+    },
+    {
+      "start_ms": 2800,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Backspace edits the recalled line",
+      "capture_ms": 14567,
+      "sha256": "ad91e7c31e8372a30cec520544872d18e3c9da9d001f2e8be2f7d42602455a4b"
+    },
+    {
+      "start_ms": 3150,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Backspace edits the recalled line",
+      "capture_ms": 14735,
+      "sha256": "44f8032cdc6324aa1010dc3e50bdd919de14f9ca4e1e76b27d71a153d764d126"
+    },
+    {
+      "start_ms": 3500,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Backspace edits the recalled line",
+      "capture_ms": 14902,
+      "sha256": "9d77fafffed345ea23482a198f9aa0ca9cf3d3b57db0c7c56a36005c300561c3"
+    },
+    {
+      "start_ms": 3850,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Backspace edits the recalled line",
+      "capture_ms": 15062,
+      "sha256": "b38c254cca138a3744cd9cbb7f540fcc370718489be57ba4ecb459d0e6aa6f62"
+    },
+    {
+      "start_ms": 4200,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Typing: 10 PRINT \"EDITED ON FROG\"",
+      "capture_ms": 15238,
+      "sha256": "a4ee795572ad97d888d54c687ca0bece049cfb9ffbb1bae34b113d8222c9954f"
+    },
+    {
+      "start_ms": 4550,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Typing: 10 PRINT \"EDITED ON FROG\"",
+      "capture_ms": 15411,
+      "sha256": "3ff9ea277cbab1c1be97e761b910ba8edefb54ce993e1b65962227685e5600f8"
+    },
+    {
+      "start_ms": 4900,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Typing: 10 PRINT \"EDITED ON FROG\"",
+      "capture_ms": 15589,
+      "sha256": "03bdb4e90b303768be760020b5a5cc8afb093a19d790a5cb5423a9d15a46e466"
+    },
+    {
+      "start_ms": 5250,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Typing: 10 PRINT \"EDITED ON FROG\"",
+      "capture_ms": 15763,
+      "sha256": "e3ca4f88c3abfc14067a010737d7cae8d51497ece7f1f3954235b051a6ce5678"
+    },
+    {
+      "start_ms": 5600,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Typing: 10 PRINT \"EDITED ON FROG\"",
+      "capture_ms": 15932,
+      "sha256": "bb3ff591403a1bfac132f47d7b36deb1409fdcb5dbafe4533477467987fddcd5"
+    },
+    {
+      "start_ms": 5950,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Typing: 10 PRINT \"EDITED ON FROG\"",
+      "capture_ms": 16104,
+      "sha256": "e1d6eef6b726f89719992f6c27c19bf0c9f5ce74d0e9c8c33bd3e37ef16c6071"
+    },
+    {
+      "start_ms": 6300,
+      "hold_ms": 350,
+      "chapter": "Edit",
+      "action": "Typing: 10 PRINT \"EDITED ON FROG\"",
+      "capture_ms": 16260,
+      "sha256": "8d1bf4c81ea71a35b4753c4fa4d22e4eec648ceee9839364e25d723c631f747b"
+    },
+    {
+      "start_ms": 6650,
+      "hold_ms": 1400,
+      "chapter": "Edit",
+      "action": "10 PRINT \"EDITED ON FROG\"",
+      "capture_ms": 16460,
+      "sha256": "03869cc03cd314c5bca77a0eba01709dde48a77b4e6e45bcabe802a03585e277"
+    },
+    {
+      "start_ms": 8050,
+      "hold_ms": 350,
+      "chapter": "Protect",
+      "action": "Typing: OPEN TOUR",
+      "capture_ms": 16638,
+      "sha256": "42783280f9326cd410e27d2e98cfa3abe4c9b4cb2ec9d604bac745c365ee28d1"
+    },
+    {
+      "start_ms": 8400,
+      "hold_ms": 350,
+      "chapter": "Protect",
+      "action": "Typing: OPEN TOUR",
+      "capture_ms": 16804,
+      "sha256": "be85a4a880d282478e9487d21bcfd19dd9c5f9c4d40fab50ba2fffae9504fdd5"
+    },
+    {
+      "start_ms": 8750,
+      "hold_ms": 350,
+      "chapter": "Protect",
+      "action": "Typing: OPEN TOUR",
+      "capture_ms": 16959,
+      "sha256": "863c80f55ec2fef45a34dd7a965c17504e3eedef8f3e1e6eace9835d024f2a07"
+    },
+    {
+      "start_ms": 9100,
+      "hold_ms": 1400,
+      "chapter": "Protect",
+      "action": "OPEN TOUR",
+      "capture_ms": 17158,
+      "sha256": "b8bf04a78ff2d425909822db6e12b5ca8f38d8fdb6895854911b3f92bffad35f"
+    },
+    {
+      "start_ms": 10500,
+      "hold_ms": 350,
+      "chapter": "Save",
+      "action": "Typing: SAVE",
+      "capture_ms": 17336,
+      "sha256": "5a045ce8b31b77971773c989288ab87d0de22b02a955a8b8e42a46a0497f58dd"
+    },
+    {
+      "start_ms": 10850,
+      "hold_ms": 1400,
+      "chapter": "Save",
+      "action": "SAVE",
+      "capture_ms": 17533,
+      "sha256": "01d743eaaa61f39406a5a6b596c661bed46eb6e6e8df2a2e2302574a55f39de9"
+    },
+    {
+      "start_ms": 12250,
+      "hold_ms": 350,
+      "chapter": "Reopen",
+      "action": "Typing: NEW TEMP",
+      "capture_ms": 17708,
+      "sha256": "ef48741758fc4205ca790d5fcb5eda769c5d567d3b6e9f13e83222ffccb7d749"
+    },
+    {
+      "start_ms": 12600,
+      "hold_ms": 350,
+      "chapter": "Reopen",
+      "action": "Typing: NEW TEMP",
+      "capture_ms": 17876,
+      "sha256": "f5c82801e5acdc2bad3fd9182bef0054df1cc61642dc354c574549bfb543f6e3"
+    },
+    {
+      "start_ms": 12950,
+      "hold_ms": 1400,
+      "chapter": "Reopen",
+      "action": "NEW TEMP",
+      "capture_ms": 18073,
+      "sha256": "d72579b4671c5d161b103d7432a9f32f727b3d3324bd05fdb51ca00079ff03cf"
+    },
+    {
+      "start_ms": 14350,
+      "hold_ms": 350,
+      "chapter": "Reopen",
+      "action": "Typing: OPEN TOUR",
+      "capture_ms": 18250,
+      "sha256": "68b3a52e1b4154e8ef625bb66d579dffbc97bf2b1d5480464d8545f69700fc3c"
+    },
+    {
+      "start_ms": 14700,
+      "hold_ms": 350,
+      "chapter": "Reopen",
+      "action": "Typing: OPEN TOUR",
+      "capture_ms": 18418,
+      "sha256": "5a8c212c85b76d33d2b20cf65f9d3b9b0f24a2ba7fcf2ea0450a1c37b3681e8a"
+    },
+    {
+      "start_ms": 15050,
+      "hold_ms": 350,
+      "chapter": "Reopen",
+      "action": "Typing: OPEN TOUR",
+      "capture_ms": 18578,
+      "sha256": "6921ff15517551b01711b6b68d58b92d25e2cb9d762685be0cae73e56d8f0db5"
+    },
+    {
+      "start_ms": 15400,
+      "hold_ms": 1400,
+      "chapter": "Reopen",
+      "action": "OPEN TOUR",
+      "capture_ms": 18778,
+      "sha256": "67210ce106acd3e2c98203c4523345fbf555b75949f1ad6e7d9dfe34a485e3f3"
+    },
+    {
+      "start_ms": 16800,
+      "hold_ms": 350,
+      "chapter": "Execute",
+      "action": "Typing: RUN",
+      "capture_ms": 18950,
+      "sha256": "fff19487f448dbd6cb75ded5240427a5cb3d6ce25cf18491d5ed4bd61dcbbb1c"
+    },
+    {
+      "start_ms": 17150,
+      "hold_ms": 1400,
+      "chapter": "Execute",
+      "action": "RUN",
+      "capture_ms": 19156,
+      "sha256": "60286e14667fe118475ec3907a38cbae37e897f3f0464e80c69d53ed41d3de8d"
+    },
+    {
+      "start_ms": 18550,
+      "hold_ms": 650,
+      "chapter": "Execute",
+      "action": "The same firmware runs the edited RAM source",
+      "capture_ms": 19315,
+      "sha256": "60286e14667fe118475ec3907a38cbae37e897f3f0464e80c69d53ed41d3de8d"
+    },
+    {
+      "start_ms": 19200,
+      "hold_ms": 650,
+      "chapter": "Execute",
+      "action": "The same firmware runs the edited RAM source",
+      "capture_ms": 19471,
+      "sha256": "60286e14667fe118475ec3907a38cbae37e897f3f0464e80c69d53ed41d3de8d"
+    },
+    {
+      "start_ms": 19850,
+      "hold_ms": 650,
+      "chapter": "Execute",
+      "action": "The same firmware runs the edited RAM source",
+      "capture_ms": 19628,
+      "sha256": "a2dc5fab74b7693854e09eda6ba7510f20ac5cca9ee48260481a48b92140dc1e"
+    },
+    {
+      "start_ms": 20500,
+      "hold_ms": 650,
+      "chapter": "Execute",
+      "action": "The same firmware runs the edited RAM source",
+      "capture_ms": 19787,
+      "sha256": "a2dc5fab74b7693854e09eda6ba7510f20ac5cca9ee48260481a48b92140dc1e"
+    },
+    {
+      "start_ms": 21150,
+      "hold_ms": 650,
+      "chapter": "Execute",
+      "action": "The same firmware runs the edited RAM source",
+      "capture_ms": 19942,
+      "sha256": "a2dc5fab74b7693854e09eda6ba7510f20ac5cca9ee48260481a48b92140dc1e"
+    },
+    {
+      "start_ms": 21800,
+      "hold_ms": 650,
+      "chapter": "Execute",
+      "action": "The same firmware runs the edited RAM source",
+      "capture_ms": 20101,
+      "sha256": "ef22b5db061c4620dd94c7383c80c7f7a161bb395ffc07a6b39a280d980b2e8d"
+    },
+    {
+      "start_ms": 22450,
+      "hold_ms": 650,
+      "chapter": "Execute",
+      "action": "The same firmware runs the edited RAM source",
+      "capture_ms": 20256,
+      "sha256": "ef22b5db061c4620dd94c7383c80c7f7a161bb395ffc07a6b39a280d980b2e8d"
+    },
+    {
+      "start_ms": 23100,
+      "hold_ms": 650,
+      "chapter": "Execute",
+      "action": "The same firmware runs the edited RAM source",
+      "capture_ms": 20414,
+      "sha256": "ef22b5db061c4620dd94c7383c80c7f7a161bb395ffc07a6b39a280d980b2e8d"
+    },
+    {
+      "start_ms": 23750,
+      "hold_ms": 650,
+      "chapter": "Execute",
+      "action": "The same firmware runs the edited RAM source",
+      "capture_ms": 20571,
+      "sha256": "b21f9cf3fccdcdf1297320a3e41a0ecf3b412ae0d3e22f106fde3fd42a3d7111"
+    },
+    {
+      "start_ms": 24400,
+      "hold_ms": 4000,
+      "chapter": "Execute",
+      "action": "Edited program output: EDITED ON FROG, 1, 2, 3",
+      "capture_ms": 20743,
+      "sha256": "b21f9cf3fccdcdf1297320a3e41a0ecf3b412ae0d3e22f106fde3fd42a3d7111"
+    }
+  ]
+}</metadata>
+  <style>svg{background:#000}.poster{display:none} @media(prefers-reduced-motion:reduce){svg:not(.motion-enabled) .motion{display:none} svg:not(.motion-enabled) .poster{display:inline}}</style>
+  <rect width="640" height="480" fill="#000" />
+  <defs>
+    <text id="row-0" y="13" font-family="monospace" font-size="14" textLength="208" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> FROG BASIC COMPUTER / RUN</text>
+    <text id="row-1" y="13" font-family="monospace" font-size="14" textLength="40" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> TOUR</text>
+    <text id="row-2" y="13" font-family="monospace" font-size="14" textLength="128" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> HELLO FROM FROG</text>
+    <text id="row-3" y="13" font-family="monospace" font-size="14" textLength="16" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 1</text>
+    <text id="row-4" y="13" font-family="monospace" font-size="14" textLength="16" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 2</text>
+    <text id="row-5" y="13" font-family="monospace" font-size="14" textLength="16" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 3</text>
+    <text id="row-6" y="13" font-family="monospace" font-size="14" textLength="112" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> PROGRAM ENDED</text>
+    <text id="row-7" y="13" font-family="monospace" font-size="14" textLength="56" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; EDIT_</text>
+    <text id="row-8" y="13" font-family="monospace" font-size="14" textLength="80" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; EDIT 10_</text>
+    <text id="row-9" y="13" font-family="monospace" font-size="14" textLength="584" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> FROG BASIC COMPUTER                                RAM / SESSION STORAGE</text>
+    <text id="row-10" y="13" font-family="monospace" font-size="14" textLength="480" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> TOUR              SAVED / CLEAN          107   / 4095 BYTES</text>
+    <text id="row-11" y="13" font-family="monospace" font-size="14" textLength="640" lengthAdjust="spacingAndGlyphs" xml:space="preserve">--------------------------------------------------------------------------------</text>
+    <text id="row-12" y="13" font-family="monospace" font-size="14" textLength="576" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 10 PRINT "HELLO FROM FROG"                                   |RAM FILES</text>
+    <text id="row-13" y="13" font-family="monospace" font-size="14" textLength="536" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 20 LET N = 1                                                 |TOUR</text>
+    <text id="row-14" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 30 PRINT N                                                   |107   BYTES</text>
+    <text id="row-15" y="13" font-family="monospace" font-size="14" textLength="504" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 40 WAIT 500                                                  |</text>
+    <text id="row-16" y="13" font-family="monospace" font-size="14" textLength="544" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 50 LET N = N + 1                                             |SNAKE</text>
+    <text id="row-17" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 60 IF N &lt; 4 THEN 30                                          |1919  BYTES</text>
+    <text id="row-18" y="13" font-family="monospace" font-size="14" textLength="504" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 70 END                                                       |</text>
+    <text id="row-19" y="13" font-family="monospace" font-size="14" textLength="536" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |PONG</text>
+    <text id="row-20" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |1394  BYTES</text>
+    <text id="row-21" y="13" font-family="monospace" font-size="14" textLength="504" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |</text>
+    <text id="row-22" y="13" font-family="monospace" font-size="14" textLength="568" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |BREAKOUT</text>
+    <text id="row-23" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |2037  BYTES</text>
+    <text id="row-24" y="13" font-family="monospace" font-size="14" textLength="232" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10 PRINT "HELLO FROM FROG"_</text>
+    <text id="row-25" y="13" font-family="monospace" font-size="14" textLength="200" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10 PRINT "HELLO FROM F_</text>
+    <text id="row-26" y="13" font-family="monospace" font-size="14" textLength="168" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10 PRINT "HELLO FR_</text>
+    <text id="row-27" y="13" font-family="monospace" font-size="14" textLength="136" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10 PRINT "HELL_</text>
+    <text id="row-28" y="13" font-family="monospace" font-size="14" textLength="104" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10 PRINT "_</text>
+    <text id="row-29" y="13" font-family="monospace" font-size="14" textLength="72" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10 PRI_</text>
+    <text id="row-30" y="13" font-family="monospace" font-size="14" textLength="40" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10_</text>
+    <text id="row-31" y="13" font-family="monospace" font-size="14" textLength="56" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10 P_</text>
+    <text id="row-32" y="13" font-family="monospace" font-size="14" textLength="88" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10 PRINT_</text>
+    <text id="row-33" y="13" font-family="monospace" font-size="14" textLength="120" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10 PRINT "ED_</text>
+    <text id="row-34" y="13" font-family="monospace" font-size="14" textLength="152" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10 PRINT "EDITED_</text>
+    <text id="row-35" y="13" font-family="monospace" font-size="14" textLength="184" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10 PRINT "EDITED ON _</text>
+    <text id="row-36" y="13" font-family="monospace" font-size="14" textLength="216" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10 PRINT "EDITED ON FROG_</text>
+    <text id="row-37" y="13" font-family="monospace" font-size="14" textLength="224" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; 10 PRINT "EDITED ON FROG"_</text>
+    <text id="row-38" y="13" font-family="monospace" font-size="14" textLength="480" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> TOUR              MODIFIED               106   / 4095 BYTES</text>
+    <text id="row-39" y="13" font-family="monospace" font-size="14" textLength="576" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 10 PRINT "EDITED ON FROG"                                    |RAM FILES</text>
+    <text id="row-40" y="13" font-family="monospace" font-size="14" textLength="96" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> LINE STORED</text>
+    <text id="row-41" y="13" font-family="monospace" font-size="14" textLength="24" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; _</text>
+    <text id="row-42" y="13" font-family="monospace" font-size="14" textLength="56" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; OPEN_</text>
+    <text id="row-43" y="13" font-family="monospace" font-size="14" textLength="88" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; OPEN TOU_</text>
+    <text id="row-44" y="13" font-family="monospace" font-size="14" textLength="96" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; OPEN TOUR_</text>
+    <text id="row-45" y="13" font-family="monospace" font-size="14" textLength="328" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> UNSAVED EDITS - SAVE OR USE NEW! / OPEN!</text>
+    <text id="row-46" y="13" font-family="monospace" font-size="14" textLength="56" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; SAVE_</text>
+    <text id="row-47" y="13" font-family="monospace" font-size="14" textLength="480" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> TOUR              SAVED / CLEAN          106   / 4095 BYTES</text>
+    <text id="row-48" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> 30 PRINT N                                                   |106   BYTES</text>
+    <text id="row-49" y="13" font-family="monospace" font-size="14" textLength="144" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> FILE SAVED TO RAM</text>
+    <text id="row-50" y="13" font-family="monospace" font-size="14" textLength="56" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; NEW _</text>
+    <text id="row-51" y="13" font-family="monospace" font-size="14" textLength="88" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; NEW TEMP_</text>
+    <text id="row-52" y="13" font-family="monospace" font-size="14" textLength="480" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> TEMP              SAVED / CLEAN          0     / 4095 BYTES</text>
+    <text id="row-53" y="13" font-family="monospace" font-size="14" textLength="576" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |RAM FILES</text>
+    <text id="row-54" y="13" font-family="monospace" font-size="14" textLength="536" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |TOUR</text>
+    <text id="row-55" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |106   BYTES</text>
+    <text id="row-56" y="13" font-family="monospace" font-size="14" textLength="544" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |SNAKE</text>
+    <text id="row-57" y="13" font-family="monospace" font-size="14" textLength="592" lengthAdjust="spacingAndGlyphs" xml:space="preserve">                                                              |1919  BYTES</text>
+    <text id="row-58" y="13" font-family="monospace" font-size="14" textLength="88" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> NEW BUFFER</text>
+    <text id="row-59" y="13" font-family="monospace" font-size="14" textLength="96" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> FILE OPENED</text>
+    <text id="row-60" y="13" font-family="monospace" font-size="14" textLength="48" lengthAdjust="spacingAndGlyphs" xml:space="preserve">&gt; RUN_</text>
+    <text id="row-61" y="13" font-family="monospace" font-size="14" textLength="120" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> EDITED ON FROG</text>
+    <text id="row-62" y="13" font-family="monospace" font-size="14" textLength="64" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> RUNNING</text>
+    <text id="row-63" y="13" font-family="monospace" font-size="14" textLength="80" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> ESC  STOP</text>
+  </defs>
+  <g class="motion" fill="#55ff55">
+    <use href="#row-0" y="0" visibility="visible">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-9" y="0" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-1" y="16" visibility="visible">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-10" y="16" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.234154930;1.000000000" />
+    </use>
+    <use href="#row-38" y="16" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.234154930;0.382042254;1.000000000" />
+    </use>
+    <use href="#row-47" y="16" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.382042254;0.455985915;0.542253521;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-52" y="16" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
+    </use>
+    <use href="#row-11" y="32" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-2" y="48" visibility="visible">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible" keyTimes="0.000000000;0.024647887;1.000000000" />
+    </use>
+    <use href="#row-12" y="48" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.234154930;1.000000000" />
+    </use>
+    <use href="#row-39" y="48" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.234154930;0.455985915;0.542253521;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-53" y="48" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
+    </use>
+    <use href="#row-61" y="48" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden" keyTimes="0.000000000;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-3" y="64" visibility="visible">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-13" y="64" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.455985915;0.542253521;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-54" y="64" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
+    </use>
+    <use href="#row-4" y="80" visibility="visible">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.024647887;0.698943662;1.000000000" />
+    </use>
+    <use href="#row-14" y="80" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.382042254;1.000000000" />
+    </use>
+    <use href="#row-48" y="80" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.382042254;0.455985915;0.542253521;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-55" y="80" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
+    </use>
+    <use href="#row-5" y="96" visibility="visible">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.024647887;0.767605634;1.000000000" />
+    </use>
+    <use href="#row-15" y="96" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.455985915;0.542253521;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="96" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
+    </use>
+    <use href="#row-16" y="112" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.455985915;0.542253521;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-56" y="112" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
+    </use>
+    <use href="#row-17" y="128" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.455985915;0.542253521;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-57" y="128" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
+    </use>
+    <use href="#row-18" y="144" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.455985915;0.542253521;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="144" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
+    </use>
+    <use href="#row-19" y="160" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-20" y="176" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="192" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-22" y="208" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-23" y="224" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="240" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="256" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="272" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="288" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="304" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="320" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="336" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="352" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="368" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="384" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-21" y="400" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-6" y="432" visibility="visible">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible;visible" keyTimes="0.000000000;0.234154930;0.836267606;1.000000000" />
+    </use>
+    <use href="#row-40" y="432" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.234154930;0.320422535;1.000000000" />
+    </use>
+    <use href="#row-45" y="432" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.320422535;0.382042254;1.000000000" />
+    </use>
+    <use href="#row-49" y="432" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.382042254;0.455985915;1.000000000" />
+    </use>
+    <use href="#row-58" y="432" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.455985915;0.542253521;1.000000000" />
+    </use>
+    <use href="#row-59" y="432" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.542253521;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-62" y="432" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.603873239;0.836267606;1.000000000" />
+    </use>
+    <use href="#row-7" y="448" visibility="visible">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="visible;hidden;visible" keyTimes="0.000000000;0.012323944;1.000000000" />
+    </use>
+    <use href="#row-8" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.012323944;0.024647887;1.000000000" />
+    </use>
+    <use href="#row-24" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.024647887;0.073943662;1.000000000" />
+    </use>
+    <use href="#row-25" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.073943662;0.086267606;1.000000000" />
+    </use>
+    <use href="#row-26" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.086267606;0.098591549;1.000000000" />
+    </use>
+    <use href="#row-27" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.098591549;0.110915493;1.000000000" />
+    </use>
+    <use href="#row-28" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.110915493;0.123239437;1.000000000" />
+    </use>
+    <use href="#row-29" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.123239437;0.135563380;1.000000000" />
+    </use>
+    <use href="#row-30" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.135563380;0.147887324;1.000000000" />
+    </use>
+    <use href="#row-31" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.147887324;0.160211268;1.000000000" />
+    </use>
+    <use href="#row-32" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.160211268;0.172535211;1.000000000" />
+    </use>
+    <use href="#row-33" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.172535211;0.184859155;1.000000000" />
+    </use>
+    <use href="#row-34" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.184859155;0.197183099;1.000000000" />
+    </use>
+    <use href="#row-35" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.197183099;0.209507042;1.000000000" />
+    </use>
+    <use href="#row-36" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.209507042;0.221830986;1.000000000" />
+    </use>
+    <use href="#row-37" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.221830986;0.234154930;1.000000000" />
+    </use>
+    <use href="#row-41" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden;visible;hidden" keyTimes="0.000000000;0.234154930;0.283450704;0.320422535;0.369718310;0.382042254;0.431338028;0.455985915;0.505281690;0.542253521;0.591549296;0.836267606;1.000000000" />
+    </use>
+    <use href="#row-42" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.283450704;0.295774648;0.505281690;0.517605634;1.000000000" />
+    </use>
+    <use href="#row-43" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.295774648;0.308098592;0.517605634;0.529929577;1.000000000" />
+    </use>
+    <use href="#row-44" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;visible;hidden;hidden" keyTimes="0.000000000;0.308098592;0.320422535;0.529929577;0.542253521;1.000000000" />
+    </use>
+    <use href="#row-46" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.369718310;0.382042254;1.000000000" />
+    </use>
+    <use href="#row-50" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.431338028;0.443661972;1.000000000" />
+    </use>
+    <use href="#row-51" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.443661972;0.455985915;1.000000000" />
+    </use>
+    <use href="#row-60" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.591549296;0.603873239;1.000000000" />
+    </use>
+    <use href="#row-63" y="448" visibility="hidden">
+      <animate attributeName="visibility" calcMode="discrete" dur="28.4s" repeatCount="indefinite" values="hidden;visible;hidden;hidden" keyTimes="0.000000000;0.603873239;0.836267606;1.000000000" />
+    </use>
+  </g>
+  <g class="poster" fill="#55ff55">
+    <use href="#row-0" y="0" />
+    <use href="#row-1" y="16" />
+    <use href="#row-2" y="48" />
+    <use href="#row-3" y="64" />
+    <use href="#row-4" y="80" />
+    <use href="#row-5" y="96" />
+    <use href="#row-6" y="432" />
+    <use href="#row-7" y="448" />
+  </g>
+</svg>
