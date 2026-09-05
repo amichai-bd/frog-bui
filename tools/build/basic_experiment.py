@@ -63,6 +63,11 @@ def main():
                  "tools/build/basic_computer_test.c", "src/sw/runtime/basic.c",
                  "src/sw/runtime/basic_computer.c", "-o", "workdir/basic/computer-test"])
             run(["workdir/basic/computer-test"])
+            run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                 "-fsanitize=address,undefined", "-Isrc/sw/include",
+                 "tools/build/basic_games_test.c", "src/sw/runtime/basic.c",
+                 "src/sw/runtime/basic_computer.c", "-o", "workdir/basic/games-test"])
+            run(["workdir/basic/games-test"])
 
 
 if __name__ == "__main__":
