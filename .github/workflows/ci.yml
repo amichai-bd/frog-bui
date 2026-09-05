@@ -56,6 +56,8 @@ jobs:
           for selector in c-smoke mmio-basic vga-pixel-smoke console-demo fpga-demo frog-welcome snake-game dino-game tic-tac-toe; do
             python3 tools/build/frog_builder.py -software_image -selector "$selector" -dry_run -json
           done
+      - name: Test BASIC runtime with host sanitizers
+        run: python3 tools/build/basic_runtime.py test
       - name: Validate Quartus builder contracts
         run: |
           python3 -m unittest tools.build.test_quartus_flow -v
