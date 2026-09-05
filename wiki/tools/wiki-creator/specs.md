@@ -184,6 +184,45 @@ so browser rendering reports diagram syntax failures during author preview.
 
 ## Source Template And Theme
 
+### Recorded SVG Sessions
+
+`assets/frog-basic-session.svg` is curated, diffable presentation evidence:
+101 complete 80x30 UART text-memory snapshots from 19 keyboard commands on
+5 September 2026. It uses the captured 4096-byte FPGA font as reusable vector
+glyph paths, deduplicated row groups, and discrete SMIL visibility animation.
+Its 67.85-second loop retimes snapshots for readability; it is not real-time
+video, an atomic framebuffer capture, or a browser interpreter. SVG metadata
+records capture times, per-frame hashes, playback holds, commands and firmware
+identity. Four original RAM files were backed up and restored byte-for-byte.
+
+Both BASIC decks expose the replay from their first slide using the existing
+deep-dive dialog. `frog-svg-replay.js` controls a same-origin SVG iframe using
+the native SVG animation clock, with play/pause, replay and seek controls.
+Closing the dialog or hiding the browser pauses playback. Reduced motion
+defaults to a static poster, including standalone/image SVG use; an explicit
+Play or seek can display the selected animation frame. No external library,
+raster image, embedded script or network dependency is inside the SVG.
+
+Use HTTP for interactive local preview (same-origin iframe access); file URLs
+can show SVG animation but may prevent its parent playback controls. A clear
+fallback message and standalone SVG link remain available in that case.
+
+The deterministic authoring helper renders supplied capture JSON (frames with
+30 rows of 80 byte values, positive hold_ms, chapter and action) plus a captured
+font. Generated output stays under workdir. Promotion of this reviewed SVG is
+an explicit evidence exception, like the existing curated screen/font assets;
+raw captures, backups, binaries and reports remain ignored.
+
+```text
+python tools/wiki_creator/basic_session_svg.py --recording workdir/session-capture/recording.json --font workdir/session-capture/font.bin --output workdir/basic-session.svg --dry-run --json
+python tools/wiki_creator/basic_session_svg.py --recording workdir/session-capture/recording.json --font workdir/session-capture/font.bin --output workdir/basic-session.svg --json
+python -m unittest tools.wiki_creator.test_basic_session_svg -v
+```
+
+Validation checks SVG references, deterministic rendering, geometry, discrete
+frame timing, complete recording metadata, publication of the SVG iframe asset,
+and browser playback/seek/pause/reduced-motion behavior in both decks.
+
 ### BASIC Lecture Integration
 
 Both ten-slide BASIC lectures belong to the main series, with no separate

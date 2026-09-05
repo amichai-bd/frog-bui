@@ -101,7 +101,7 @@ jobs:
       - name: Install wiki generator dependency
         run: python3 -m pip install -r tools/wiki_creator/requirements.txt
       - name: Wiki generator unit tests
-        run: python3 -m unittest tools.wiki_creator.test_execution_atlas tools.wiki_creator.test_wiki_creator -v
+        run: python3 -m unittest tools.wiki_creator.test_execution_atlas tools.wiki_creator.test_wiki_creator tools.wiki_creator.test_basic_session_svg -v
       - name: Wiki generation check
         run: |
           python3 tools/build/frog_builder.py -wiki_generation -dry_run -json

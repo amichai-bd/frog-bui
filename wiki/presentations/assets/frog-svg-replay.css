@@ -1,0 +1,14 @@
+.svg-replay { display: grid; gap: 12px; min-width: 0; }
+.svg-replay iframe { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 52vh; border: 0; background: #000; }
+.replay-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.replay-controls button { min-height: 44px; }
+.replay-controls input { flex: 1; min-width: 100px; accent-color: var(--accent); }
+.replay-controls output { font-size: 14px; font-variant-numeric: tabular-nums; width: 80px; }
+.replay-caption { min-height: 3em; margin: 0; font-size: 17px; color: var(--ink) !important; }
+.replay-provenance { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.svg-replay input:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+@media (max-width: 760px) {
+  .svg-replay iframe { max-height: none; }
+  .replay-controls input { order: 3; flex-basis: 100%; }
+  .replay-caption { font-size: 16px; }
+}

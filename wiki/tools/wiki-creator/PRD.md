@@ -60,6 +60,12 @@ an introduction remain expandable and non-clickable.
 
 ## Presentation And Accessibility
 
+Both BASIC presentations offer a recorded edit/save/open/edit/run session using
+animated SVG rather than a binary GIF or video. Viewers can pause, replay, and
+seek through complete text-screen snapshots. The standalone SVG loops, while
+reduced-motion preferences select a static first frame until the viewer starts
+playback explicitly. The replay is clearly distinguished from a live FPGA link.
+
 The C/BASIC execution-model and BASIC-computer lectures are full members of the
 main presentation series. Their diagrams, concise teaching language, presenter
 guides, implementation deep dives, progress and fullscreen controls match the
