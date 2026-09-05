@@ -22,7 +22,7 @@
 <div class="opening-evidence"><figure class="evidence-screen"><canvas data-snake-screen="snake-basic" role="img" aria-label="Recorded FPGA readback: BASIC Snake at score 1."></canvas><figcaption>Recorded FPGA readback: BASIC Snake at score 1.</figcaption></figure><div><div class="basic-flow"><div class="flow-step"><strong>C game</strong><span>Compiler produces the game instructions.</span></div><div class="flow-step"><strong>BASIC game</strong><span>Compiled interpreter reads the game as text.</span></div></div><p class="takeaway">Both paths execute RISC-V instructions on the same hardware.</p></div></div>
         <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-1">What changes between the two images?</button></div>
       </div>
-      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_native_main.c; src/sw/runtime/snake_basic_main.c; assets/frog-snake-evidence.js.</aside>
+      <aside class="speaker-notes">[Sources] <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_native_main.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_native_main.c (opens in a new tab)">src/sw/runtime/snake_native_main.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_basic_main.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_basic_main.c (opens in a new tab)">src/sw/runtime/snake_basic_main.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/presentations/assets/frog-snake-evidence.js" target="_blank" rel="noopener" title="wiki/presentations/assets/frog-snake-evidence.js (opens in a new tab)">assets/frog-snake-evidence.js</a>.</aside>
       <footer class="slide-foot"><span>Same CPU / same platform / different program representation</span><span>01 / 10</span></footer>
     </section>
     <section class="slide" data-slide data-guide="guide-2" tabindex="-1" aria-labelledby="slide-2-title" hidden>
@@ -32,10 +32,10 @@
         <p class="claim">Compilation places rules in machine code. Interpretation keeps them as source data.</p>
       </header>
       <div class="slide-canvas">
-<div class="model-lanes"><section><h3>Compiled C</h3><div class="basic-flow"><div class="flow-step"><strong>C rules</strong><span>snake_compare_c.c</span></div><div class="flow-step"><strong>Build</strong><span>Compile and link the game.</span></div><div class="flow-step"><strong>IMEM</strong><span>CPU fetches the game instructions.</span></div></div></section><section><h3>Interpreted BASIC</h3><div class="basic-flow"><div class="flow-step"><strong>BASIC rules</strong><span>snake.bas</span></div><div class="flow-step"><strong>DMEM</strong><span>Numbered text remains program data.</span></div><div class="flow-step"><strong>IMEM</strong><span>CPU fetches the C interpreter.</span></div></div></section></div><p class="takeaway">BASIC text never becomes a second instruction set for the CPU.</p>
-        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-2">Inspect the source and memory boundary</button><button class="learn-more" type="button" data-deep-dive="recorded-session">Watch a source edit change the result</button></div>
+<div class="model-lanes"><section><h3>Compiled C</h3><div class="basic-flow"><div class="flow-step"><strong>C rules</strong><span><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_compare_c.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_compare_c.c (opens in a new tab)">snake_compare_c.c</a></span></div><div class="flow-step"><strong>Build</strong><span>Compile and link the game.</span></div><div class="flow-step"><strong>IMEM</strong><span>CPU fetches the game instructions.</span></div></div></section><section><h3>Interpreted BASIC</h3><div class="basic-flow"><div class="flow-step"><strong>BASIC rules</strong><span><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/assets/snake.bas" target="_blank" rel="noopener" title="src/sw/assets/snake.bas (opens in a new tab)">snake.bas</a></span></div><div class="flow-step"><strong>DMEM</strong><span>Numbered text remains program data.</span></div><div class="flow-step"><strong>IMEM</strong><span>CPU fetches the C interpreter.</span></div></div></section></div><p class="takeaway">BASIC text never becomes a second instruction set for the CPU.</p>
+        <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-2">Compare C and BASIC source</button><button class="learn-more" type="button" data-deep-dive="recorded-session">Watch a source edit change the result</button></div>
       </div>
-      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/include/frog/basic.h; src/sw/runtime/basic.c; tools/build/basic_experiment.py.</aside>
+      <aside class="speaker-notes">[Sources] <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/include/frog/basic.h" target="_blank" rel="noopener" title="src/sw/include/frog/basic.h (opens in a new tab)">src/sw/include/frog/basic.h</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/basic.c" target="_blank" rel="noopener" title="src/sw/runtime/basic.c (opens in a new tab)">src/sw/runtime/basic.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_experiment.py" target="_blank" rel="noopener" title="tools/build/basic_experiment.py (opens in a new tab)">tools/build/basic_experiment.py</a>.</aside>
       <footer class="slide-foot"><span>IMEM contains instructions / DMEM contains program state</span><span>02 / 10</span></footer>
     </section>
     <section class="slide" data-slide data-guide="guide-3" tabindex="-1" aria-labelledby="slide-3-title" hidden>
@@ -48,7 +48,7 @@
 <div class="walkthrough" data-walk><div class="walk-panels" aria-live="polite"><section data-walk-step><p class="walk-stage">1 / 4 / Source text</p><pre>550 LET X = X + 1</pre><p>Illustrative trace: X begins at 12. The CPU is executing the C interpreter.</p></section><section data-walk-step hidden><p class="walk-stage">2 / 4 / Expression</p><pre>X + 1  =  12 + 1</pre><p>The parser resolves the variable and evaluates integer addition.</p></section><section data-walk-step hidden><p class="walk-stage">3 / 4 / VM state</p><pre>variables['X' - 'A'] = 13</pre><p>LET stores the result after the statement passes its trailing-syntax check.</p></section><section data-walk-step hidden><p class="walk-stage">4 / 4 / Next statement</p><pre>current source line advances</pre><p>The BASIC line position advances. The hardware PC still follows RISC-V instructions.</p></section></div><div class="walk-controls"><button class="control-button" type="button" data-walk-back aria-label="Previous stage" title="Previous stage">&#8592;</button><button class="control-button" type="button" data-walk-next aria-label="Next stage" title="Next stage">&#8594;</button></div></div><p class="takeaway">A BASIC line label and the hardware program counter are different state.</p>
         <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-3">Inspect parsing, labels, and limits</button></div>
       </div>
-      <aside class="speaker-notes">[Sources] src/sw/runtime/basic.c; src/sw/include/frog/basic.h; src/sw/assets/snake.bas; wiki/src/sw/platform-stack/basic-runtime.md.</aside>
+      <aside class="speaker-notes">[Sources] <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/basic.c" target="_blank" rel="noopener" title="src/sw/runtime/basic.c (opens in a new tab)">src/sw/runtime/basic.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/include/frog/basic.h" target="_blank" rel="noopener" title="src/sw/include/frog/basic.h (opens in a new tab)">src/sw/include/frog/basic.h</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/assets/snake.bas" target="_blank" rel="noopener" title="src/sw/assets/snake.bas (opens in a new tab)">src/sw/assets/snake.bas</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/basic-runtime.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/basic-runtime.md (opens in a new tab)">wiki/src/sw/platform-stack/basic-runtime.md</a>.</aside>
       <footer class="slide-foot"><span>Source text / parser / VM state</span><span>03 / 10</span></footer>
     </section>
     <section class="slide" data-slide data-guide="guide-4" tabindex="-1" aria-labelledby="slide-4-title" hidden>
@@ -61,7 +61,7 @@
 <div class="basic-metrics"><div><strong>44 × 21</strong><span>Arena including walls</span></div><div><strong>4 → 96</strong><span>Initial and maximum body length</span></div><div><strong>WASD</strong><span>Same steering keys</span></div></div><div class="basic-flow"><div class="flow-step"><strong>Input</strong><span>Reject immediate reversal.</span></div><div class="flow-step"><strong>Move</strong><span>Advance the head and body.</span></div><div class="flow-step"><strong>Collision</strong><span>Check walls and occupied body cells.</span></div><div class="flow-step"><strong>Food</strong><span>Grow and choose a free food position.</span></div></div>
         <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-4">Inspect rules and directed test cases</button></div>
       </div>
-      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_compare_c.c; src/sw/assets/snake.bas; tools/build/basic_experiment.py.</aside>
+      <aside class="speaker-notes">[Sources] <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_compare_c.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_compare_c.c (opens in a new tab)">src/sw/runtime/snake_compare_c.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/assets/snake.bas" target="_blank" rel="noopener" title="src/sw/assets/snake.bas (opens in a new tab)">src/sw/assets/snake.bas</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_experiment.py" target="_blank" rel="noopener" title="tools/build/basic_experiment.py (opens in a new tab)">tools/build/basic_experiment.py</a>.</aside>
       <footer class="slide-foot"><span>Equivalent behavior / independent rules</span><span>04 / 10</span></footer>
     </section>
     <section class="slide" data-slide data-guide="guide-5" tabindex="-1" aria-labelledby="slide-5-title" hidden>
@@ -74,7 +74,7 @@
 <div class="basic-flow"><div class="flow-step"><strong>Keyboard</strong><span>Poll up to 8 events.</span></div><div class="flow-step"><strong>Game</strong><span>Native tick or up to 16 BASIC statements.</span></div><div class="flow-step"><strong>Heartbeat</strong><span>Record independent progress.</span></div><div class="flow-step"><strong>Repeat</strong><span>Wait for the next game deadline.</span></div></div><div class="basic-metrics"><div><strong>250 ms</strong><span>Horizontal movement interval</span></div><div><strong>500 ms</strong><span>Vertical movement interval</span></div><div><strong>25 MHz</strong><span>Cycle-counter clock</span></div></div>
         <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-5">Why this is a cooperative executive</button></div>
       </div>
-      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_platform.c; src/sw/runtime/cooperative.c; wiki/src/sw/platform-stack/basic-runtime.md.</aside>
+      <aside class="speaker-notes">[Sources] <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_platform.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_platform.c (opens in a new tab)">src/sw/runtime/snake_platform.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/cooperative.c" target="_blank" rel="noopener" title="src/sw/runtime/cooperative.c (opens in a new tab)">src/sw/runtime/cooperative.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/basic-runtime.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/basic-runtime.md (opens in a new tab)">wiki/src/sw/platform-stack/basic-runtime.md</a>.</aside>
       <footer class="slide-foot"><span>Polling and cooperative returns / no preemption</span><span>05 / 10</span></footer>
     </section>
     <section class="slide" data-slide data-guide="guide-6" tabindex="-1" aria-labelledby="slide-6-title" hidden>
@@ -87,7 +87,7 @@
 <div class="model-lanes"><section><h3>Native C</h3><div class="basic-metrics"><div><strong>7,408 B</strong><span>IMEM code and constants</span></div><div><strong>5,384 B</strong><span>Static DMEM + reserved stack</span></div></div></section><section><h3>Interpreted BASIC</h3><div class="basic-metrics"><div><strong>10,340 B</strong><span>IMEM code and constants</span></div><div><strong>10,472 B</strong><span>Static DMEM + reserved stack</span></div></div></section></div><p class="takeaway">Each image has 64 KiB IMEM and 64 KiB DMEM. Stack reservation is not peak stack usage.</p>
         <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-6">Open the allocation breakdown</button></div>
       </div>
-      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/frog.ld; cfg/memory_map.yaml.</aside>
+      <aside class="speaker-notes">[Sources] <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/frog.ld" target="_blank" rel="noopener" title="src/sw/frog.ld (opens in a new tab)">src/sw/frog.ld</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/cfg/memory_map.yaml" target="_blank" rel="noopener" title="cfg/memory_map.yaml (opens in a new tab)">cfg/memory_map.yaml</a>.</aside>
       <footer class="slide-foot"><span>Recorded RV32 allocation / 5 September 2026</span><span>06 / 10</span></footer>
     </section>
     <section class="slide" data-slide data-guide="guide-7" tabindex="-1" aria-labelledby="slide-7-title" hidden>
@@ -100,7 +100,7 @@
 <div class="model-lanes"><section><h3>Native C</h3><div class="basic-metrics"><div><strong>322</strong><span>Active CPU cycles</span></div><div><strong>12.88 µs</strong><span>Time at 25 MHz</span></div></div></section><section><h3>Interpreted BASIC</h3><div class="basic-metrics"><div><strong>148,884</strong><span>Active CPU cycles</span></div><div><strong>5.96 ms</strong><span>Time at 25 MHz</span></div></div></section></div><p class="takeaway">About 462× the cycles in this sample. This is not a universal slowdown or worst-case bound.</p>
         <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-7">What the CSR counters measured</button></div>
       </div>
-      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_platform.c; src/sw/include/frog/csr.h.</aside>
+      <aside class="speaker-notes">[Sources] <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_platform.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_platform.c (opens in a new tab)">src/sw/runtime/snake_platform.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/include/frog/csr.h" target="_blank" rel="noopener" title="src/sw/include/frog/csr.h (opens in a new tab)">src/sw/include/frog/csr.h</a>.</aside>
       <footer class="slide-foot"><span>Recorded FPGA telemetry / one sampled move</span><span>07 / 10</span></footer>
     </section>
     <section class="slide" data-slide data-guide="guide-8" tabindex="-1" aria-labelledby="slide-8-title" hidden>
@@ -113,7 +113,7 @@
 <div class="paired-screens"><figure class="evidence-screen"><canvas data-snake-screen="snake-native" role="img" aria-label="Native C: score 1, paused."></canvas><figcaption>Native C: score 1, paused.</figcaption></figure><figure class="evidence-screen"><canvas data-snake-screen="snake-basic" role="img" aria-label="BASIC: the same arena checkpoint."></canvas><figcaption>BASIC: the same arena checkpoint.</figcaption></figure></div><p class="takeaway">The 44 × 21 arena regions match byte for byte at this recorded checkpoint.</p>
         <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-8">Inspect the validation boundaries</button></div>
       </div>
-      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/snake-execution-models.md; tools/build/basic_experiment_board.py; assets/frog-snake-evidence.js.</aside>
+      <aside class="speaker-notes">[Sources] <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_experiment_board.py" target="_blank" rel="noopener" title="tools/build/basic_experiment_board.py (opens in a new tab)">tools/build/basic_experiment_board.py</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/presentations/assets/frog-snake-evidence.js" target="_blank" rel="noopener" title="wiki/presentations/assets/frog-snake-evidence.js (opens in a new tab)">assets/frog-snake-evidence.js</a>.</aside>
       <footer class="slide-foot"><span>Recorded board captures / same checkpoint</span><span>08 / 10</span></footer>
     </section>
     <section class="slide" data-slide data-guide="guide-9" tabindex="-1" aria-labelledby="slide-9-title" hidden>
@@ -126,7 +126,7 @@
 <div class="basic-flow"><div class="flow-step"><strong>VM 1</strong><span>Array updates and checksum.</span></div><div class="flow-step"><strong>VM 2</strong><span>Independent state and progress.</span></div><div class="flow-step"><strong>UART host</strong><span>1 KiB acknowledged exchanges.</span></div><div class="flow-step"><strong>Shared platform</strong><span>Keyboard, VGA, and CSR checks.</span></div></div><div class="basic-metrics"><div><strong>309</strong><span>Memory round trips</span></div><div><strong>881</strong><span>Completed rounds per VM</span></div><div><strong>0</strong><span>Target errors and input drops</span></div></div>
         <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-9">Inspect the recorded stress run</button></div>
       </div>
-      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/basic_stress_main.c; tools/build/basic_stress_board.py.</aside>
+      <aside class="speaker-notes">[Sources] <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/basic_stress_main.c" target="_blank" rel="noopener" title="src/sw/runtime/basic_stress_main.c (opens in a new tab)">src/sw/runtime/basic_stress_main.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_stress_board.py" target="_blank" rel="noopener" title="tools/build/basic_stress_board.py (opens in a new tab)">tools/build/basic_stress_board.py</a>.</aside>
       <footer class="slide-foot"><span>Recorded physical FPGA run / 5 September 2026</span><span>09 / 10</span></footer>
     </section>
     <section class="slide" data-slide data-guide="guide-10" tabindex="-1" aria-labelledby="slide-10-title" hidden>
@@ -139,7 +139,7 @@
 <div class="model-lanes"><section><h3>Compiled C</h3><div class="basic-flow"><div class="flow-step"><strong>Change the rules</strong><span>Edit C source on the host.</span></div><div class="flow-step"><strong>Rebuild the image</strong><span>Compile and load new machine code.</span></div></div></section><section><h3>Interpreted BASIC</h3><div class="basic-flow"><div class="flow-step"><strong>Change the rules</strong><span>Edit program text.</span></div><div class="flow-step"><strong>Reuse the interpreter</strong><span>Execute new text with existing firmware.</span></div></div></section></div><a class="related-deck" href="frog-basic-computer.html">Continue: FROG BASIC Computer</a>
         <div class="slide-actions"><button class="learn-more" type="button" data-deep-dive="deep-10">Build and reproduce the comparison</button></div>
       </div>
-      <aside class="speaker-notes">[Sources] wiki/src/sw/platform-stack/snake-execution-models.md; tools/build/basic_runtime.py; tools/build/basic_experiment.py.</aside>
+      <aside class="speaker-notes">[Sources] <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_runtime.py" target="_blank" rel="noopener" title="tools/build/basic_runtime.py (opens in a new tab)">tools/build/basic_runtime.py</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_experiment.py" target="_blank" rel="noopener" title="tools/build/basic_experiment.py (opens in a new tab)">tools/build/basic_experiment.py</a>.</aside>
       <footer class="slide-foot"><span>One reusable interpreter / many programs</span><span>10 / 10</span></footer>
     </section>
   </div>
@@ -164,11 +164,11 @@
     <section><h3>Read the visual</h3><p>Start with the recorded game screen. Then name the two representations of the rules. Keep the hardware constant throughout the comparison.</p></section>
     <section><h3>Explain the boundary</h3><h3>Two independently implemented games</h3><p>The native adapter calls compiled game logic. The BASIC adapter runs numbered source through the C interpreter. The interpreter never calls the native Snake step function.</p><p>Both images reuse input, VGA, and cooperative platform services. Separate images make the comparison clear; memory exhaustion did not force that choice. No RTL, startup, or linker changes were required.</p><h3>Recorded evidence</h3><p>The illustration renders a saved UART VGA-memory readback with its image font. It is neither a live game in this browser nor a camera photograph.</p></section>
     <section><h3>Story bridge</h3><p>Next: Where Do the Game Rules Live?. Compilation places rules in machine code. Interpretation keeps them as source data.</p></section>
-    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_native_main.c; src/sw/runtime/snake_basic_main.c; assets/frog-snake-evidence.js.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_native_main.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_native_main.c (opens in a new tab)">src/sw/runtime/snake_native_main.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_basic_main.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_basic_main.c (opens in a new tab)">src/sw/runtime/snake_basic_main.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/presentations/assets/frog-snake-evidence.js" target="_blank" rel="noopener" title="wiki/presentations/assets/frog-snake-evidence.js (opens in a new tab)">assets/frog-snake-evidence.js</a>.</p></section>
   </div>
 </template>
 <template id="deep-1" data-kind="deep" data-title="What changes between the two images?">
-  <div class="deep-content"><h3>Two independently implemented games</h3><p>The native adapter calls compiled game logic. The BASIC adapter runs numbered source through the C interpreter. The interpreter never calls the native Snake step function.</p><p>Both images reuse input, VGA, and cooperative platform services. Separate images make the comparison clear; memory exhaustion did not force that choice. No RTL, startup, or linker changes were required.</p><h3>Recorded evidence</h3><p>The illustration renders a saved UART VGA-memory readback with its image font. It is neither a live game in this browser nor a camera photograph.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_native_main.c; src/sw/runtime/snake_basic_main.c; assets/frog-snake-evidence.js.</p></div>
+  <div class="deep-content"><h3>Two independently implemented games</h3><p>The native adapter calls compiled game logic. The BASIC adapter runs numbered source through the C interpreter. The interpreter never calls the native Snake step function.</p><p>Both images reuse input, VGA, and cooperative platform services. Separate images make the comparison clear; memory exhaustion did not force that choice. No RTL, startup, or linker changes were required.</p><h3>Recorded evidence</h3><p>The illustration renders a saved UART VGA-memory readback with its image font. It is neither a live game in this browser nor a camera photograph.</p><h3>Sources</h3><p class="source-list"><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_native_main.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_native_main.c (opens in a new tab)">src/sw/runtime/snake_native_main.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_basic_main.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_basic_main.c (opens in a new tab)">src/sw/runtime/snake_basic_main.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/presentations/assets/frog-snake-evidence.js" target="_blank" rel="noopener" title="wiki/presentations/assets/frog-snake-evidence.js (opens in a new tab)">assets/frog-snake-evidence.js</a>.</p></div>
 </template>
 <template id="guide-2" data-title="Presenter guide: Where Do the Game Rules Live?">
   <div class="guide-grid">
@@ -176,11 +176,220 @@
     <section><h3>Read the visual</h3><p>Read each lane from top to bottom. IMEM holds executable instructions in both lanes. Only the meaning of those instructions changes.</p></section>
     <section><h3>Explain the boundary</h3><h3>Native path</h3><p>The C game structure holds position, body, food and score. The compiled step function updates that state.</p><h3>BASIC path</h3><p>The build embeds BASIC as initialized DMEM. basic_load indexes labels and borrows source-line pointers. basic_run parses expressions and statements during execution. Source must remain alive and unchanged while the VM runs.</p><p>The comparison images initialize F and M for food-table and scratch access. PEEK/POKE permissions belong to the application callbacks, not the parser.</p></section>
     <section><h3>Story bridge</h3><p>Next: One BASIC Statement, Step by Step. The interpreter reads text, computes a value, and updates its own variable storage.</p></section>
-    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/include/frog/basic.h; src/sw/runtime/basic.c; tools/build/basic_experiment.py.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/include/frog/basic.h" target="_blank" rel="noopener" title="src/sw/include/frog/basic.h (opens in a new tab)">src/sw/include/frog/basic.h</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/basic.c" target="_blank" rel="noopener" title="src/sw/runtime/basic.c (opens in a new tab)">src/sw/runtime/basic.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_experiment.py" target="_blank" rel="noopener" title="tools/build/basic_experiment.py (opens in a new tab)">tools/build/basic_experiment.py</a>.</p></section>
   </div>
 </template>
-<template id="deep-2" data-kind="deep" data-title="Inspect the source and memory boundary">
-  <div class="deep-content"><h3>Native path</h3><p>The C game structure holds position, body, food and score. The compiled step function updates that state.</p><h3>BASIC path</h3><p>The build embeds BASIC as initialized DMEM. basic_load indexes labels and borrows source-line pointers. basic_run parses expressions and statements during execution. Source must remain alive and unchanged while the VM runs.</p><p>The comparison images initialize F and M for food-table and scratch access. PEEK/POKE permissions belong to the application callbacks, not the parser.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/include/frog/basic.h; src/sw/runtime/basic.c; tools/build/basic_experiment.py.</p></div>
+<template id="deep-2" data-kind="deep" data-title="Compare C and BASIC source">
+  <p>These are the complete, actual game-rule files for the two comparison images, not pseudocode. The C version is compiled into instructions; the BASIC version remains text executed by the C interpreter.</p>
+  <div class="source-comparison"><section class="source-pane"><h3>Compiled C</h3><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_compare_c.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_compare_c.c (opens in a new tab)">snake_compare_c.c</a><pre tabindex="0" aria-label="Compiled C complete source"><code data-compare-source="src/sw/runtime/snake_compare_c.c">#include &lt;frog/snake_compare.h&gt;
+static void draw(snake_c *s, int x, int y, int value) { s-&gt;io.draw(s-&gt;io.context,x,y,value); }
+static void status(snake_c *s) { s-&gt;io.status(s-&gt;io.context,s-&gt;length-4,s-&gt;phase); }
+static int occupied(snake_c *s,int x,int y,int count)
+{
+    for(int i=0;i&lt;count;++i) if(s-&gt;x[i]==x &amp;&amp; s-&gt;y[i]==y) return 1;
+    return 0;
+}
+static void food(snake_c *s)
+{
+    for(int tries=0;tries&lt;8;++tries) {
+        s-&gt;apple_x=s-&gt;io.peek(s-&gt;io.context,s-&gt;food_address+(uint32_t)s-&gt;food_index*2u);
+        s-&gt;apple_y=s-&gt;io.peek(s-&gt;io.context,s-&gt;food_address+(uint32_t)s-&gt;food_index*2u+1u);
+        if(++s-&gt;food_index==8) s-&gt;food_index=0;
+        if(!occupied(s,s-&gt;apple_x,s-&gt;apple_y,s-&gt;length)) return;
+    }
+    for(int y=1;y&lt;20;++y) for(int x=1;x&lt;43;++x)
+        if(!occupied(s,x,y,s-&gt;length)) {s-&gt;apple_x=x;s-&gt;apple_y=y;return;}
+}
+void snake_c_init(snake_c *s,basic_io io,uint32_t f,uint32_t m)
+{
+    *s=(snake_c){0};s-&gt;io=io;s-&gt;food_address=f;s-&gt;scratch_address=m;s-&gt;length=4;
+    s-&gt;io.poke(s-&gt;io.context,s-&gt;scratch_address,0);
+    status(s);
+    for(int i=0;i&lt;4;++i) {s-&gt;x[i]=12-i;s-&gt;y[i]=10;draw(s,s-&gt;x[i],10,219);}
+    food(s);draw(s,s-&gt;apple_x,s-&gt;apple_y,4);draw(s,12,10,178);
+}
+void snake_c_step(snake_c *s)
+{
+    int k=s-&gt;io.key(s-&gt;io.context),x=s-&gt;x[0],y=s-&gt;y[0],grow,tx,ty;
+    if(k==&#x27;r&#x27;) {snake_c_init(s,s-&gt;io,s-&gt;food_address,s-&gt;scratch_address);return;}
+    if(k==&#x27;q&#x27;) {s-&gt;phase=4;status(s);return;}
+    if(s-&gt;phase==0) {if(k==13){s-&gt;phase=1;status(s);}return;}
+    if(s-&gt;phase&gt;=3) return;
+    if(k==&#x27;p&#x27;) {s-&gt;phase=3-s-&gt;phase;status(s);return;}
+    if(s-&gt;phase==2) return;
+    if(k==&#x27;w&#x27;&amp;&amp;s-&gt;direction!=1)s-&gt;direction=3;
+    if(k==&#x27;s&#x27;&amp;&amp;s-&gt;direction!=3)s-&gt;direction=1;
+    if(k==&#x27;a&#x27;&amp;&amp;s-&gt;direction!=0)s-&gt;direction=2;
+    if(k==&#x27;d&#x27;&amp;&amp;s-&gt;direction!=2)s-&gt;direction=0;
+    if(s-&gt;direction==0)++x;
+    if(s-&gt;direction==1)++y;
+    if(s-&gt;direction==2)--x;
+    if(s-&gt;direction==3)--y;
+    grow=x==s-&gt;apple_x&amp;&amp;y==s-&gt;apple_y&amp;&amp;s-&gt;length&lt;96;
+    if(x&lt;1||x&gt;42||y&lt;1||y&gt;19||occupied(s,x,y,s-&gt;length-1+grow)) {
+        s-&gt;phase=3;status(s);return;
+    }
+    tx=s-&gt;x[s-&gt;length-1];ty=s-&gt;y[s-&gt;length-1];s-&gt;length+=grow;
+    for(int i=s-&gt;length-1;i&gt;0;--i){s-&gt;x[i]=s-&gt;x[i-1];s-&gt;y[i]=s-&gt;y[i-1];}
+    s-&gt;x[0]=x;s-&gt;y[0]=y;
+    if(!grow)draw(s,tx,ty,32);
+    draw(s,s-&gt;x[1],s-&gt;y[1],219);draw(s,x,y,178);
+    ++s-&gt;ticks;s-&gt;io.poke(s-&gt;io.context,s-&gt;scratch_address,(uint32_t)s-&gt;ticks);
+    if(grow){food(s);draw(s,s-&gt;apple_x,s-&gt;apple_y,4);status(s);}
+}
+</code></pre></section><section class="source-pane"><h3>Interpreted BASIC</h3><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/assets/snake.bas" target="_blank" rel="noopener" title="src/sw/assets/snake.bas (opens in a new tab)">snake.bas</a><pre tabindex="0" aria-label="Interpreted BASIC complete source"><code data-compare-source="src/sw/assets/snake.bas">10 REM FROG SNAKE - ALL GAME RULES ARE BASIC
+20 LET L = 4
+30 LET D = 0
+40 LET P = 0
+50 LET E = 0
+60 LET T = 0
+65 POKE M, 0
+70 STATUS 0, 0
+80 LET I = 0
+90 LET @(I) = 12 - I
+100 LET @(96 + I) = 10
+110 DRAW @(I), @(96 + I), 219
+120 LET I = I + 1
+130 IF I &lt; L THEN 90
+140 LET A = PEEK(F)
+150 LET B = PEEK(F + 1)
+160 LET E = 1
+170 DRAW A, B, 4
+180 DRAW @(0), @(96), 178
+200 YIELD
+210 LET K = KEY()
+220 IF K = 114 THEN 20
+230 IF K = 113 THEN 900
+240 IF K = 13 THEN 270
+250 GOTO 200
+270 LET P = 1
+280 STATUS L - 4, P
+300 YIELD
+310 LET K = KEY()
+320 IF K = 114 THEN 20
+330 IF K = 113 THEN 900
+340 IF K = 112 THEN 700
+350 IF P = 2 THEN 300
+360 IF K = 119 THEN 410
+370 IF K = 115 THEN 430
+380 IF K = 97 THEN 450
+390 IF K = 100 THEN 470
+400 GOTO 490
+410 IF D = 1 THEN 490
+420 LET D = 3
+425 GOTO 490
+430 IF D = 3 THEN 490
+440 LET D = 1
+445 GOTO 490
+450 IF D = 0 THEN 490
+460 LET D = 2
+465 GOTO 490
+470 IF D = 2 THEN 490
+480 LET D = 0
+490 LET X = @(0)
+500 LET Y = @(96)
+510 IF D = 0 THEN 550
+520 IF D = 1 THEN 560
+530 IF D = 2 THEN 570
+540 LET Y = Y - 1
+545 GOTO 580
+550 LET X = X + 1
+555 GOTO 580
+560 LET Y = Y + 1
+565 GOTO 580
+570 LET X = X - 1
+580 IF X &lt; 1 THEN 800
+590 IF X &gt; 42 THEN 800
+600 IF Y &lt; 1 THEN 800
+610 IF Y &gt; 19 THEN 800
+620 LET G = 0
+625 IF X &lt;&gt; A THEN 650
+630 IF Y &lt;&gt; B THEN 650
+635 IF L = 96 THEN 650
+640 LET G = 1
+650 LET I = 0
+655 LET C = L - 1 + G
+660 IF I &gt;= C THEN 1000
+665 IF @(I) &lt;&gt; X THEN 680
+670 IF @(96 + I) = Y THEN 800
+680 LET I = I + 1
+690 GOTO 660
+700 LET P = 3 - P
+710 STATUS L - 4, P
+720 GOTO 300
+800 LET P = 3
+810 STATUS L - 4, P
+820 YIELD
+830 LET K = KEY()
+840 IF K = 114 THEN 20
+850 IF K = 113 THEN 900
+860 GOTO 820
+900 LET P = 4
+910 STATUS L - 4, P
+920 GOTO 820
+1000 LET U = @(L - 1)
+1010 LET V = @(96 + L - 1)
+1020 LET L = L + G
+1030 LET I = L - 1
+1040 LET @(I) = @(I - 1)
+1050 LET @(96 + I) = @(95 + I)
+1060 LET I = I - 1
+1070 IF I &gt; 0 THEN 1040
+1080 LET @(0) = X
+1090 LET @(96) = Y
+1100 IF G = 1 THEN 1130
+1110 DRAW U, V, 32
+1130 DRAW @(1), @(97), 219
+1140 DRAW X, Y, 178
+1150 LET T = T + 1
+1160 POKE M, T
+1170 IF G = 0 THEN 300
+1180 LET H = 0
+1190 LET A = PEEK(F + E * 2)
+1200 LET B = PEEK(F + E * 2 + 1)
+1210 LET E = E + 1
+1220 IF E &lt; 8 THEN 1240
+1230 LET E = 0
+1240 LET I = 0
+1250 IF I &gt;= L THEN 1500
+1260 IF @(I) &lt;&gt; A THEN 1290
+1270 IF @(96 + I) = B THEN 1310
+1290 LET I = I + 1
+1300 GOTO 1250
+1310 LET H = H + 1
+1320 IF H &lt; 8 THEN 1190
+1330 LET A = 1
+1340 LET B = 1
+1350 LET I = 0
+1360 IF I &gt;= L THEN 1500
+1370 IF @(I) &lt;&gt; A THEN 1400
+1380 IF @(96 + I) = B THEN 1420
+1400 LET I = I + 1
+1410 GOTO 1360
+1420 LET A = A + 1
+1430 IF A &lt; 43 THEN 1350
+1440 LET A = 1
+1450 LET B = B + 1
+1460 GOTO 1350
+1500 DRAW A, B, 4
+1510 STATUS L - 4, P
+1520 GOTO 300
+</code></pre></section></div>
+  <h3>Match the same state</h3>
+  <div class="source-crosswalk"><table><thead><tr><th>Meaning</th><th>C</th><th>BASIC</th></tr></thead><tbody>
+  <tr><td>Body coordinates</td><td>s-&gt;x[i], s-&gt;y[i]</td><td>@(I), @(96 + I)</td></tr>
+  <tr><td>Length / direction / phase</td><td>s-&gt;length / direction / phase</td><td>L / D / P</td></tr>
+  <tr><td>Food coordinates / index</td><td>s-&gt;apple_x / apple_y / food_index</td><td>A / B / E</td></tr>
+  <tr><td>Tick count</td><td>s-&gt;ticks</td><td>T</td></tr>
+  <tr><td>Initialize</td><td>snake_c_init</td><td>20-180</td></tr>
+  <tr><td>Input and direction</td><td>First part of snake_c_step</td><td>200-480</td></tr>
+  <tr><td>Collision check</td><td>occupied + bounds check</td><td>580-690</td></tr>
+  <tr><td>Move, draw, count a tick</td><td>Last part of snake_c_step</td><td>1000-1160</td></tr>
+  <tr><td>Next food location</td><td>food</td><td>1180-1520</td></tr>
+  </tbody></table></div>
+  <p>BASIC numbers here are program labels, not physical file line numbers. The later editable BASIC-computer Snake is a different example.</p>
+
+  <div class="deep-content"><h3>Native path</h3><p>The C game structure holds position, body, food and score. The compiled step function updates that state.</p><h3>BASIC path</h3><p>The build embeds BASIC as initialized DMEM. basic_load indexes labels and borrows source-line pointers. basic_run parses expressions and statements during execution. Source must remain alive and unchanged while the VM runs.</p><p>The comparison images initialize F and M for food-table and scratch access. PEEK/POKE permissions belong to the application callbacks, not the parser.</p><h3>Sources</h3><p class="source-list"><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/include/frog/basic.h" target="_blank" rel="noopener" title="src/sw/include/frog/basic.h (opens in a new tab)">src/sw/include/frog/basic.h</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/basic.c" target="_blank" rel="noopener" title="src/sw/runtime/basic.c (opens in a new tab)">src/sw/runtime/basic.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_experiment.py" target="_blank" rel="noopener" title="tools/build/basic_experiment.py (opens in a new tab)">tools/build/basic_experiment.py</a>.</p></div>
 </template>
 <template id="guide-3" data-title="Presenter guide: One BASIC Statement, Step by Step">
   <div class="guide-grid">
@@ -188,11 +397,11 @@
     <section><h3>Read the visual</h3><p>Advance the trace once per explanation. This is a teaching trace, not an in-browser BASIC interpreter. Distinguish the hardware PC from the VM's source-line position.</p></section>
     <section><h3>Explain the boundary</h3><h3>Load and execute are separate</h3><p>basic_load validates ascending unique labels from 0 to 65535 and builds a table of up to 256 source lines. It does not validate every statement's syntax ahead of execution. Jumps binary-search that table.</p><h3>Fixed VM state</h3><p>The language supplies 26 signed 32-bit variables and an array of 256 integers. Expression recursion is bounded at 24 atom levels. The runtime has no heap, JIT, or standard BASIC compatibility claim.</p><p>Assignment effects follow trailing-syntax validation. KEY and PEEK callbacks can already have run during expression evaluation; those effects are not transactional.</p></section>
     <section><h3>Story bridge</h3><p>Next: One Game Contract. The two implementations share observable rules, while each owns its game logic.</p></section>
-    <section class="guide-sources"><h3>Real source evidence</h3><p>src/sw/runtime/basic.c; src/sw/include/frog/basic.h; src/sw/assets/snake.bas; wiki/src/sw/platform-stack/basic-runtime.md.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/basic.c" target="_blank" rel="noopener" title="src/sw/runtime/basic.c (opens in a new tab)">src/sw/runtime/basic.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/include/frog/basic.h" target="_blank" rel="noopener" title="src/sw/include/frog/basic.h (opens in a new tab)">src/sw/include/frog/basic.h</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/assets/snake.bas" target="_blank" rel="noopener" title="src/sw/assets/snake.bas (opens in a new tab)">src/sw/assets/snake.bas</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/basic-runtime.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/basic-runtime.md (opens in a new tab)">wiki/src/sw/platform-stack/basic-runtime.md</a>.</p></section>
   </div>
 </template>
 <template id="deep-3" data-kind="deep" data-title="Inspect parsing, labels, and limits">
-  <div class="deep-content"><h3>Load and execute are separate</h3><p>basic_load validates ascending unique labels from 0 to 65535 and builds a table of up to 256 source lines. It does not validate every statement's syntax ahead of execution. Jumps binary-search that table.</p><h3>Fixed VM state</h3><p>The language supplies 26 signed 32-bit variables and an array of 256 integers. Expression recursion is bounded at 24 atom levels. The runtime has no heap, JIT, or standard BASIC compatibility claim.</p><p>Assignment effects follow trailing-syntax validation. KEY and PEEK callbacks can already have run during expression evaluation; those effects are not transactional.</p><h3>Sources</h3><p class="source-list">src/sw/runtime/basic.c; src/sw/include/frog/basic.h; src/sw/assets/snake.bas; wiki/src/sw/platform-stack/basic-runtime.md.</p></div>
+  <div class="deep-content"><h3>Load and execute are separate</h3><p>basic_load validates ascending unique labels from 0 to 65535 and builds a table of up to 256 source lines. It does not validate every statement's syntax ahead of execution. Jumps binary-search that table.</p><h3>Fixed VM state</h3><p>The language supplies 26 signed 32-bit variables and an array of 256 integers. Expression recursion is bounded at 24 atom levels. The runtime has no heap, JIT, or standard BASIC compatibility claim.</p><p>Assignment effects follow trailing-syntax validation. KEY and PEEK callbacks can already have run during expression evaluation; those effects are not transactional.</p><h3>Sources</h3><p class="source-list"><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/basic.c" target="_blank" rel="noopener" title="src/sw/runtime/basic.c (opens in a new tab)">src/sw/runtime/basic.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/include/frog/basic.h" target="_blank" rel="noopener" title="src/sw/include/frog/basic.h (opens in a new tab)">src/sw/include/frog/basic.h</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/assets/snake.bas" target="_blank" rel="noopener" title="src/sw/assets/snake.bas (opens in a new tab)">src/sw/assets/snake.bas</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/basic-runtime.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/basic-runtime.md (opens in a new tab)">wiki/src/sw/platform-stack/basic-runtime.md</a>.</p></div>
 </template>
 <template id="guide-4" data-title="Presenter guide: One Game Contract">
   <div class="guide-grid">
@@ -200,11 +409,11 @@
     <section><h3>Read the visual</h3><p>Use the dimensions to anchor the workload, then follow one move. The vacating-tail rule is a useful example of a subtle behavior that must agree.</p></section>
     <section><h3>Explain the boundary</h3><p>Both start at (12,10), length four. A nongrowing move may enter the tail cell that is vacated during the same tick. Food uses a deterministic eight-position table and falls back to a free-cell scan.</p><p>Enter starts, WASD steers, P pauses, R resets, and Q stops. Host tests independently check growth, reversal, tail/body collision, wall death, pause, reset, quit, and the 95/96 segment boundary.</p><p>These comparison programs differ from the later editable BASIC-computer Snake, which uses that computer's DRAW, KEY, WAIT, and Space-to-start contract.</p></section>
     <section><h3>Story bridge</h3><p>Next: Game Work Returns to the Dispatcher. Bounded interpreter slices leave time for input and other software tasks.</p></section>
-    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_compare_c.c; src/sw/assets/snake.bas; tools/build/basic_experiment.py.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_compare_c.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_compare_c.c (opens in a new tab)">src/sw/runtime/snake_compare_c.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/assets/snake.bas" target="_blank" rel="noopener" title="src/sw/assets/snake.bas (opens in a new tab)">src/sw/assets/snake.bas</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_experiment.py" target="_blank" rel="noopener" title="tools/build/basic_experiment.py (opens in a new tab)">tools/build/basic_experiment.py</a>.</p></section>
   </div>
 </template>
 <template id="deep-4" data-kind="deep" data-title="Inspect rules and directed test cases">
-  <div class="deep-content"><p>Both start at (12,10), length four. A nongrowing move may enter the tail cell that is vacated during the same tick. Food uses a deterministic eight-position table and falls back to a free-cell scan.</p><p>Enter starts, WASD steers, P pauses, R resets, and Q stops. Host tests independently check growth, reversal, tail/body collision, wall death, pause, reset, quit, and the 95/96 segment boundary.</p><p>These comparison programs differ from the later editable BASIC-computer Snake, which uses that computer's DRAW, KEY, WAIT, and Space-to-start contract.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_compare_c.c; src/sw/assets/snake.bas; tools/build/basic_experiment.py.</p></div>
+  <div class="deep-content"><p>Both start at (12,10), length four. A nongrowing move may enter the tail cell that is vacated during the same tick. Food uses a deterministic eight-position table and falls back to a free-cell scan.</p><p>Enter starts, WASD steers, P pauses, R resets, and Q stops. Host tests independently check growth, reversal, tail/body collision, wall death, pause, reset, quit, and the 95/96 segment boundary.</p><p>These comparison programs differ from the later editable BASIC-computer Snake, which uses that computer's DRAW, KEY, WAIT, and Space-to-start contract.</p><h3>Sources</h3><p class="source-list"><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_compare_c.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_compare_c.c (opens in a new tab)">src/sw/runtime/snake_compare_c.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/assets/snake.bas" target="_blank" rel="noopener" title="src/sw/assets/snake.bas (opens in a new tab)">src/sw/assets/snake.bas</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_experiment.py" target="_blank" rel="noopener" title="tools/build/basic_experiment.py (opens in a new tab)">tools/build/basic_experiment.py</a>.</p></div>
 </template>
 <template id="guide-5" data-title="Presenter guide: Game Work Returns to the Dispatcher">
   <div class="guide-grid">
@@ -212,11 +421,11 @@
     <section><h3>Read the visual</h3><p>Read the dispatcher loop in order. The game callback returns, allowing the following callbacks to run. WAIT and YIELD are software return points, not hardware preemption.</p></section>
     <section><h3>Explain the boundary</h3><p>YIELD completes a BASIC game tick. The scheduler waits outside measured game work, using the cycle counter to decide when another tick is due. Vertical moves are slower because text cells are taller than they are wide.</p><p>The 32-slot input ring holds 31 characters, drops new input when full, and counts drops. A statement budget bounds statement count, not a universal time bound: parser and callback costs vary.</p><p>All tasks share one C stack. There are no new interrupts, task priorities, independent stacks, or hard real-time guarantees.</p></section>
     <section><h3>Story bridge</h3><p>Next: The Interpreter Adds Code and State. Both images fit comfortably; BASIC also stores the source and VM state.</p></section>
-    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_platform.c; src/sw/runtime/cooperative.c; wiki/src/sw/platform-stack/basic-runtime.md.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_platform.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_platform.c (opens in a new tab)">src/sw/runtime/snake_platform.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/cooperative.c" target="_blank" rel="noopener" title="src/sw/runtime/cooperative.c (opens in a new tab)">src/sw/runtime/cooperative.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/basic-runtime.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/basic-runtime.md (opens in a new tab)">wiki/src/sw/platform-stack/basic-runtime.md</a>.</p></section>
   </div>
 </template>
 <template id="deep-5" data-kind="deep" data-title="Why this is a cooperative executive">
-  <div class="deep-content"><p>YIELD completes a BASIC game tick. The scheduler waits outside measured game work, using the cycle counter to decide when another tick is due. Vertical moves are slower because text cells are taller than they are wide.</p><p>The 32-slot input ring holds 31 characters, drops new input when full, and counts drops. A statement budget bounds statement count, not a universal time bound: parser and callback costs vary.</p><p>All tasks share one C stack. There are no new interrupts, task priorities, independent stacks, or hard real-time guarantees.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_platform.c; src/sw/runtime/cooperative.c; wiki/src/sw/platform-stack/basic-runtime.md.</p></div>
+  <div class="deep-content"><p>YIELD completes a BASIC game tick. The scheduler waits outside measured game work, using the cycle counter to decide when another tick is due. Vertical moves are slower because text cells are taller than they are wide.</p><p>The 32-slot input ring holds 31 characters, drops new input when full, and counts drops. A statement budget bounds statement count, not a universal time bound: parser and callback costs vary.</p><p>All tasks share one C stack. There are no new interrupts, task priorities, independent stacks, or hard real-time guarantees.</p><h3>Sources</h3><p class="source-list"><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_platform.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_platform.c (opens in a new tab)">src/sw/runtime/snake_platform.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/cooperative.c" target="_blank" rel="noopener" title="src/sw/runtime/cooperative.c (opens in a new tab)">src/sw/runtime/cooperative.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/basic-runtime.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/basic-runtime.md (opens in a new tab)">wiki/src/sw/platform-stack/basic-runtime.md</a>.</p></div>
 </template>
 <template id="guide-6" data-title="Presenter guide: The Interpreter Adds Code and State">
   <div class="guide-grid">
@@ -224,11 +433,11 @@
     <section><h3>Read the visual</h3><p>Compare like-for-like totals. Code is a different region from data. The DMEM total includes the same 4096-byte stack allowance in both images.</p></section>
     <section><h3>Explain the boundary</h3><div class="table-scroll"><table><thead><tr><th>Allocation</th><th>Native C</th><th>BASIC</th></tr></thead><tbody><tr><td>IMEM</td><td>7,408 B</td><td>10,340 B</td></tr><tr><td>Initialized DMEM</td><td>20 B</td><td>2,704 B</td></tr><tr><td>BSS</td><td>1,268 B</td><td>3,672 B</td></tr><tr><td>Reserved stack</td><td>4,096 B</td><td>4,096 B</td></tr><tr><td>DMEM total</td><td>5,384 B</td><td>10,472 B</td></tr></tbody></table></div><p>Measured RV32 build, 5 September 2026. Each image also uses a separate 4096-byte font window. The linker reserves the stack; no stack high-water measurement is claimed.</p></section>
     <section><h3>Story bridge</h3><p>Next: Parsing Costs CPU Work. One sampled BASIC move took 5.96 ms, well inside its 250 ms horizontal interval.</p></section>
-    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/frog.ld; cfg/memory_map.yaml.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/frog.ld" target="_blank" rel="noopener" title="src/sw/frog.ld (opens in a new tab)">src/sw/frog.ld</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/cfg/memory_map.yaml" target="_blank" rel="noopener" title="cfg/memory_map.yaml (opens in a new tab)">cfg/memory_map.yaml</a>.</p></section>
   </div>
 </template>
 <template id="deep-6" data-kind="deep" data-title="Open the allocation breakdown">
-  <div class="deep-content"><div class="table-scroll"><table><thead><tr><th>Allocation</th><th>Native C</th><th>BASIC</th></tr></thead><tbody><tr><td>IMEM</td><td>7,408 B</td><td>10,340 B</td></tr><tr><td>Initialized DMEM</td><td>20 B</td><td>2,704 B</td></tr><tr><td>BSS</td><td>1,268 B</td><td>3,672 B</td></tr><tr><td>Reserved stack</td><td>4,096 B</td><td>4,096 B</td></tr><tr><td>DMEM total</td><td>5,384 B</td><td>10,472 B</td></tr></tbody></table></div><p>Measured RV32 build, 5 September 2026. Each image also uses a separate 4096-byte font window. The linker reserves the stack; no stack high-water measurement is claimed.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/frog.ld; cfg/memory_map.yaml.</p></div>
+  <div class="deep-content"><div class="table-scroll"><table><thead><tr><th>Allocation</th><th>Native C</th><th>BASIC</th></tr></thead><tbody><tr><td>IMEM</td><td>7,408 B</td><td>10,340 B</td></tr><tr><td>Initialized DMEM</td><td>20 B</td><td>2,704 B</td></tr><tr><td>BSS</td><td>1,268 B</td><td>3,672 B</td></tr><tr><td>Reserved stack</td><td>4,096 B</td><td>4,096 B</td></tr><tr><td>DMEM total</td><td>5,384 B</td><td>10,472 B</td></tr></tbody></table></div><p>Measured RV32 build, 5 September 2026. Each image also uses a separate 4096-byte font window. The linker reserves the stack; no stack high-water measurement is claimed.</p><h3>Sources</h3><p class="source-list"><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/frog.ld" target="_blank" rel="noopener" title="src/sw/frog.ld (opens in a new tab)">src/sw/frog.ld</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/cfg/memory_map.yaml" target="_blank" rel="noopener" title="cfg/memory_map.yaml (opens in a new tab)">cfg/memory_map.yaml</a>.</p></div>
 </template>
 <template id="guide-7" data-title="Presenter guide: Parsing Costs CPU Work">
   <div class="guide-grid">
@@ -236,11 +445,11 @@
     <section><h3>Read the visual</h3><p>Name the measurement boundary before comparing the values. These are active game-work counters, not elapsed time between keyboard actions.</p></section>
     <section><h3>Explain the boundary</h3><div class="table-scroll"><table><thead><tr><th>Sampled move</th><th>Native C</th><th>BASIC</th></tr></thead><tbody><tr><td>mcycle delta</td><td>322</td><td>148,884</td></tr><tr><td>minstret delta</td><td>257</td><td>114,317</td></tr></tbody></table></div><p>Counters surround active game work and sum across interpreter slices. Scheduled waiting, input polling, and heartbeat work are excluded. A more complex move may cost differently.</p><p>The sample establishes that this interpreted workload is practical at the chosen pace. It does not establish worst-case execution time or predict performance of another language or application.</p></section>
     <section><h3>Story bridge</h3><p>Next: The Same State Reaches the Screen. Host comparisons and physical FPGA readbacks check different parts of the result.</p></section>
-    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_platform.c; src/sw/include/frog/csr.h.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_platform.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_platform.c (opens in a new tab)">src/sw/runtime/snake_platform.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/include/frog/csr.h" target="_blank" rel="noopener" title="src/sw/include/frog/csr.h (opens in a new tab)">src/sw/include/frog/csr.h</a>.</p></section>
   </div>
 </template>
 <template id="deep-7" data-kind="deep" data-title="What the CSR counters measured">
-  <div class="deep-content"><div class="table-scroll"><table><thead><tr><th>Sampled move</th><th>Native C</th><th>BASIC</th></tr></thead><tbody><tr><td>mcycle delta</td><td>322</td><td>148,884</td></tr><tr><td>minstret delta</td><td>257</td><td>114,317</td></tr></tbody></table></div><p>Counters surround active game work and sum across interpreter slices. Scheduled waiting, input polling, and heartbeat work are excluded. A more complex move may cost differently.</p><p>The sample establishes that this interpreted workload is practical at the chosen pace. It does not establish worst-case execution time or predict performance of another language or application.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/snake_platform.c; src/sw/include/frog/csr.h.</p></div>
+  <div class="deep-content"><div class="table-scroll"><table><thead><tr><th>Sampled move</th><th>Native C</th><th>BASIC</th></tr></thead><tbody><tr><td>mcycle delta</td><td>322</td><td>148,884</td></tr><tr><td>minstret delta</td><td>257</td><td>114,317</td></tr></tbody></table></div><p>Counters surround active game work and sum across interpreter slices. Scheduled waiting, input polling, and heartbeat work are excluded. A more complex move may cost differently.</p><p>The sample establishes that this interpreted workload is practical at the chosen pace. It does not establish worst-case execution time or predict performance of another language or application.</p><h3>Sources</h3><p class="source-list"><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/snake_platform.c" target="_blank" rel="noopener" title="src/sw/runtime/snake_platform.c (opens in a new tab)">src/sw/runtime/snake_platform.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/include/frog/csr.h" target="_blank" rel="noopener" title="src/sw/include/frog/csr.h (opens in a new tab)">src/sw/include/frog/csr.h</a>.</p></div>
 </template>
 <template id="guide-8" data-title="Presenter guide: The Same State Reaches the Screen">
   <div class="guide-grid">
@@ -248,11 +457,11 @@
     <section><h3>Read the visual</h3><p>Compare the arenas, not the telemetry headers. Then explain why expected-outcome tests are still needed even when two implementations agree.</p></section>
     <section><h3>Explain the boundary</h3><p>Host sanitizer tests perform 1,000,039 paired state, arena, score, and scratch-effect comparisons. Directed oracles check selected expected outcomes so matching implementations cannot be the only proof.</p><p>Separate FPGA runs exercise start, turns, food, pause, wall collision, quit, and restart. UART screen reads took approximately 149–158 ms. They are sequential memory readbacks, not atomic frames or physical VGA observations.</p><p>The recorded run used UART input, not a physical PS/2 keyboard. No new Questa simulation claim follows from it.</p></section>
     <section><h3>Story bridge</h3><p>Next: The Runtime Supports Independent VMs. A separate stress image combines two interpreters with live host access.</p></section>
-    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/snake-execution-models.md; tools/build/basic_experiment_board.py; assets/frog-snake-evidence.js.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_experiment_board.py" target="_blank" rel="noopener" title="tools/build/basic_experiment_board.py (opens in a new tab)">tools/build/basic_experiment_board.py</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/presentations/assets/frog-snake-evidence.js" target="_blank" rel="noopener" title="wiki/presentations/assets/frog-snake-evidence.js (opens in a new tab)">assets/frog-snake-evidence.js</a>.</p></section>
   </div>
 </template>
 <template id="deep-8" data-kind="deep" data-title="Inspect the validation boundaries">
-  <div class="deep-content"><p>Host sanitizer tests perform 1,000,039 paired state, arena, score, and scratch-effect comparisons. Directed oracles check selected expected outcomes so matching implementations cannot be the only proof.</p><p>Separate FPGA runs exercise start, turns, food, pause, wall collision, quit, and restart. UART screen reads took approximately 149–158 ms. They are sequential memory readbacks, not atomic frames or physical VGA observations.</p><p>The recorded run used UART input, not a physical PS/2 keyboard. No new Questa simulation claim follows from it.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/snake-execution-models.md; tools/build/basic_experiment_board.py; assets/frog-snake-evidence.js.</p></div>
+  <div class="deep-content"><p>Host sanitizer tests perform 1,000,039 paired state, arena, score, and scratch-effect comparisons. Directed oracles check selected expected outcomes so matching implementations cannot be the only proof.</p><p>Separate FPGA runs exercise start, turns, food, pause, wall collision, quit, and restart. UART screen reads took approximately 149–158 ms. They are sequential memory readbacks, not atomic frames or physical VGA observations.</p><p>The recorded run used UART input, not a physical PS/2 keyboard. No new Questa simulation claim follows from it.</p><h3>Sources</h3><p class="source-list"><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_experiment_board.py" target="_blank" rel="noopener" title="tools/build/basic_experiment_board.py (opens in a new tab)">tools/build/basic_experiment_board.py</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/presentations/assets/frog-snake-evidence.js" target="_blank" rel="noopener" title="wiki/presentations/assets/frog-snake-evidence.js (opens in a new tab)">assets/frog-snake-evidence.js</a>.</p></div>
 </template>
 <template id="guide-9" data-title="Presenter guide: The Runtime Supports Independent VMs">
   <div class="guide-grid">
@@ -260,11 +469,11 @@
     <section><h3>Read the visual</h3><p>Each VM owns separate language state. Host and CPU cooperate through explicit memory ownership; this is not arbitrary simultaneous writes to the same state.</p></section>
     <section><h3>Explain the boundary</h3><p>The 180.494-second recorded run exchanged 316,416 bytes in each direction, read 309 full screens, wrote 98,880 VGA bytes, and consumed 309 ordered keyboard characters. The CPU and host used disjoint VGA regions.</p><p>The cycle high word advanced naturally. Selected CSR/trap self-tests passed. The observed maximum VM slice was 39,784 cycles and screen reads ranged from 148.0 to 163.4 ms.</p><p>These results support the tested workload and selected CPU contracts. They do not prove a full RTOS, every RISC-V instruction, or hard deadlines.</p></section>
     <section><h3>Story bridge</h3><p>Next: Editable Programs Become the Next Layer. BASIC trades execution work for source that the running computer can edit.</p></section>
-    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/basic_stress_main.c; tools/build/basic_stress_board.py.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/basic_stress_main.c" target="_blank" rel="noopener" title="src/sw/runtime/basic_stress_main.c (opens in a new tab)">src/sw/runtime/basic_stress_main.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_stress_board.py" target="_blank" rel="noopener" title="tools/build/basic_stress_board.py (opens in a new tab)">tools/build/basic_stress_board.py</a>.</p></section>
   </div>
 </template>
 <template id="deep-9" data-kind="deep" data-title="Inspect the recorded stress run">
-  <div class="deep-content"><p>The 180.494-second recorded run exchanged 316,416 bytes in each direction, read 309 full screens, wrote 98,880 VGA bytes, and consumed 309 ordered keyboard characters. The CPU and host used disjoint VGA regions.</p><p>The cycle high word advanced naturally. Selected CSR/trap self-tests passed. The observed maximum VM slice was 39,784 cycles and screen reads ranged from 148.0 to 163.4 ms.</p><p>These results support the tested workload and selected CPU contracts. They do not prove a full RTOS, every RISC-V instruction, or hard deadlines.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/snake-execution-models.md; src/sw/runtime/basic_stress_main.c; tools/build/basic_stress_board.py.</p></div>
+  <div class="deep-content"><p>The 180.494-second recorded run exchanged 316,416 bytes in each direction, read 309 full screens, wrote 98,880 VGA bytes, and consumed 309 ordered keyboard characters. The CPU and host used disjoint VGA regions.</p><p>The cycle high word advanced naturally. Selected CSR/trap self-tests passed. The observed maximum VM slice was 39,784 cycles and screen reads ranged from 148.0 to 163.4 ms.</p><p>These results support the tested workload and selected CPU contracts. They do not prove a full RTOS, every RISC-V instruction, or hard deadlines.</p><h3>Sources</h3><p class="source-list"><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/src/sw/runtime/basic_stress_main.c" target="_blank" rel="noopener" title="src/sw/runtime/basic_stress_main.c (opens in a new tab)">src/sw/runtime/basic_stress_main.c</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_stress_board.py" target="_blank" rel="noopener" title="tools/build/basic_stress_board.py (opens in a new tab)">tools/build/basic_stress_board.py</a>.</p></div>
 </template>
 <template id="guide-10" data-title="Presenter guide: Editable Programs Become the Next Layer">
   <div class="guide-grid">
@@ -274,13 +483,13 @@
 python tools/build/basic_experiment.py test
 python tools/build/basic_experiment.py build</pre><p>These commands test and build locally. Board procedures in <a href="../src/sw/platform-stack/snake-execution-models.md">the execution-model specification</a> replace the running program and RAM session. Preserve wanted files and select the actual UART port first.</p><p>Host tests, synthesis, simulation, and board observation are distinct evidence. This presentation refactor does not rerun the recorded board measurements.</p></section>
     <section><h3>Story bridge</h3><p>Return to the presentation hub to explore the adjacent hardware and software layers.</p></section>
-    <section class="guide-sources"><h3>Real source evidence</h3><p>wiki/src/sw/platform-stack/snake-execution-models.md; tools/build/basic_runtime.py; tools/build/basic_experiment.py.</p></section>
+    <section class="guide-sources"><h3>Real source evidence</h3><p><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_runtime.py" target="_blank" rel="noopener" title="tools/build/basic_runtime.py (opens in a new tab)">tools/build/basic_runtime.py</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_experiment.py" target="_blank" rel="noopener" title="tools/build/basic_experiment.py (opens in a new tab)">tools/build/basic_experiment.py</a>.</p></section>
   </div>
 </template>
 <template id="deep-10" data-kind="deep" data-title="Build and reproduce the comparison">
   <div class="deep-content"><pre>python tools/build/basic_runtime.py test
 python tools/build/basic_experiment.py test
-python tools/build/basic_experiment.py build</pre><p>These commands test and build locally. Board procedures in <a href="../src/sw/platform-stack/snake-execution-models.md">the execution-model specification</a> replace the running program and RAM session. Preserve wanted files and select the actual UART port first.</p><p>Host tests, synthesis, simulation, and board observation are distinct evidence. This presentation refactor does not rerun the recorded board measurements.</p><h3>Sources</h3><p class="source-list">wiki/src/sw/platform-stack/snake-execution-models.md; tools/build/basic_runtime.py; tools/build/basic_experiment.py.</p></div>
+python tools/build/basic_experiment.py build</pre><p>These commands test and build locally. Board procedures in <a href="../src/sw/platform-stack/snake-execution-models.md">the execution-model specification</a> replace the running program and RAM session. Preserve wanted files and select the actual UART port first.</p><p>Host tests, synthesis, simulation, and board observation are distinct evidence. This presentation refactor does not rerun the recorded board measurements.</p><h3>Sources</h3><p class="source-list"><a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/wiki/src/sw/platform-stack/snake-execution-models.md" target="_blank" rel="noopener" title="wiki/src/sw/platform-stack/snake-execution-models.md (opens in a new tab)">wiki/src/sw/platform-stack/snake-execution-models.md</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_runtime.py" target="_blank" rel="noopener" title="tools/build/basic_runtime.py (opens in a new tab)">tools/build/basic_runtime.py</a>; <a class="source-file" href="https://github.com/amichai-bd/frog-bui/blob/main/tools/build/basic_experiment.py" target="_blank" rel="noopener" title="tools/build/basic_experiment.py (opens in a new tab)">tools/build/basic_experiment.py</a>.</p></div>
 </template>
 <script src="assets/frog-snake-evidence.js"></script>
 <!-- Reuse the established template/dialog controller and series navigation. -->

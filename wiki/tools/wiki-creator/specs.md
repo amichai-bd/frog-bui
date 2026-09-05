@@ -285,6 +285,22 @@ isolation, seek, replay, focus restoration, mobile layout and reduced motion.
 
 ### BASIC Lecture Integration
 
+Named source files in both BASIC lectures, including presenter guides and deep
+dives, are explicit links to the corresponding repository file on GitHub main.
+They open a new tab with `rel="noopener"`, retaining the lecture slide and
+dialog state. The link title includes the full repository path and new-tab
+notice. Underlining and keyboard focus make the action discoverable. Code
+examples and existing links are not rewritten. Tests validate each source-file
+target against the repository and guard the pictured C/BASIC file mapping.
+
+The execution-model lecture's slide 2 deep dive compares the complete C and
+BASIC game-rule sources in two independently scrollable, keyboard-focusable
+panes (stacked on narrow screens). A crosswalk relates state fields, functions
+and BASIC program labels. Embedded code is escaped text, never executed, and
+tests require exact parity with the repository files. This compares
+`src/sw/runtime/snake_compare_c.c` with `src/sw/assets/snake.bas`, not the
+separate editable BASIC-computer Snake.
+
 Both ten-slide BASIC lectures belong to the main series, with no separate
 experiments section. They use the dark series palette, diagram-led main slides,
 source notes on every slide, and one presenter guide plus a focused deep dive
