@@ -31,6 +31,7 @@ def main():
                           "traffic":"1 KiB DMEM roundtrips, VGA write/read, Set-2 keys, CSR telemetry"}))
         return
     out=ROOT/"workdir/basic";out.mkdir(parents=True,exist_ok=True)
+    (out/"stress-board.json").unlink(missing_ok=True)
     folder=ROOT/"workdir/build/software_images/basic-stress"
     symbols=read_symbols(folder/"basic-stress.symbols")
     require(all(name in symbols for name in ("stress_metrics", "stress_buffer", "stress_command")),
