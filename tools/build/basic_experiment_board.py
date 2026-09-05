@@ -204,6 +204,8 @@ def main():
                      folder / (selector + ".vga_font.bin"),
                      folder / (selector + ".image.json")]
             hashes[selector] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+            require(image_fingerprint(folder / (selector + ".image.json")) == report["loaded_mif_sha256"],
+                    "Image inputs changed while paired evidence was hashed")
         pair_path.write_text(json.dumps({"status": "PASS", "sha256": hashes}, indent=2), encoding="ascii")
         print("PASS: complete C/BASIC board regions identical after food")
 
