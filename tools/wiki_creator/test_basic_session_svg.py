@@ -27,7 +27,8 @@ class BasicSessionSvgTests(unittest.TestCase):
             transcript["steps"][0]["mode"] = mode
             with self.assertRaises(ValueError):
                 render(transcript)
-        for steps in ("wrong", [None], [{"output": None}], []):
+        for steps in ("wrong", [None], [{"output": None}], [],
+                      [{"mode": "host", "label": "test", "command": "test", "output": "ok"}]):
             with self.assertRaises(ValueError):
                 render({"steps": steps})
 

@@ -45,6 +45,7 @@
     returnFocus = null;
   });
   document.addEventListener("keydown", (event) => {
+    if (document.querySelector(".replay-dialog[open]")) return;
     if (dialog?.open && event.key !== "Escape") {
       event.stopImmediatePropagation();
       return;

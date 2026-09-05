@@ -24,7 +24,7 @@ def transcript_recording(transcript: dict) -> dict:
                 or any(not isinstance(step.get(key), str) for key in ("mode", "label", "command", "output"))):
             raise ValueError("Each transcript step needs string mode, label, command and output")
         mode = step["mode"]
-        if mode not in ("live", "dry-run", "host") or type(step["exit_code"]) is not int:
+        if mode not in ("live", "dry-run", "host") or type(step.get("exit_code")) is not int:
             raise ValueError("Each step needs live/dry-run/host mode and integer exit_code")
         lines = [f"[{mode.upper()}] {step['label']}", "", "$ " + step["command"], ""]
         lines += step["output"].splitlines()
