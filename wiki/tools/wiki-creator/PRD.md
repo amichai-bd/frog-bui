@@ -61,7 +61,9 @@ an introduction remain expandable and non-clickable.
 ## Presentation And Accessibility
 
 Both BASIC presentations offer a recorded edit/save/open/edit/run session using
-animated SVG rather than a binary GIF or video. Viewers can pause, replay, and
+animated SVG rather than a binary GIF or video. Screen rows must be editable
+ASCII SVG text, reused across frames, not pixels encoded as glyph paths or raster
+images. Viewers can pause, replay, and
 seek through complete text-screen snapshots. The standalone SVG loops, while
 reduced-motion preferences select a static first frame until the viewer starts
 playback explicitly. The replay is clearly distinguished from a live FPGA link.

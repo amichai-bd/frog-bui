@@ -69,6 +69,8 @@
     });
     restart.addEventListener("click", () => {
       if (!svg) return;
+      playing = true;
+      svg.classList.add("motion-enabled");
       svg.setCurrentTime(0);
       synchronize();
     });

@@ -1,4 +1,8 @@
 import json
+import hashlib
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -7,20 +11,18 @@ from tools.wiki_creator.basic_session_svg import SVG, render
 
 
 class BasicSessionSvgTests(unittest.TestCase):
-    def test_vector_frames_and_discrete_loop(self):
+    def test_text_rows_and_discrete_loop(self):
         first = [[32] * 80 for _ in range(30)]
         second = [row[:] for row in first]
         second[0][0] = 65
         frames = [{"rows": rows, "hold_ms": 1000, "chapter": "Run", "action": '<PRINT "A">'}
                   for rows in (first, second)]
-        font = bytearray(4096)
-        font[65*16] = 3
-        result = render({"frames": frames}, bytes(font))
-        self.assertEqual(result, render({"frames": frames}, bytes(font)))
+        result = render({"frames": frames})
+        self.assertEqual(result, render({"frames": frames}))
         root = ET.fromstring(result)
         ns = {"s": SVG}
-        self.assertEqual(root.find("s:defs/s:path[@id='glyph-65']", ns).get("d"), "M0 0h2v1h-2z")
-        self.assertEqual(len(root.findall(".//s:animate", ns)), 2)
+        self.assertEqual(root.find("s:defs/s:text", ns).text, "A")
+        self.assertEqual(len(root.findall(".//s:animate", ns)), 1)
         for animation in root.findall(".//s:animate", ns):
             times = [float(t) for t in animation.get("keyTimes").split(";")]
             self.assertEqual(times, sorted(set(times)))
@@ -32,13 +34,36 @@ class BasicSessionSvgTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion", result)
         self.assertNotIn("<script", result)
 
-    def test_invalid_geometry_font_and_duration(self):
+    def test_invalid_geometry_ascii_and_duration(self):
         for rows, duration in (([[32]*80], 1), ([[32]*80 for _ in range(30)], 0),
-                               ([[256]*80 for _ in range(30)], 1)):
+                               ([[256]*80 for _ in range(30)], 1), ([[0]*80 for _ in range(30)], 1)):
             with self.assertRaises(ValueError):
-                render({"frames": [{"rows": rows, "hold_ms": duration}]}, bytes(4096))
-        with self.assertRaises(ValueError):
-            render({"frames": []}, b"")
+                render({"frames": [{"rows": rows, "hold_ms": duration}]})
+        for recording in ({"frames": []}, [], None):
+            with self.assertRaises(ValueError):
+                render(recording)
+
+    def test_spaces_escaping_and_unchanged_rows(self):
+        rows = [[32]*80 for _ in range(30)]
+        rows[0][:7] = b'  <A&> '
+        frame = {"rows": rows, "hold_ms": 1000, "chapter": "Edit", "action": "type"}
+        root = ET.fromstring(render({"frames": [frame, frame]}))
+        ns = {"s": SVG}
+        self.assertEqual(root.find("s:defs/s:text", ns).text, "  <A&>")
+        self.assertEqual(len(root.findall(".//s:text", ns)), 1)
+        self.assertEqual(len(root.findall(".//s:animate", ns)), 0)
+
+    def test_malformed_root_returns_json_failure(self):
+        root = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as directory:
+            recording = Path(directory) / "recording.json"
+            recording.write_text("null", encoding="utf-8")
+            result = subprocess.run([sys.executable, str(root / "tools/wiki_creator/basic_session_svg.py"),
+                                     "--recording", str(recording), "--output", str(root / "workdir/invalid.svg"),
+                                     "--dry-run", "--json"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(json.loads(result.stdout)["status"], "FAIL")
+        self.assertEqual(result.stderr, "")
 
     def test_curated_recording_and_deck_integration(self):
         root_path = Path(__file__).resolve().parents[2]
@@ -57,6 +82,27 @@ class BasicSessionSvgTests(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         for use in root.findall(".//s:use", ns):
             self.assertIn(use.get("href")[1:], ids)
+        self.assertLess(path.stat().st_size, 110000)
+        for tag in ("path", "image", "script"):
+            self.assertEqual(root.findall(f".//s:{tag}", ns), [])
+        text = {e.get("id"): e.text for e in root.findall("s:defs/s:text", ns)}
+        for frame in metadata["frames"]:
+            clock = (frame["start_ms"] + frame["hold_ms"]/2) / metadata["duration_ms"]
+            rows = [" "*80 for _ in range(30)]
+            occupied = set()
+            for use in root.findall("s:g[@class='motion']/s:use", ns):
+                visibility = use.get("visibility")
+                animation = use.find("s:animate", ns)
+                if animation is not None:
+                    for t, state in zip(animation.get("keyTimes").split(";"), animation.get("values").split(";")):
+                        if float(t) <= clock:
+                            visibility = state
+                if visibility == "visible":
+                    y = int(use.get("y"))//16
+                    self.assertNotIn(y, occupied)
+                    occupied.add(y)
+                    rows[y] = text[use.get("href")[1:]].ljust(80)
+            self.assertEqual(hashlib.sha256("".join(rows).encode("ascii")).hexdigest(), frame["sha256"])
         for filename in ("frog-basic-computer.html", "frog-snake-execution-models.html"):
             source = (root_path / "wiki/presentations" / filename).read_text(encoding="utf-8")
             self.assertIn('data-deep-dive="recorded-session"', source)

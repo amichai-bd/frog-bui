@@ -188,8 +188,11 @@ so browser rendering reports diagram syntax failures during author preview.
 
 `assets/frog-basic-session.svg` is curated, diffable presentation evidence:
 101 complete 80x30 UART text-memory snapshots from 19 keyboard commands on
-5 September 2026. It uses the captured 4096-byte FPGA font as reusable vector
-glyph paths, deduplicated row groups, and discrete SMIL visibility animation.
+5 September 2026. Printable ASCII rows are stored once as editable SVG text,
+with trailing spaces omitted and unchanged rows reused. Discrete SMIL visibility
+changes animate each row position. Browser monospace text preserves characters
+and 80-column placement, not the physical FPGA font's exact pixels. There are
+no pixel-derived glyph paths or raster payloads.
 Its 67.85-second loop retimes snapshots for readability; it is not real-time
 video, an atomic framebuffer capture, or a browser interpreter. SVG metadata
 records capture times, per-frame hashes, playback holds, commands and firmware
@@ -208,19 +211,21 @@ can show SVG animation but may prevent its parent playback controls. A clear
 fallback message and standalone SVG link remain available in that case.
 
 The deterministic authoring helper renders supplied capture JSON (frames with
-30 rows of 80 byte values, positive hold_ms, chapter and action) plus a captured
-font. Generated output stays under workdir. Promotion of this reviewed SVG is
+30 rows of 80 printable ASCII byte values, positive hold_ms, chapter and action).
+Non-ASCII recordings fail explicitly rather than silently changing characters.
+Generated output stays under workdir. Promotion of this reviewed SVG is
 an explicit evidence exception, like the existing curated screen/font assets;
 raw captures, backups, binaries and reports remain ignored.
 
 ```text
-python tools/wiki_creator/basic_session_svg.py --recording workdir/session-capture/recording.json --font workdir/session-capture/font.bin --output workdir/basic-session.svg --dry-run --json
-python tools/wiki_creator/basic_session_svg.py --recording workdir/session-capture/recording.json --font workdir/session-capture/font.bin --output workdir/basic-session.svg --json
+python tools/wiki_creator/basic_session_svg.py --recording workdir/session-capture/recording.json --output workdir/basic-session.svg --dry-run --json
+python tools/wiki_creator/basic_session_svg.py --recording workdir/session-capture/recording.json --output workdir/basic-session.svg --json
 python -m unittest tools.wiki_creator.test_basic_session_svg -v
 ```
 
 Validation checks SVG references, deterministic rendering, geometry, discrete
-frame timing, complete recording metadata, publication of the SVG iframe asset,
+frame timing, character-exact reconstruction against all 101 captured frame hashes,
+complete recording metadata, publication of the SVG iframe asset,
 and browser playback/seek/pause/reduced-motion behavior in both decks.
 
 ### BASIC Lecture Integration
