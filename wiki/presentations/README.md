@@ -9,3 +9,5 @@ then open a focused deck for deeper technical treatment.
 
 - [One CPU, Two Execution Models: C and BASIC Snake](frog-snake-execution-models.html)
   compares compiled game code with a C interpreter executing BASIC on the same FPGA CPU.
+- [FROG BASIC Computer: Edit, Save, Run](frog-basic-computer.html)
+  explains the keyboard editor, RAM files, interpreter, software stack and measured limits.
