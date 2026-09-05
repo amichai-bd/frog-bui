@@ -11,7 +11,7 @@ from tools.build.memory_map import load_repo_model
 from tools.uart_ctrl.protocol import Opcode
 from tools.uart_ctrl.uart_ctrl import set2_character_events
 
-LAYOUT_IMAGE_SHA256 = '85c66eca728db6b109cf8eeb4bd9b1389268e041e9323881d9afa46ea82f9a07'
+LAYOUT_IMAGE_SHA256 = '74ee9c14b258ed34a13ca1cac5895e98de08612df8ef0f2844111fba38018219'
 
 
 def main():

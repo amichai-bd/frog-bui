@@ -192,9 +192,18 @@ RAM sources byte-for-byte. The test reads complete VGA screens and supplies
 live keyboard moves, then leaves SNAKE waiting for Space.
 
 The backup reader intentionally uses a private RV32 structure layout, pinned
-to the reviewed image SHA-256 `85c66eca728db6b109cf8eeb4bd9b1389268e041e9323881d9afa46ea82f9a07`.
+to the reviewed image SHA-256 `74ee9c14b258ed34a13ca1cac5895e98de08612df8ef0f2844111fba38018219`.
 It compares the entire running IMEM with the local image before reading that
 layout. A different compiler/firmware image safely refuses this specialized
 automation; it does not prevent ordinary keyboard editing or running games.
 Do not update the hash without revalidating offsets against the RV32 structure.
 This is not a general stable host file API.
+
+The published-image installation was repeated after the signed-STATUS editor
+fix: 290 keyboard commands stored all three sources exactly, retained HELLO,
+and reported zero input drops. The private structure header and its RV32 base
+(`computer` symbol) did not change; the hash was revalidated against the rebuilt
+16,804-byte-text firmware. The full game host suite passes with ASAN/UBSAN.
+The Pong test predicts the first serve's landing column from the complete ready
+screen and its down/right serve rule. Chasing current ball position once per
+UART screen was too late and correctly failed an earlier acceptance attempt.
