@@ -6,7 +6,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from basic_experiment_board import Board, ROOT, require, read_symbols
+from basic_experiment_board import Board, ROOT, require, read_symbols, image_fingerprint
 from tools.build.memory_map import load_repo_model
 from tools.uart_ctrl.protocol import Opcode
 
@@ -33,6 +33,8 @@ def main():
     out=ROOT/"workdir/basic";out.mkdir(parents=True,exist_ok=True)
     (out/"stress-board.json").unlink(missing_ok=True)
     folder=ROOT/"workdir/build/software_images/basic-stress"
+    manifest_path=folder/"basic-stress.image.json"
+    loaded_hashes=image_fingerprint(manifest_path)
     symbols=read_symbols(folder/"basic-stress.symbols")
     require(all(name in symbols for name in ("stress_metrics", "stress_buffer", "stress_command")),
             "Missing stress symbols; refusing to load firmware")
@@ -94,6 +96,8 @@ def main():
             "full_screens_read":sequence,"keys_sent_and_consumed":sent,
             "screen_ms_min":min(latencies),"screen_ms_max":max(latencies),
             "initial":initial,"final":m,"samples":samples}
+    require(image_fingerprint(manifest_path)==loaded_hashes, "Stress image inputs changed during acceptance")
+    report["loaded_mif_sha256"]=loaded_hashes
     (out/"stress-board.json").write_text(json.dumps(report,indent=2),encoding="ascii")
     print(json.dumps({k:v for k,v in report.items() if k!="samples"}),flush=True)
 
