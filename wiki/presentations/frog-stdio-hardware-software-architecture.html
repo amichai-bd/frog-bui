@@ -7,6 +7,7 @@
   <title>F.R.O.G — stdio Hardware &amp; Software Architecture</title>
   <link rel="stylesheet" href="assets/frog-presentation-series.css">
   <link rel="stylesheet" href="assets/frog-stdio-learning.css">
+  <link rel="stylesheet" href="assets/frog-svg-replay.css">
 </head>
 <body>
   <main class="deck-shell" aria-label="F.R.O.G stdio hardware and software architecture presentation">
@@ -27,7 +28,7 @@ printf(<span class="value">"Hello World"</span>);</pre>
           </div>
           <div class="question-orbit" aria-label="Question: what happens below a printf call"><strong>?</strong></div>
         </div>
-        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>01 / 11</span></footer>
+        <footer class="slide-foot"><a href="README.md" aria-label="Back to Presentations landing page">Presentations</a><span>01 / 11</span><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">CLI replay</button></footer>
         <aside class="speaker-notes">[Sources] src/sw/include/frog/stdio.h; src/sw/runtime/stdio.c; src/sw/include/frog/console_io.h; wiki/src/sw/BKM-sw.md; wiki/src/sw/platform-stack/console-io.md. FROG is a freestanding RV32I target and intentionally supplies frog_printf/frog_scanf rather than claiming hosted libc stdio.</aside>
       </section>
 
@@ -455,5 +456,24 @@ if (frog_scanf("%15s", &amp;name) == 1)
 
   <script src="assets/frog-stdio-learning.js"></script>
   <script src="assets/frog-presentation-series.js"></script>
+  <dialog class="replay-dialog" id="cli-replay-dialog" aria-labelledby="cli-replay-title">
+    <header><h2 id="cli-replay-title">Host Keys Become Program Input</h2><button type="button" data-replay-close>Close</button></header>
+    <div data-replay-mount></div>
+    <template>
+      <div class="svg-replay">
+        <iframe src="assets/frog-cli-keyboard.svg" title="Host Keys Become Program Input"></iframe>
+        <div class="replay-controls">
+          <button type="button" data-replay-play aria-pressed="false" disabled>Play</button>
+          <button type="button" data-replay-restart disabled>Replay</button>
+          <input type="range" data-replay-seek min="0" max="1" step="0.05" value="0" aria-label="Recording position" disabled>
+          <output data-replay-time>0 s</output>
+        </div>
+        <p class="replay-caption" data-replay-caption>Loading recording...</p>
+        <p class="replay-provenance">Captured command output, 6 September 2026. Retimed and paginated; excerpts mark omissions. LIVE means FPGA UART access, HOST means local execution, and DRY-RUN means no hardware operation. Firmware and RAM files were preserved.</p>
+        <a href="assets/frog-cli-keyboard.svg" target="_blank" rel="noopener">Open standalone animated SVG</a>
+      </div>
+    </template>
+  </dialog>
+  <script src="assets/frog-svg-replay.js"></script>
 </body>
 </html>

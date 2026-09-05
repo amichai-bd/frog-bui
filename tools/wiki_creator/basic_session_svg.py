@@ -1,9 +1,10 @@
-"""Render recorded 80x30 VGA text snapshots as a self-contained animated SVG."""
+"""Render recorded ASCII screens or terminal transcripts as animated SVG text."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import textwrap
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -11,29 +12,73 @@ SVG = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG)
 
 
+def transcript_recording(transcript: dict) -> dict:
+    """Paginate captured output; reveal lines with teaching holds, not fake timings."""
+    if (not isinstance(transcript, dict) or not isinstance(transcript.get("steps"), list)
+            or not transcript["steps"]):
+        raise ValueError("Transcript needs a nonempty steps array")
+    columns, height = 96, 36
+    frames = []
+    for step in transcript["steps"]:
+        if (not isinstance(step, dict)
+                or any(not isinstance(step.get(key), str) for key in ("mode", "label", "command", "output"))):
+            raise ValueError("Each transcript step needs string mode, label, command and output")
+        mode = step["mode"]
+        if mode not in ("live", "dry-run", "host") or type(step.get("exit_code")) is not int:
+            raise ValueError("Each step needs live/dry-run/host mode and integer exit_code")
+        lines = [f"[{mode.upper()}] {step['label']}", "", "$ " + step["command"], ""]
+        lines += step["output"].splitlines()
+        lines += ["", f"[exit {step['exit_code']}]"]
+        wrapped = []
+        for line in lines:
+            if any(not 32 <= ord(c) <= 126 for c in line):
+                raise ValueError("Transcript must contain printable ASCII lines")
+            wrapped.extend(textwrap.wrap(line, columns, replace_whitespace=False,
+                                         drop_whitespace=False) or [""])
+        pages = [wrapped[i:i+height-2] for i in range(0, len(wrapped), height-2)]
+        for page_index, page in enumerate(pages):
+            # Keep each page visible long enough to read; do not claim terminal timing.
+            for visible in sorted(set([min(4, len(page)), len(page)])):
+                screen = [f"FROG CLI / {page_index+1} of {len(pages)} / RETIMED CAPTURE", ""] + page[:visible]
+                rows = [list(line.ljust(columns).encode("ascii")) for line in screen]
+                rows += [[32]*columns for _ in range(height-len(rows))]
+                frames.append({"rows": rows, "hold_ms": 1500 if visible < len(page) else 4500,
+                               "chapter": mode.upper(), "action": step["label"],
+                               "capture_ms": step.get("elapsed_ms")})
+    return {**transcript, "columns": columns, "height": height, "frames": frames,
+            "commands": [s["command"] for s in transcript["steps"]],
+            "description": "Captured CLI output in editable ASCII. Commands and results are paginated and retimed, not a real-time terminal video. Each command identifies live, dry-run or host execution. Reduced motion shows the first frame."}
+
+
 def render(recording: dict) -> str:
     if not isinstance(recording, dict):
         raise ValueError("Recording must be a JSON object")
+    if "steps" in recording:
+        recording = transcript_recording(recording)
+    columns, height = recording.get("columns", 80), recording.get("height", 30)
+    if (type(columns) is not int or type(height) is not int
+            or not 1 <= columns <= 160 or not 1 <= height <= 60):
+        raise ValueError("Screen dimensions must be integers: columns 1..160, height 1..60")
     frames = recording.get("frames", [])
     if not frames:
         raise ValueError("Need at least one frame")
     for frame in frames:
-        if (len(frame["rows"]) != 30 or any(len(row) != 80 for row in frame["rows"])
+        if (len(frame["rows"]) != height or any(len(row) != columns for row in frame["rows"])
                 or any(type(c) is not int or not 32 <= c <= 126 for row in frame["rows"] for c in row)
                 or type(frame["hold_ms"]) is not int or frame["hold_ms"] <= 0):
-            raise ValueError("Each frame needs 30 rows of 80 printable ASCII bytes and a positive integer hold_ms")
+            raise ValueError("Each frame needs the declared geometry of printable ASCII bytes and a positive integer hold_ms")
     total = sum(f["hold_ms"] for f in frames)
-    root = ET.Element(f"{{{SVG}}}svg", {"viewBox": "0 0 640 480", "role": "img", "aria-labelledby": "title description"})
+    root = ET.Element(f"{{{SVG}}}svg", {"viewBox": f"0 0 {columns*8} {height*16}", "role": "img", "aria-labelledby": "title description"})
 
     def add(parent, tag, attrs=None, text=None):
         node = ET.SubElement(parent, f"{{{SVG}}}{tag}", attrs or {})
         node.text = text
         return node
 
-    add(root, "title", {"id": "title"}, "FROG BASIC: a recorded edit, save, open and run session")
-    add(root, "desc", {"id": "description"}, "Full UART VGA text snapshots rendered as editable ASCII text in a browser monospace font. Character-accurate, not pixel-identical to the FPGA font. Retimed playback, not a live session or camera video. Reduced motion shows the first frame.")
-    metadata = {k: recording.get(k) for k in ("captured_utc", "firmware_sha256", "restored", "commands", "note")}
-    metadata.update({"duration_ms": total, "frames": []})
+    add(root, "title", {"id": "title"}, recording.get("title", "FROG BASIC: a recorded edit, save, open and run session"))
+    add(root, "desc", {"id": "description"}, recording.get("description", "Full UART VGA text snapshots rendered as editable ASCII text in a browser monospace font. Character-accurate, not pixel-identical to the FPGA font. Retimed playback, not a live session or camera video. Reduced motion shows the first frame."))
+    metadata = {k: recording.get(k) for k in ("captured_utc", "firmware_sha256", "restored", "commands", "note", "source_revision")}
+    metadata.update({"columns": columns, "height": height, "duration_ms": total, "frames": []})
     elapsed = 0
     for frame in frames:
         raw = bytes(c for row in frame["rows"] for c in row)
@@ -43,7 +88,7 @@ def render(recording: dict) -> str:
         elapsed += frame["hold_ms"]
     add(root, "metadata", {"id": "recording"}, json.dumps(metadata, ensure_ascii=True, indent=2))
     add(root, "style", text="svg{background:#000}.poster{display:none} @media(prefers-reduced-motion:reduce){svg:not(.motion-enabled) .motion{display:none} svg:not(.motion-enabled) .poster{display:inline}}")
-    add(root, "rect", {"width": "640", "height": "480", "fill": "#000"})
+    add(root, "rect", {"width": str(columns*8), "height": str(height*16), "fill": "#000"})
     defs = add(root, "defs")
     rows = {}
     for frame in frames:
@@ -59,7 +104,7 @@ def render(recording: dict) -> str:
     layer = add(root, "g", {"class": "motion", "fill": "#55ff55"})
     poster = add(root, "g", {"class": "poster", "fill": "#55ff55"})
     # Each row value has one instance per screen position, with only visibility changes.
-    for y in range(30):
+    for y in range(height):
         sequence = [bytes(f["rows"][y]).decode("ascii").rstrip(" ") for f in frames]
         if sequence[0]:
             add(poster, "use", {"href": "#"+rows[sequence[0]], "y": str(y*16)})

@@ -146,6 +146,7 @@
       #fullscreen { grid-column: 3; grid-row: 2; }
     }
   </style>
+  <link rel="stylesheet" href="assets/frog-svg-replay.css">
 </head>
 <body>
   <main class="deck-shell" aria-label="FROG Chip Design presentation">
@@ -155,7 +156,7 @@
           <h1 id="slide-1-title">FROG <span class="accent">Chip Design</span></h1>
           <p class="question">How does an instruction become a physical, verified result?</p>
         </div>
-        <footer class="slide-foot"><span></span><span>01</span></footer>
+        <footer class="slide-foot"><span></span><span>01</span><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">CLI replay</button></footer>
         <aside class="speaker-notes">[Sources] wiki/src/rtl/HAS.md; wiki/src/dv/verification_plan.md.</aside>
       </section>
 
@@ -570,5 +571,24 @@ scoreboard
       });
     })();
   </script>
+  <dialog class="replay-dialog" id="cli-replay-dialog" aria-labelledby="cli-replay-title">
+    <header><h2 id="cli-replay-title">Inspect Instructions and MMIO</h2><button type="button" data-replay-close>Close</button></header>
+    <div data-replay-mount></div>
+    <template>
+      <div class="svg-replay">
+        <iframe src="assets/frog-cli-memory.svg" title="Inspect Instructions and MMIO"></iframe>
+        <div class="replay-controls">
+          <button type="button" data-replay-play aria-pressed="false" disabled>Play</button>
+          <button type="button" data-replay-restart disabled>Replay</button>
+          <input type="range" data-replay-seek min="0" max="1" step="0.05" value="0" aria-label="Recording position" disabled>
+          <output data-replay-time>0 s</output>
+        </div>
+        <p class="replay-caption" data-replay-caption>Loading recording...</p>
+        <p class="replay-provenance">Captured command output, 6 September 2026. Retimed and paginated; excerpts mark omissions. LIVE means FPGA UART access, HOST means local execution, and DRY-RUN means no hardware operation. Firmware and RAM files were preserved.</p>
+        <a href="assets/frog-cli-memory.svg" target="_blank" rel="noopener">Open standalone animated SVG</a>
+      </div>
+    </template>
+  </dialog>
+  <script src="assets/frog-svg-replay.js"></script>
 </body>
 </html>

@@ -7,6 +7,13 @@
 .replay-caption { min-height: 3em; margin: 0; font-size: 17px; color: var(--ink) !important; }
 .replay-provenance { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .svg-replay input:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.replay-launch, .replay-dialog button { padding: 8px 12px; min-height: 44px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; }
+.replay-launch { font-size: 14px; white-space: nowrap; }
+.replay-dialog { box-sizing: border-box; width: min(1100px, calc(100% - 24px)); max-height: 92vh; padding: 18px; border: 1px solid var(--line); border-radius: 6px; background: #09141d; color: var(--ink); overflow: auto; }
+.replay-dialog::backdrop { background: #000b; }
+.replay-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.replay-dialog h2 { margin: 0; font-size: 22px; }
+.replay-dialog a { color: var(--accent); }
 @media (max-width: 760px) {
   .svg-replay iframe { max-height: none; }
   .replay-controls input { order: 3; flex-basis: 100%; }

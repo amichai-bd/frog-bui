@@ -7,6 +7,7 @@
   <title>FROG VGA Architecture</title>
   <link rel="stylesheet" href="assets/frog-presentation-series.css">
   <link rel="stylesheet" href="assets/frog-vga-learning.css">
+  <link rel="stylesheet" href="assets/frog-svg-replay.css">
 </head>
 <body>
   <div class="deck-shell">
@@ -31,7 +32,7 @@
           </div>
         </div>
         <aside class="speaker-notes">[Sources] cfg/memory_map.yaml; wiki/src/rtl/MAS/MAS_vga.md; wiki/src/fpga/de10_lite/vga-display.md.</aside>
-        <footer class="slide-foot"><span>FROG VGA Architecture</span><span>01 / 10</span></footer>
+        <footer class="slide-foot"><span>FROG VGA Architecture</span><span>01 / 10</span><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">CLI replay</button></footer>
       </section>
 
       <section class="slide" data-slide data-guide="guide-2" tabindex="-1" aria-labelledby="slide-2-title" hidden>
@@ -447,5 +448,24 @@ assign vga_outputs.b = !sync_status_Q2H.visible ? '0 :
 
   <script src="assets/frog-vga-learning.js"></script>
   <script src="assets/frog-presentation-series.js"></script>
+  <dialog class="replay-dialog" id="cli-replay-dialog" aria-labelledby="cli-replay-title">
+    <header><h2 id="cli-replay-title">Read the Screen as Memory</h2><button type="button" data-replay-close>Close</button></header>
+    <div data-replay-mount></div>
+    <template>
+      <div class="svg-replay">
+        <iframe src="assets/frog-cli-screen.svg" title="Read the Screen as Memory"></iframe>
+        <div class="replay-controls">
+          <button type="button" data-replay-play aria-pressed="false" disabled>Play</button>
+          <button type="button" data-replay-restart disabled>Replay</button>
+          <input type="range" data-replay-seek min="0" max="1" step="0.05" value="0" aria-label="Recording position" disabled>
+          <output data-replay-time>0 s</output>
+        </div>
+        <p class="replay-caption" data-replay-caption>Loading recording...</p>
+        <p class="replay-provenance">Captured command output, 6 September 2026. Retimed and paginated; excerpts mark omissions. LIVE means FPGA UART access, HOST means local execution, and DRY-RUN means no hardware operation. Firmware and RAM files were preserved.</p>
+        <a href="assets/frog-cli-screen.svg" target="_blank" rel="noopener">Open standalone animated SVG</a>
+      </div>
+    </template>
+  </dialog>
+  <script src="assets/frog-svg-replay.js"></script>
 </body>
 </html>

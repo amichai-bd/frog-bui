@@ -90,6 +90,22 @@
   function discover() {
     document.querySelectorAll(".svg-replay").forEach(initialize);
   }
+  document.querySelectorAll("[data-replay-open]").forEach(button => {
+    const dialog = document.getElementById(button.dataset.replayOpen);
+    const content = dialog.querySelector("[data-replay-mount]");
+    button.addEventListener("click", () => {
+      content.replaceChildren(dialog.querySelector("template").content.cloneNode(true));
+      dialog.showModal();
+      discover();
+    });
+    dialog.querySelector("[data-replay-close]").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("keydown", event => event.stopPropagation());
+    dialog.addEventListener("close", () => {
+      players.forEach(entry => entry.synchronize());
+      content.replaceChildren();
+      button.focus();
+    });
+  });
   new MutationObserver(discover).observe(document.body, {childList: true, subtree: true});
   reducedMotion.addEventListener("change", () => {
     if (reducedMotion.matches) players.forEach(p => p.reduce());

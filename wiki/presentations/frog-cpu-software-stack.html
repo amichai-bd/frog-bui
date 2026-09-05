@@ -29,6 +29,7 @@
     @media(max-width:70rem){.opening,.theory-code,.placement-grid,.service-layout,.stdio-layout{grid-template-columns:1fr 1fr}.needs{grid-template-columns:repeat(3,1fr)}.chain-row{grid-template-columns:repeat(2,1fr)}.chain-node::after{display:none}}
     @media(max-width:52rem){.opening,.theory-code,.placement-grid,.runtime-layout,.service-layout,.stdio-layout,.stack-map,.guide-grid,.cols,.explorer{grid-template-columns:1fr}.needs,.services{grid-template-columns:repeat(2,1fr)}.flow{grid-auto-flow:row;grid-template-columns:1fr 1fr}.step::after{display:none}.memory-lane,.io-path{grid-template-columns:1fr}.bridge-view{grid-template-columns:1fr}.bridge-arrow{transform:rotate(90deg);justify-self:center}.guide-card.wide{grid-column:auto}.deck-controls{grid-template-columns:1fr 1fr}.progress-wrap{grid-column:1/-1}}
   </style>
+  <link rel="stylesheet" href="assets/frog-svg-replay.css">
 </head>
 <body>
   <main class="deck-shell" aria-label="F.R.O.G CPU Software Stack presentation">
@@ -44,7 +45,7 @@
   <span class="fn">frog_vga_text_write_string</span>(<span class="lit">0</span>, <span class="lit">0</span>, <span class="lit">"FROG READY"</span>);
   <span class="kw">return</span> <span class="lit">0</span>;
 }</pre></div><div class="reset-path" aria-label="Reset reaches software before main"><strong>RESET</strong><span class="arrow">↓</span><span class="q">?</span><span class="arrow">↓</span><strong><span class="mono">main()</span></strong><p class="prompt">What must exist before this function is useful?</p></div></div><div class="needs"><div class="need"><b>Startup</b>prepare execution</div><div class="need"><b>Memory layout</b>place code and state</div><div class="need"><b>Runtime</b>support execution</div><div class="need"><b>Machine interface</b>reach hardware</div><div class="need"><b>Services</b>reuse common work</div></div></div>
-        <footer class="slide-foot"><a href="README.md">Presentations</a><span>01 / 10</span></footer><aside class="speaker-notes">[Sources] src/sw/runtime/mmio_basic.c; src/sw/crt0.S; src/sw/frog.ld; src/sw/include/frog/mmio.h; src/sw/runtime/vga_text.c. The recurring snippet is illustrative but its globals, calls, public APIs, and return behavior match current FROG contracts.</aside>
+        <footer class="slide-foot"><a href="README.md">Presentations</a><span>01 / 10</span><button class="replay-launch" type="button" data-replay-open="cli-replay-dialog">CLI replay</button></footer><aside class="speaker-notes">[Sources] src/sw/runtime/mmio_basic.c; src/sw/crt0.S; src/sw/frog.ld; src/sw/include/frog/mmio.h; src/sw/runtime/vga_text.c. The recurring snippet is illustrative but its globals, calls, public APIs, and return behavior match current FROG contracts.</aside>
       </section>
 
       <section class="slide" data-slide data-guide="guide-2" aria-labelledby="slide-2-title" tabindex="-1" hidden>
@@ -328,7 +329,26 @@ return value;</pre></div></div><p>The VGA deck owns bytes to pixels. The STDIO d
 
   <script src="assets/frog-presentation-series.js"></script>
   <script>
-    (()=>{"use strict";const d=document.getElementById("learning-dialog"),t=document.getElementById("dialog-title"),b=document.getElementById("dialog-body"),g=document.getElementById("presenter-guide"),c=document.getElementById("dialog-close");function explorer(){const q=[...b.querySelectorAll("[data-node]")];q.forEach(x=>x.onclick=()=>{q.forEach(y=>{const s=x===y;y.classList.toggle("selected",s);y.setAttribute("aria-selected",s)});b.querySelectorAll(".detail article").forEach(a=>a.hidden=a.id!==x.dataset.node)})}function open(id){const x=document.getElementById(id);if(!x)return;d.className=`learning kind-${x.dataset.kind||"deep"}`;t.textContent=x.dataset.title||"Presenter learning";b.replaceChildren(x.content.cloneNode(true));explorer();d.showModal();c.focus()}g.onclick=()=>open(document.querySelector("[data-slide].is-active")?.dataset.guide);document.querySelectorAll("[data-open]").forEach(x=>x.onclick=()=>open(x.dataset.open));c.onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()};window.addEventListener("keydown",e=>{if(d.open){e.preventDefault();e.stopPropagation();if(e.key==="Escape")d.close();return}if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key.toLowerCase()==="g"){e.preventDefault();e.stopPropagation();g.click()}},true)})();
+    (()=>{"use strict";const d=document.getElementById("learning-dialog"),t=document.getElementById("dialog-title"),b=document.getElementById("dialog-body"),g=document.getElementById("presenter-guide"),c=document.getElementById("dialog-close");function explorer(){const q=[...b.querySelectorAll("[data-node]")];q.forEach(x=>x.onclick=()=>{q.forEach(y=>{const s=x===y;y.classList.toggle("selected",s);y.setAttribute("aria-selected",s)});b.querySelectorAll(".detail article").forEach(a=>a.hidden=a.id!==x.dataset.node)})}function open(id){const x=document.getElementById(id);if(!x)return;d.className=`learning kind-${x.dataset.kind||"deep"}`;t.textContent=x.dataset.title||"Presenter learning";b.replaceChildren(x.content.cloneNode(true));explorer();d.showModal();c.focus()}g.onclick=()=>open(document.querySelector("[data-slide].is-active")?.dataset.guide);document.querySelectorAll("[data-open]").forEach(x=>x.onclick=()=>open(x.dataset.open));c.onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close()};window.addEventListener("keydown",e=>{if(document.querySelector(".replay-dialog[open]"))return;if(d.open){e.preventDefault();e.stopPropagation();if(e.key==="Escape")d.close();return}if(!e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key.toLowerCase()==="g"){e.preventDefault();e.stopPropagation();g.click()}},true)})();
   </script>
+  <dialog class="replay-dialog" id="cli-replay-dialog" aria-labelledby="cli-replay-title">
+    <header><h2 id="cli-replay-title">Build an Image and Inspect Its Load Plan</h2><button type="button" data-replay-close>Close</button></header>
+    <div data-replay-mount></div>
+    <template>
+      <div class="svg-replay">
+        <iframe src="assets/frog-cli-load.svg" title="Build an Image and Inspect Its Load Plan"></iframe>
+        <div class="replay-controls">
+          <button type="button" data-replay-play aria-pressed="false" disabled>Play</button>
+          <button type="button" data-replay-restart disabled>Replay</button>
+          <input type="range" data-replay-seek min="0" max="1" step="0.05" value="0" aria-label="Recording position" disabled>
+          <output data-replay-time>0 s</output>
+        </div>
+        <p class="replay-caption" data-replay-caption>Loading recording...</p>
+        <p class="replay-provenance">Captured command output, 6 September 2026. Retimed and paginated; excerpts mark omissions. LIVE means FPGA UART access, HOST means local execution, and DRY-RUN means no hardware operation. Firmware and RAM files were preserved.</p>
+        <a href="assets/frog-cli-load.svg" target="_blank" rel="noopener">Open standalone animated SVG</a>
+      </div>
+    </template>
+  </dialog>
+  <script src="assets/frog-svg-replay.js"></script>
 </body>
 </html>
