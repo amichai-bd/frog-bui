@@ -6,12 +6,47 @@ import re
 import tempfile
 import unittest
 from contextlib import contextmanager
+from html.parser import HTMLParser
 from pathlib import Path
 
 from tools.wiki_creator import wiki_creator as wc
 
 
 class WikiCreatorTests(unittest.TestCase):
+    def test_basic_decks_share_series_learning_contract(self) -> None:
+        class Elements(HTMLParser):
+            def __init__(self) -> None:
+                super().__init__()
+                self.elements = []
+
+            def handle_starttag(self, tag, attrs) -> None:
+                self.elements.append((tag, dict(attrs)))
+
+        for filename in ("frog-snake-execution-models.html", "frog-basic-computer.html"):
+            with self.subTest(deck=filename):
+                source = (wc.REPO_ROOT / "wiki/presentations" / filename).read_text(encoding="utf-8")
+                parser = Elements()
+                parser.feed(source)
+                entries = parser.elements
+                ids = [attrs["id"] for _, attrs in entries if "id" in attrs]
+                self.assertEqual(len(ids), len(set(ids)))
+                slides = [attrs for _, attrs in entries if "data-slide" in attrs]
+                self.assertEqual(len(slides), 10)
+                self.assertEqual(source.count("[Sources]"), 10)
+                self.assertEqual(sum("data-walk-step" in attrs for _, attrs in entries), 4)
+                templates = {attrs["id"] for tag, attrs in entries if tag == "template"}
+                self.assertEqual({slide["data-guide"] for slide in slides}, {f"guide-{i}" for i in range(1, 11)})
+                for _, attrs in entries:
+                    for key in ("data-guide", "data-deep-dive"):
+                        if key in attrs:
+                            self.assertIn(attrs[key], templates)
+                for control in ("previous", "next", "counter", "progress-bar", "presenter-guide", "fullscreen", "learning-dialog", "learning-dialog-close"):
+                    self.assertIn(control, ids)
+                for script in ("frog-presentation-series.js", "frog-vga-learning.js", "frog-basic-learning.js"):
+                    self.assertIn(f'src="assets/{script}"', source)
+                self.assertIn('href="README.md"', source)
+                self.assertNotIn("basic-toolbar", source)
+
     def test_human_report_distinguishes_planned_pass_and_fail(self) -> None:
         base = {
             "output": "workdir/wiki_site",
@@ -250,7 +285,8 @@ class WikiCreatorTests(unittest.TestCase):
             for count in set(gallery_counts):
                 expected_cards = gallery_counts.count(count)
                 self.assertEqual(presentations.count(f'<span>{count} slides</span>'), expected_cards)
-            deck_files = {p.name for p in (wc.REPO_ROOT / "wiki/presentations").glob("*.html")}
+            presentation_root = wc.REPO_ROOT / "wiki/presentations"
+            deck_files = {p.relative_to(presentation_root).as_posix() for p in presentation_root.rglob("*.html")}
             self.assertEqual({entry[3] for entry in wc.PRESENTATION_SERIES}, deck_files - {"frog-platform-poc.html"})
             for entry in wc.PRESENTATION_SERIES:
                 self.assertEqual(presentations.count(f'href="wiki/presentations/{entry[3]}"'), 1)

@@ -60,6 +60,12 @@ an introduction remain expandable and non-clickable.
 
 ## Presentation And Accessibility
 
+The C/BASIC execution-model and BASIC-computer lectures are full members of the
+main presentation series. Their diagrams, concise teaching language, presenter
+guides, implementation deep dives, progress and fullscreen controls match the
+established lectures. Interactive state traces distinguish source text, VM
+state and file/editor copies without pretending to execute on a live FPGA.
+
 The site uses restrained technical styling, readable typography and line length,
 responsive images/tables/code, keyboard-visible focus, active navigation states,
 a mobile sidebar panel, light/dark themes, and print-friendly articles. The

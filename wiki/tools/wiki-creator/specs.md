@@ -184,6 +184,29 @@ so browser rendering reports diagram syntax failures during author preview.
 
 ## Source Template And Theme
 
+### BASIC Lecture Integration
+
+Both ten-slide BASIC lectures belong to the main series, with no separate
+experiments section. They use the dark series palette, diagram-led main slides,
+source notes on every slide, and one presenter guide plus a focused deep dive
+per slide. The standard hub link, progress bar, previous/next, hash navigation,
+keyboard controls and fullscreen remain available.
+
+`frog-basic-learning.css` scopes the BASIC layouts without changing the other
+six decks. The existing `frog-vga-learning.js` controller is reused for its
+generic template/dialog contract: modal focus, Escape, return focus, and G for
+the active guide. `frog-basic-learning.js` adds bounded previous/next stages to
+the statement and editor-copy teaching traces. These are illustrative traces,
+not a browser interpreter or live FPGA session. Native focused control
+activation must not also advance the enclosing presentation.
+
+Recorded FPGA screen/font illustrations and numerical measurements remain
+source-backed and explicitly dated. Refactoring the presentation does not claim
+a new board test. Desktop slides must fit at 1280x720 and 1366x768; mobile slides
+may scroll vertically but keep controls reachable and text free of overlap.
+Validate every guide/deep-dive target, all navigation modes, focus restoration,
+both teaching traces and nonblank evidence canvases in a browser.
+
 `templates/page.html` owns the semantic shell. `assets/style.css` owns CSS
 variables, responsive layout, active/focus states, technical tables/code,
 image sizing, light/dark palettes, and print behavior. `assets/site.js` owns the
