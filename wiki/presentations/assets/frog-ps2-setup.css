@@ -1,5 +1,6 @@
 .deck-shell { height: 100dvh; background: var(--bg); }
-.slide { padding: 28px 40px 18px; gap: 16px; }
+body { overflow: hidden; }
+.slide { position: absolute; min-height: 0; padding: 28px 40px 18px; gap: 16px; }
 h1, h2 { font-size: 36px; max-width: none; line-height: 1.1; }
 h3 { font-size: 22px; }
 * { letter-spacing: 0; }
@@ -20,7 +21,7 @@ th { color: var(--accent); }
 .path { display: grid; grid-template-columns: 190px 1fr; font-size: 18px; }
 .path > * { padding: 12px; border-bottom: 1px solid var(--line); }
 .path strong { color: var(--accent); }
-.deck-controls { display: flex; gap: 12px; align-items: center; padding: 12px 40px; border-top: 1px solid var(--line); }
+.deck-controls { position: static; display: flex; gap: 12px; align-items: center; padding: 12px 40px; border-top: 1px solid var(--line); }
 #counter { margin-left: auto; white-space: nowrap; }
 .progress-track { width: 100px; height: 4px; background: var(--line); }
 #progress-bar { height: 4px; background: var(--accent); }
