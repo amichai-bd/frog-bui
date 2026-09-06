@@ -39,3 +39,10 @@ th { color: var(--accent); }
  .progress-track { display: none; }
  svg { min-height: 105px; }
 }
+@media print {
+ body { overflow: visible; }
+ .deck-shell { display: block; height: auto; min-height: 0; }
+ .slides { display: block; }
+ .slide, .slide.is-active { position: relative; }
+ .deck-controls { display: none; }
+}
