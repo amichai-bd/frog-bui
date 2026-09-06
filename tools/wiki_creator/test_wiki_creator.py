@@ -18,6 +18,9 @@ class WikiCreatorTests(unittest.TestCase):
         qsf = (wc.REPO_ROOT / "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.qsf").read_text()
         self.assertEqual(deck.count("<section class=\"slide"), 8)
         self.assertEqual(deck.count("[Sources]"), 8)
+        self.assertIn("Main Circuit: Two Pull-Up Resistors", deck)
+        self.assertIn("The Resistors Pull Up, Not Down", deck)
+        self.assertNotIn("Preferred: 5 V Keyboard", deck)
         for pin, port in (("V10", "PS2_CLK"), ("W10", "PS2_DAT")):
             self.assertIn(f"set_location_assignment PIN_{pin} -to {port}", qsf)
             self.assertIn(port, deck)

@@ -10,8 +10,9 @@ For physical keyboard wiring, see [PS/2 Keyboard Setup](../../../presentations/f
 The [Terasic manual](https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/73/DE10_2D00_Lite_5F00_User_5F00_Manual.pdf#page=31)
 maps JP1 physical pin 1 to GPIO[0]/V10 (FROG Clock), pin 2 to GPIO[1]/W10
 (FROG Data), pin 29 to 3.3 V, and pin 30 to GND. Header numbers are not GPIO indices.
-Use an appropriate open-drain level shifter for a 5 V keyboard. A 3.3 V-powered
-keyboard is a compatibility-dependent experiment. Power off before rewiring;
+The main guide uses only two 4.7k signal pull-ups and a 3.3 V keyboard supply;
+keyboard operation at 3.3 V is compatibility-dependent, not guaranteed.
+The resistors do not convert 5 V levels. Power off before rewiring;
 do not infer connector functions from wire colors. Documentation checks do not
 constitute physical keyboard acceptance testing.
 
