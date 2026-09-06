@@ -1,0 +1,48 @@
+.deck-shell { height: 100dvh; background: var(--bg); }
+body { overflow: hidden; }
+.slide { position: absolute; min-height: 0; padding: 28px 40px 18px; gap: 16px; }
+h1, h2 { font-size: 36px; max-width: none; line-height: 1.1; }
+h3 { font-size: 22px; }
+* { letter-spacing: 0; }
+.eyebrow { font-size: 13px; }
+.claim { font-size: 19px; }
+.slide-canvas { align-content: start; gap: 12px; }
+.slide-canvas p, .slide-canvas li { font-size: 17px; line-height: 1.45; margin: 0; }
+.slide-canvas a { color: var(--accent-2); text-underline-offset: 3px; overflow-wrap: anywhere; }
+svg { width: 100%; max-height: 220px; }
+.warning { border-left: 3px solid var(--gold); padding-left: 12px; color: var(--gold); }
+table { width: 100%; border-collapse: collapse; font-size: 18px; }
+th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--line); }
+th { color: var(--accent); }
+.comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+.comparison section { border-top: 3px solid var(--accent); padding-top: 14px; }
+.comparison p + p { margin-top: 18px; }
+.checks { padding-left: 26px; margin: 0; display: grid; gap: 16px; }
+.path { display: grid; grid-template-columns: 190px 1fr; font-size: 18px; }
+.path > * { padding: 12px; border-bottom: 1px solid var(--line); }
+.path strong { color: var(--accent); }
+.deck-controls { position: static; display: flex; gap: 12px; align-items: center; padding: 12px 40px; border-top: 1px solid var(--line); }
+#counter { margin-left: auto; white-space: nowrap; }
+.progress-track { width: 100px; height: 4px; background: var(--line); }
+#progress-bar { height: 4px; background: var(--accent); }
+@media (max-width: 700px) {
+ .slide { padding: 20px 18px; }
+ h1, h2 { font-size: 28px; }
+ .claim { font-size: 17px; }
+ .slide-canvas { min-height: auto; }
+ .slide { grid-template-rows: auto auto auto; align-content: start; }
+ .comparison { grid-template-columns: 1fr; gap: 18px; }
+ .path { grid-template-columns: 115px 1fr; font-size: 15px; }
+ table { font-size: 14px; } th, td { padding: 8px 4px; }
+ .deck-controls { padding: 8px 12px; flex-wrap: wrap; gap: 8px; }
+ .deck-controls .control-button { font-size: 14px; padding: 8px; }
+ .progress-track { display: none; }
+ svg { min-height: 105px; }
+}
+@media print {
+ body { overflow: visible; }
+ .deck-shell { display: block; height: auto; min-height: 0; }
+ .slides { display: block; }
+ .slide, .slide.is-active { position: relative; }
+ .deck-controls { display: none; }
+}

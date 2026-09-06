@@ -13,6 +13,23 @@ from tools.wiki_creator import wiki_creator as wc
 
 
 class WikiCreatorTests(unittest.TestCase):
+    def test_ps2_setup_matches_board_contract(self):
+        deck = (wc.REPO_ROOT / "wiki/presentations/frog-ps2-keyboard-setup.html").read_text()
+        qsf = (wc.REPO_ROOT / "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.qsf").read_text()
+        self.assertEqual(deck.count("<section class=\"slide"), 8)
+        self.assertEqual(deck.count("[Sources]"), 8)
+        self.assertIn("Main Circuit: Two Pull-Up Resistors", deck)
+        self.assertIn("The Resistors Pull Up, Not Down", deck)
+        self.assertNotIn("Preferred: 5 V Keyboard", deck)
+        for pin, port in (("V10", "PS2_CLK"), ("W10", "PS2_DAT")):
+            self.assertIn(f"set_location_assignment PIN_{pin} -to {port}", qsf)
+            self.assertIn(port, deck)
+            self.assertIn(pin, deck)
+        for boundary in ("Power off", "never 5 V", "No 5 V connection",
+                         "not a record of physical keyboard acceptance",
+                         "does not validate the physical PS/2"):
+            self.assertIn(boundary, deck)
+
     def test_basic_decks_share_series_learning_contract(self) -> None:
         class Elements(HTMLParser):
             def __init__(self) -> None:
@@ -280,7 +297,7 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertNotIn('id="sidebar"', presentations)
             self.assertIn('<div class="site-layout presentations-layout">', presentations)
             self.assertIn('<main id="article" class="article-shell presentations-shell">', presentations)
-            self.assertEqual(presentations.count('<a class="presentation-card presentation-card--'), 8)
+            self.assertEqual(presentations.count('<a class="presentation-card presentation-card--'), 9)
             gallery_counts = [wc._presentation_slide_count(wc.REPO_ROOT / "wiki/presentations" / entry[3]) for entry in wc.PRESENTATION_SERIES]
             for count in set(gallery_counts):
                 expected_cards = gallery_counts.count(count)
