@@ -16,7 +16,7 @@ roots.
 
 - Read `wiki/README.md` as the focused F.R.O.G landing page without embedding the execution atlas.
 - Open the execution atlas from its dedicated top-level tab and expand it within the webpage when more canvas space is useful.
-- See all eight current presentations together in the initial desktop hub viewport, including both BASIC lectures, and open each deck through its whole-tile link.
+- See all nine current presentations together in the initial desktop hub viewport, including both BASIC lectures, and open each deck through its whole-tile link.
 - Navigate the stable Overview, Project, Source, Tools, Agents, and GitHub areas
   without seeing repository filenames or paths as presentation labels.
 - Follow deep, hierarchical documentation trees without manually maintained page
@@ -39,7 +39,7 @@ section; discovery never creates a top-navbar entry.
 
 ## Navigation Experience
 
-The explicit top navbar order is F.R.O.G Overview, Execution Atlas, Presentations, Project, Source, Tools, Agents, and the external GitHub repository link. Overview, Execution Atlas, and Presentations have no sidebar. The atlas tab owns a dedicated wrapper page with normal embedded and webpage-expanded views. The Presentations tab owns a Markdown hub whose eight whole-card links open the system overview, chip design, build and deployment, CPU software, VGA, text I/O, C versus BASIC Snake, and self-contained BASIC computer decks.
+The explicit top navbar order is F.R.O.G Overview, Execution Atlas, Presentations, Project, Source, Tools, Agents, and the external GitHub repository link. Overview, Execution Atlas, and Presentations have no sidebar. The atlas tab owns a dedicated wrapper page with normal embedded and webpage-expanded views. The Presentations tab owns a Markdown hub whose nine whole-card links open the system overview, chip design, build and deployment, CPU software, VGA, text I/O, C versus BASIC Snake, self-contained BASIC computer, and PS/2 keyboard setup decks.
 Project, Configuration (within the Project section), Source, and Tools use hierarchical section trees. Agents renders
 `AGENTS.md` and presents exactly DevOps and Git Issues as its sidebar groups.
 
@@ -99,7 +99,7 @@ a mobile sidebar panel, light/dark themes, and print-friendly articles. The
 palette is intentionally adjustable for the #94 pilot.
 
 At standard 1366×768 and 1920×1080 desktop viewports, the Presentations hub
-shows its complete eight-card gallery and legacy link without vertical scrolling.
+shows its complete nine-card gallery and legacy link without vertical scrolling.
 The same applies at 1280x720. Concise titles, subject descriptions, and slide
 counts distinguish the decks; the system overview comes first. No filters or
 separate below-gallery lists are needed to discover current presentations.

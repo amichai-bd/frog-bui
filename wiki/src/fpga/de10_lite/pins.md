@@ -4,6 +4,17 @@
 DE10-Lite/MAX 10 `10M50DAF484C7G`. All used IO is 3.3 V LVTTL except the
 active-low keys, which use Schmitt-trigger inputs.
 
+## Physical Keyboard Setup
+
+For physical keyboard wiring, see [PS/2 Keyboard Setup](../../../presentations/frog-ps2-keyboard-setup.html).
+The [Terasic manual](https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/73/DE10_2D00_Lite_5F00_User_5F00_Manual.pdf#page=31)
+maps JP1 physical pin 1 to GPIO[0]/V10 (FROG Clock), pin 2 to GPIO[1]/W10
+(FROG Data), pin 29 to 3.3 V, and pin 30 to GND. Header numbers are not GPIO indices.
+Use an appropriate open-drain level shifter for a 5 V keyboard. A 3.3 V-powered
+keyboard is a compatibility-dependent experiment. Power off before rewiring;
+do not infer connector functions from wire colors. Documentation checks do not
+constitute physical keyboard acceptance testing.
+
 ## Onboard IO
 
 | Signal | Package pin(s) |

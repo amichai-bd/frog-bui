@@ -115,6 +115,13 @@ PRESENTATION_SERIES = (
         "frog-basic-computer.html",
         "basic",
     ),
+    (
+        "PS/2 Keyboard Setup",
+        "Wiring + Bring-Up",
+        "Connect a real keyboard: pins, voltage levels, and first input.",
+        "frog-ps2-keyboard-setup.html",
+        "stdio",
+    ),
 )
 
 
