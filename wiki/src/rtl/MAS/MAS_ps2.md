@@ -2,7 +2,9 @@
 
 The PS/2 input block synchronizes keyboard pins, decodes standard 11-bit Set-2
 frames, preserves complete events in an eight-entry FIFO, and exposes entry and
-sticky error state through the memory subsystem's MMIO bridge.
+sticky diagnostic state through the memory subsystem's MMIO bridge. The
+diagnostics include raw synchronized-clock activity as well as decoded-frame
+errors.
 
 ## Purpose And Scope
 
@@ -19,7 +21,8 @@ partial-frame timeout are outside this subsystem.
 
 Both external pins are passed through two `clk`-domain synchronizer flops.
 `ps2_keyboard_rx` retains one additional synchronized clock sample and consumes
-one data bit on each detected high-to-low transition. A frame is:
+one data bit on each detected high-to-low transition. It also publishes that
+one-cycle falling-edge event independently of receive enable. A frame is:
 
 | Bit | Meaning |
 | --- | --- |
@@ -41,7 +44,7 @@ cleared or reset.
 
 | Area | Contract |
 | --- | --- |
-| Interface | Inputs are `clk`, synchronous active-high `rst`, `enable`, `ps2_clk`, and `ps2_data`. Outputs are scan code, one-cycle valid, per-frame parity/frame flags, and debug bit count. |
+| Interface | Inputs are `clk`, synchronous active-high `rst`, `enable`, `ps2_clk`, and `ps2_data`. Outputs are scan code, one-cycle valid, per-frame parity/frame flags, synchronized falling-clock event, and debug bit count. |
 | Expected behavior | Decode the falling-edge frame above. No valid pulse is produced for an invalid start bit. A complete frame always produces one valid pulse, including when its parity or stop check fails. |
 | Ordering | Only one frame is assembled at a time; PS/2 clock edges are expected to be slow enough for the synchronizer and falling-edge detector to observe each phase. |
 
@@ -49,11 +52,11 @@ cleared or reset.
 
 | Area | Contract |
 | --- | --- |
-| Interface | Inputs are the PS/2 pins, persistent enable, pop request, and typed clear pulses. Output `t_mmio_ps2_status` carries the oldest entry, valid/empty/full/count, and sticky errors. Debug outputs mirror the receiver event and bit count. |
+| Interface | Inputs are the PS/2 pins, persistent enable, pop request, and typed clear pulses. Output `t_mmio_ps2_status` carries the oldest entry, valid/empty/full/count, sticky errors, and sticky synchronized-clock activity. Debug outputs mirror the receiver frame event and bit count. |
 | FIFO | Eight `t_ps2_fifo_entry` elements preserve arrival order. An entry contains frame error, parity error, and the eight-bit scan code. |
 | Pop | `pop_entry` removes the oldest entry only when non-empty. Pop while empty is inert. A simultaneous full-FIFO pop and receive accepts the new entry and keeps the count full. |
 | Overflow | A receive event while full and without a simultaneous pop drops the newest event and sets `overflow_seen`. Existing queued entries are unchanged. |
-| Clear | `clear_fifo` dominates simultaneous pop/receive and resets contents, pointers, and count. `clear_errors` clears sticky flags, but a new error on that same edge is retained. |
+| Clear | `clear_fifo` dominates simultaneous pop/receive and resets contents, pointers, and count. `clear_errors` clears sticky errors and clock activity, but a new error or clock edge on that same edge is retained. |
 
 ## Flops And State
 
@@ -64,6 +67,7 @@ cleared or reset.
 | `ps2_keyboard` | Eight-entry FIFO memory | `DFF_MEM_RST`; reset/clear to zero. |
 | `ps2_keyboard` | Read/write pointers and four-bit count | `DFF_RST`; reset/clear to zero. |
 | `ps2_keyboard` | Overflow/parity/frame sticky flags | `DFF_RST`; set by observed events and cleared by reset or `clear_errors`. |
+| `ps2_keyboard` | Synchronized clock-activity sticky flag | `DFF_RST`; set by any receiver falling-clock event, including while receive is disabled, and cleared by reset or `clear_errors`. |
 
 ## MMIO Relationship
 
@@ -76,10 +80,12 @@ RTL/software consumers:
   read returns and pops the oldest valid entry; an empty read returns zero.
 - `PS2_STATUS` bit 0 valid, bit 1 empty, bit 2 full, bits `[6:3]` count, bit 7
   overflow seen, bit 8 parity error seen, bit 9 frame error seen, and bit 10
-  aggregate error seen.
+  aggregate error seen. Bit 11 is sticky synchronized-clock falling-edge
+  activity seen. Bit 11 proves only clock activity at the synchronized FPGA
+  input; it does not prove data timing, parity, stop, or a complete frame.
 - `PS2_CONTROL` bit 0 persistent enable, bit 1 write-one clear-FIFO pulse, and
-  bit 2 write-one clear-errors pulse. Persistent and pulse side effects occur
-  only when the Q103H request advances.
+  bit 2 write-one clear-diagnostics pulse for sticky errors and clock activity.
+  Persistent and pulse side effects occur only when the Q103H request advances.
 
 ## Assertions
 
@@ -87,6 +93,8 @@ RTL/software consumers:
 - A valid complete-frame pulse observes the receiver returned to bit count zero.
 - FIFO count never exceeds eight; empty/full flags agree with the count.
 - Published typed status and MMIO side-effect controls are known after reset.
+- A synchronized clock falling edge sets the activity flag; if it coincides
+  with `clear_errors`, the new event remains recorded.
 - `rv_mmio` retains its existing Q104H read-response stability assertion and
   read-only register invariant for PS2 data/status writes.
 
@@ -102,7 +110,9 @@ consume those definitions instead of declaring local software-visible values.
 ## DV Hooks
 
 `src/dv/ps2_keyboard/tb/tb_ps2_keyboard_smoke.sv` drives serialized frames with
-non-harmonic pin timing and checks good/invalid-start decode, empty and occupied
+non-harmonic pin timing and checks sticky raw-clock activity before frame
+completion, while receive is disabled, and across independent/same-edge clear
+cases. It also checks good/invalid-start decode, empty and occupied
 accepted/held reads, every FIFO count, complete order, simultaneous full-FIFO
 pop/receive, parity/stop errors, independent and same-edge clear priorities,
 low-lane partial writes, read-only writes, queued-state preservation while
@@ -118,7 +128,9 @@ simulation. The stable level0 label is `ps2-keyboard-smoke`.
 ## Known Deferrals
 
 - Issue #28 owns CPU/SoC software execution through the connected pin/MMIO path.
-- Later FPGA issues own DE10-Lite pin/clock integration and physical keyboards.
+- Issue #269 owns the maintained MMIO bring-up diagnostic for physical
+  DE10-Lite clock arrival. Actual board observation remains human-run hardware
+  evidence and is not established by RTL simulation or Quartus compilation.
 - No transmit, command, interrupt, timeout, or hot-plug recovery policy exists.
 
 ## Issue #133 CDC Structure

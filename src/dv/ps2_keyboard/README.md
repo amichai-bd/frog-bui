@@ -2,7 +2,8 @@
 
 `tb/tb_ps2_keyboard_smoke.sv` drives good and malformed serialized frames and
 checks FIFO order, accepted-read pop, held requests, MMIO status/control,
-disable, clear, and overflow behavior.
+disable, clear, overflow behavior, and the sticky synchronized-clock activity
+diagnostic.
 
 Run through the builder:
 

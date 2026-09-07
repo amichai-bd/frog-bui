@@ -3,6 +3,9 @@
 module tb_ps2_keyboard_smoke;
     import rv_pkg::*;
 
+    localparam logic [31:0] PS2_CLOCK_ACTIVITY_MASK =
+        32'h1 << MMIO_PS2_STATUS_CLOCK_ACTIVITY_BIT;
+
     logic clk = 1'b0;
     logic rst = 1'b1;
     logic ready_Q103H = 1'b1;
@@ -21,6 +24,7 @@ module tb_ps2_keyboard_smoke;
     logic debug_rx_valid;
     logic [3:0] debug_rx_bit_count;
     int unsigned frame_checks = 0;
+    int unsigned activity_checks = 0;
     int unsigned mmio_checks = 0;
     int unsigned negative_checks = 0;
 
@@ -211,13 +215,43 @@ module tb_ps2_keyboard_smoke;
                     "clear FIFO/errors");
     endtask
 
+    task automatic check_same_edge_activity_clear;
+        fork
+            drive_ps2_bit(1'b1);
+            begin
+                @(posedge u_ps2_keyboard.rx_clock_falling);
+                @(negedge clk);
+                req_Q103H = '{
+                    rd_en:      1'b0,
+                    wr_en:      1'b1,
+                    word_idx:   MMIO_PS2_CONTROL_OFFSET >> 2,
+                    lane_wr_en: MEM_BYTE_EN_WORD,
+                    wr_word:    32'h0000_0005
+                };
+                @(posedge clk);
+                #1;
+                if (!ps2_status.clock_activity_seen) begin
+                    $fatal(1, "new clock edge did not survive diagnostic clear");
+                end
+                drive_idle();
+            end
+        join
+        repeat (4) @(posedge clk);
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0e02,
+                    "new clock edge survives same-edge diagnostic clear");
+        mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0005);
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
+                    "same-edge diagnostic cleanup");
+        activity_checks++;
+    endtask
+
     task automatic check_good_frame_and_pop;
         drive_ps2_frame(8'h1c, 1'b0, 1'b0);
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0009,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0809,
                     "one valid entry");
         expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_001c,
                     "good scan code");
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0802,
                     "pop empties FIFO");
     endtask
 
@@ -264,11 +298,13 @@ module tb_ps2_keyboard_smoke;
         if (debug_rx_valid !== 1'b0) begin
             $fatal(1, "invalid start produced a receive event");
         end
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0602,
-                    "invalid start records frame history only");
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0e02,
+                    "invalid start records raw clock and frame history");
         mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0005);
         expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
                     "invalid-start history clears");
+        check_same_edge_activity_clear();
+        activity_checks++;
         negative_checks += 2;
     endtask
 
@@ -277,7 +313,7 @@ module tb_ps2_keyboard_smoke;
 
         drive_ps2_frame(8'hf0, 1'b0, 1'b0);
         drive_ps2_frame(8'h1c, 1'b0, 1'b0);
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0011,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0811,
                     "two ordered entries");
         expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_00f0,
                     "first ordered entry");
@@ -314,16 +350,16 @@ module tb_ps2_keyboard_smoke;
 
     task automatic check_error_entries;
         drive_ps2_frame(8'h75, 1'b1, 1'b0);
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0509,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0d09,
                     "parity sticky status");
         expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_0175,
                     "parity entry flag");
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0502,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0d02,
                     "parity sticky after pop");
         negative_checks++;
 
         drive_ps2_frame(8'h72, 1'b0, 1'b1);
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0709,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0f09,
                     "frame sticky status");
         expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_0272,
                     "frame entry flag");
@@ -336,7 +372,7 @@ module tb_ps2_keyboard_smoke;
     task automatic check_independent_clears;
         clear_fifo_and_errors();
         drive_ps2_frame(8'h75, 1'b1, 1'b0);
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0509,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0d09,
                     "error clear setup");
         mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0005);
         expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0009,
@@ -345,10 +381,10 @@ module tb_ps2_keyboard_smoke;
                     "clear errors preserves entry flags");
 
         drive_ps2_frame(8'h72, 1'b0, 1'b1);
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0609,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0e09,
                     "FIFO clear setup");
         mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0003);
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0602,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0e02,
                     "clear FIFO preserves errors");
         mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0005);
         expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
@@ -360,24 +396,24 @@ module tb_ps2_keyboard_smoke;
         drive_ps2_frame(8'h29, 1'b0, 1'b0);
         mmio_write(MMIO_PS2_DATA_OFFSET, 32'hffff_ffff);
         mmio_write(MMIO_PS2_STATUS_OFFSET, 32'hffff_ffff);
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0009,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0809,
                     "data/status writes ignored");
         mmio_write_lanes(MMIO_PS2_CONTROL_OFFSET, 32'hffff_ffff, 4'b0010);
         expect_read(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0001,
                     "upper-byte control write ignored");
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0009,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0809,
                     "upper-byte write does not clear FIFO");
 
         mmio_write_lanes(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0000, 4'b0001);
         expect_read(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0000,
                     "low-byte disable accepted");
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0009,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0809,
                     "low-byte disable preserves queued entry");
         mmio_write_lanes(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0001, 4'b0011);
         expect_read(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0001,
                     "low-halfword enable accepted");
         mmio_write_lanes(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0003, 4'b0001);
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0802,
                     "low-byte clear FIFO pulse accepted");
 
         drive_ps2_frame(8'h75, 1'b1, 1'b0);
@@ -425,20 +461,21 @@ module tb_ps2_keyboard_smoke;
             drive_ps2_frame(8'h10 + entry[7:0], 1'b0, 1'b0);
             expect_read(
                 MMIO_PS2_STATUS_OFFSET,
-                32'h0000_0001 | ((entry + 1) << 3) |
+                PS2_CLOCK_ACTIVITY_MASK |
+                    32'h0000_0001 | ((entry + 1) << 3) |
                     ((entry + 1 == PS2_FIFO_DEPTH) ? 32'h0000_0004 : 32'h0),
                 "FIFO fill count"
             );
         end
         drive_ps2_frame(8'h18, 1'b0, 1'b0);
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_04c5,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0cc5,
                     "full FIFO overflow");
         for (int entry = 0; entry < PS2_FIFO_DEPTH; entry++) begin
             expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_0010 + entry,
                         "overflow preserves retained order");
             expect_read(
                 MMIO_PS2_STATUS_OFFSET,
-                32'h0000_0480 |
+                32'h0000_0c80 |
                     ((PS2_FIFO_DEPTH - entry - 1) == 0 ?
                         32'h0000_0002 :
                         (32'h0000_0001 |
@@ -446,7 +483,7 @@ module tb_ps2_keyboard_smoke;
                 "FIFO drain count"
             );
         end
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0482,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0c82,
                     "overflow drops ninth entry");
         negative_checks++;
 
@@ -457,24 +494,25 @@ module tb_ps2_keyboard_smoke;
         expect_read(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0000,
                     "receiver disabled");
         drive_ps2_frame(8'h1d, 1'b0, 1'b0);
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
-                    "disabled frame ignored");
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0802,
+                    "disabled frame records only raw clock activity");
+        activity_checks++;
         negative_checks++;
     endtask
 
     task automatic check_disable_preserves_fifo_and_history;
         clear_fifo_and_errors();
         drive_ps2_frame(8'h75, 1'b1, 1'b0);
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0509,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0d09,
                     "disable-preservation setup");
         mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0000);
         expect_read(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0000,
                     "disable-preservation control");
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0509,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0d09,
                     "disable preserves FIFO and sticky history");
         expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_0175,
                     "disabled receiver retains queued entry");
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0502,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0d02,
                     "disabled pop retains sticky history");
         mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0005);
         expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
@@ -501,7 +539,7 @@ module tb_ps2_keyboard_smoke;
                 drive_idle();
             end
         join
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0802,
                     "clear FIFO dominates same-edge receive");
 
         fork
@@ -560,7 +598,7 @@ module tb_ps2_keyboard_smoke;
             $fatal(1, "full simultaneous pop returned=%08x", accepted_data);
         end
         mmio_checks++;
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0045,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0845,
                     "full simultaneous pop/receive status");
         for (int entry = 1; entry < PS2_FIFO_DEPTH; entry++) begin
             expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_0020 + entry,
@@ -568,7 +606,7 @@ module tb_ps2_keyboard_smoke;
         end
         expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_002f,
                     "simultaneous receive reaches tail");
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0802,
                     "simultaneous case drains empty");
         negative_checks++;
     endtask
@@ -619,11 +657,11 @@ module tb_ps2_keyboard_smoke;
 
         mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0001);
         complete_frame_while_disabling(8'h2a);
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0009,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0809,
                     "completed frame retained across disable");
         expect_read(MMIO_PS2_DATA_OFFSET, 32'h0000_002a,
                     "completed boundary frame data");
-        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0002,
+        expect_read(MMIO_PS2_STATUS_OFFSET, 32'h0000_0802,
                     "completed boundary frame popped");
         mmio_write(MMIO_PS2_CONTROL_OFFSET, 32'h0000_0001);
         negative_checks += 2;
@@ -664,8 +702,8 @@ module tb_ps2_keyboard_smoke;
         check_simultaneous_clear_priorities();
         check_held_control_and_disable_boundary();
 
-        $display("PS2 TB summary: frame_checks=%0d mmio_checks=%0d negative_checks=%0d",
-                 frame_checks, mmio_checks, negative_checks);
+        $display("PS2 TB summary: frame_checks=%0d activity_checks=%0d mmio_checks=%0d negative_checks=%0d",
+                 frame_checks, activity_checks, mmio_checks, negative_checks);
         $display("RESULT: PASS");
         $finish;
     end

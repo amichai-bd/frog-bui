@@ -27,7 +27,7 @@ platform records to physical DE10-Lite IO.
 | `LEDR[9:0]` | output | `t_fpga_outputs.ledr`. |
 | `HEX0`-`HEX5` | output | Eight active-low segment bits from the six `t_fpga_outputs.hex*` fields. |
 | `UART_RXD/TXD` | input/output | 1000000 8-N-1 unified packet transport at 25 clocks/bit for host/control and application input. |
-| `PS2_CLK/PS2_DAT` | input | Receive-only PS/2 clock/data, synchronized inside `ps2_keyboard`. |
+| `PS2_CLK/PS2_DAT` | input | Receive-only PS/2 clock/data, synchronized inside `ps2_keyboard`; `PS2_STATUS[11]` latches synchronized clock falling-edge activity without changing normal LED semantics. |
 | `JOYSTICK_SW_N` | input | Arduino D2/AB7; active-low external switch, synchronized and debounced into `t_fpga_inputs.joystick_pressed`. |
 | `VGA_R/G/B[3:0]`, `VGA_HS/VS` | output | Direct binding of `t_vga_outputs`; sync remains active-low and blanking remains owned by VGA RTL. |
 

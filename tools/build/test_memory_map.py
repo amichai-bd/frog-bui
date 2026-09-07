@@ -127,7 +127,7 @@ class MemoryMapContractTests(unittest.TestCase):
             {
                 "hex0_hex5": 0xFF, "ledr": 0x3FF, "switches": 0x3FF,
                 "keys": 0x3, "vga_text_color": 0xFF, "vga_status": 0x7,
-                "ps2_data": 0x3FF, "ps2_status": 0x7FF, "ps2_control": 0x1,
+                "ps2_data": 0x3FF, "ps2_status": 0xFFF, "ps2_control": 0x1,
                 "joystick_x": 0xfff, "joystick_y": 0xfff, "joystick_status": 1,
             },
         )
@@ -148,6 +148,7 @@ class MemoryMapContractTests(unittest.TestCase):
                     "valid": 0, "empty": 1, "full": 2, "fifo_count": "6:3",
                     "overflow_seen": 7, "parity_error_seen": 8,
                     "frame_error_seen": 9, "error_seen": 10,
+                    "clock_activity_seen": 11,
                 },
                 "control_fields": {
                     "enable": {"bit": 0, "access": "rw", "readback": "persistent"},

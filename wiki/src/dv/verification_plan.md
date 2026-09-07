@@ -160,12 +160,17 @@ DE10-Lite acceptance remain separate hardware evidence.
 
 The `-ps2_smoke` test drives non-harmonic serialized start/data/parity/stop
 frames across the synchronized pin boundary and observes the FIFO through MMIO.
-It checks good and invalid-start frames, empty and held reads, pop-on-accepted
+It checks the sticky synchronized-clock falling-edge diagnostic before frame
+completion, while receive is disabled, after diagnostics clear, and when a new
+edge coincides with clear. It also checks good and invalid-start frames, empty
+and held reads, pop-on-accepted
 read, simultaneous full-FIFO pop/receive, all counts zero through eight,
 ordered drain, overflow/drop policy, per-entry and sticky parity/frame errors,
 independent and same-edge clear priorities, held/partial writes, read-only and
 reserved behavior, disable-state preservation, completion at the disable
-boundary, and partial-frame abandonment.
+boundary, and partial-frame abandonment. Simulation proves the digital
+synchronizer/MMIO contract, not that an electrical edge reaches a physical
+DE10-Lite pin.
 
 ### VGA Memory, Pixels, Timing, And CDC
 

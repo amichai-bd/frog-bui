@@ -29,10 +29,13 @@ packet debug uses the host-visible host bridge.
 `frog/ps2.h` exposes the implemented PS2 FIFO contract. `PS2_DATA[7:0]` is the
 oldest scan code, bit 8 is its parity flag, and bit 9 is its frame/stop flag; an
 accepted valid read pops that entry. `PS2_STATUS` exposes valid, empty, full,
-four-bit count, and sticky overflow/parity/frame/aggregate error bits.
+four-bit count, sticky overflow/parity/frame/aggregate error bits, and a sticky
+raw-clock activity bit at bit 11. The activity bit records a synchronized
+`PS2_CLK` falling edge independently of receive enable; it does not imply that a
+complete frame was received.
 `PS2_CONTROL` bit 0 enables receive, while bits 1 and 2 are write-one pulses
-that clear FIFO state and sticky errors. The helper preserves enable when it
-emits a clear pulse. Software uses `FROG_MMIO_PS2_CONTROL_RD_MASK` (`0x1`) for
+that clear FIFO state and sticky errors/activity. The helper preserves enable
+when it emits a clear pulse. Software uses `FROG_MMIO_PS2_CONTROL_RD_MASK` (`0x1`) for
 readback and `FROG_MMIO_PS2_CONTROL_WR_MASK` (`0x7`) for writes, matching the
 canonical YAML and generated package constants. Reserved bits read zero.
 

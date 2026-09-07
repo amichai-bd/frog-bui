@@ -69,7 +69,8 @@ module rv_mmio
                            ({22'b0, ps2_status.rd_entry} & rv_pkg::MMIO_PS2_DATA_RD_MASK) :
                            '0;
     assign ps2_status_word = {
-        21'b0,
+        20'b0,
+        ps2_status.clock_activity_seen,
         ps2_status.error_seen,
         ps2_status.frame_error_seen,
         ps2_status.parity_error_seen,

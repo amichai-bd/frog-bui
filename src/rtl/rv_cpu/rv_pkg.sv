@@ -15,7 +15,7 @@ package rv_pkg;
     parameter logic [RV_ADDR_W-1:0] RV_RESET_PC = 32'h0000_0000;
 
     // BEGIN GENERATED FROG MEMORY MAP
-    // Generated from cfg/memory_map.yaml (8fa7f16561811f14fa5c9b244cf4454635cc0e9295c272b98f555a96d1bb5a73); do not edit.
+    // Generated from cfg/memory_map.yaml (3b2d7f73d657e5ddc2b052ece93454eedc4fc0637291ef0bf51bf618218d5d0c); do not edit.
     parameter int FROG_IMEM_SIZE_BYTES = 32'h0001_0000; // cfg: regions.imem.size
     parameter int FROG_DMEM_SIZE_BYTES = 32'h0001_0000; // cfg: regions.dmem.size
     parameter int FROG_IMEM_SIZE_WORDS = FROG_IMEM_SIZE_BYTES / 4;
@@ -105,7 +105,7 @@ package rv_pkg;
     parameter logic [31:0] MMIO_PS2_DATA_RD_MASK = 32'h0000_03ff; // cfg: registers.board.read_masks.ps2_data
     parameter int          MMIO_PS2_DATA_PARITY_ERROR_BIT = 8; // cfg: registers.board.ps2.data_fields.parity_error
     parameter int          MMIO_PS2_DATA_FRAME_ERROR_BIT = 9; // cfg: registers.board.ps2.data_fields.frame_error
-    parameter logic [31:0] MMIO_PS2_STATUS_RD_MASK = 32'h0000_07ff; // cfg: registers.board.read_masks.ps2_status
+    parameter logic [31:0] MMIO_PS2_STATUS_RD_MASK = 32'h0000_0fff; // cfg: registers.board.read_masks.ps2_status
     parameter int          MMIO_PS2_STATUS_VALID_BIT = 0; // cfg: registers.board.ps2.status_fields.valid
     parameter int          MMIO_PS2_STATUS_EMPTY_BIT = 1; // cfg: registers.board.ps2.status_fields.empty
     parameter int          MMIO_PS2_STATUS_FULL_BIT = 2; // cfg: registers.board.ps2.status_fields.full
@@ -114,6 +114,7 @@ package rv_pkg;
     parameter int          MMIO_PS2_STATUS_PARITY_ERROR_BIT = 8; // cfg: registers.board.ps2.status_fields.parity_error_seen
     parameter int          MMIO_PS2_STATUS_FRAME_ERROR_BIT = 9; // cfg: registers.board.ps2.status_fields.frame_error_seen
     parameter int          MMIO_PS2_STATUS_ERROR_BIT = 10; // cfg: registers.board.ps2.status_fields.error_seen
+    parameter int          MMIO_PS2_STATUS_CLOCK_ACTIVITY_BIT = 11; // cfg: registers.board.ps2.status_fields.clock_activity_seen
     parameter logic [31:0] MMIO_PS2_CONTROL_RD_MASK = 32'h0000_0001; // cfg: registers.board.read_masks.ps2_control
     parameter logic [31:0] MMIO_PS2_CONTROL_WR_MASK = 32'h0000_0007; // cfg: registers.board.write_masks.ps2_control
     parameter int          MMIO_PS2_CONTROL_ENABLE_BIT = 0; // cfg: registers.board.ps2.control_fields.enable
@@ -609,6 +610,7 @@ package rv_pkg;
         logic       parity_error_seen;
         logic       frame_error_seen;
         logic       error_seen;
+        logic       clock_activity_seen;
     } t_mmio_ps2_status;
 
     // Control owns commit qualification; `rv_wb` consumes `retire_valid_Q104H`
