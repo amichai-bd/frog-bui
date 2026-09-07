@@ -16,6 +16,7 @@
     "Accepted and held empty reads are inert; occupied PS2_DATA reads pop exactly once; full simultaneous pop/receive keeps the correct count and tail",
     "All public FIFO count values are checked through a complete zero-to-eight-to-zero fill and drain while order is preserved",
     "Per-entry parity/frame flags and aggregate sticky status remain software visible",
+    "Every synchronized PS2 clock falling edge latches raw activity independently of frame completion or receive enable; reset and diagnostics clear remove it while a coincident new edge wins",
     "Independent and same-edge control clear priorities, held writes, completion-boundary disable, queued-state preservation while disabled, low-byte/halfword writes, read-only registers, and reserved bits follow the MMIO contract",
     "A ninth entry is dropped when full, all eight retained entries remain ordered, and sticky overflow asserts"
   ],

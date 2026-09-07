@@ -2,7 +2,7 @@
 //----------------------------------------------------------
 // 1. Synchronize the asynchronous PS/2 pins into clk.
 // 2. Sample one frame bit on each synchronized falling clock edge.
-// 3. Publish the scan code with odd-parity and stop-bit diagnostics.
+// 3. Publish the falling edge and scan-code/frame diagnostics.
 //----------------------------------------------------------
 
 `include "../common/macros.svh"
@@ -18,6 +18,7 @@ module ps2_keyboard_rx (
     output logic       scan_code_valid,
     output logic       parity_error,
     output logic       frame_error,
+    output logic       clock_falling,
     output logic [3:0] bit_count
 );
 
@@ -43,6 +44,7 @@ module ps2_keyboard_rx (
     logic       next_frame_error;
 
     assign ps2_clk_falling = ps2_clk_previous_Q3H && !ps2_clk_sync_Q2H;
+    assign clock_falling = ps2_clk_falling;
 
     //----------------------------------------------------------
     // Frame decode
@@ -132,7 +134,8 @@ module ps2_keyboard_rx (
 
     `FROG_ASSERT(ps2_rx_bit_count_range, clk, rst, bit_count <= 4'd10)
     `FROG_ASSERT_KNOWN(ps2_rx_outputs_known, clk, rst,
-                       {scan_code_valid, parity_error, frame_error, scan_code})
+                       {clock_falling, scan_code_valid, parity_error,
+                        frame_error, scan_code})
     `FROG_ASSERT(ps2_rx_valid_after_complete_frame, clk, rst,
                  scan_code_valid |-> (bit_count == 4'd0))
 

@@ -210,8 +210,8 @@ untouched lanes and then apply the field mask. Reset is synchronous active-high.
 | `0x44` | `VGA_TEXT_COLOR` | RW | `0x000000f4` | Foreground IRGB `[7:4]`, background IRGB `[3:0]`; reserved bits read zero. |
 | `0x48` | `VGA_STATUS` | RO | `0` | Bit 0 visible, bit 1 horizontal blank, bit 2 vertical blank; pixel-domain state is synchronized before read, and writes are ignored. |
 | `0x4c` | `PS2_DATA` | RO, pop-on-read | `0` | Bits `[7:0]` scan code, bit 8 parity error, bit 9 frame error. An accepted valid read returns/pops the oldest entry; an empty read returns zero. Writes are ignored. |
-| `0x50` | `PS2_STATUS` | RO | `0x00000002` | Bit 0 valid, bit 1 empty, bit 2 full, bits `[6:3]` FIFO count, bit 7 overflow seen, bit 8 parity error seen, bit 9 frame error seen, bit 10 aggregate error. Writes are ignored. |
-| `0x54` | `PS2_CONTROL` | RW/W1P | `0` | Bit 0 persistent enable; bit 1 write-one clear FIFO; bit 2 write-one clear sticky errors. All fields act only on an accepted request; pulse bits read zero. |
+| `0x50` | `PS2_STATUS` | RO | `0x00000002` | Bit 0 valid, bit 1 empty, bit 2 full, bits `[6:3]` FIFO count, bit 7 overflow seen, bit 8 parity error seen, bit 9 frame error seen, bit 10 aggregate error, bit 11 synchronized clock falling-edge activity seen. Writes are ignored. |
+| `0x54` | `PS2_CONTROL` | RW/W1P | `0` | Bit 0 persistent enable; bit 1 write-one clear FIFO; bit 2 write-one clear sticky errors and clock activity. All fields act only on an accepted request; pulse bits read zero. |
 
 Other unmapped offsets read zero and ignore writes.
 

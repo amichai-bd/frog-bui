@@ -2,7 +2,7 @@
 //----------------------------------------------------------
 // 1. Receive complete PS/2 frames from ps2_keyboard_rx.
 // 2. Preserve scan-code order and per-entry error flags in an eight-entry FIFO.
-// 3. Publish FIFO state and sticky diagnostics to the MMIO bridge.
+// 3. Publish FIFO state, sticky errors, and raw-clock activity to MMIO.
 //----------------------------------------------------------
 
 `include "../common/macros.svh"
@@ -43,11 +43,14 @@ module ps2_keyboard
     logic next_parity_error_seen;
     logic frame_error_seen;
     logic next_frame_error_seen;
+    logic clock_activity_seen;
+    logic next_clock_activity_seen;
 
     logic [7:0] rx_scan_code;
     logic       rx_scan_code_valid;
     logic       rx_parity_error;
     logic       rx_frame_error;
+    logic       rx_clock_falling;
     logic [3:0] rx_bit_count;
     logic       pop_accepted;
     logic       push_requested;
@@ -75,6 +78,7 @@ module ps2_keyboard
         .scan_code_valid  (rx_scan_code_valid),
         .parity_error     (rx_parity_error),
         .frame_error      (rx_frame_error),
+        .clock_falling    (rx_clock_falling),
         .bit_count        (rx_bit_count)
     );
 
@@ -126,6 +130,8 @@ module ps2_keyboard
                                  1'b0 : parity_error_seen;
         next_frame_error_seen = control_pulses.clear_errors ?
                                 1'b0 : frame_error_seen;
+        next_clock_activity_seen = control_pulses.clear_errors ?
+                                   1'b0 : clock_activity_seen;
 
         if (overflow_event) begin
             next_overflow_seen = 1'b1;
@@ -135,6 +141,9 @@ module ps2_keyboard
         end
         if (rx_frame_error) begin
             next_frame_error_seen = 1'b1;
+        end
+        if (rx_clock_falling) begin
+            next_clock_activity_seen = 1'b1;
         end
     end
 
@@ -152,6 +161,7 @@ module ps2_keyboard
     assign status.frame_error_seen = frame_error_seen;
     assign status.error_seen = overflow_seen || parity_error_seen ||
                                frame_error_seen;
+    assign status.clock_activity_seen = clock_activity_seen;
 
     assign debug_rx_entry = '{
         frame_error:  rx_frame_error,
@@ -172,6 +182,7 @@ module ps2_keyboard
     `DFF_RST(overflow_seen, next_overflow_seen, clk, rst)
     `DFF_RST(parity_error_seen, next_parity_error_seen, clk, rst)
     `DFF_RST(frame_error_seen, next_frame_error_seen, clk, rst)
+    `DFF_RST(clock_activity_seen, next_clock_activity_seen, clk, rst)
 
     //----------------------------------------------------------
     // Assertions
@@ -183,6 +194,8 @@ module ps2_keyboard
                  status.fifo_empty == (fifo_count == 4'd0))
     `FROG_ASSERT(ps2_fifo_full_consistent, clk, rst,
                  status.fifo_full == (fifo_count == rv_pkg::PS2_FIFO_DEPTH))
+    `FROG_ASSERT(ps2_clock_activity_latches, clk, rst,
+                 rx_clock_falling |=> status.clock_activity_seen)
     `FROG_ASSERT_KNOWN(ps2_fifo_status_known, clk, rst, status)
 
 endmodule

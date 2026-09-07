@@ -51,8 +51,9 @@ resets pending prefixes and modifier state. There is no timeout, retry, pacing,
 or synthesized release.
 
 PS/2 sticky or per-entry errors are byte-granular and make the remaining stream
-ambiguous, so PS/2 recovery clears its FIFO and sticky errors before decoding
-continues. An accepted UART `APPLICATION_INPUT` packet is atomic. Consequently,
+ambiguous, so PS/2 recovery clears its FIFO, sticky errors, and raw-clock
+activity diagnostic before decoding continues. An accepted UART
+`APPLICATION_INPUT` packet is atomic. Consequently,
 ready UART bytes are drained before a sticky rejected-packet overflow is
 reported; once the FIFO is empty the overflow is `ERROR`, and recovery clears
 the UART input FIFO and sticky error.

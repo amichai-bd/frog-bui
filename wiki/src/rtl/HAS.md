@@ -218,7 +218,11 @@ The receive-only PS/2 subsystem synchronizes the external clock and data pins,
 samples an 11-bit Set-2 frame on detected falling edges, and retains complete
 events in an eight-entry FIFO. Each event carries its scan code plus parity and
 frame-error flags. Sticky overflow/parity/frame diagnostics remain visible
-until cleared.
+until cleared. A separate sticky status bit records any synchronized PS/2 clock
+falling edge, even while receive is disabled, so board bring-up can distinguish
+raw clock arrival from successful frame decode. This bit proves only that an
+edge reached the synchronized FPGA input; it does not prove valid data timing or
+a valid PS/2 frame.
 
 `ps2_keyboard_rx` owns pin synchronization and frame decode;
 `ps2_keyboard` owns FIFO ordering and clear/pop behavior; `rv_mmio` owns the

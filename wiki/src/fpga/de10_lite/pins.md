@@ -16,6 +16,58 @@ The resistors do not convert 5 V levels. Power off before rewiring;
 do not infer connector functions from wire colors. Documentation checks do not
 constitute physical keyboard acceptance testing.
 
+### Raw PS/2 Clock Bring-Up Diagnostic
+
+The normal `basic-computer` image exposes a maintained, non-protocol-changing
+diagnostic through `PS2_STATUS`; no LED is repurposed. Bit 11 (mask `0x00000800`)
+latches when the FPGA observes any synchronized falling edge on `PS2_CLK`.
+The bit can latch while receive is disabled and proves only clock activity at
+GPIO[0]/V10. It does not prove valid `PS2_DAT` timing or a complete PS/2 frame.
+`PS2_STATUS` bit 0 separately reports a complete FIFO entry.
+
+With the existing 3.3 V wiring left unchanged, build and program from the issue
+worktree, then use the UART control link:
+
+```text
+python tools/build/frog_builder.py -quartus_full_compile -selector basic-computer -software_toolchain wsl
+python tools/build/frog_builder.py -safe_program -selector basic-computer
+python tools/uart_ctrl/uart_ctrl.py --port COM5 --baud 1000000 --transport auto ping
+python tools/uart_ctrl/uart_ctrl.py --port COM5 --baud 1000000 --transport auto halt
+python tools/uart_ctrl/uart_ctrl.py --port COM5 --baud 1000000 --transport auto write 0x20000054 0x00000007
+python tools/uart_ctrl/uart_ctrl.py --port COM5 --baud 1000000 --transport auto read 0x20000050
+```
+
+The last read should normally be `data=0x00000002`: FIFO empty, no activity.
+If bit 11 immediately returns set, clear once more; repeated immediate activity
+is itself evidence of clock edges or noise and should be investigated before
+the key-press comparison. Press and release one physical keyboard key, such as
+H, once. Do not type through the laptop/UART injection path. Read status again:
+
+```text
+python tools/uart_ctrl/uart_ctrl.py --port COM5 --baud 1000000 --transport auto read 0x20000050
+```
+
+Interpret the hexadecimal result with these masks:
+
+- `(status & 0x00000800) == 0`: no synchronized falling edge reached the FPGA.
+  Next observe CLOCK at breadboard row 8 and GPIO[0]/V10 with an oscilloscope or
+  logic analyzer. Do not infer that DATA or the decoder is at fault, and do not
+  change to 5 V or add a level shifter without a separate electrical decision.
+- `(status & 0x00000800) != 0` and `(status & 0x1) == 0`: raw clock activity
+  reached the FPGA but no complete event entered the FIFO. Next capture both
+  CLOCK and DATA and check the 11-bit frame timing; bits `[10:7]` (`0x00000780`)
+  show any sticky overflow/parity/frame/aggregate error already recognized.
+- `(status & 0x00000800) != 0` and `(status & 0x1) != 0`: a clock edge and at
+  least one complete frame were observed. Read the oldest event with
+  `read 0x2000004c`; the next step is software scan-code translation or polling,
+  not the physical clock path.
+
+Write `0x00000007` to `0x20000054` again to clear FIFO and diagnostics while
+keeping receive enabled, confirm status returns to `0x00000002`, and repeat.
+Use the UART `resume` command after the diagnostic session if CPU execution
+should continue. Quartus compilation and simulation do not count as physical
+hardware acceptance; record the status observed on the programmed board.
+
 ## Onboard IO
 
 | Signal | Package pin(s) |

@@ -61,6 +61,7 @@ PS2_DATA_FIELD_NAMES = ("scan_code", "parity_error", "frame_error")
 PS2_STATUS_FIELD_NAMES = (
     "valid", "empty", "full", "fifo_count", "overflow_seen",
     "parity_error_seen", "frame_error_seen", "error_seen",
+    "clock_activity_seen",
 )
 PS2_CONTROL_FIELD_NAMES = ("enable", "clear_fifo", "clear_errors")
 VGA_TIMING_NAMES = (
@@ -915,6 +916,7 @@ def render_sv_block(model: MemoryMapModel) -> str:
         f"    parameter int          MMIO_PS2_STATUS_PARITY_ERROR_BIT = {_ps2_field(model, 'status_fields', 'parity_error_seen')[0]}; // cfg: registers.board.ps2.status_fields.parity_error_seen",
         f"    parameter int          MMIO_PS2_STATUS_FRAME_ERROR_BIT = {_ps2_field(model, 'status_fields', 'frame_error_seen')[0]}; // cfg: registers.board.ps2.status_fields.frame_error_seen",
         f"    parameter int          MMIO_PS2_STATUS_ERROR_BIT = {_ps2_field(model, 'status_fields', 'error_seen')[0]}; // cfg: registers.board.ps2.status_fields.error_seen",
+        f"    parameter int          MMIO_PS2_STATUS_CLOCK_ACTIVITY_BIT = {_ps2_field(model, 'status_fields', 'clock_activity_seen')[0]}; // cfg: registers.board.ps2.status_fields.clock_activity_seen",
         f"    parameter logic [31:0] MMIO_PS2_CONTROL_RD_MASK = {_sv_hex(rd['ps2_control'])}; // cfg: registers.board.read_masks.ps2_control",
         f"    parameter logic [31:0] MMIO_PS2_CONTROL_WR_MASK = {_sv_hex(wr['ps2_control'])}; // cfg: registers.board.write_masks.ps2_control",
         f"    parameter int          MMIO_PS2_CONTROL_ENABLE_BIT = {_ps2_field(model, 'control_fields', 'enable')[0]}; // cfg: registers.board.ps2.control_fields.enable",
@@ -999,6 +1001,7 @@ def render_c_header(model: MemoryMapModel) -> str:
         f"#define FROG_MMIO_PS2_STATUS_PARITY_MASK {_c_hex(mask('status_fields', 'parity_error_seen'))}",
         f"#define FROG_MMIO_PS2_STATUS_FRAME_MASK {_c_hex(mask('status_fields', 'frame_error_seen'))}",
         f"#define FROG_MMIO_PS2_STATUS_ERROR_MASK {_c_hex(mask('status_fields', 'error_seen'))}",
+        f"#define FROG_MMIO_PS2_STATUS_CLOCK_ACTIVITY_MASK {_c_hex(mask('status_fields', 'clock_activity_seen'))}",
         f"#define FROG_MMIO_PS2_STATUS_MASK {_c_hex(rd['ps2_status'])}",
         f"#define FROG_MMIO_PS2_CONTROL_ENABLE_MASK {_c_hex(mask('control_fields', 'enable'))}",
         f"#define FROG_MMIO_PS2_CONTROL_CLEAR_FIFO_MASK {_c_hex(mask('control_fields', 'clear_fifo'))}",

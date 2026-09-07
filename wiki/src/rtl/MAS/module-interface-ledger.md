@@ -78,8 +78,8 @@ aligned with the MAS files and implementation.
 
 | Module | Owning MAS | Owner Issue | Status | Interface Contract | Deferred Completion | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `ps2_keyboard` | `wiki/src/rtl/MAS/MAS_ps2.md` | #27 | implemented | PS2 pins, enable/typed clear/pop controls, eight-entry FIFO/status outputs, and receiver debug event. | #28/FPGA integration | FIFO ordering, per-entry flags, sticky errors, clear, and overflow behavior implemented. |
-| `ps2_keyboard_rx` | `wiki/src/rtl/MAS/MAS_ps2.md` | #27 | implemented | Synchronized PS2 pins to scan-code valid/data, parity/frame error, and bit-count debug outputs. | FPGA integration | Receive-only 11-bit frame decode implemented; transmit/commands/timeouts deferred. |
+| `ps2_keyboard` | `wiki/src/rtl/MAS/MAS_ps2.md` | #27, #269 | implemented | PS2 pins, enable/typed clear/pop controls, eight-entry FIFO/status outputs, receiver debug event, and sticky synchronized-clock activity. | #28/FPGA integration | FIFO ordering, per-entry flags, sticky errors/activity, clear, and overflow behavior implemented. |
+| `ps2_keyboard_rx` | `wiki/src/rtl/MAS/MAS_ps2.md` | #27, #269 | implemented | Synchronized PS2 pins to scan-code valid/data, parity/frame error, falling-clock event, and bit-count debug outputs. | FPGA integration | Receive-only 11-bit frame decode implemented; raw clock event is diagnostic only; transmit/commands/timeouts deferred. |
 
 ## FPGA Wrapper Group
 

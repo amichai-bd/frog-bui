@@ -170,7 +170,7 @@ registers:
       vga_text_color: 0x000000ff
       vga_status: 0x00000007
       ps2_data: 0x000003ff
-      ps2_status: 0x000007ff
+      ps2_status: 0x00000fff
       ps2_control: 0x00000001
     write_masks:
       hex0_hex5: 0x000000ff
@@ -197,6 +197,7 @@ registers:
         parity_error_seen: 8
         frame_error_seen: 9
         error_seen: 10
+        clock_activity_seen: 11
       control_fields:
         enable:
           bit: 0
