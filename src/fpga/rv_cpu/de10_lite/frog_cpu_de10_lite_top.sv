@@ -36,6 +36,8 @@ module frog_cpu_de10_lite_top
     logic pixel_clock_locked;
     logic rst;
     logic rst_25MHz;
+	 logic [11:0] joystick_adc_x;
+	 logic [11:0] joystick_adc_y;
 
     logic                 debug_halt_req;
     logic                 debug_pc_rst;
@@ -94,6 +96,23 @@ module frog_cpu_de10_lite_top
         .async_reset  (!KEY[0] || !pixel_clock_locked),
         .rst          (rst_25MHz)
     );
+
+	//----------------------------------------------------------
+	// Joystick ADC
+	//----------------------------------------------------------
+
+	frog_joystick_adc u_frog_joystick_adc (
+		 .CLOCK (MAX10_CLK1_50),
+		 .RESET (rst),
+		 .CH0   (joystick_adc_x),
+		 .CH1   (joystick_adc_y),
+		 .CH2   (),
+		 .CH3   (),
+		 .CH4   (),
+		 .CH5   (),
+		 .CH6   (),
+		 .CH7   ()
+	);
 
     //----------------------------------------------------------
     // Board IO mapping
