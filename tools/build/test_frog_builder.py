@@ -1597,7 +1597,7 @@ class RegressionRunnerTests(unittest.TestCase):
         self.assertIn("FROG_SNAKE_HEAD_LEFT_GLYPH", snake)
         self.assertIn("FROG_SNAKE_HEAD_UP_GLYPH", snake)
         self.assertIn("FROG_SNAKE_HEAD_DOWN_GLYPH", snake)
-        self.assertIn("PRESS ENTER TO START", snake)
+        self.assertIn("CLICK STICK / ENTER TO START", snake)
         self.assertIn("PRESS ENTER TO START", runner)
         self.assertIn("event.key == FROG_KEY_SPACE", tetris)
         self.assertIn("FROG_TETRIS_ACTION_SOFT_DROP_RELEASE", tetris)

@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include <frog/console_input.h>
+#include <frog/directional_input.h>
 #include <frog/keyboard_input.h>
 #include <frog/mmio.h>
 #include <frog/ps2.h>
@@ -85,6 +86,7 @@ volatile uint32_t frog_demo_signature
 volatile uint32_t frog_snake_ticks;
 
 static frog_keyboard_input_t frog_snake_input;
+static frog_directional_input_t frog_snake_joystick;
 
 static void frog_snake_install_art(void)
 {
@@ -159,7 +161,7 @@ static void frog_snake_draw_frame(void)
     frog_vga_text_color_write(0x0au, 0x00u);
     (void)frog_vga_text_write_string(1u, 22u, "~ FROG SNAKE: POND PATROL ~");
     (void)frog_vga_text_write_string(
-        27u, 18u, "WASD: MOVE   P: PAUSE   R: RESTART   Q: QUIT"
+        27u, 18u, "JOYSTICK/WASD: MOVE  CLICK/P: PAUSE  R: RESTART  Q: QUIT"
     );
     (void)frog_vga_text_write_string(
         29u, 24u, "RELAXED SPEED - PIXEL-BALANCED MOTION"
@@ -177,11 +179,11 @@ static void frog_snake_draw_frame(void)
 static bool frog_snake_read_character(char *character)
 {
     frog_keyboard_event_t event;
-    frog_keyboard_poll_result_t result =
-        frog_keyboard_input_poll(&frog_snake_input, &event);
-
-    return result == FROG_KEYBOARD_POLL_EVENT &&
-           frog_console_input_feed_event(&event, character);
+    while (frog_keyboard_input_poll(&frog_snake_input, &event) ==
+           FROG_KEYBOARD_POLL_EVENT) {
+        if (frog_console_input_feed_event(&event, character)) return true;
+    }
+    return false;
 }
 
 static char frog_snake_lower(char value)
@@ -190,6 +192,51 @@ static char frog_snake_lower(char value)
         return (char)(value - 'A' + 'a');
     }
     return value;
+}
+
+typedef struct {
+    frog_input_direction_t direction;
+    char command;
+    bool toggle_pause;
+} frog_snake_controls_t;
+
+/* Last keyboard direction this tick wins; otherwise use the current tilt. */
+static frog_snake_controls_t frog_snake_read_controls(void)
+{
+    frog_snake_controls_t controls = {0, 0, false};
+    char value;
+
+    while (frog_snake_read_character(&value)) {
+        value = frog_snake_lower(value);
+        frog_input_direction_t requested = frog_directional_input_key(value);
+        if (requested != FROG_INPUT_CENTER) {
+            controls.direction = requested;
+        } else if (value == 'p') {
+            controls.toggle_pause = true;
+        } else if (value == 'r' || value == 'q') {
+            controls.command = value;
+            break;
+        }
+    }
+    if (frog_directional_input_take_press(&frog_snake_joystick)) controls.toggle_pause = true;
+    controls.direction = frog_directional_input_direction(controls.direction);
+    return controls;
+}
+
+/* Apply one request against the last movement, never an intermediate turn. */
+static frog_snake_direction_t frog_snake_turn(
+    frog_snake_direction_t current, frog_input_direction_t requested
+)
+{
+    if (requested == FROG_INPUT_UP && current != FROG_SNAKE_DOWN) return FROG_SNAKE_UP;
+    if (requested == FROG_INPUT_DOWN && current != FROG_SNAKE_UP) return FROG_SNAKE_DOWN;
+    if (requested == FROG_INPUT_LEFT && current != FROG_SNAKE_RIGHT_DIRECTION) {
+        return FROG_SNAKE_LEFT_DIRECTION;
+    }
+    if (requested == FROG_INPUT_RIGHT && current != FROG_SNAKE_LEFT_DIRECTION) {
+        return FROG_SNAKE_RIGHT_DIRECTION;
+    }
+    return current;
 }
 
 static bool frog_snake_point_used(
@@ -244,6 +291,7 @@ static void frog_snake_delay(frog_snake_direction_t direction)
     }
 
     for (delay = 0u; delay < limit; ++delay) {
+        if ((delay & 1023u) == 0u) frog_directional_input_sample(&frog_snake_joystick);
         __asm__ volatile ("" ::: "memory");
     }
 }
@@ -253,6 +301,7 @@ static bool frog_snake_wait_for_restart(void)
     char value;
 
     for (;;) {
+        if (frog_directional_input_take_press(&frog_snake_joystick)) return true;
         if (frog_snake_read_character(&value)) {
             value = frog_snake_lower(value);
             if (value == 'r') {
@@ -269,7 +318,7 @@ static void frog_snake_draw_landing(void)
 {
     frog_snake_draw_frame();
     (void)frog_vga_text_write_string(11u, 29u, "POND PATROL READY");
-    (void)frog_vga_text_write_string(13u, 27u, "PRESS ENTER TO START");
+    (void)frog_vga_text_write_string(13u, 27u, "CLICK STICK / ENTER TO START");
     (void)frog_vga_text_write_string(15u, 24u, "THE SNAKE WILL WAIT FOR YOU");
 }
 
@@ -278,6 +327,7 @@ static bool frog_snake_wait_for_start(void)
     for (;;) {
         frog_keyboard_event_t event;
 
+        if (frog_directional_input_take_press(&frog_snake_joystick)) return true;
         if (frog_keyboard_input_poll(&frog_snake_input, &event) !=
                 FROG_KEYBOARD_POLL_EVENT ||
             !event.pressed) {
@@ -319,36 +369,22 @@ static bool frog_snake_run(void)
     frog_ledr_write(1u);
 
     for (;;) {
-        char value;
+        frog_snake_controls_t controls = frog_snake_read_controls();
         frog_snake_point_t next = snake[0];
         frog_snake_point_t old_tail = snake[length - 1u];
         bool grow;
         size_t index;
 
-        while (frog_snake_read_character(&value)) {
-            value = frog_snake_lower(value);
-            if (value == 'w' && direction != FROG_SNAKE_DOWN) {
-                direction = FROG_SNAKE_UP;
-            } else if (value == 's' && direction != FROG_SNAKE_UP) {
-                direction = FROG_SNAKE_DOWN;
-            } else if (value == 'a' &&
-                       direction != FROG_SNAKE_RIGHT_DIRECTION) {
-                direction = FROG_SNAKE_LEFT_DIRECTION;
-            } else if (value == 'd' &&
-                       direction != FROG_SNAKE_LEFT_DIRECTION) {
-                direction = FROG_SNAKE_RIGHT_DIRECTION;
-            } else if (value == 'p') {
-                paused = !paused;
-            } else if (value == 'r') {
-                return true;
-            } else if (value == 'q') {
-                return false;
-            }
-        }
+        if (controls.command == 'r') return true;
+        if (controls.command == 'q') return false;
+        if (controls.toggle_pause) paused = !paused;
+        (void)frog_vga_text_write_string(2u, 30u,
+            paused ? "PAUSED - CLICK TO RESUME" : "                       ");
         if (paused) {
             frog_snake_delay(direction);
             continue;
         }
+        direction = frog_snake_turn(direction, controls.direction);
 
         if (direction == FROG_SNAKE_UP) {
             --next.y;
@@ -365,7 +401,7 @@ static bool frog_snake_run(void)
             next.y == 0u || next.y + 1u == FROG_SNAKE_HEIGHT ||
             frog_snake_point_used(snake, grow ? length : length - 1u, next)) {
             (void)frog_vga_text_write_string(
-                14u, 28u, "GAME OVER - R TO RESTART"
+                14u, 28u, "GAME OVER - R TO RESTART / CLICK"
             );
             frog_ledr_write(0x3ffu);
             return frog_snake_wait_for_restart();
@@ -410,6 +446,8 @@ int main(void)
     frog_keyboard_input_clear(&frog_snake_input);
     frog_snake_install_art();
     frog_snake_ticks = 0u;
+    // Deployment with SW held must wait for a fresh release/press.
+    frog_directional_input_init(&frog_snake_joystick);
     frog_demo_signature = FROG_SNAKE_READY;
     for (;;) {
         frog_snake_draw_landing();
