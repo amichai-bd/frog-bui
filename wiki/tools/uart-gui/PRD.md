@@ -95,3 +95,11 @@ validated 1 Mbaud board rate.
 - Existing UART CLI tests remain green.
 - Physical acceptance records the exact board, port, selected/actual transport,
   selector/artifact, actions, timings, and any failure without retrying it away.
+
+
+Game controls must accept English letter keys even when the laptop has a
+non-English keyboard layout active. Clicking the visibly labeled controller
+must activate it predictably, including after a temporary busy/disabled state.
+Keep browser form editing independent of game controls. Tic-Tac-Toe supports
+single-character marks and an optional joystick board cursor alongside its
+existing keyboard name entry and cell selection.

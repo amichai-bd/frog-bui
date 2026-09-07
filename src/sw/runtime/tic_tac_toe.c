@@ -3,6 +3,8 @@
 #include <stdint.h>
 
 #include <frog/console_input.h>
+#include <frog/csr.h>
+#include <frog/directional_input.h>
 #include <frog/keyboard_input.h>
 #include <frog/mmio.h>
 #include <frog/ps2.h>
@@ -12,6 +14,11 @@
 #define FROG_TIC_TAC_TOE_READY 0x54494354u
 #define FROG_TIC_NAME_CAPACITY 16u
 #define FROG_TIC_MAX_ROUNDS    9u
+/* 100 ms of continuous neutral at the DE10-Lite's 25 MHz CPU clock. */
+#define FROG_TIC_CENTER_CYCLES 2500000u
+#ifndef FROG_TIC_READ_CYCLES
+#define FROG_TIC_READ_CYCLES() frog_csr_read(0xb00)
+#endif
 
 static const uint8_t frog_tic_lines[8][3] = {
     {0u, 1u, 2u}, {3u, 4u, 5u}, {6u, 7u, 8u},
@@ -29,6 +36,11 @@ volatile uint32_t frog_tic_draws;
 static frog_keyboard_input_t frog_tic_input;
 static char frog_tic_x_name[FROG_TIC_NAME_CAPACITY];
 static char frog_tic_o_name[FROG_TIC_NAME_CAPACITY];
+static frog_directional_input_t frog_tic_joystick;
+static size_t frog_tic_selected;
+static bool frog_tic_stick_ready;
+static bool frog_tic_center_tracking;
+static uint32_t frog_tic_center_since;
 
 static void frog_tic_clear_line(size_t row)
 {
@@ -94,18 +106,14 @@ static void frog_tic_draw_cell(size_t index, char value)
     size_t row = rows[index];
     size_t column = columns[index];
 
-    if (value == 'X') {
-        (void)frog_vga_text_write_string(row, column, "X   X");
-        (void)frog_vga_text_write_string(row + 1u, column, "  X  ");
-        (void)frog_vga_text_write_string(row + 2u, column, "X   X");
-    } else if (value == 'O') {
-        (void)frog_vga_text_write_string(row, column, " OOO ");
-        (void)frog_vga_text_write_string(row + 1u, column, "O   O");
-        (void)frog_vga_text_write_string(row + 2u, column, " OOO ");
-    } else {
-        (void)frog_vga_text_write(
-            row + 1u, column + 2u, (uint8_t)('1' + index)
-        );
+    for (size_t offset = 0u; offset < 3u; ++offset) {
+        (void)frog_vga_text_write_string(row + offset, column, "     ");
+    }
+    (void)frog_vga_text_write(row + 1u, column + 2u,
+        value == ' ' ? (uint8_t)('1' + index) : (uint8_t)value);
+    if (index == frog_tic_selected) {
+        (void)frog_vga_text_write(row + 1u, column + 1u, (uint8_t)'[');
+        (void)frog_vga_text_write(row + 1u, column + 3u, (uint8_t)']');
     }
 }
 
@@ -135,10 +143,10 @@ static void frog_tic_draw_board(
         }
     }
     (void)frog_vga_text_write_string(
-        20u, 23u, "CHOOSE AN OPEN LILY PAD 1-9"
+        20u, 15u, "1-9: CHOOSE CELL  STICK: MOVE  CLICK: SELECT"
     );
     (void)frog_vga_text_write_string(
-        27u, 20u, "TWO PLAYERS - ONE KEYBOARD - BEST FROG WINS"
+        27u, 18u, "TWO PLAYERS - KEYBOARD / STICK - BEST FROG WINS"
     );
 
     for (index = 0u; index < 9u; ++index) {
@@ -183,19 +191,60 @@ static bool frog_tic_read_character(char *character)
            frog_console_input_feed_event(&event, character);
 }
 
+/* One step per excursion. Brief neutral crossings must not rearm the cursor. */
+static void frog_tic_move_cursor(frog_input_direction_t direction)
+{
+    size_t column = frog_tic_selected;
+    if (direction == FROG_INPUT_CENTER) {
+        uint32_t now = FROG_TIC_READ_CYCLES();
+        if (!frog_tic_center_tracking) {
+            frog_tic_center_since = now;
+            frog_tic_center_tracking = true;
+        }
+        if ((uint32_t)(now - frog_tic_center_since) >= FROG_TIC_CENTER_CYCLES) {
+            frog_tic_stick_ready = true;
+        }
+        return;
+    }
+    frog_tic_center_tracking = false;
+    if (!frog_tic_stick_ready) return;
+    frog_tic_stick_ready = false;
+    while (column >= 3u) column -= 3u;
+    if (direction == FROG_INPUT_LEFT && column != 0u) --frog_tic_selected;
+    if (direction == FROG_INPUT_RIGHT && column != 2u) ++frog_tic_selected;
+    if (direction == FROG_INPUT_UP && frog_tic_selected >= 3u) frog_tic_selected -= 3u;
+    if (direction == FROG_INPUT_DOWN && frog_tic_selected < 6u) frog_tic_selected += 3u;
+}
+
+/* Digits have priority over a simultaneous click; occupied cells never win. */
+static size_t frog_tic_choose_cell(const char board[9], char key, bool clicked)
+{
+    size_t cell = key >= '1' && key <= '9' ? (size_t)(key - '1') :
+                  clicked ? frog_tic_selected : 9u;
+    return cell < 9u && board[cell] == ' ' ? cell : 9u;
+}
+
 static size_t frog_tic_wait_for_move(const char board[9])
 {
     for (;;) {
-        char value;
+        char value = 0;
+        size_t previous = frog_tic_selected;
+        bool clicked;
+        size_t cell;
 
-        if (!frog_tic_read_character(&value)) {
-            continue;
+        (void)frog_tic_read_character(&value);
+        frog_tic_move_cursor(frog_joystick_direction());
+        if (previous != frog_tic_selected) {
+            frog_tic_draw_cell(previous, board[previous]);
+            frog_tic_draw_cell(frog_tic_selected, board[frog_tic_selected]);
         }
-        if (value >= '1' && value <= '9') {
-            size_t cell = (size_t)(value - '1');
-            if (board[cell] == ' ') {
-                return cell;
-            }
+        clicked = frog_directional_input_take_press(&frog_tic_joystick);
+        cell = frog_tic_choose_cell(board, value, clicked);
+        if (cell < 9u) {
+            frog_tic_selected = cell;
+            return cell;
+        }
+        if (clicked || (value >= '1' && value <= '9')) {
             frog_tic_clear_line(20u);
             (void)frog_vga_text_write_string(
                 20u, 29u, "CELL IS NOT AVAILABLE"
@@ -330,6 +379,10 @@ static void frog_tic_play_match(void)
         uint32_t player = (frog_tic_round - 1u) & 1u;
         char winner = ' ';
 
+        frog_tic_selected = 4u;
+        frog_tic_stick_ready = false;
+        frog_tic_center_tracking = false;
+        frog_directional_input_init(&frog_tic_joystick);
         frog_tic_draw_board(board, round_count, player);
         while (winner == ' ' && !frog_tic_full(board)) {
             size_t cell = frog_tic_wait_for_move(board);

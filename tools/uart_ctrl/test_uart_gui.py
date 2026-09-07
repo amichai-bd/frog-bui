@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
 import tempfile
 import threading
 import time
@@ -793,6 +795,15 @@ class SharedBackendProgressTests(unittest.TestCase):
 
 
 class HttpAndAssetTests(unittest.TestCase):
+    def test_actual_frontend_keyboard_handlers(self) -> None:
+        node = shutil.which("node")
+        if node is None:
+            self.skipTest("Node.js is required for the frontend keyboard handler regression")
+        subprocess.run(
+            [node, str(REPO_ROOT / "tools/uart_ctrl/test_gui_keyboard.cjs")],
+            cwd=REPO_ROOT, check=True, capture_output=True, text=True, timeout=30,
+        )
+
     @classmethod
     def setUpClass(cls) -> None:
         controller = GuiController(

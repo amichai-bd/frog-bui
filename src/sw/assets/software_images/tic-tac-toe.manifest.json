@@ -3,7 +3,7 @@
   "selector": "tic-tac-toe",
   "description": "Two-player FROG Tic-Tac-Toe match with names, rounds, scoring, and shared UART/PS2 keyboard input.",
   "entry": "_start",
-  "architecture": "rv32i",
+  "architecture": "rv32i_zicsr",
   "abi": "ilp32",
   "sources": [
     "src/sw/crt0.S",
@@ -15,6 +15,8 @@
     "src/sw/runtime/console_input.c",
     "src/sw/runtime/console_io.c",
     "src/sw/runtime/stdio.c",
+    "src/sw/runtime/joystick.c",
+    "src/sw/runtime/directional_input.c",
     "src/sw/runtime/tic_tac_toe.c",
     "src/sw/assets/frog_vga_text_seed.c",
     "src/sw/assets/frog_font_cp437.c"
@@ -35,8 +37,8 @@
     "category": "game",
     "order": 40,
     "title": "Tic-Tac-Toe",
-    "description": "Play a two-player lily-league match with large VGA marks, names, rounds, and scoring.",
-    "controls": "Press Start/Enter from the landing page, then enter two names and rounds 1-9. During play, keys 1-9 choose a square; Enter advances rounds and returns to the menu after the match.",
+    "description": "Play a two-player lily-league match with single-character VGA marks, names, rounds, and scoring.",
+    "controls": "Press Start/Enter from the landing page, then enter two names and rounds 1-9. During play, keys 1-9 choose a square; joystick tilt moves the brackets one cell (rest at center for 100 ms before moving again), and click selects an open cell; Enter advances rounds and returns to the menu after the match.",
     "accent": "amber",
     "accepted_keys": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "space", "backspace", "enter"],
     "buttons": [

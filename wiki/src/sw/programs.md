@@ -205,3 +205,32 @@ the same `snake-game` image with no input-mode selection. Laptop keyboard input
 requires focusing the GUI Games controller; physical PS/2 input does not.
 Build with `-software_image -selector snake-game -software_toolchain wsl`, then
 use GUI Games / FROG Snake / Play to deploy through the existing UART loader.
+
+
+## Tic-Tac-Toe joystick board selection
+
+The `tic-tac-toe` selector preserves its name entry (`%15s`, one word of at most
+15 characters, Backspace editing), round count 1-9, digits 1-9 selection, and
+Enter between rounds. Names retain case; the GUI accepts letters, digits and
+Space/Backspace/Enter. Space separates words in `%s`; it is not a multiword-name
+feature.
+
+A bracket cursor starts at cell 5 each round. Joystick directions move one cell
+left/right/up/down, clamp at edges, and require 100 ms of continuous CENTER
+before another step. A single neutral sample, threshold chatter, or a brief
+center crossing while the stick springs back cannot rearm movement. The same
+neutral qualification applies at round start. Time comes from the existing
+CPU cycle counter (2,500,000 cycles at 25 MHz); the selector declares Zicsr
+for that read. Joystick ADC thresholds and the shared direction API are unchanged.
+Directions come from `frog_joystick_direction()`; button edges come from the
+shared directional-input helper. No raw ADC thresholds live in this game.
+Click chooses the highlighted open cell for the current player. An occupied
+cell leaves the turn unchanged. Digits take priority over a simultaneous click.
+Holding the button cannot place the next player's mark. Each occupied cell
+renders exactly one normal X/O at its center, with brackets around the selected
+cell. Match scoring, names and board dimensions are unchanged.
+
+Host tests cover real Set-2 name entry through stdio, Backspace, digit selection,
+cursor boundaries/recentering, occupied cells, and exact X/O cell counts.
+Cursor tests cover all 36 cell/direction combinations, held tilts, brief neutral
+glitches, the exact 100 ms boundary, and cycle-counter wraparound.
