@@ -15,7 +15,7 @@ package rv_pkg;
     parameter logic [RV_ADDR_W-1:0] RV_RESET_PC = 32'h0000_0000;
 
     // BEGIN GENERATED FROG MEMORY MAP
-    // Generated from cfg/memory_map.yaml (deb9647e3588ac6ff505cfb51f8819e450070c7e548a41ab2207bb9c5db73a37); do not edit.
+    // Generated from cfg/memory_map.yaml (45977e2964961f8c50a5a5dc29ddd7a87af4ba07c93aa80cd7854248b75b44a1); do not edit.
     parameter int FROG_IMEM_SIZE_BYTES = 32'h0001_0000; // cfg: regions.imem.size
     parameter int FROG_DMEM_SIZE_BYTES = 32'h0001_0000; // cfg: regions.dmem.size
     parameter int FROG_IMEM_SIZE_WORDS = FROG_IMEM_SIZE_BYTES / 4;
@@ -70,6 +70,8 @@ package rv_pkg;
     parameter logic [31:0] MMIO_HEX5_OFFSET = 32'h0000_0034; // cfg: registers.board.offsets.hex5
     parameter logic [31:0] MMIO_LEDR_OFFSET = 32'h0000_0038; // cfg: registers.board.offsets.ledr
     parameter logic [31:0] MMIO_SW_OFFSET = 32'h0000_003c; // cfg: registers.board.offsets.switches
+    parameter logic [31:0] MMIO_JOYSTICK_X_OFFSET = 32'h0000_0058; // cfg: registers.board.offsets.joystick_x
+    parameter logic [31:0] MMIO_JOYSTICK_Y_OFFSET = 32'h0000_005c; // cfg: registers.board.offsets.joystick_y
     parameter logic [31:0] MMIO_KEY_OFFSET = 32'h0000_0040; // cfg: registers.board.offsets.keys
     parameter logic [31:0] MMIO_VGA_TEXT_COLOR_OFFSET = 32'h0000_0044; // cfg: registers.board.offsets.vga_text_color
     parameter logic [31:0] MMIO_VGA_STATUS_OFFSET = 32'h0000_0048; // cfg: registers.board.offsets.vga_status
@@ -88,6 +90,8 @@ package rv_pkg;
     parameter logic [31:0] MMIO_UART_CONTROL_WR_MASK = 32'h0000_0003; // cfg: registers.uart_ctrl.write_masks.control
     parameter int          MMIO_UART_CONTROL_CLEAR_RX_BIT = 0; // cfg: registers.uart_ctrl.application_input.control_fields.clear_rx
     parameter int          MMIO_UART_CONTROL_CLEAR_ERRORS_BIT = 1; // cfg: registers.uart_ctrl.application_input.control_fields.clear_errors
+    parameter logic [31:0] MMIO_JOYSTICK_X_RD_MASK = 32'h0000_0fff; // cfg: registers.board.read_masks.joystick_x
+    parameter logic [31:0] MMIO_JOYSTICK_Y_RD_MASK = 32'h0000_0fff; // cfg: registers.board.read_masks.joystick_y
     parameter logic [31:0] MMIO_HEX_WR_MASK = 32'h0000_00ff; // cfg: registers.board.write_masks.hex0_hex5
     parameter logic [31:0] MMIO_LEDR_WR_MASK = 32'h0000_03ff; // cfg: registers.board.write_masks.ledr
     parameter logic [31:0] MMIO_VGA_TEXT_COLOR_WR_MASK = 32'h0000_00ff; // cfg: registers.board.write_masks.vga_text_color
@@ -522,6 +526,8 @@ package rv_pkg;
     parameter logic [7:0] HOST_MEM_STATUS_ERROR = 8'h02;
 
     typedef struct packed {
+        logic [11:0] joystick_x;
+        logic [11:0] joystick_y;
         logic [9:0] sw;
         logic [1:0] key;
         logic       ps2_clk;

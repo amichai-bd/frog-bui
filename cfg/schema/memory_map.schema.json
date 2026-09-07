@@ -173,7 +173,7 @@
       "additionalProperties": false,
       "required": [
         "hex0", "hex1", "hex2", "hex3", "hex4", "hex5", "ledr", "switches",
-        "keys", "vga_text_color", "vga_status", "ps2_data", "ps2_status", "ps2_control"
+        "keys", "vga_text_color", "vga_status", "ps2_data", "ps2_status", "ps2_control", "joystick_x", "joystick_y"
       ],
       "properties": {
         "hex0": {"$ref": "#/$defs/unsigned"},
@@ -189,13 +189,15 @@
         "vga_status": {"$ref": "#/$defs/unsigned"},
         "ps2_data": {"$ref": "#/$defs/unsigned"},
         "ps2_status": {"$ref": "#/$defs/unsigned"},
-        "ps2_control": {"$ref": "#/$defs/unsigned"}
+        "ps2_control": {"$ref": "#/$defs/unsigned"},
+        "joystick_x": {"$ref": "#/$defs/unsigned"},
+        "joystick_y": {"$ref": "#/$defs/unsigned"}
       }
     },
     "boardAccess": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["hex0_hex5", "ledr", "switches", "keys", "vga_text_color", "vga_status", "ps2_data", "ps2_status", "ps2_control"],
+      "required": ["hex0_hex5", "ledr", "switches", "keys", "vga_text_color", "vga_status", "ps2_data", "ps2_status", "ps2_control", "joystick_x", "joystick_y"],
       "properties": {
         "hex0_hex5": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
         "ledr": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
@@ -205,13 +207,15 @@
         "vga_status": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
         "ps2_data": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
         "ps2_status": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
-        "ps2_control": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]}
+        "ps2_control": {"enum": ["rw", "ro", "ro_pop_on_read", "rw_w1p"]},
+        "joystick_x": {"enum": ["ro"]},
+        "joystick_y": {"enum": ["ro"]}
       }
     },
     "readMasks": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["hex0_hex5", "ledr", "switches", "keys", "vga_text_color", "vga_status", "ps2_data", "ps2_status", "ps2_control"],
+      "required": ["hex0_hex5", "ledr", "switches", "keys", "vga_text_color", "vga_status", "ps2_data", "ps2_status", "ps2_control", "joystick_x", "joystick_y"],
       "properties": {
         "hex0_hex5": {"$ref": "#/$defs/unsigned"},
         "ledr": {"$ref": "#/$defs/unsigned"},
@@ -221,7 +225,9 @@
         "vga_status": {"$ref": "#/$defs/unsigned"},
         "ps2_data": {"$ref": "#/$defs/unsigned"},
         "ps2_status": {"$ref": "#/$defs/unsigned"},
-        "ps2_control": {"$ref": "#/$defs/unsigned"}
+        "ps2_control": {"$ref": "#/$defs/unsigned"},
+        "joystick_x": {"$ref": "#/$defs/unsigned"},
+        "joystick_y": {"$ref": "#/$defs/unsigned"}
       }
     },
     "writeMasks": {

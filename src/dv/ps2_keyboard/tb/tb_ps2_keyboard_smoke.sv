@@ -31,6 +31,8 @@ module tb_ps2_keyboard_smoke;
         .rst            (rst),
         .ready_Q103H    (ready_Q103H),
         .req_Q103H      (req_Q103H),
+        .host_req       ('0),
+        .host_rd_word   (),
         .fpga_inputs    (fpga_inputs),
         .vga_status     (vga_status),
         .ps2_status     (ps2_status),

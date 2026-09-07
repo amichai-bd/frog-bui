@@ -110,6 +110,10 @@ module rv_mmio
             rv_pkg::MMIO_LEDR_OFFSET:           host_rd_word_Q103H = mmio_regs.ledr;
             rv_pkg::MMIO_SW_OFFSET:             host_rd_word_Q103H = {22'b0, fpga_inputs.sw};
             rv_pkg::MMIO_KEY_OFFSET:            host_rd_word_Q103H = {30'b0, fpga_inputs.key};
+            rv_pkg::MMIO_JOYSTICK_X_OFFSET: host_rd_word_Q103H =
+                {20'b0, fpga_inputs.joystick_x} & rv_pkg::MMIO_JOYSTICK_X_RD_MASK;
+            rv_pkg::MMIO_JOYSTICK_Y_OFFSET: host_rd_word_Q103H =
+                {20'b0, fpga_inputs.joystick_y} & rv_pkg::MMIO_JOYSTICK_Y_RD_MASK;
             rv_pkg::MMIO_VGA_TEXT_COLOR_OFFSET: host_rd_word_Q103H = mmio_regs.vga_text_color;
             rv_pkg::MMIO_VGA_STATUS_OFFSET:     host_rd_word_Q103H = vga_status_word;
             rv_pkg::MMIO_PS2_DATA_OFFSET:       host_rd_word_Q103H = ps2_data_word;
@@ -144,6 +148,10 @@ module rv_mmio
             rv_pkg::MMIO_LEDR_OFFSET:           rd_word_Q103H = mmio_regs.ledr;
             rv_pkg::MMIO_SW_OFFSET:             rd_word_Q103H = {22'b0, fpga_inputs.sw};
             rv_pkg::MMIO_KEY_OFFSET:            rd_word_Q103H = {30'b0, fpga_inputs.key};
+            rv_pkg::MMIO_JOYSTICK_X_OFFSET: rd_word_Q103H =
+                {20'b0, fpga_inputs.joystick_x} & rv_pkg::MMIO_JOYSTICK_X_RD_MASK;
+            rv_pkg::MMIO_JOYSTICK_Y_OFFSET: rd_word_Q103H =
+                {20'b0, fpga_inputs.joystick_y} & rv_pkg::MMIO_JOYSTICK_Y_RD_MASK;
             rv_pkg::MMIO_VGA_TEXT_COLOR_OFFSET: rd_word_Q103H = mmio_regs.vga_text_color;
             rv_pkg::MMIO_VGA_STATUS_OFFSET:     rd_word_Q103H = vga_status_word;
             rv_pkg::MMIO_PS2_DATA_OFFSET:       rd_word_Q103H = ps2_data_word;

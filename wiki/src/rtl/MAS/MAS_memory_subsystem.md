@@ -272,3 +272,17 @@ generated parameter block. Run `python tools/build/frog_builder.py
 -memory_map_generate -json` after intentional YAML changes and never edit the
 block directly. Invalid containment, overlap, offset, mask, field, or generated
 drift is a hard config/RTL failure.
+
+## Joystick Input Registers
+
+The canonical map adds `JOYSTICK_X` and `JOYSTICK_Y` at MMIO offsets `0x58`
+and `0x5c`. Both return the latest platform-domain 12-bit sample from
+`t_fpga_inputs.joystick_x/y`, zero-extended to 32 bits. The generated read masks
+are `0x00000fff`. CPU and live host/debug reads use the same values and existing
+independent registered response timing. CPU Q104H data holds when
+`ready_Q103H` is low. Accepted reads have no side effects; writes with any
+byte enables are ignored. Existing load/host shaping handles byte and halfword
+accesses. X/Y are independently updated, so a pair of reads is not a coherent
+snapshot. The board sampler resets to zero; portable callers drive these input
+fields explicitly. No additional MMIO state, UART opcode, or host arbitration
+is introduced. Offsets starting at `0x60` remain unmapped until allocated.

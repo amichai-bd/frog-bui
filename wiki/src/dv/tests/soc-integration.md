@@ -120,3 +120,22 @@ Those remain builder-owned FPGA and hardware-acceptance evidence.
 
 Connected-board UART reliability remains separate evidence; this simulation
 result neither replaces nor weakens that physical acceptance boundary.
+
+## Joystick Digital Boundary
+
+Level0 `mmio-register-smoke` injects tagged ADC responses into
+`frog_joystick_sampler`, verifies alternating commands/backpressure and reset,
+then drives the resulting `t_fpga_inputs` through `rv_mmio`. It checks zero,
+full-scale, midrange, alternating-bit values, independent CPU/host reads,
+every nonzero write-lane mask on both read-only registers, and held Q104H data.
+It simulates no physical ADC primitive. Run
+`python tools/build/frog_builder.py -mmio_smoke`.
+
+The existing `c-smoke` SoC selector injects X=`0xa5a`, Y=`0x5a5`. CPU-executed
+public C accessors echo all 12 bits via HEX1..4; host MMIO verifies those echoes
+and reads joystick words plus a nonzero byte lane. The retire model recognizes
+joystick MMIO as dynamic external input; independent expected-value checks live
+in these directed oracles. Run `python tools/build/frog_builder.py
+-software_image_sim -selector c-smoke -software_toolchain wsl` on Windows.
+The host platform-library harness separately exhausts all 4096 API values.
+Analog accuracy and physical orientation require board acceptance.

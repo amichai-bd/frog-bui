@@ -99,6 +99,13 @@ module frog_cpu_de10_lite_top
     // Board IO mapping
     //----------------------------------------------------------
 
+    frog_de10_joystick u_frog_de10_joystick (
+        .ref_clk_50MHz (MAX10_CLK1_50), .rst_ref (rst_ref),
+        .clk (clk_25MHz), .rst (rst_soc),
+        .joystick_x (fpga_inputs.joystick_x),
+        .joystick_y (fpga_inputs.joystick_y)
+    );
+
     assign fpga_inputs.sw       = SW;
     assign fpga_inputs.key      = ~KEY;
     assign fpga_inputs.ps2_clk  = PS2_CLK;

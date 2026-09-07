@@ -33,3 +33,9 @@ It requires `Regfile TB summary:` and `RESULT: PASS`, and covers x0, all legal
 addresses, dual asynchronous reads, Q104H collision bypass, back-to-back
 writes, reset, suppression, and X/Z address behavior. The level remains a
 planned contract in hosted dry-runs.
+
+The joystick extension also repairs two stale harness contracts encountered
+while running this gate: UART uses its current `UART host TB summary:` marker,
+and the standalone PS/2 MMIO test ties the unused host request to idle so
+unknown host controls cannot corrupt FIFO side effects. No peripheral RTL
+behavior changes are needed for these repairs.

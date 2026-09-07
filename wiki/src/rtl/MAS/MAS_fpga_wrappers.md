@@ -84,3 +84,43 @@ testbench clocks; board pin and clock constraints are checked structurally.
 ## Issue #133 Direct Sequential Exceptions
 
 The FPGA wrappers retain source-tagged direct sequential exceptions only for `clock` (portable divider/PLL wrapper), `cdc` (asynchronous assertion/synchronous reset release), and `elaboration` (divider parameter guard). The #32 `altsyncram` helpers are the explicitly documented board-RAM exception, while the VGA lane selector uses `DFF`. These cases are listed in the structural audit and checked by `rtl_structure_check.py`; they do not authorize ordinary board state to bypass shared macros.
+
+## Analog Joystick X/Y
+
+`frog_de10_joystick` owns the board-only binding of the generated
+`frog_joystick_adc` modular ADC control core. `frog_joystick_sampler` owns
+alternating commands and the two retained samples. Neither implements SW/button.
+The owning task explicitly requested work on `feature/joystick-support`.
+
+The wrapper receives `ref_clk_50MHz`, `rst_ref`, platform `clk` and `rst` and
+outputs `joystick_x[11:0]` and `joystick_y[11:0]`. A dedicated ALTPLL C0 derives
+10 MHz from the physical 50 MHz reference using multiply 1/divide 5, with a
+20,000 ps reference period and a five-bit output bus. The modular core owns
+ADC-clock conversion/CDC; its command and response interfaces both use the
+25 MHz platform clock. There is no asynchronous multi-bit sample bus between
+FROG modules. `rv_button_reset_sync` asserts ADC reset on platform reset or
+PLL lock loss and releases it after two platform edges. The CPU stays usable
+if the ADC is not locked; readings are zero during that condition.
+
+The sampler drives valid continuously outside reset, selecting channel 1 for
+Arduino A0/X and channel 2 for A1/Y. Both packet flags are asserted for each
+single-conversion command. `select_y`/`next_select_y` toggles only on accepted
+commands. Command fields remain stable under backpressure. Tagged valid
+responses update `joystick_x`/`next_joystick_x` or
+`joystick_y`/`next_joystick_y`; other channel tags are ignored. All three
+ordinary flops use `DFF_RST`, reset to zero, and have no stage suffix because
+this is a peripheral interface outside the CPU pipeline. There are no new
+direct sequential exceptions. The wrapper reuses the existing reset CDC helper.
+
+Each axis is the latest completed sample; consecutive X/Y MMIO reads are not
+an atomic pair. Values are unsigned raw counts with no centering, dead zone,
+scaling, interrupt, FIFO, or button semantics. Portable board simulation
+returns zero; digital tests inject tagged responses into the sampler and
+samples into `t_fpga_inputs`. `FROG_ASSERT_STABLE_WHEN` checks stalled commands
+and `FROG_ASSERT_KNOWN` checks samples; directed DV mirrors these invariants
+because ModelSim ASE does not execute the assertion macros.
+
+The board top passes the samples through `t_fpga_inputs` into the existing
+memory subsystem and both MMIO read paths. FPGA/IP generation, hardware
+scaling, and board acceptance are described in
+[the joystick guide](../../fpga/de10_lite/joystick.md).

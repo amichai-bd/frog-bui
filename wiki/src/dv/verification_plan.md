@@ -346,3 +346,12 @@ malformed numbers, and stale consumers. DV testbenches consume generated
 `rv_pkg` constants or canonical manifest metadata; a literal used solely as a
 protocol stimulus is not an architecture assertion. Dry-run/config checks may
 report PASS only when the canonical parse and generated drift check pass.
+
+## Analog Joystick Coverage
+
+`mmio-register-smoke` checks digital ADC response capture through CPU/host MMIO,
+including reset, backpressure, changing axes, all write masks and held reads.
+`c-smoke` exercises both public accessors on the CPU and independently checks
+HEX echoes and live host reads. The host C harness exhausts raw API values and
+reserved masks. No analog primitive simulation is claimed; physical acceptance
+is described in `wiki/src/fpga/de10_lite/joystick.md`.

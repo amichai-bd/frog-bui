@@ -70,3 +70,9 @@ QPF/QSF/SDC, RTL, and `build.yaml` are source. Quartus databases,
 `output_files/`, generated projects, reports, MIF/SOF/POF files, and local
 programmer state are ignored output under the builder-owned `workdir/fpga/`
 flow.
+
+## Analog Joystick
+
+Arduino A0/A1 feed ADC1 channels 1/2 through `frog_de10_joystick` and the
+existing typed platform inputs. See [joystick integration and acceptance](joystick.md).
+The checked-in Qsys description is source; generated HDL/QIP is builder output.

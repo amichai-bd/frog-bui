@@ -711,8 +711,21 @@ static bool test_ps2_adapter_behavior(void)
     return true;
 }
 
+static bool test_joystick_api(void)
+{
+    for (uint32_t value = 0; value <= 4095u; value++) {
+        mmio_words[FROG_MMIO_JOYSTICK_X_OFFSET / 4u] = value | 0xfffff000u;
+        mmio_words[FROG_MMIO_JOYSTICK_Y_OFFSET / 4u] = (4095u - value) | 0xfffff000u;
+        CHECK(frog_joystick_x_read() == value);
+        CHECK(frog_joystick_y_read() == 4095u - value);
+        CHECK(mmio_words[FROG_MMIO_JOYSTICK_X_OFFSET / 4u] == (value | 0xfffff000u));
+    }
+    return true;
+}
+
 int main(void)
 {
+    if (!test_joystick_api()) return 1;
     if (!test_vga_text_boundaries() ||
         !test_vga_font_boundaries() ||
         !test_keyboard_behavior() ||

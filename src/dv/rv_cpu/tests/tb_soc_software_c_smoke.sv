@@ -38,6 +38,8 @@ module tb_soc_software_c_smoke
             $fatal(1);
         end
 
+        u_harness.fpga_inputs.joystick_x = 12'ha5a;
+        u_harness.fpga_inputs.joystick_y = 12'h5a5;
         tb_config.program_path = "imem.hex";
         env = new(
             u_harness.tb_if,
@@ -60,6 +62,28 @@ module tb_soc_software_c_smoke
             EXPECTED_SIGNATURE_ADDRESS, EXPECTED_SIGNATURE_VALUE,
             32'hffff_ffff, oracle_checks, oracle_errors
         );
+        // CPU-executed public C accessors must echo both complete raw samples.
+        u_harness.expect_host_word(SELECTOR, image_sha256, "joystick-x-low",
+            FROG_MMIO_BASE_ADDR + MMIO_HEX1_OFFSET, 32'h5a,
+            '1, oracle_checks, oracle_errors);
+        u_harness.expect_host_word(SELECTOR, image_sha256, "joystick-x-high",
+            FROG_MMIO_BASE_ADDR + MMIO_HEX2_OFFSET, 32'ha,
+            '1, oracle_checks, oracle_errors);
+        u_harness.expect_host_word(SELECTOR, image_sha256, "joystick-y-low",
+            FROG_MMIO_BASE_ADDR + MMIO_HEX3_OFFSET, 32'ha5,
+            '1, oracle_checks, oracle_errors);
+        u_harness.expect_host_word(SELECTOR, image_sha256, "joystick-y-high",
+            FROG_MMIO_BASE_ADDR + MMIO_HEX4_OFFSET, 32'h5,
+            '1, oracle_checks, oracle_errors);
+        u_harness.expect_host_word(SELECTOR, image_sha256, "joystick-host-x",
+            FROG_MMIO_BASE_ADDR + MMIO_JOYSTICK_X_OFFSET, 32'ha5a,
+            '1, oracle_checks, oracle_errors);
+        u_harness.expect_host_word(SELECTOR, image_sha256, "joystick-host-y",
+            FROG_MMIO_BASE_ADDR + MMIO_JOYSTICK_Y_OFFSET, 32'h5a5,
+            '1, oracle_checks, oracle_errors);
+        u_harness.expect_host_byte(SELECTOR, image_sha256, "joystick-host-x-byte1",
+            FROG_MMIO_BASE_ADDR + MMIO_JOYSTICK_X_OFFSET + 1, 8'ha,
+            oracle_checks, oracle_errors);
         u_harness.expect_text_string(
             SELECTOR, image_sha256, 6, 1, "=0",
             oracle_checks, oracle_errors

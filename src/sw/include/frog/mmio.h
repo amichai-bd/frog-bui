@@ -57,6 +57,18 @@ static inline uint32_t frog_keys_read(void)
     return frog_mmio_read32(FROG_MMIO_KEY_OFFSET) & FROG_MMIO_KEYS_MASK;
 }
 
+static inline uint32_t frog_joystick_x_read(void)
+{
+    return frog_mmio_read32(FROG_MMIO_JOYSTICK_X_OFFSET) &
+           FROG_MMIO_JOYSTICK_X_MASK;
+}
+
+static inline uint32_t frog_joystick_y_read(void)
+{
+    return frog_mmio_read32(FROG_MMIO_JOYSTICK_Y_OFFSET) &
+           FROG_MMIO_JOYSTICK_Y_MASK;
+}
+
 // Color indices use IRGB nibbles: foreground in [7:4], background in [3:0].
 static inline void frog_vga_text_color_write(uint8_t foreground, uint8_t background)
 {

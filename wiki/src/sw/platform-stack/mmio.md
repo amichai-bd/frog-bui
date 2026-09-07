@@ -63,3 +63,18 @@ classes, PS/2 fields, and VGA status bits are canonical in
 `mmio.h` owns typed accessors and behavior but no numeric address table. The
 semantic validator rejects out-of-region offsets, collisions, invalid masks,
 overlapping fields, and reset values that set reserved bits.
+
+## Analog Joystick
+
+`<frog/mmio.h>` provides `uint32_t frog_joystick_x_read(void)` and
+`uint32_t frog_joystick_y_read(void)`. Each performs one volatile read using
+generated offsets and masks from `cfg/memory_map.yaml`, returning 0..4095.
+They return raw samples without calibration, dead-zone processing, or button
+support. The pair is not an atomic snapshot. Hardware reset clears readings
+until conversions complete. Board scaling and acceptance are in
+[the joystick guide](../../fpga/de10_lite/joystick.md).
+
+The host C harness checks every 12-bit value and reserved-bit masking. The
+`c-smoke` image uses both accessors and echoes their bytes into HEX1..4;
+its SoC test drives independent nonzero axes and checks the echo through host
+MMIO, in addition to direct word/byte joystick host reads.

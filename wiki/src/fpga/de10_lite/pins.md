@@ -71,3 +71,11 @@ published 2017-06-12). Those sources define physical board connectivity;
 - Do not infer connector voltage compatibility from a logical port name.
 - Any pin change updates this page and the QSF together and requires board-level
   review before programming.
+
+## Analog Inputs
+
+Joystick VRx uses Arduino A0/ADC_IN0 (ADC1 channel 1); VRy uses A1/ADC_IN1
+(ADC1 channel 2). These are dedicated analog routes selected by the ADC core,
+not new digital top-level ports. Retain 3.3 V joystick power and common ground;
+SW is unconnected. The board front end scales a 5 V input range, so see
+[the joystick guide](joystick.md) for expected raw counts and calibration.

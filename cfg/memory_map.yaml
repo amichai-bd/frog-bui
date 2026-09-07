@@ -143,11 +143,15 @@ registers:
       ps2_data: 0x4c
       ps2_status: 0x50
       ps2_control: 0x54
+      joystick_x: 0x58
+      joystick_y: 0x5c
     access:
       hex0_hex5: rw
       ledr: rw
       switches: ro
       keys: ro
+      joystick_x: ro
+      joystick_y: ro
       vga_text_color: rw
       vga_status: ro
       ps2_data: ro_pop_on_read
@@ -158,6 +162,8 @@ registers:
       ledr: 0x000003ff
       switches: 0x000003ff
       keys: 0x00000003
+      joystick_x: 0x00000fff
+      joystick_y: 0x00000fff
       vga_text_color: 0x000000ff
       vga_status: 0x00000007
       ps2_data: 0x000003ff

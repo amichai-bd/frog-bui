@@ -13,5 +13,8 @@ create_generated_clock -name soc_clk_25 -source [get_ports {MAX10_CLK1_50}] \
 # owns synchronization or protocol sampling; no synchronous input delay applies.
 set_false_path -from [get_ports {KEY[*] UART_RXD PS2_CLK PS2_DAT}]
 
+# Derive the dedicated ADC PLL C0 clock (10 MHz).
+derive_pll_clocks
+
 # Apply Quartus device/model clock uncertainty.
 derive_clock_uncertainty

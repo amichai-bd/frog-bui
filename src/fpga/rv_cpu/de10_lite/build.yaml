@@ -87,3 +87,11 @@ generated_ignored:
   - "*.mif"
   - "*.sof"
   - "*.pof"
+
+# Generated vendor HDL/QIP stays in the materialized project.
+adc_ip:
+  source: frog_joystick_adc.qsys
+  output: frog_joystick_adc
+  qip: frog_joystick_adc/synthesis/frog_joystick_adc.qip
+  tool: qsys-generate
+  quartus_version: 25.1

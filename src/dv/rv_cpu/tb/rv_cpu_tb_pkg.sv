@@ -350,7 +350,8 @@ package rv_cpu_tb_pkg;
             if (offset inside {
                 MMIO_STATUS_OFFSET, MMIO_CONTROL_OFFSET,
                 MMIO_RX_DATA_OFFSET, MMIO_TX_DATA_OFFSET,
-                MMIO_SW_OFFSET, MMIO_KEY_OFFSET, MMIO_VGA_STATUS_OFFSET
+                MMIO_SW_OFFSET, MMIO_KEY_OFFSET, MMIO_VGA_STATUS_OFFSET,
+                MMIO_JOYSTICK_X_OFFSET, MMIO_JOYSTICK_Y_OFFSET
             })
                 return 1'b1;
             return 1'b0;

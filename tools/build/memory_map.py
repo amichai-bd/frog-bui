@@ -46,11 +46,11 @@ UART_CONTROL_FIELD_NAMES = ("clear_rx", "clear_errors")
 BOARD_OFFSET_NAMES = (
     "hex0", "hex1", "hex2", "hex3", "hex4", "hex5", "ledr", "switches",
     "keys", "vga_text_color", "vga_status", "ps2_data", "ps2_status",
-    "ps2_control",
+    "ps2_control", "joystick_x", "joystick_y",
 )
 BOARD_ACCESS_NAMES = (
     "hex0_hex5", "ledr", "switches", "keys", "vga_text_color", "vga_status",
-    "ps2_data", "ps2_status", "ps2_control",
+    "ps2_data", "ps2_status", "ps2_control", "joystick_x", "joystick_y",
 )
 BOARD_READ_MASK_NAMES = BOARD_ACCESS_NAMES
 BOARD_WRITE_MASK_NAMES = (
@@ -867,6 +867,7 @@ def render_sv_block(model: MemoryMapModel) -> str:
         ("tx_data", "TX_DATA"), ("debug_addr", "DEBUG_ADDR"), ("debug_data", "DEBUG_DATA"),
         ("hex0", "HEX0"), ("hex1", "HEX1"), ("hex2", "HEX2"), ("hex3", "HEX3"),
         ("hex4", "HEX4"), ("hex5", "HEX5"), ("ledr", "LEDR"), ("switches", "SW"),
+        ("joystick_x", "JOYSTICK_X"), ("joystick_y", "JOYSTICK_Y"),
         ("keys", "KEY"), ("vga_text_color", "VGA_TEXT_COLOR"), ("vga_status", "VGA_STATUS"),
         ("ps2_data", "PS2_DATA"), ("ps2_status", "PS2_STATUS"), ("ps2_control", "PS2_CONTROL"),
     ]
@@ -890,6 +891,8 @@ def render_sv_block(model: MemoryMapModel) -> str:
         f"    parameter logic [31:0] MMIO_UART_CONTROL_WR_MASK = {_sv_hex(uart_wr['control'])}; // cfg: registers.uart_ctrl.write_masks.control",
         f"    parameter int          MMIO_UART_CONTROL_CLEAR_RX_BIT = {_uart_field(model, 'control_fields', 'clear_rx')[0]}; // cfg: registers.uart_ctrl.application_input.control_fields.clear_rx",
         f"    parameter int          MMIO_UART_CONTROL_CLEAR_ERRORS_BIT = {_uart_field(model, 'control_fields', 'clear_errors')[0]}; // cfg: registers.uart_ctrl.application_input.control_fields.clear_errors",
+        f"    parameter logic [31:0] MMIO_JOYSTICK_X_RD_MASK = {_sv_hex(rd['joystick_x'])}; // cfg: registers.board.read_masks.joystick_x",
+        f"    parameter logic [31:0] MMIO_JOYSTICK_Y_RD_MASK = {_sv_hex(rd['joystick_y'])}; // cfg: registers.board.read_masks.joystick_y",
         f"    parameter logic [31:0] MMIO_HEX_WR_MASK = {_sv_hex(wr['hex0_hex5'])}; // cfg: registers.board.write_masks.hex0_hex5",
         f"    parameter logic [31:0] MMIO_LEDR_WR_MASK = {_sv_hex(wr['ledr'])}; // cfg: registers.board.write_masks.ledr",
         f"    parameter logic [31:0] MMIO_VGA_TEXT_COLOR_WR_MASK = {_sv_hex(wr['vga_text_color'])}; // cfg: registers.board.write_masks.vga_text_color",
@@ -946,6 +949,7 @@ def render_c_header(model: MemoryMapModel) -> str:
         ("tx_data", "TX_DATA"), ("debug_addr", "DEBUG_ADDR"), ("debug_data", "DEBUG_DATA"),
         ("hex0", "HEX0"), ("hex1", "HEX1"), ("hex2", "HEX2"), ("hex3", "HEX3"),
         ("hex4", "HEX4"), ("hex5", "HEX5"), ("ledr", "LEDR"), ("switches", "SW"),
+        ("joystick_x", "JOYSTICK_X"), ("joystick_y", "JOYSTICK_Y"),
         ("keys", "KEY"), ("vga_text_color", "VGA_TEXT_COLOR"), ("vga_status", "VGA_STATUS"),
         ("ps2_data", "PS2_DATA"), ("ps2_status", "PS2_STATUS"), ("ps2_control", "PS2_CONTROL"),
     ]
@@ -970,6 +974,8 @@ def render_c_header(model: MemoryMapModel) -> str:
         f"#define FROG_MMIO_HEX_MASK {_c_hex(wr['hex0_hex5'])}",
         f"#define FROG_MMIO_LEDR_MASK {_c_hex(wr['ledr'])}",
         f"#define FROG_MMIO_SWITCHES_MASK {_c_hex(rd['switches'])}",
+        f"#define FROG_MMIO_JOYSTICK_X_MASK {_c_hex(rd['joystick_x'])}",
+        f"#define FROG_MMIO_JOYSTICK_Y_MASK {_c_hex(rd['joystick_y'])}",
         f"#define FROG_MMIO_KEYS_MASK {_c_hex(rd['keys'])}",
         f"#define FROG_MMIO_VGA_TEXT_COLOR_MASK {_c_hex(wr['vga_text_color'])}",
         f"#define FROG_MMIO_VGA_STATUS_MASK {_c_hex(rd['vga_status'])}",
