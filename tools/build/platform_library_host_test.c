@@ -720,6 +720,13 @@ static bool test_joystick_api(void)
         CHECK(frog_joystick_y_read() == 4095u - value);
         CHECK(mmio_words[FROG_MMIO_JOYSTICK_X_OFFSET / 4u] == (value | 0xfffff000u));
     }
+    mmio_words[FROG_MMIO_JOYSTICK_STATUS_OFFSET / 4u] = 0xfffffffeu;
+    CHECK(frog_joystick_button_pressed() == 0u);
+    CHECK(mmio_words[FROG_MMIO_JOYSTICK_STATUS_OFFSET / 4u] == 0xfffffffeu);
+    mmio_words[FROG_MMIO_JOYSTICK_STATUS_OFFSET / 4u] = 0xffffffffu;
+    CHECK(frog_joystick_button_pressed() == 1u);
+    CHECK(frog_joystick_button_pressed() == 1u);
+    CHECK(mmio_words[FROG_MMIO_JOYSTICK_STATUS_OFFSET / 4u] == 0xffffffffu);
     return true;
 }
 

@@ -1,8 +1,45 @@
-# Analog Joystick X/Y
+# Joystick X/Y And Pushbutton
 
 FROG reads Arduino A0/A1 using the MAX 10 ADC and exposes raw 12-bit samples
 to both CPU software and the existing UART host memory interface. The joystick
-SW/button is not implemented.
+SW/button uses Arduino D2 with synchronized, debounced read-only status.
+
+## Pushbutton Wiring
+
+D2 was unused before this extension: the source QSF assigned Arduino D0/AB5
+and D1/AB6 to UART, and V10/W10 on the separate GPIO header to PS/2; no existing
+port used AB7. The [Terasic manual, figure 3-18 and table 3-7](https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/73/DE10_2D00_Lite_5F00_User_5F00_Manual.pdf#page=33)
+maps **Arduino D2 / Arduino_IO2 to FPGA AB7**. Connect SW to the digital-header
+socket marked **2**, adjacent to D1/TX and D3 (third contact counting from D0/RX).
+Do not connect it to analog A2 or the separate GPIO[2] header signal.
+
+With power off, build this connection using a 10 kOhm resistor:
+
+```text
+DE10-Lite 3.3 V ---- 10 kOhm ----+---- Arduino D2 (FPGA AB7)
+                               |
+                           joystick SW
+                               |
+                    switch closes when pressed
+                               |
+joystick GND ------------------+---- DE10-Lite GND (existing)
+```
+
+One resistor lead goes to board 3.3 V (the same supply as the joystick); the
+other goes to the joined SW/D2 node. The resistor is a pull-up, not a series
+resistor between SW and D2. Keep the existing common ground. Do not connect any
+joystick lead or pull-up to 5 V. No additional pull-down is required. The QSF
+also explicitly enables a weak pull-up on `JOYSTICK_SW_N` as a backup; the
+external resistor is the physical wiring contract. Released SW should measure
+about 3.3 V to GND; pressed SW should measure near 0 V (about 0.33 mA through
+the external resistor). Check these voltages before the eventual button test.
+
+Unlike the board's hardware-debounced KEY switches, this external switch is
+filtered in `frog_joystick_button`. Two preserved receiver flops synchronize
+SW into 25 MHz, then 250000 consecutive opposite samples qualify either edge
+(10 ms plus synchronization). A bounce back to the current level clears the
+counter. Short taps may intentionally be rejected; this is a level API with
+no interrupt, event queue, or software debounce requirement.
 
 ## Wiring And Raw Values
 
@@ -34,6 +71,7 @@ and `.joystick_y` carry those results into `rv_memory_subsystem` and `rv_mmio`.
 | --- | --- | --- | --- |
 | JOYSTICK_X | `0x20000058` | RO | Zero-extended latest X sample, bits 11:0 |
 | JOYSTICK_Y | `0x2000005c` | RO | Zero-extended latest Y sample, bits 11:0 |
+| JOYSTICK_STATUS | `0x20000060` | RO | Bit 0: 1 pressed, 0 released; bits 31:1 zero |
 
 `cfg/memory_map.yaml` owns the addresses and masks; the builder regenerates
 `rv_pkg.sv`, `memory_map.h`, and linker provenance. No generated address constant
@@ -44,7 +82,11 @@ Reset and PLL lock loss clear the samples until new conversions complete.
 
 Software includes `<frog/mmio.h>` and calls `frog_joystick_x_read()` or
 `frog_joystick_y_read()`. Each returns a masked `uint32_t` raw count. This task
-adds no scaling, calibration, interrupt, button, or UART protocol extension.
+adds no scaling, calibration, interrupt, or UART protocol extension.
+`frog_joystick_button_pressed()` returns a `uint32_t` 0 or 1 from one volatile
+status read. Reads do not clear it; all CPU/host writes are ignored. Reset
+reports released until a held switch qualifies again. The button is independent
+of ADC PLL lock and cannot reset the CPU or stop X/Y sampling.
 
 ## IP Source And Manual-Experiment Review
 
@@ -114,13 +156,15 @@ not call the API, because the live host MMIO path also consumes the samples.
 
 ## Physical Acceptance
 
-After a successful current full compile, program through the authenticated flow:
+The SW extension has not been programmed or physically tested. When programming
+is separately authorized, use a successful current full compile through the
+authenticated flow below. The older X/Y-only bitstream cannot read SW:
 
 ```powershell
 python tools/build/frog_builder.py -safe_program -selector frog-welcome
 $joystickPort = 'COM4' # replace with the connected FROG UART port
 python tools/uart_ctrl/uart_ctrl.py --port $joystickPort ping
-python tools/uart_ctrl/uart_ctrl.py --port $joystickPort burst-read 0x20000058 2
+python tools/uart_ctrl/uart_ctrl.py --port $joystickPort burst-read 0x20000058 3
 ```
 
 Repeat the burst read at center, left, right, up, down, and diagonals. Expect
@@ -132,10 +176,19 @@ CPU and welcome display keep running. Small center jitter is normal.
 Press/release board KEY0 and confirm the welcome program restarts and readings
 resume. Toggle board switches, use the existing PS/2 keyboard and UART controls,
 and verify VGA/LED/HEX behavior remains available. This task does not program
-the board automatically or claim physical acceptance. The joystick SW remains
-disconnected and has no register/API.
+the board automatically or claim physical acceptance.
 
-## Validation Evidence (2026-09-07)
+The three burst words are X, Y, status in that order. At each center, endpoint,
+and diagonal position, press and hold SW for at least 50 ms, read again, release
+for at least 50 ms, and repeat. Status must be exactly 1 held and 0 released;
+X/Y must continue to track movement while SW is held. Repeat at least ten
+press/release cycles. Small mechanical X/Y shifts while pressing are normal.
+Hold SW across KEY0 reset: the system restarts, status requalifies to 1 after
+10 ms plus synchronization, and axis sampling resumes. Release returns 0.
+Read all three while the welcome display runs; no CPU halt is necessary.
+Consecutive words are live reads, not an atomic three-value snapshot.
+
+## X/Y Baseline Validation Evidence (2026-09-07)
 
 - `python tools/build/frog_builder.py -memory_map_check`: pass; all generated
   consumers match the canonical YAML. Generator was run before validation.
@@ -184,3 +237,53 @@ frequency, not phase alignment to a board output. TimeQuest confirms the
 not suppressed; analog performance still requires the physical test above.
 The existing SDC also leaves external I/O paths incompletely constrained;
 positive internal timing is not full board-I/O timing closure.
+
+## SW Extension Validation Evidence (2026-09-07)
+
+- Baseline commit: `788cbbd5d113d4eb48fb9365c03aa5bc98e47f3c` on
+  `feature/joystick-support`. The ADC wrapper, sampler and Qsys source are
+  byte-for-byte unchanged. X/Y offsets, masks, read behavior and API are retained.
+- `python tools/build/frog_builder.py -memory_map_generate` followed by
+  `-memory_map_check`: pass. Only generator-owned constants/provenance changed.
+- `python -m unittest tools.build.test_memory_map tools.fpga.test_de10_lite_project
+  tools.build.test_joystick_adc`: 19 tests pass, including unique pin assignments.
+- `python -m unittest discover -s tools/build -p 'test_*.py'`: 233 tests,
+  successful with four environment-dependent skips. Log:
+  `workdir/joystick-button-build-tests.log`. To cover the skipped native host C
+  compiler path, `wsl --cd /mnt/c/git_proj/frog-bui python3 -m unittest
+  tools.build.test_frog_builder.RegressionRunnerTests.test_platform_library_behaviors_execute_on_host`
+  passes, including released/pressed API, reserved-bit and read-side-effect checks.
+- Builder `-bootstrap -tag ci`, `-rtl_compile -simulator`, `-dv_compile`, and
+  `-mmio_smoke`: pass. RTL structure is 47/47 and ModelSim compilation succeeds.
+  MMIO simulation includes the exact 250000-cycle default and both-edge bounce
+  tests. ModelSim ASE does not evaluate concurrent assertions; executable
+  immediate checks provide the reported simulation evidence.
+- `python tools/build/frog_builder.py -regression -level level0
+  -software_toolchain wsl`: all 8 entries pass (UART, MMIO, CSR, register file,
+  PS/2, VGA, CPU smoke, and six-program CPU conformance). Evidence:
+  `workdir/regression/level0/summary.md`.
+- `python tools/build/frog_builder.py -software_image_sim -selector c-smoke
+  -software_toolchain wsl`: software build/compile pass; 52072 retirements match
+  the reference model. All X/Y and four new button oracles pass (API echo,
+  pressed/released host reads, reserved byte). The overall test still fails
+  the same two pre-existing row-6 VGA text oracles documented above; those
+  checks are retained and the result is not relabeled PASS. Evidence:
+  `workdir/builder-logs/software_image_sim_c-smoke_latest.log`.
+- `python tools/uart_ctrl/uart_ctrl.py --dry-run burst-read 0x20000058 3`:
+  packet construction passes without contacting hardware.
+- `python tools/build/frog_builder.py -quartus_full_compile -selector frog-welcome
+  -software_toolchain wsl` with Quartus 25.1 on PATH: PASS. Every declared output
+  exists and all ten RAM initialization bindings pass. Worst setup/hold/recovery/
+  removal/pulse-width slack: 6.981/0.147/17.143/0.422/9.330 ns. Final fitted-source
+  authentication (`quartus_flow.validate_fitted_base`) also passes.
+- Fitted `.pin` confirms `JOYSTICK_SW_N`, AB7, input, 3.3-V LVTTL, weak pull-up Y.
+  Synthesis reports both receiver registers preserved and their Quartus
+  synchronizer-identification attributes accepted. Timing finds six synchronizer
+  chains, shortest two registers. Quartus still warns that portable `ASYNC_REG`
+  is unrecognized; the additional Quartus-specific attributes are applied.
+  The earlier ADC compensation warning and incomplete external-I/O constraints
+  remain documented; positive internal slack is not full external-I/O closure.
+- Full compile evidence:
+  `workdir/fpga/rv_cpu/de10_lite/frog-welcome/quartus_full_compile/reports/quartus_full_compile.json`.
+  No board programming, physical measurement, commit or push was performed for
+  this extension. Generated outputs remain ignored.

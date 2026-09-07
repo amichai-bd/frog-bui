@@ -45,6 +45,7 @@ exposed on the Arduino Uno R3 digital header. PS/2 remains on the separate
 | `PS2_DAT` | GPIO[1] | `W10` | 3.3 V input with weak pull-up; receive-only. |
 | `UART_RXD` | Arduino D0/RX | `AB5` | 3.3 V input with weak pull-up; connect to adapter TX. |
 | `UART_TXD` | Arduino D1/TX | `AB6` | 3.3 V output; connect to adapter RX. |
+| `JOYSTICK_SW_N` | Arduino D2 (digital socket 2) | `AB7` | Active-low input; external 10k pull-up to 3.3 V plus explicit FPGA weak pull-up. |
 
 External adapters must share board ground and must not drive 5 V into FPGA IO.
 USB-UART wiring is crossed by signal role: adapter TX connects to Arduino D0/RX
@@ -77,5 +78,7 @@ published 2017-06-12). Those sources define physical board connectivity;
 Joystick VRx uses Arduino A0/ADC_IN0 (ADC1 channel 1); VRy uses A1/ADC_IN1
 (ADC1 channel 2). These are dedicated analog routes selected by the ADC core,
 not new digital top-level ports. Retain 3.3 V joystick power and common ground;
-SW is unconnected. The board front end scales a 5 V input range, so see
+SW uses previously unused digital D2/AB7 with the external 10k pull-up described
+in the joystick guide; it is separate from the board slide-switch bus `SW[9:0]`.
+The board front end scales a 5 V input range, so see
 [the joystick guide](joystick.md) for expected raw counts and calibration.

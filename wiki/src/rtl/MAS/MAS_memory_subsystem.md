@@ -286,3 +286,11 @@ accesses. X/Y are independently updated, so a pair of reads is not a coherent
 snapshot. The board sampler resets to zero; portable callers drive these input
 fields explicitly. No additional MMIO state, UART opcode, or host arbitration
 is introduced. Offsets starting at `0x60` remain unmapped until allocated.
+
+`JOYSTICK_STATUS` at offset `0x60` extends this group: bit 0 is the debounced
+active-high `t_fpga_inputs.joystick_pressed`; bits 31:1 are zero. Its generated
+read mask is 1. It has no read side effect, and all CPU/host byte-lane writes
+are ignored. Existing response/hold timing and byte/halfword shaping apply.
+The board button conditioner initializes released and requalifies a held input
+after reset; non-board callers supply a same-domain pressed level (zero when
+absent). There is no sticky event or interrupt and no coupling to the ADC.

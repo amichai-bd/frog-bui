@@ -40,6 +40,7 @@ module tb_soc_software_c_smoke
 
         u_harness.fpga_inputs.joystick_x = 12'ha5a;
         u_harness.fpga_inputs.joystick_y = 12'h5a5;
+        u_harness.fpga_inputs.joystick_pressed = 1'b1;
         tb_config.program_path = "imem.hex";
         env = new(
             u_harness.tb_if,
@@ -84,6 +85,19 @@ module tb_soc_software_c_smoke
         u_harness.expect_host_byte(SELECTOR, image_sha256, "joystick-host-x-byte1",
             FROG_MMIO_BASE_ADDR + MMIO_JOYSTICK_X_OFFSET + 1, 8'ha,
             oracle_checks, oracle_errors);
+        u_harness.expect_host_word(SELECTOR, image_sha256, "joystick-button-api",
+            FROG_MMIO_BASE_ADDR + MMIO_HEX5_OFFSET, 1,
+            '1, oracle_checks, oracle_errors);
+        u_harness.expect_host_word(SELECTOR, image_sha256, "joystick-button-pressed",
+            FROG_MMIO_BASE_ADDR + MMIO_JOYSTICK_STATUS_OFFSET, 1,
+            '1, oracle_checks, oracle_errors);
+        u_harness.expect_host_byte(SELECTOR, image_sha256, "joystick-button-reserved-byte",
+            FROG_MMIO_BASE_ADDR + MMIO_JOYSTICK_STATUS_OFFSET + 1, 0,
+            oracle_checks, oracle_errors);
+        u_harness.fpga_inputs.joystick_pressed = 1'b0;
+        u_harness.expect_host_word(SELECTOR, image_sha256, "joystick-button-released",
+            FROG_MMIO_BASE_ADDR + MMIO_JOYSTICK_STATUS_OFFSET, 0,
+            '1, oracle_checks, oracle_errors);
         u_harness.expect_text_string(
             SELECTOR, image_sha256, 6, 1, "=0",
             oracle_checks, oracle_errors

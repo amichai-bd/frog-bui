@@ -192,3 +192,9 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to PS2_DAT
 set_global_assignment -name SYSTEMVERILOG_FILE frog_de10_joystick.sv
 set_global_assignment -name SYSTEMVERILOG_FILE frog_joystick_sampler.sv
 set_global_assignment -name QIP_FILE frog_joystick_adc/synthesis/frog_joystick_adc.qip
+
+# Joystick SW: Arduino D2 (AB7), active low. Fit external 10k to 3.3 V.
+set_global_assignment -name SYSTEMVERILOG_FILE frog_joystick_button.sv
+set_location_assignment PIN_AB7 -to JOYSTICK_SW_N
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to JOYSTICK_SW_N
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to JOYSTICK_SW_N

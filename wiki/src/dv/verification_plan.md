@@ -355,3 +355,8 @@ including reset, backpressure, changing axes, all write masks and held reads.
 HEX echoes and live host reads. The host C harness exhausts raw API values and
 reserved masks. No analog primitive simulation is claimed; physical acceptance
 is described in `wiki/src/fpga/de10_lite/joystick.md`.
+
+Joystick SW extends the existing level0 MMIO smoke with synchronized pin input,
+press/release debounce and bounce, reset while held, 250000-cycle default timing,
+read-only CPU/host behavior and response hold. The host C and SoC c-smoke API
+checks include the new read-only status while retaining all X/Y checks.

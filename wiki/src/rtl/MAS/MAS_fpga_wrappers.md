@@ -124,3 +124,30 @@ The board top passes the samples through `t_fpga_inputs` into the existing
 memory subsystem and both MMIO read paths. FPGA/IP generation, hardware
 scaling, and board acceptance are described in
 [the joystick guide](../../fpga/de10_lite/joystick.md).
+
+## Joystick Pushbutton
+
+`frog_joystick_button` exposes `(clk, rst, button_n, pressed)` and owns Arduino D2/AB7 input
+conditioning. The board top binds `JOYSTICK_SW_N` and passes `pressed` through
+`t_fpga_inputs.joystick_pressed`; it never routes this button into reset or ADC.
+X/Y sampling and the ADC wrapper remain unchanged.
+
+The two stages `button_meta_Q1H` and `button_sync_Q2H` reset high (released).
+They use the same tagged direct `always_ff` CDC exception as the UART/PS2
+receivers, with ASYNC_REG plus Quartus synchronizer identification and preserve
+attributes. Only stage one consumes the external pin. SDC excepts only the
+pin-to-first-stage path; interstage timing remains checked.
+
+`count`/`next_count` and `pressed`/`next_pressed` use `DFF_RST`, reset to zero.
+The output changes only after `DEBOUNCE_CYCLES` consecutive synchronized samples
+opposite to its current level. Any matching sample clears the count; press and
+release are both filtered. The default is 250000 cycles (10 ms at 25 MHz), plus
+two synchronization edges. A held button after reset must qualify anew. The
+output is a level, not a pulse or sticky event; fast taps may be filtered out.
+This peripheral state has no CPU pipeline suffix and no package dependency.
+
+Shared assertions cover positive parameter, counter range, known output and
+stability before qualification. MMIO DV checks both edges, near-threshold bounce,
+reset while held, ignored CPU/host writes, held responses, and the actual default
+250000-cycle delay. Physical acceptance remains deferred until board programming.
+See [joystick wiring](../../fpga/de10_lite/joystick.md) for the external 10k pull-up.

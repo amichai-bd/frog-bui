@@ -58,3 +58,13 @@ The vendor core owns conversion-clock CDC; commands, responses and retained
 X/Y samples all use the existing 25 MHz SoC domain. Reset or loss of ADC PLL
 lock asynchronously asserts the reused reset synchronizer; release takes two
 SoC edges. The CPU clock/reset is independent of ADC lock. See [joystick.md](joystick.md).
+
+## Joystick SW
+
+`JOYSTICK_SW_N` enters a preserved two-flop receiver in `frog_joystick_button`
+on the SoC clock, followed by a 250000-cycle (10 ms) filter on both edges.
+The SDC cuts only its path to `button_meta_Q1H`; meta-to-sync and all debounce
+paths remain timed. Reset initializes the receiver high and pressed state low.
+A held input must requalify after reset. It neither resets the SoC nor depends
+on ADC lock. Ordinary debounce state uses shared macros; receiver flops use the
+same documented direct CDC exception as UART/PS2.

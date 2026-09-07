@@ -139,3 +139,18 @@ in these directed oracles. Run `python tools/build/frog_builder.py
 -software_image_sim -selector c-smoke -software_toolchain wsl` on Windows.
 The host platform-library harness separately exhausts all 4096 API values.
 Analog accuracy and physical orientation require board acceptance.
+
+## Joystick Pushbutton Extension
+
+The level0 MMIO component smoke drives the public active-low button input
+through `frog_joystick_button` into the MMIO typed input. Both states, exact
+synchronizer plus debounce latency, near-threshold bounce on both edges, reset
+while held, every nonzero CPU/host write-lane mask, and held read responses are
+checked with immediate executable oracles. An accelerated 8-cycle instance
+covers bounce; a separate default instance checks exactly 250000 samples for
+both edges. The unchanged ADC sample test runs in the same smoke.
+
+`c-smoke` additionally exercises the public button C accessor with a pressed
+input and checks its HEX5 echo. Live host checks cover pressed, released, and a
+zero reserved byte. The independent retirement model treats status as dynamic
+external input; explicit test oracles independently validate expected values.

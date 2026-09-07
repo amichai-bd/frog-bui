@@ -11,6 +11,7 @@ uint32_t frog_mmio_api_smoke(void)
     frog_hex_write(2u, (uint8_t)(x >> 8));
     frog_hex_write(3u, (uint8_t)y);
     frog_hex_write(4u, (uint8_t)(y >> 8));
+    frog_hex_write(5u, (uint8_t)frog_joystick_button_pressed());
     frog_vga_text_color_write(0x0fu, 0x04u);
     return frog_switches_read() ^ frog_keys_read() ^ frog_vga_status_read();
 }

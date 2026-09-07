@@ -109,7 +109,7 @@ class MemoryMapContractTests(unittest.TestCase):
                 "hex4": 0x30, "hex5": 0x34, "ledr": 0x38, "switches": 0x3C,
                 "keys": 0x40, "vga_text_color": 0x44, "vga_status": 0x48,
                 "ps2_data": 0x4C, "ps2_status": 0x50, "ps2_control": 0x54,
-                "joystick_x": 0x58, "joystick_y": 0x5c,
+                "joystick_x": 0x58, "joystick_y": 0x5c, "joystick_status": 0x60,
             },
         )
         self.assertEqual(
@@ -119,7 +119,7 @@ class MemoryMapContractTests(unittest.TestCase):
                 "keys": "ro", "vga_text_color": "rw", "vga_status": "ro",
                 "ps2_data": "ro_pop_on_read", "ps2_status": "ro",
                 "ps2_control": "rw_w1p",
-                "joystick_x": "ro", "joystick_y": "ro",
+                "joystick_x": "ro", "joystick_y": "ro", "joystick_status": "ro",
             },
         )
         self.assertEqual(
@@ -128,7 +128,7 @@ class MemoryMapContractTests(unittest.TestCase):
                 "hex0_hex5": 0xFF, "ledr": 0x3FF, "switches": 0x3FF,
                 "keys": 0x3, "vga_text_color": 0xFF, "vga_status": 0x7,
                 "ps2_data": 0x3FF, "ps2_status": 0x7FF, "ps2_control": 0x1,
-                "joystick_x": 0xfff, "joystick_y": 0xfff,
+                "joystick_x": 0xfff, "joystick_y": 0xfff, "joystick_status": 1,
             },
         )
         self.assertEqual(

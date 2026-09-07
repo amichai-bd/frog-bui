@@ -306,3 +306,8 @@ command, response, and retained samples use the existing 25 MHz SoC clock.
 `t_fpga_inputs.joystick_x/y` carry raw unsigned 12-bit values to CPU and live
 host MMIO. See `MAS/MAS_fpga_wrappers.md` and `MAS/MAS_memory_subsystem.md` for
 reset, access timing, and independently sampled X/Y semantics.
+
+Arduino D2/AB7 additionally feeds `frog_joystick_button`: two receiver flops
+and a 10 ms qualification filter produce `t_fpga_inputs.joystick_pressed` in
+the same SoC domain. Read-only `JOYSTICK_STATUS` bit 0 carries the active-high
+level to CPU and live host MMIO; the X/Y data path is unchanged.

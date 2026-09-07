@@ -18,3 +18,8 @@ derive_pll_clocks
 
 # Apply Quartus device/model clock uncertainty.
 derive_clock_uncertainty
+
+# Only the asynchronous switch-to-first-stage path is excepted.
+# The two synchronizer stages and debounce logic retain normal timing checks.
+set_false_path -from [get_ports {JOYSTICK_SW_N}] \
+    -to [get_registers {*u_frog_joystick_button|button_meta_Q1H}]
