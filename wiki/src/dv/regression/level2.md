@@ -18,11 +18,14 @@ The conformance action expands this level into the two policy programs and
 checks a descriptor-owned signature plus exact trap count. A clean expanded
 Level 2 run selects nineteen aggregate entries and all nineteen execute and pass.
 
-Real execution needs ModelSim/Questa and a RISC-V compiler on a registered
-self-hosted runner. Hosted CI validates the suite schema, builder registry,
-level expansion, and dry-run commands without claiming simulation evidence.
-Issue #39 owns the later decision to make Level 2 a required merge gate; Issue
-#134 configures and validates the level but does not change that CI policy.
+Real execution needs ModelSim/Questa and a RISC-V compiler in a local or
+self-hosted environment. Hosted CI validates the suite schema, builder
+registry, level expansion, and dry-run commands without claiming simulation
+evidence; every hosted dry-run entry remains `planned`. Real Level 2 execution
+is manual, scheduled, or requested before merge while no simulator runner is
+registered, and is not a required live merge gate. Runner registration and
+measured reliable runtime are prerequisites before making it required. Issue
+#134 configured and validated the level without changing this CI policy.
 
 Executed runs write `workdir/regression/level2/summary.json`, `summary.md`, and
 one normalized log per selected entry. Generated selector manifests, software

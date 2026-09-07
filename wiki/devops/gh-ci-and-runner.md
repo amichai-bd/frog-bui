@@ -63,7 +63,7 @@ Gating levels:
 | Smoke test | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Fast functional gate for RTL/DV/SW PRs. |
 | Level0 regression | DV | `runner:self-hosted` | required-code, hardware-licensed-only | Per-PR regression once the simulator runner exists. |
 | Level1 regression | DV | `runner:self-hosted` | scheduled, hardware-licensed-only | Broader nightly/pre-merge regression. |
-| Level2 regression | DV | `runner:self-hosted` | scheduled, hardware-licensed-only | Cumulative RV32I fence/alignment policy regression; Issue #39 owns future required gating. |
+| Level2 regression | DV | `runner:self-hosted` | scheduled/manual, hardware-licensed-only | Cumulative RV32I fence/alignment policy regression; it may also run before merge on request and is not a required live gate until a simulator runner is registered and its runtime is measured reliably. |
 | CI statistics | Tools | `runner:hosted` | required-pr | Normalizes available builder reports; hosted regression inputs remain dry-run contracts. |
 | Quartus synthesis | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-quartus_synth -selector <image>` materializes the project, runs `quartus_map`, and retains the map report plus normalized evidence. |
 | Full FPGA compile | FPGA | `runner:self-hosted` | manual, hardware-licensed-only | `-quartus_full_compile -selector <image>` runs the complete flow and retains map/fit/timing/flow reports plus the SOF. |
@@ -123,6 +123,11 @@ values are CI-scheduling metadata: the local builder reports them but does not
 verify runner identity. Real simulator-backed actions require a self-hosted or
 local environment with ModelSim or Questa available; hosted jobs execute only
 manifest dry-runs.
+
+Level 2 is not a required live merge gate while no simulator runner is
+registered. Real execution is manual, scheduled, or requested before merge.
+Runner registration and measured reliable runtime are prerequisites before
+Level 2 can become a required live check.
 
 Executed regressions also produce stable `summary.json` and `summary.md` files
 under `workdir/regression/<level>/`. The hosted workflow always uploads its

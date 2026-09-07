@@ -299,9 +299,9 @@
       ]
     },
     "level2": {
-      "purpose": "Configured deep policy confidence; global scheduling and gating remain owned by Issue #39.",
+      "purpose": "Cumulative deep policy confidence for manual, scheduled, or pre-merge-on-request execution.",
       "runtime_budget_seconds": 4680,
-      "ci_policy": "manual or scheduled on a self-hosted simulator runner until Issue #39 assigns gating",
+      "ci_policy": "hosted schema, expansion, and dry-run validation; real execution is manual, scheduled, or pre-merge on request while no registered simulator runner exists; required live gating needs runner registration and measured reliable runtime",
       "includes": ["level1"],
       "tests": [
         {

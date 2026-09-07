@@ -278,8 +278,11 @@ tests. [Level 0](regression/level0.md) is the fast component/architectural gate.
 [Level 1](regression/level1.md) includes Level 0 and adds structured-DV compile,
 software-image contracts, executable SoC software, and conformance stress.
 [Level 2](regression/level2.md) includes Level 1 and adds FENCE and precise
-misalignment policy. Issue #39 still owns the eventual scheduled/required
-gating decision.
+misalignment policy. Hosted CI validates its schema, expansion, and dry-run
+contract, with every selected entry remaining `planned`. Real Level 2 execution
+is manual, scheduled, or requested before merge while no simulator runner is
+registered. A registered simulator runner and measured reliable runtime are
+prerequisites before Level 2 can become a required live merge gate.
 
 The builder expands included levels in manifest order, enforces per-test
 timeouts and required markers, and stops after the first failure. Overall

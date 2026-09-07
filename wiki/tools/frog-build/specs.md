@@ -137,15 +137,20 @@ cfg/bin/frog-build -ip frog_cpu -test mmio-register-smoke
   1680-second planning budget.
 - `level1` includes all of level0 and adds the structured CPU testbench compile,
   three hazards/wrong-path/illegal conformance programs, software-image
-  contracts, and five executable SoC software selectors within a 3480-second
-  planning budget.
+  contracts, and the configured executable SoC software selectors. It selects
+  eighteen aggregate entries within a 4380-second planning budget.
 - `level2` includes all of level1 and adds the FENCE/FENCE.I and precise
-  alignment-trap programs within a 3780-second planning budget. Issue #39 owns
-  the later decision to make this level a required merge gate.
+  alignment-trap programs. It selects nineteen aggregate entries within a
+  4680-second planning budget.
 
 All levels contain simulator-backed work and therefore require a local or
 self-hosted ModelSim/Questa environment for real execution. Use `-label` with a
-level to select one stable label from that level:
+level to select one stable label from that level. Hosted CI validates the
+regression schema, cumulative expansion, and dry-run commands; its entries
+remain `planned` and are not simulation evidence. Real Level 2 execution is
+manual, scheduled, or requested before merge while no simulator runner is
+registered. Runner registration and measured reliable runtime are prerequisites
+before Level 2 can become a required live merge gate.
 
 ```sh
 cfg/bin/frog-build -ip frog_cpu -regress level1 -label mmio-basic-soc-software
