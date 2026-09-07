@@ -87,34 +87,19 @@ bare-metal RISC-V toolchain and really builds every selector. A self-hosted
 simulator executes all five finite SoC selectors named above. Physical-board
 execution remains owned by the FPGA/hardware integration issues.
 
+## Joystick Game Integration
 
-## Snake Joystick Controls
+`snake-game` and `tic-tac-toe` declare `runtime/joystick.c` and
+`runtime/directional_input.c` in their software-image manifests. Tic-Tac-Toe
+declares RV32I plus Zicsr for the existing cycle counter used by its stable-center
+cursor timing. The FPGA/MMIO implementation is shared by both images.
 
-`snake-game` uses the shared `frog/directional_input.h` software helper on
-an FPGA containing joystick support. For the verified 3.3 V DE10-Lite wiring,
-centers are approximately X=1350/Y=1360; a 450-count neutral zone and dominant-axis
-selection map tilt to WASD directions. Neutral leaves keyboard steering available;
-without either direction request, the current heading is retained. A small input
-layer chooses the last keyboard direction received in a tick, or the joystick
-direction when no keyboard direction arrived. Keyboard wins simultaneous input
-for that tick; a held tilt is considered again on the next tick. One shared
-reversal check compares the chosen request with the last actual movement, so
-queued turns cannot bypass the 180-degree rule. Steering is applied when moving,
-not while paused. Keyboard release events do not stop draining queued presses.
-P and a simultaneous joystick click produce one pause/resume toggle.
-Click starts, toggles pause/resume, and restarts after a collision. A held button
-produces one action; a fresh release/press is required after deployment with SW
-held. Sampling during movement delays retains short qualified taps. Existing
-PS/2 and packet keyboard controls remain available. The GUI launches the game;
-continuous gameplay is on the board VGA monitor, without host joystick polling.
-Other game selectors retain their existing keyboard controls.
+Build with `-software_image -selector snake-game -software_toolchain wsl` or
+`-selector tic-tac-toe`, then choose Play in GUI Games to use the acknowledged
+UART loader. Both keyboard and joystick work in the same image; no input-mode
+or hardware-wiring switch is needed. Other applications opt in through the
+[shared API](platform-libraries.md#directional-input-joystick-and-keyboard).
 
-Validation: the existing software-demo host harness exercises center jitter,
-four directions, dominant diagonals, single-action held presses and queued taps.
-It also feeds PS/2 and UART Set-2 streams through the actual keyboard decoder to
-check centered keyboard input, release draining, simultaneous-source priority,
-reversal rejection, Enter/R/Q, and combined pause requests. Both controls work in
-the same `snake-game` image with no input-mode selection. Laptop keyboard input
-requires focusing the GUI Games controller; physical PS/2 input does not.
-Build with `-software_image -selector snake-game -software_toolchain wsl`, then
-use GUI Games / FROG Snake / Play to deploy through the existing UART loader.
+[Program controls](../programs.md#snake-joystick-controls) own Snake and
+Tic-Tac-Toe behavior and tests. The [joystick guide](../../fpga/de10_lite/joystick.md)
+owns wiring and physical acceptance. Tetris remains keyboard-only.

@@ -1,6 +1,8 @@
 # GUI keyboard and joystick acceptance audit
 
-Branch: `feature/joystick-support`. Local checkpoint of the previously working
+Exploratory branch: `feature/joystick-support`. The work is now tracked by
+[issue #267](https://github.com/amichai-bd/frog-bui/issues/267); see the
+[workflow and final validation record](../../src/fpga/de10_lite/joystick-validation.md). Local checkpoint of the previously working
 joystick/software-input changes: `2d9ba40` (no generated outputs).
 Comparison base: local `origin/main`, `3c5247f`. No reset/restore of local work.
 
@@ -11,7 +13,7 @@ The shipped frontend accepted only English alphanumeric `KeyboardEvent.key`
 values and silently dropped layout-dependent characters before UART. A real
 English R event was acknowledged and returned the existing FPGA Tetris image
 to its start screen even before the fix. The new handler regression failed on
-Hebrew `key=׳³ֲ©, code=KeyA` before the fix; Enter/Space/digits were accepted.
+Hebrew `key=U+05E9 (shin), code=KeyA` before the fix; Enter/Space/digits were accepted.
 The user's exact OS layout at the time of the original failure was not captured,
 so that historical attribution cannot be proven from the later readback alone.
 
@@ -29,7 +31,7 @@ rules were changed in this fix.
 | Math Challenge | fpga-demo | Games letters/digits/Enter/Backspace. Live Y starts, edited 4 scores, Q acknowledged. |
 | FROG Snake | snake-game | Games WASD/P/R/Q/Enter; independent joystick API. Live W produces an upward-facing head, P pauses; R/Enter/Q acknowledged. Shared handler and host arbitration/reversal tests also pass. |
 | FROG Runner | dino-game | Games Enter/Space/W/P/R/Q. Live input and stopped-screen readback. |
-| Tic-Tac-Toe | tic-tac-toe | Games text + digits; live Keren (Backspace editing), Ada, rounds and moves; joystick cursor tested on host, physical movement remains manual. |
+| Tic-Tac-Toe | tic-tac-toe | Games text + digits; live Keren (Backspace editing), Ada, rounds and moves; joystick cursor/button and corrected single-step behavior subsequently accepted by the human. |
 | FROG Tetris | tetris-game | Games Enter/A/D/W/held-S/Space/P/R/Q. Live movement/drop/pause/restart/quit and FPGA readback. |
 | Programs using shared text | hello-name, console-demo, basic-computer, basic-stress, snake-basic, snake-native | Separate submitted Application Input text route; does not use Games key-value whitelist. Existing Set-2 mapping and form behavior retained. Experimental program gameplay not modified. |
 | Finite validation | c-smoke | Automated platform input/stdio tests, not a Games controller. |
@@ -62,12 +64,14 @@ and names/scores/board layout remain. Setup/round transitions still use Enter.
 
 A live normal-form editing check left the transmitted-character count unchanged.
 The final GUI session is connected to COM5 with the updated Tic-Tac-Toe loaded
-and the laptop controller active, waiting for manual physical acceptance.
+and the laptop controller active. Subsequent human physical acceptance is recorded
+in the issue's validation record, including the corrected single-step cursor.
 
 Generated logs and live GUI/VGA snapshots are retained under ignored
 `workdir/input-*`. Full Quartus compile/programming is unnecessary: the FPGA
 joystick image is unchanged; Games uses fresh software builds and acknowledged
-UART loading with Resume/Ping verification. No push is performed.
+UART loading with Resume/Ping verification. These tests preceded the retrospective
+issue; publication now follows the issue-correlated branch/PR workflow.
 
 ## Physical checklist
 

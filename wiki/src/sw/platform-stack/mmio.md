@@ -86,3 +86,8 @@ reads do not clear the level. Hardware qualifies both edges for 10 ms; software
 need not debounce again. The host C harness verifies both levels, reserved-bit
 masking, and read side-effect freedom. `c-smoke` echoes the API result into HEX5;
 SoC DV verifies it alongside unchanged X/Y echoes and host word/byte status reads.
+
+For high-level direction include `frog/joystick.h` and link `runtime/joystick.c`.
+`frog_joystick_direction()` owns analog dead-zone conversion; it does not change
+raw reads. The [shared input layer](platform-libraries.md#directional-input-joystick-and-keyboard)
+combines keyboard/joystick directions and provides caller-owned button-edge state.

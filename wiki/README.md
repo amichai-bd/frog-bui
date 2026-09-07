@@ -21,6 +21,8 @@ Major project capabilities include:
 - Board-visible switches, keys, LEDs, and seven-segment displays.
 - UART-based debug and software-image loading.
 - PS/2 keyboard input and VGA text output.
+- [DE10-Lite analog joystick X/Y/button input](src/fpga/de10_lite/joystick.md),
+  reusable software direction APIs, and keyboard/joystick play in Snake and Tic-Tac-Toe.
 - Regression, reference-model, and system-level verification.
 - Builder-owned flows for software images, simulation, FPGA work, statistics,
   and Wiki publication.

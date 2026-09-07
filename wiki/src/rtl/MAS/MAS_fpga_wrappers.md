@@ -90,7 +90,8 @@ The FPGA wrappers retain source-tagged direct sequential exceptions only for `cl
 `frog_de10_joystick` owns the board-only binding of the generated
 `frog_joystick_adc` modular ADC control core. `frog_joystick_sampler` owns
 alternating commands and the two retained samples. Neither implements SW/button.
-The owning task explicitly requested work on `feature/joystick-support`.
+The retrospective implementation/worktree history belongs to
+[issue #267's validation record](../../fpga/de10_lite/joystick-validation.md).
 
 The wrapper receives `ref_clk_50MHz`, `rst_ref`, platform `clk` and `rst` and
 outputs `joystick_x[11:0]` and `joystick_y[11:0]`. A dedicated ALTPLL C0 derives
@@ -149,5 +150,6 @@ This peripheral state has no CPU pipeline suffix and no package dependency.
 Shared assertions cover positive parameter, counter range, known output and
 stability before qualification. MMIO DV checks both edges, near-threshold bounce,
 reset while held, ignored CPU/host writes, held responses, and the actual default
-250000-cycle delay. Physical acceptance remains deferred until board programming.
+250000-cycle delay. Physical acceptance and its limits are recorded in
+[the validation record](../../fpga/de10_lite/joystick-validation.md).
 See [joystick wiring](../../fpga/de10_lite/joystick.md) for the external 10k pull-up.

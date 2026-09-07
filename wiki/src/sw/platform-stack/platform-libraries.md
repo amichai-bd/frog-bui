@@ -201,10 +201,31 @@ coexist through that call with no mode selector. Keyboard transport remains in
 `keyboard_input.h`; the helper does not consume unrelated command keys.
 Laptop keyboard use still requires focus in the GUI's keyboard controller.
 
+For example, after collecting the keyboard character for this update:
+
+```c
+#include <frog/directional_input.h>
+
+frog_input_direction_t requested = frog_directional_input_direction(
+    frog_directional_input_key(character));
+/* Apply requested to this application's movement/bounds rules. */
+```
+
+Pass CENTER if no directional key arrived. Do not retain an old keyboard
+direction as new input on every update. See the [hardware guide](../../fpga/de10_lite/joystick.md)
+for wiring, board scaling and raw UART checks, and the
+[GUI contract](../../../tools/uart-gui/specs.md) for controller activation/layouts.
+
 Snake is the first adopter. Its reversal check, last-key collection, Enter/R/Q,
 pause toggle (P OR joystick click), timing, and movement remain application-owned.
 Existing console cursors are text-output positions and `vga-pixel-smoke` is a
 finite validation program, so neither is changed into an interactive demo.
+
+Tic-Tac-Toe is the second adopter: it calls `frog_joystick_direction()` and
+the shared button-edge helper, while retaining digit selection and its own
+3x3 cursor bounds/100 ms center rearm. Its direct digit selection needs no
+WASD arbitration. Applications must opt in by calling the APIs; Tetris remains
+keyboard-only. See [program controls](../programs.md).
 
 Validation: the software-demo host harness tests shared key mapping, dead-zone
 boundaries/ties, priority, independent caller states, held-at-init suppression,

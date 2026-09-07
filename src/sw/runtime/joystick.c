@@ -10,4 +10,3 @@ frog_input_direction_t frog_joystick_direction(void)
     if (ax >= ay) return dx < 0 ? FROG_INPUT_LEFT : FROG_INPUT_RIGHT;
     return dy < 0 ? FROG_INPUT_UP : FROG_INPUT_DOWN;
 }
-

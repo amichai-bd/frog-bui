@@ -285,7 +285,8 @@ byte enables are ignored. Existing load/host shaping handles byte and halfword
 accesses. X/Y are independently updated, so a pair of reads is not a coherent
 snapshot. The board sampler resets to zero; portable callers drive these input
 fields explicitly. No additional MMIO state, UART opcode, or host arbitration
-is introduced. Offsets starting at `0x60` remain unmapped until allocated.
+is introduced. After the status word below, offsets starting at `0x64`
+remain unmapped until allocated.
 
 `JOYSTICK_STATUS` at offset `0x60` extends this group: bit 0 is the debounced
 active-high `t_fpga_inputs.joystick_pressed`; bits 31:1 are zero. Its generated

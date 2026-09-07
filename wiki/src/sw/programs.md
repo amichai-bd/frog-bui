@@ -177,6 +177,9 @@ FPGA, or board evidence.
 
 ## Snake Joystick Controls
 
+See [wiring and physical quick test](../fpga/de10_lite/joystick.md) and
+[shared API ownership](platform-stack/platform-libraries.md#directional-input-joystick-and-keyboard).
+
 `snake-game` uses the shared `frog/directional_input.h` software helper on
 an FPGA containing joystick support. For the verified 3.3 V DE10-Lite wiring,
 centers are approximately X=1350/Y=1360; a 450-count neutral zone and dominant-axis
@@ -184,7 +187,7 @@ selection map tilt to WASD directions. Neutral leaves keyboard steering availabl
 without either direction request, the current heading is retained. A small input
 layer chooses the last keyboard direction received in a tick, or the joystick
 direction when no keyboard direction arrived. Keyboard wins simultaneous input
-for that tick; a held tilt is considered again on the next tick. One shared
+for that tick; a held tilt is considered again on the next tick. One Snake-owned
 reversal check compares the chosen request with the last actual movement, so
 queued turns cannot bypass the 180-degree rule. Steering is applied when moving,
 not while paused. Keyboard release events do not stop draining queued presses.
