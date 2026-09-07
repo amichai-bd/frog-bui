@@ -16,7 +16,7 @@
           "runner": "self-hosted",
           "timeout_seconds": 120,
           "required_log_markers": [
-            "UART debug TB summary:",
+            "UART host TB summary:",
             "RESULT: PASS"
           ],
           "failure_triage": "Inspect the UART monitor/checker, UART host bridge, application-input FIFO/status, serialized packet response, and command-isolation diagnostics in the per-test log."

@@ -209,6 +209,13 @@ assign different runner or log contracts.
 - Hosted UART validation runs both the CLI and FPGA Control Center suites. GUI
   tests inject serial, terminal, and builder seams; they do not open hardware or
   relabel a physical operation as passing.
+- Hosted CI explicitly installs Node.js 22 and runs
+  `node tools/uart_ctrl/test_gui_keyboard.cjs` before the UART suites.
+  This executes the shipped frontend keyboard handlers with DOM/HTTP boundary
+  fakes, covering layouts, game bindings, activation and held-key release.
+  Missing Node fails that CI step; the optional local Python-suite skip cannot
+  silently remove this regression from CI. Real browser/FPGA evidence is
+  documented separately in the [input audit](../tools/uart-gui/input-regression-audit.md).
 - Hosted software-image validation really builds `c-smoke`, `mmio-basic`,
   `vga-pixel-smoke`, `console-demo`, `fpga-demo`, `snake-game`, `dino-game`,
   and `tic-tac-toe`. Hosted validation alone

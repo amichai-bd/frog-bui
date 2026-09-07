@@ -529,6 +529,18 @@ def build_plan(repo_root: Path, selector: str, flow: str) -> dict:
     ]
     board_manifest_path = repo_root / BOARD_MANIFEST
     source_paths = list(dict.fromkeys([*project_inputs, board_manifest_path, *source_paths]))
+    adc_ip = manifest.get("adc_ip")
+    if adc_ip is not None:
+        if adc_ip != {
+            "source": "frog_joystick_adc.qsys", "output": "frog_joystick_adc",
+            "qip": "frog_joystick_adc/synthesis/frog_joystick_adc.qip",
+            "tool": "qsys-generate", "quartus_version": "25.1",
+        }:
+            raise QuartusFlowError("adc_ip must match the DE10-Lite modular ADC contract")
+        adc_source = _safe_relative_path(board_dir, adc_ip["source"], "adc_ip.source")
+        if not adc_source.is_file():
+            raise QuartusFlowError("ADC Qsys source is missing")
+        source_paths.append(adc_source)
     outputs = {
         item: project_dir / "output_files" / item
         for item in flow_contract["required_outputs"]
@@ -851,6 +863,30 @@ def _materialize(
         json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
     return payload
+
+
+def _generate_adc_ip(plan: dict, quartus_tool: str) -> dict:
+    """Generate vendor IP only inside the freshly materialized project."""
+    adc = plan["manifest"].get("adc_ip")
+    if adc is None:
+        return {"required": False, "ok": True}
+    executable = shutil.which(adc["tool"])
+    if executable is None:
+        sibling = Path(quartus_tool).resolve().parent.parent / "sopc_builder" / "bin"
+        candidate = sibling / ("qsys-generate.exe" if os.name == "nt" else "qsys-generate")
+        if candidate.is_file():
+            executable = str(candidate)
+    if executable is None:
+        raise QuartusFlowError("qsys-generate is missing; install Quartus 25.1 Platform Designer")
+    command = [executable, adc["source"], "--synthesis=VERILOG",
+               f"--output-directory={adc['output']}"]
+    result = _run_command(command, plan["project_dir"], 300)
+    log = plan["flow_root"] / "reports" / "adc-ip.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text(result.get("output") or "", encoding="utf-8")
+    if not result.get("ok") or not (plan["project_dir"] / adc["qip"]).is_file():
+        raise QuartusFlowError(f"ADC IP generation failed; inspect {log}")
+    return {"required": True, "ok": True, "command": command, "log": str(log)}
 
 
 def _qsf_mif_assignment_text(plan: dict) -> str:
@@ -1848,6 +1884,7 @@ def run(
 
     try:
         _materialize(repo_root, plan, built_image, software_toolchain)
+        report["adc_ip"] = _generate_adc_ip(plan, resolved_tool)
     except (OSError, QuartusFlowError, json.JSONDecodeError) as exc:
         report["reason"] = f"Quartus project materialization failed: {exc}"
         return report

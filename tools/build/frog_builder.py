@@ -3647,6 +3647,8 @@ def run_mmio_smoke(dry_run: bool = False) -> dict:
             f"+incdir+{REPO_ROOT / 'src' / 'rtl' / 'common'}",
             str(pkg_path),
             str(mmio_path),
+            str(REPO_ROOT / "src/fpga/rv_cpu/de10_lite/frog_joystick_sampler.sv"),
+            str(REPO_ROOT / "src/fpga/rv_cpu/de10_lite/frog_joystick_button.sv"),
             str(tb_path),
         ],
         [

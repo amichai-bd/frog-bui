@@ -121,3 +121,13 @@ artifact/assembler record before cable discovery and again before programming.
 Quartus local state remain ignored. A self-hosted workflow may retain the
 normalized reports, log, vendor reports, materialization manifest, and SOF as
 review artifacts according to runner policy, but they are never committed.
+
+## ADC IP Materialization
+
+The checked-in `frog_joystick_adc.qsys` and `build.yaml` ADC entry are source.
+Before synthesis/full compile, the builder invokes Quartus 25.1 `qsys-generate`
+in the fresh mirrored board directory and requires the generated QIP. Vendor
+HDL/QIP stays below the generated project, and `reports/adc-ip.log` retains the
+generation output. Dry-run does not invoke generation. The Qsys source is part
+of source authentication and full-compile fingerprints include generated IP.
+See [ADC integration](../de10_lite/joystick.md) for the manual-backup review.

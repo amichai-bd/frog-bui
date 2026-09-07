@@ -7,9 +7,13 @@
   "testbench": "src/dv/rv_cpu/smoke/tb_mmio_smoke.sv",
   "rtl_modules": [
     "src/rtl/rv_cpu/rv_pkg.sv",
-    "src/rtl/rv_cpu/rv_mmio.sv"
+    "src/rtl/rv_cpu/rv_mmio.sv",
+    "src/fpga/rv_cpu/de10_lite/frog_joystick_sampler.sv",
+    "src/fpga/rv_cpu/de10_lite/frog_joystick_button.sv"
   ],
   "proves": [
+    "Joystick SW synchronization, both debounced edges, bounce, reset while held, default delay, and read-only CPU/host status",
+    "ADC digital response to joystick CPU/host MMIO: reset, alternating commands, backpressure, independent axes, ignored writes and held responses",
     "LEDR and HEX0-HEX5 reset, read/write, valid-mask, reserved-bit, and FPGA-output behavior",
     "Live switch/key reads and ignored writes to both read-only input registers",
     "Supported partial byte lanes preserve valid data and cannot set reserved bits",

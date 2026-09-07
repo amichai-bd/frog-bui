@@ -58,6 +58,11 @@ Routing rules:
 - PS2 input synchronizes the external pins, decodes receive-only 11-bit frames,
   and queues eight scan-code/error entries for pop-on-read MMIO access. The
   complete input contract is `wiki/src/rtl/MAS/MAS_ps2.md`.
+- [DE10-Lite joystick input](../src/fpga/de10_lite/joystick.md) supplies raw
+  ADC X/Y and a synchronized, debounced button through read-only board MMIO.
+  The [software input API](../src/sw/platform-stack/platform-libraries.md#directional-input-joystick-and-keyboard)
+  decodes direction and combines keyboard/joystick requests; game rules remain
+  in applications.
 - Software observes the map through the generated `src/sw/include/frog/memory_map.h`; the generated linker `MEMORY` block uses the same model.
 - The board-register table is owned by `cfg/memory_map.yaml` and detailed in
   `wiki/src/rtl/MAS/MAS_memory_subsystem.md`; software uses
@@ -87,10 +92,13 @@ records proven in simulation. It does not define an FPGA-only architecture.
 
 The board derives one 25 MHz SoC clock from its 50 MHz reference. CPU/platform,
 UART host/control, PS/2, and VGA all use that clock, avoiding board-level functional
-clock crossings. Reset asserts from active-low `KEY[0]` and releases
+clock crossings among those consumers. A separate 10 MHz PLL drives the ADC
+conversion clock; the vendor core returns tagged results in the 25 MHz domain.
+This adds one ADC block and one PLL; the SoC clock remains divide-by-two.
+Reset asserts from active-low `KEY[0]` and releases
 synchronously after the generated clock locks.
 Quartus execution and every generated database/report/bitstream remain
-builder-owned follow-up work.
+builder-owned; the joystick guide links the build and physical acceptance evidence.
 
 
 ## Enforceable Memory-Map Boundary

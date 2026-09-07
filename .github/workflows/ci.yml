@@ -70,6 +70,11 @@ jobs:
           python3 tools/build/frog_builder.py -quartus_full_compile -selector frog-welcome -dry_run -json
           python3 tools/build/frog_builder.py -mif_reload -selector snake-game -base_selector frog-welcome -dry_run -json
           python3 tools/build/frog_builder.py -safe_program -selector snake-game -base_selector frog-welcome -artifact_flow reload -dry_run -json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate GUI keyboard handlers
+        run: node tools/uart_ctrl/test_gui_keyboard.cjs
       - name: Validate UART control CLI
         run: |
           python3 -m unittest tools.uart_ctrl.test_uart_ctrl tools.uart_ctrl.test_uart_gui -v

@@ -7,7 +7,22 @@ module tb_mmio_smoke;
     logic rst = 1'b1;
     logic ready_Q103H = 1'b1;
     t_mem_word_req req_Q103H = '0;
+    t_mem_word_req host_req = '0;
+    logic [31:0] host_rd_word;
+    logic command_valid;
+    logic command_ready = 1'b0;
+    logic [4:0] command_channel;
+    logic response_valid = 1'b0;
+    logic [4:0] response_channel = '0;
+    logic [11:0] response_data = '0;
+    logic [11:0] joystick_x, joystick_y;
     t_fpga_inputs fpga_inputs = '0;
+    t_fpga_inputs mmio_fpga_inputs;
+    logic button_n = 1'b1;
+    logic button_pressed;
+    logic default_button_n = 1'b1;
+    logic default_pressed;
+    localparam int BUTTON_CYCLES = 8;
     t_vga_status vga_status = '0;
     t_mmio_ps2_status ps2_status = '0;
     t_uart_application_input_status application_input_status = '0;
@@ -23,7 +38,18 @@ module tb_mmio_smoke;
     always #5 clk = ~clk;
     always @(posedge clk) cycle_count <= cycle_count + 1;
 
-    rv_mmio dut (.*);
+    always_comb begin
+        mmio_fpga_inputs = fpga_inputs;
+        mmio_fpga_inputs.joystick_pressed = button_pressed;
+    end
+    rv_mmio dut (.fpga_inputs(mmio_fpga_inputs), .*);
+    frog_joystick_button #(.DEBOUNCE_CYCLES(BUTTON_CYCLES)) u_frog_joystick_button (
+        .clk(clk), .rst(rst), .button_n(button_n), .pressed(button_pressed)
+    );
+    frog_joystick_button u_frog_joystick_button_default (
+        .clk(clk), .rst(rst), .button_n(default_button_n), .pressed(default_pressed)
+    );
+    frog_joystick_sampler sampler (.*);
 
     function automatic logic [7:0] fpga_hex(input int unsigned display);
         unique case (display)
@@ -155,10 +181,185 @@ module tb_mmio_smoke;
         drive_read(MMIO_KEY_OFFSET, 32'h0000_0002);
     endtask
 
+    task automatic check_joystick;
+        logic [31:0] expected_x, expected_y;
+        // Digital ADC response injection avoids vendor analog simulation.
+        if (joystick_x !== 0 || joystick_y !== 0 || command_channel !== 1)
+            $fatal(1, "joystick reset mismatch");
+        repeat (3) begin
+            @(negedge clk);
+            if (!command_valid || command_channel !== 1)
+                $fatal(1, "ADC command changed under backpressure");
+        end
+        command_ready = 1'b1;
+        @(negedge clk);
+        if (command_channel !== 2) $fatal(1, "ADC did not select Y");
+        @(negedge clk);
+        if (command_channel !== 1) $fatal(1, "ADC did not select X");
+        command_ready = 1'b0;
+        for (int sample = 0; sample < 5; sample++) begin
+            case (sample)
+                0: begin expected_x = 0; expected_y = 4095; end
+                1: begin expected_x = 4095; expected_y = 0; end
+                2: begin expected_x = 2048; expected_y = 2047; end
+                3: begin expected_x = 1365; expected_y = 2730; end
+                4: begin expected_x = 2730; expected_y = 1365; end
+            endcase
+            @(negedge clk);
+            response_valid = 1'b1;
+            response_channel = 1;
+            response_data = expected_x[11:0];
+            @(negedge clk);
+            response_channel = 2;
+            response_data = expected_y[11:0];
+            @(negedge clk);
+            response_valid = 1'b0;
+            fpga_inputs.joystick_x = joystick_x;
+            fpga_inputs.joystick_y = joystick_y;
+            drive_read(MMIO_JOYSTICK_X_OFFSET, expected_x);
+            drive_read(MMIO_JOYSTICK_Y_OFFSET, expected_y);
+            // Simultaneous CPU X and host Y reads retain independent data.
+            @(negedge clk);
+            req_Q103H = '{rd_en:1'b1, wr_en:1'b0,
+                word_idx:MMIO_JOYSTICK_X_OFFSET >> 2, lane_wr_en:'0, wr_word:'0};
+            host_req = '{rd_en:1'b1, wr_en:1'b0,
+                word_idx:MMIO_JOYSTICK_Y_OFFSET >> 2, lane_wr_en:'0, wr_word:'0};
+            @(posedge clk); #1;
+            if (rd_word_Q104H !== expected_x || host_rd_word !== expected_y)
+                $fatal(1, "joystick simultaneous CPU/host mismatch");
+            @(negedge clk);
+            req_Q103H = '0;
+            host_req.word_idx = MMIO_JOYSTICK_X_OFFSET >> 2;
+            @(posedge clk); #1;
+            if (host_rd_word !== expected_x) $fatal(1, "host X mismatch");
+            @(negedge clk);
+            host_req = '0;
+            // All byte-lane combinations must leave read-only samples intact.
+            saved_mmio_regs = mmio_regs;
+            for (int lanes = 1; lanes < 16; lanes++) begin
+                drive_write(MMIO_JOYSTICK_X_OFFSET, '1, lanes[3:0]);
+                drive_write(MMIO_JOYSTICK_Y_OFFSET, '1, lanes[3:0]);
+                for (int axis = 0; axis < 2; axis++) begin
+                    @(negedge clk);
+                    host_req = '{rd_en:1'b0, wr_en:1'b1,
+                        word_idx:(axis ? MMIO_JOYSTICK_Y_OFFSET : MMIO_JOYSTICK_X_OFFSET) >> 2,
+                        lane_wr_en:lanes[3:0], wr_word:'1};
+                    @(negedge clk);
+                    host_req = '0;
+                end
+            end
+            if (mmio_regs !== saved_mmio_regs)
+                $fatal(1, "joystick writes changed peripheral state");
+            drive_read(MMIO_JOYSTICK_X_OFFSET, expected_x);
+            drive_read(MMIO_JOYSTICK_Y_OFFSET, expected_y);
+            ready_Q103H = 1'b0;
+            fpga_inputs.joystick_y = ~joystick_y;
+            repeat (3) begin
+                @(posedge clk); #1;
+                if (rd_word_Q104H !== expected_y)
+                    $fatal(1, "joystick held response changed");
+            end
+            @(negedge clk);
+            ready_Q103H = 1'b1;
+            fpga_inputs.joystick_y = joystick_y;
+        end
+        @(negedge clk);
+        rst = 1'b1;
+        @(negedge clk);
+        if (joystick_x !== 0 || joystick_y !== 0 || command_valid !== 0)
+            $fatal(1, "joystick reset did not clear samples/commands");
+        rst = 1'b0;
+        fpga_inputs.joystick_x = 0;
+        fpga_inputs.joystick_y = 0;
+        $display("Joystick checks: sampler/backpressure/reset/CPU/host/read-only/hold passed");
+    endtask
+
+    task automatic check_button;
+        // Drive off-clock; the public output must wait two CDC stages plus N samples.
+        for (int state_value = 1; state_value >= 0; state_value--) begin
+            @(negedge clk); #2;
+            button_n = !state_value[0];
+            repeat (BUTTON_CYCLES + 1) begin
+                @(posedge clk); #1;
+                if (button_pressed !== !state_value[0])
+                    $fatal(1, "button changed before qualification");
+            end
+            @(posedge clk); #1;
+            if (button_pressed !== state_value[0])
+                $fatal(1, "button did not change at qualification");
+            drive_read(MMIO_JOYSTICK_STATUS_OFFSET, state_value);
+            @(negedge clk);
+            host_req = '{rd_en:1'b1, wr_en:1'b0,
+                word_idx:MMIO_JOYSTICK_STATUS_OFFSET >> 2, lane_wr_en:'0, wr_word:'0};
+            @(posedge clk); #1;
+            if (host_rd_word !== state_value) $fatal(1, "host button mismatch");
+            @(negedge clk); host_req = '0;
+            saved_mmio_regs = mmio_regs;
+            for (int lanes = 1; lanes < 16; lanes++) begin
+                drive_write(MMIO_JOYSTICK_STATUS_OFFSET, '1, lanes[3:0]);
+                @(negedge clk);
+                host_req = '{rd_en:1'b0, wr_en:1'b1,
+                    word_idx:MMIO_JOYSTICK_STATUS_OFFSET >> 2,
+                    lane_wr_en:lanes[3:0], wr_word:'1};
+                @(negedge clk); host_req = '0;
+            end
+            if (mmio_regs !== saved_mmio_regs) $fatal(1, "button write changed MMIO state");
+            drive_read(MMIO_JOYSTICK_STATUS_OFFSET, state_value);
+            // Repeated short opposite pulses cannot accumulate into an edge.
+            repeat (3) begin
+                @(negedge clk); #2; button_n = state_value[0];
+                repeat (BUTTON_CYCLES - 1) begin
+                    @(posedge clk); #1;
+                    if (button_pressed !== state_value[0]) $fatal(1, "button bounce leaked");
+                end
+                @(negedge clk); #2; button_n = !state_value[0];
+                repeat (BUTTON_CYCLES + 3) begin
+                    @(posedge clk); #1;
+                    if (button_pressed !== state_value[0]) $fatal(1, "button bounce accumulated");
+                end
+            end
+        end
+        // A live transition cannot change a CPU response held by ready.
+        drive_read(MMIO_JOYSTICK_STATUS_OFFSET, 0);
+        ready_Q103H = 0;
+        button_n = 0;
+        repeat (BUTTON_CYCLES + 4) begin
+            @(posedge clk); #1;
+            if (rd_word_Q104H !== 0) $fatal(1, "held button read changed");
+        end
+        @(negedge clk); ready_Q103H = 1;
+        drive_read(MMIO_JOYSTICK_STATUS_OFFSET, 1);
+        // Reset while held clears pressed; the held input must qualify again.
+        @(negedge clk); rst = 1;
+        @(negedge clk);
+        if (button_pressed !== 0) $fatal(1, "button reset mismatch");
+        rst = 0;
+        repeat (BUTTON_CYCLES + 1) begin
+            @(posedge clk); #1;
+            if (button_pressed !== 0) $fatal(1, "held-at-reset button qualified early");
+        end
+        @(posedge clk); #1;
+        if (button_pressed !== 1) $fatal(1, "held-at-reset button missing");
+        @(negedge clk); button_n = 1;
+        repeat (BUTTON_CYCLES + 3) @(negedge clk);
+        drive_read(MMIO_JOYSTICK_STATUS_OFFSET, 0);
+        // Exercise the actual board default as well as the accelerated bounce test.
+        for (int state_value = 1; state_value >= 0; state_value--) begin
+            @(negedge clk); #2; default_button_n = !state_value[0];
+            repeat (250001) begin
+                @(posedge clk); #1;
+                if (default_pressed !== !state_value[0]) $fatal(1, "default debounce early");
+            end
+            @(posedge clk); #1;
+            if (default_pressed !== state_value[0]) $fatal(1, "default debounce late");
+        end
+        $display("Joystick button checks: CDC/debounce/bounce/reset/CPU/host/read-only/hold/default-250000 passed");
+    endtask
+
     task automatic check_unmapped_access;
         saved_mmio_regs = mmio_regs;
-        drive_read(32'h0000_0058, 32'h0000_0000);
-        drive_write(32'h0000_0058, 32'hffff_ffff, MEM_BYTE_EN_WORD);
+        drive_read(32'h0000_0064, 32'h0000_0000);
+        drive_write(32'h0000_0064, 32'hffff_ffff, MEM_BYTE_EN_WORD);
         if (mmio_regs !== saved_mmio_regs)
             $fatal(1, "unmapped write modified MMIO state");
         drive_read(32'h0000_fffc, 32'h0000_0000);
@@ -284,6 +485,8 @@ module tb_mmio_smoke;
         @(posedge clk);
         #1;
 
+        check_joystick();
+        check_button();
         check_hex_registers();
         check_ledr_register();
         check_vga_registers();

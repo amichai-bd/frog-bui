@@ -16,6 +16,7 @@ module frog_cpu_de10_lite_top
     output logic       UART_TXD,
     input  logic       PS2_CLK,
     input  logic       PS2_DAT,
+    input  logic       JOYSTICK_SW_N,
 
     output logic [9:0] LEDR,
     output logic [7:0] HEX0,
@@ -98,6 +99,20 @@ module frog_cpu_de10_lite_top
     //----------------------------------------------------------
     // Board IO mapping
     //----------------------------------------------------------
+
+    frog_de10_joystick u_frog_de10_joystick (
+        .ref_clk_50MHz (MAX10_CLK1_50), .rst_ref (rst_ref),
+        .clk (clk_25MHz), .rst (rst_soc),
+        .joystick_x (fpga_inputs.joystick_x),
+        .joystick_y (fpga_inputs.joystick_y)
+    );
+
+    frog_joystick_button u_frog_joystick_button (
+        .clk (clk_25MHz),
+        .rst (rst_soc),
+        .button_n (JOYSTICK_SW_N),
+        .pressed (fpga_inputs.joystick_pressed)
+    );
 
     assign fpga_inputs.sw       = SW;
     assign fpga_inputs.key      = ~KEY;

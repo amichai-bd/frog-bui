@@ -4,7 +4,8 @@
 
 | Domain | Source | Frequency | Consumers |
 | --- | --- | ---: | --- |
-| Board reference | `MAX10_CLK1_50` | 50 MHz | Divide-by-two clock wrapper and lock generation only. |
+| Board reference | `MAX10_CLK1_50` | 50 MHz | Divide-by-two SoC wrapper, lock generation, and ADC PLL. |
+| ADC conversion | Dedicated ALTPLL C0 | 10 MHz | Modular ADC hard block. |
 | SoC | `frog_de10_25mhz_pll.clk_25MHz` | 25 MHz | CPU, memory/MMIO, UART host/control, PS/2 receive, and VGA. |
 
 `frog_de10_25mhz_pll` is the stable wrapper boundary. Issue #31 provides a
@@ -48,3 +49,22 @@ for MMIO software along with `KEY[0]`.
 ## Issue #133 Checked CDC Naming
 
 Wrapper reset release is the tagged direct CDC exception. Pixel/CPU VGA color and status crossings, PS2 inputs, and UART RX use named `_meta_Q1H` to `_sync_Q2H` two-flop forms with `ASYNC_REG` attributes where supported. The source checker verifies topology and documentation; full Quartus CDC/report evidence remains a self-hosted #32 responsibility.
+
+## ADC Clock
+
+`frog_de10_joystick` additionally consumes the 50 MHz reference and derives
+10 MHz through dedicated ALTPLL C0. `derive_pll_clocks` constrains this clock.
+The vendor core owns conversion-clock CDC; commands, responses and retained
+X/Y samples all use the existing 25 MHz SoC domain. Reset or loss of ADC PLL
+lock asynchronously asserts the reused reset synchronizer; release takes two
+SoC edges. The CPU clock/reset is independent of ADC lock. See [joystick.md](joystick.md).
+
+## Joystick SW
+
+`JOYSTICK_SW_N` enters a preserved two-flop receiver in `frog_joystick_button`
+on the SoC clock, followed by a 250000-cycle (10 ms) filter on both edges.
+The SDC cuts only its path to `button_meta_Q1H`; meta-to-sync and all debounce
+paths remain timed. Reset initializes the receiver high and pressed state low.
+A held input must requalify after reset. It neither resets the SoC nor depends
+on ADC lock. Ordinary debounce state uses shared macros; receiver flops use the
+same documented direct CDC exception as UART/PS2.

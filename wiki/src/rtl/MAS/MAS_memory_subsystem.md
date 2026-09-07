@@ -272,3 +272,26 @@ generated parameter block. Run `python tools/build/frog_builder.py
 -memory_map_generate -json` after intentional YAML changes and never edit the
 block directly. Invalid containment, overlap, offset, mask, field, or generated
 drift is a hard config/RTL failure.
+
+## Joystick Input Registers
+
+The canonical map adds `JOYSTICK_X` and `JOYSTICK_Y` at MMIO offsets `0x58`
+and `0x5c`. Both return the latest platform-domain 12-bit sample from
+`t_fpga_inputs.joystick_x/y`, zero-extended to 32 bits. The generated read masks
+are `0x00000fff`. CPU and live host/debug reads use the same values and existing
+independent registered response timing. CPU Q104H data holds when
+`ready_Q103H` is low. Accepted reads have no side effects; writes with any
+byte enables are ignored. Existing load/host shaping handles byte and halfword
+accesses. X/Y are independently updated, so a pair of reads is not a coherent
+snapshot. The board sampler resets to zero; portable callers drive these input
+fields explicitly. No additional MMIO state, UART opcode, or host arbitration
+is introduced. After the status word below, offsets starting at `0x64`
+remain unmapped until allocated.
+
+`JOYSTICK_STATUS` at offset `0x60` extends this group: bit 0 is the debounced
+active-high `t_fpga_inputs.joystick_pressed`; bits 31:1 are zero. Its generated
+read mask is 1. It has no read side effect, and all CPU/host byte-lane writes
+are ignored. Existing response/hold timing and byte/halfword shaping apply.
+The board button conditioner initializes released and requalifies a held input
+after reset; non-board callers supply a same-domain pressed level (zero when
+absent). There is no sticky event or interrupt and no coupling to the ADC.

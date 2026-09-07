@@ -173,3 +173,67 @@ frames and packet-UART Set-2 bytes, checks source retention across `E0`, and
 checks translation/recovery and rendered state. `-dry_run` validates
 only the plan. None of these simulator results is physical display, keyboard,
 FPGA, or board evidence.
+
+
+## Snake Joystick Controls
+
+See [wiring and physical quick test](../fpga/de10_lite/joystick.md) and
+[shared API ownership](platform-stack/platform-libraries.md#directional-input-joystick-and-keyboard).
+
+`snake-game` uses the shared `frog/directional_input.h` software helper on
+an FPGA containing joystick support. For the verified 3.3 V DE10-Lite wiring,
+centers are approximately X=1350/Y=1360; a 450-count neutral zone and dominant-axis
+selection map tilt to WASD directions. Neutral leaves keyboard steering available;
+without either direction request, the current heading is retained. A small input
+layer chooses the last keyboard direction received in a tick, or the joystick
+direction when no keyboard direction arrived. Keyboard wins simultaneous input
+for that tick; a held tilt is considered again on the next tick. One Snake-owned
+reversal check compares the chosen request with the last actual movement, so
+queued turns cannot bypass the 180-degree rule. Steering is applied when moving,
+not while paused. Keyboard release events do not stop draining queued presses.
+P and a simultaneous joystick click produce one pause/resume toggle.
+Click starts, toggles pause/resume, and restarts after a collision. A held button
+produces one action; a fresh release/press is required after deployment with SW
+held. Sampling during movement delays retains short qualified taps. Existing
+PS/2 and packet keyboard controls remain available. The GUI launches the game;
+continuous gameplay is on the board VGA monitor, without host joystick polling.
+Other game selectors retain their existing keyboard controls.
+
+Validation: the existing software-demo host harness exercises center jitter,
+four directions, dominant diagonals, single-action held presses and queued taps.
+It also feeds PS/2 and UART Set-2 streams through the actual keyboard decoder to
+check centered keyboard input, release draining, simultaneous-source priority,
+reversal rejection, Enter/R/Q, and combined pause requests. Both controls work in
+the same `snake-game` image with no input-mode selection. Laptop keyboard input
+requires focusing the GUI Games controller; physical PS/2 input does not.
+Build with `-software_image -selector snake-game -software_toolchain wsl`, then
+use GUI Games / FROG Snake / Play to deploy through the existing UART loader.
+
+
+## Tic-Tac-Toe joystick board selection
+
+The `tic-tac-toe` selector preserves its name entry (`%15s`, one word of at most
+15 characters, Backspace editing), round count 1-9, digits 1-9 selection, and
+Enter between rounds. Names retain case; the GUI accepts letters, digits and
+Space/Backspace/Enter. Space separates words in `%s`; it is not a multiword-name
+feature.
+
+A bracket cursor starts at cell 5 each round. Joystick directions move one cell
+left/right/up/down, clamp at edges, and require 100 ms of continuous CENTER
+before another step. A single neutral sample, threshold chatter, or a brief
+center crossing while the stick springs back cannot rearm movement. The same
+neutral qualification applies at round start. Time comes from the existing
+CPU cycle counter (2,500,000 cycles at 25 MHz); the selector declares Zicsr
+for that read. Joystick ADC thresholds and the shared direction API are unchanged.
+Directions come from `frog_joystick_direction()`; button edges come from the
+shared directional-input helper. No raw ADC thresholds live in this game.
+Click chooses the highlighted open cell for the current player. An occupied
+cell leaves the turn unchanged. Digits take priority over a simultaneous click.
+Holding the button cannot place the next player's mark. Each occupied cell
+renders exactly one normal X/O at its center, with brackets around the selected
+cell. Match scoring, names and board dimensions are unchanged.
+
+Host tests cover real Set-2 name entry through stdio, Backspace, digit selection,
+cursor boundaries/recentering, occupied cells, and exact X/O cell counts.
+Cursor tests cover all 36 cell/direction combinations, held tilts, brief neutral
+glitches, the exact 100 ms boundary, and cycle-counter wraparound.

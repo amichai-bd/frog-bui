@@ -86,3 +86,20 @@ against redirected MMIO/text/font memory. Hosted CI installs the
 bare-metal RISC-V toolchain and really builds every selector. A self-hosted
 simulator executes all five finite SoC selectors named above. Physical-board
 execution remains owned by the FPGA/hardware integration issues.
+
+## Joystick Game Integration
+
+`snake-game` and `tic-tac-toe` declare `runtime/joystick.c` and
+`runtime/directional_input.c` in their software-image manifests. Tic-Tac-Toe
+declares RV32I plus Zicsr for the existing cycle counter used by its stable-center
+cursor timing. The FPGA/MMIO implementation is shared by both images.
+
+Build with `-software_image -selector snake-game -software_toolchain wsl` or
+`-selector tic-tac-toe`, then choose Play in GUI Games to use the acknowledged
+UART loader. Both keyboard and joystick work in the same image; no input-mode
+or hardware-wiring switch is needed. Other applications opt in through the
+[shared API](platform-libraries.md#directional-input-joystick-and-keyboard).
+
+[Program controls](../programs.md#snake-joystick-controls) own Snake and
+Tic-Tac-Toe behavior and tests. The [joystick guide](../../fpga/de10_lite/joystick.md)
+owns wiring and physical acceptance. Tetris remains keyboard-only.

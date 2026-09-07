@@ -167,3 +167,85 @@ the generated image through the CPU/SoC harness and retire reference model.
 - `program-integration.md` owns selector and DV wiring.
 - `wiki/src/rtl/MAS/MAS_memory_subsystem.md` remains authoritative for current
   implemented/deferred MMIO behavior.
+
+
+## Directional input (joystick and keyboard)
+
+`frog/directional_input.h` and `runtime/directional_input.c` provide a small,
+nonblocking helper for applications on the joystick-enabled DE10-Lite image.
+Add `runtime/joystick.c` and `runtime/directional_input.c` to the application's
+software-image manifest.
+There is no allocation, hidden global state, event queue, or game policy.
+
+- `frog_directional_input_key(character)` maps upper/lowercase WASD to
+  `FROG_INPUT_LEFT/RIGHT/UP/DOWN`; other keys map to `FROG_INPUT_CENTER`.
+- Each application drains its existing keyboard input, retaining the last
+  direction while handling other keys itself. Pass that direction (or CENTER
+  when none arrived this update) to `frog_directional_input_direction()`.
+  Keyboard wins this update; otherwise joystick tilt supplies the direction.
+  A held tilt participates again on the next update. CENTER means no request.
+- Joystick mapping preserves the verified board profile: centers X=1350,
+  Y=1360, dead zone 450 counts, dominant axis, X winning exact diagonal ties.
+  This is a profile for the verified 3.3 V wiring, not automatic calibration.
+- Initialize caller-owned `frog_directional_input_t` with
+  `frog_directional_input_init()`. Sample with `frog_directional_input_sample()`
+  during delays; `button_pressed` records the sampled level.
+  `frog_directional_input_take_press()` samples and consumes one pending rising
+  edge. A held button generates one action; a held-at-init button requires a
+  release/press. Multiple unconsumed presses coalesce into one pending action.
+  Input is already debounced by FPGA MMIO; no second debounce is added.
+
+Future games and VGA cursors call the direction helper once per application
+update, then apply their own movement/bounds rules. Keyboard and joystick
+coexist through that call with no mode selector. Keyboard transport remains in
+`keyboard_input.h`; the helper does not consume unrelated command keys.
+Laptop keyboard use still requires focus in the GUI's keyboard controller.
+
+For example, after collecting the keyboard character for this update:
+
+```c
+#include <frog/directional_input.h>
+
+frog_input_direction_t requested = frog_directional_input_direction(
+    frog_directional_input_key(character));
+/* Apply requested to this application's movement/bounds rules. */
+```
+
+Pass CENTER if no directional key arrived. Do not retain an old keyboard
+direction as new input on every update. See the [hardware guide](../../fpga/de10_lite/joystick.md)
+for wiring, board scaling and raw UART checks, and the
+[GUI contract](../../../tools/uart-gui/specs.md) for controller activation/layouts.
+
+Snake is the first adopter. Its reversal check, last-key collection, Enter/R/Q,
+pause toggle (P OR joystick click), timing, and movement remain application-owned.
+Existing console cursors are text-output positions and `vga-pixel-smoke` is a
+finite validation program, so neither is changed into an interactive demo.
+
+Tic-Tac-Toe is the second adopter: it calls `frog_joystick_direction()` and
+the shared button-edge helper, while retaining digit selection and its own
+3x3 cursor bounds/100 ms center rearm. Its direct digit selection needs no
+WASD arbitration. Applications must opt in by calling the APIs; Tetris remains
+keyboard-only. See [program controls](../programs.md).
+
+Validation: the software-demo host harness tests shared key mapping, dead-zone
+boundaries/ties, priority, independent caller states, held-at-init suppression,
+and retained taps, alongside Snake's PS/2/UART arbitration and reversal tests.
+
+
+### Joystick-only direction API
+
+`frog/joystick.h` exposes `frog_joystick_direction()` independently of keyboard
+arbitration, alongside the raw X/Y and `frog_joystick_button_pressed()` accessors
+included from `mmio.h`. Its implementation is `runtime/joystick.c`; joystick-only
+applications need only that runtime source, not `directional_input.c`.
+It returns the shared `frog_input_direction_t` vocabulary: `FROG_INPUT_CENTER`,
+`FROG_INPUT_LEFT`, `FROG_INPUT_RIGHT`, `FROG_INPUT_UP`, `FROG_INPUT_DOWN`.
+The existing centers, dead zone, dominant-axis rule, and tie behavior above
+remain unchanged. The direction type lives in the joystick header so the
+joystick API has no dependency on the combined keyboard/joystick layer.
+
+The software path is raw ADC -> public X/Y reads ->
+`frog_joystick_direction()` -> `frog_directional_input_direction()` -> application.
+Only `joystick.c` owns the analog-to-direction mapping. The higher layer chooses
+keyboard priority and retains its separate button-edge tracking; Snake still
+owns reversal prevention and other game rules. No FPGA or MMIO behavior changes.

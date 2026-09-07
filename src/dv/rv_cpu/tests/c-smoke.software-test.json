@@ -27,7 +27,9 @@
     "image-poison-load-sentinels",
     "retire-reference-model",
     "completion-signature",
-    "console-vga-side-effects"
+    "console-vga-side-effects",
+    "joystick-public-api-echo-and-host-reads",
+    "joystick-button-api-echo-and-pressed-released-host-status"
   ],
   "observable_side_effects": {
     "vga_text_row6_column1": "=",

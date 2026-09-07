@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<system name="$${FILENAME}">
+ <parameter name="device" value="10M50DAF484C7G" />
+ <parameter name="deviceFamily" value="MAX 10" />
+ <parameter name="deviceSpeedGrade" value="7" />
+ <parameter name="hdlLanguage" value="VERILOG" />
+ <interface name="clock" internal="adc.clock" type="clock" dir="end" />
+ <interface name="reset_sink" internal="adc.reset_sink" type="reset" dir="end" />
+ <interface name="adc_pll_clock" internal="adc.adc_pll_clock" type="clock" dir="end" />
+ <interface name="adc_pll_locked" internal="adc.adc_pll_locked" type="conduit" dir="end" />
+ <interface name="command" internal="adc.command" type="avalon_streaming" dir="end" />
+ <interface name="response" internal="adc.response" type="avalon_streaming" dir="start" />
+ <module name="adc" kind="altera_modular_adc" version="25.1" enabled="1">
+  <parameter name="CORE_VAR" value="3" />
+  <parameter name="ip_is_for_which_adc" value="1" />
+  <parameter name="sample_rate" value="0" />
+  <parameter name="clkdiv" value="2" />
+  <parameter name="refsel" value="0" />
+  <parameter name="use_ch1" value="true" />
+  <parameter name="use_ch2" value="true" />
+ </module>
+</system>

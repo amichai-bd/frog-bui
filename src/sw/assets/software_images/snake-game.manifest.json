@@ -14,6 +14,8 @@
     "src/sw/runtime/keyboard.c",
     "src/sw/runtime/keyboard_input.c",
     "src/sw/runtime/console_input.c",
+    "src/sw/runtime/joystick.c",
+    "src/sw/runtime/directional_input.c",
     "src/sw/runtime/snake_game.c",
     "src/sw/assets/frog_vga_text_seed.c",
     "src/sw/assets/frog_font_cp437.c"
@@ -35,7 +37,7 @@
     "order": 20,
     "title": "FROG Snake",
     "description": "Guide a custom-pixel snake through the pond, chase animated apples, and grow without crashing.",
-    "controls": "Press Start/Enter from the landing page. W/A/S/D move; P pauses, R returns to the landing page, and Q quits.",
+    "controls": "Joystick: click to start, tilt to steer, click to pause/resume or restart after game over. Keyboard: Enter/WASD/P/R/Q. Game appears on the FPGA VGA monitor.",
     "accent": "green",
     "accepted_keys": ["enter", "w", "a", "s", "d", "p", "r", "q"],
     "buttons": [

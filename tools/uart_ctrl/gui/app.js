@@ -501,6 +501,19 @@ function normalizeGameKey(value) {
   return null;
 }
 
+// FROG uses an English Set-2 keyboard. Preserve ASCII text/case; when the OS
+// layout produces a non-ASCII character, use that physical English letter key.
+function normalizeGameEvent(event) {
+  const normalized = normalizeGameKey(event.key);
+  if (normalized) return normalized;
+  if (/^Key[A-Z]$/.test(event.code || "")) {
+    const upper = Boolean(event.shiftKey) !== Boolean(event.getModifierState?.("CapsLock"));
+    const letter = event.code.slice(3);
+    return normalizeGameKey(upper ? letter : letter.toLowerCase());
+  }
+  return null;
+}
+
 async function waitForOperation(operationId, timeoutMs = 5000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -827,7 +840,7 @@ function bindEvents() {
   $("fpgaProgramSelect").onchange = () => { renderFpgaStatus(app.state); renderButtons(app.state); };
   $("fpgaBaseSelect").onchange = () => { renderFpgaStatus(app.state); renderButtons(app.state); };
   $("gameOpenTerminal").onclick = () => switchTab("terminal");
-  $("gameKeyCapture").onfocus = () => {
+  const activateGameKeyboard = () => {
     const workflow = app.state?.game_workflow;
     if (app.serverUsable && workflow?.ready && workflow.active_game === app.selectedGame && !app.state.busy) {
       app.keyboardActive = true;
@@ -835,12 +848,14 @@ function bindEvents() {
       $("gameCaptureHint").textContent = "Laptop keyboard active. Press a supported control.";
     }
   };
+  $("gameKeyCapture").onfocus = activateGameKeyboard;
+  $("gameKeyCapture").onclick = activateGameKeyboard;
   $("gameKeyCapture").onblur = () => {
     deactivateGameKeyboard();
   };
   $("gameKeyCapture").onkeydown = (event) => {
-    if (!app.keyboardActive || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
-    const normalized = normalizeGameKey(event.key);
+    if (!app.keyboardActive || event.repeat || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+    const normalized = normalizeGameEvent(event);
     const game = app.state?.games.find((item) => item.selector === app.selectedGame);
     if (!normalized || !game?.accepted_keys.includes(normalized.canonical)) return;
     event.preventDefault();
@@ -852,7 +867,7 @@ function bindEvents() {
     }
   };
   $("gameKeyCapture").onkeyup = (event) => {
-    const normalized = normalizeGameKey(event.key);
+    const normalized = normalizeGameEvent(event);
     if (!normalized || !app.heldGameKeys.has(normalized.canonical)) return;
     event.preventDefault();
     app.heldGameKeys.delete(normalized.canonical);

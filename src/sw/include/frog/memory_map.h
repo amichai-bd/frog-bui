@@ -1,5 +1,5 @@
 /* Generated from cfg/memory_map.yaml; do not edit.
- * Canonical model SHA-256: deb9647e3588ac6ff505cfb51f8819e450070c7e548a41ab2207bb9c5db73a37
+ * Canonical model SHA-256: 8fa7f16561811f14fa5c9b244cf4454635cc0e9295c272b98f555a96d1bb5a73
  * Regenerate with: python tools/build/frog_builder.py -memory_map_generate -json
  */
 
@@ -39,6 +39,9 @@
 #define FROG_MMIO_HEX5_OFFSET 0x00000034u /* cfg: registers.board.offsets.hex5 */
 #define FROG_MMIO_LEDR_OFFSET 0x00000038u /* cfg: registers.board.offsets.ledr */
 #define FROG_MMIO_SW_OFFSET 0x0000003cu /* cfg: registers.board.offsets.switches */
+#define FROG_MMIO_JOYSTICK_X_OFFSET 0x00000058u /* cfg: registers.board.offsets.joystick_x */
+#define FROG_MMIO_JOYSTICK_Y_OFFSET 0x0000005cu /* cfg: registers.board.offsets.joystick_y */
+#define FROG_MMIO_JOYSTICK_STATUS_OFFSET 0x00000060u /* cfg: registers.board.offsets.joystick_status */
 #define FROG_MMIO_KEY_OFFSET 0x00000040u /* cfg: registers.board.offsets.keys */
 #define FROG_MMIO_VGA_TEXT_COLOR_OFFSET 0x00000044u /* cfg: registers.board.offsets.vga_text_color */
 #define FROG_MMIO_VGA_STATUS_OFFSET 0x00000048u /* cfg: registers.board.offsets.vga_status */
@@ -61,6 +64,9 @@
 #define FROG_MMIO_HEX_MASK 0x000000ffu
 #define FROG_MMIO_LEDR_MASK 0x000003ffu
 #define FROG_MMIO_SWITCHES_MASK 0x000003ffu
+#define FROG_MMIO_JOYSTICK_X_MASK 0x00000fffu
+#define FROG_MMIO_JOYSTICK_Y_MASK 0x00000fffu
+#define FROG_MMIO_JOYSTICK_STATUS_MASK 0x00000001u
 #define FROG_MMIO_KEYS_MASK 0x00000003u
 #define FROG_MMIO_VGA_TEXT_COLOR_MASK 0x000000ffu
 #define FROG_MMIO_VGA_STATUS_MASK 0x00000007u

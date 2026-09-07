@@ -47,6 +47,26 @@ static guarded_display_memory_t font_memory;
 #include "../../src/sw/runtime/uart.c"
 #include "../../src/sw/runtime/keyboard_input.c"
 
+#include "../../src/sw/runtime/joystick.c"
+#include "../../src/sw/runtime/directional_input.c"
+#include "../../src/sw/runtime/console_io.c"
+#include "../../src/sw/runtime/stdio.c"
+
+#define frog_demo_signature frog_tic_test_signature
+#define main frog_tic_test_main
+static uint32_t frog_tic_test_cycles;
+#define FROG_TIC_READ_CYCLES() frog_tic_test_cycles
+#include "../../src/sw/runtime/tic_tac_toe.c"
+#undef FROG_TIC_READ_CYCLES
+#undef main
+#undef frog_demo_signature
+
+#define frog_demo_signature frog_snake_test_signature
+#define main frog_snake_test_main
+#include "../../src/sw/runtime/snake_game.c"
+#undef main
+#undef frog_demo_signature
+
 #define frog_demo_signature frog_mmio_basic_signature
 #define main frog_mmio_basic_main
 #include "../../src/sw/runtime/mmio_basic.c"
@@ -660,9 +680,299 @@ static bool test_tetris_deterministic_game_rules(void)
     return true;
 }
 
+typedef struct {
+    const uint8_t *bytes;
+    size_t count;
+    size_t next;
+} snake_test_keys_t;
+
+static frog_scancode_result_t snake_test_poll(void *context, uint8_t *value)
+{
+    snake_test_keys_t *keys = context;
+    if (keys->next == keys->count) return FROG_SCANCODE_EMPTY;
+    *value = keys->bytes[keys->next++];
+    return FROG_SCANCODE_BYTE;
+}
+
+static bool test_snake_input_arbitration(void)
+{
+    /* Release W, press W, release W, press A: drain releases and use last key. */
+    const uint8_t turns[] = {0xf0u, 0x1du, 0x1du, 0xf0u, 0x1du, 0x1cu};
+    const uint8_t commands[] = {0x4du, 0xf0u, 0x4du, 0x2du, 0x15u};
+    const uint8_t enter[] = {0x5au};
+    const frog_input_direction_t requests[] = {FROG_INPUT_UP, FROG_INPUT_DOWN, FROG_INPUT_LEFT, FROG_INPUT_RIGHT};
+    const frog_snake_direction_t opposite[] = {
+        FROG_SNAKE_DOWN, FROG_SNAKE_UP,
+        FROG_SNAKE_RIGHT_DIRECTION, FROG_SNAKE_LEFT_DIRECTION
+    };
+    for (unsigned source = 0u; source < 2u; ++source) {
+        snake_test_keys_t keys = {turns, sizeof(turns), 0u};
+        frog_scancode_source_config_t active = {snake_test_poll, NULL, &keys};
+        frog_scancode_source_config_t empty = {NULL, NULL, NULL};
+        frog_keyboard_input_init_sources(&frog_snake_input,
+            source == 0u ? active : empty, source == 1u ? active : empty);
+        MMIO_WORD(FROG_MMIO_JOYSTICK_X_OFFSET) = 1350u;
+        MMIO_WORD(FROG_MMIO_JOYSTICK_Y_OFFSET) = 1360u;
+        MMIO_WORD(FROG_MMIO_JOYSTICK_STATUS_OFFSET) = 0u;
+        frog_snake_joystick.button_pressed = false;
+        frog_snake_joystick.press_pending = false;
+        frog_snake_controls_t controls = frog_snake_read_controls();
+        CHECK(controls.direction == FROG_INPUT_LEFT && keys.next == sizeof(turns));
+        /* Two queued turns cannot turn right -> up -> left in one movement. */
+        CHECK(frog_snake_turn(FROG_SNAKE_RIGHT_DIRECTION, controls.direction) ==
+              FROG_SNAKE_RIGHT_DIRECTION);
+        CHECK(frog_snake_read_controls().direction == 0);
+        keys.next = 0u;
+        MMIO_WORD(FROG_MMIO_JOYSTICK_Y_OFFSET) = 0u;
+        CHECK(frog_snake_read_controls().direction == FROG_INPUT_LEFT); // Keyboard wins tilt.
+        CHECK(frog_snake_read_controls().direction == FROG_INPUT_UP); // Tilt resumes.
+        for (size_t i = 0u; i < 4u; ++i) {
+            CHECK(frog_snake_turn(opposite[i], requests[i]) == opposite[i]);
+            CHECK(frog_snake_turn((frog_snake_direction_t)i, requests[i]) ==
+                  (frog_snake_direction_t)i);
+        }
+        CHECK(frog_snake_turn(FROG_SNAKE_RIGHT_DIRECTION, FROG_INPUT_UP) == FROG_SNAKE_UP);
+        CHECK(frog_snake_turn(FROG_SNAKE_UP, FROG_INPUT_LEFT) == FROG_SNAKE_LEFT_DIRECTION);
+        keys = (snake_test_keys_t){commands, sizeof(commands), 0u};
+        MMIO_WORD(FROG_MMIO_JOYSTICK_STATUS_OFFSET) = 1u;
+        controls = frog_snake_read_controls();
+        CHECK(controls.toggle_pause && controls.command == 'r');
+        controls = frog_snake_read_controls();
+        CHECK(!controls.toggle_pause && controls.command == 'q');
+        keys = (snake_test_keys_t){enter, sizeof(enter), 0u};
+        CHECK(frog_snake_wait_for_start()); // Enter works with held SW.
+    }
+    return true;
+}
+
+static bool test_snake_joystick(void)
+{
+    const uint32_t positions[][2] = {
+        {1350u, 1360u}, {1400u, 1300u}, {0u, 1360u}, {2750u, 1360u},
+        {1350u, 0u}, {1350u, 2785u}, {2700u, 2000u}, {1600u, 0u}
+    };
+    const frog_input_direction_t expected[] = {FROG_INPUT_CENTER, FROG_INPUT_CENTER, FROG_INPUT_LEFT, FROG_INPUT_RIGHT, FROG_INPUT_UP, FROG_INPUT_DOWN, FROG_INPUT_RIGHT, FROG_INPUT_UP};
+    for (size_t i = 0; i < sizeof(expected) / sizeof(expected[0]); ++i) {
+        mmio_words[FROG_MMIO_JOYSTICK_X_OFFSET / 4u] = positions[i][0];
+        mmio_words[FROG_MMIO_JOYSTICK_Y_OFFSET / 4u] = positions[i][1];
+        CHECK(frog_joystick_direction() == expected[i]);
+    }
+    frog_snake_joystick.button_pressed = false;
+    frog_snake_joystick.press_pending = false;
+    mmio_words[FROG_MMIO_JOYSTICK_STATUS_OFFSET / 4u] = 0;
+    CHECK(!frog_directional_input_take_press(&frog_snake_joystick));
+    mmio_words[FROG_MMIO_JOYSTICK_STATUS_OFFSET / 4u] = 1;
+    CHECK(frog_directional_input_take_press(&frog_snake_joystick));
+    CHECK(!frog_directional_input_take_press(&frog_snake_joystick));
+    mmio_words[FROG_MMIO_JOYSTICK_STATUS_OFFSET / 4u] = 0;
+    frog_directional_input_sample(&frog_snake_joystick);
+    mmio_words[FROG_MMIO_JOYSTICK_STATUS_OFFSET / 4u] = 1;
+    frog_directional_input_sample(&frog_snake_joystick);
+    mmio_words[FROG_MMIO_JOYSTICK_STATUS_OFFSET / 4u] = 0;
+    frog_directional_input_sample(&frog_snake_joystick);
+    CHECK(frog_directional_input_take_press(&frog_snake_joystick)); // A tap during the movement delay is retained.
+    CHECK(!frog_directional_input_take_press(&frog_snake_joystick));
+    return true;
+}
+
+static void frog_tic_test_center(void)
+{
+    frog_tic_move_cursor(FROG_INPUT_CENTER);
+    frog_tic_test_cycles += FROG_TIC_CENTER_CYCLES;
+    frog_tic_move_cursor(FROG_INPUT_CENTER);
+}
+
+static bool test_tic_stick_single_step(void)
+{
+    /* One brief CENTER sample during a tilt must not turn 2 -> 5 into 2 -> 8. */
+    frog_tic_selected = 1u;
+    frog_tic_stick_ready = true;
+    frog_tic_test_cycles = 0u;
+    frog_tic_move_cursor(FROG_INPUT_DOWN);
+    CHECK(frog_tic_selected == 4u);
+    frog_tic_test_cycles += 25000u; // 1 ms at the board's 25 MHz CPU clock.
+    frog_tic_move_cursor(FROG_INPUT_CENTER);
+    frog_tic_test_cycles += 25000u;
+    frog_tic_move_cursor(FROG_INPUT_DOWN);
+    CHECK(frog_tic_selected == 4u);
+    frog_tic_test_center();
+    frog_tic_move_cursor(FROG_INPUT_DOWN);
+    CHECK(frog_tic_selected == 7u); // A deliberate second excursion: 5 -> 8.
+
+    const frog_input_direction_t directions[] = {
+        FROG_INPUT_UP, FROG_INPUT_DOWN, FROG_INPUT_LEFT, FROG_INPUT_RIGHT
+    };
+    const size_t adjacent[4][9] = {
+        {0,1,2,0,1,2,3,4,5}, {3,4,5,6,7,8,6,7,8},
+        {0,0,1,3,3,4,6,6,7}, {1,2,2,4,5,5,7,8,8}
+    };
+    for (size_t d = 0u; d < 4u; ++d) {
+        for (size_t start = 0u; start < 9u; ++start) {
+            frog_tic_selected = start;
+            frog_tic_stick_ready = true;
+            frog_tic_center_tracking = false;
+            frog_tic_test_cycles = 0u;
+            frog_tic_move_cursor(directions[d]);
+            size_t next = adjacent[d][start];
+            CHECK(frog_tic_selected == next);
+            // Holding longer does not repeat, even across a full second.
+            frog_tic_test_cycles += 25000000u;
+            frog_tic_move_cursor(directions[d]);
+            CHECK(frog_tic_selected == next);
+            // A near-complete center interval is interrupted by a deflection.
+            frog_tic_move_cursor(FROG_INPUT_CENTER);
+            frog_tic_test_cycles += FROG_TIC_CENTER_CYCLES - 1u;
+            frog_tic_move_cursor(FROG_INPUT_CENTER);
+            frog_tic_move_cursor(directions[d]);
+            CHECK(frog_tic_selected == next);
+            CHECK(!frog_tic_stick_ready);
+            // A complete, uninterrupted center interval enables exactly one step.
+            frog_tic_test_center();
+            frog_tic_move_cursor(directions[d]);
+            CHECK(frog_tic_selected == adjacent[d][next]);
+        }
+    }
+    frog_tic_selected = 5u; // 6 -> 5 -> 4, with recentering across counter wrap.
+    frog_tic_stick_ready = true;
+    frog_tic_move_cursor(FROG_INPUT_LEFT);
+    frog_tic_test_cycles = UINT32_MAX - 100u;
+    frog_tic_move_cursor(FROG_INPUT_CENTER);
+    frog_tic_test_cycles += FROG_TIC_CENTER_CYCLES - 1u;
+    frog_tic_move_cursor(FROG_INPUT_CENTER);
+    CHECK(!frog_tic_stick_ready); // Cycle-counter wrap is handled by subtraction.
+    frog_tic_test_cycles += 1u;
+    frog_tic_move_cursor(FROG_INPUT_CENTER);
+    frog_tic_move_cursor(FROG_INPUT_LEFT);
+    CHECK(frog_tic_selected == 3u);
+    return true;
+}
+
+static bool test_tic_input_and_display(void)
+{
+    /* Keren, Backspace, n, Enter; Ada, Enter; 2, Enter. Real Set-2 + stdio. */
+    const uint8_t name_input[] = {
+        0x12,0x42,0xf0,0x42,0xf0,0x12, 0x24,0xf0,0x24,
+        0x2d,0xf0,0x2d, 0x24,0xf0,0x24, 0x31,0xf0,0x31,
+        0x66,0xf0,0x66, 0x31,0xf0,0x31, 0x5a,0xf0,0x5a,
+        0x12,0x1c,0xf0,0x1c,0xf0,0x12, 0x23,0xf0,0x23,
+        0x1c,0xf0,0x1c, 0x5a,0xf0,0x5a, 0x1e,0xf0,0x1e, 0x5a
+    };
+    for (unsigned source = 0u; source < 2u; ++source) {
+        snake_test_keys_t keys = {name_input, sizeof(name_input), 0u};
+        frog_scancode_source_config_t active = {snake_test_poll, NULL, &keys};
+        frog_scancode_source_config_t empty = {NULL, NULL, NULL};
+        frog_stdio_init_sources(source == 0u ? active : empty, source == 1u ? active : empty);
+        CHECK(frog_tic_setup() == 2u);
+        CHECK(strcmp(frog_tic_x_name, "Keren") == 0);
+        CHECK(strcmp(frog_tic_o_name, "Ada") == 0);
+    }
+    char board[9] = {' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '};
+    frog_tic_selected = 4u;
+    frog_tic_stick_ready = true;
+    frog_tic_move_cursor(FROG_INPUT_LEFT);
+    CHECK(frog_tic_selected == 3u);
+    frog_tic_move_cursor(FROG_INPUT_UP);
+    CHECK(frog_tic_selected == 3u); // Holding/changing tilt cannot repeat.
+    frog_tic_test_center();
+    frog_tic_move_cursor(FROG_INPUT_UP);
+    CHECK(frog_tic_selected == 0u);
+    frog_tic_test_center();
+    frog_tic_move_cursor(FROG_INPUT_LEFT);
+    CHECK(frog_tic_selected == 0u); // Clamped at edge.
+    frog_tic_test_center();
+    frog_tic_move_cursor(FROG_INPUT_RIGHT);
+    frog_tic_test_center();
+    frog_tic_move_cursor(FROG_INPUT_DOWN);
+    CHECK(frog_tic_selected == 4u);
+    CHECK(frog_tic_choose_cell(board, 0, true) == 4u);
+    for (char key = '1'; key <= '9'; ++key) {
+        CHECK(frog_tic_choose_cell(board, key, true) == (size_t)(key - '1'));
+    }
+    board[4] = 'X';
+    CHECK(frog_tic_choose_cell(board, 0, true) == 9u);
+    CHECK(frog_tic_choose_cell(board, '5', false) == 9u);
+    CHECK(frog_tic_choose_cell(board, 'a', false) == 9u);
+    /* Exercise the real blocking move loop with keyboard and MMIO together. */
+    const uint8_t digit[] = {0x16}; // key 1
+    snake_test_keys_t move_keys = {digit, sizeof(digit), 0u};
+    frog_scancode_source_config_t moves = {snake_test_poll, NULL, &move_keys};
+    frog_scancode_source_config_t no_keys = {NULL, NULL, NULL};
+    frog_keyboard_input_init_sources(&frog_tic_input, no_keys, moves);
+    MMIO_WORD(FROG_MMIO_JOYSTICK_X_OFFSET) = 1350u;
+    MMIO_WORD(FROG_MMIO_JOYSTICK_Y_OFFSET) = 1360u;
+    MMIO_WORD(FROG_MMIO_JOYSTICK_STATUS_OFFSET) = 0u;
+    frog_directional_input_init(&frog_tic_joystick);
+    frog_tic_selected = 2u;
+    MMIO_WORD(FROG_MMIO_JOYSTICK_STATUS_OFFSET) = 1u;
+    CHECK(frog_tic_wait_for_move(board) == 0u); // Digit wins simultaneous click.
+    MMIO_WORD(FROG_MMIO_JOYSTICK_STATUS_OFFSET) = 0u;
+    frog_directional_input_sample(&frog_tic_joystick);
+    frog_tic_selected = 2u;
+    MMIO_WORD(FROG_MMIO_JOYSTICK_STATUS_OFFSET) = 1u;
+    CHECK(frog_tic_wait_for_move(board) == 2u); // Joystick-only click.
+    for (size_t cell = 0u; cell < 9u; ++cell) {
+        for (char mark = 'O'; mark <= 'X'; mark += 'X' - 'O') {
+            frog_tic_selected = cell;
+            frog_tic_draw_cell(cell, mark);
+            unsigned count = 0u;
+            for (size_t row = 7u + (cell / 3u) * 4u; row < 10u + (cell / 3u) * 4u; ++row) {
+                for (size_t col = 24u + (cell % 3u) * 6u; col < 29u + (cell % 3u) * 6u; ++col) {
+                    if (text_bytes[row * 80u + col] == (uint8_t)mark) ++count;
+                }
+            }
+            CHECK(count == 1u);
+            CHECK(text_bytes[(8u + cell / 3u * 4u) * 80u + 26u + cell % 3u * 6u] == (uint8_t)mark);
+        }
+    }
+    return true;
+}
+
+static bool test_shared_directional_input(void)
+{
+    frog_directional_input_t first;
+    frog_directional_input_t second;
+    const char keys[] = "wWsSaAdD";
+    const frog_input_direction_t directions[] = {
+        FROG_INPUT_UP, FROG_INPUT_DOWN, FROG_INPUT_LEFT, FROG_INPUT_RIGHT
+    };
+    for (size_t i = 0u; i < 8u; ++i) {
+        CHECK(frog_directional_input_key(keys[i]) == directions[i / 2u]);
+    }
+    CHECK(frog_directional_input_key('p') == FROG_INPUT_CENTER);
+    CHECK(frog_directional_input_key(0) == FROG_INPUT_CENTER);
+    MMIO_WORD(FROG_MMIO_JOYSTICK_X_OFFSET) = 1799u;
+    MMIO_WORD(FROG_MMIO_JOYSTICK_Y_OFFSET) = 1809u;
+    CHECK(frog_directional_input_direction(FROG_INPUT_CENTER) == FROG_INPUT_CENTER);
+    MMIO_WORD(FROG_MMIO_JOYSTICK_X_OFFSET) = 1800u;
+    MMIO_WORD(FROG_MMIO_JOYSTICK_Y_OFFSET) = 1810u;
+    CHECK(frog_directional_input_direction(FROG_INPUT_CENTER) == FROG_INPUT_RIGHT);
+    for (size_t i = 0u; i < 4u; ++i) {
+        CHECK(frog_directional_input_direction(directions[i]) == directions[i]);
+    }
+    MMIO_WORD(FROG_MMIO_JOYSTICK_X_OFFSET) = 900u;
+    CHECK(frog_joystick_direction() == FROG_INPUT_LEFT);
+    MMIO_WORD(FROG_MMIO_JOYSTICK_STATUS_OFFSET) = 1u;
+    frog_directional_input_init(&first);
+    frog_directional_input_init(&second);
+    CHECK(first.button_pressed && !frog_directional_input_take_press(&first));
+    MMIO_WORD(FROG_MMIO_JOYSTICK_STATUS_OFFSET) = 0u;
+    frog_directional_input_sample(&first);
+    frog_directional_input_sample(&second);
+    CHECK(!first.button_pressed);
+    MMIO_WORD(FROG_MMIO_JOYSTICK_STATUS_OFFSET) = 1u;
+    frog_directional_input_sample(&first);
+    frog_directional_input_sample(&second);
+    MMIO_WORD(FROG_MMIO_JOYSTICK_STATUS_OFFSET) = 0u;
+    CHECK(frog_directional_input_take_press(&first));
+    CHECK(!frog_directional_input_take_press(&first));
+    CHECK(frog_directional_input_take_press(&second));
+    return true;
+}
+
 int main(void)
 {
-    if (!test_mmio_basic() ||
+    if (!test_tic_stick_single_step() || !test_tic_input_and_display() || !test_shared_directional_input() || !test_snake_joystick() ||
+        !test_snake_input_arbitration() || !test_mmio_basic() ||
         !test_vga_pixel_smoke() ||
         !test_console_demo() ||
         !test_fpga_demo_application_input_logic() ||

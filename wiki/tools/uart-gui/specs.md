@@ -230,3 +230,25 @@ Physical acceptance uses a DE10-Lite and explicit port. Record ping, CPU
 controls, board/MMIO reads/writes, VGA view, application input, and safe FPGA actions that
 can be exercised. A UART Load failure remains recorded at its exact
 region/word and is never retried into a claimed pass.
+
+
+## Keyboard layout and focus regression coverage
+
+The Games controller preserves ASCII `KeyboardEvent.key` text and case. If the
+OS layout supplies a non-ASCII character, a `KeyA`-`KeyZ` physical code maps to
+the equivalent English letter (Shift XOR CapsLock controls case). This matches
+FROG's English Set-2 decoder. Enter, Space, Backspace and digits retain their
+existing mapping. Game manifests still own the accepted-key whitelist; normal
+Application Input text fields keep their ordinary browser editing behavior.
+Composition, repeats and Ctrl/Alt/Meta shortcuts are not captured. Both focus
+and click activate the controller; blur deactivates it and releases held S.
+
+`node tools/uart_ctrl/test_gui_keyboard.cjs` executes the actual shipped
+frontend event handlers and queue with only DOM/HTTP boundaries faked. It covers
+all five game manifests, every advertised key, uppercase/lowercase, Hebrew
+layout physical-letter fallback, Enter/Space/Backspace, focus/reactivation,
+modifier/composition rejection and Tetris S press/release. The Python GUI suite
+runs it when Node is on PATH (otherwise records an explicit skip).
+Controller/protocol tests separately check Set-2 packets and acknowledgements;
+software host and SoC tests check decoder/application behavior. Physical
+acceptance must additionally inspect GUI-sent input and FPGA VGA state.

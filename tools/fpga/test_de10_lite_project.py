@@ -70,6 +70,9 @@ class De10LiteProjectContractTests(unittest.TestCase):
                 for target in ("UART_RXD", "UART_TXD")
             },
         )
+        self.assertEqual(target_to_pin.get("JOYSTICK_SW_N"), "PIN_AB7")
+        self.assertIn('IO_STANDARD "3.3-V LVTTL" -to JOYSTICK_SW_N', qsf)
+        self.assertIn('WEAK_PULL_UP_RESISTOR ON -to JOYSTICK_SW_N', qsf)
         self.assertEqual(
             len(targets), len(set(targets)), "top-level pin targets must be unique"
         )
@@ -77,7 +80,7 @@ class De10LiteProjectContractTests(unittest.TestCase):
             "MAX10_CLK1_50", "KEY[0]", "KEY[1]", "SW[9]", "LEDR[9]",
             "HEX0[0]", "HEX5[7]", "UART_RXD", "UART_TXD", "PS2_CLK",
             "PS2_DAT", "VGA_R[3]", "VGA_G[3]", "VGA_B[3]", "VGA_HS",
-            "VGA_VS",
+            "VGA_VS", "JOYSTICK_SW_N",
         ):
             self.assertIn(target, targets)
 
@@ -103,7 +106,7 @@ class De10LiteProjectContractTests(unittest.TestCase):
         for port in (
             "MAX10_CLK1_50", "SW", "KEY", "LEDR", "HEX0", "HEX5",
             "UART_RXD", "UART_TXD", "PS2_CLK", "PS2_DAT", "VGA_R",
-            "VGA_G", "VGA_B", "VGA_HS", "VGA_VS",
+            "VGA_G", "VGA_B", "VGA_HS", "VGA_VS", "JOYSTICK_SW_N",
         ):
             self.assertRegex(top, rf"\b{re.escape(port)}\b")
         for instance in (

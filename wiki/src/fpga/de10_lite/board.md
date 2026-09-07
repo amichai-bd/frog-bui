@@ -28,6 +28,7 @@ platform records to physical DE10-Lite IO.
 | `HEX0`-`HEX5` | output | Eight active-low segment bits from the six `t_fpga_outputs.hex*` fields. |
 | `UART_RXD/TXD` | input/output | 1000000 8-N-1 unified packet transport at 25 clocks/bit for host/control and application input. |
 | `PS2_CLK/PS2_DAT` | input | Receive-only PS/2 clock/data, synchronized inside `ps2_keyboard`. |
+| `JOYSTICK_SW_N` | input | Arduino D2/AB7; active-low external switch, synchronized and debounced into `t_fpga_inputs.joystick_pressed`. |
 | `VGA_R/G/B[3:0]`, `VGA_HS/VS` | output | Direct binding of `t_vga_outputs`; sync remains active-low and blanking remains owned by VGA RTL. |
 
 ## Integration Boundaries
@@ -70,3 +71,12 @@ QPF/QSF/SDC, RTL, and `build.yaml` are source. Quartus databases,
 `output_files/`, generated projects, reports, MIF/SOF/POF files, and local
 programmer state are ignored output under the builder-owned `workdir/fpga/`
 flow.
+
+## Analog Joystick
+
+Arduino A0/A1 feed ADC1 channels 1/2 through `frog_de10_joystick` and the
+existing typed platform inputs. See [joystick integration and acceptance](joystick.md).
+The checked-in Qsys description is source; generated HDL/QIP is builder output.
+
+`frog_joystick_button.sv` is an independent digital source in the QSF; it adds
+SW conditioning without changing the ADC source, clock, or sampler.
