@@ -163,3 +163,18 @@ The execution atlas must remain reviewable as text. Its permanent sources are Ma
 
 Full content rewriting, search, previous/next navigation, mandatory front matter,
 and final visual acceptance remain outside this infrastructure issue.
+
+
+## Final Project Presentation
+
+The maintained FROG System Overview is the complete university project story,
+not a short introduction or concatenation of lectures. It has 40 main slides for
+a 40–45-minute talk, with English teaching visuals and Hebrew Presenter Guides.
+The story covers implemented architecture, UART/PS2/VGA, substantial stdio,
+C and interpreted BASIC, FPGA implementation, verification, tools, controlled
+AI/GitHub engineering, source/resource measurements and an end-to-end closing.
+Every slide answers a question or establishes a clear claim. Selected steps,
+code comparisons and original recorded replays help explain mechanisms; the
+main talk must work without opening every learning layer. Numerical claims
+retain revision, date, method and evidence limits. Preserve the existing overview
+route and all other gallery entries while replacing the former nine-slide brief.

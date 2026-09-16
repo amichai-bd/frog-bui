@@ -1,0 +1,505 @@
+{
+  "schema": "frog.overview.provenance.v1",
+  "audit_date": "2026-09-16",
+  "source_revision": "82a6afbf3a72ae4a326ac57b22bb2dc7b556ffae",
+  "source_statistics": {
+    "metric": "Nonblank physical lines including comments",
+    "enumeration": "git ls-tree -r --name-only SOURCE_REVISION src/rtl src/sw src/dv",
+    "generated_block_exclusion": "Remove complete lines between BEGIN GENERATED FROG MEMORY MAP and END GENERATED FROG MEMORY MAP, inclusive; preserve all content outside those delimiters.",
+    "excluded_files": [
+      "src/sw/assets/frog_font_cp437.c",
+      "src/sw/include/frog/memory_map.h"
+    ],
+    "other_exclusions": "JSON descriptors, documentation, tools, src/fpga board wrappers, workdir, generated vendor IP and external dependencies. Curated font data is excluded without claiming its authorship.",
+    "groups": {
+      "RTL": {
+        "root": "src/rtl/",
+        "extensions": [
+          ".sv",
+          ".svh"
+        ],
+        "files": 35,
+        "nonblank_lines": 5166
+      },
+      "Software": {
+        "root": "src/sw/",
+        "extensions": [
+          ".c",
+          ".h",
+          ".S",
+          ".bas",
+          ".ld"
+        ],
+        "files": 67,
+        "nonblank_lines": 7758
+      },
+      "Verification": {
+        "root": "src/dv/",
+        "extensions": [
+          ".sv",
+          ".svh",
+          ".py",
+          ".S"
+        ],
+        "files": 35,
+        "nonblank_lines": 7741
+      }
+    },
+    "reproduce": "python -m unittest tools.wiki_creator.test_presentation_source_links.OverviewEvidenceTests.test_source_statistics_snapshot -v"
+  },
+  "clocks": {
+    "method": "Source calculation, not instrument measurement",
+    "board_reference_hz": 50000000,
+    "soc_divisor": 2,
+    "cpu_hz": 25000000,
+    "pixel_hz": 25000000,
+    "adc_hz": 10000000,
+    "horizontal": [
+      640,
+      16,
+      96,
+      48
+    ],
+    "vertical": [
+      480,
+      10,
+      2,
+      33
+    ],
+    "refresh_hz": 59.523809523809526,
+    "sources": [
+      "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv",
+      "src/fpga/rv_cpu/de10_lite/frog_de10_25mhz_pll.sv",
+      "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.sdc",
+      "src/rtl/rv_cpu/rv_pkg.sv"
+    ]
+  },
+  "fpga_snapshot": {
+    "report_date": "2026-09-07 19:15:33; timezone not recorded",
+    "tool": "Quartus Prime 25.1std.0 Lite Edition",
+    "device": "10M50DAF484C7G",
+    "selector": "basic-computer",
+    "source_match_revision": "33ea8f1654afdf9c2324873dc0ba75c8b6add4e1",
+    "revision_attribution": "Inferred by comparing all 49 staged source files with git show REV:path after CRLF normalization. 48 exact content matches; QSF differs only by builder MIF_FILE lines, LAST_QUARTUS_VERSION and RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND additions. The report did not record a Git SHA. Before PS/2 clock-activity diagnostic.",
+    "fit_report_path": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.fit.rpt",
+    "fit_report_sha256": "3af4485031a362e785e704f49e0f7777a6f5b899b79b21b44b32b02e5768750e",
+    "materialization_sha256": "2cf4c503b01b9d53b4539f4c625bf66a29a9de584eb9a9c7e4fbfedda74b8f53",
+    "report_excerpt": [
+      "; Fitter Status                      ; Successful - Mon Sep  7 19:15:33 2026           ;",
+      "; Quartus Prime Version              ; 25.1std.0 Build 1129 10/21/2025 SC Lite Edition ;",
+      "; Device                             ; 10M50DAF484C7G                                  ;",
+      "; Total logic elements               ; 8,115 / 49,760 ( 16 % )                         ;",
+      "; Total registers                    ; 3089                                            ;",
+      "; Device                                                             ; 10M50DAF484C7G                        ;                                       ;",
+      "; Total logic elements                        ; 8,115 / 49,760 ( 16 % )        ;",
+      "; M9Ks                                        ; 136 / 182 ( 75 % )             ;",
+      "; Total block memory bits                     ; 1,114,112 / 1,677,312 ( 66 % ) ;",
+      "; Total block memory implementation bits      ; 1,253,376 / 1,677,312 ( 75 % ) ;",
+      "; Total logic elements                        ; 8115 / 49760 ( 16 % ) ; 0 / 49760 ( 0 % )              ;",
+      "; Total registers                             ; 3089                  ; 0                              ;"
+    ],
+    "resources": {
+      "logic_elements": [
+        8115,
+        49760
+      ],
+      "registers": 3089,
+      "m9ks": [
+        136,
+        182
+      ],
+      "logical_memory_bits": [
+        1114112,
+        1677312
+      ],
+      "allocated_block_bits": [
+        1253376,
+        1677312
+      ]
+    },
+    "timing": {
+      "checked": true,
+      "failures": [],
+      "ok": true,
+      "reports": [
+        "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.sta.rpt",
+        "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.flow.rpt"
+      ],
+      "required": true,
+      "slacks": {
+        "hold": 0.147,
+        "minimum_pulse_width": 9.33,
+        "recovery": 17.143,
+        "removal": 0.422,
+        "setup": 6.981
+      },
+      "warnings": [
+        "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.sta.rpt: external I/O paths are not fully constrained"
+      ]
+    },
+    "source_inputs": [
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.qpf",
+        "sha256": "ee2054dfbbd0868a12b34f2ee82f343d2a87094cb527d94cbb0034fca5a66c1d",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.qpf"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.qsf",
+        "sha256": "1e0fd9f87618ce0f13884d3e26adb0053942b639a49ec30db932da316c3153c2",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.qsf"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.sdc",
+        "sha256": "0daec4971b57491dc5e49425fee169dc3e309e246c72ca2f979853ee4d3b4a69",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.sdc"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/build.yaml",
+        "sha256": "5706c2138bb336fab802ebd058fbdb78e41012695a2af96c54dfb005d23e571d",
+        "source": "src/fpga/rv_cpu/de10_lite/build.yaml"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_clock_divider.sv",
+        "sha256": "4e3a8da5bf9c068b351157c0862710fe9c46042436b990addf09ded1f9dad5c4",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_clock_divider.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_de10_25mhz_pll.sv",
+        "sha256": "e166e4cafb4852faaaf76cbd8504d9592c1f6cef7e0acac24afcfbf1a1b8c471",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_de10_25mhz_pll.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/rv_button_reset_sync.sv",
+        "sha256": "4c040f0b3c2bd125e2763aa89c4f3ce2be860c268b344e38befd9a3e16fef866",
+        "source": "src/fpga/rv_cpu/de10_lite/rv_button_reset_sync.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv",
+        "sha256": "b894d3a40f40a3cfb3c166cbd3789e251da1efd1e2e626d6f6a614a1252774e0",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_pkg.sv",
+        "sha256": "51995e2f8106238f12b2e954f1378c7df07d98f7981051485c0312414e8b7d5e",
+        "source": "src/rtl/rv_cpu/rv_pkg.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/uart_ctrl/uart_ctrl_pkg.sv",
+        "sha256": "411b68266e5170c8a2c267aee97a1637f97a083047d1d26f8186b45afc144695",
+        "source": "src/rtl/uart_ctrl/uart_ctrl_pkg.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_quartus_imem.sv",
+        "sha256": "842dc6d586ae81f281fa6161c0f6888ed215005196111e4a77c3968ce433b2eb",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_quartus_imem.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_quartus_dmem.sv",
+        "sha256": "dce5f0fa4b83cce62ef369fcda2b620982b0a64031b2121a422eafeff692ef83",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_quartus_dmem.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_quartus_vga_lane.sv",
+        "sha256": "0c595ebf26f0f33c04e7e36ea0ce5765d457ec57c2200aec8759cd210d1e570e",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_quartus_vga_lane.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_quartus_vga_ram.sv",
+        "sha256": "2251a02296ffd12d64f0e1f31ddf1de510c9252167e43957a912ee96a7c0d0dc",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_quartus_vga_ram.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_if.sv",
+        "sha256": "f1b77924f84437bf5cfbf0001a00329da1e9a0914797443f85c379aa2f847dca",
+        "source": "src/rtl/rv_cpu/rv_if.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_ctrl.sv",
+        "sha256": "1df27e28489076e0870f4fb41c10f109842d6600977f71419f7f8247392c0455",
+        "source": "src/rtl/rv_cpu/rv_ctrl.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_regfile.sv",
+        "sha256": "7e3e6e27b2715d5dcd1d899287d889180cd35789a990ba7d414b01caa8d8d26a",
+        "source": "src/rtl/rv_cpu/rv_regfile.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_dec.sv",
+        "sha256": "dc761ddb97505cba4f0283c1c93e02701dee1a243d6cb54578169557c8684c8d",
+        "source": "src/rtl/rv_cpu/rv_dec.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_exe.sv",
+        "sha256": "980af62d091c1319ebacdee59a01e14e689946c595b767fa5c91581bf5e75b03",
+        "source": "src/rtl/rv_cpu/rv_exe.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_csr.sv",
+        "sha256": "938386442d47144eba2a7d48c5e8d43907bc7e44aed0d341cbaafa618d8fae56",
+        "source": "src/rtl/rv_cpu/rv_csr.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_ma.sv",
+        "sha256": "801d6ee389572c595581cba4e7d951a1f0949e7456053f1e84a489dd0c1007cc",
+        "source": "src/rtl/rv_cpu/rv_ma.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_wb.sv",
+        "sha256": "c5ee0ade087a127ce4aa7ffbb171d16378edc3cfe442193764348c2efa059bac",
+        "source": "src/rtl/rv_cpu/rv_wb.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_cpu.sv",
+        "sha256": "f2974c28fa6b1dbe5633d22d6547535bdae4ba10ac07d3c02f0233add260555b",
+        "source": "src/rtl/rv_cpu/rv_cpu.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_ls.sv",
+        "sha256": "ebeb6d4f9370fec05c411e63b686123ba6c403b310370cfe2c7f9b60a280f780",
+        "source": "src/rtl/rv_cpu/rv_ls.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_imem.sv",
+        "sha256": "24cf003aabd6a58b9863b8fb6b16d6049c76cdd237b1a5a265d41b2a418fb906",
+        "source": "src/rtl/rv_cpu/rv_imem.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_dmem_ram.sv",
+        "sha256": "7cacbb3f0a2be0c0e0e8c91f3548f9f8803120b6218e5262ad76231785307ebf",
+        "source": "src/rtl/rv_cpu/rv_dmem_ram.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_mmio.sv",
+        "sha256": "2c3396beb97da21d21ab9b3d80a1d040b767178a21f798eb4960c8c56e0bde66",
+        "source": "src/rtl/rv_cpu/rv_mmio.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_memory_subsystem.sv",
+        "sha256": "c7cd47d6b97433d428dc12e21fab74ec88dfff81e3d875d03c16b9e659f5cb4a",
+        "source": "src/rtl/rv_cpu/rv_memory_subsystem.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_uart_host_ctrl.sv",
+        "sha256": "46c8603999529d342d461fd2c4b879aa5bdd69f03113cf8895fab433a007b9c8",
+        "source": "src/rtl/rv_cpu/rv_uart_host_ctrl.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv",
+        "sha256": "3dfea1ed3f1c13a94c145bc76d4834929a9b76fc8a6031990786dcc8d70125c0",
+        "source": "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_ram.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_mem_wrap.sv",
+        "sha256": "b0b69a8377bc7b3c852a87913faf5d5e9895dcd8f2d843497a956c5a0f490ff9",
+        "source": "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_text_mem_wrap.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv",
+        "sha256": "6e3ad9593f74ddb4f7f5422be11b1b21bb670c1c28a6a13b086af03089231f4a",
+        "source": "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_ram.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_mem_wrap.sv",
+        "sha256": "ce204f5ded453e4c9b74997bde89d083691c67bd7b6b732a44aa653e7aab0d64",
+        "source": "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_font_mem_wrap.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv",
+        "sha256": "0e228b99b53aabc4b32db76de482cacaa7ae4c51c2d5c669441bcbfeffcd16a9",
+        "source": "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv",
+        "sha256": "2dfb89cf32ae33084be6f8fa19593c0a0b0a630124dbe05a5022dd1e47d5b73f",
+        "source": "src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv",
+        "sha256": "bb77d0bbb7549f8be94f2872413ccc2917c460e8237c131a4f01af0d89becdc8",
+        "source": "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_subsystem.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/uart_ctrl/uart_ctrl_rx.sv",
+        "sha256": "1c0940a9bf0565883a5d3e50505545c72905d48946ca39141fb0c8f0d4f7b5d5",
+        "source": "src/rtl/uart_ctrl/uart_ctrl_rx.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/uart_ctrl/uart_ctrl_tx.sv",
+        "sha256": "e5f5402c166faf095df1112a364ecd0d3d4d6cf2f3a7f8c1427626497bdc0be5",
+        "source": "src/rtl/uart_ctrl/uart_ctrl_tx.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/uart_ctrl/uart_application_input.sv",
+        "sha256": "0c83a93626b42fe5c092a8d82743310504ca6d93550dfe3155fc1e3cc8291ab4",
+        "source": "src/rtl/uart_ctrl/uart_application_input.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv",
+        "sha256": "33d2b11b940c264dc0f9b68b3d0c3357d66a2666b3d3a4aa1f9bc92be538b8fe",
+        "source": "src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/uart_ctrl/uart_ctrl_packet_tx.sv",
+        "sha256": "f260d8b15d2ddf8cbdaa1136468e3311be41ffd9063fa430311f05b36fa52f26",
+        "source": "src/rtl/uart_ctrl/uart_ctrl_packet_tx.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/uart_ctrl/uart_ctrl.sv",
+        "sha256": "9644cf8f7d12005cdd59ae54f7f8cb1e7edebca28cbcdf1fa019bc1ff532281c",
+        "source": "src/rtl/uart_ctrl/uart_ctrl.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/ps2_keyboard/ps2_keyboard_rx.sv",
+        "sha256": "8ad8c3b6d43e1d6d3e362db8ffd9ab9b53dcb7c0f7d3c80edaff9d13f23aebba",
+        "source": "src/rtl/ps2_keyboard/ps2_keyboard_rx.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/ps2_keyboard/ps2_keyboard.sv",
+        "sha256": "97e291d2f8792c9898c5e103d4f444b79bb8cafe3fdfb6bf12f435ba99478d9c",
+        "source": "src/rtl/ps2_keyboard/ps2_keyboard.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_de10_joystick.sv",
+        "sha256": "449a67c92b881fc703bcc3312502b6735f87a0379053ff9b35712650acfc665a",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_de10_joystick.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_joystick_sampler.sv",
+        "sha256": "c3fb41e81159e2a107fe7dd359cdf230b29dc38494443f1c806034fa0412e80e",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_joystick_sampler.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_joystick_button.sv",
+        "sha256": "06b3022156132b9ef4fe971a141f3f8a63a3f983bab77b7ee04f577040c83ab3",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_joystick_button.sv"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/rtl/common/macros.svh",
+        "sha256": "dedf3e90aea6447b5e3e4032e42c7f2732e7097b482eef21e2020726c0745e0e",
+        "source": "src/rtl/common/macros.svh"
+      },
+      {
+        "materialized": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/frog_joystick_adc.qsys",
+        "sha256": "98fb5414a78665e4484f20b97b27226551bad966c4868b24c4d951c3669db0f1",
+        "source": "src/fpga/rv_cpu/de10_lite/frog_joystick_adc.qsys"
+      }
+    ],
+    "limits": "Local historical report, not a fresh compile. External I/O paths not fully constrained. Registers overlap logic resources; no ASIC cell equivalence. Raw generated reports and databases remain ignored."
+  },
+  "replays": {
+    "frog-cli-load.svg": {
+      "captured_utc": "2026-09-05T21:54:05.702397+00:00",
+      "firmware_sha256": "325733297b3f59b321195d3ea679b0bc992ec160eb28daf439a80f85359bc666",
+      "restored": true,
+      "commands": [
+        "Get-Content src/sw/runtime/hello_name_minimal.c",
+        "python tools/build/frog_builder.py -software_image -selector hello-name -software_toolchain wsl",
+        "python tools/uart_ctrl/uart_ctrl.py --port COM4 load-image --image-manifest workdir/build/software_images/hello-name/hello-name.image.json",
+        "python tools/build/basic_computer_board.py --port COM4 --screen-only"
+      ],
+      "note": "6 September 2026 local date, COM4 at 1 Mbaud. Host WSL build and live UART image load; not Quartus programming. Output excerpts explicitly mark omissions. Screen glyph transliteration is labeled. Original firmware and four RAM files restored.",
+      "source_revision": "a90f29d349f2349e6d0a6f4fe11f040feabf594d",
+      "columns": 96,
+      "height": 36,
+      "duration_ms": 35000,
+      "sha256": "5f32d26790128ed9a6cb3de659fb396f6885d19c5d4e1d112adbdb35991e42a4",
+      "sha256_lf": "5f32d26790128ed9a6cb3de659fb396f6885d19c5d4e1d112adbdb35991e42a4"
+    },
+    "frog-cli-keyboard.svg": {
+      "captured_utc": "2026-09-05T21:54:05.702397+00:00",
+      "firmware_sha256": "325733297b3f59b321195d3ea679b0bc992ec160eb28daf439a80f85359bc666",
+      "restored": true,
+      "commands": [
+        "python tools/build/basic_computer_board.py --port COM4 --screen-only",
+        "$keys = @(@('left-shift','press'), @('a','tap'),\n          @('left-shift','release'), @('d','tap'), @('a','tap'), @('enter','tap'))\nforeach ($key in $keys) {\n  $r = python tools/uart_ctrl/uart_ctrl.py --port COM4 --json input-key $key[0] --action $key[1] | ConvertFrom-Json\n  if (-not $r.ok) { throw 'Keyboard packet failed' }\n  '{0} {1}: {2} events acknowledged' -f $key[0], $key[1], $r.responses.Count\n}",
+        "python tools/build/basic_computer_board.py --port COM4 --screen-only"
+      ],
+      "note": "6 September 2026 local date, COM4 at 1 Mbaud. Host WSL build and live UART image load; not Quartus programming. Output excerpts explicitly mark omissions. Screen glyph transliteration is labeled. Original firmware and four RAM files restored.",
+      "source_revision": "a90f29d349f2349e6d0a6f4fe11f040feabf594d",
+      "columns": 96,
+      "height": 36,
+      "duration_ms": 34000,
+      "sha256": "1204ee6d6c20133fcecaf13bfd0a57602600605afb5c25eaed82f0ff033c54da",
+      "sha256_lf": "1204ee6d6c20133fcecaf13bfd0a57602600605afb5c25eaed82f0ff033c54da"
+    },
+    "frog-cli-validation.svg": {
+      "captured_utc": "2026-09-05T21:01:04.414344+00:00",
+      "firmware_sha256": null,
+      "restored": true,
+      "commands": [
+        "python tools/build/frog_builder.py -memory_map_check",
+        "cfg\\bin\\frog-build.cmd -ip frog_cpu -lint rtl",
+        "cfg\\bin\\frog-build.cmd -ip frog_cpu -fpga full -selector frog-welcome -dry_run"
+      ],
+      "note": "Real command output, retimed and paginated. Excerpts mark omitted lines. Checkout paths shortened; non-ASCII output escaped. Live COM4 1 Mbaud. Firmware and four RAM files preserved; Snake start screen restored. Load/synthesis are dry-run only.",
+      "source_revision": "4d82662f24ca0efca7b121c85a829acf7045cb71",
+      "columns": 96,
+      "height": 36,
+      "duration_ms": 18000,
+      "sha256": "1e009437c5bc0db681d8bffdacf0b0642e2645b20c541b8ac62429b3a4ca0512",
+      "sha256_lf": "1e009437c5bc0db681d8bffdacf0b0642e2645b20c541b8ac62429b3a4ca0512"
+    },
+    "frog-cli-connect.svg": {
+      "captured_utc": "2026-09-05T21:54:05.702397+00:00",
+      "firmware_sha256": "325733297b3f59b321195d3ea679b0bc992ec160eb28daf439a80f85359bc666",
+      "restored": true,
+      "commands": [
+        "python tools/build/basic_computer_board.py --port COM4 --screen-only",
+        "python tools/uart_ctrl/uart_ctrl.py --port COM4 read 0x10000000"
+      ],
+      "note": "6 September 2026 local date, COM4 at 1 Mbaud. Host WSL build and live UART image load; not Quartus programming. Output excerpts explicitly mark omissions. Screen glyph transliteration is labeled. Original firmware and four RAM files restored.",
+      "source_revision": "a90f29d349f2349e6d0a6f4fe11f040feabf594d",
+      "columns": 96,
+      "height": 36,
+      "duration_ms": 18500,
+      "sha256": "f52672e81daff0bf031291ca828bb6c237561b1a37b7641c37bd410ba1454ccf",
+      "sha256_lf": "f52672e81daff0bf031291ca828bb6c237561b1a37b7641c37bd410ba1454ccf"
+    },
+    "frog-basic-session.svg": {
+      "captured_utc": "2026-09-05T20:22:11Z",
+      "firmware_sha256": "74ee9c14b258ed34a13ca1cac5895e98de08612df8ef0f2844111fba38018219",
+      "restored": true,
+      "commands": [
+        "NEW TOUR",
+        "10 PRINT \"HELLO FROM FROG\"",
+        "20 LET N = 1",
+        "30 PRINT N",
+        "40 WAIT 500",
+        "50 LET N = N + 1",
+        "60 IF N < 4 THEN 30",
+        "70 END",
+        "SAVE",
+        "NEW TEMP",
+        "OPEN TOUR",
+        "RUN",
+        "EDIT 10",
+        "10 PRINT \"EDITED ON FROG\"",
+        "OPEN TOUR",
+        "SAVE",
+        "NEW TEMP",
+        "OPEN TOUR",
+        "RUN"
+      ],
+      "note": "Full sequential UART VGA text reads. Playback holds are retimed for teaching; not a camera video or atomic frame.",
+      "duration_ms": 67850,
+      "sha256": "de104105b30cf0f94af684f7af8193338a02f2e6c4090ed39bd0e20cdf256f57",
+      "sha256_lf": "de104105b30cf0f94af684f7af8193338a02f2e6c4090ed39bd0e20cdf256f57"
+    }
+  },
+  "physical_keyboard_evidence": {
+    "type": "user-reported",
+    "issue": "https://github.com/amichai-bd/frog-bui/issues/269#issuecomment-5575159394",
+    "limit": "Functional success reported; exact raw status values not supplied."
+  },
+  "ai_workflow_evidence": {
+    "policy": [
+      "AGENTS.md",
+      "wiki/issues/BKM-issues.md",
+      "wiki/devops/BKM-gh.md"
+    ],
+    "case_issue": 269,
+    "case_pr": 270,
+    "review_exception": "https://github.com/amichai-bd/frog-bui/pull/270#issuecomment-5575139327",
+    "limit": "Workflow explanation; no claim of parallel agents on issue 272 or autonomous correctness."
+  }
+}

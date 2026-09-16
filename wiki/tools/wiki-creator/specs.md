@@ -139,7 +139,7 @@ syntax. Code preserves whitespace, scrolls horizontally, and is styled for
 light/dark themes. Syntax language classes are emitted; a client-side syntax
 highlighter is intentionally not required in this slice.
 
-Standalone HTML may reference only diffable local assets: CSS, JavaScript, JSON, SVG, TXT, or XML. These assets retain repository-relative output paths; missing, escaping, or non-diffable HTML references fail generation. HTML links to public Markdown or HTML sources are rewritten to their generated routes. The Presentations hub recognizes the exact generator-owned `[[frog-presentations-gallery]]` directive and replaces it with nine whole-card links covering the six architecture lectures, both BASIC lectures, and the physical PS/2 setup guide. Concise hub labels do not change standalone deck titles or routes. The gallery counts `<section class="slide...">` elements in each maintained source and reports the resulting main-slide count; a source with no main slide is invalid. The original six architecture decks reference the shared `frog-presentation-series.css` and `frog-presentation-series.js` assets for responsive layout, Previous/Next controls, counter/progress, hash and keyboard navigation, and browser fullscreen. The nine-slide System Overview, ten-slide VGA Architecture deck, and focused 11-slide stdio deck each use local diffable CSS/JavaScript to open accessible presenter guides and selected implementation deep dives in one reusable dialog; every main slide in those decks owns exactly one presenter guide. Every main slide in the series retains a hidden `[Sources]` evidence note. The series has no raster or external presentation-framework dependency; the original proof of concept remains a secondary legacy link.
+Standalone HTML may reference only diffable local assets: CSS, JavaScript, JSON, SVG, TXT, or XML. These assets retain repository-relative output paths; missing, escaping, or non-diffable HTML references fail generation. HTML links to public Markdown or HTML sources are rewritten to their generated routes. The Presentations hub recognizes the exact generator-owned `[[frog-presentations-gallery]]` directive and replaces it with nine whole-card links covering the six architecture lectures, both BASIC lectures, and the physical PS/2 setup guide. Concise hub labels do not change standalone deck titles or routes. The gallery counts `<section class="slide...">` elements in each maintained source and reports the resulting main-slide count; a source with no main slide is invalid. The original six architecture decks reference the shared `frog-presentation-series.css` and `frog-presentation-series.js` assets for responsive layout, Previous/Next controls, counter/progress, hash and keyboard navigation, and browser fullscreen. The 40-slide System Overview, ten-slide VGA Architecture deck, and focused 11-slide stdio deck each use local diffable CSS/JavaScript to open accessible presenter guides and selected implementation deep dives in one reusable dialog; every main slide in those decks owns exactly one presenter guide. Every main slide in the series retains a hidden `[Sources]` evidence note. The series has no raster or external presentation-framework dependency; the original proof of concept remains a secondary legacy link.
 Referenced SVG, PNG, JPG/JPEG, and WebP assets from Markdown are copied to
 `assets/<repository-relative-path>` and references are rewritten. Empty alt text
 warns; missing or unsupported images fail. An image title is converted to a
@@ -236,7 +236,7 @@ Replay placement is an editorial contract, verified by tests:
 
 | Lecture | Slide | Evidence and learning objective |
 | --- | --- | --- |
-| System Overview | 7: Verification and Tooling | `frog-cli-connect.svg`: observe the greeting and independent DMEM completion marker. |
+| System Overview | 14: C build; 18: scanf; 20: BASIC; 30: builder; 39: closing | Existing load, keyboard, BASIC session, validation and connect SVGs; retain their historical provenance and evidence boundaries. |
 | Chip Design | 7: Memory and MMIO | `frog-cli-memory.svg`: instruction RAM versus a board switch register, without halting. |
 | CPU Software Stack | 10: From Reset to Application | `frog-cli-load.svg`: real C source, WSL build, UART load, application prompt. |
 | stdio | 10: frog_scanf | `frog-cli-keyboard.svg`: waiting prompt, acknowledged Ada/Enter key events, greeting. |
@@ -419,3 +419,68 @@ Issue #94 owns representative visual/design acceptance. Issue #95 owns broad
 content and contributor-workflow rollout. Full-site search, previous/next links,
 page-type icons, mandatory front matter, a client-side syntax-highlighting
 dependency, and local Mermaid grammar validation are optional future work.
+
+
+## Final University System Overview
+
+`wiki/presentations/frog-system-overview.html` replaces the former nine-slide
+brief at the same route. Its 40 main slides form one 42-minute-25-second talk,
+including the selected replay excerpts and teaching interactions. Section counts:
+opening 3, computer architecture 4, peripheral hardware 6, software 7, FPGA 4,
+verification 4, DevOps/tools 4, AI/GitHub method 4, statistics 2, closing 2.
+The overview stays one of nine maintained gallery entries; preserve every other
+lecture and the separate legacy proof-of-concept link.
+
+Each slide has a Hebrew Presenter Guide with four keyboard-accessible tabs:
+purpose/talk track/time, terminology/visual ownership, implementation/evidence,
+and limitations/transition. Main slides and focused Deep Dives are English.
+Guides cite the inspected revision; a source link alone is not execution proof.
+The local controller provides instruction-hazard and printf journey steps,
+focused mechanism/source comparisons, a slide index, native dialog focus and
+Escape behavior, and keyboard isolation from the shared slide navigator.
+Focused controls retain native Space/Enter behavior. G opens the current guide;
+F toggles fullscreen when focus is on the slide. The main talk remains readable
+without opening optional layers.
+
+The overview reuses five original SVG recordings without modifying their frames
+or metadata. Its replay panels display selected original text rows at readable
+size, synchronized to the recording timeline. Selections explicitly label omitted
+rows and retain the stale Snake text in greeting readbacks. The full original SVG
+and metadata remain linked. Host execution, hardware sessions and dry-runs retain
+their distinct labels; selected lines are not a new hardware capture.
+
+Desktop main slides must fit 1366x768 and 1920x1080 at 100% browser zoom, also in
+browser fullscreen. Review every slide, all step states, guide tabs, Deep Dives
+and replay controls. Check hashes, progress, navigation, modal focus restoration,
+Escape/Close, reduced motion and console/network errors. Narrow screens may
+scroll to retain legible typography. The slide index may scroll; explanatory
+Deep Dives remain focused and guides divide content into tabs.
+
+The curated diffable `assets/frog-overview-provenance.json` records the source
+revision, code-count definition, authentic report excerpts/hashes, source-match
+attribution, clocks/refresh calculation, and unchanged recording provenance.
+This issue explicitly promotes that compact evidence metadata as maintained
+presentation source. Raw reports, vendor databases, generated sites, screenshots
+and review scripts remain ignored `workdir/` output. No new board programming,
+firmware load, RAM write or physical capture is part of this presentation change.
+
+Code scale is a reproducible count of nonblank physical lines including comments
+in selected tracked RTL, software and DV file types; generated memory-map blocks,
+the generated software map header and curated font data are excluded. It is not
+an authored-code, complexity or whole-repository count. The report asset gives
+precise filters and a reproducible test command. Statistics checks require an
+explicit snapshot refresh when the measured source changes.
+
+The FPGA resource snapshot is the authentic 7 September 2026 fit report whose
+staged source matches `33ea8f1`, before the latest PS/2 diagnostic. It distinguishes
+logical memory bits from allocated M9K capacity, records the external-I/O timing
+warning, and makes no ASIC-cell or complete timing-closure claim. Its revision is
+an attribution by source comparison, not a SHA recorded by the original report.
+The current board clock calculation uses source at `82a6afb`: 50 MHz reference,
+25 MHz shared CPU/pixel clock, 800x525 total raster, 59.5238095 Hz refresh.
+
+The AI/GitHub chapter explains bounded delegation, isolated worktrees, aligned
+code/specs, checks, PR review and human decisions. It does not claim that agents
+ran in parallel on this replacement. The concrete #269/#270 case retains its
+explicit human-approved independent-review exception and distinguishes a
+user-reported keyboard result from a captured electrical measurement.
