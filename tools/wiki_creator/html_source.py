@@ -12,6 +12,14 @@ from urllib.parse import unquote, urlsplit
 
 
 DIFFABLE_ASSET_SUFFIXES = {".css", ".js", ".json", ".svg", ".txt", ".xml"}
+# Issue #272 explicitly promotes these unmodified project photos / real UI capture.
+# This exception belongs to this presentation, not to every HTML page or the atlas.
+OVERVIEW_SOURCE = "wiki/presentations/frog-system-overview.html"
+CURATED_OVERVIEW_IMAGES = {
+    "wiki/presentations/assets/frog-setup-keyboard.png",
+    "wiki/presentations/assets/frog-setup-board.png",
+    "wiki/presentations/assets/frog-gui-disconnected.png",
+}
 ATTRIBUTE_PATTERN = re.compile(
     r"(?P<prefix>\b(?:href|src)\s*=\s*)(?P<quote>[\"'])(?P<target>.*?)(?P=quote)",
     re.IGNORECASE,
@@ -83,7 +91,7 @@ def validate_html_sources(
     repo_root: Path,
     source_to_output: dict[Path, str],
 ) -> tuple[list[str], dict[Path, str]]:
-    """Validate local HTML references and return diffable assets to copy."""
+    """Validate local references and return diffable or explicitly curated assets."""
     errors: list[str] = []
     assets: dict[Path, str] = {}
     root = repo_root.resolve()
@@ -101,7 +109,11 @@ def validate_html_sources(
             if not target.is_file():
                 errors.append(f"broken HTML reference in {source.relative_to(root).as_posix()}:{reference.line}: '{reference.target}'")
                 continue
-            if target.suffix.lower() not in DIFFABLE_ASSET_SUFFIXES:
+            curated_overview_image = (
+                source.relative_to(root).as_posix() == OVERVIEW_SOURCE
+                and target.relative_to(root).as_posix() in CURATED_OVERVIEW_IMAGES
+            )
+            if target.suffix.lower() not in DIFFABLE_ASSET_SUFFIXES and not curated_overview_image:
                 errors.append(f"non-diffable HTML asset in {source.relative_to(root).as_posix()}:{reference.line}: '{reference.target}'")
                 continue
             assets[target] = target.relative_to(root).as_posix()

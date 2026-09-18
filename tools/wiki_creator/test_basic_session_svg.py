@@ -67,11 +67,24 @@ class BasicSessionSvgTests(unittest.TestCase):
                         rows[y] = text[use.get("href")[1:]].ljust(metadata["columns"])
                 self.assertEqual(hashlib.sha256("".join(rows).encode()).hexdigest(), frame["sha256"])
             linked = [p for p in base.glob("*.html") if path.name in p.read_text(encoding="utf-8")]
-            self.assertEqual(len(linked), 1)
-            source = linked[0].read_text(encoding="utf-8")
-            self.assertTrue('data-replay-open=' in source or 'data-deep-dive="recorded-session"' in source)
-            self.assertIn('src="assets/frog-svg-replay.js"', source)
-            self.assertIn('href="assets/frog-svg-replay.css"', source)
+            expected_decks = {
+                "frog-cli-connect.svg": {"system-overview"},
+                "frog-cli-memory.svg": {"chip-design"},
+                "frog-cli-screen.svg": {"vga-architecture"},
+                "frog-cli-load.svg": {"cpu-software-stack", "system-overview"},
+                "frog-cli-keyboard.svg": {"stdio-hardware-software-architecture", "system-overview"},
+                "frog-cli-validation.svg": {"devops-engineering-infrastructure", "system-overview"},
+                "frog-cli-run-inspect.svg": {"devops-engineering-infrastructure"},
+                "frog-basic-edit.svg": {"snake-execution-models"},
+            }
+            self.assertEqual({p.name for p in linked},
+                             {f"frog-{name}.html" for name in expected_decks[path.name]})
+            for deck in linked:
+                source = deck.read_text(encoding="utf-8")
+                self.assertTrue('data-replay-open=' in source or 'data-deep-dive="recorded-session"' in source)
+                player = 'frog-system-overview.js' if deck.name == 'frog-system-overview.html' else 'frog-svg-replay.js'
+                self.assertIn(f'src="assets/{player}"', source)
+                self.assertIn('href="assets/frog-svg-replay.css"', source)
 
     def test_text_rows_and_discrete_loop(self):
         first = [[32] * 80 for _ in range(30)]
@@ -173,7 +186,7 @@ class BasicSessionSvgTests(unittest.TestCase):
 
     def test_replays_belong_to_their_teaching_slides(self):
         base = Path(__file__).resolve().parents[2] / "wiki/presentations"
-        placements = {"system-overview": [7], "chip-design": [7],
+        placements = {"system-overview": [17, 21, 23, 31, 33, 44], "chip-design": [7],
                       "cpu-software-stack": [10], "stdio-hardware-software-architecture": [10],
                       "vga-architecture": [4], "devops-engineering-infrastructure": [5, 13],
                       "snake-execution-models": [2], "basic-computer": [9]}
