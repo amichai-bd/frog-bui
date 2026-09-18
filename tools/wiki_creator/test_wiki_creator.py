@@ -157,6 +157,26 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertTrue(any("non-diffable HTML asset" in error for error in errors))
             self.assertTrue(any("broken HTML reference" in error for error in errors))
 
+    def test_only_overview_can_publish_the_three_curated_images(self) -> None:
+        from tools.wiki_creator.html_source import CURATED_OVERVIEW_IMAGES, OVERVIEW_SOURCE
+        images = {path: "fixture-image" for path in CURATED_OVERVIEW_IMAGES}
+        links = ''.join(f'<img src="assets/{Path(path).name}">' for path in images)
+        with self.fixture_repo({**images, OVERVIEW_SOURCE: '<title>Overview</title>' + links}) as root:
+            source = root / OVERVIEW_SOURCE
+            errors, assets = wc.validate_html_sources(root, {source: OVERVIEW_SOURCE})
+            self.assertEqual(errors, [])
+            self.assertEqual(set(assets.values()), set(images))
+            source.write_text(links + '<img src="assets/unapproved.png">', encoding="utf-8")
+            (source.parent / "assets/unapproved.png").write_bytes(b"fixture")
+            errors, _ = wc.validate_html_sources(root, {source: OVERVIEW_SOURCE})
+            self.assertEqual(len(errors), 1)
+            self.assertIn("non-diffable HTML asset", errors[0])
+            other = source.with_name("another-deck.html")
+            other.write_text(links, encoding="utf-8")
+            errors, assets = wc.validate_html_sources(root, {other: "another-deck.html"})
+            self.assertEqual(len(errors), 3)
+            self.assertFalse(assets)
+
     def test_published_pages_use_introductory_prose_without_tldr_headings(self) -> None:
         published = wc.markdown_inputs()
         offenders = [
@@ -248,7 +268,7 @@ class WikiCreatorTests(unittest.TestCase):
                 for name in deck_names
             }
             slide_counts = {
-                "frog-system-overview.html": 40,
+                "frog-system-overview.html": 45,
                 "frog-chip-design.html": 12,
                 "frog-devops-engineering-infrastructure.html": 15,
                 "frog-cpu-software-stack.html": 10,
@@ -334,7 +354,8 @@ class WikiCreatorTests(unittest.TestCase):
                 self.assertIn('id="progress-bar"', deck)
                 self.assertIn('id="fullscreen"', deck)
                 self.assertIn('href="../../wiki-presentations-readme.html"', deck)
-                self.assertNotIn("<img", deck)
+                if name != "frog-system-overview.html":
+                    self.assertNotIn("<img", deck)
             self.assertNotIn("frog-autonomous-ai-loop.html", presentations)
             self.assertNotIn("Autonomous AI-to-FPGA Loop", presentations)
             overview_deck = presentation_decks["frog-system-overview.html"]
@@ -343,14 +364,14 @@ class WikiCreatorTests(unittest.TestCase):
             deep_dive_targets = re.findall(r'data-deep-dive="([^"]+)"', overview_deck)
             deep_dive_templates = set(re.findall(r'<template id="(deep-[^"]+)"', overview_deck))
             document_ids = re.findall(r'\sid="([^"]+)"', overview_deck)
-            self.assertEqual(len(guide_targets), 40)
+            self.assertEqual(len(guide_targets), 45)
             self.assertEqual(set(guide_targets), guide_templates)
-            self.assertEqual(len(deep_dive_targets), 9)
+            self.assertEqual(len(deep_dive_targets), 57)
             self.assertEqual(set(deep_dive_targets), deep_dive_templates)
             self.assertEqual(len(document_ids), len(set(document_ids)))
             self.assertIn("Building a Complete Computer on an FPGA", overview_deck)
             self.assertIn("What did we build?", overview_deck)
-            self.assertIn('aria-valuemax="40"', overview_deck)
+            self.assertIn('aria-valuemax="45"', overview_deck)
             self.assertIn('id="learning-dialog"', overview_deck)
             self.assertIn('id="presenter-guide"', overview_deck)
             self.assertIn('href="assets/frog-system-overview.css"', overview_deck)
@@ -360,6 +381,10 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertIn("dataset.deepDive", overview_js)
             self.assertIn("returnFocus", overview_js)
             self.assertIn("#learning-dialog", overview_css)
+            from tools.wiki_creator.html_source import CURATED_OVERVIEW_IMAGES
+            for image_path in CURATED_OVERVIEW_IMAGES:
+                self.assertEqual((output / image_path).read_bytes(),
+                                 (wc.REPO_ROOT / image_path).read_bytes())
             stdio_deck = presentation_decks["frog-stdio-hardware-software-architecture.html"]
             self.assertEqual(stdio_deck.count('class="presenter-guide"'), 11)
             self.assertGreaterEqual(stdio_deck.count('data-deep-dive="'), 12)

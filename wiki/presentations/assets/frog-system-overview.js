@@ -5,107 +5,138 @@
   const title = document.getElementById("learning-dialog-title");
   const close = document.getElementById("learning-dialog-close");
   const guide = document.getElementById("presenter-guide");
+  const recordings = JSON.parse(document.getElementById("overview-recorded-frames").textContent);
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let returnFocus = null;
+  let playback = null;
 
-  // Project readable excerpts directly from the maintained SVG recording.
-  // Row selections omit context, never rewrite captured commands or results.
-  const screenRows = [3, 4, 6, 30, 31];
-  const readRows = [2, 4, 6];
-  const excerptRows = {
-    "frog-cli-load.svg": [[2, 15, 17, 18, 19, 20, 28], [2, 3, 5, 6, 7, 8, 15], [2, 3, 5, 6, 7, 15, 17], readRows, screenRows],
-    "frog-cli-keyboard.svg": [readRows, screenRows, [2, 3, 5, 11, 12, 14, 16, 18], readRows, screenRows],
-    "frog-cli-connect.svg": [readRows, screenRows, [2, 4, 5, 6, 9, 11]],
-    "frog-cli-validation.svg": [[2, 4], [4, 6, 7, 8, 9, 17], [2, 4], [4, 7, 17, 19, 21, 22, 24], [2, 4], [2, 4, 6, 7, 9, 18]]
-  };
-  function updateExcerpts() {
-    document.querySelectorAll(".replay-dialog[open] .svg-replay").forEach(player => {
-      const iframe = player.querySelector("iframe");
-      const svg = iframe.contentDocument?.documentElement;
-      const recording = svg?.querySelector("#recording");
-      if (!recording || !svg.getCurrentTime) return;
-      let excerpt = player.querySelector("[data-recorded-excerpt]");
-      if (!excerpt) {
-        const label = document.createElement("p");
-        label.className = "excerpt-label";
-        label.textContent = "Selected recorded lines · omitted rows remain in the original SVG below";
-        excerpt = document.createElement("pre");
-        excerpt.dataset.recordedExcerpt = "";
-        excerpt.setAttribute("aria-label", "Selected original recording lines");
-        player.prepend(label, excerpt);
-        iframe.classList.add("excerpt-source");
-        iframe.tabIndex = -1;
-        iframe.setAttribute("aria-hidden", "true");
+  // Color tokens without changing the source's characters or whitespace.
+  function highlightSources() {
+    body.querySelectorAll("[data-source-excerpt]").forEach(code => {
+      const original = code.textContent;
+      const tokens = /\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\\n])*'|\b(?:assign|always_comb|begin|end|if|else|return|def|class|int|void|logic|function|endfunction|static|const|for|import|from|module|endmodule)\b|\b(?:data_shift|next_data_shift|bit_count|rx_data|rx_valid|frog_keyboard_decode_set2)\b|\b(?:0x[\da-fA-F]+|\d+)\b/g;
+      const output = document.createDocumentFragment();
+      let end = 0;
+      for (const match of original.matchAll(tokens)) {
+        output.append(original.slice(end, match.index));
+        const span = document.createElement("span");
+        span.className = match[0].startsWith("//") ? "syntax-comment" :
+          /^["']/.test(match[0]) ? "syntax-string" :
+          /^(?:data_shift|next_data_shift|bit_count|rx_data|rx_valid|frog_keyboard)/.test(match[0]) ? "syntax-focus" :
+          /^\d/.test(match[0]) ? "syntax-number" : "syntax-keyword";
+        span.textContent = match[0]; output.append(span);
+        end = match.index + match[0].length;
       }
-      const metadata = JSON.parse(recording.textContent);
-      const milliseconds = (svg.getCurrentTime() * 1000) % metadata.duration_ms;
-      const index = Math.max(0, metadata.frames.findLastIndex(frame => frame.start_ms <= milliseconds));
-      if (excerpt.dataset.frame === String(index)) return;
-      excerpt.dataset.frame = String(index);
-      const frame = metadata.frames[index];
-      const fraction = (frame.start_ms + frame.hold_ms / 2) / metadata.duration_ms;
-      const rows = new Map();
-      svg.querySelectorAll("g.motion > use").forEach(use => {
-        let visibility = use.getAttribute("visibility");
-        const animation = use.querySelector("animate");
-        if (animation) {
-          const values = animation.getAttribute("values").split(";");
-          animation.getAttribute("keyTimes").split(";").forEach((time, i) => {
-            if (Number(time) <= fraction) visibility = values[i];
-          });
-        }
-        if (visibility === "visible") {
-          const text = svg.getElementById(use.getAttribute("href").slice(1)).textContent;
-          rows.set(Number(use.getAttribute("y")) / 16, text.trimEnd());
-        }
-      });
-      const filename = new URL(iframe.src).pathname.split("/").pop();
-      const selected = excerptRows[filename]?.[index] || [1, 3, 4, 5, 6, 27, 28];
-      excerpt.textContent = selected.filter(row => rows.has(row)).map(row => rows.get(row)).join("\n");
+      output.append(original.slice(end)); code.replaceChildren(output);
     });
   }
-  setInterval(updateExcerpts, 100);
-
   function selectTab(tab) {
     const group = tab.closest(".guide");
     group.querySelectorAll("[data-tab]").forEach(item => {
       const selected = item === tab;
-      item.setAttribute("aria-selected", String(selected));
-      item.tabIndex = selected ? 0 : -1;
+      item.setAttribute("aria-selected", String(selected)); item.tabIndex = selected ? 0 : -1;
     });
-    group.querySelectorAll("[data-panel]").forEach(panel => {
-      panel.hidden = panel.dataset.panel !== tab.dataset.tab;
-    });
+    group.querySelectorAll("[data-panel]").forEach(panel => { panel.hidden = panel.dataset.panel !== tab.dataset.tab; });
+    body.scrollTop = 0;
   }
   function openLayer(id, trigger) {
     const template = document.getElementById(id);
     if (!template) return;
-    returnFocus = trigger;
-    title.textContent = template.dataset.title;
-    body.replaceChildren(template.content.cloneNode(true));
-    body.scrollTop = 0;
+    returnFocus = trigger; title.textContent = template.dataset.title;
+    body.replaceChildren(template.content.cloneNode(true)); body.scrollTop = 0;
     body.querySelectorAll("[data-tab]").forEach((tab, index) => {
       tab.id = `active-guide-tab-${index}`;
       tab.setAttribute("aria-controls", `active-guide-panel-${index}`);
-      const panel = body.querySelector(`[data-panel="${index}"]`);
-      panel.id = `active-guide-panel-${index}`;
-      panel.setAttribute("aria-labelledby", tab.id);
+      const panel = tab.closest(".guide").querySelector(`[data-panel="${tab.dataset.tab}"]`);
+      panel.id = `active-guide-panel-${index}`; panel.setAttribute("aria-labelledby", tab.id);
     });
-    dialog.showModal();
-    close.focus({preventScroll:true});
+    highlightSources(); dialog.showModal(); close.focus({preventScroll: true});
   }
   guide.addEventListener("click", () => openLayer(document.querySelector("[data-slide].is-active").dataset.guide, guide));
   close.addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
-    body.replaceChildren();
-    returnFocus?.focus({preventScroll:true});
-    returnFocus = null;
+    body.replaceChildren(); returnFocus?.focus({preventScroll: true}); returnFocus = null;
   });
+
+  // Source-verified text frames avoid cross-origin SVG iframe access on file://.
+  // Original recordings and other lectures retain their own unchanged SVG player.
+  function position() {
+    return Math.min(playback.record.duration_ms,
+      playback.offset + (playback.playing ? performance.now() - playback.started : 0));
+  }
+  function renderReplay() {
+    if (!playback) return;
+    const {record, mount} = playback;
+    const milliseconds = position();
+    if (milliseconds >= record.duration_ms && playback.playing) {
+      playback.offset = record.duration_ms; playback.playing = false;
+    }
+    let index = 0;
+    record.frames.forEach((frame, i) => { if (frame.start_ms <= milliseconds) index = i; });
+    const frame = record.frames[index];
+    mount.querySelector("[data-recorded-excerpt]").textContent = frame.text;
+    mount.querySelector("[data-replay-caption]").textContent = `${frame.chapter}: ${frame.action}`;
+    const seek = mount.querySelector("[data-replay-seek]");
+    seek.value = String(milliseconds / 1000);
+    seek.setAttribute("aria-valuetext", `${Math.floor(milliseconds / 1000)} seconds. ${frame.chapter}. ${frame.action}`);
+    mount.querySelector("[data-replay-time]").textContent = `${Math.floor(milliseconds / 1000)} / ${Math.ceil(record.duration_ms / 1000)} s`;
+    const play = mount.querySelector("[data-replay-play]");
+    play.textContent = playback.playing ? "Pause" : "Play";
+    play.setAttribute("aria-pressed", String(playback.playing));
+  }
+  function pauseReplay() {
+    if (!playback) return;
+    playback.offset = position(); playback.playing = false; renderReplay();
+  }
+  function openReplay(id, trigger) {
+    const target = document.getElementById(id), record = recordings[id];
+    if (!target || !record) return;
+    const mount = target.querySelector("[data-replay-mount]");
+    mount.replaceChildren(target.querySelector("template").content.cloneNode(true));
+    playback = {dialog: target, record, mount, trigger, offset: 0, started: performance.now(), playing: !reducedMotion.matches};
+    const seek = mount.querySelector("[data-replay-seek]"); seek.max = String(record.duration_ms / 1000);
+    seek.addEventListener("input", () => {
+      playback.offset = Number(seek.value) * 1000; playback.playing = false; renderReplay();
+    });
+    mount.querySelector("[data-replay-play]").addEventListener("click", () => {
+      if (playback.playing) pauseReplay();
+      else {
+        if (playback.offset >= record.duration_ms) playback.offset = 0;
+        playback.started = performance.now(); playback.playing = true; renderReplay();
+      }
+    });
+    mount.querySelector("[data-replay-restart]").addEventListener("click", () => {
+      playback.offset = 0; playback.started = performance.now(); playback.playing = true; renderReplay();
+    });
+    target.showModal(); renderReplay(); target.querySelector("[data-replay-close]").focus({preventScroll: true});
+  }
+  document.querySelectorAll(".replay-dialog").forEach(target => {
+    target.querySelector("[data-replay-close]").addEventListener("click", () => target.close());
+    target.addEventListener("close", () => {
+      if (playback?.dialog !== target) return;
+      const trigger = playback.trigger; playback = null;
+      target.querySelector("[data-replay-mount]").replaceChildren(); trigger.focus({preventScroll: true});
+    });
+  });
+  setInterval(() => { if (playback?.playing) renderReplay(); }, 100);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pauseReplay(); });
+  reducedMotion.addEventListener("change", () => { if (reducedMotion.matches) pauseReplay(); });
+
   document.addEventListener("click", event => {
     const trigger = event.target.closest("[data-deep-dive]");
     if (trigger) openLayer(trigger.dataset.deepDive, trigger);
-    const tab = event.target.closest("[data-tab]");
-    if (tab) selectTab(tab);
+    const replay = event.target.closest("[data-replay-open]");
+    if (replay) openReplay(replay.dataset.replayOpen, replay);
+    const tab = event.target.closest("[data-tab]"); if (tab) selectTab(tab);
     if (event.target.closest("[data-jump]")) dialog.close();
+    const raster = event.target.closest("[data-raster-next]")?.closest("[data-raster]");
+    if (raster) {
+      const frames = [...raster.querySelectorAll("[data-raster-frame]")];
+      const next = (frames.findIndex(frame => !frame.hidden) + 1) % frames.length;
+      frames.forEach((frame, i) => { frame.hidden = i !== next; });
+      raster.querySelectorAll("[data-glyph-row]").forEach(row => row.classList.toggle("selected", Number(row.dataset.glyphRow) === next));
+      raster.querySelector("[data-raster-count]").textContent = `${next + 1} / 16`;
+    }
     const stepButton = event.target.closest("[data-step-next], [data-step-back]");
     if (!stepButton) return;
     const stepper = stepButton.closest("[data-stepper]");
@@ -117,11 +148,10 @@
     stepper.querySelector("[data-step-back]").disabled = index === 0;
     stepper.querySelector("[data-step-next]").disabled = index === frames.length - 1;
     const count = stepper.querySelector("[data-step-count]");
-    count.setAttribute("aria-live", "polite");
-    count.textContent = `${index + 1} / ${frames.length}`;
+    count.setAttribute("aria-live", "polite"); count.textContent = `${index + 1} / ${frames.length}`;
   });
 
-  // Runs before shared navigation: preserve native controls and modal keys.
+  // Register before shared navigation, so modal/form keys never advance slides.
   document.addEventListener("keydown", event => {
     const activeDialog = document.querySelector("dialog[open]");
     if (activeDialog) {
@@ -131,11 +161,9 @@
         )].filter(item => item.tabIndex >= 0 && item.getClientRects().length);
         const first = controls[0], last = controls[controls.length - 1];
         if (event.shiftKey && (event.target === first || !activeDialog.contains(event.target))) {
-          event.preventDefault();
-          last?.focus();
+          event.preventDefault(); last?.focus();
         } else if (!event.shiftKey && (event.target === last || !activeDialog.contains(event.target))) {
-          event.preventDefault();
-          first?.focus();
+          event.preventDefault(); first?.focus();
         }
       }
       const tab = event.target.closest("[data-tab]");
@@ -143,23 +171,19 @@
         event.preventDefault();
         const tabs = [...tab.parentElement.querySelectorAll("[data-tab]")];
         let index = tabs.indexOf(tab);
+        const rtl = tab.closest("[dir]")?.dir === "rtl";
         if (event.key === "Home") index = 0;
         else if (event.key === "End") index = tabs.length - 1;
-        else index = (index + (event.key === "ArrowLeft" ? 1 : -1) + tabs.length) % tabs.length;
-        selectTab(tabs[index]);
-        tabs[index].focus();
+        else index = (index + ((event.key === "ArrowLeft") === rtl ? 1 : -1) + tabs.length) % tabs.length;
+        selectTab(tabs[index]); tabs[index].focus();
       }
-      event.stopImmediatePropagation();
-      return; // Native Escape and Tab remain available to the dialog.
+      event.stopImmediatePropagation(); return;
     }
     if (event.target.closest("button,a,input,select,textarea,[contenteditable]")) {
-      event.stopImmediatePropagation();
-      return;
+      event.stopImmediatePropagation(); return;
     }
     if (!event.altKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === "g") {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      guide.click();
+      event.preventDefault(); event.stopImmediatePropagation(); guide.click();
     }
   });
 })();

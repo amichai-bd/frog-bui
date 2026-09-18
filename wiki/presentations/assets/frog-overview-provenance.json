@@ -501,5 +501,45 @@
     "case_pr": 270,
     "review_exception": "https://github.com/amichai-bd/frog-bui/pull/270#issuecomment-5575139327",
     "limit": "Workflow explanation; no claim of parallel agents on issue 272 or autonomous correctness."
+  },
+  "refinement": {
+    "date": "2026-09-18",
+    "base_presentation_revision": "2465875243369b6629025abeb7c42fda9b1f5a76",
+    "technical_revision": "82a6afbf3a72ae4a326ac57b22bb2dc7b556ffae",
+    "scope": "Targeted refinement of the existing 40-slide deck, with five requested insertions; original evidence unchanged.",
+    "missing_reference": "No GitHub repository screenshot supplied; logged-out browser returns 404 for private repository. Launcher uses a labeled actual tracked-file view.",
+    "clock_rationale": "50 MHz timing-closure difficulty is presenter-supplied rationale from the refinement brief, not independently established by a retained 50 MHz report. Current 25 MHz implementation and refresh calculation are source-verified."
+  },
+  "curated_images": {
+    "frog-setup-keyboard.png": {
+      "sha256": "19b431a1265928d974060e02ba5c681365ad1212a64d9aecf3247a371ebf2ca5",
+      "received_or_captured": "2026-09-18",
+      "kind": "user-supplied project photograph",
+      "original_name": "codex-clipboard-e78f11bb-ba09-420a-9041-3a248819c72c.png",
+      "capture_date": null,
+      "source_revision": null,
+      "limits": "Capture date and loaded revision unknown. Physical context only; not proof of pinout, voltages, component values or successful operation.",
+      "changes": "None; original image bytes retained."
+    },
+    "frog-setup-board.png": {
+      "sha256": "e50b3a5ce1f7220480e3670bd32b88be8d8a2ba3f295873b005eabc0bb2a79e8",
+      "received_or_captured": "2026-09-18",
+      "kind": "user-supplied project photograph",
+      "original_name": "codex-clipboard-0e44c811-c09b-40ad-a01f-6fcf5058d4bf.png",
+      "capture_date": null,
+      "source_revision": null,
+      "limits": "Capture date and loaded revision unknown. Physical context only; not proof of pinout, voltages, component values or successful operation.",
+      "changes": "None; original image bytes retained."
+    },
+    "frog-gui-disconnected.png": {
+      "sha256": "6cdab6803d1d694055b624a696546bfd8b134c9ed18423e51fdae8aece287a3c",
+      "received_or_captured": "2026-09-18",
+      "kind": "actual GUI capture",
+      "original_name": "gui-disconnected.png",
+      "capture_date": "2026-09-18",
+      "source_revision": "2465875243369b6629025abeb7c42fda9b1f5a76",
+      "limits": "Disconnected / CPU unknown; only local HTTP GETs, no UART connect, board load or programming.",
+      "changes": "None; original image bytes retained."
+    }
   }
 }

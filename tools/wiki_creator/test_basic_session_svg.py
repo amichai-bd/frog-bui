@@ -82,7 +82,8 @@ class BasicSessionSvgTests(unittest.TestCase):
             for deck in linked:
                 source = deck.read_text(encoding="utf-8")
                 self.assertTrue('data-replay-open=' in source or 'data-deep-dive="recorded-session"' in source)
-                self.assertIn('src="assets/frog-svg-replay.js"', source)
+                player = 'frog-system-overview.js' if deck.name == 'frog-system-overview.html' else 'frog-svg-replay.js'
+                self.assertIn(f'src="assets/{player}"', source)
                 self.assertIn('href="assets/frog-svg-replay.css"', source)
 
     def test_text_rows_and_discrete_loop(self):
@@ -185,7 +186,7 @@ class BasicSessionSvgTests(unittest.TestCase):
 
     def test_replays_belong_to_their_teaching_slides(self):
         base = Path(__file__).resolve().parents[2] / "wiki/presentations"
-        placements = {"system-overview": [14, 18, 20, 30, 39], "chip-design": [7],
+        placements = {"system-overview": [17, 21, 23, 31, 33, 44], "chip-design": [7],
                       "cpu-software-stack": [10], "stdio-hardware-software-architecture": [10],
                       "vga-architecture": [4], "devops-engineering-infrastructure": [5, 13],
                       "snake-execution-models": [2], "basic-computer": [9]}

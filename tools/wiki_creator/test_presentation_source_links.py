@@ -126,7 +126,7 @@ class OverviewEvidenceTests(unittest.TestCase):
     def test_every_slide_has_a_complete_hebrew_guide_and_bounded_timing(self):
         source = (self.root / 'wiki/presentations/frog-system-overview.html').read_text(encoding='utf-8')
         slides = re.findall(r'<section class="slide\b[^>]*data-slide.*?</section>', source, re.S)
-        self.assertEqual(len(slides), 40)
+        self.assertEqual(len(slides), 45)
         seconds = [int(re.search(r'data-seconds="(\d+)"', s)[1]) for s in slides]
         self.assertGreaterEqual(sum(seconds), 40 * 60)
         self.assertLessEqual(sum(seconds), 45 * 60)
@@ -135,7 +135,8 @@ class OverviewEvidenceTests(unittest.TestCase):
             self.assertIn(f'data-guide="guide-{number}"', slide)
             self.assertIn('[Sources]', slide)
             guide = re.search(fr'<template id="guide-{number}".*?</template>', source, re.S)[0]
-            self.assertIn('lang="he" dir="rtl"', guide)
+            self.assertIn('lang="he"', guide)
+            self.assertIn('dir="rtl"', guide)
             self.assertEqual(guide.count('role="tabpanel"'), 4)
             for label in ('מטרה ומסר', 'המסר במשפט אחד', 'מה לומר', 'מושגים', 'איך לקרוא את התרשים',
                           'המימוש האמיתי', 'מגבלה או שאלת reviewer', 'מעבר', 'זמן מתוכנן'):
@@ -143,7 +144,7 @@ class OverviewEvidenceTests(unittest.TestCase):
             self.assertRegex(guide, r'https://github.com/amichai-bd/frog-bui/blob/[0-9a-f]{40}/')
         self.assertEqual(source.count('data-stepper='), 2)
         for path in re.findall(r'https://github.com/amichai-bd/frog-bui/blob/[0-9a-f]{40}/([^"<>]+)', source):
-            self.assertTrue((self.root / path).is_file(), path)
+            self.assertTrue((self.root / path.partition('#')[0]).is_file(), path)
 
     def test_recordings_and_resource_claims_retain_provenance(self):
         evidence = json.loads(self.asset.read_text(encoding='utf-8'))
@@ -166,6 +167,87 @@ class OverviewEvidenceTests(unittest.TestCase):
         self.assertEqual(len(fit['source_inputs']), 49)
         self.assertGreater(fit['resources']['allocated_block_bits'][0],
                            fit['resources']['logical_memory_bits'][0])
+
+    def test_source_previews_are_exact_current_excerpts(self):
+        class Excerpts(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.entries = []
+                self.active = None
+
+            def handle_starttag(self, tag, attrs):
+                values = dict(attrs)
+                if tag == 'code' and 'data-source-excerpt' in values:
+                    self.active = [values, '']
+                    self.entries.append(self.active)
+
+            def handle_data(self, text):
+                if self.active is not None:
+                    self.active[1] += text
+
+            def handle_endtag(self, tag):
+                if tag == 'code':
+                    self.active = None
+
+        parser = Excerpts()
+        parser.feed((self.root / 'wiki/presentations/frog-system-overview.html').read_text(encoding='utf-8'))
+        self.assertEqual(len(parser.entries), 52)
+        for attrs, actual in parser.entries:
+            path = attrs['data-source-excerpt']
+            lines = (self.root / path).read_text(encoding='utf-8').splitlines()
+            first, last = int(attrs['data-source-start']), int(attrs['data-source-end'])
+            self.assertGreaterEqual(first, 1)
+            self.assertLessEqual(last, len(lines))
+            self.assertEqual(actual, '\n'.join(lines[first - 1:last]), path)
+
+    def test_overview_text_replay_matches_original_svg_frames(self):
+        source = (self.root / 'wiki/presentations/frog-system-overview.html').read_text(encoding='utf-8')
+        match = re.search(r'<script[^>]*id="overview-recorded-frames"[^>]*>(.*?)</script>', source, re.S)
+        recordings = json.loads(match[1])
+        self.assertEqual(set(recordings), {'replay-load', 'replay-keyboard', 'replay-basic',
+                                          'replay-validation', 'replay-connect'})
+        self.assertLess(source.index('id="overview-recorded-frames"'),
+                        source.index('src="assets/frog-system-overview.js"'))
+        for recording in recordings.values():
+            path = self.asset.parent / recording['source']
+            self.assertEqual(hashlib.sha256(path.read_bytes().replace(b'\r\n', b'\n')).hexdigest(),
+                             recording['sha256_lf'])
+            svg = ET.parse(path).getroot()
+            metadata = json.loads(svg.find('.//{*}metadata').text)
+            self.assertEqual(recording['duration_ms'], metadata['duration_ms'])
+            self.assertEqual(len(recording['frames']), len(metadata['frames']))
+            texts = {e.get('id'): ''.join(e.itertext()).rstrip() for e in svg.findall('.//{*}defs/{*}text')}
+            for projected, original in zip(recording['frames'], metadata['frames']):
+                self.assertEqual({k: projected[k] for k in original}, original)
+                moment = (original['start_ms'] + original['hold_ms'] / 2) / metadata['duration_ms']
+                rows = {}
+                for use in svg.findall(".//{*}g[@class='motion']/{*}use"):
+                    visible = use.get('visibility')
+                    animation = use.find('{*}animate')
+                    if animation is not None:
+                        for time, value in zip(animation.get('keyTimes').split(';'), animation.get('values').split(';')):
+                            if float(time) <= moment:
+                                visible = value
+                    if visible == 'visible':
+                        rows[int(float(use.get('y')) / 16)] = texts[use.get('href')[1:]]
+                expected = '\n'.join(rows[r] for r in projected['selected_rows'] if r in rows)
+                self.assertEqual(projected['text'], expected)
+
+    def test_curated_images_retain_bytes_and_evidence_limits(self):
+        from tools.wiki_creator.html_source import CURATED_OVERVIEW_IMAGES
+        evidence = json.loads(self.asset.read_text(encoding='utf-8'))
+        images = evidence['curated_images']
+        self.assertEqual(set(images), {Path(path).name for path in CURATED_OVERVIEW_IMAGES})
+        for name, entry in images.items():
+            self.assertEqual(hashlib.sha256((self.asset.parent / name).read_bytes()).hexdigest(), entry['sha256'])
+            self.assertEqual(entry['changes'], 'None; original image bytes retained.')
+            if 'gui' in name:
+                self.assertIn('Disconnected / CPU unknown', entry['limits'])
+                self.assertEqual(entry['capture_date'], '2026-09-18')
+            else:
+                self.assertIsNone(entry['capture_date'])
+                self.assertIsNone(entry['source_revision'])
+                self.assertIn('not proof', entry['limits'])
 
 
 if __name__ == '__main__':
