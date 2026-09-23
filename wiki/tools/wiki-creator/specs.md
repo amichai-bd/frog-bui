@@ -139,7 +139,7 @@ syntax. Code preserves whitespace, scrolls horizontally, and is styled for
 light/dark themes. Syntax language classes are emitted; a client-side syntax
 highlighter is intentionally not required in this slice.
 
-Standalone HTML may reference diffable local assets: CSS, JavaScript, JSON, SVG, TXT, or XML. The only raster exception is the three curated images, from the exact System Overview source, listed in the final-overview contract below. These assets retain repository-relative output paths; missing, escaping, or non-diffable HTML references fail generation. HTML links to public Markdown or HTML sources are rewritten to their generated routes. The Presentations hub recognizes the exact generator-owned `[[frog-presentations-gallery]]` directive and replaces it with nine whole-card links covering the six architecture lectures, both BASIC lectures, and the physical PS/2 setup guide. Concise hub labels do not change standalone deck titles or routes. The gallery counts `<section class="slide...">` elements in each maintained source and reports the resulting main-slide count; a source with no main slide is invalid. The original six architecture decks reference shared `frog-presentation-series.css`; the overview uses its local semantic navigation controller and the other five use `frog-presentation-series.js` for responsive layout, Previous/Next controls, counter/progress, hash and keyboard navigation, and browser fullscreen. The 30-slide System Overview, ten-slide VGA Architecture deck, and focused 11-slide stdio deck each use local diffable CSS/JavaScript to open accessible presenter guides and selected implementation deep dives in one reusable dialog; every main slide in those decks owns exactly one presenter guide. Every main slide in the series retains a hidden `[Sources]` evidence note. Other decks retain the no-raster contract; no deck requires an external presentation framework; the original proof of concept remains a secondary legacy link.
+Standalone HTML may reference diffable local assets: CSS, JavaScript, JSON, SVG, TXT, or XML. The only raster exception is the four curated images, from the exact System Overview source, listed in the final-overview contract below. These assets retain repository-relative output paths; missing, escaping, or non-diffable HTML references fail generation. HTML links to public Markdown or HTML sources are rewritten to their generated routes. The Presentations hub recognizes the exact generator-owned `[[frog-presentations-gallery]]` directive and replaces it with nine whole-card links covering the six architecture lectures, both BASIC lectures, and the physical PS/2 setup guide. Concise hub labels do not change standalone deck titles or routes. The gallery counts `<section class="slide...">` elements in each maintained source and reports the resulting main-slide count; a source with no main slide is invalid. The original six architecture decks reference shared `frog-presentation-series.css`; the overview uses its local semantic navigation controller and the other five use `frog-presentation-series.js` for responsive layout, Previous/Next controls, counter/progress, hash and keyboard navigation, and browser fullscreen. The 30-slide System Overview, ten-slide VGA Architecture deck, and focused 11-slide stdio deck each use local diffable CSS/JavaScript to open accessible presenter guides and selected implementation deep dives in one reusable dialog; every main slide in those decks owns exactly one presenter guide. Every main slide in the series retains a hidden `[Sources]` evidence note. Other decks retain the no-raster contract; no deck requires an external presentation framework; the original proof of concept remains a secondary legacy link.
 Referenced SVG, PNG, JPG/JPEG, and WebP assets from Markdown are copied to
 `assets/<repository-relative-path>` and references are rewritten. Empty alt text
 warns; missing or unsupported images fail. An image title is converted to a
@@ -505,7 +505,9 @@ automatic; AI-assisted review is requested work, not a configured CI job.
 
 Issue #272 explicitly promotes three byte-preserved images under
 `wiki/presentations/assets/`: `frog-setup-keyboard.png`, `frog-setup-board.png`,
-and `frog-gui-disconnected.png`. The HTML publisher accepts these exact paths
+and `frog-gui-disconnected.png`. The presenter’s Issue #274 follow-up also
+promotes `frog-pipeline-reference.png`, the supplied pipeline screenshot.
+The HTML publisher accepts these exact paths
 only when referenced by `wiki/presentations/frog-system-overview.html`; other
 raster names and use by other HTML sources remain rejected. Generation copies
 the originals without transforming them. `frog-overview-provenance.json` records
@@ -518,8 +520,11 @@ with CPU status unknown. No board command was issued to obtain it.
 The earlier requested GitHub screenshot was not among the supplied images.
 The launcher callout and source preview show actual `run_gui.cmd` delegation
 code within the GUI demonstration; they do not impersonate GitHub UI.
-The supplied pipeline diagram informs the readable stage view, while current
-RTL governs stage ownership and timing. The unused breadboard close-up adds no
+Slide 4 displays the byte-preserved pipeline screenshot beneath its unchanged
+title and subtitle. Five keyboard-accessible heading buttons open the existing
+Fetch, Decode, Execute, Memory access and Write back source previews. The image
+is a supplied reference with unknown capture date and revision; current RTL
+governs stage ownership and timing. The unused breadboard close-up adds no
 distinct teaching evidence.
 
 Focused source previews embed 71 bounded excerpts with actual path, line range,

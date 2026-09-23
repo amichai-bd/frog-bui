@@ -157,7 +157,7 @@ class WikiCreatorTests(unittest.TestCase):
             self.assertTrue(any("non-diffable HTML asset" in error for error in errors))
             self.assertTrue(any("broken HTML reference" in error for error in errors))
 
-    def test_only_overview_can_publish_the_three_curated_images(self) -> None:
+    def test_only_overview_can_publish_the_curated_images(self) -> None:
         from tools.wiki_creator.html_source import CURATED_OVERVIEW_IMAGES, OVERVIEW_SOURCE
         images = {path: "fixture-image" for path in CURATED_OVERVIEW_IMAGES}
         links = ''.join(f'<img src="assets/{Path(path).name}">' for path in images)
@@ -174,7 +174,7 @@ class WikiCreatorTests(unittest.TestCase):
             other = source.with_name("another-deck.html")
             other.write_text(links, encoding="utf-8")
             errors, assets = wc.validate_html_sources(root, {other: "another-deck.html"})
-            self.assertEqual(len(errors), 3)
+            self.assertEqual(len(errors), len(images))
             self.assertFalse(assets)
 
     def test_published_pages_use_introductory_prose_without_tldr_headings(self) -> None:

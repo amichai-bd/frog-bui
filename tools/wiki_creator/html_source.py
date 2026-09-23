@@ -12,13 +12,14 @@ from urllib.parse import unquote, urlsplit
 
 
 DIFFABLE_ASSET_SUFFIXES = {".css", ".js", ".json", ".svg", ".txt", ".xml"}
-# Issue #272 explicitly promotes these unmodified project photos / real UI capture.
+# Issues #272 / #274 promote these byte-preserved photos, UI capture and diagram.
 # This exception belongs to this presentation, not to every HTML page or the atlas.
 OVERVIEW_SOURCE = "wiki/presentations/frog-system-overview.html"
 CURATED_OVERVIEW_IMAGES = {
     "wiki/presentations/assets/frog-setup-keyboard.png",
     "wiki/presentations/assets/frog-setup-board.png",
     "wiki/presentations/assets/frog-gui-disconnected.png",
+    "wiki/presentations/assets/frog-pipeline-reference.png",
 }
 ATTRIBUTE_PATTERN = re.compile(
     r"(?P<prefix>\b(?:href|src)\s*=\s*)(?P<quote>[\"'])(?P<target>.*?)(?P=quote)",

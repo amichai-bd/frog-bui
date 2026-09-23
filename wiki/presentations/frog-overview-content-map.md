@@ -73,8 +73,12 @@ have two minutes in total. Optional questions replace material or follow the tal
 
 ## Editorial consolidation choices
 
-- The existing pipeline, hazard steps, printf journey, character lookup, raster,
-  C/BASIC comparison, reference-model comparison and original replay player remain.
+- Slide 4 retains its title, subtitle and five implementation popups; the presenter
+  requested the supplied pipeline screenshot in place of the stage-card drawing.
+  Its byte-preserved image and provenance are maintained alongside the other
+  curated assets; current RTL remains the authority for timing and connectivity.
+- The hazard steps, printf journey, character lookup, raster, C/BASIC comparison,
+  reference-model comparison and original replay player remain.
 - Board-top/QSF/SDC, wiring, launcher, RAM allocation and detailed evidence moved
   into contextual previews. The old full greeting trace is optional supporting
   evidence; it is not another main closing walkthrough.
