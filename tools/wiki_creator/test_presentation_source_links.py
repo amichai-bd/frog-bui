@@ -1,6 +1,7 @@
 from html.parser import HTMLParser
 from pathlib import Path
 import hashlib
+import html
 import json
 import re
 import subprocess
@@ -123,26 +124,51 @@ class OverviewEvidenceTests(unittest.TestCase):
             self.assertEqual(count, group['nonblank_lines'],
                              f'{label}: refresh the overview snapshot explicitly when measured source changes')
 
-    def test_every_slide_has_a_complete_hebrew_guide_and_bounded_timing(self):
+    def test_every_slide_matches_the_english_manifest_and_bounded_timing(self):
         source = (self.root / 'wiki/presentations/frog-system-overview.html').read_text(encoding='utf-8')
+        manifest = json.loads((self.asset.parent / 'frog-overview-slides.json').read_text(encoding='utf-8'))
         slides = re.findall(r'<section class="slide\b[^>]*data-slide.*?</section>', source, re.S)
-        self.assertEqual(len(slides), 45)
+        self.assertEqual(len(slides), 30)
+        self.assertEqual(len(manifest['slides']), 30)
+        self.assertNotRegex(source, r'[\u0590-\u05ff]')
+        self.assertEqual(manifest['language'], 'en')
         seconds = [int(re.search(r'data-seconds="(\d+)"', s)[1]) for s in slides]
-        self.assertGreaterEqual(sum(seconds), 40 * 60)
-        self.assertLessEqual(sum(seconds), 45 * 60)
-        self.assertGreaterEqual(sum(35 <= t <= 60 for t in seconds), 24)
-        for number, slide in enumerate(slides, 1):
-            self.assertIn(f'data-guide="guide-{number}"', slide)
+        self.assertEqual(sum(seconds), manifest['planned_seconds'])
+        self.assertEqual(sum(seconds), 44 * 60 + 15)
+        self.assertEqual(sum(seconds[2:5]), 120)
+        ids = set(re.findall(r'\sid="([^"]+)"', source))
+        for number, (slide, entry) in enumerate(zip(slides, manifest['slides']), 1):
+            self.assertEqual(entry['number'], number)
+            self.assertEqual(entry['seconds'], seconds[number - 1])
+            self.assertIn(f'id="{entry["id"]}"', slide)
+            self.assertIn(f'data-guide="{entry["guide"]}"', slide)
+            self.assertEqual(html.unescape(re.search(r'<h[12][^>]*>(.*?)</h[12]>', slide, re.S)[1]), entry['title'])
+            self.assertIn(f'href="#{entry["id"]}"', source)
+            self.assertTrue(entry['source_slides'])
+            for anchor in entry['popup_anchors']:
+                self.assertIn(anchor, ids)
+                self.assertIn(f'data-deep-dive="{anchor}"', slide)
+            for anchor in entry['demo_anchors']:
+                self.assertIn(anchor, ids)
+            for path in entry['sources']:
+                self.assertTrue((self.root / path).is_file(), path)
             self.assertIn('[Sources]', slide)
-            guide = re.search(fr'<template id="guide-{number}".*?</template>', source, re.S)[0]
-            self.assertIn('lang="he"', guide)
-            self.assertIn('dir="rtl"', guide)
+            guide = re.search(fr'<template id="{entry["guide"]}".*?</template>', source, re.S)[0]
+            self.assertIn('lang="en"', guide)
+            self.assertIn('dir="ltr"', guide)
             self.assertEqual(guide.count('role="tabpanel"'), 4)
-            for label in ('מטרה ומסר', 'המסר במשפט אחד', 'מה לומר', 'מושגים', 'איך לקרוא את התרשים',
-                          'המימוש האמיתי', 'מגבלה או שאלת reviewer', 'מעבר', 'זמן מתוכנן'):
+            for label in ('Main explanation', 'Takeaway', 'Terms / visual', 'Sources',
+                          'Non-spoken presenter cue', 'Limits / likely questions', 'Next', 'Planned time'):
                 self.assertIn(label, guide)
+            explanation = re.search(r'<p data-main-explanation[^>]*>(.*?)</p>', guide, re.S)[1]
+            self.assertGreaterEqual(len(explanation.split()), 40)
+            self.assertLessEqual(len(explanation.split()), 80)
             self.assertRegex(guide, r'https://github.com/amichai-bd/frog-bui/blob/[0-9a-f]{40}/')
         self.assertEqual(source.count('data-stepper='), 2)
+        for snippet in re.findall(r'<pre[^>]*>\s*<code[^>]*>(.*?)</code>\s*</pre>', source, re.S):
+            self.assertTrue(html.unescape(snippet).strip(), 'An empty code preview cannot teach a command')
+        cli = re.search(r'<template id="deep-cli-commands".*?</template>', source, re.S)[0]
+        self.assertEqual(cli.count('--dry-run '), 3)
         for path in re.findall(r'https://github.com/amichai-bd/frog-bui/blob/[0-9a-f]{40}/([^"<>]+)', source):
             self.assertTrue((self.root / path.partition('#')[0]).is_file(), path)
 
@@ -191,7 +217,7 @@ class OverviewEvidenceTests(unittest.TestCase):
 
         parser = Excerpts()
         parser.feed((self.root / 'wiki/presentations/frog-system-overview.html').read_text(encoding='utf-8'))
-        self.assertEqual(len(parser.entries), 52)
+        self.assertEqual(len(parser.entries), 71)
         for attrs, actual in parser.entries:
             path = attrs['data-source-excerpt']
             lines = (self.root / path).read_text(encoding='utf-8').splitlines()
@@ -204,6 +230,8 @@ class OverviewEvidenceTests(unittest.TestCase):
         source = (self.root / 'wiki/presentations/frog-system-overview.html').read_text(encoding='utf-8')
         match = re.search(r'<script[^>]*id="overview-recorded-frames"[^>]*>(.*?)</script>', source, re.S)
         recordings = json.loads(match[1])
+        opening = re.search(r'<pre data-recording-frame="replay-basic:50">(.*?)</pre>', source, re.S)[1]
+        self.assertEqual(html.unescape(opening), recordings['replay-basic']['frames'][50]['text'])
         self.assertEqual(set(recordings), {'replay-load', 'replay-keyboard', 'replay-basic',
                                           'replay-validation', 'replay-connect'})
         self.assertLess(source.index('id="overview-recorded-frames"'),

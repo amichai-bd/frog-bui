@@ -540,6 +540,27 @@
       "source_revision": "2465875243369b6629025abeb7c42fda9b1f5a76",
       "limits": "Disconnected / CPU unknown; only local HTTP GETs, no UART connect, board load or programming.",
       "changes": "None; original image bytes retained."
+    },
+    "frog-pipeline-reference.png": {
+      "sha256": "a91eb4e458cb8f3402dc495e4d0043571e186f9a0b1fa4cce7e657c025fec25c",
+      "received_or_captured": "2026-09-23",
+      "kind": "user-supplied pipeline diagram",
+      "original_name": "Screenshot 2026-09-17 184537.png",
+      "capture_date": null,
+      "source_revision": null,
+      "limits": "Visual reference only; not proof of current RTL connectivity or timing. Capture date and diagram revision unknown. Original fine signal labels retain the 1075 by 420 screenshot resolution; stage source previews govern actual implementation.",
+      "changes": "None; original image bytes retained."
     }
+  },
+  "mentor_refinement": {
+    "issue": 274,
+    "audit_date": "2026-09-23",
+    "presentation_baseline": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+    "main_slides": 30,
+    "planned_seconds": 2655,
+    "language": "English",
+    "measurement_update": "None: historical dates, values, revisions and evidence bytes retained.",
+    "hardware_execution": "None; demo run-sheet is an operator plan with recorded/disconnected fallbacks.",
+    "workflow_reference": "No image supplied; implemented the explicit nine-stage and three-loop text specification."
   }
 }
