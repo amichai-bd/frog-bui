@@ -110,10 +110,12 @@ in `src/dv/rv_cpu/tests/rv32i_conformance/suite.json`.
 | `misaligned-policy` | instruction/load/store alignment traps and no mutation | level2 |
 
 Level 0 remains the fast architectural gate; Level 1 adds hazards and negative
-coverage; Level 2 includes Levels 0/1 and adds policy cases. Issue #39 still
-owns the broader scheduled/required CI gating decision. Hosted dry-runs validate
-all descriptors and commands as `planned`; only a real compiler plus
-ModelSim/Questa run is executed evidence.
+coverage; Level 2 includes Levels 0/1 and adds policy cases. Hosted CI validates
+all descriptors, cumulative expansion, and commands as `planned`; only a real
+compiler plus ModelSim/Questa run is executed evidence. Real Level 2 runs are
+manual, scheduled, or requested before merge while no simulator runner is
+registered. A registered runner plus measured reliable runtime are prerequisites
+before Level 2 can become a required live merge gate.
 
 ## Diagnostics And Evidence Boundary
 

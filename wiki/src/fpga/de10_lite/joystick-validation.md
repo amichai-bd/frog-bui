@@ -12,8 +12,8 @@ worktree workflow after physical acceptance. Initial implementation and tests
 were a human-guided hardware experiment in the primary checkout on
 `feature/joystick-support`, before this issue or an issue worktree existed.
 This was an exception, not compliance with the normal start-of-issue sequence.
-It does not expand or bypass the 50-slot ordered backlog; open #39 (CI policy)
-is unaffected. The issue records the approval and scope.
+It does not expand or bypass the 50-slot ordered backlog; the ordered CI-policy
+slot is unaffected. The issue records the approval and scope.
 
 The preserved commits are `788cbbd` (analog X/Y), `b42829b` (button),
 `2d9ba40` (reusable software input/Snake), and `bffb721` (GUI keyboard layouts,
