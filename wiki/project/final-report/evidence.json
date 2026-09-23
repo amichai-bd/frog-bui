@@ -1,0 +1,1055 @@
+{
+  "schema": "frog.report.evidence.v1",
+  "research_date": "2026-09-23",
+  "report_source_snapshot": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+  "baseline_pr": 273,
+  "report_issue": 276,
+  "claim_types": "project source; external background; explanatory interpretation; dated result; human observation",
+  "claims": [
+    {
+      "id": "C01",
+      "claim": "Complete computer ownership: host, software, CPU, memory and peripherals",
+      "references": [
+        1,
+        2,
+        3,
+        6,
+        13
+      ],
+      "evidence_type": "source",
+      "limitation": "Figure 2 is a reconstruction; it is not a physical trace."
+    },
+    {
+      "id": "C02",
+      "claim": "IMEM CPU rx / host rw; DMEM rw; display memories are distinct RAM targets",
+      "references": [
+        2,
+        6
+      ],
+      "evidence_type": "source",
+      "limitation": "Address envelope does not make every address an ordinary register or RAM."
+    },
+    {
+      "id": "C03",
+      "claim": "Fetch/decode share a cycle; Q102 full execute; forwarding/load replay",
+      "references": [
+        3,
+        4
+      ],
+      "evidence_type": "source",
+      "limitation": "Five functional stages are not five equal register intervals."
+    },
+    {
+      "id": "C04",
+      "claim": "Implemented integer instructions and bounded CSR/trap scope",
+      "references": [
+        3,
+        4,
+        5
+      ],
+      "evidence_type": "source",
+      "limitation": "ECALL/EBREAK cause 2; no full privileged architecture or exhaustive conformance claim."
+    },
+    {
+      "id": "C05",
+      "claim": "UART 8N1 at 1 Mbaud board setting; indexed receive register before packet handling",
+      "references": [
+        7,
+        17
+      ],
+      "evidence_type": "source/calculated",
+      "limitation": "Module default differs from board parameter; no measured baud error."
+    },
+    {
+      "id": "C06",
+      "claim": "CRC-16 polynomial/init/order and distinct host versus input routes",
+      "references": [
+        7
+      ],
+      "evidence_type": "source",
+      "limitation": "CRC recomputation/comparison detects some errors; no authentication, correction or universal guarantee."
+    },
+    {
+      "id": "C07",
+      "claim": "PS/2 3.3 V direct input circuit, separate pull-ups and native protocol requirement",
+      "references": [
+        8,
+        9,
+        20,
+        27
+      ],
+      "evidence_type": "source + human report",
+      "limitation": "Guide 4.7 kohm versus issue approximately 5.1 kohm retained separately; photograph is not electrical proof."
+    },
+    {
+      "id": "C08",
+      "claim": "PS/2 event FIFO then Set-2/modifier decoding then character services",
+      "references": [
+        8,
+        13
+      ],
+      "evidence_type": "source",
+      "limitation": "UART injection bypasses physical keyboard receiver; not every byte is ASCII."
+    },
+    {
+      "id": "C09",
+      "claim": "12-bit axes, 10 MHz ADC, 25 MHz interface, threshold profile and separate button debounce",
+      "references": [
+        2,
+        10,
+        28
+      ],
+      "evidence_type": "source/calculated + human report",
+      "limitation": "Configured 1 MSPS is not measured per-axis throughput; joystick values are user supplied."
+    },
+    {
+      "id": "C10",
+      "claim": "80x30 cells, 8x16 glyphs, bit 0 leftmost; 800x525 timing at 25 MHz",
+      "references": [
+        2,
+        11,
+        17
+      ],
+      "evidence_type": "source/calculated",
+      "limitation": "59.5238 Hz is calculated, not an instrument measurement; global colors and non-atomic writes."
+    },
+    {
+      "id": "C11",
+      "claim": "GNU toolchain/ELF/images, BSS zeroing, stack and trap entry",
+      "references": [
+        12,
+        29,
+        30
+      ],
+      "evidence_type": "source + external background",
+      "limitation": "BSS is not stack; data already initialized in DMEM; no peak-stack measurement."
+    },
+    {
+      "id": "C12",
+      "claim": "printf callback to console to Text/Font; scanf invokes readline then parser",
+      "references": [
+        13,
+        14
+      ],
+      "evidence_type": "source",
+      "limitation": "Bounded string descriptor, mandatory width and assignment count; default output is VGA."
+    },
+    {
+      "id": "C13",
+      "claim": "C/BASIC interpreter roles, fixed VM bounds and RAM-only file slots",
+      "references": [
+        15,
+        16
+      ],
+      "evidence_type": "source",
+      "limitation": "Both execute RISC-V; SAVE does not promise durability."
+    },
+    {
+      "id": "C14",
+      "claim": "C/BASIC cycle and memory sample plus matching arena / stress observations",
+      "references": [
+        15
+      ],
+      "evidence_type": "historical host + board records",
+      "limitation": "One selected workload excluding waiting/input; no general slowdown/speedup or lifetime reliability claim."
+    },
+    {
+      "id": "C15",
+      "claim": "Divider versus ADC PLL; physical memories; config/live-load/MIF-reload distinction",
+      "references": [
+        17,
+        18,
+        21
+      ],
+      "evidence_type": "source",
+      "limitation": "No board action, new compile or image change during report authoring."
+    },
+    {
+      "id": "C16",
+      "claim": "Historical fit 8115 LE, 136 M9K and positive checked slacks",
+      "references": [
+        1,
+        18
+      ],
+      "evidence_type": "dated original reports + source-match inference",
+      "limitation": "Original report hash checked locally. Source 33ea8f1 inferred; not the selected report snapshot. External I/O unconstrained."
+    },
+    {
+      "id": "C17",
+      "claim": "Independent instruction model and retirement scoreboard",
+      "references": [
+        19
+      ],
+      "evidence_type": "source",
+      "limitation": "Volatile input adopts selected retired data; directed tests and peripheral oracles remain necessary; model is not infallible."
+    },
+    {
+      "id": "C18",
+      "claim": "Greeting earlier pass versus later failing VGA oracles",
+      "references": [
+        10,
+        14,
+        19
+      ],
+      "evidence_type": "historical simulation / issue records",
+      "limitation": "Later hello-name 54 and c-smoke 2 failing VGA checks reproduced on baseline 3c5247f. Not resolved here."
+    },
+    {
+      "id": "C19",
+      "claim": "PS/2 sticky raw-clock diagnostic and accepted outcome",
+      "references": [
+        20
+      ],
+      "evidence_type": "source + user-reported",
+      "limitation": "Functional success without raw status words; human-approved independent-review exception recorded."
+    },
+    {
+      "id": "C20",
+      "claim": "Shared CLI/GUI backend and Windows launcher prerequisites",
+      "references": [
+        21
+      ],
+      "evidence_type": "source + actual disconnected capture",
+      "limitation": "GUI image proves appearance only. Help/plans checked without board contact."
+    },
+    {
+      "id": "C21",
+      "claim": "Hosted portable checks versus licensed/self-hosted flows, deterministic Wiki publishing",
+      "references": [
+        22,
+        23
+      ],
+      "evidence_type": "source",
+      "limitation": "No invented autonomous agent event trigger, scheduled regression or new hardware acceptance."
+    },
+    {
+      "id": "C22",
+      "claim": "Human-led issues, worktrees, agents, review and explicit acceptance",
+      "references": [
+        1,
+        20,
+        23
+      ],
+      "evidence_type": "policy + case records",
+      "limitation": "No inferred parallel-agent count, productivity speedup, individual authorship percentage or independent review where waived."
+    },
+    {
+      "id": "C23",
+      "claim": "Audited nonblank line counts RTL 5166 / software 7758 / DV 7741",
+      "references": [
+        1
+      ],
+      "evidence_type": "dated source audit",
+      "limitation": "At 82a6afb; defined extensions/exclusions including generated blocks/font/header/vendor/tools/board wrappers. Not current-source authorship counts."
+    }
+  ],
+  "figures": [
+    {
+      "number": 1,
+      "key": "setup",
+      "caption": "The physical computer and its human interfaces. The supplied photograph includes keyboard, FPGA board, breadboard and joystick; it does not establish circuit values or firmware.",
+      "attribution": "Physical photograph; capture date and loaded image unrecorded. Maintained at S.",
+      "sources": [
+        {
+          "path": "wiki/presentations/assets/frog-setup-keyboard.png",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "19b431a1265928d974060e02ba5c681365ad1212a64d9aecf3247a371ebf2ca5"
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "key": "system",
+      "caption": "Responsibility is split across the host, target software and hardware. Requests and returned data have separate directions.",
+      "attribution": "Reconstructed from system, memory and software contracts at S.",
+      "sources": [
+        {
+          "path": "wiki/src/rtl/HAS.md",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "3a5ff66fdb8729550c171c617b0c9ee7d3ebf7ba18b1f3032a071d6e7cccb742"
+        },
+        {
+          "path": "cfg/memory_map.yaml",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "34e8a4cc01f5b0dcc52a355411adbdc92b532fd310f42b9c0d5618fb1f8a7321"
+        },
+        {
+          "path": "src/sw/runtime/stdio.c",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "ac89b34e3d66a9934ce9c3fc164a947ade1cd26e9d799e9676f5ad3a0f90955b"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "key": "access",
+      "caption": "Address ownership and access permissions. Device-register reads can have side effects; Text and Font are separate RAM targets inside the I/O address envelope.",
+      "attribution": "Reconstructed from YAML and arbitration RTL at S.",
+      "sources": [
+        {
+          "path": "cfg/memory_map.yaml",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "34e8a4cc01f5b0dcc52a355411adbdc92b532fd310f42b9c0d5618fb1f8a7321"
+        },
+        {
+          "path": "src/rtl/rv_cpu/rv_memory_subsystem.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "c7cd47d6b97433d428dc12e21fab74ec88dfff81e3d875d03c16b9e659f5cb4a"
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "key": "pipeline",
+      "caption": "Five functional pipeline stages and their implementation timing. Fetch/decode share the first cycle; Q102 receives a full register-read/execute cycle.",
+      "attribution": "Reconstructed from HAS and CPU RTL at S; not an oscilloscope trace.",
+      "sources": [
+        {
+          "path": "wiki/src/rtl/HAS.md",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "3a5ff66fdb8729550c171c617b0c9ee7d3ebf7ba18b1f3032a071d6e7cccb742"
+        },
+        {
+          "path": "src/rtl/rv_cpu/rv_ctrl.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "1df27e28489076e0870f4fb41c10f109842d6600977f71419f7f8247392c0455"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "key": "hazards",
+      "caption": "Worked dependencies: forwarding supplies an ALU result; a load consumer waits and replays. Preserved operands prevent an older forwarded value from disappearing during the stall.",
+      "attribution": "Explanatory instruction sequence; mechanisms verified in RTL at S.",
+      "sources": [
+        {
+          "path": "src/rtl/rv_cpu/rv_exe.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "980af62d091c1319ebacdee59a01e14e689946c595b767fa5c91581bf5e75b03"
+        },
+        {
+          "path": "src/rtl/rv_cpu/rv_ctrl.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "1df27e28489076e0870f4fb41c10f109842d6600977f71419f7f8247392c0455"
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "key": "uart_frame",
+      "caption": "Serial reception precedes packet assembly. A byte uses 8N1 framing; each fixed packet has fourteen protected bytes followed by a two-byte CRC.",
+      "attribution": "Reconstructed from UART RX, packet RX and package at S.",
+      "sources": [
+        {
+          "path": "src/rtl/uart_ctrl/uart_ctrl_rx.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "1c0940a9bf0565883a5d3e50505545c72905d48946ca39141fb0c8f0d4f7b5d5"
+        },
+        {
+          "path": "src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "33d2b11b940c264dc0f9b68b3d0c3357d66a2666b3d3a4aa1f9bc92be538b8fe"
+        },
+        {
+          "path": "src/rtl/uart_ctrl/uart_ctrl_pkg.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "411b68266e5170c8a2c267aee97a1637f97a083047d1d26f8186b45afc144695"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "key": "uart_route",
+      "caption": "CRC checking and request routing. Control/memory requests and application-input payloads have different destinations.",
+      "attribution": "Reconstructed from UART/host-control RTL at S.",
+      "sources": [
+        {
+          "path": "wiki/src/rtl/MAS/MAS_uart.md",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "52ee1858dd67aa992e2aca5f4ceb8259ae6e832004801d69760fb3c1844cf91a"
+        },
+        {
+          "path": "src/rtl/rv_cpu/rv_uart_host_ctrl.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "46c8603999529d342d461fd2c4b879aa5bdd69f03113cf8895fab433a007b9c8"
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "key": "ps2_circuit",
+      "caption": "Maintained receive-only PS/2 wiring: 3.3 V supply, separate pull-ups and direct FPGA inputs. The resistors do not convert voltage or protocol.",
+      "attribution": "Redrawn from maintained setup guide/QSF at S. Historical issue #269 reports approximately 5.1 kilohm resistors; the guide specifies 4.7 kilohm.",
+      "sources": [
+        {
+          "path": "wiki/presentations/frog-ps2-keyboard-setup.html",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "8e4c87be0577484ec5060ca5cfbfb59f07d93aa2ef3957f4095029401aca0bab"
+        },
+        {
+          "path": "wiki/src/fpga/de10_lite/pins.md",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "6d03670c752790b7bbdd876dfa9696d7cb8a87ba464d061d1f7598d5b963281a"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "key": "ps2_fifo",
+      "caption": "Three representations of one key: framed serial bits, Set-2 events and an ASCII character. Shift/register assembly occurs before event FIFO storage.",
+      "attribution": "Reconstructed from receiver, FIFO and software decoder at S.",
+      "sources": [
+        {
+          "path": "src/rtl/ps2_keyboard/ps2_keyboard_rx.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "8779806819d542ec5475df5da24f7a1fbcbecc4e5bb194233b7b9810c8f80957"
+        },
+        {
+          "path": "src/rtl/ps2_keyboard/ps2_keyboard.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "87b1ffc19a920db532139f0ee9a2681dce03206c515627d969de836d51cf59c1"
+        },
+        {
+          "path": "src/sw/runtime/keyboard.c",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "0b1cbbc7e2c518f1cbf2ccf0aee58b6a2234ef4085ae440e23a3a289782a9956"
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "key": "joystick",
+      "caption": "Analog axes and the digital button take different paths. MMIO retains latest 12-bit samples; software converts them to direction using calibrated thresholds.",
+      "attribution": "Photo detail from supplied board image; path and constants from implementation at S. No waveform implied.",
+      "sources": [
+        {
+          "path": "wiki/presentations/assets/frog-setup-board.png",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "e50b3a5ce1f7220480e3670bd32b88be8d8a2ba3f295873b005eabc0bb2a79e8"
+        },
+        {
+          "path": "src/sw/runtime/joystick.c",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "7c06b13d04573807e5e0b578b34ec736ce1a6c4e5cb78230af2be3eb80e4762a"
+        },
+        {
+          "path": "wiki/src/fpga/de10_lite/joystick.md",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "e63594a7fe6d6b875e6b336d09a36890521f942fa789254d2cd485cfdf2a37ce"
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "key": "text_font",
+      "caption": "A character code selects a glyph; the glyph row selects eight pixel bits. Text and Font are different memories, with bit 0 displayed at the left.",
+      "attribution": "Reconstructed from graphics_engine and curated glyph table at S.",
+      "sources": [
+        {
+          "path": "src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "2dfb89cf32ae33084be6f8fa19593c0a0b0a630124dbe05a5022dd1e47d5b73f"
+        },
+        {
+          "path": "src/sw/assets/frog_font_cp437.c",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "83b9f67f9d5aea50cd83c71427846f9227b2a8f04a0297c26d906c74213ce2d5"
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "key": "glyph_scan",
+      "caption": "Scanline order for adjacent A and B cells: all pixels of both row-zero glyph slices are scanned before their next slices. Initial blank rows are retained.",
+      "attribution": "Actual A/B glyph bytes from the curated font at S; explanatory raster sequence.",
+      "sources": [
+        {
+          "path": "src/sw/assets/frog_font_cp437.c",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "83b9f67f9d5aea50cd83c71427846f9227b2a8f04a0297c26d906c74213ce2d5"
+        },
+        {
+          "path": "src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "2dfb89cf32ae33084be6f8fa19593c0a0b0a630124dbe05a5022dd1e47d5b73f"
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "key": "vga_timing",
+      "caption": "Raster geometry separates pixel period, line time and frame refresh. Software may update cells at an unrelated rate.",
+      "attribution": "Source calculation at S, not monitor or oscilloscope measurement.",
+      "sources": [
+        {
+          "path": "src/rtl/rv_cpu/rv_pkg.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "1f2f1bdf766f37a49495192a90ddf4c85e01f639ccb5d3ea97834aa543819d6e"
+        },
+        {
+          "path": "wiki/presentations/assets/frog-overview-provenance.json",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "1246adfc0ccf8a9888d3410cdc59402306795af0cbbb2d9691fed9b8f56b4d34"
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "key": "toolchain",
+      "caption": "From C source to a running main(): standard GNU tools create an ELF; the builder places memory images; startup establishes the runtime state.",
+      "attribution": "Reconstructed from builder, linker and startup at S. GNU tools are reused infrastructure.",
+      "sources": [
+        {
+          "path": "tools/build/software_image.py",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "c528b8acdf85e48432a7d3521327384f391e7ae61e3ebc57c35b8b3eb1eba9bd"
+        },
+        {
+          "path": "src/sw/frog.ld",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "930bd27fb5324f4a3f440279835210412fecd319fa76927fe7cbcaf18f3a32c6"
+        },
+        {
+          "path": "src/sw/crt0.S",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "f964abc261dc4087731d9f8ed1733f2cfb75bd9d7271172a104562edd34ac927"
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "key": "printf",
+      "caption": "Output formatting and display scanning are separate responsibilities. The callback sends characters to a console; hardware later scans Text/Font memory continuously.",
+      "attribution": "Reconstructed call/data path at S.",
+      "sources": [
+        {
+          "path": "src/sw/runtime/stdio.c",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "ac89b34e3d66a9934ce9c3fc164a947ade1cd26e9d799e9676f5ad3a0f90955b"
+        },
+        {
+          "path": "src/sw/runtime/console_io.c",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "12d04f29fd20c75a8cd8581b01d95aff0cf762bf96e39dbf7e09ae2e037118ac"
+        },
+        {
+          "path": "src/sw/runtime/vga_text.c",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "cceb41655981c9329ad80fd3897da7491bea978b944abc3a3532ff40afa78d76"
+        }
+      ]
+    },
+    {
+      "number": 16,
+      "key": "scanf",
+      "caption": "scanf calls input services before parsing the resulting line. Background decoding does not imply that all input has finished before the call.",
+      "attribution": "Reconstructed call/data path at S; Adi is a new illustrative input.",
+      "sources": [
+        {
+          "path": "src/sw/runtime/stdio.c",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "ac89b34e3d66a9934ce9c3fc164a947ade1cd26e9d799e9676f5ad3a0f90955b"
+        },
+        {
+          "path": "src/sw/runtime/console_io.c",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "12d04f29fd20c75a8cd8581b01d95aff0cf762bf96e39dbf7e09ae2e037118ac"
+        },
+        {
+          "path": "src/sw/runtime/console_input.c",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "a6d5ebe35e95773a4904846b1238a1ef471e3a4c7bbfea348dd87d74859324fc"
+        }
+      ]
+    },
+    {
+      "number": 17,
+      "key": "execution",
+      "caption": "Compiled C and interpreted BASIC share the same RISC-V CPU. BASIC text is data consumed by a compiled interpreter, not another hardware instruction set.",
+      "attribution": "Reconstructed from maintained execution-model contract at S.",
+      "sources": [
+        {
+          "path": "wiki/src/sw/platform-stack/snake-execution-models.md",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "0bfae90d2a498105360e4c274116e4614064fae9919b16f3543e2b1fcd361278"
+        },
+        {
+          "path": "src/sw/runtime/basic.c",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "3bbb0e75ded12a1460df81faa4b22f4802c191476d79c2953de9362bb85d9a51"
+        }
+      ]
+    },
+    {
+      "number": 18,
+      "key": "applications",
+      "caption": "Genuine recorded application states: edited BASIC output and BASIC Snake paused. BASIC blank rows 7-26 are omitted; visible text is unchanged. Snake uses retained glyph pixels. These are readback reconstructions, not monitor photographs.",
+      "attribution": "5 September 2026 recordings retained at S. BASIC frame 63.850 s; Snake food-paused capture.",
+      "sources": [
+        {
+          "path": "wiki/presentations/assets/frog-basic-session.svg",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "de104105b30cf0f94af684f7af8193338a02f2e6c4090ed39bd0e20cdf256f57"
+        },
+        {
+          "path": "wiki/presentations/assets/frog-snake-evidence.js",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "eb797dd45c296d33f229e554c88da23359174dfedda9b8c6904c8635a6fe6433"
+        }
+      ]
+    },
+    {
+      "number": 19,
+      "key": "clocks",
+      "caption": "Board clocks and reset domains. The CPU wrapper is a divider; a separate ADC PLL supplies its conversion clock.",
+      "attribution": "Reconstructed from top, wrappers and SDC at S; frequencies calculated from source.",
+      "sources": [
+        {
+          "path": "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "b894d3a40f40a3cfb3c166cbd3789e251da1efd1e2e626d6f6a614a1252774e0"
+        },
+        {
+          "path": "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.sdc",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "0daec4971b57491dc5e49425fee169dc3e309e246c72ca2f979853ee4d3b4a69"
+        }
+      ]
+    },
+    {
+      "number": 20,
+      "key": "deployment",
+      "caption": "Three deployment routes have different outputs and effects. MIF reload changes initialization within a compatible fitted circuit; programming is still separate.",
+      "attribution": "Reconstructed builder flow at S. No hardware action was run for the report.",
+      "sources": [
+        {
+          "path": "tools/build/frog_builder.py",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "97335be0e07ab6d5b268e972e1f35f442246a6ee395f53772179536daa9a2f05"
+        },
+        {
+          "path": "wiki/src/fpga/quartus/mif-reload.md",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "65d383d9b2e026169d3207692b9e2ba8e9e599ba0a6b480e8c2c8018f99b30f0"
+        }
+      ]
+    },
+    {
+      "number": 21,
+      "key": "scoreboard",
+      "caption": "Independent instruction-level prediction meets a retirement scoreboard. Device-specific oracles are still needed for volatile peripheral behavior.",
+      "attribution": "Reconstructed verification architecture at S, not a literal single-cycle hardware CPU.",
+      "sources": [
+        {
+          "path": "wiki/src/dv/tb/reference-model.md",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "ef6f2a2e56eaf52bc89f6d4bafbcbe1b9f881048ae62ed4bf2d2cf0465f76b85"
+        },
+        {
+          "path": "src/dv/rv_cpu/tb/rv_cpu_tb_pkg.sv",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "6b66df07a71e976ea405248a1d8946c11fe22d73df6aac892aa3813ed81643c9"
+        }
+      ]
+    },
+    {
+      "number": 22,
+      "key": "integration",
+      "caption": "The greeting evidence has a history: an earlier pass and a later retained integration failure must both be visible. Reference comparisons alone do not clear a failing display oracle.",
+      "attribution": "Summary of historical report/issue outcomes; no fresh simulation.",
+      "sources": [
+        {
+          "url": "https://github.com/amichai-bd/frog-bui/issues/208"
+        },
+        {
+          "path": "wiki/src/fpga/de10_lite/joystick-validation.md",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "01e5689f1e69050060fd403eb12500bbc51ddd7557f7cb13eee983d4327fe8c6"
+        }
+      ]
+    },
+    {
+      "number": 23,
+      "key": "diagnostic",
+      "caption": "The PS/2 activity diagnostic separates clock arrival from valid queued bytes. It narrows the hypothesis without proving data voltage, parity or software decoding.",
+      "attribution": "Reconstructed diagnostic reasoning from issue #269 and implementation at S.",
+      "sources": [
+        {
+          "url": "https://github.com/amichai-bd/frog-bui/issues/269"
+        },
+        {
+          "path": "cfg/memory_map.yaml",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "34e8a4cc01f5b0dcc52a355411adbdc92b532fd310f42b9c0d5618fb1f8a7321"
+        }
+      ]
+    },
+    {
+      "number": 24,
+      "key": "gui",
+      "caption": "Actual FROG Control Center capture, with enlarged status/operation regions. Disconnected status and absent VGA evidence are retained.",
+      "attribution": "18 September 2026 local HTTP capture at 2465875; no UART access.",
+      "sources": [
+        {
+          "path": "wiki/presentations/assets/frog-gui-disconnected.png",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "6cdab6803d1d694055b624a696546bfd8b134c9ed18423e51fdae8aece287a3c"
+        }
+      ]
+    },
+    {
+      "number": 25,
+      "key": "cli_launcher",
+      "caption": "A retained CLI validation record and the actual Windows entry point. PASS belongs to the historical command record; the launcher excerpt is source, not execution output.",
+      "attribution": "CLI capture 5 September 2026 at 4d82662; launcher source at S.",
+      "sources": [
+        {
+          "path": "wiki/presentations/assets/frog-cli-validation.svg",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "1e009437c5bc0db681d8bffdacf0b0642e2645b20c541b8ac62429b3a4ca0512"
+        },
+        {
+          "path": "run_gui.cmd",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "9ebcb1b8a1786ae21310eb5f16f90921f21fc2e4a5a185526575a336860be4a8"
+        }
+      ]
+    },
+    {
+      "number": 26,
+      "key": "workflow",
+      "caption": "Human-led issue, agent, validation and review cycle. A worktree isolates edits; it does not substitute for review or physical acceptance.",
+      "attribution": "Reconstructed from policies at S; no invented autonomous triggers.",
+      "sources": [
+        {
+          "path": "AGENTS.md",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "571385a702b9e77ed11b3a1322198aac30854fd69b83cf1e381f277ebc3ab4cf"
+        },
+        {
+          "path": "wiki/issues/BKM-issues.md",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "6e480911016ad6561c6e7748e9505fd86d09efa641cc949475d2415c6ea52df2"
+        },
+        {
+          "path": "wiki/devops/BKM-gh.md",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "5fd6621ede19e3be1aa76e48cee5d1c88cb83308e69564624986a0fd2d3da44b"
+        }
+      ]
+    },
+    {
+      "number": 27,
+      "key": "resources",
+      "caption": "Dated implementation resources. Logical memory bits and allocated block capacity answer different questions; registers are not added to logic elements.",
+      "attribution": "Quartus 25.1std.0 Lite, basic-computer, 7 September 2026 19:15:33; inferred source 33ea8f1, before PS/2 diagnostic.",
+      "sources": [
+        {
+          "path": "wiki/presentations/assets/frog-overview-provenance.json",
+          "revision": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+          "sha256": "1246adfc0ccf8a9888d3410cdc59402306795af0cbbb2d9691fed9b8f56b4d34"
+        }
+      ]
+    }
+  ],
+  "discrepancies": [
+    {
+      "topic": "PS/2 resistor values",
+      "sources": [
+        9,
+        20
+      ],
+      "resolution": "Maintained guide 4.7 kohm; issue reports approximately 5.1 kohm. Schematic follows guide; reported physical setup remains separate."
+    },
+    {
+      "topic": "Board key polarity",
+      "sources": [
+        6,
+        17
+      ],
+      "resolution": "MMIO passes its typed input unchanged; top inverts active-low KEY before that boundary."
+    },
+    {
+      "topic": "Greeting validation history",
+      "sources": [
+        10,
+        14
+      ],
+      "resolution": "Earlier closure pass retained; later failures remain unresolved. No complete current regression pass asserted."
+    },
+    {
+      "topic": "Historical fit versus report snapshot",
+      "sources": [
+        1,
+        18
+      ],
+      "resolution": "Fit predates diagnostic. Source attribution inferred by comparison; original report has no Git SHA."
+    },
+    {
+      "topic": "25 MHz rationale",
+      "sources": [
+        1,
+        17,
+        18
+      ],
+      "resolution": "Current clock calculated; 50 MHz difficulty is presenter supplied without retained comparative report."
+    },
+    {
+      "topic": "Presentation notes versus implementation",
+      "sources": [
+        1,
+        3,
+        7,
+        11,
+        13
+      ],
+      "resolution": "Notes used for teaching emphasis; exact boundaries checked against code. Module names/defaults do not override active integration."
+    }
+  ],
+  "historical_fit": {
+    "report_date": "2026-09-07 19:15:33; timezone not recorded",
+    "tool": "Quartus Prime 25.1std.0 Lite Edition",
+    "device": "10M50DAF484C7G",
+    "selector": "basic-computer",
+    "source_match_revision": "33ea8f1654afdf9c2324873dc0ba75c8b6add4e1",
+    "revision_attribution": "Inferred by comparing all 49 staged source files with git show REV:path after CRLF normalization. 48 exact content matches; QSF differs only by builder MIF_FILE lines, LAST_QUARTUS_VERSION and RESERVE_ALL_UNUSED_PINS_NO_OUTPUT_GND additions. The report did not record a Git SHA. Before PS/2 clock-activity diagnostic.",
+    "fit_report_path": "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.fit.rpt",
+    "fit_report_sha256": "3af4485031a362e785e704f49e0f7777a6f5b899b79b21b44b32b02e5768750e",
+    "materialization_sha256": "2cf4c503b01b9d53b4539f4c625bf66a29a9de584eb9a9c7e4fbfedda74b8f53",
+    "report_excerpt": [
+      "; Fitter Status                      ; Successful - Mon Sep  7 19:15:33 2026           ;",
+      "; Quartus Prime Version              ; 25.1std.0 Build 1129 10/21/2025 SC Lite Edition ;",
+      "; Device                             ; 10M50DAF484C7G                                  ;",
+      "; Total logic elements               ; 8,115 / 49,760 ( 16 % )                         ;",
+      "; Total registers                    ; 3089                                            ;",
+      "; Device                                                             ; 10M50DAF484C7G                        ;                                       ;",
+      "; Total logic elements                        ; 8,115 / 49,760 ( 16 % )        ;",
+      "; M9Ks                                        ; 136 / 182 ( 75 % )             ;",
+      "; Total block memory bits                     ; 1,114,112 / 1,677,312 ( 66 % ) ;",
+      "; Total block memory implementation bits      ; 1,253,376 / 1,677,312 ( 75 % ) ;",
+      "; Total logic elements                        ; 8115 / 49760 ( 16 % ) ; 0 / 49760 ( 0 % )              ;",
+      "; Total registers                             ; 3089                  ; 0                              ;"
+    ],
+    "resources": {
+      "logic_elements": [
+        8115,
+        49760
+      ],
+      "registers": 3089,
+      "m9ks": [
+        136,
+        182
+      ],
+      "logical_memory_bits": [
+        1114112,
+        1677312
+      ],
+      "allocated_block_bits": [
+        1253376,
+        1677312
+      ]
+    },
+    "timing": {
+      "checked": true,
+      "failures": [],
+      "ok": true,
+      "reports": [
+        "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.sta.rpt",
+        "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.flow.rpt"
+      ],
+      "required": true,
+      "slacks": {
+        "hold": 0.147,
+        "minimum_pulse_width": 9.33,
+        "recovery": 17.143,
+        "removal": 0.422,
+        "setup": 6.981
+      },
+      "warnings": [
+        "workdir/fpga/rv_cpu/de10_lite/basic-computer/quartus_full_compile/project/src/fpga/rv_cpu/de10_lite/output_files/frog_cpu_de10_lite.sta.rpt: external I/O paths are not fully constrained"
+      ]
+    },
+    "limits": "Local historical report, not a fresh compile. External I/O paths not fully constrained. Registers overlap logic resources; no ASIC cell equivalence. Raw generated reports and databases remain ignored."
+  },
+  "historical_source_statistics": {
+    "metric": "Nonblank physical lines including comments",
+    "enumeration": "git ls-tree -r --name-only SOURCE_REVISION src/rtl src/sw src/dv",
+    "generated_block_exclusion": "Remove complete lines between BEGIN GENERATED FROG MEMORY MAP and END GENERATED FROG MEMORY MAP, inclusive; preserve all content outside those delimiters.",
+    "excluded_files": [
+      "src/sw/assets/frog_font_cp437.c",
+      "src/sw/include/frog/memory_map.h"
+    ],
+    "other_exclusions": "JSON descriptors, documentation, tools, src/fpga board wrappers, workdir, generated vendor IP and external dependencies. Curated font data is excluded without claiming its authorship.",
+    "groups": {
+      "RTL": {
+        "root": "src/rtl/",
+        "extensions": [
+          ".sv",
+          ".svh"
+        ],
+        "files": 35,
+        "nonblank_lines": 5166
+      },
+      "Software": {
+        "root": "src/sw/",
+        "extensions": [
+          ".c",
+          ".h",
+          ".S",
+          ".bas",
+          ".ld"
+        ],
+        "files": 67,
+        "nonblank_lines": 7758
+      },
+      "Verification": {
+        "root": "src/dv/",
+        "extensions": [
+          ".sv",
+          ".svh",
+          ".py",
+          ".S"
+        ],
+        "files": 35,
+        "nonblank_lines": 7741
+      }
+    },
+    "reproduce": "python -m unittest tools.wiki_creator.test_presentation_source_links.OverviewEvidenceTests.test_source_statistics_snapshot -v"
+  },
+  "physical_keyboard": {
+    "type": "user-reported",
+    "issue": "https://github.com/amichai-bd/frog-bui/issues/269#issuecomment-5575159394",
+    "limit": "Functional success reported; exact raw status values not supplied."
+  },
+  "curated_images": {
+    "frog-setup-keyboard.png": {
+      "sha256": "19b431a1265928d974060e02ba5c681365ad1212a64d9aecf3247a371ebf2ca5",
+      "received_or_captured": "2026-09-18",
+      "kind": "user-supplied project photograph",
+      "original_name": "codex-clipboard-e78f11bb-ba09-420a-9041-3a248819c72c.png",
+      "capture_date": null,
+      "source_revision": null,
+      "limits": "Capture date and loaded revision unknown. Physical context only; not proof of pinout, voltages, component values or successful operation.",
+      "changes": "None; original image bytes retained."
+    },
+    "frog-setup-board.png": {
+      "sha256": "e50b3a5ce1f7220480e3670bd32b88be8d8a2ba3f295873b005eabc0bb2a79e8",
+      "received_or_captured": "2026-09-18",
+      "kind": "user-supplied project photograph",
+      "original_name": "codex-clipboard-0e44c811-c09b-40ad-a01f-6fcf5058d4bf.png",
+      "capture_date": null,
+      "source_revision": null,
+      "limits": "Capture date and loaded revision unknown. Physical context only; not proof of pinout, voltages, component values or successful operation.",
+      "changes": "None; original image bytes retained."
+    },
+    "frog-gui-disconnected.png": {
+      "sha256": "6cdab6803d1d694055b624a696546bfd8b134c9ed18423e51fdae8aece287a3c",
+      "received_or_captured": "2026-09-18",
+      "kind": "actual GUI capture",
+      "original_name": "gui-disconnected.png",
+      "capture_date": "2026-09-18",
+      "source_revision": "2465875243369b6629025abeb7c42fda9b1f5a76",
+      "limits": "Disconnected / CPU unknown; only local HTTP GETs, no UART connect, board load or programming.",
+      "changes": "None; original image bytes retained."
+    }
+  },
+  "selected_recordings": [
+    {
+      "path": "wiki/presentations/assets/frog-basic-session.svg",
+      "selected_replay_seconds": 63.85,
+      "metadata": {
+        "captured_utc": "2026-09-05T20:22:11Z",
+        "firmware_sha256": "74ee9c14b258ed34a13ca1cac5895e98de08612df8ef0f2844111fba38018219",
+        "restored": true,
+        "commands": [
+          "NEW TOUR",
+          "10 PRINT \"HELLO FROM FROG\"",
+          "20 LET N = 1",
+          "30 PRINT N",
+          "40 WAIT 500",
+          "50 LET N = N + 1",
+          "60 IF N < 4 THEN 30",
+          "70 END",
+          "SAVE",
+          "NEW TEMP",
+          "OPEN TOUR",
+          "RUN",
+          "EDIT 10",
+          "10 PRINT \"EDITED ON FROG\"",
+          "OPEN TOUR",
+          "SAVE",
+          "NEW TEMP",
+          "OPEN TOUR",
+          "RUN"
+        ],
+        "note": "Full sequential UART VGA text reads. Playback holds are retimed for teaching; not a camera video or atomic frame.",
+        "duration_ms": 67850
+      }
+    },
+    {
+      "path": "wiki/presentations/assets/frog-cli-validation.svg",
+      "selected_replay_seconds": 1.5,
+      "metadata": {
+        "captured_utc": "2026-09-05T21:01:04.414344+00:00",
+        "firmware_sha256": null,
+        "restored": true,
+        "commands": [
+          "python tools/build/frog_builder.py -memory_map_check",
+          "cfg\\bin\\frog-build.cmd -ip frog_cpu -lint rtl",
+          "cfg\\bin\\frog-build.cmd -ip frog_cpu -fpga full -selector frog-welcome -dry_run"
+        ],
+        "note": "Real command output, retimed and paginated. Excerpts mark omitted lines. Checkout paths shortened; non-ASCII output escaped. Live COM4 1 Mbaud. Firmware and four RAM files preserved; Snake start screen restored. Load/synthesis are dry-run only.",
+        "source_revision": "4d82662f24ca0efca7b121c85a829acf7045cb71",
+        "columns": 96,
+        "height": 36,
+        "duration_ms": 18000
+      }
+    },
+    {
+      "path": "wiki/presentations/assets/frog-cli-keyboard.svg",
+      "selected_replay_seconds": 26.5,
+      "metadata": {
+        "captured_utc": "2026-09-05T21:54:05.702397+00:00",
+        "firmware_sha256": "325733297b3f59b321195d3ea679b0bc992ec160eb28daf439a80f85359bc666",
+        "restored": true,
+        "commands": [
+          "python tools/build/basic_computer_board.py --port COM4 --screen-only",
+          "$keys = @(@('left-shift','press'), @('a','tap'),\n          @('left-shift','release'), @('d','tap'), @('a','tap'), @('enter','tap'))\nforeach ($key in $keys) {\n  $r = python tools/uart_ctrl/uart_ctrl.py --port COM4 --json input-key $key[0] --action $key[1] | ConvertFrom-Json\n  if (-not $r.ok) { throw 'Keyboard packet failed' }\n  '{0} {1}: {2} events acknowledged' -f $key[0], $key[1], $r.responses.Count\n}",
+          "python tools/build/basic_computer_board.py --port COM4 --screen-only"
+        ],
+        "note": "6 September 2026 local date, COM4 at 1 Mbaud. Host WSL build and live UART image load; not Quartus programming. Output excerpts explicitly mark omissions. Screen glyph transliteration is labeled. Original firmware and four RAM files restored.",
+        "source_revision": "a90f29d349f2349e6d0a6f4fe11f040feabf594d",
+        "columns": 96,
+        "height": 36,
+        "duration_ms": 34000
+      }
+    }
+  ],
+  "report_validation_commands": [
+    {
+      "command": "python tools/build/frog_builder.py -h",
+      "result": "exit 0; documented action forms"
+    },
+    {
+      "command": "python tools/uart_ctrl/uart_ctrl.py --help",
+      "result": "exit 0"
+    },
+    {
+      "command": "python tools/uart_ctrl/uart_ctrl.py load-image --help",
+      "result": "exit 0; manifest form verified"
+    },
+    {
+      "command": "python tools/build/frog_builder.py -quartus_full_compile -selector basic-computer -dry_run",
+      "result": "exit 0; PLANNED, no execution"
+    },
+    {
+      "command": "python tools/build/frog_builder.py -mif_reload -selector snake-game -base_selector frog-welcome -dry_run",
+      "result": "exit 0; PLANNED, no execution"
+    },
+    {
+      "command": "python tools/uart_ctrl/uart_ctrl.py --dry-run --json ping",
+      "result": "exit 0; mode dry-run, ok true, no port/transport opened"
+    }
+  ],
+  "submission_requirements": "No official university template found or supplied; exact identities/affiliation/supervisor/date/declaration/AI policy requested together once; unanswered at authoring."
+}

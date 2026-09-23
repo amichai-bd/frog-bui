@@ -1,0 +1,16 @@
+{
+  "title": "FROG: Design, Implementation and Verification of a Complete RISC-V Computer on FPGA",
+  "authors": ["Keren Sharon", "Hila Avisar"],
+  "student_ids": {"Keren Sharon": "322231622", "Hila Avisar": "208017582"},
+  "institution": null,
+  "department": null,
+  "degree": null,
+  "supervisor": "Amichai Ben David",
+  "submission_date": "September",
+  "official_template": null,
+  "required_declaration": null,
+  "ai_policy": null,
+  "report_date": "23 September 2026",
+  "submission_ready": false,
+  "counting_rule": "Exactly 50 physical PDF pages, including cover, front matter, references and appendix; no official rule supplied."
+}
