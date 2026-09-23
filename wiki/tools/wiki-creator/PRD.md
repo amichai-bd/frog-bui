@@ -114,7 +114,7 @@ without requiring presentation-only file or directory renames.
 
 ## Rendering And Assets
 
-Checked-in `.html` files beneath approved Wiki roots are trusted, diffable standalone pages. They are discovered automatically, retain their scripts and styles, appear in the relevant navigation tree, and publish at their repository-relative path. Their local page links are rewritten deterministically; referenced local assets must be diffable text such as CSS, JavaScript, JSON, XML, or SVG, except the three explicitly curated System Overview images specified below. The original six `wiki/presentations/` lectures share one responsive CSS/JavaScript presentation system with click, keyboard, hash, progress, and fullscreen navigation. Decks may choose the main-slide count required by their teaching story, and the hub reports that count from maintained source. The System Overview, VGA Architecture, and focused stdio lectures add accessible presenter guidance and selected implementation deep dives without exposing the learning material on the calm main canvas. The generated hub links the decks without committing generated site output or incidental raster snapshots; the original proof of concept remains available as legacy evidence.
+Checked-in `.html` files beneath approved Wiki roots are trusted, diffable standalone pages. They are discovered automatically, retain their scripts and styles, appear in the relevant navigation tree, and publish at their repository-relative path. Their local page links are rewritten deterministically; referenced local assets must be diffable text such as CSS, JavaScript, JSON, XML, or SVG, except the three explicitly curated System Overview images specified below. The original six `wiki/presentations/` lectures share responsive CSS; the overview has its own semantic navigation controller and the other five share the series JavaScript with click, keyboard, hash, progress, and fullscreen navigation. Decks may choose the main-slide count required by their teaching story, and the hub reports that count from maintained source. The System Overview, VGA Architecture, and focused stdio lectures add accessible presenter guidance and selected implementation deep dives without exposing the learning material on the calm main canvas. The generated hub links the decks without committing generated site output or incidental raster snapshots; the original proof of concept remains available as legacy evidence.
 
 The Markdown renderer supports headings, emphasis, inline and fenced code, language
 classes, lists, links, images, tables, blockquotes, horizontal rules, and common
@@ -168,8 +168,8 @@ and final visual acceptance remain outside this infrastructure issue.
 ## Final Project Presentation
 
 The maintained FROG System Overview is the complete university project story,
-not a short introduction or concatenation of lectures. It preserves the established deck and has 45 main slides for
-a 40–45-minute talk, with English teaching visuals and Hebrew Presenter Guides.
+not a short introduction or concatenation of lectures. It preserves the established deck and has 30 main slides for
+a 40–45-minute talk, with English teaching visuals and English/LTR Presenter Guides.
 The story covers implemented architecture, UART/PS2/VGA, substantial stdio,
 C and interpreted BASIC, FPGA implementation, verification, tools, controlled
 AI/GitHub engineering, source/resource measurements and an end-to-end closing.
@@ -194,14 +194,14 @@ unknown. They do not prove wiring values or successful operation. The third
 image captures the actual current GUI on 18 September 2026 while disconnected,
 with CPU status unknown. No board command was issued to obtain it.
 
-The requested GitHub screenshot was not among the supplied images. The launcher
-slide therefore labels an actual tracked-file listing, highlights `run_gui.cmd`,
-and previews its actual delegation code; it does not impersonate GitHub UI.
+The earlier requested GitHub screenshot was not among the supplied images.
+The launcher callout and source preview show actual `run_gui.cmd` delegation
+code within the GUI demonstration; they do not impersonate GitHub UI.
 The supplied pipeline diagram informs the readable stage view, while current
 RTL governs stage ownership and timing. The unused breadboard close-up adds no
 distinct teaching evidence.
 
-Focused source previews embed 52 bounded excerpts with actual path, line range,
+Focused source previews embed 71 bounded excerpts with actual path, line range,
 inspected revision and an Open full source link. Their text is checked against
 the maintained files. Syntax coloring preserves the text, and tabbed previews
 keep related excerpts separate. Editable teaching examples use Adi. Original

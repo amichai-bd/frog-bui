@@ -1,0 +1,739 @@
+{
+  "schema": "frog.overview.slides.v1",
+  "language": "en",
+  "baseline": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+  "planned_seconds": 2655,
+  "slides": [
+    {
+      "number": 1,
+      "id": "overview",
+      "title": "FROG System Overview",
+      "source_slides": [
+        1,
+        2,
+        44,
+        45
+      ],
+      "seconds": 100,
+      "main_takeaway": "Programs, input and display work together; the rest of the talk explains how.",
+      "guide": "guide-overview",
+      "sources": [
+        "AGENTS.md",
+        "src/dv/rv_cpu/tests/tb_soc_software_hello_name.sv",
+        "src/sw/assets/software_images/basic-computer.manifest.json",
+        "src/sw/runtime/basic_computer.c",
+        "src/sw/runtime/hello_name_minimal.c",
+        "src/sw/runtime/snake_compare_c.c",
+        "wiki/presentations/assets/frog-cli-connect.svg",
+        "wiki/presentations/assets/frog-cli-keyboard.svg",
+        "wiki/project/system-architecture.md",
+        "wiki/src/dv/verification_plan.md",
+        "wiki/src/rtl/HAS.md"
+      ],
+      "popup_anchors": [
+        "deep-capabilities"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 2,
+      "id": "whole-system",
+      "title": "FROG: Hardware and Software Together",
+      "source_slides": [
+        3,
+        24
+      ],
+      "seconds": 100,
+      "main_takeaway": "CPU software changes state; hardware receives input and scans the display continuously.",
+      "guide": "guide-whole-system",
+      "sources": [
+        "cfg/memory_map.yaml",
+        "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.qsf",
+        "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.sdc",
+        "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv",
+        "src/rtl/rv_cpu/rv_memory_subsystem.sv",
+        "wiki/src/fpga/de10_lite/board.md"
+      ],
+      "popup_anchors": [
+        "deep-board-integration",
+        "deep-board-photo"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 3,
+      "id": "isa",
+      "title": "ISA: The Language Between Software and the CPU",
+      "source_slides": [
+        4
+      ],
+      "seconds": 40,
+      "main_takeaway": "No multiply/divide extension, interrupts or virtual memory.",
+      "guide": "guide-isa",
+      "sources": [
+        "src/rtl/rv_cpu/rv_ctrl.sv",
+        "wiki/src/dv/tests/rv32i-conformance-matrix.md",
+        "wiki/src/rtl/MAS/MAS_rv_csr.md"
+      ],
+      "popup_anchors": [
+        "deep-csr"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 4,
+      "id": "pipeline",
+      "title": "The FROG 5-Stage Pipeline",
+      "source_slides": [
+        5
+      ],
+      "seconds": 45,
+      "main_takeaway": "Five named stage boundaries; click a stage to inspect its actual implementation.",
+      "guide": "guide-pipeline",
+      "sources": [
+        "src/rtl/rv_cpu/rv_cpu.sv",
+        "src/rtl/rv_cpu/rv_wb.sv",
+        "wiki/src/rtl/HAS.md"
+      ],
+      "popup_anchors": [
+        "deep-stage-decode",
+        "deep-stage-execute",
+        "deep-stage-fetch",
+        "deep-stage-memory",
+        "deep-stage-writeback"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 5,
+      "id": "hazards",
+      "title": "Pipeline Hazards",
+      "source_slides": [
+        6
+      ],
+      "seconds": 35,
+      "main_takeaway": "Data and control hazards arise from overlapping execution—not from RISC-V itself.",
+      "guide": "guide-hazards",
+      "sources": [
+        "src/dv/rv_cpu/tests/rv32i_conformance/hazards/program.S",
+        "src/rtl/rv_cpu/rv_ctrl.sv",
+        "src/rtl/rv_cpu/rv_exe.sv",
+        "src/rtl/rv_cpu/rv_regfile.sv"
+      ],
+      "popup_anchors": [],
+      "demo_anchors": []
+    },
+    {
+      "number": 6,
+      "id": "traps",
+      "title": "Traps and CSR State",
+      "source_slides": [
+        7
+      ],
+      "seconds": 65,
+      "main_takeaway": "A handler decides what happens next. mret returns to mepc; it does not repair a fault.",
+      "guide": "guide-traps",
+      "sources": [
+        "src/rtl/rv_cpu/rv_csr.sv",
+        "src/rtl/rv_cpu/rv_ctrl.sv",
+        "src/sw/runtime/illegal_trap_runtime.c",
+        "src/sw/runtime/trap_entry.S",
+        "src/sw/runtime/trap_runtime.c",
+        "wiki/src/rtl/MAS/MAS_rv_csr.md"
+      ],
+      "popup_anchors": [
+        "deep-trap-handler"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 7,
+      "id": "mmio",
+      "title": "Memory Map and MMIO",
+      "source_slides": [
+        8,
+        19
+      ],
+      "seconds": 80,
+      "main_takeaway": "Text and Font are separate RAM targets. Device registers have permissions and side effects.",
+      "guide": "guide-mmio",
+      "sources": [
+        "cfg/memory_map.yaml",
+        "src/rtl/rv_cpu/rv_ls.sv",
+        "src/rtl/rv_cpu/rv_memory_subsystem.sv",
+        "src/rtl/rv_cpu/rv_mmio.sv",
+        "src/sw/frog.ld",
+        "src/sw/include/frog/mmio.h",
+        "wiki/src/rtl/MAS/MAS_memory_subsystem.md"
+      ],
+      "popup_anchors": [
+        "deep-memory-map",
+        "deep-mmio",
+        "deep-mmio-source"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 8,
+      "id": "uart",
+      "title": "UART: Host Access to FROG",
+      "source_slides": [
+        9,
+        10
+      ],
+      "seconds": 80,
+      "main_takeaway": "Application-input packets queue events for running software; they are not host RAM writes.",
+      "guide": "guide-uart",
+      "sources": [
+        "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite_top.sv",
+        "src/rtl/rv_cpu/rv_uart_host_ctrl.sv",
+        "src/rtl/uart_ctrl/uart_application_input.sv",
+        "src/rtl/uart_ctrl/uart_ctrl.sv",
+        "src/rtl/uart_ctrl/uart_ctrl_packet_rx.sv",
+        "src/rtl/uart_ctrl/uart_ctrl_rx.sv"
+      ],
+      "popup_anchors": [
+        "deep-host-rules",
+        "deep-packet",
+        "deep-uart-framing",
+        "deep-uart-paths"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 9,
+      "id": "ps2-hardware",
+      "title": "Physical PS/2 Input: From Bits to FIFO",
+      "source_slides": [
+        12,
+        13
+      ],
+      "seconds": 60,
+      "main_takeaway": "The FIFO holds scan-code bytes and error metadata. It does not produce ASCII.",
+      "guide": "guide-ps2-hardware",
+      "sources": [
+        "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.qsf",
+        "src/rtl/ps2_keyboard/ps2_keyboard.sv",
+        "src/rtl/ps2_keyboard/ps2_keyboard_rx.sv",
+        "src/rtl/rv_cpu/rv_mmio.sv",
+        "src/rtl/uart_ctrl/uart_application_input.sv",
+        "src/sw/runtime/keyboard_input.c",
+        "wiki/presentations/frog-ps2-keyboard-setup.html",
+        "wiki/src/fpga/de10_lite/pins.md"
+      ],
+      "popup_anchors": [
+        "deep-ps2-queue",
+        "deep-ps2-rx",
+        "deep-ps2-wiring"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 10,
+      "id": "keyboard-driver",
+      "title": "Keyboard Driver: From Set-2 to Characters",
+      "source_slides": [
+        11
+      ],
+      "seconds": 70,
+      "main_takeaway": "Make: 1C. Break: F0 followed by 1C. The raw queue contains key events, not ASCII.",
+      "guide": "guide-keyboard-driver",
+      "sources": [
+        "src/rtl/ps2_keyboard/ps2_keyboard_rx.sv",
+        "src/sw/runtime/keyboard.c",
+        "src/sw/runtime/keyboard_input.c"
+      ],
+      "popup_anchors": [
+        "deep-keyboard-decoder",
+        "deep-keyboard-photo"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 11,
+      "id": "joystick",
+      "title": "Joystick: Physical Movement to C",
+      "source_slides": [
+        14
+      ],
+      "seconds": 60,
+      "main_takeaway": "X/Y use the ADC. The push button follows a separate digital path.",
+      "guide": "guide-joystick",
+      "sources": [
+        "src/fpga/rv_cpu/de10_lite/frog_joystick_button.sv",
+        "src/fpga/rv_cpu/de10_lite/frog_joystick_sampler.sv",
+        "src/sw/include/frog/mmio.h",
+        "wiki/src/fpga/de10_lite/joystick.md"
+      ],
+      "popup_anchors": [
+        "deep-joystick-hardware",
+        "deep-joystick-source"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 12,
+      "id": "vga-indirection",
+      "title": "VGA Indirection: Text Memory and Font Memory",
+      "source_slides": [
+        15
+      ],
+      "seconds": 65,
+      "main_takeaway": "Indirection: screen position → character code → reusable glyph rows.",
+      "guide": "guide-vga-indirection",
+      "sources": [
+        "cfg/memory_map.yaml",
+        "src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv",
+        "src/sw/assets/frog_font_cp437.c",
+        "src/sw/runtime/vga_text.c"
+      ],
+      "popup_anchors": [
+        "deep-character-a"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 13,
+      "id": "vga-scanout",
+      "title": "VGA Scanout and Refresh Timing",
+      "source_slides": [
+        16,
+        26
+      ],
+      "seconds": 120,
+      "main_takeaway": "25 MHz pixel clock ≠ 59.52 Hz refresh ≠ game update rate.",
+      "guide": "guide-vga-scanout",
+      "sources": [
+        "src/fpga/rv_cpu/de10_lite/frog_clock_divider.sv",
+        "src/fpga/rv_cpu/de10_lite/frog_cpu_de10_lite.sdc",
+        "src/fpga/rv_cpu/de10_lite/frog_de10_25mhz_pll.sv",
+        "src/rtl/rv_cpu/rv_pkg.sv",
+        "src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv",
+        "src/rtl/rv_cpu/rv_vga_subsystem/rv_vga_sync_gen.sv",
+        "wiki/src/fpga/de10_lite/clocks-and-reset.md"
+      ],
+      "popup_anchors": [
+        "deep-clock-source",
+        "deep-clocks",
+        "deep-sync",
+        "deep-vga-source"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 14,
+      "id": "c-build",
+      "title": "From C Source to RISC-V Instructions",
+      "source_slides": [
+        17
+      ],
+      "seconds": 65,
+      "main_takeaway": "Building creates files. A separate UART load-image command sends them to FROG.",
+      "guide": "guide-c-build",
+      "sources": [
+        "src/sw/assets/software_images/hello-name.manifest.json",
+        "tools/build/software_image.py",
+        "wiki/presentations/assets/frog-cli-load.svg"
+      ],
+      "popup_anchors": [
+        "deep-assembly",
+        "deep-build-command",
+        "deep-elf",
+        "deep-linker"
+      ],
+      "demo_anchors": [
+        "replay-load"
+      ]
+    },
+    {
+      "number": 15,
+      "id": "startup",
+      "title": "C Runtime Startup: From Reset to main()",
+      "source_slides": [
+        18
+      ],
+      "seconds": 70,
+      "main_takeaway": "No operating system performs startup for us.",
+      "guide": "guide-startup",
+      "sources": [
+        "src/sw/crt0.S",
+        "src/sw/frog.ld",
+        "src/sw/runtime/trap_entry.S"
+      ],
+      "popup_anchors": [
+        "deep-startup-code",
+        "deep-startup-terms"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 16,
+      "id": "stdio-output",
+      "title": "FROG STDIO Output: From frog_printf() to VGA",
+      "source_slides": [
+        20
+      ],
+      "seconds": 90,
+      "main_takeaway": "printf → formatter → callback → console → Text Memory → VGA → pixels",
+      "guide": "guide-stdio-output",
+      "sources": [
+        "src/rtl/rv_cpu/rv_vga_subsystem/rv_graphics_engine.sv",
+        "src/sw/runtime/console_io.c",
+        "src/sw/runtime/stdio.c",
+        "src/sw/runtime/vga_text.c"
+      ],
+      "popup_anchors": [],
+      "demo_anchors": []
+    },
+    {
+      "number": 17,
+      "id": "stdio-input",
+      "title": "FROG STDIO Input: From Keyboard to scanf",
+      "source_slides": [
+        21
+      ],
+      "seconds": 105,
+      "main_takeaway": "Enter ends input. Parsing stores Adi plus a trailing NUL in the caller’s bounded buffer.",
+      "guide": "guide-stdio-input",
+      "sources": [
+        "src/sw/runtime/console_input.c",
+        "src/sw/runtime/console_io.c",
+        "src/sw/runtime/hello_name_minimal.c",
+        "src/sw/runtime/keyboard_input.c",
+        "src/sw/runtime/stdio.c",
+        "wiki/presentations/assets/frog-cli-keyboard.svg"
+      ],
+      "popup_anchors": [
+        "deep-scanf-source"
+      ],
+      "demo_anchors": [
+        "replay-keyboard"
+      ]
+    },
+    {
+      "number": 18,
+      "id": "counters",
+      "title": "Cycle and Instruction Counters",
+      "source_slides": [
+        22
+      ],
+      "seconds": 50,
+      "main_takeaway": "Snake measures active game work; its scheduler uses deadlines.",
+      "guide": "guide-counters",
+      "sources": [
+        "src/rtl/rv_cpu/rv_csr.sv",
+        "src/sw/include/frog/csr.h",
+        "src/sw/runtime/snake_platform.c"
+      ],
+      "popup_anchors": [],
+      "demo_anchors": []
+    },
+    {
+      "number": 19,
+      "id": "c-basic",
+      "title": "One CPU, Two Execution Models: C and BASIC",
+      "source_slides": [
+        23
+      ],
+      "seconds": 230,
+      "main_takeaway": "SAVE stores a session RAM copy. Reset, power loss or program reload removes it.",
+      "guide": "guide-c-basic",
+      "sources": [
+        "src/sw/assets/snake.bas",
+        "src/sw/runtime/basic.c",
+        "src/sw/runtime/basic_computer.c",
+        "src/sw/runtime/snake_compare_c.c",
+        "wiki/presentations/assets/frog-basic-session.svg",
+        "wiki/src/sw/platform-stack/snake-execution-models.md"
+      ],
+      "popup_anchors": [
+        "deep-basic",
+        "deep-basic-demo",
+        "deep-snake"
+      ],
+      "demo_anchors": [
+        "replay-basic",
+        "basic-edit-save-run"
+      ]
+    },
+    {
+      "number": 20,
+      "id": "program-load",
+      "title": "Programming the FPGA vs Loading Software",
+      "source_slides": [
+        27
+      ],
+      "seconds": 85,
+      "main_takeaway": "MIF reload updates initialization in a SOF; program that SOF afterward. UART writes live RAM.",
+      "guide": "guide-program-load",
+      "sources": [
+        "tools/uart_ctrl/uart_ctrl.py",
+        "wiki/src/fpga/de10_lite/programming.md",
+        "wiki/src/fpga/quartus/full-compile.md",
+        "wiki/src/fpga/quartus/mif-reload.md"
+      ],
+      "popup_anchors": [
+        "deep-deployment-commands"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 21,
+      "id": "verification-evidence",
+      "title": "Verification: Tests, Simulation and Board Evidence",
+      "source_slides": [
+        28,
+        30,
+        31
+      ],
+      "seconds": 90,
+      "main_takeaway": "A simulation, memory snapshot, fit report and physical display observation prove different things.",
+      "guide": "guide-verification-evidence",
+      "sources": [
+        "src/dv/rv_cpu/tests/hello-name.software-test.json",
+        "src/dv/rv_cpu/tests/tb_soc_software_hello_name.sv",
+        "src/sw/runtime/hello_name_minimal.c",
+        "wiki/devops/gh-ci-and-runner.md",
+        "wiki/presentations/assets/frog-basic-session.svg",
+        "wiki/presentations/assets/frog-cli-connect.svg",
+        "wiki/presentations/assets/frog-overview-provenance.json",
+        "wiki/src/dv/verification_plan.md",
+        "wiki/tools/BKM-tools.md"
+      ],
+      "popup_anchors": [
+        "deep-board-evidence",
+        "deep-evidence-tiers",
+        "deep-test"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 22,
+      "id": "reference-model",
+      "title": "CPU Verification: Hardware vs Reference Model",
+      "source_slides": [
+        29
+      ],
+      "seconds": 70,
+      "main_takeaway": "Compare PC/instruction, register, memory and CSR/trap effects—not private pipeline timing.",
+      "guide": "guide-reference-model",
+      "sources": [
+        "src/dv/rv_cpu/tb/rv_cpu_tb_pkg.sv",
+        "src/dv/rv_cpu/tests/rv32i_conformance/tb_rv32i_conformance.sv",
+        "wiki/src/dv/tb/reference-model.md",
+        "wiki/src/dv/tb/scoreboard.md"
+      ],
+      "popup_anchors": [
+        "deep-reference-source",
+        "deep-scoreboard-source"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 23,
+      "id": "footprint",
+      "title": "Project Footprint: Source Code and FPGA Resources",
+      "source_slides": [
+        25,
+        42,
+        43
+      ],
+      "seconds": 95,
+      "main_takeaway": "Historical snapshots, not quality scores. Keep units, date and revision attached.",
+      "guide": "guide-footprint",
+      "sources": [
+        "cfg/memory_map.yaml",
+        "src/fpga/rv_cpu/de10_lite/build.yaml",
+        "src/fpga/rv_cpu/de10_lite/frog_quartus_dmem.sv",
+        "src/fpga/rv_cpu/de10_lite/frog_quartus_imem.sv",
+        "src/fpga/rv_cpu/de10_lite/frog_quartus_vga_ram.sv",
+        "src/rtl/rv_cpu/rv_pkg.sv",
+        "src/sw/include/frog/memory_map.h",
+        "wiki/presentations/assets/frog-overview-provenance.json"
+      ],
+      "popup_anchors": [
+        "deep-ram-capacity",
+        "deep-resources",
+        "deep-statistics"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 24,
+      "id": "control-tools",
+      "title": "FROG Control Tools: CLI and GUI",
+      "source_slides": [
+        34,
+        35
+      ],
+      "seconds": 230,
+      "main_takeaway": "Live GUI demo: choose the actual port, connect, inspect, then make one authorized reversible change.",
+      "guide": "guide-control-tools",
+      "sources": [
+        "cfg/bin/frog-uart-gui.cmd",
+        "run_gui.cmd",
+        "tools/uart_ctrl/gui_controller.py",
+        "tools/uart_ctrl/uart_ctrl.py",
+        "tools/uart_ctrl/uart_gui.py",
+        "wiki/tools/uart-cli/specs.md",
+        "wiki/tools/uart-gui/specs.md"
+      ],
+      "popup_anchors": [
+        "deep-cli-commands",
+        "deep-control-source",
+        "deep-gui-demo",
+        "deep-gui-image",
+        "deep-launcher-source"
+      ],
+      "demo_anchors": [
+        "gui-live-transition"
+      ]
+    },
+    {
+      "number": 25,
+      "id": "repo-builder",
+      "title": "Repository Structure and the FROG Builder",
+      "source_slides": [
+        32,
+        33
+      ],
+      "seconds": 80,
+      "main_takeaway": "An artifact is an output. Keep ordinary generated output under workdir/.",
+      "guide": "guide-repo-builder",
+      "sources": [
+        "AGENTS.md",
+        "cfg/memory_map.yaml",
+        "tools/build/frog_builder.py",
+        "tools/uart_ctrl/uart_ctrl.py",
+        "tools/uart_ctrl/uart_gui.py",
+        "wiki/presentations/assets/frog-cli-validation.svg",
+        "wiki/project/root-layout.md"
+      ],
+      "popup_anchors": [
+        "deep-map-check",
+        "deep-repo-cfg",
+        "deep-repo-src",
+        "deep-repo-tools",
+        "deep-repo-wiki"
+      ],
+      "demo_anchors": [
+        "replay-validation"
+      ]
+    },
+    {
+      "number": 26,
+      "id": "ci",
+      "title": "CI: Automated Checks Before Merge",
+      "source_slides": [
+        36
+      ],
+      "seconds": 65,
+      "main_takeaway": "Hosted checks are automatic; licensed tools and board checks need their own environment.",
+      "guide": "guide-ci",
+      "sources": [
+        ".github/workflows/ci.yml",
+        "wiki/devops/gh-ci-and-runner.md",
+        "wiki/src/dv/regression/README.md"
+      ],
+      "popup_anchors": [
+        "deep-ci-source"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 27,
+      "id": "wiki",
+      "title": "Wiki: Documentation Built and Published Automatically",
+      "source_slides": [
+        37
+      ],
+      "seconds": 120,
+      "main_takeaway": "Demo: expand one Atlas path and inspect a real source link, then return here.",
+      "guide": "guide-wiki",
+      "sources": [
+        ".github/workflows/pages.yml",
+        "tools/wiki_creator/execution_atlas.py",
+        "tools/wiki_creator/wiki_creator.py",
+        "wiki/tools/wiki-creator/specs.md"
+      ],
+      "popup_anchors": [
+        "deep-wiki-publish"
+      ],
+      "demo_anchors": [
+        "wiki-atlas-transition"
+      ]
+    },
+    {
+      "number": 28,
+      "id": "ai-context",
+      "title": "Working with AI Agents: Scope, Context and Skills",
+      "source_slides": [
+        38
+      ],
+      "seconds": 75,
+      "main_takeaway": "Instructions and skills guide work; evidence and human review determine acceptance.",
+      "guide": "guide-ai-context",
+      "sources": [
+        ".agents/skills/wiki-spec-writer/SKILL.md",
+        "AGENTS.md",
+        "wiki/issues/BKM-issues.md",
+        "wiki/issues/template.md"
+      ],
+      "popup_anchors": [
+        "deep-agent-context"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 29,
+      "id": "ai-workflow",
+      "title": "Our AI Workflow: Human Gates and Agent Feedback Loops",
+      "source_slides": [
+        39,
+        40
+      ],
+      "seconds": 150,
+      "main_takeaway": "Ordered issues proceed after required merge and closure; independent parallel work needs approved scope.",
+      "guide": "guide-ai-workflow",
+      "sources": [
+        ".github/pull_request_template.md",
+        ".github/workflows/ci.yml",
+        "AGENTS.md",
+        "wiki/devops/BKM-gh.md",
+        "wiki/issues/BKM-issues.md"
+      ],
+      "popup_anchors": [
+        "deep-diagnostic",
+        "deep-workflow-rules",
+        "deep-worktree"
+      ],
+      "demo_anchors": []
+    },
+    {
+      "number": 30,
+      "id": "closing",
+      "title": "FROG Project Summary: Built, Demonstrated and Learned",
+      "source_slides": [
+        44,
+        45
+      ],
+      "seconds": 65,
+      "main_takeaway": "AI and automation helped do the work. Understanding, evidence and acceptance remain human responsibilities.",
+      "guide": "guide-closing",
+      "sources": [
+        "AGENTS.md",
+        "src/dv/rv_cpu/tests/tb_soc_software_hello_name.sv",
+        "src/sw/runtime/hello_name_minimal.c",
+        "wiki/presentations/assets/frog-cli-connect.svg",
+        "wiki/project/system-architecture.md",
+        "wiki/src/dv/verification_plan.md",
+        "wiki/src/rtl/HAS.md"
+      ],
+      "popup_anchors": [
+        "deep-capabilities",
+        "deep-greeting"
+      ],
+      "demo_anchors": []
+    }
+  ]
+}

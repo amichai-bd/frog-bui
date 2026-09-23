@@ -186,7 +186,7 @@ class BasicSessionSvgTests(unittest.TestCase):
 
     def test_replays_belong_to_their_teaching_slides(self):
         base = Path(__file__).resolve().parents[2] / "wiki/presentations"
-        placements = {"system-overview": [17, 21, 23, 31, 33, 44], "chip-design": [7],
+        placements = {"system-overview": [14, 17, 19, 25], "chip-design": [7],
                       "cpu-software-stack": [10], "stdio-hardware-software-architecture": [10],
                       "vga-architecture": [4], "devops-engineering-infrastructure": [5, 13],
                       "snake-execution-models": [2], "basic-computer": [9]}

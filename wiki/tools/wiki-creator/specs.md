@@ -139,7 +139,7 @@ syntax. Code preserves whitespace, scrolls horizontally, and is styled for
 light/dark themes. Syntax language classes are emitted; a client-side syntax
 highlighter is intentionally not required in this slice.
 
-Standalone HTML may reference diffable local assets: CSS, JavaScript, JSON, SVG, TXT, or XML. The only raster exception is the three curated images, from the exact System Overview source, listed in the final-overview contract below. These assets retain repository-relative output paths; missing, escaping, or non-diffable HTML references fail generation. HTML links to public Markdown or HTML sources are rewritten to their generated routes. The Presentations hub recognizes the exact generator-owned `[[frog-presentations-gallery]]` directive and replaces it with nine whole-card links covering the six architecture lectures, both BASIC lectures, and the physical PS/2 setup guide. Concise hub labels do not change standalone deck titles or routes. The gallery counts `<section class="slide...">` elements in each maintained source and reports the resulting main-slide count; a source with no main slide is invalid. The original six architecture decks reference the shared `frog-presentation-series.css` and `frog-presentation-series.js` assets for responsive layout, Previous/Next controls, counter/progress, hash and keyboard navigation, and browser fullscreen. The 45-slide System Overview, ten-slide VGA Architecture deck, and focused 11-slide stdio deck each use local diffable CSS/JavaScript to open accessible presenter guides and selected implementation deep dives in one reusable dialog; every main slide in those decks owns exactly one presenter guide. Every main slide in the series retains a hidden `[Sources]` evidence note. Other decks retain the no-raster contract; no deck requires an external presentation framework; the original proof of concept remains a secondary legacy link.
+Standalone HTML may reference diffable local assets: CSS, JavaScript, JSON, SVG, TXT, or XML. The only raster exception is the three curated images, from the exact System Overview source, listed in the final-overview contract below. These assets retain repository-relative output paths; missing, escaping, or non-diffable HTML references fail generation. HTML links to public Markdown or HTML sources are rewritten to their generated routes. The Presentations hub recognizes the exact generator-owned `[[frog-presentations-gallery]]` directive and replaces it with nine whole-card links covering the six architecture lectures, both BASIC lectures, and the physical PS/2 setup guide. Concise hub labels do not change standalone deck titles or routes. The gallery counts `<section class="slide...">` elements in each maintained source and reports the resulting main-slide count; a source with no main slide is invalid. The original six architecture decks reference shared `frog-presentation-series.css`; the overview uses its local semantic navigation controller and the other five use `frog-presentation-series.js` for responsive layout, Previous/Next controls, counter/progress, hash and keyboard navigation, and browser fullscreen. The 30-slide System Overview, ten-slide VGA Architecture deck, and focused 11-slide stdio deck each use local diffable CSS/JavaScript to open accessible presenter guides and selected implementation deep dives in one reusable dialog; every main slide in those decks owns exactly one presenter guide. Every main slide in the series retains a hidden `[Sources]` evidence note. Other decks retain the no-raster contract; no deck requires an external presentation framework; the original proof of concept remains a secondary legacy link.
 Referenced SVG, PNG, JPG/JPEG, and WebP assets from Markdown are copied to
 `assets/<repository-relative-path>` and references are rewritten. Empty alt text
 warns; missing or unsupported images fail. An image title is converted to a
@@ -424,22 +424,28 @@ dependency, and local Mermaid grammar validation are optional future work.
 ## Final University System Overview
 
 `wiki/presentations/frog-system-overview.html` replaces the former nine-slide
-brief at the same route. Its 45 main slides form one 43-minute-40-second talk,
-including the selected replay excerpts and teaching interactions. Section counts:
-opening 3, computer architecture 4, memory-map bridge 1, peripheral hardware 8,
-software 7, FPGA 4, verification 4, DevOps/tools 6, AI/GitHub method 4, statistics 2,
-closing 2. The five insertions are memory-map/MMIO, physical PS/2 wiring, joystick,
-CLI/GUI, and the Windows launcher. Existing slide flow and styling remain the base.
+brief at the same route. The mentor refinement preserves the established design
+and consolidates 45 slides into 30 for a 44-minute-15-second talk, including
+selected interactions, BASIC editing, GUI operation and the Wiki transition.
+The exact numbered title/semantic-ID contract is maintained in
+`wiki/presentations/assets/frog-overview-slides.json`; the English content map
+records old-to-new mapping, explicit requests, editorial choices and source
+reconciliation. The English demo run-sheet supplies the three-tab operator plan.
+No private speaking script or Word export is a deliverable.
 The overview stays one of nine maintained gallery entries; preserve every other
 lecture and the separate legacy proof-of-concept link.
 
-Each slide has a Hebrew Presenter Guide with four keyboard-accessible tabs:
-purpose/talk track/time, terminology/visual ownership, implementation/evidence,
-and limitations/transition. Main slides and focused Deep Dives are English.
+Each slide has an English/LTR Presenter Guide with four keyboard-accessible tabs:
+Explain, Terms / visual, Sources, and Demo / limits. The main explanation is
+usually 40–80 words. Main slides and focused Deep Dives are English.
 Guides cite the inspected revision; a source link alone is not execution proof.
 The local controller provides instruction-hazard, printf journey and 16-row glyph steps,
 focused mechanism/source comparisons, a slide index, native dialog focus and
-Escape behavior, and keyboard isolation from the shared slide navigator.
+Escape behavior, and keyboard isolation from the overview slide navigator. Semantic hashes are canonical;
+legacy-shaped numeric hashes select the new 30-slide route, not old rehearsal numbers.
+Nested source/replay layers return focus to the current slide; footprint tabs keep
+source size and FPGA resources separate. The workflow has nine stages and three
+selectable return-to-fix paths.
 Focused controls retain native Space/Enter behavior. G opens the current guide;
 F toggles fullscreen when focus is on the slide. The main talk remains readable
 without opening optional layers.
@@ -487,9 +493,12 @@ The current board clock calculation uses source at `82a6afb`: 50 MHz reference,
 
 The AI/GitHub chapter explains bounded delegation, isolated worktrees, aligned
 code/specs, checks, PR review and human decisions. It does not claim that agents
-ran in parallel on this replacement. The concrete #269/#270 case retains its
+ran in parallel on this replacement. The optional diagnostic #269/#270 case retains its
 explicit human-approved independent-review exception and distinguishes a
-user-reported keyboard result from a captured electrical measurement.
+user-reported keyboard result from a captured electrical measurement or proven
+root-cause fix. No workflow reference image was supplied for this revision; the
+visual implements the brief’s textual sequence and loops. Configured CI is
+automatic; AI-assisted review is requested work, not a configured CI job.
 
 
 ### Targeted refinement and curated images
@@ -506,14 +515,14 @@ unknown. They do not prove wiring values or successful operation. The third
 image captures the actual current GUI on 18 September 2026 while disconnected,
 with CPU status unknown. No board command was issued to obtain it.
 
-The requested GitHub screenshot was not among the supplied images. The launcher
-slide therefore labels an actual tracked-file listing, highlights `run_gui.cmd`,
-and previews its actual delegation code; it does not impersonate GitHub UI.
+The earlier requested GitHub screenshot was not among the supplied images.
+The launcher callout and source preview show actual `run_gui.cmd` delegation
+code within the GUI demonstration; they do not impersonate GitHub UI.
 The supplied pipeline diagram informs the readable stage view, while current
 RTL governs stage ownership and timing. The unused breadboard close-up adds no
 distinct teaching evidence.
 
-Focused source previews embed 52 bounded excerpts with actual path, line range,
+Focused source previews embed 71 bounded excerpts with actual path, line range,
 inspected revision and an Open full source link. Their text is checked against
 the maintained files. Syntax coloring preserves the text, and tabbed previews
 keep related excerpts separate. Editable teaching examples use Adi. Original

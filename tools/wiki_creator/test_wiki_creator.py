@@ -268,7 +268,7 @@ class WikiCreatorTests(unittest.TestCase):
                 for name in deck_names
             }
             slide_counts = {
-                "frog-system-overview.html": 45,
+                "frog-system-overview.html": 30,
                 "frog-chip-design.html": 12,
                 "frog-devops-engineering-infrastructure.html": 15,
                 "frog-cpu-software-stack.html": 10,
@@ -347,7 +347,8 @@ class WikiCreatorTests(unittest.TestCase):
                 self.assertEqual(deck.count('<section class="slide'), expected_count, name)
                 self.assertEqual(deck.count('<aside class="speaker-notes">[Sources]'), expected_count, name)
                 self.assertIn('href="assets/frog-presentation-series.css"', deck)
-                self.assertIn('src="assets/frog-presentation-series.js"', deck)
+                self.assertIn('src="assets/frog-system-overview.js"' if name == "frog-system-overview.html"
+                              else 'src="assets/frog-presentation-series.js"', deck)
                 self.assertIn('id="previous"', deck)
                 self.assertIn('id="next"', deck)
                 self.assertIn('id="counter"', deck)
@@ -364,14 +365,14 @@ class WikiCreatorTests(unittest.TestCase):
             deep_dive_targets = re.findall(r'data-deep-dive="([^"]+)"', overview_deck)
             deep_dive_templates = set(re.findall(r'<template id="(deep-[^"]+)"', overview_deck))
             document_ids = re.findall(r'\sid="([^"]+)"', overview_deck)
-            self.assertEqual(len(guide_targets), 45)
+            self.assertEqual(len(guide_targets), 30)
             self.assertEqual(set(guide_targets), guide_templates)
-            self.assertEqual(len(deep_dive_targets), 57)
+            self.assertEqual(len(deep_dive_templates), 70)
             self.assertEqual(set(deep_dive_targets), deep_dive_templates)
             self.assertEqual(len(document_ids), len(set(document_ids)))
             self.assertIn("Building a Complete Computer on an FPGA", overview_deck)
-            self.assertIn("What did we build?", overview_deck)
-            self.assertIn('aria-valuemax="45"', overview_deck)
+            self.assertIn("FROG Project Summary: Built, Demonstrated and Learned", overview_deck)
+            self.assertIn('aria-valuemax="30"', overview_deck)
             self.assertIn('id="learning-dialog"', overview_deck)
             self.assertIn('id="presenter-guide"', overview_deck)
             self.assertIn('href="assets/frog-system-overview.css"', overview_deck)

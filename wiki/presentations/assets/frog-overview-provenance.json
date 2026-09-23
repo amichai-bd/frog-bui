@@ -541,5 +541,16 @@
       "limits": "Disconnected / CPU unknown; only local HTTP GETs, no UART connect, board load or programming.",
       "changes": "None; original image bytes retained."
     }
+  },
+  "mentor_refinement": {
+    "issue": 274,
+    "audit_date": "2026-09-23",
+    "presentation_baseline": "4261cd4e25f0ed9685a068f5d381d78727bcbf02",
+    "main_slides": 30,
+    "planned_seconds": 2655,
+    "language": "English",
+    "measurement_update": "None: historical dates, values, revisions and evidence bytes retained.",
+    "hardware_execution": "None; demo run-sheet is an operator plan with recorded/disconnected fallbacks.",
+    "workflow_reference": "No image supplied; implemented the explicit nine-stage and three-loop text specification."
   }
 }
