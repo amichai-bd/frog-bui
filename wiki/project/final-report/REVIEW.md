@@ -48,7 +48,7 @@ exist at the selected snapshot; figure input paths and hashes are recorded in
 `evidence.json` and the bundle manifest.
 
 The delivered export's SHA-256 is
-`06c3cf53c61c09ea9740321001600749f6010de01c85d8cc407329fdb16a1f40`.
+`9319c6af666fe69d99af3675afb0369021bdb3147898064c289f9335e670769f`.
 Generated validation JSON, PNGs, the PDF and the source ZIP stay in ignored
 `workdir/final-report/`. Product tests, hardware programming, live memory writes,
 simulation and Quartus compilation were not run for this report-only change.
@@ -56,10 +56,14 @@ CLI help and dry-run checks are identified as such in the evidence ledger.
 
 ## Submission boundary
 
+The cover was updated with the user-supplied names and student IDs for Keren
+Sharon and Hila Avisar, "Mentored by Amichai Ben David" and "Date: September".
+The cover's source-edition line was removed. Page 1 was rendered and visually
+reviewed again; rendered pages 2-50 are byte-identical to the previous reviewed
+export. The report remains exactly 50 pages and structural validation passes.
+
 The technical report is complete, but it is not labeled submission-ready.
-Exact author/coauthor names, institution/department/degree, supervisor name and
-title, submission date, and any official template, declaration or AI-disclosure
-rule have not been supplied. `submission.json` keeps these fields unset.
-The cover contains a report-edition date, without inventing academic identities
-or approvals. An official template or declaration may require a controlled
-repagination and another complete document review.
+Institution, department, degree and any official template, declaration or
+AI-disclosure rule remain unconfirmed in `submission.json`. No academic titles
+or approvals are invented. An official template or declaration may require a
+controlled repagination and another complete document review.

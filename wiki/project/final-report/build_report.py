@@ -89,13 +89,17 @@ def heading(s,key=None,level=0):
 def front(sub):
  story=[Spacer(1,55*mm),para('FROG','h1')]
  story += [Paragraph(html.escape(sub['title'].split(': ',1)[1]),ParagraphStyle('title',fontName='SansB',fontSize=25,leading=32,textColor=NAVY,spaceAfter=24)),para('University final-project technical report','h2'),Spacer(1,20*mm)]
- if sub['authors']:story += [para(', '.join(sub['authors']))]
+ if sub['authors']:
+  story.append(para('Submitted by','h2'))
+  for name in sub['authors']:
+   student_id=sub.get('student_ids',{}).get(name)
+   story.append(para(name+(' - ID '+student_id if student_id else '')))
+  story.append(Spacer(1,5*mm))
  for k in ['institution','department','degree']:
   if sub[k]:story.append(para(sub[k]))
- if sub['supervisor']:story.append(para('Supervisor: '+sub['supervisor']))
- if sub['submission_date']:story.append(para('Submitted '+sub['submission_date']))
- else:story.append(para('Report edition: '+sub['report_date']))
- story += [Spacer(1,15*mm),para('Source edition S: 4261cd4e25f0ed9685a068f5d381d78727bcbf02','small'),para('Design • implementation • verification • AI-assisted engineering','small'),PageBreak()]
+ if sub['supervisor']:story.append(para('Mentored by '+sub['supervisor']))
+ story.append(para('Date: '+(sub['submission_date'] or sub['report_date'])))
+ story.append(PageBreak())
  chunks=(HERE/'frontmatter.md').read_text(encoding='utf-8').strip().split('\n# ')
  for i,c in enumerate(chunks):
   lines=c.lstrip('# ').splitlines();story.append(heading(lines[0],['abstract','edition'][i]))
