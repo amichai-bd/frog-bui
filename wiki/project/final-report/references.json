@@ -1,0 +1,182 @@
+[
+  {
+    "id": 1,
+    "title": "FROG project, approved system overview and provenance",
+    "detail": "amichai-bd/frog-bui, snapshot S = 4261cd4e25f0ed9685a068f5d381d78727bcbf02; PR #273 merged 18 September 2026. wiki/presentations/frog-system-overview.html and assets/frog-overview-provenance.json.",
+    "path": "wiki/presentations/assets/frog-overview-provenance.json"
+  },
+  {
+    "id": 2,
+    "title": "Canonical memory map",
+    "detail": "FROG, cfg/memory_map.yaml, snapshot S. Region permissions, MMIO fields and display geometry.",
+    "path": "cfg/memory_map.yaml"
+  },
+  {
+    "id": 3,
+    "title": "CPU architecture and RTL",
+    "detail": "FROG, wiki/src/rtl/HAS.md; src/rtl/rv_cpu/rv_cpu.sv, rv_ctrl.sv, rv_dec.sv, rv_exe.sv, rv_regfile.sv, rv_ma.sv and rv_wb.sv, snapshot S.",
+    "path": "wiki/src/rtl/HAS.md"
+  },
+  {
+    "id": 4,
+    "title": "RV32I conformance matrix and executable suite",
+    "detail": "FROG, wiki/src/dv/tests/rv32i-conformance-matrix.md and src/dv/rv_cpu/tests/rv32i_conformance/, snapshot S.",
+    "path": "wiki/src/dv/tests/rv32i-conformance-matrix.md"
+  },
+  {
+    "id": 5,
+    "title": "Bounded CSR and trap implementation",
+    "detail": "FROG, wiki/src/rtl/MAS/MAS_rv_csr.md and src/rtl/rv_cpu/rv_csr.sv, snapshot S.",
+    "path": "wiki/src/rtl/MAS/MAS_rv_csr.md"
+  },
+  {
+    "id": 6,
+    "title": "Memory subsystem and MMIO contracts",
+    "detail": "FROG, wiki/src/rtl/MAS/MAS_memory_subsystem.md; src/rtl/rv_cpu/rv_memory_subsystem.sv, rv_ls.sv, rv_imem.sv, rv_dmem_ram.sv and rv_mmio.sv, snapshot S.",
+    "path": "wiki/src/rtl/MAS/MAS_memory_subsystem.md"
+  },
+  {
+    "id": 7,
+    "title": "UART packet, serial and application-input implementation",
+    "detail": "FROG, wiki/src/rtl/MAS/MAS_uart.md; src/rtl/uart_ctrl/ and src/rtl/rv_cpu/rv_uart_host_ctrl.sv, snapshot S.",
+    "path": "wiki/src/rtl/MAS/MAS_uart.md"
+  },
+  {
+    "id": 8,
+    "title": "PS/2 receiver and FIFO",
+    "detail": "FROG, src/rtl/ps2_keyboard/ps2_keyboard_rx.sv and ps2_keyboard.sv; wiki/src/rtl/MAS/MAS_ps2.md, snapshot S.",
+    "path": "wiki/src/rtl/MAS/MAS_ps2.md"
+  },
+  {
+    "id": 9,
+    "title": "Physical keyboard setup and board pin contract",
+    "detail": "FROG, wiki/presentations/frog-ps2-keyboard-setup.html; wiki/src/fpga/de10_lite/pins.md and source QSF, snapshot S.",
+    "path": "wiki/src/fpga/de10_lite/pins.md"
+  },
+  {
+    "id": 10,
+    "title": "Joystick implementation and validation record",
+    "detail": "FROG, wiki/src/fpga/de10_lite/joystick.md and joystick-validation.md; frog_joystick_sampler.sv, frog_joystick_button.sv and src/sw/runtime/joystick.c. Historical results dated 7 September 2026; maintained at S.",
+    "path": "wiki/src/fpga/de10_lite/joystick-validation.md"
+  },
+  {
+    "id": 11,
+    "title": "Text-mode VGA and curated glyph table",
+    "detail": "FROG, src/rtl/rv_cpu/rv_vga_subsystem/; src/sw/assets/frog_font_cp437.c; wiki/src/rtl/MAS/MAS_vga.md, snapshot S.",
+    "path": "wiki/src/rtl/MAS/MAS_vga.md"
+  },
+  {
+    "id": 12,
+    "title": "Software image, linker and startup",
+    "detail": "FROG, tools/build/software_image.py; src/sw/crt0.S, frog.ld and runtime/trap_entry.S; wiki/src/sw/platform-stack/, snapshot S.",
+    "path": "wiki/src/sw/platform-stack/software-image-artifacts.md"
+  },
+  {
+    "id": 13,
+    "title": "STDIO and input services",
+    "detail": "FROG, src/sw/runtime/stdio.c, console_io.c, console_input.c, keyboard.c, keyboard_input.c and vga_text.c; src/sw/include/frog/console_io.h, snapshot S.",
+    "path": "wiki/src/sw/platform-stack/console-io.md"
+  },
+  {
+    "id": 14,
+    "title": "Greeting application and acceptance record",
+    "detail": "FROG issue #208, closure through PR #212 and readback correction #213; hello_name_minimal.c and tb_soc_software_hello_name.sv at S. Historical closure reports 24,368 minimal-image and 30,880 explicit-image reference checks.",
+    "url": "https://github.com/amichai-bd/frog-bui/issues/208"
+  },
+  {
+    "id": 15,
+    "title": "Compiled C versus interpreted BASIC Snake",
+    "detail": "FROG, wiki/src/sw/platform-stack/snake-execution-models.md and wiki/presentations/assets/frog-snake-evidence.js, snapshot S. Host and FPGA observations dated 5 September 2026.",
+    "path": "wiki/src/sw/platform-stack/snake-execution-models.md"
+  },
+  {
+    "id": 16,
+    "title": "BASIC runtime and computer",
+    "detail": "FROG, wiki/src/sw/platform-stack/basic-runtime.md and basic-computer.md; src/sw/runtime/basic.c, basic_computer.c and cooperative.c, snapshot S.",
+    "path": "wiki/src/sw/platform-stack/basic-computer.md"
+  },
+  {
+    "id": 17,
+    "title": "DE10-Lite integration and authenticated FPGA flows",
+    "detail": "FROG, src/fpga/rv_cpu/de10_lite/; wiki/src/fpga/de10_lite/clocks-and-reset.md, programming.md and wiki/src/fpga/quartus/mif-reload.md, snapshot S.",
+    "path": "wiki/src/fpga/de10_lite/clocks-and-reset.md"
+  },
+  {
+    "id": 18,
+    "title": "Historical Quartus fitter and timing reports",
+    "detail": "Quartus Prime 25.1std.0 Lite, basic-computer, MAX 10 10M50DAF484C7G, 7 September 2026 19:15:33 (zone unrecorded). Local fit.rpt SHA-256 3af4485031a362e785e704f49e0f7777a6f5b899b79b21b44b32b02e5768750e. Curated excerpts and inferred source match 33ea8f1 are retained in [1].",
+    "path": "wiki/presentations/assets/frog-overview-provenance.json"
+  },
+  {
+    "id": 19,
+    "title": "Verification plan and independent instruction model",
+    "detail": "FROG, wiki/src/dv/verification_plan.md; src/dv/rv_cpu/tb/rv_cpu_tb_pkg.sv, soc_software_harness.sv and soc_software_tb_pkg.sv; cfg/ci/dv_regressions.json, snapshot S.",
+    "path": "wiki/src/dv/tb/reference-model.md"
+  },
+  {
+    "id": 20,
+    "title": "Physical PS/2 clock diagnostic",
+    "detail": "FROG issue #269 and PR #270, merged as 82a6afbf3a72ae4a326ac57b22bb2dc7b556ffae on 7 September 2026. Closure records user-reported functional success without raw status values.",
+    "url": "https://github.com/amichai-bd/frog-bui/issues/269"
+  },
+  {
+    "id": 21,
+    "title": "Builder, UART CLI/GUI and Windows launcher",
+    "detail": "FROG, tools/build/frog_builder.py; tools/uart_ctrl/uart_ctrl.py, uart_gui.py and gui_controller.py; run_gui.cmd and cfg/bin/frog-uart-gui.cmd, snapshot S.",
+    "path": "wiki/tools/uart-cli/specs.md"
+  },
+  {
+    "id": 22,
+    "title": "Hosted CI, Wiki generation and delivery",
+    "detail": "FROG, .github/workflows/ci.yml and pages.yml; tools/wiki_creator/; wiki/devops/gh-ci-and-runner.md, snapshot S. Open issue #39 is outside S's implemented scheduled-gating claim.",
+    "path": ".github/workflows/ci.yml"
+  },
+  {
+    "id": 23,
+    "title": "Human-led agent and review policies",
+    "detail": "FROG, AGENTS.md; wiki/issues/BKM-issues.md; wiki/devops/BKM-gh.md; .agents/skills/, snapshot S. PR #270 records an explicit human-approved independent-review exception.",
+    "path": "AGENTS.md"
+  },
+  {
+    "id": 24,
+    "title": "Recorded greeting, CLI and BASIC sessions",
+    "detail": "FROG, wiki/presentations/assets/frog-cli-keyboard.svg, frog-cli-load.svg, frog-cli-validation.svg and frog-basic-session.svg, as retained at S. Each contains capture metadata; see [1] for dates, revisions and canonical hashes.",
+    "path": "wiki/presentations/assets/frog-cli-keyboard.svg"
+  },
+  {
+    "id": 25,
+    "title": "RV32I Base Integer Instruction Set, version 2.1",
+    "detail": "RISC-V International, Unprivileged ISA, release 20240411. Accessed 23 September 2026. Used for ISA background, not as evidence of FROG conformance.",
+    "url": "https://docs.riscv.org/reference/isa/v20240411/unpriv/rv32.html"
+  },
+  {
+    "id": 26,
+    "title": "Machine-Level ISA, version 1.13",
+    "detail": "RISC-V International, Privileged ISA, release 20240411. Accessed 23 September 2026. FROG implements only the explicitly identified bounded subset.",
+    "url": "https://docs.riscv.org/reference/isa/v20240411/priv/machine.html"
+  },
+  {
+    "id": 27,
+    "title": "DE10-Lite User Manual",
+    "detail": "Terasic Technologies, DE10-Lite User Manual, 5 June 2020 edition, sections on GPIO, Arduino headers and ADC. Primary-authored manual consulted through the TI-hosted mirror; accessed 23 September 2026.",
+    "url": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/73/DE10_2D00_Lite_5F00_User_5F00_Manual.pdf"
+  },
+  {
+    "id": 28,
+    "title": "Intel MAX 10 Analog to Digital Converter User Guide",
+    "detail": "Intel, document 683596, 3 January 2024, ADC Control Core Only configuration. Accessed 23 September 2026.",
+    "url": "https://www.intel.com/content/www/us/en/docs/programmable/683596/22-1/configuration-4-adc-control-core-only.html"
+  },
+  {
+    "id": 29,
+    "title": "GCC: Options Controlling the Kind of Output",
+    "detail": "GNU Project, GCC manual, section 3.2. Preprocessing, compilation, assembly and linking. Accessed 23 September 2026.",
+    "url": "https://gcc.gnu.org/onlinedocs/gcc/Overall-Options.html"
+  },
+  {
+    "id": 30,
+    "title": "GNU ld: Linker Scripts",
+    "detail": "GNU Binutils, ld manual, chapter 3. Section placement and memory layout. Accessed 23 September 2026.",
+    "url": "https://sourceware.org/binutils/docs/ld/Scripts.html"
+  }
+]
